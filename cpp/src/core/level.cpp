@@ -3,7 +3,8 @@
 namespace meshmaze {
 
 const std::vector<Level>& campaignLevels() {
-	// id, nombre, consejo, tamaño, semilla, gravedad, pasillos largos, material, cristales, vigilantes
+	// id, nombre, consejo, tamaño, semilla, gravedad, pasillos largos, material, cristales, vigilantes,
+	// puertas
 	static const std::vector<Level> levels = {
 		{"n01", "Primeros pasos", "Aquí vuelas. Busca la luz dorada: es la salida.", 3, "n01", false, false, Material::Brick, 2},
 		{"n02", "La escalera", "Aquí pesas. {subir} sube por las escaleras; {bajar} baja.", 3, "n02", true, false, Material::Brick, 2},
@@ -20,6 +21,9 @@ const std::vector<Level>& campaignLevels() {
 		{"n13", "La ronda", "Una luz roja patrulla. Si te ve en línea recta, te sigue. ¡Corre!", 5, "n132", false, false, Material::Brick, 3, 1},
 		{"n14", "El sereno", "Escucha: el zumbido viene por el lado por el que llegaría.", 6, "n14", true, false, Material::Stone, 3, 2},
 		{"n15", "La fuga", "En los pasillos largos te ven de lejos. Dobla esquinas.", 8, "n15", false, true, Material::Metal, 4, 3},
+		{"n16", "La llave", "La puerta violeta se abre con la llave violeta. Búscala.", 5, "n16e", false, false, Material::Brick, 3, 0, 1},
+		{"n17", "Dos cerrojos", "Cada llave está antes de su puerta. {pista} lleva a la que toca.", 6, "n17i", true, false, Material::Stone, 3, 0, 2},
+		{"n18", "La cámara", "Si te atrapan, conservas las llaves y las puertas siguen abiertas.", 7, "n18b", false, false, Material::Metal, 4, 2, 3},
 	};
 	return levels;
 }

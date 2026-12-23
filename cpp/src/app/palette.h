@@ -3,6 +3,8 @@
 #include "render/canvas.h"
 #include "render/renderer.h"
 
+#include <iterator>
+
 // Los colores del juego, todos juntos para poder cambiarlos en un solo sitio.
 namespace meshmaze::palette {
 
@@ -15,10 +17,27 @@ inline constexpr Color3 kLadder = {0.9f, 0.62f, 0.28f};
 inline constexpr Color3 kPlayer = {0.3f, 1.0f, 0.65f};
 inline constexpr Color3 kPassage = {0.33f, 0.42f, 0.62f};
 inline constexpr Color3 kNearby = {1.0f, 1.0f, 1.0f};
-inline constexpr Color3 kDoor = {0.66f, 0.7f, 0.8f};
-inline constexpr Color3 kDoorVisited = {0.14f, 0.68f, 0.4f};
+inline constexpr Color3 kOpening = {0.66f, 0.7f, 0.8f}; // marco de un paso
+inline constexpr Color3 kOpeningVisited = {0.14f, 0.68f, 0.4f};
 inline constexpr Color3 kGuard = {1.0f, 0.22f, 0.16f};
 inline constexpr Color3 kFrame = {0.16f, 0.2f, 0.32f};
+
+// Cada puerta y su llave, por su puesto en Session::locks. Son bien distintos entre sí y de los demás.
+struct LockColor {
+	Color3 color;
+	const char* name;
+};
+inline constexpr LockColor kLocks[] = {
+	{{0.68f, 0.38f, 1.0f}, "violeta"},
+	{{1.0f, 0.5f, 0.1f}, "naranja"},
+	{{0.95f, 0.97f, 1.0f}, "blanca"},
+};
+static_assert(std::size(kLocks) == kMaxDoors);
+
+inline constexpr Rgba lockRgba(int lock) {
+	const Color3& color = kLocks[lock].color;
+	return {color[0], color[1], color[2]};
+}
 
 // En los menús y el marcador.
 inline constexpr Rgba kText = {0.9f, 0.93f, 1.0f};

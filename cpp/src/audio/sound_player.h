@@ -7,7 +7,7 @@
 
 namespace meshmaze {
 
-enum class Sound { MenuMove, MenuPick, Step, Landing, Crystal, Hint, Win, Alert, Caught };
+enum class Sound { MenuMove, MenuPick, Step, Landing, Crystal, Hint, Win, Alert, Caught, Key, Door, Locked };
 
 // Los sonidos del juego. No hay ficheros de audio: se calculan al arrancar.
 // Si el equipo no tiene sonido, play() no hace nada.

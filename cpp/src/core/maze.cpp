@@ -109,10 +109,8 @@ Maze generateMaze(int size, const std::string& seed, bool longCorridors) {
 			direction = options[random.below(static_cast<int>(options.size()))];
 		}
 
-		// Se abre el paso por los dos lados.
 		const int neighbor = maze.neighborOf(index, direction);
-		maze.links[index] |= static_cast<std::uint8_t>(1 << direction);
-		maze.links[neighbor] |= static_cast<std::uint8_t>(1 << oppositeOf(direction));
+		setLink(maze, index, direction, true);
 		arrivals[neighbor] = direction;
 		visited[neighbor] = true;
 		active.push_back(neighbor);
@@ -122,8 +120,25 @@ Maze generateMaze(int size, const std::string& seed, bool longCorridors) {
 	return maze;
 }
 
+void setLink(Maze& maze, int cell, int direction, bool isOpen) {
+	const int neighbor = maze.neighborOf(cell, direction);
+	const auto here = static_cast<std::uint8_t>(1 << direction);
+	const auto there = static_cast<std::uint8_t>(1 << oppositeOf(direction));
+	if (isOpen) {
+		maze.links[cell] |= here;
+		maze.links[neighbor] |= there;
+	} else {
+		maze.links[cell] &= static_cast<std::uint8_t>(~here);
+		maze.links[neighbor] &= static_cast<std::uint8_t>(~there);
+	}
+}
+
 void openLoops(Maze& maze, int count, const std::string& seed) {
 	Random random("bucles:" + seed);
+	// Si ya se llega al otro lado en unos pocos pasos, el atajo no aporta nada. Entre puertas los tramos
+	// son cortos, y se aceptan rodeos más pequeños.
+	const bool hasDoors = searchFrom(maze, maze.start).order.size() < maze.links.size();
+	const std::size_t tooShort = hasDoors ? 4 : maze.size;
 	// Se prueban paredes al azar. No todas sirven, y por eso hay un tope de intentos.
 	for (int attempt = 0; attempt < count * 60 && count > 0; ++attempt) {
 		const int index = random.below(maze.cellCount());
@@ -132,30 +147,31 @@ void openLoops(Maze& maze, int count, const std::string& seed) {
 		if (neighbor < 0 || maze.hasLink(index, direction) || maze.linkCount(index) == 1 || maze.linkCount(neighbor) == 1) {
 			continue;
 		}
-		// Si ya se llega al otro lado en unos pocos pasos, el atajo no aporta nada.
-		if (static_cast<int>(findPath(maze, index, neighbor).size()) <= maze.size) {
-			continue;
+		if (findPath(maze, index, neighbor).size() <= tooShort) {
+			continue; // también si no se llega (camino vacío), porque hay una puerta en medio
 		}
-		maze.links[index] |= static_cast<std::uint8_t>(1 << direction);
-		maze.links[neighbor] |= static_cast<std::uint8_t>(1 << oppositeOf(direction));
+		setLink(maze, index, direction, true);
 		--count;
 	}
-	maze.exit = searchFrom(maze, maze.start).order.back();
+	if (!hasDoors) {
+		maze.exit = searchFrom(maze, maze.start).order.back();
+	}
 }
 
 std::vector<int> stepsFrom(const Maze& maze, int from) {
 	const Search search = searchFrom(maze, from);
-	std::vector<int> steps(maze.links.size(), 0);
+	std::vector<int> steps(maze.links.size(), kUnreachable);
 	for (const int cell : search.order) {
-		if (cell != from) {
-			steps[cell] = steps[search.previous[cell]] + 1;
-		}
+		steps[cell] = cell == from ? 0 : steps[search.previous[cell]] + 1;
 	}
 	return steps;
 }
 
 std::vector<int> findPath(const Maze& maze, int from, int to) {
 	const std::vector<int> previous = searchFrom(maze, from).previous;
+	if (previous[to] < 0) {
+		return {};
+	}
 	std::vector<int> path = {to};
 	while (path.back() != from) {
 		path.push_back(previous[path.back()]);

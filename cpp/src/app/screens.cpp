@@ -164,6 +164,9 @@ void App::buildFreeMazeMenu() {
 		{"Vigilantes", {}, std::to_string(level.guards), apply([](Level& l, int step) {
 			 l.guards = std::clamp(l.guards + step, 0, kMaxGuards);
 		 })},
+		{"Puertas", {}, std::to_string(level.doors), apply([](Level& l, int step) {
+			 l.doors = std::clamp(l.doors + step, 0, kMaxDoors);
+		 })},
 		{"Volver", [this] { goBack(); }},
 	});
 }
@@ -217,7 +220,7 @@ void App::drawScreen() {
 	case Screen::FreeMaze:
 		m_canvas.drawText("Laberinto libre", 44, middle, 80, palette::kText, Align::Center);
 		m_canvas.drawText("Cada vez sale uno distinto", 19, middle, 140, palette::kTextDim, Align::Center);
-		m_menu.placeRows(middle, 200, 560);
+		m_menu.placeRows(middle, 190, 560);
 		m_menu.drawRows(m_canvas);
 		break;
 	default:
@@ -238,8 +241,8 @@ void App::drawTitle() {
 
 void App::drawLevels() {
 	const float middle = m_canvas.width() / 2;
-	m_canvas.drawText("Elegir nivel", 44, middle, 50, palette::kText, Align::Center);
-	m_menu.placeCards(middle, 140, 178, 140);
+	m_canvas.drawText("Elegir nivel", 44, middle, 40, palette::kText, Align::Center);
+	m_menu.placeCards(middle, 122, 178, 112);
 	for (int i = 0; i < static_cast<int>(m_menu.items().size()); ++i) {
 		const MenuItem& item = m_menu.items()[i];
 		const Rect& rect = item.rect;
@@ -247,15 +250,15 @@ void App::drawLevels() {
 		const float cardMiddle = rect.x + rect.w / 2;
 		m_canvas.fillRect(rect, i == m_menu.selected() ? palette::kButtonSelected : palette::kButton, 12);
 		const Rgba& color = item.enabled ? palette::kText : palette::kTextOff;
-		m_canvas.drawText(std::to_string(i + 1), 32, cardMiddle, rect.y + 6, color, Align::Center);
-		m_canvas.drawText(item.label, 18, cardMiddle, rect.y + 50, color, Align::Center);
+		m_canvas.drawText(std::to_string(i + 1), 24, cardMiddle, rect.y + 3, color, Align::Center);
+		m_canvas.drawText(item.label, 18, cardMiddle, rect.y + 34, color, Align::Center);
 		if (!item.enabled) {
-			m_canvas.drawText("Cerrado", 16, cardMiddle, rect.y + 88, palette::kTextOff, Align::Center);
+			m_canvas.drawText("Cerrado", 15, cardMiddle, rect.y + 70, palette::kTextOff, Align::Center);
 			continue;
 		}
-		drawStars(m_canvas, record.stars, 22, cardMiddle, rect.y + 74);
+		drawStars(m_canvas, record.stars, 20, cardMiddle, rect.y + 56);
 		const std::string best = record.bestSeconds > 0 ? formatTime(record.bestSeconds, true) : "Sin terminar";
-		m_canvas.drawText(best, 15, cardMiddle, rect.y + 110, palette::kTextDim, Align::Center);
+		m_canvas.drawText(best, 14, cardMiddle, rect.y + 86, palette::kTextDim, Align::Center);
 	}
 	const char* footer = m_usesGamepad ? "{elegir}: jugar · {volver}: volver" : "Flechas e Intro, o ratón · {volver}: volver";
 	m_canvas.drawText(nameControls(footer), 17, middle, 630, palette::kTextDim, Align::Center);
@@ -271,7 +274,7 @@ void App::drawHelp() {
 		{m_usesGamepad ? "Palanca derecha" : "Ratón o flechas", "Mirar"},
 		{"{vista}", "Ver las paredes en malla, sólidas o al estilo DOOM"},
 		{"{mapa}", "Mapa de lo que has explorado. El tiempo sigue corriendo"},
-		{"{pista}", "Pista: enseña el camino 8 segundos y suma 15 al reloj"},
+		{"{pista}", "Pista: enseña por dónde seguir 8 segundos y suma 15 al reloj"},
 		{"{pausa}", "Pausa"},
 		{"F11", "Pantalla completa"},
 	};
@@ -284,7 +287,8 @@ void App::drawHelp() {
 	m_canvas.drawText("Abajo se enciende por dónde hay paso: en blanco si no lo has cruzado y en verde si sí.", 18, middle, y + 14, palette::kTextDim, Align::Center);
 	m_canvas.drawText("Con gravedad, si pisas una trampilla te caes a la planta de abajo. No duele.", 18, middle, y + 44, palette::kTextDim, Align::Center);
 	m_canvas.drawText("Los vigilantes te siguen si te ven en línea recta. Si te tocan, vuelves al principio.", 18, middle, y + 74, palette::kTextDim, Align::Center);
-	m_menu.placeRows(middle, 600, 240);
+	m_canvas.drawText("Cada puerta se abre con la llave de su color, que está siempre antes de ella.", 18, middle, y + 104, palette::kTextDim, Align::Center);
+	m_menu.placeRows(middle, 620, 240);
 	m_menu.drawRows(m_canvas);
 }
 

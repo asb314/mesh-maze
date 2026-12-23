@@ -49,6 +49,11 @@ SDL_Scancode keyOfButton(SDL_GamepadButton button, bool isMenu) {
 	}
 }
 
+int countKeys(const Session& session) {
+	const std::vector<Lock>& locks = session.locks();
+	return static_cast<int>(std::count_if(locks.begin(), locks.end(), [](const Lock& lock) { return lock.hasKey; }));
+}
+
 } // namespace
 
 App::App(SDL_Window* window, const std::string& savePath) : m_window(window), m_savePath(savePath) {
@@ -113,9 +118,9 @@ void App::startFreeMaze() {
 
 void App::startSession(const Level& level) {
 	m_session = std::make_unique<Session>(level);
-	std::vector<Panel> panels = listWalls(m_session->maze());
+	std::vector<Panel> panels = listWalls(m_session->layout()); // sin las puertas: se dibujan aparte
 	if (level.gravity) {
-		const std::vector<Panel> floors = listHatchPanels(m_session->maze());
+		const std::vector<Panel> floors = listHatchPanels(m_session->layout());
 		panels.insert(panels.end(), floors.begin(), floors.end());
 	}
 	m_renderer.setPanels(panels);
@@ -162,6 +167,15 @@ void App::playEvents() {
 			break;
 		case GameEvent::ExitReached:
 			m_sounds.play(Sound::Win);
+			break;
+		case GameEvent::KeyTaken:
+			m_sounds.play(Sound::Key);
+			break;
+		case GameEvent::DoorOpened:
+			m_sounds.play(Sound::Door);
+			break;
+		case GameEvent::DoorBlocked:
+			m_sounds.play(Sound::Locked);
 			break;
 		case GameEvent::GuardAlerted:
 			m_sounds.play(Sound::Alert);
@@ -543,6 +557,8 @@ void App::draw() {
 			m_canvas.fillRect({0, 0, m_canvas.width(), Canvas::kHeight}, {0.8f, 0.05f, 0.03f, flash});
 			const char* notice = "¡Te han atrapado! Vuelves al principio, con tus cristales";
 			drawNotice(m_canvas, notice, 556, static_cast<float>(std::min(1.0, m_caughtLeft)));
+		} else if (const int lock = m_session->blockingLock(); lock >= 0) {
+			drawNotice(m_canvas, std::string("Cerrada: busca la llave ") + palette::kLocks[lock].name, 556);
 		} else if (left > 0 && !m_session->level().tip.empty()) {
 			drawNotice(m_canvas, nameControls(m_session->level().tip), 556, static_cast<float>(std::min(1.0, left)));
 		}
@@ -563,7 +579,7 @@ std::string App::describe() const {
 	if (m_session) {
 		text += " nivel=" + std::to_string(m_levelIndex + 1) + " celda=" + std::to_string(m_session->currentCell()) +
 				" cristales=" + std::to_string(m_session->takenCount()) + " tiempo=" + formatTime(m_session->seconds(), true) +
-				" atrapado=" + std::to_string(m_session->timesCaught()) + " estrellas=" + std::to_string(m_session->stars()) +
+				" llaves=" + std::to_string(countKeys(*m_session)) + " atrapado=" + std::to_string(m_session->timesCaught()) + " estrellas=" + std::to_string(m_session->stars()) +
 				" giro=" + std::to_string(std::lround(m_session->look().yaw * 180 / std::numbers::pi));
 	}
 	return text;

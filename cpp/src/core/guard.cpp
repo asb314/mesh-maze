@@ -65,7 +65,7 @@ void Guard::reset(const Maze& maze) {
 	m_memory = 0;
 }
 
-bool Guard::step(const Maze& maze, bool gravity, const Vec3& player, double seconds) {
+bool Guard::step(const Maze& layout, const Maze& maze, bool gravity, const Vec3& player, double seconds) {
 	m_previous = m_position;
 	const int playerCell = maze.indexAt(player);
 	// La celda de inicio es un refugio: ahí ni lo ve ni lo sigue.
@@ -90,11 +90,11 @@ bool Guard::step(const Maze& maze, bool gravity, const Vec3& player, double seco
 	}
 
 	if (m_memory > 0) {
-		moveTo(maze, gravity, playerCell, player, kChaseSpeed * seconds);
+		moveTo(layout, gravity, playerCell, player, kChaseSpeed * seconds);
 		return isDiscovery;
 	}
 	const Vec3 goal = centerOf(maze.cellOf(m_target));
-	moveTo(maze, gravity, m_target, goal, kPatrolSpeed * seconds);
+	moveTo(layout, gravity, m_target, goal, kPatrolSpeed * seconds);
 	if (m_position == goal) {
 		m_target = m_zone[m_random.below(static_cast<int>(m_zone.size()))];
 		m_pause = kPatrolPause;
@@ -103,16 +103,16 @@ bool Guard::step(const Maze& maze, bool gravity, const Vec3& player, double seco
 }
 
 // Da un paso hacia un punto de esa celda. Mientras no esté en ella, va hacia la siguiente puerta.
-void Guard::moveTo(const Maze& maze, bool gravity, int cell, const Vec3& point, double distance) {
+void Guard::moveTo(const Maze& layout, bool gravity, int cell, const Vec3& point, double distance) {
 	Vec3 goal = point;
-	const int current = maze.indexAt(m_position);
+	const int current = layout.indexAt(m_position);
 	if (current != cell) {
 		if (m_routeFrom != current || m_routeTo != cell) {
 			m_routeFrom = current;
 			m_routeTo = cell;
-			m_routeNext = findPath(maze, current, cell)[1];
+			m_routeNext = findPath(layout, current, cell)[1];
 		}
-		goal = gateOf(maze, gravity, current, m_routeNext, m_position);
+		goal = gateOf(layout, gravity, current, m_routeNext, m_position);
 	}
 	const Vec3 way = goal - m_position;
 	const double left = length(way);

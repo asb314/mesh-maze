@@ -24,31 +24,40 @@ constexpr double kStrideLength = 0.6;
 constexpr int kPatrolRange = 6;
 constexpr int kSafeSteps = 4;
 
-Maze buildMaze(const Level& level) {
-	Maze maze = generateMaze(level.size, level.seed, level.longCorridors);
-	if (level.guards > 0) {
-		openLoops(maze, level.size * level.size, level.seed);
-	}
-	return maze;
-}
+// Lo que tarda en abrirse una puerta. Solo es dibujo: se puede pasar desde el primer momento.
+constexpr double kDoorSeconds = 0.5;
 
-// Diez segundos de margen, dos por celda del camino y quince por vigilante, que obliga a esperar o a
-// dar un rodeo. Redondeado hacia arriba a múltiplos de cinco.
-double targetFor(const Maze& maze, int guards) {
-	const double steps = static_cast<double>(findPath(maze, maze.start, maze.exit).size()) - 1;
-	return std::ceil((10 + 2 * steps + 15 * guards) / 5) * 5;
+// Diez segundos de margen, dos por celda del camino, quince por vigilante, que obliga a esperar o a dar
+// un rodeo, y diez por llave, que hay que encontrar. Redondeado hacia arriba a múltiplos de cinco.
+double targetFor(const Maze& layout, const std::vector<Lock>& locks, int guards) {
+	// Del inicio a la primera llave, de ahí a la segunda... y a la salida. Las puertas pillan de paso.
+	double steps = 0;
+	int from = layout.start;
+	for (const Lock& lock : locks) {
+		steps += stepsFrom(layout, from)[lock.keyCell];
+		from = lock.keyCell;
+	}
+	steps += stepsFrom(layout, from)[layout.exit];
+	return std::ceil((10 + 2 * steps + 15 * guards + 10 * static_cast<double>(locks.size())) / 5) * 5;
 }
 
 } // namespace
 
-Session::Session(const Level& level)
-	: m_level(level),
-	  m_maze(buildMaze(level)),
-	  m_current(m_maze.start),
-	  m_visited(m_maze.links.size(), false),
-	  m_crossed(m_maze.links.size(), 0),
-	  m_targetSeconds(targetFor(m_maze, level.guards)) {
-	m_visited[m_current] = true;
+Session::Session(const Level& level) : m_level(level) {
+	m_maze = generateMaze(level.size, level.seed, level.longCorridors);
+	m_locks = placeLocks(m_maze, level.doors, level.seed);
+	if (level.guards > 0) {
+		openLoops(m_maze, level.size * level.size, level.seed);
+	}
+	m_layout = m_maze;
+	for (const Lock& lock : m_locks) {
+		setLink(m_layout, lock.cell, lock.direction, true);
+	}
+	m_targetSeconds = targetFor(m_layout, m_locks, level.guards);
+
+	m_visited.assign(m_maze.links.size(), false);
+	m_crossed.assign(m_maze.links.size(), 0);
+	m_visited[m_maze.start] = true;
 	placeCrystals();
 	placeGuards();
 	standAtStart();
@@ -67,8 +76,10 @@ void Session::standAtStart() {
 // Los cristales van en callejones sin salida elegidos al azar: así hay motivo para explorarlos.
 void Session::placeCrystals() {
 	std::vector<int> deadEnds;
-	for (int cell = 0; cell < m_maze.cellCount(); ++cell) {
-		if (m_maze.linkCount(cell) == 1 && cell != m_maze.start && cell != m_maze.exit) {
+	for (int cell = 0; cell < m_layout.cellCount(); ++cell) {
+		const bool hasKey =
+			std::any_of(m_locks.begin(), m_locks.end(), [&](const Lock& lock) { return lock.keyCell == cell; });
+		if (m_layout.linkCount(cell) == 1 && cell != m_layout.start && cell != m_layout.exit && !hasKey) {
 			deadEnds.push_back(cell);
 		}
 	}
@@ -85,12 +96,12 @@ void Session::placeGuards() {
 	if (m_level.guards == 0) {
 		return;
 	}
-	const std::vector<int> path = findPath(m_maze, m_maze.start, m_maze.exit);
-	const std::vector<int> fromStart = stepsFrom(m_maze, m_maze.start);
+	const std::vector<int> path = findPath(m_layout, m_layout.start, m_layout.exit);
+	const std::vector<int> fromStart = stepsFrom(m_layout, m_layout.start);
 	const int last = static_cast<int>(path.size()) - 1;
 	for (int i = 0; i < m_level.guards; ++i) {
 		const int home = path[std::max(last * (i + 1) / (m_level.guards + 1), std::min(kSafeSteps + 1, last))];
-		const std::vector<int> fromHome = stepsFrom(m_maze, home);
+		const std::vector<int> fromHome = stepsFrom(m_layout, home);
 		std::vector<int> zone = {home};
 		for (int cell = 0; cell < m_maze.cellCount(); ++cell) {
 			if (cell != home && fromHome[cell] <= kPatrolRange && fromStart[cell] > kSafeSteps) {
@@ -142,6 +153,7 @@ void Session::step(const PlayerInput& input, double seconds) {
 	m_hintLeft = std::max(0.0, m_hintLeft - seconds);
 	enterCell(m_maze.indexAt(m_position));
 	touchThings();
+	touchLocks(seconds);
 	if (m_started && !m_finished) {
 		stepGuards(seconds);
 	}
@@ -150,7 +162,7 @@ void Session::step(const PlayerInput& input, double seconds) {
 void Session::stepGuards(double seconds) {
 	bool isCaught = false;
 	for (Guard& guard : m_guards) {
-		if (guard.step(m_maze, m_level.gravity, m_position, seconds)) {
+		if (guard.step(m_layout, m_maze, m_level.gravity, m_position, seconds)) {
 			m_events.push_back(GameEvent::GuardAlerted);
 		}
 		isCaught = isCaught || (m_current != m_maze.start && guard.touches(m_position));
@@ -237,6 +249,48 @@ void Session::touchThings() {
 		m_finished = true;
 		m_events.push_back(GameEvent::ExitReached);
 	}
+}
+
+// Coge las llaves y abre las puertas que tenga al lado.
+void Session::touchLocks(double seconds) {
+	int blocking = -1;
+	for (std::size_t i = 0; i < m_locks.size(); ++i) {
+		Lock& lock = m_locks[i];
+		if (!lock.hasKey && length(m_position - centerOf(m_maze.cellOf(lock.keyCell))) < kReach) {
+			lock.hasKey = true;
+			m_events.push_back(GameEvent::KeyTaken);
+		}
+		if (lock.isOpen) {
+			lock.openness = std::min(1.0, lock.openness + seconds / kDoorSeconds);
+		} else if (isAtDoor(m_maze, lock, m_level.gravity, m_position)) {
+			if (lock.hasKey) {
+				lock.isOpen = true;
+				setLink(m_maze, lock.cell, lock.direction, true);
+				m_events.push_back(GameEvent::DoorOpened);
+			} else {
+				blocking = static_cast<int>(i);
+			}
+		}
+	}
+	if (blocking >= 0 && m_blockingLock < 0) {
+		m_events.push_back(GameEvent::DoorBlocked); // solo al llegar, no todo el rato
+	}
+	m_blockingLock = blocking;
+}
+
+std::vector<int> Session::hintPath() const {
+	for (const Lock& lock : m_locks) {
+		if (lock.isOpen) {
+			continue;
+		}
+		if (!lock.hasKey) {
+			return findPath(m_maze, m_current, lock.keyCell);
+		}
+		std::vector<int> path = findPath(m_maze, m_current, lock.cell);
+		path.push_back(m_maze.neighborOf(lock.cell, lock.direction)); // el otro lado de la puerta
+		return path;
+	}
+	return findPath(m_maze, m_current, m_maze.exit);
 }
 
 void Session::showHint() {

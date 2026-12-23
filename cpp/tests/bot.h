@@ -28,6 +28,7 @@ public:
 	bool sneakTo(int goal) {
 		const Maze& maze = m_session.maze();
 		const double limit = m_session.seconds() + 400;
+		double waited = 0;
 		while (m_session.currentCell() != goal && !m_session.isFinished()) {
 			if (m_session.seconds() > limit) {
 				return false;
@@ -35,13 +36,21 @@ public:
 			// A cuántos pasos está cada celda del vigilante más cercano.
 			std::vector<int> gap(maze.links.size(), 99);
 			for (const Guard& guard : m_session.guards()) {
-				const std::vector<int> steps = stepsFrom(maze, maze.indexAt(guard.position()));
+				const std::vector<int> steps = stepsFrom(m_session.layout(), maze.indexAt(guard.position()));
 				for (std::size_t i = 0; i < gap.size(); ++i) {
 					gap[i] = std::min(gap[i], steps[i]);
 				}
 			}
 			const int here = m_session.currentCell();
-			int next = stepAvoiding(here, goal, gap);
+			// Si lleva mucho esperando se arriesga más: mira solo los próximos pasos y se conforma con que no
+			// lo vean, aunque pase cerca.
+			const bool isBold = waited > 8;
+			if (isBold) {
+				for (std::size_t i = 0; i < gap.size(); ++i) {
+					gap[i] = gap[i] <= 1 || isSeen(static_cast<int>(i)) ? std::min(gap[i], 2) : std::max(gap[i], 3);
+				}
+			}
+			int next = stepAvoiding(here, goal, gap, isBold ? 3 : 6);
 			if (next < 0) {
 				next = here;
 				for (int direction = 0; direction < kDirectionCount; ++direction) {
@@ -54,11 +63,36 @@ public:
 				for (int frame = 0; frame < 12; ++frame) {
 					m_session.step({0.001, 0, false, false}, kFrame); // quieto del todo, el reloj no arrancaría
 				}
+				waited += 0.1;
 				continue;
 			}
 			const int caught = m_session.timesCaught();
 			if (!goTo(next) && m_session.timesCaught() == caught) {
 				return false; // atascado
+			}
+			if (m_session.timesCaught() != caught) {
+				waited = 0;
+			}
+		}
+		return true;
+	}
+
+	// Coge todas las llaves y abre todas las puertas, en orden.
+	bool openDoors() {
+		for (const Lock& lock : m_session.locks()) {
+			// Si lo atrapan de camino a la puerta, vuelve a ir: la llave la conserva.
+			while (!lock.isOpen) {
+				const int caught = m_session.timesCaught();
+				const int beyond = m_session.maze().neighborOf(lock.cell, lock.direction);
+				if (!sneakTo(lock.hasKey ? lock.cell : lock.keyCell)) {
+					return false;
+				}
+				if (lock.hasKey && m_session.currentCell() == lock.cell) {
+					const bool isThrough = m_session.level().gravity ? walkTo(lock.cell, beyond) : flyTo(beyond);
+					if (!isThrough && m_session.timesCaught() == caught) {
+						return false; // atascado
+					}
+				}
 			}
 		}
 		return true;
@@ -67,9 +101,19 @@ public:
 private:
 	static constexpr double kFrame = 1.0 / 120;
 
+	bool isSeen(int cell) const {
+		const Maze& maze = m_session.maze();
+		for (const Guard& guard : m_session.guards()) {
+			if (canSee(maze, m_session.level().gravity, maze.indexAt(guard.position()), cell)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	// Primer paso del camino más corto que no se acerca a menos de tres celdas de un vigilante; -1 si no
-	// hay. Solo cuentan los próximos seis pasos: más allá, ya se habrá movido.
-	int stepAvoiding(int from, int goal, const std::vector<int>& gap) const {
+	// hay. Solo cuentan los `ahead` próximos pasos: más allá, ya se habrá movido.
+	int stepAvoiding(int from, int goal, const std::vector<int>& gap, int ahead) const {
 		const Maze& maze = m_session.maze();
 		std::vector<int> first(maze.links.size(), -1);
 		std::vector<int> steps(maze.links.size(), 0);
@@ -81,7 +125,7 @@ private:
 					continue;
 				}
 				steps[next] = steps[queue[i]] + 1;
-				if (steps[next] <= 6 && gap[next] < 3) {
+				if (steps[next] <= ahead && gap[next] < 3) {
 					continue;
 				}
 				first[next] = queue[i] == from ? next : first[queue[i]];

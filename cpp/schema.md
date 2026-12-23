@@ -28,8 +28,9 @@ cpp/
 | `maze.h` | `Maze`: crear el laberinto, buscar caminos, listar paredes y chocar con ellas |
 | `movement.h` | un instante de movimiento, volando (`stepFlight`) o andando (`stepWalk`) |
 | `guard.h` | `Guard`: un vigilante, con su ronda, lo que ve y cómo persigue |
+| `lock.h` | `Lock`: una puerta de color y su llave, y dónde se ponen |
 | `level.h` | `Level` y la lista de niveles |
-| `session.h` | `Session`: una partida, con jugador, cristales, vigilantes, reloj, pista y estrellas |
+| `session.h` | `Session`: una partida, con jugador, cristales, llaves, vigilantes, reloj, pista y estrellas |
 | `hearing.h` | `hearGuards`: con qué fuerza llega a cada oído el zumbido de los vigilantes |
 | `progress.h` | `Progress`: lo que se guarda entre partidas |
 
@@ -64,6 +65,8 @@ cpp/
 - Una celda mide 1 y la `y` es la altura. Índice de celda: `x + size * (y + size * z)`.
 - `Maze::links` lleva 6 bits por celda, uno por dirección (+x, -x, +y, -y, +z, -z). La contraria de `d` es
   `d ^ 1`.
+- `Session` tiene dos laberintos: `maze()`, tal como está ahora, y `layout()`, con todas las puertas abiertas.
+  Con el segundo se dibujan las paredes y se mueven los vigilantes.
 - Las estrellas son 3 bits: salida 1, cristales 2, tiempo 4.
 - `progreso.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo).
 

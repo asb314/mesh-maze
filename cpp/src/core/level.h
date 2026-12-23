@@ -10,6 +10,8 @@ inline constexpr int kMaterialCount = 4;
 
 // Los que admite el laberinto libre, y los que caben en el sombreador de paredes (shaders.h).
 inline constexpr int kMaxGuards = 3;
+// Una por color (palette.h).
+inline constexpr int kMaxDoors = 3;
 
 // Las reglas y el aspecto de un laberinto. De aquí sale todo lo demás.
 struct Level {
@@ -23,6 +25,7 @@ struct Level {
 	Material material = Material::Brick;
 	int crystals = 3;
 	int guards = 0; // vigilantes; con alguno, el laberinto tiene además caminos alternativos
+	int doors = 0;	// puertas de color en el camino a la salida, cada una con su llave
 };
 
 // Los niveles del juego, en orden. Para añadir uno basta con añadir una línea en level.cpp.

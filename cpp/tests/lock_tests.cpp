@@ -1,0 +1,132 @@
+#include "bot.h"
+
+#include "doctest/doctest.h"
+
+#include <iterator>
+#include <set>
+
+using namespace meshmaze;
+
+namespace {
+
+constexpr double kFrame = 1.0 / 120;
+
+Level freeLevel(int size, const std::string& seed, bool gravity, int guards, int doors) {
+	return {"libre", "", "", size, seed, gravity, false, Material::Plain, size, guards, doors};
+}
+
+} // namespace
+
+TEST_CASE("Las llaves salen siempre en orden: cada una antes de su puerta, y la salida tras la última") {
+	for (int size = 3; size <= 12; ++size) {
+		for (int doors = 1; doors <= kMaxDoors; ++doors) {
+			for (const int guards : {0, 2}) {
+				CAPTURE(size);
+				CAPTURE(doors);
+				CAPTURE(guards);
+				const Session session(freeLevel(size, "prueba", false, guards, doors));
+				REQUIRE(static_cast<int>(session.locks().size()) == doors);
+				Maze maze = session.maze();
+				for (const Lock& lock : session.locks()) {
+					const int beyond = maze.neighborOf(lock.cell, lock.direction);
+					const std::vector<int> steps = stepsFrom(maze, maze.start);
+					CHECK(steps[lock.keyCell] < kUnreachable);
+					CHECK(steps[lock.cell] < kUnreachable);
+					CHECK(steps[beyond] == kUnreachable); // no hay rodeo, ni con los pasos de más
+					CHECK(steps[maze.exit] == kUnreachable);
+					CHECK(findPath(maze, maze.start, maze.exit).empty());
+					setLink(maze, lock.cell, lock.direction, true);
+				}
+				// Con todas abiertas se llega a todas partes.
+				for (const int steps : stepsFrom(maze, maze.start)) {
+					REQUIRE(steps < kUnreachable);
+				}
+				CHECK(maze.links == session.layout().links);
+				for (const Crystal& crystal : session.crystals()) {
+					for (const Lock& lock : session.locks()) {
+						CHECK(crystal.cell != lock.keyCell);
+					}
+				}
+			}
+		}
+	}
+}
+
+TEST_CASE("Cualquier laberinto libre con puertas se puede terminar") {
+	for (const bool gravity : {false, true}) {
+		for (const char* seed : {"a", "b", "c", "d", "e", "f"}) {
+			CAPTURE(seed);
+			CAPTURE(gravity);
+			Session session(freeLevel(4, seed, gravity, 0, 2));
+			Bot bot(session);
+			REQUIRE(bot.openDoors());
+			REQUIRE(bot.goTo(session.maze().exit));
+			CHECK(session.isFinished());
+		}
+	}
+}
+
+TEST_CASE("Sin la llave no se pasa: avisa una vez. Con ella, la puerta se abre y así se queda") {
+	Session session(freeLevel(4, "puerta", false, 0, 1));
+	const Lock& lock = session.locks()[0];
+	const int beyond = session.maze().neighborOf(lock.cell, lock.direction);
+	Bot bot(session);
+	REQUIRE(bot.goTo(lock.cell));
+	session.takeEvents();
+	REQUIRE_FALSE(lock.hasKey);
+	const auto push = [&] {
+		const Vec3 way = centerOf(session.maze().cellOf(beyond)) - session.position();
+		session.turn(std::atan2(way[0], -way[2]) - session.look().yaw, 0);
+		for (int frame = 0; frame < 60; ++frame) {
+			session.step({axisOf(lock.direction) == 1 ? 0.0 : 1.0, 0, lock.direction == Up, lock.direction == Down}, kFrame);
+		}
+	};
+	push();
+	CHECK(session.currentCell() == lock.cell);
+	CHECK(session.blockingLock() == 0);
+	CHECK(session.takeEvents() == std::vector<GameEvent>{GameEvent::DoorBlocked});
+
+	REQUIRE(bot.goTo(lock.keyCell));
+	CHECK(lock.hasKey);
+	CHECK(session.blockingLock() == -1);
+	CHECK(session.takeEvents() == std::vector<GameEvent>{GameEvent::KeyTaken});
+	REQUIRE(bot.goTo(lock.cell));
+	push();
+	CHECK(lock.isOpen);
+	CHECK(session.currentCell() == beyond);
+	CHECK(session.takeEvents()[0] == GameEvent::DoorOpened);
+	session.step({}, 1);
+	CHECK(lock.openness == 1);
+	CHECK(session.maze().links == session.layout().links);
+}
+
+TEST_CASE("La pista lleva a la llave, luego a la puerta y al final a la salida") {
+	Session session(freeLevel(5, "pista", false, 0, 1));
+	const Lock& lock = session.locks()[0];
+	Bot bot(session);
+	CHECK(session.hintPath().back() == lock.keyCell);
+	REQUIRE(bot.goTo(lock.keyCell));
+	CHECK(session.hintPath().front() == lock.keyCell);
+	CHECK(session.hintPath().back() == session.maze().neighborOf(lock.cell, lock.direction));
+	REQUIRE(bot.openDoors());
+	CHECK(session.hintPath().back() == session.maze().exit);
+}
+
+TEST_CASE("Una puerta cerrada tapa la vista de los vigilantes, pero no les corta el paso") {
+	Session session(freeLevel(6, "vigilada", false, kMaxGuards, 1));
+	const Lock& lock = session.locks()[0];
+	const int beyond = session.maze().neighborOf(lock.cell, lock.direction);
+	CHECK_FALSE(canSee(session.maze(), false, lock.cell, beyond));
+	CHECK(canSee(session.layout(), false, lock.cell, beyond));
+
+	const std::vector<int> steps = stepsFrom(session.maze(), session.maze().start);
+	std::set<bool> sides[kMaxGuards]; // a qué lado de la puerta ha estado cada uno
+	for (int frame = 0; frame < 120 / kFrame; ++frame) {
+		session.step({0.001, 0, false, false}, kFrame);
+		for (int i = 0; i < kMaxGuards; ++i) {
+			sides[i].insert(steps[session.maze().indexAt(session.guards()[i].position())] == kUnreachable);
+		}
+	}
+	CHECK(std::any_of(std::begin(sides), std::end(sides), [](const std::set<bool>& both) { return both.size() == 2; }));
+	CHECK_FALSE(lock.isOpen);
+}

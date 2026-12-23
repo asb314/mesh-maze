@@ -42,6 +42,14 @@ struct Scene {
 
 	void addLine(const Vec3& from, const Vec3& to, const Color3& color, double width);
 	void addPoint(const Vec3& position, const Color3& color, double size);
+	// Puertas de color. `openness`, de 0 (cerrada) a 1, es cuánto se han apartado sus dos hojas.
+	struct Door {
+		Panel panel;
+		Color3 color;
+		double openness;
+	};
+	std::vector<Door> doors;
+
 	// Las doce aristas de un cubo, girado `angle` radianes sobre sí mismo.
 	void addCube(const Vec3& center, double half, double angle, const Color3& color, double width);
 	// Un aro alrededor de `center`. `u` y `v` son dos flechas en ángulo recto, tan largas como su radio.
@@ -75,6 +83,7 @@ private:
 		GLuint normal = 0;
 	};
 
+	void setDoors(const std::vector<Scene::Door>& doors);
 	void drawWalls(const Scene& scene, const Matrix& matrix, int mode);
 	void drawGuides(const Scene& scene, const Matrix& matrix, int width, int height, float lineScale);
 
@@ -83,6 +92,7 @@ private:
 	ShaderProgram m_pointProgram;
 	ShaderProgram m_solidProgram;
 	VertexList m_walls;
+	VertexList m_doors; // doce vértices por puerta: dos hojas de dos triángulos
 	VertexList m_lines;
 	VertexList m_points;
 	VertexList m_solids;

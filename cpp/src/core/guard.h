@@ -14,14 +14,16 @@ inline constexpr int kGuardSight = 5;
 inline constexpr double kGuardReach = 0.4;
 
 // Un vigilante: una luz roja que patrulla cerca de su sitio y persigue al jugador si lo ve.
-// Va por los mismos pasos que el jugador, trampillas incluidas, pero flota: ni cae ni choca.
+// Va por los mismos pasos que el jugador, trampillas incluidas, pero flota: ni cae ni choca. Las puertas
+// no lo paran, aunque cerradas sí le tapan la vista.
 class Guard {
 public:
 	// `home` es su sitio y `zone`, las celdas entre las que patrulla. `seed` decide sus rondas.
 	Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed);
 
-	// Avanza un instante. Devuelve true si acaba de descubrir al jugador.
-	bool step(const Maze& maze, bool gravity, const Vec3& player, double seconds);
+	// Avanza un instante. Devuelve true si acaba de descubrir al jugador. `layout` es el laberinto con las
+	// puertas abiertas, por donde se mueve, y `maze`, tal como está ahora, lo que le deja ver.
+	bool step(const Maze& layout, const Maze& maze, bool gravity, const Vec3& player, double seconds);
 	// Vuelve a su sitio y se olvida del jugador.
 	void reset(const Maze& maze);
 
@@ -31,7 +33,7 @@ public:
 	Vec3 positionAt(double blend) const { return m_previous + (m_position - m_previous) * blend; }
 
 private:
-	void moveTo(const Maze& maze, bool gravity, int cell, const Vec3& point, double distance);
+	void moveTo(const Maze& layout, bool gravity, int cell, const Vec3& point, double distance);
 
 	int m_home;
 	std::vector<int> m_zone;

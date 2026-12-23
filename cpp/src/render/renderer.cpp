@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <numbers>
+#include <utility>
 
 namespace meshmaze {
 
@@ -111,6 +112,7 @@ Renderer::Renderer()
 	  m_pointProgram(std::string(shaders::kVersion) + shaders::kPointVertex, std::string(shaders::kVersion) + shaders::kColorFragment),
 	  m_solidProgram(std::string(shaders::kVersion) + shaders::kSolidVertex, std::string(shaders::kVersion) + shaders::kColorFragment),
 	  m_walls(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}}),
+	  m_doors(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}}),
 	  m_lines(m_lineProgram, {{"from", 3}, {"to", 3}, {"color", 4}}, true),
 	  m_points(m_pointProgram, {{"position", 3}, {"color", 4}}),
 	  m_solids(m_solidProgram, {{"position", 3}, {"color", 3}}) {
@@ -169,6 +171,41 @@ Matrix Renderer::viewProjection(const Camera& camera, double aspect) {
 	return matrix;
 }
 
+// Sube las puertas a la tarjeta gráfica. Va en cada fotograma, porque se mueven al abrirse.
+void Renderer::setDoors(const std::vector<Scene::Door>& doors) {
+	std::vector<float> values;
+	for (const auto& [panel, color, openness] : doors) {
+		// Las hojas se apartan en horizontal. En las paredes de eje x, eso es la v del panel.
+		const int slide = panel.axis == 0 ? 1 : 0;
+		for (const bool isSecond : {false, true}) {
+			// Trozo que se ve de la hoja, y qué parte de su dibujo: el borde de fuera desaparece en la pared.
+			const double inner = 0.5 * (1 - openness);
+			const std::array<double, 2> place = isSecond ? std::array{1 - inner, 1.0} : std::array{0.0, inner};
+			const std::array<double, 2> image = isSecond ? std::array{0.5, 0.5 + inner} : std::array{0.5 - inner, 0.5};
+			for (const auto& [along, across] : {std::pair{0, 0}, {1, 0}, {1, 1}, {0, 0}, {1, 1}, {0, 1}}) {
+				std::array<double, 2> at; // en el panel, de 0 a 1
+				std::array<double, 2> uv;
+				at[slide] = place[along];
+				at[1 - slide] = across;
+				uv[slide] = image[along];
+				uv[1 - slide] = across;
+				Vec3 position = {0, 0, 0};
+				for (int axis = 0; axis < 3; ++axis) {
+					position[axis] = panel.corner[axis];
+				}
+				for (int side = 0; side < 2; ++side) {
+					position[(panel.axis + 1 + side) % 3] += panel.from[side] + at[side] * (panel.to[side] - panel.from[side]);
+				}
+				append(values, position);
+				values.push_back(static_cast<float>(uv[0]));
+				values.push_back(static_cast<float>(uv[1]));
+				values.push_back(static_cast<float>(panel.axis));
+			}
+		}
+	}
+	m_doors.setData(values.data(), values.size());
+}
+
 void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode) {
 	const Vec3& eye = scene.camera.eye;
 	const auto toFloat = [](double value) { return static_cast<float>(value); };
@@ -195,8 +232,16 @@ void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode) {
 		glActiveTexture(GL_TEXTURE0);
 		glBindTexture(GL_TEXTURE_2D, m_textures[m_material].color);
 	}
+	m_wallProgram.set("door", 0, 0, 0, 0);
 	m_walls.bind();
 	glDrawArrays(GL_TRIANGLES, 0, m_walls.count());
+
+	m_doors.bind();
+	for (std::size_t i = 0; i < scene.doors.size(); ++i) {
+		const Color3& color = scene.doors[i].color;
+		m_wallProgram.set("door", color[0], color[1], color[2], 1);
+		glDrawArrays(GL_TRIANGLES, static_cast<GLint>(i) * 12, 12);
+	}
 }
 
 // Todo lo que no son paredes: líneas, puntos y gemas.
@@ -229,6 +274,7 @@ void Renderer::draw(const Scene& scene, int bottom, int width, int height, float
 	m_lines.setData(scene.lines.data(), scene.lines.size());
 	m_points.setData(scene.points.data(), scene.points.size());
 	m_solids.setData(scene.solids.data(), scene.solids.size());
+	setDoors(scene.doors);
 
 	glViewport(0, bottom, width, height);
 	glClearColor(0.02f, 0.025f, 0.045f, 1);

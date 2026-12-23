@@ -71,14 +71,19 @@ struct Body {
 Maze generateMaze(int size, const std::string& seed, bool longCorridors = false);
 
 // Abre hasta `count` pasos más, para que haya caminos alternativos: sin ellos, un vigilante en medio
-// del único camino no se podría rodear. Deja como están los callejones sin salida. La salida puede
-// cambiar de sitio, porque sigue siendo la celda más lejana.
+// del único camino no se podría rodear. Deja como están los callejones sin salida, y no
+// abre rodeos a las puertas cerradas. Sin puertas, la salida puede cambiar de sitio: sigue siendo la
+// celda más lejana.
 void openLoops(Maze& maze, int count, const std::string& seed);
 
-// A cuántos pasos está cada celda de `from`.
+// Abre o cierra un paso, por sus dos lados.
+void setLink(Maze& maze, int cell, int direction, bool isOpen);
+
+// A cuántos pasos está cada celda de `from`. Las que quedan tras una puerta cerrada, a kUnreachable.
+inline constexpr int kUnreachable = 1'000'000;
 std::vector<int> stepsFrom(const Maze& maze, int from);
 
-// Camino más corto de una celda a otra, con las dos incluidas.
+// Camino más corto de una celda a otra, con las dos incluidas. Vacío si no se puede llegar.
 std::vector<int> findPath(const Maze& maze, int from, int to);
 
 std::vector<Panel> listWalls(const Maze& maze);

@@ -21,6 +21,15 @@ int nearestDirection(const Vec3& arrow) {
 	return axis * 2 + (arrow[axis] < 0 ? 1 : 0);
 }
 
+// Una llave tumbada, de 30 unidades de largo. `x` es su izquierda e `y`, su centro.
+void drawKeyIcon(Canvas& canvas, float x, float y, const Rgba& color) {
+	canvas.fillRect({x, y - 7, 14, 14}, color, 7);
+	canvas.fillRect({x + 4, y - 3, 6, 6}, palette::kDark, 3);
+	canvas.fillRect({x + 13, y - 2, 17, 4}, color);
+	canvas.fillRect({x + 21, y + 2, 3, 5}, color);
+	canvas.fillRect({x + 27, y + 2, 3, 6}, color);
+}
+
 // Etiqueta sobre un punto del laberinto, con lo lejos que está. Fuera de la pantalla se pega al borde.
 void drawMarker(Canvas& canvas, const Camera& camera, const Vec3& point, const char* name, const Rgba& color) {
 	const Matrix matrix = Renderer::viewProjection(camera, canvas.width() / Canvas::kHeight);
@@ -97,6 +106,19 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& title
 	canvas.drawText("◆", 26, right - 112, 20, palette::kCyan, Align::Center);
 	const Rgba& crystalColor = session.takenCount() == total ? palette::kGold : palette::kText;
 	canvas.drawText(crystals, 24, right - 18, 22, crystalColor, Align::Right);
+
+	// Al lado, una llave por puerta: apagada mientras no se tenga.
+	const int count = static_cast<int>(session.locks().size());
+	if (count > 0) {
+		const float width = static_cast<float>(count) * 38 + 14;
+		const float left = right - 142 - width;
+		canvas.fillRect({left, 12, width, 58}, palette::kPanel, 10);
+		for (int i = 0; i < count; ++i) {
+			Rgba color = palette::lockRgba(i);
+			color.a = session.locks()[i].hasKey ? 1 : 0.3f;
+			drawKeyIcon(canvas, left + 11 + static_cast<float>(i) * 38, 41, color);
+		}
+	}
 }
 
 void drawExitMarker(Canvas& canvas, const Session& session, const Camera& camera) {
@@ -132,12 +154,12 @@ void drawKeyLights(Canvas& canvas, const Session& session, const std::array<std:
 	const Basis basis = basisOf({session.look().yaw, pitch});
 	const int forward = nearestDirection(basis.forward);
 	const int right = nearestDirection(basis.right);
-	// Hacia dónde sigue el camino a la salida, si hay una pista en marcha.
+	// Hacia dónde sigue el camino bueno, si hay una pista en marcha.
 	int hinted = -1;
 	if (session.isHintVisible()) {
-		const std::vector<int> path = findPath(session.maze(), session.currentCell(), session.maze().exit);
+		const std::vector<int> path = session.hintPath();
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
-			// path[0] es la celda actual. En la propia salida no hay más.
+			// path[0] es la celda actual. Si ya se está en la meta, no hay más.
 			if (path.size() > 1 && session.maze().neighborOf(session.currentCell(), direction) == path[1]) {
 				hinted = direction;
 			}
@@ -167,12 +189,29 @@ void drawKeyLights(Canvas& canvas, const Session& session, const std::array<std:
 		const bool isOpen = session.maze().hasLink(session.currentCell(), key.direction);
 		const bool isCrossed = session.hasCrossed(session.currentCell(), key.direction);
 		Rgba background = isCrossed ? palette::kGreen : isOpen ? palette::kText : palette::kButton;
+		int door = -1; // la puerta cerrada que hay en esa dirección
+		for (int i = 0; i < static_cast<int>(session.locks().size()); ++i) {
+			const Lock& lock = session.locks()[i];
+			const int beyond = session.maze().neighborOf(lock.cell, lock.direction);
+			const bool isHere = session.currentCell() == lock.cell && key.direction == lock.direction;
+			const bool isBehind = session.currentCell() == beyond && key.direction == oppositeOf(lock.direction);
+			if (!lock.isOpen && (isHere || isBehind)) {
+				door = i;
+				background = palette::lockRgba(i);
+			}
+		}
 		if (key.direction == hinted) {
 			background = palette::kGold;
 		}
 		const Rect box = {x, y, key.width, 36};
 		canvas.fillRect(box, background, 7);
-		canvas.drawTextIn(box, key.label, 18, isOpen ? palette::kDark : palette::kTextOff);
+		if (door >= 0) {
+			// Hueca, para no confundirla con un paso abierto.
+			canvas.fillRect({box.x + 3, box.y + 3, box.w - 6, box.h - 6}, palette::kDark, 5);
+			canvas.drawTextIn(box, key.label, 18, background);
+		} else {
+			canvas.drawTextIn(box, key.label, 18, isOpen ? palette::kDark : palette::kTextOff);
+		}
 		x += key.width + 8;
 	}
 }

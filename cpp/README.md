@@ -1,6 +1,6 @@
 # Mesh Maze (C++)
 
-El juego completo: laberintos cúbicos en 3D, con pasillos en las seis direcciones. Hay 15 niveles con
+El juego completo: laberintos cúbicos en 3D, con pasillos en las seis direcciones. Hay 18 niveles con
 tres estrellas cada uno, y un modo libre con laberintos al azar. Sale de la
 [versión web](../README.md), que sigue aparte como prototipo.
 
@@ -18,7 +18,7 @@ tardar menos del tiempo marcado. Se pueden ganar en partidas distintas.
 | Ratón o flechas | palanca derecha | mirar |
 | `1` `2` `3` | `X` | paredes en malla, sólidas o al estilo DOOM |
 | `Tab` | `LB` | mapa de lo explorado; el tiempo sigue corriendo |
-| `H` | `Y` | pista: enseña el camino 8 segundos y suma 15 al reloj |
+| `H` | `Y` | pista: enseña por dónde seguir 8 segundos y suma 15 al reloj |
 | `Esc` | `Start` | pausa |
 | `F11` | | pantalla completa |
 
@@ -31,8 +31,8 @@ son trampillas con escalera y pisar una te hace caer, sin daño.
 
 ### Los vigilantes
 
-Son luces rojas que patrullan los pasillos. Salen en los niveles 13, 14 y 15, y en el laberinto libre si se
-piden (de 0 a 3).
+Son luces rojas que patrullan los pasillos. Salen en los niveles 13, 14, 15 y 18, y en el laberinto libre si
+se piden (de 0 a 3).
 
 - Ven en línea recta, hasta 5 celdas. Al descubrirte se paran un momento y luego te siguen, algo más
   despacio que tú. Si te pierden de vista dos segundos y medio, vuelven a su ronda.
@@ -41,8 +41,25 @@ piden (de 0 a 3).
 - En la vista de malla se ven a través de las paredes. En las otras dos hay que guiarse por su luz y por su
   zumbido, que suena por el lado por el que llegarían.
 - Donde hay vigilantes, el laberinto tiene más pasos abiertos, para poder rodearlos.
+- Las puertas de color no los paran, pero cerradas les tapan la vista.
 
 Para cambiar su velocidad o su memoria, están al principio de `src/core/guard.cpp`.
+
+### Las llaves y las puertas
+
+Hay puertas violetas, naranjas y blancas, y cada una se abre con la llave de su color. Salen en los niveles
+16, 17 y 18, y en el laberinto libre si se piden (de 0 a 3).
+
+- Las llaves se cogen al pasar. Si se tiene la suya, la puerta se abre sola al acercarse y ya no se cierra.
+- La llave de una puerta está siempre antes de ella, así que no hay forma de quedarse encerrado.
+- Las puertas que hay son justo las del camino a la salida: hay que abrirlas todas.
+- Arriba se ve qué llaves se tienen. La tecla que lleva a una puerta cerrada se ve hueca, con el borde de su
+  color, y el mapa enseña las llaves y las puertas desde el principio.
+- La pista lleva a lo siguiente que hace falta: la llave, su puerta o la salida.
+- Si un vigilante te atrapa, conservas las llaves y las puertas siguen abiertas.
+
+Muchas puertas y vigilantes en un laberinto pequeño salen a veces muy difíciles: los pasillos son
+estrechos y no siempre hay por dónde rodear.
 
 ## Compilar
 
@@ -82,7 +99,8 @@ están en `src/app/script.h`. Un guion no toca el progreso guardado.
 - El progreso y las opciones se guardan en `%APPDATA%\Mesh Maze\progreso.txt`, en texto. Borrarlo
   empieza de cero.
 - La misma semilla da el mismo laberinto que en la versión web. Una prueba lo vigila: si cambia el
-  generador, cambian todos los niveles. Con vigilantes no coincide, porque se abren pasos de más.
+  generador, cambian todos los niveles. Con vigilantes o puertas no coincide, porque se abren y se
+  cierran pasos.
 - La partida avanza a pasos fijos de 1/120 s, así que va igual en cualquier pantalla.
 - No hay ficheros de imagen ni de sonido: las texturas y los sonidos se calculan al usarlos.
 - El texto usa las fuentes de Windows (Segoe UI).

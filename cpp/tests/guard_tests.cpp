@@ -46,10 +46,10 @@ TEST_CASE("Con vigilantes hay caminos alternativos, y el resto del laberinto no 
 		const Session session(level);
 		int added = 0;
 		for (int cell = 0; cell < tree.cellCount(); ++cell) {
-			CHECK((session.maze().links[cell] & tree.links[cell]) == tree.links[cell]); // no se cierra nada
-			added += session.maze().linkCount(cell) - tree.linkCount(cell);
+			CHECK((session.layout().links[cell] & tree.links[cell]) == tree.links[cell]); // no se cierra nada
+			added += session.layout().linkCount(cell) - tree.linkCount(cell);
 			if (tree.linkCount(cell) == 1) {
-				CHECK(session.maze().linkCount(cell) == 1); // los callejones siguen siéndolo
+				CHECK(session.layout().linkCount(cell) == 1); // los callejones siguen siéndolo
 			}
 		}
 		CHECK(added / 2 >= level.size * level.size / 2);
@@ -73,28 +73,28 @@ TEST_CASE("Descubre una vez, espera un momento, persigue y al perder de vista vu
 	const Vec3 seen = centerOf(maze.cellOf(3));
 	const Vec3 hidden = centerOf(maze.cellOf(maze.neighborOf(4, Up)));
 
-	CHECK_FALSE(guard.step(maze, false, hidden, kFrame));
+	CHECK_FALSE(guard.step(maze, maze, false, hidden, kFrame));
 	CHECK_FALSE(guard.isChasing());
-	CHECK(guard.step(maze, false, seen, kFrame));
+	CHECK(guard.step(maze, maze, false, seen, kFrame));
 	CHECK(guard.isChasing());
 	const Vec3 before = guard.position();
 	for (int frame = 0; frame < 48; ++frame) {
-		CHECK_FALSE(guard.step(maze, false, seen, kFrame)); // no avisa dos veces
+		CHECK_FALSE(guard.step(maze, maze, false, seen, kFrame)); // no avisa dos veces
 	}
 	CHECK(guard.position() == before);
 	for (int frame = 0; frame < 48; ++frame) {
-		guard.step(maze, false, seen, kFrame);
+		guard.step(maze, maze, false, seen, kFrame);
 	}
 	CHECK(guard.position()[0] > before[0] + 0.2);
 
 	guard.reset(maze);
-	guard.step(maze, false, seen, kFrame);
+	guard.step(maze, maze, false, seen, kFrame);
 	for (int frame = 0; frame < 2.4 / kFrame; ++frame) {
-		guard.step(maze, false, hidden, kFrame);
+		guard.step(maze, maze, false, hidden, kFrame);
 	}
 	CHECK(guard.isChasing());
 	for (int frame = 0; frame < 0.2 / kFrame; ++frame) {
-		guard.step(maze, false, hidden, kFrame);
+		guard.step(maze, maze, false, hidden, kFrame);
 	}
 	CHECK_FALSE(guard.isChasing());
 }
@@ -103,7 +103,7 @@ TEST_CASE("Los vigilantes se mueven siempre por los pasos, y nunca atraviesan un
 	for (const Level& level : guardLevels()) {
 		CAPTURE(level.name);
 		Session session(level);
-		const Maze& maze = session.maze();
+		const Maze& maze = session.layout();
 		std::vector<int> cells;
 		for (const Guard& guard : session.guards()) {
 			cells.push_back(maze.indexAt(guard.position()));

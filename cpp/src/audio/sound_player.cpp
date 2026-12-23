@@ -79,6 +79,22 @@ std::vector<float> makeSamples(Sound sound) {
 		addNote(samples, 0.16, 165, 0.4, 0.22);
 		addNote(samples, 0.34, 110, 0.7, 0.26);
 		break;
+	case Sound::Key:
+		addNote(samples, 0, 1175, 0.12, 0.14);
+		addNote(samples, 0.07, 1480, 0.12, 0.14);
+		addNote(samples, 0.14, 1760, 0.4, 0.16);
+		break;
+	case Sound::Door:
+		addThud(samples, 0.5, 2.4);
+		addNote(samples, 0, 147, 0.4, 0.2);
+		addNote(samples, 0.12, 220, 0.4, 0.18);
+		addNote(samples, 0.24, 294, 0.5, 0.18);
+		break;
+	case Sound::Locked:
+		addThud(samples, 0.12, 2);
+		addNote(samples, 0, 196, 0.1, 0.18);
+		addNote(samples, 0.12, 165, 0.16, 0.18);
+		break;
 	case Sound::Win:
 		addNote(samples, 0, 523, 0.3, 0.16);
 		addNote(samples, 0.13, 659, 0.3, 0.16);
@@ -110,6 +126,9 @@ SoundPlayer::SoundPlayer() {
 			 Sound::Win,
 			 Sound::Alert,
 			 Sound::Caught,
+			 Sound::Key,
+			 Sound::Door,
+			 Sound::Locked,
 		 }) {
 		Channel channel{SDL_CreateAudioStream(&format, nullptr), makeSamples(sound)};
 		SDL_BindAudioStream(m_device, channel.stream);

@@ -13,6 +13,7 @@ TEST_CASE("Lo guardado se lee igual") {
 	progress.freeMaze.gravity = true;
 	progress.freeMaze.material = Material::Metal;
 	progress.freeMaze.guards = 2;
+	progress.freeMaze.doors = 1;
 
 	const Progress loaded = Progress::fromText(progress.toText());
 	CHECK(loaded.toText() == progress.toText());
@@ -20,7 +21,10 @@ TEST_CASE("Lo guardado se lee igual") {
 	CHECK(loaded.settings.view == WallView::Doom);
 	CHECK(loaded.freeMaze.size == 9);
 	CHECK(loaded.freeMaze.guards == 2);
-	// Un fichero de antes de que hubiera vigilantes.
+	CHECK(loaded.freeMaze.doors == 1);
+	// Ficheros de versiones anteriores, sin puertas o sin vigilantes.
+	CHECK(Progress::fromText("free 7 1 0 2 3\n").freeMaze.guards == 3);
+	CHECK(Progress::fromText("free 7 1 0 2 3\n").freeMaze.doors == 0);
 	CHECK(Progress::fromText("free 7 1 0 2\n").freeMaze.size == 7);
 	CHECK(Progress::fromText("free 7 1 0 2\n").freeMaze.guards == 0);
 }

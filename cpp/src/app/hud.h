@@ -18,7 +18,7 @@ std::string formatTime(double seconds, bool withTenths = false);
 // Tres estrellas seguidas, encendidas las que se hayan ganado. `x` es su centro.
 void drawStars(Canvas& canvas, unsigned stars, float size, float x, float y);
 
-// Nombre del nivel, vigilantes, reloj y cristales, en la parte de arriba.
+// Nombre del nivel, vigilantes, reloj, cristales y llaves, en la parte de arriba.
 void drawStatus(Canvas& canvas, const Session& session, const std::string& title);
 
 // Etiqueta que señala la salida. Si queda fuera de la pantalla, se pega al borde.
@@ -28,7 +28,8 @@ void drawExitMarker(Canvas& canvas, const Session& session, const Camera& camera
 void drawGuardMarkers(Canvas& canvas, const Session& session, const Camera& camera);
 
 // Las teclas de moverse, encendidas las que llevan a algún sitio: en blanco si aún no se ha pasado
-// por ahí y en verde si ya sí. Durante una pista, la del camino bueno se enciende en dorado.
+// por ahí y en verde si ya sí. La que da a una puerta cerrada va hueca, con el borde de su color. Durante una pista, la del
+// camino bueno se enciende en dorado.
 // `labels` es lo que pone en cada una (ver moveLabels).
 void drawKeyLights(Canvas& canvas, const Session& session, const std::array<std::string, 6>& labels);
 

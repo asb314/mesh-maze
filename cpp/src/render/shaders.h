@@ -57,6 +57,7 @@ uniform vec3 eye;
 uniform vec3 exitCell;
 uniform float exitLight;
 uniform vec4 guards[3]; // vigilantes: posición y fuerza de su luz; con fuerza 0, no hay (ver kMaxGuards)
+uniform vec4 door;      // color de la puerta que se dibuja; con el cuarto número a 0, es una pared
 uniform sampler2D colorMap;
 uniform sampler2D normalMap;
 out vec4 fragment;
@@ -147,8 +148,33 @@ float getDoomLight() {
 	return contrast * ceil(light * 16.0) / 16.0;
 }
 
+// Una puerta: plancha de color con marco, nervios y una cerradura en medio, partida en dos hojas.
+vec3 getDoor() {
+	vec2 point = (vAxis == 0 ? vUv.yx : vUv) - 0.5; // horizontal y vertical, con el centro en 0
+	float rib = 0.75 + 0.25 * smoothstep(0.1, 0.2, abs(fract(point.y * 5.0) - 0.5));
+	float border = step(0.43, max(abs(point.x), abs(point.y)));
+	float seam = 1.0 - smoothstep(0.004, 0.012, abs(point.x));
+	vec3 color = door.rgb * mix(0.5 * rib, 1.0, border) * (1.0 - 0.8 * seam);
+	// La cerradura: un disco claro con el ojo oscuro.
+	float disc = 1.0 - smoothstep(0.125, 0.135, length(point));
+	bool isHole = length(point - vec2(0.0, 0.03)) < 0.035 || (abs(point.x) < 0.014 && point.y < 0.03 && point.y > -0.07);
+	return mix(color, isHole ? vec3(0.02) : 0.35 + 0.75 * door.rgb, disc);
+}
+
 void main() {
 	float range = length(vOffset);
+	if (door.a > 0.0) {
+		// Con algo de luz propia, para reconocer el color de lejos.
+		float light = 0.4 + 0.8 / (1.0 + 0.12 * range * range);
+		vec3 color = getDoor() * light + lightGuards();
+		if (mode == XRAY) {
+			fragment = vec4(color * 0.5 * exp(-0.25 * range), 1.0);
+		} else {
+			float opacity = mode == PANEL ? 0.85 : 1.0;
+			fragment = vec4(color * opacity, opacity);
+		}
+		return;
+	}
 	if (mode == XRAY) {
 		float strength = 0.6 * grid(4.0) + 1.3 * grid(1.0);
 		vec3 color = isExit(0.02) ? GOLD * exp(-0.12 * range) : vColor * exp(-0.4 * range);

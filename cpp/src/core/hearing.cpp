@@ -16,7 +16,7 @@ constexpr double kSideShare = 0.85;
 
 Hearing hearGuards(const Session& session) {
 	Hearing total;
-	const Maze& maze = session.maze();
+	const Maze& maze = session.layout(); // las puertas no paran ni a los vigilantes ni a su zumbido
 	const Vec3 right = basisOf(session.look()).right;
 	for (const Guard& guard : session.guards()) {
 		const std::vector<int> path = findPath(maze, session.currentCell(), maze.indexAt(guard.position()));

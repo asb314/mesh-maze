@@ -59,7 +59,8 @@ std::string Progress::toText() const {
 	text << "keylights " << settings.keyLights << '\n';
 	text << "view " << static_cast<int>(settings.view) << '\n';
 	text << "free " << freeMaze.size << ' ' << freeMaze.gravity << ' ' << freeMaze.longCorridors << ' '
-		 << static_cast<int>(freeMaze.material) << ' ' << freeMaze.guards << '\n';
+		 << static_cast<int>(freeMaze.material) << ' ' << freeMaze.guards << ' '
+		 << freeMaze.doors << '\n';
 	return text.str();
 }
 
@@ -107,8 +108,9 @@ Progress Progress::fromText(const std::string& text) {
 			progress.freeMaze.gravity = values[1] != 0;
 			progress.freeMaze.longCorridors = values[2] != 0;
 			progress.freeMaze.material = static_cast<Material>(std::clamp(values[3], 0, kMaterialCount - 1));
-			// Los ficheros de antes de los vigilantes no traen este número.
+			// Los ficheros de versiones anteriores no traen estos dos.
 			progress.freeMaze.guards = values.size() > 4 ? std::clamp(values[4], 0, kMaxGuards) : 0;
+			progress.freeMaze.doors = values.size() > 5 ? std::clamp(values[5], 0, kMaxDoors) : 0;
 		}
 	}
 	return progress;

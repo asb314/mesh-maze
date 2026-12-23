@@ -44,11 +44,12 @@ void addGuard(Scene& scene, const Guard& guard, const Vec3& position, double tim
 
 // Una escalera por paso vertical, pegada al borde de la trampilla y asomando por arriba.
 void addLadders(Scene& scene, const Session& session, double range) {
-	const Maze& maze = session.maze();
+	const Maze& maze = session.layout();
 	for (int index = 0; index < maze.cellCount(); ++index) {
 		if (!maze.hasLink(index, Up)) {
 			continue;
 		}
+		const double height = session.maze().hasLink(index, Up) ? 1.12 : 0.98; // con la trampilla cerrada no asoma
 		const Cell cell = maze.cellOf(index);
 		const double x = cell[0] + 0.94;
 		const double y = cell[1];
@@ -57,48 +58,88 @@ void addLadders(Scene& scene, const Session& session, double range) {
 		if (length(Vec3{x, y + 0.5, (left + right) / 2} - scene.camera.eye) > range) {
 			continue;
 		}
-		scene.addLine({x, y, left}, {x, y + 1.12, left}, palette::kLadder, 3);
-		scene.addLine({x, y, right}, {x, y + 1.12, right}, palette::kLadder, 3);
-		for (double rung = 0.08; rung < 1.1; rung += 0.125) {
+		scene.addLine({x, y, left}, {x, y + height, left}, palette::kLadder, 3);
+		scene.addLine({x, y, right}, {x, y + height, right}, palette::kLadder, 3);
+		for (double rung = 0.08; rung < height - 0.02; rung += 0.125) {
 			scene.addLine({x, y + rung, left}, {x, y + rung, right}, palette::kLadder, 3);
 		}
 	}
 }
 
+// Un cuadrado en la frontera entre una celda y su vecina, tan grande como el paso que hay en medio.
+// `scale` lo encoge.
+void addFrame(Scene& scene, const Session& session, int cell, int direction, double scale, const Color3& color, double width) {
+	const int axis = axisOf(direction);
+	// Algo menos de media celda, para que el marco no se meta en la esquina de las paredes.
+	double middle = 0;
+	double half = 0.44;
+	if (session.level().gravity && axis == 1) {
+		middle = kHatchCenter - 0.5;
+		half = (kHatchTo - kHatchFrom) / 2;
+	}
+	const auto corner = [&](int u, int v) {
+		Vec3 point = centerOf(session.maze().cellOf(cell));
+		point[axis] += signOf(direction) * 0.5;
+		point[(axis + 1) % 3] += middle + u * half * scale;
+		point[(axis + 2) % 3] += middle + v * half * scale;
+		return point;
+	};
+	scene.addLine(corner(-1, -1), corner(1, -1), color, width);
+	scene.addLine(corner(1, -1), corner(1, 1), color, width);
+	scene.addLine(corner(1, 1), corner(-1, 1), color, width);
+	scene.addLine(corner(-1, 1), corner(-1, -1), color, width);
+}
+
 // En la malla, un marco en cada paso de la celda en la que se está: lo que no tiene marco es pared.
-void addDoors(Scene& scene, const Session& session) {
-	const Maze& maze = session.maze();
+void addOpenings(Scene& scene, const Session& session) {
 	const int current = session.currentCell();
 	for (int direction = 0; direction < kDirectionCount; ++direction) {
-		if (!maze.hasLink(current, direction)) {
+		if (session.maze().hasLink(current, direction)) {
+			const bool isCrossed = session.hasCrossed(current, direction);
+			addFrame(scene, session, current, direction, 1, isCrossed ? palette::kOpeningVisited : palette::kOpening, 2);
+		}
+	}
+}
+
+// Una llave que gira: un aro, la tija y dos dientes.
+void addKey(Scene& scene, const Vec3& center, double time, const Color3& color) {
+	const Vec3 side = {std::cos(time), 0, std::sin(time)};
+	const Vec3 base = center + Vec3{0, 0.03 * std::sin(time * 2), 0};
+	const auto at = [&](double x, double y) { return base + side * x + Vec3{0, y, 0}; };
+	scene.addRing(at(0, 0.11), side * 0.075, {0, 0.075, 0}, color, 7);
+	scene.addLine(at(0, 0.035), at(0, -0.18), color, 7);
+	scene.addLine(at(0, -0.17), at(0.075, -0.17), color, 7);
+	scene.addLine(at(0, -0.1), at(0.055, -0.1), color, 7);
+}
+
+void addKeys(Scene& scene, const Session& session, double time) {
+	for (std::size_t i = 0; i < session.locks().size(); ++i) {
+		const Lock& lock = session.locks()[i];
+		if (!lock.hasKey) {
+			addKey(scene, centerOf(session.maze().cellOf(lock.keyCell)), time, palette::kLocks[i].color);
+		}
+	}
+}
+
+void addDoors(Scene& scene, const Session& session) {
+	for (std::size_t i = 0; i < session.locks().size(); ++i) {
+		const Lock& lock = session.locks()[i];
+		if (lock.openness >= 1) {
 			continue;
 		}
-		const int axis = axisOf(direction);
-		// Algo menos de media celda, para que el marco no se meta en la esquina de las paredes.
-		double middle = 0;
-		double half = 0.44;
-		if (session.level().gravity && axis == 1) {
-			middle = kHatchCenter - 0.5;
-			half = (kHatchTo - kHatchFrom) / 2;
+		Panel panel{axisOf(lock.direction), session.maze().cellOf(lock.cell)};
+		panel.corner[panel.axis] += signOf(lock.direction) > 0 ? 1 : 0;
+		if (session.level().gravity && panel.axis == 1) {
+			panel.from = {kHatchFrom, kHatchFrom};
+			panel.to = {kHatchTo, kHatchTo};
 		}
-		const auto corner = [&](int u, int v) {
-			Vec3 point = centerOf(maze.cellOf(current));
-			point[axis] += signOf(direction) * 0.5;
-			point[(axis + 1) % 3] += middle + u * half;
-			point[(axis + 2) % 3] += middle + v * half;
-			return point;
-		};
-		const Color3& color = session.hasCrossed(current, direction) ? palette::kDoorVisited : palette::kDoor;
-		scene.addLine(corner(-1, -1), corner(1, -1), color, 2);
-		scene.addLine(corner(1, -1), corner(1, 1), color, 2);
-		scene.addLine(corner(1, 1), corner(-1, 1), color, 2);
-		scene.addLine(corner(-1, 1), corner(-1, -1), color, 2);
+		scene.doors.push_back({panel, palette::kLocks[i].color, lock.openness});
 	}
 }
 
 void addHintPath(Scene& scene, const Session& session, const Vec3& offset, double lineWidth) {
 	const Maze& maze = session.maze();
-	const std::vector<int> path = findPath(maze, session.currentCell(), maze.exit);
+	const std::vector<int> path = session.hintPath();
 	for (std::size_t i = 1; i < path.size(); ++i) {
 		const Vec3 from = centerOf(maze.cellOf(path[i - 1])) + offset;
 		const Vec3 to = centerOf(maze.cellOf(path[i])) + offset;
@@ -118,6 +159,8 @@ Scene buildPlayScene(const Session& session, WallView view, double blend, double
 	scene.exitLight = 1.5 + 0.25 * std::sin(time * 3); // late despacio, para llamar la atención
 
 	addExitAndCrystals(scene, session, time, 3);
+	addDoors(scene, session);
+	addKeys(scene, session, time);
 	for (const Guard& guard : session.guards()) {
 		addGuard(scene, guard, guard.positionAt(blend), time);
 	}
@@ -135,7 +178,7 @@ Scene buildPlayScene(const Session& session, WallView view, double blend, double
 		addHintPath(scene, session, kGuideOffset, 4);
 	}
 	if (view == WallView::Mesh) {
-		addDoors(scene, session);
+		addOpenings(scene, session);
 	}
 	if (session.level().gravity) {
 		addLadders(scene, session, view == WallView::Mesh ? kLadderRangeMesh : kLadderRange);
@@ -155,6 +198,15 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, b
 
 	scene.addCube(center, half, 0, palette::kFrame, 1.5);
 	addExitAndCrystals(scene, session, time, 3);
+	// Las llaves y, como dos cuadrados de su color, las puertas cerradas.
+	addKeys(scene, session, time);
+	for (std::size_t i = 0; i < session.locks().size(); ++i) {
+		const Lock& lock = session.locks()[i];
+		if (!lock.isOpen) {
+			addFrame(scene, session, lock.cell, lock.direction, 0.8, palette::kLocks[i].color, 5);
+			addFrame(scene, session, lock.cell, lock.direction, 0.4, palette::kLocks[i].color, 5);
+		}
+	}
 	// Los vigilantes solo salen en el mapa cuando pasan por lo ya explorado.
 	for (const Guard& guard : session.guards()) {
 		if (showAll || session.hasVisited(maze.indexAt(guard.position()))) {
