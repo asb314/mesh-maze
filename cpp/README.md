@@ -41,7 +41,8 @@ Son luces rojas que patrullan los pasillos. Salen en los niveles 13, 14, 15 y 18
 se piden (de 0 a 3).
 
 - Ven en línea recta, hasta 5 celdas. Al descubrirte se paran un momento y luego te siguen, algo más
-  despacio que tú. Si te pierden de vista dos segundos y medio, vuelven a su ronda.
+  despacio que tú; por las escaleras, a la mitad. Si te pierden de vista dos segundos y medio, vuelven a su
+  ronda.
 - Si te tocan, vuelves al principio. Conservas los cristales y lo explorado; el reloj no se para. La celda
   de inicio es un refugio: ahí ni te ven ni te atrapan.
 - En la vista de malla se ven a través de las paredes. En las otras dos hay que guiarse por su luz y por su

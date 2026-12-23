@@ -10,6 +10,9 @@ namespace {
 // Celdas por segundo. El jugador vuela a 1,9 y anda a 1,7 (movement.cpp): corriendo se escapa.
 constexpr double kPatrolSpeed = 0.9;
 constexpr double kChaseSpeed = 1.4;
+// Con gravedad, por las trampillas va a la mitad: el jugador trepa a 1,3 y tiene que poder escapar también
+// por las escaleras.
+constexpr double kHatchShare = 0.5;
 // Al descubrir al jugador se queda quieto un momento: es la ocasión de echar a correr.
 constexpr double kAlertPause = 0.6;
 // Al dejar de verlo aún lo sigue este tiempo: un par de esquinas.
@@ -116,6 +119,9 @@ void Guard::moveTo(const Maze& layout, bool gravity, int cell, const Vec3& point
 	}
 	const Vec3 way = goal - m_position;
 	const double left = length(way);
+	if (gravity && std::abs(way[1]) > 0.9 * left) {
+		distance *= kHatchShare; // va casi en vertical: está en una trampilla
+	}
 	m_position = left <= distance ? goal : m_position + way * (distance / left);
 }
 

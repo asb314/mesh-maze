@@ -19,7 +19,7 @@ const std::vector<Level>& campaignLevels() {
 		{"n11", "La torre", "Mira el mapa antes de subir.", 8, "n11", true, false, Material::Mixed, 5},
 		{"n12", "El cubo", "El más grande: mil celdas.", 10, "n12", false, false, Material::Mixed, 6},
 		{"n13", "La ronda", "Una luz roja patrulla. Si te ve en línea recta, te sigue. ¡Corre!", 5, "n132", false, false, Material::Mixed, 3, 1},
-		{"n14", "El sereno", "Escucha: el zumbido viene por el lado por el que llegaría.", 6, "n14", true, false, Material::Mixed, 3, 2},
+		{"n14", "El sereno", "Escucha: el zumbido viene por el lado por el que llegaría.", 6, "n14f", true, false, Material::Mixed, 3, 2},
 		{"n15", "La fuga", "En los pasillos largos te ven de lejos. Dobla esquinas.", 8, "n15", false, true, Material::Mixed, 4, 3},
 		{"n16", "La llave", "La puerta violeta se abre con la llave violeta. Búscala.", 5, "n16e", false, false, Material::Mixed, 3, 0, 1},
 		{"n17", "Dos cerrojos", "Cada llave está antes de su puerta. {pista} lleva a la que toca.", 6, "n17i", true, false, Material::Mixed, 3, 0, 2},

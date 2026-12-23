@@ -99,6 +99,40 @@ TEST_CASE("Descubre una vez, espera un momento, persigue y al perder de vista vu
 	CHECK_FALSE(guard.isChasing());
 }
 
+TEST_CASE("Con gravedad, un vigilante sube más despacio de lo que trepa el jugador") {
+	// Un pozo de tres plantas. Se mide la de en medio entera: desde que entran en ella hasta que salen.
+	Maze maze = straightMaze();
+	maze.start = 0;
+	const int bottom = 4;
+	const int middle = maze.neighborOf(bottom, Up);
+	const int top = maze.neighborOf(middle, Up);
+	setLink(maze, middle, Up, true);
+
+	Guard guard(maze, bottom, {bottom}, "prueba");
+	double guardSeconds = 0;
+	for (int frame = 0; frame < 10 / kFrame && maze.indexAt(guard.position()) != top; ++frame) {
+		guard.step(maze, maze, true, guard.position(), 0); // como si lo viera: así no se olvida a medio camino
+		guard.step(maze, maze, true, centerOf(maze.cellOf(top)), kFrame);
+		guardSeconds += maze.indexAt(guard.position()) == middle ? kFrame : 0;
+	}
+
+	Walker walker;
+	walker.position = standIn(maze, bottom);
+	double playerSeconds = 0;
+	for (int frame = 0; frame < 10 / kFrame && maze.indexAt(walker.position) != top; ++frame) {
+		const double x = 4 + kHatchCenter - walker.position[0];
+		const double z = kHatchCenter - walker.position[2];
+		const double away = std::max(std::hypot(x, z), 0.05);
+		walker = stepWalk(maze, walker, x / away, z / away, true, false, kFrame);
+		playerSeconds += maze.indexAt(walker.position) == middle ? kFrame : 0;
+	}
+	CAPTURE(guardSeconds);
+	CAPTURE(playerSeconds);
+	REQUIRE(maze.indexAt(guard.position()) == top);
+	REQUIRE(maze.indexAt(walker.position) == top);
+	CHECK(guardSeconds > playerSeconds * 1.2);
+}
+
 TEST_CASE("Los vigilantes se mueven siempre por los pasos, y nunca atraviesan una pared") {
 	for (const Level& level : guardLevels()) {
 		CAPTURE(level.name);
