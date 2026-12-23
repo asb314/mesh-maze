@@ -1,0 +1,84 @@
+#pragma once
+
+#include "core/look.h"
+#include "core/maze.h"
+#include "core/progress.h"
+#include "render/gl.h"
+#include "render/texture_maker.h"
+
+#include <array>
+#include <map>
+#include <optional>
+#include <vector>
+
+namespace meshmaze {
+
+using Color3 = std::array<float, 3>; // rojo, verde y azul, de 0 a 1
+
+// Matriz de 4 × 4 que lleva un punto del laberinto a la pantalla.
+using Matrix = std::array<float, 16>;
+
+struct Camera {
+	Vec3 eye = {0, 0, 0};
+	Look look;
+};
+
+// Lo que hay que dibujar en un fotograma. La prepara scene_builder.cpp y la pinta Renderer.
+struct Scene {
+	Camera camera;
+	std::optional<WallView> walls; // vacío en el mapa, que no enseña paredes
+	int mazeSize = 1;
+	Cell exitCell = {0, 0, 0};
+	double exitLight = 1.5;
+
+	double focus = 1;	// distancia a la que las líneas miden justo su grosor
+	double fade = 0.12; // cuánto se apagan las líneas y los puntos con la distancia
+
+	void addLine(const Vec3& from, const Vec3& to, const Color3& color, double width);
+	void addPoint(const Vec3& position, const Color3& color, double size);
+	// Las doce aristas de un cubo, girado `angle` radianes sobre sí mismo.
+	void addCube(const Vec3& center, double half, double angle, const Color3& color, double width);
+	// Una gema de ocho caras que gira.
+	void addGem(const Vec3& center, double radius, double angle, const Color3& color);
+
+	// Los datos, ya en el orden que esperan los sombreadores.
+	std::vector<float> lines;	// desde(3), hasta(3), rgb(3), grosor
+	std::vector<float> points;	// posición(3), rgb(3), tamaño
+	std::vector<float> solids;	// posición(3), rgb(3); cada tres vértices, un triángulo
+};
+
+// Dibuja el mundo en 3D. Los menús y el texto van aparte, en Canvas.
+class Renderer {
+public:
+	Renderer();
+
+	// Al empezar un laberinto: sube sus paredes a la tarjeta gráfica.
+	void setPanels(const std::vector<Panel>& panels);
+	void setMaterial(Material material);
+	// `width` y `height` son los de la ventana, en píxeles, y `lineScale`, píxeles por unidad de grosor.
+	void draw(const Scene& scene, int width, int height, float lineScale);
+
+	static Matrix viewProjection(const Camera& camera, double aspect);
+
+private:
+	struct MaterialTextures {
+		GLuint color = 0;
+		GLuint normal = 0;
+	};
+
+	void drawWalls(const Scene& scene, const Matrix& matrix, int mode);
+	void drawGuides(const Scene& scene, const Matrix& matrix, int width, int height, float lineScale);
+
+	ShaderProgram m_wallProgram;
+	ShaderProgram m_lineProgram;
+	ShaderProgram m_pointProgram;
+	ShaderProgram m_solidProgram;
+	VertexList m_walls;
+	VertexList m_lines;
+	VertexList m_points;
+	VertexList m_solids;
+	std::map<Material, MaterialTextures> m_textures; // las ya creadas
+	Material m_material = Material::Plain;
+};
+
+} // namespace meshmaze

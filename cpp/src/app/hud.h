@@ -1,0 +1,39 @@
+#pragma once
+
+#include "app/gamepad.h"
+#include "core/session.h"
+#include "render/canvas.h"
+#include "render/renderer.h"
+
+#include <array>
+#include <string>
+
+namespace meshmaze {
+
+// El marcador: lo que se escribe encima de la partida.
+
+// «1:05», o «1:05.3» con décimas.
+std::string formatTime(double seconds, bool withTenths = false);
+
+// Tres estrellas seguidas, encendidas las que se hayan ganado. `x` es su centro.
+void drawStars(Canvas& canvas, unsigned stars, float size, float x, float y);
+
+// Nombre del nivel, reloj y cristales, en la parte de arriba.
+void drawStatus(Canvas& canvas, const Session& session, const std::string& title);
+
+// Etiqueta que señala la salida. Si queda fuera de la pantalla, se pega al borde.
+void drawExitMarker(Canvas& canvas, const Session& session, const Camera& camera);
+
+// Las teclas de moverse, encendidas las que llevan a algún sitio: en blanco si aún no se ha pasado
+// por ahí y en verde si ya sí. Durante una pista, la del camino bueno se enciende en dorado.
+// `labels` es lo que pone en cada una (ver moveLabels).
+void drawKeyLights(Canvas& canvas, const Session& session, const std::array<std::string, 6>& labels);
+
+// Nombres de las seis teclas de moverse, o sus equivalentes en el mando: adelante, izquierda, atrás,
+// derecha, subir y bajar.
+std::array<std::string, 6> moveLabels(const Gamepad& gamepad, bool useGamepad);
+
+// Una frase en una caja, centrada. `y` es su borde de arriba y `opacity` va de 0 a 1.
+void drawNotice(Canvas& canvas, const std::string& text, float y, float opacity = 1);
+
+} // namespace meshmaze

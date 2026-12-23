@@ -1,0 +1,178 @@
+// Punto de entrada: abre la ventana y repite, sesenta veces por segundo o las que dé la pantalla:
+// leer el teclado, el ratón y el mando, avanzar el juego y dibujar.
+//
+//     mesh_maze                          jugar
+//     mesh_maze --data progreso.txt      guardar el progreso en ese fichero
+//     mesh_maze --script guion.txt       probar el juego con un guion (ver app/script.h)
+#include "app/app.h"
+#include "app/script.h"
+#include "render/gl.h"
+
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+#include <SDL3_ttf/SDL_ttf.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <exception>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace {
+
+using namespace meshmaze;
+
+struct Arguments {
+	std::string dataPath;
+	std::string scriptPath;
+};
+
+Arguments readArguments(int argc, char* argv[]) {
+	Arguments arguments;
+	for (int i = 1; i + 1 < argc; ++i) {
+		const std::string name = argv[i];
+		if (name == "--data") {
+			arguments.dataPath = argv[++i];
+		} else if (name == "--script") {
+			arguments.scriptPath = argv[++i];
+		}
+	}
+	// Un guion no toca el progreso de verdad: solo guarda si se le dice dónde.
+	if (arguments.dataPath.empty() && arguments.scriptPath.empty()) {
+		if (char* folder = SDL_GetPrefPath(nullptr, "Mesh Maze")) { // en Windows, dentro de %APPDATA%
+			arguments.dataPath = std::string(folder) + "progreso.txt";
+			SDL_free(folder);
+		}
+	}
+	return arguments;
+}
+
+[[noreturn]] void fail(const std::string& message) {
+	throw std::runtime_error(message + ": " + SDL_GetError());
+}
+
+std::string readFile(const std::string& path) {
+	std::size_t size = 0;
+	void* data = SDL_LoadFile(path.c_str(), &size);
+	if (!data) {
+		fail("No se puede leer " + path);
+	}
+	const std::string text(static_cast<const char*>(data), size);
+	SDL_free(data);
+	return text;
+}
+
+// Guarda lo que hay en la ventana. OpenGL da las filas de abajo arriba, y por eso se le da la vuelta.
+void saveShot(SDL_Window* window, const std::string& path) {
+	int width = 0;
+	int height = 0;
+	SDL_GetWindowSizeInPixels(window, &width, &height);
+	SDL_Surface* image = SDL_CreateSurface(width, height, SDL_PIXELFORMAT_RGBA32);
+	glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, image->pixels);
+	SDL_FlipSurface(image, SDL_FLIP_VERTICAL);
+	if (!SDL_SaveBMP(image, path.c_str())) {
+		SDL_Log("No se ha podido guardar %s: %s", path.c_str(), SDL_GetError());
+	}
+	SDL_DestroySurface(image);
+}
+
+void runGame(SDL_Window* window, const Arguments& arguments) {
+	App app(window, arguments.dataPath);
+	Uint64 previous = SDL_GetTicksNS();
+	while (app.isRunning()) {
+		SDL_Event event;
+		while (SDL_PollEvent(&event)) {
+			app.handleEvent(event);
+		}
+		const Uint64 now = SDL_GetTicksNS();
+		// Tras un parón (mover la ventana, por ejemplo) no se intenta recuperar todo el tiempo de golpe.
+		app.update(std::min(0.1, static_cast<double>(now - previous) / 1e9));
+		previous = now;
+		app.draw();
+		SDL_GL_SwapWindow(window); // enseña lo dibujado y espera al siguiente refresco de la pantalla
+		if (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) {
+			SDL_Delay(50); // minimizada no hay refresco al que esperar: así no gasta procesador
+		}
+	}
+}
+
+void runScript(SDL_Window* window, const Arguments& arguments) {
+	constexpr double kFrameSeconds = 1.0 / 60; // tiempo fijo: el guion da siempre el mismo resultado
+	App app(window, arguments.dataPath);
+	Script script(readFile(arguments.scriptPath));
+	const Script::Actions actions = {
+		[&](const std::string& path) { saveShot(window, path); },
+		[&] { std::puts(app.describe().c_str()); },
+	};
+	app.draw();
+	while (app.isRunning() && script.advance(actions, kFrameSeconds)) {
+		SDL_Event event;
+		while (SDL_PollEvent(&event)) {
+			app.handleEvent(event);
+		}
+		app.update(kFrameSeconds);
+		app.draw();
+	}
+	if (glGetError() != GL_NO_ERROR) {
+		std::puts("ERROR de OpenGL");
+	}
+}
+
+void run(const Arguments& arguments) {
+	const bool isScript = !arguments.scriptPath.empty();
+	if (!SDL_Init(SDL_INIT_VIDEO) || !TTF_Init()) {
+		fail("No se puede arrancar SDL");
+	}
+	SDL_InitSubSystem(SDL_INIT_AUDIO); // sin sonido ni mando también se puede jugar
+	if (isScript) {
+		// Sin esto, SDL no hace caso al mando mientras la ventana está oculta.
+		SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+	}
+	SDL_InitSubSystem(SDL_INIT_GAMEPAD);
+
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+	SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1); // bordes suaves
+	SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 4);
+	const SDL_WindowFlags flags =
+		SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (isScript ? SDL_WINDOW_HIDDEN : 0);
+	const std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)> window(
+		SDL_CreateWindow("Mesh Maze", 1280, 720, flags),
+		SDL_DestroyWindow
+	);
+	if (!window) {
+		fail("No se puede abrir la ventana");
+	}
+	SDL_SetWindowMinimumSize(window.get(), 960, 540);
+	const SDL_GLContext context = SDL_GL_CreateContext(window.get());
+	if (!context || !loadGl()) {
+		fail("Hace falta una tarjeta gráfica con OpenGL 3.3");
+	}
+	SDL_GL_SetSwapInterval(isScript ? 0 : 1);
+	if (isScript) {
+		runScript(window.get(), arguments);
+	} else {
+		runGame(window.get(), arguments);
+	}
+	SDL_GL_DestroyContext(context);
+}
+
+} // namespace
+
+int main(int argc, char* argv[]) {
+	int result = 0;
+	try {
+		run(readArguments(argc, argv));
+	} catch (const std::exception& error) {
+		SDL_Log("%s", error.what());
+		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Mesh Maze", error.what(), nullptr);
+		result = 1;
+	}
+	TTF_Quit();
+	SDL_Quit();
+	return result;
+}

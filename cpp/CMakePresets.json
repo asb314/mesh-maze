@@ -1,0 +1,43 @@
+{
+	"version": 6,
+	"configurePresets": [
+		{
+			"name": "mingw",
+			"hidden": true,
+			"binaryDir": "${sourceDir}/build/${presetName}",
+			"generator": "MinGW Makefiles",
+			"environment": {
+				"PATH": "C:/msys64/ucrt64/bin;$penv{PATH}"
+			},
+			"cacheVariables": {
+				"CMAKE_CXX_COMPILER": "C:/msys64/ucrt64/bin/g++.exe",
+				"CMAKE_MAKE_PROGRAM": "C:/msys64/ucrt64/bin/mingw32-make.exe",
+				"CMAKE_PREFIX_PATH": "C:/msys64/ucrt64"
+			}
+		},
+		{
+			"name": "debug",
+			"inherits": "mingw",
+			"displayName": "Windows Debug",
+			"cacheVariables": {
+				"CMAKE_BUILD_TYPE": "Debug"
+			}
+		},
+		{
+			"name": "release",
+			"inherits": "mingw",
+			"displayName": "Windows Release",
+			"cacheVariables": {
+				"CMAKE_BUILD_TYPE": "Release"
+			}
+		}
+	],
+	"buildPresets": [
+		{ "name": "debug", "configurePreset": "debug", "jobs": 8 },
+		{ "name": "release", "configurePreset": "release", "jobs": 8 }
+	],
+	"testPresets": [
+		{ "name": "debug", "configurePreset": "debug", "output": { "outputOnFailure": true } },
+		{ "name": "release", "configurePreset": "release", "output": { "outputOnFailure": true } }
+	]
+}

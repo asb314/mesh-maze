@@ -1,0 +1,24 @@
+#include "core/level.h"
+
+namespace meshmaze {
+
+const std::vector<Level>& campaignLevels() {
+	// id, nombre, consejo, tamaño, semilla, gravedad, pasillos largos, material, cristales
+	static const std::vector<Level> levels = {
+		{"n01", "Primeros pasos", "Aquí vuelas. Busca la luz dorada: es la salida.", 3, "n01", false, false, Material::Brick, 2},
+		{"n02", "La escalera", "Aquí pesas. {subir} sube por las escaleras; {bajar} baja.", 3, "n02", true, false, Material::Brick, 2},
+		{"n03", "Tres dimensiones", "Abajo se enciende por dónde hay paso.", 4, "n03", false, false, Material::Stone, 3},
+		{"n04", "Cuatro plantas", "Si pisas una trampilla, te caes. No duele.", 4, "n04", true, false, Material::Stone, 3},
+		{"n05", "El conducto", "{mapa} abre el mapa. El tiempo sigue corriendo.", 5, "n05", false, true, Material::Metal, 3},
+		{"n06", "El sótano", "Los cristales están en los callejones sin salida.", 5, "n06", true, false, Material::Brick, 4},
+		{"n07", "La fábrica", "{pista} enseña el camino un momento, pero suma 15 segundos.", 6, "n07", true, true, Material::Metal, 4},
+		{"n08", "El enjambre", "Cambia la forma de ver las paredes con {vista}.", 6, "n08", false, false, Material::Stone, 4},
+		{"n09", "Catacumbas", "Cada estrella se puede ganar en una partida distinta.", 7, "n09", true, false, Material::Stone, 5},
+		{"n10", "Línea recta", "A lo lejos el pasillo se cierra: prueba la vista DOOM.", 8, "n10", false, true, Material::Metal, 5},
+		{"n11", "La torre", "Mira el mapa antes de subir.", 8, "n11", true, false, Material::Brick, 5},
+		{"n12", "El cubo", "El último. Mil celdas.", 10, "n12", false, false, Material::Stone, 6},
+	};
+	return levels;
+}
+
+} // namespace meshmaze

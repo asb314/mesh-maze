@@ -1,0 +1,175 @@
+:root {
+	color-scheme: dark;
+	--panel: rgb(10 14 26 / 82%);
+	--border: #2b3654;
+	--text: #dbe4ff;
+	--accent: #33f28c;
+	--exit: #ffcc4d;
+}
+
+html,
+body {
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+	background: #05060b;
+	color: var(--text);
+	font: 14px/1.4 system-ui, sans-serif;
+}
+
+canvas {
+	display: block;
+	width: 100%;
+	height: 100%;
+	touch-action: none;
+}
+
+.bar {
+	position: fixed;
+	left: 12px;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 14px;
+	max-width: calc(100% - 48px);
+	padding: 8px 12px;
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	background: var(--panel);
+}
+
+header.bar {
+	top: 12px;
+}
+
+footer.bar {
+	bottom: 12px;
+	pointer-events: none;
+}
+
+.group {
+	display: flex;
+	gap: 4px;
+}
+
+.status {
+	font-variant-numeric: tabular-nums;
+}
+
+button,
+select {
+	padding: 5px 10px;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	background: #151c31;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+button:hover,
+select:hover {
+	border-color: var(--accent);
+}
+
+button[aria-pressed="true"] {
+	border-color: var(--accent);
+	color: var(--accent);
+}
+
+kbd {
+	margin-right: 2px;
+	padding: 1px 5px;
+	border: 1px solid var(--border);
+	border-radius: 4px;
+	font: inherit;
+	font-size: 12px;
+}
+
+.moves kbd {
+	padding: 4px 9px;
+	font-size: 14px;
+	opacity: 0.35;
+}
+
+.moves kbd.open {
+	border-color: #fff;
+	background: #fff;
+	color: #05060b;
+	opacity: 1;
+}
+
+.moves kbd.visited {
+	border-color: var(--accent);
+	background: var(--accent);
+	color: #05060b;
+	opacity: 1;
+}
+
+#marker {
+	position: fixed;
+	padding: 1px 7px;
+	border-radius: 9px;
+	background: var(--exit);
+	color: #1a1405;
+	font-size: 12px;
+	white-space: nowrap;
+	transform: translate(-50%, 14px);
+	pointer-events: none;
+}
+
+/* Tapa toda la pantalla: al llegar no puede quedar duda de que se ha acabado. */
+#win {
+	position: fixed;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	background: rgb(5 6 11 / 72%);
+	animation: win-flash 0.9s ease-out;
+}
+
+#win[hidden] {
+	display: none;
+}
+
+#win .card {
+	padding: 32px 48px;
+	border: 2px solid var(--exit);
+	border-radius: 14px;
+	background: #10131f;
+	box-shadow: 0 0 90px rgb(255 204 77 / 45%);
+	text-align: center;
+	animation: win-rise 0.5s ease-out;
+}
+
+#win h1 {
+	margin: 0;
+	color: var(--exit);
+	font-size: 36px;
+}
+
+#win p {
+	margin: 16px 0 22px;
+	font-size: 17px;
+	white-space: pre-line;
+}
+
+@keyframes win-flash {
+	from {
+		background: rgb(255 214 110 / 95%);
+	}
+}
+
+@keyframes win-rise {
+	from {
+		opacity: 0;
+		transform: scale(0.7);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#win,
+	#win .card {
+		animation: none;
+	}
+}

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Mesh Maze</title>
+		<link rel="stylesheet" href="src/style.css" />
+	</head>
+	<body>
+		<canvas id="canvas"></canvas>
+		<div id="marker"></div>
+
+		<header class="bar">
+			<div class="group" role="group" aria-label="Vista">
+				<button type="button" data-view="mesh">1 Malla</button>
+				<button type="button" data-view="solid">2 Sólido</button>
+				<button type="button" data-view="outside">3 Exterior</button>
+				<button type="button" data-view="depth">4 DOOM</button>
+			</div>
+			<label>
+				Tamaño
+				<select id="size">
+					<option>3</option>
+					<option>4</option>
+					<option>5</option>
+					<option>6</option>
+					<option>7</option>
+					<option>8</option>
+					<option>9</option>
+					<option>10</option>
+					<option>11</option>
+					<option>12</option>
+				</select>
+			</label>
+			<label>
+				Textura (T)
+				<select id="texture">
+					<option value="brick">Ladrillo</option>
+					<option value="stone">Piedra</option>
+					<option value="metal">Metal</option>
+					<option value="plain">Lisa</option>
+				</select>
+			</label>
+			<button type="button" id="long" aria-pressed="false">Pasillos largos (L)</button>
+			<button type="button" id="gravity" aria-pressed="false">Gravedad (G)</button>
+			<button type="button" id="new">Nuevo (N)</button>
+			<button type="button" id="hint">Pista (H)</button>
+			<span class="status"><span id="time">0:00</span> · semilla <span id="seed"></span></span>
+		</header>
+
+		<footer class="bar keys">
+			<span class="moves">
+				<kbd data-code="KeyW">W ↑</kbd>
+				<kbd data-code="KeyA">A ←</kbd>
+				<kbd data-code="KeyS">S ↓</kbd>
+				<kbd data-code="KeyD">D →</kbd>
+				<kbd data-code="Space">Espacio: subir</kbd>
+				<kbd data-code="ShiftLeft">Mayús: bajar</kbd>
+			</span>
+			<span>tecla encendida = hay paso · en verde = ya pisado</span>
+			<span>clic y ratón, o flechas: mirar / girar</span>
+			<span>rueda: zoom exterior</span>
+			<span><kbd>Tab</kbd> cambiar vista</span>
+		</footer>
+
+		<section id="win" role="alertdialog" aria-labelledby="win-title" hidden>
+			<div class="card">
+				<h1 id="win-title">¡Has llegado a la salida!</h1>
+				<p id="win-text"></p>
+				<button type="button" id="again">Otro laberinto (Intro)</button>
+				<button type="button" id="review">Ver el recorrido</button>
+			</div>
+		</section>
+
+		<script src="src/maze.js"></script>
+		<script src="src/walker.js"></script>
+		<script src="src/textures.js"></script>
+		<script src="src/renderer.js"></script>
+		<script src="src/game.js"></script>
+	</body>
+</html>

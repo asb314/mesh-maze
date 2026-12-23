@@ -1,0 +1,115 @@
+#include "core/progress.h"
+
+#include "core/session.h"
+
+#include <algorithm>
+#include <bit>
+#include <iomanip>
+#include <sstream>
+
+namespace meshmaze {
+
+LevelRecord Progress::recordOf(const std::string& levelId) const {
+	const auto found = levels.find(levelId);
+	return found == levels.end() ? LevelRecord{} : found->second;
+}
+
+bool Progress::addResult(const std::string& levelId, unsigned stars, double seconds) {
+	LevelRecord& record = levels[levelId];
+	record.stars |= stars;
+	const bool isBest = record.bestSeconds == 0 || seconds < record.bestSeconds;
+	if (isBest) {
+		record.bestSeconds = seconds;
+	}
+	return isBest;
+}
+
+bool Progress::isUnlocked(int levelIndex) const {
+	return levelIndex == 0 || (recordOf(campaignLevels()[levelIndex - 1].id).stars & StarExit) != 0;
+}
+
+int Progress::nextLevel() const {
+	const int count = static_cast<int>(campaignLevels().size());
+	for (int i = 0; i < count; ++i) {
+		if (recordOf(campaignLevels()[i].id).stars == 0) {
+			return i;
+		}
+	}
+	return count - 1;
+}
+
+int Progress::starTotal() const {
+	int total = 0;
+	for (const Level& level : campaignLevels()) {
+		total += std::popcount(recordOf(level.id).stars);
+	}
+	return total;
+}
+
+std::string Progress::toText() const {
+	std::ostringstream text;
+	text << std::fixed << std::setprecision(2);
+	for (const auto& [id, record] : levels) {
+		text << "level " << id << ' ' << record.stars << ' ' << record.bestSeconds << '\n';
+	}
+	text << "volume " << settings.volume << '\n';
+	text << "mouse " << settings.mouseSpeed << '\n';
+	text << "invert " << settings.invertMouse << '\n';
+	text << "fullscreen " << settings.fullscreen << '\n';
+	text << "keylights " << settings.keyLights << '\n';
+	text << "view " << static_cast<int>(settings.view) << '\n';
+	text << "free " << freeMaze.size << ' ' << freeMaze.gravity << ' ' << freeMaze.longCorridors << ' '
+		 << static_cast<int>(freeMaze.material) << '\n';
+	return text.str();
+}
+
+Progress Progress::fromText(const std::string& text) {
+	Progress progress;
+	Settings& settings = progress.settings;
+	std::istringstream lines(text);
+	std::string line;
+	while (std::getline(lines, line)) {
+		std::istringstream words(line);
+		std::string name;
+		words >> name;
+		if (name == "level") {
+			std::string id;
+			LevelRecord record;
+			if (words >> id >> record.stars >> record.bestSeconds) {
+				record.stars &= StarExit | StarCrystals | StarTime;
+				progress.levels[id] = record;
+			}
+			continue;
+		}
+		// El resto son números. Se leen todos y se ajustan a lo permitido.
+		std::vector<int> values;
+		for (int value = 0; words >> value;) {
+			values.push_back(value);
+		}
+		if (values.empty()) {
+			continue;
+		}
+		const int value = values[0];
+		if (name == "volume") {
+			settings.volume = std::clamp(value, 0, 10);
+		} else if (name == "mouse") {
+			settings.mouseSpeed = std::clamp(value, 1, 10);
+		} else if (name == "invert") {
+			settings.invertMouse = value != 0;
+		} else if (name == "fullscreen") {
+			settings.fullscreen = value != 0;
+		} else if (name == "keylights") {
+			settings.keyLights = value != 0;
+		} else if (name == "view") {
+			settings.view = static_cast<WallView>(std::clamp(value, 0, kWallViewCount - 1));
+		} else if (name == "free" && values.size() == 4) {
+			progress.freeMaze.size = std::clamp(value, 3, 12);
+			progress.freeMaze.gravity = values[1] != 0;
+			progress.freeMaze.longCorridors = values[2] != 0;
+			progress.freeMaze.material = static_cast<Material>(std::clamp(values[3], 0, kMaterialCount - 1));
+		}
+	}
+	return progress;
+}
+
+} // namespace meshmaze

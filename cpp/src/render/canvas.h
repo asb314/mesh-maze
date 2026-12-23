@@ -1,0 +1,76 @@
+#pragma once
+
+#include "render/gl.h"
+
+#include <SDL3_ttf/SDL_ttf.h>
+
+#include <map>
+#include <string>
+#include <utility>
+
+namespace meshmaze {
+
+enum class Align { Left, Center, Right };
+
+struct Rect {
+	float x = 0;
+	float y = 0;
+	float w = 0;
+	float h = 0;
+
+	bool contains(float px, float py) const { return px >= x && px < x + w && py >= y && py < y + h; }
+};
+
+struct Rgba {
+	float r, g, b, a = 1;
+};
+
+// Dibujo en 2D para menús y marcador: rectángulos y texto.
+// Las medidas no son píxeles, sino «unidades»: la ventana mide siempre 720 de alto, sea cual sea su
+// tamaño real. Así la interfaz crece con la ventana sin tener que hacer cuentas.
+class Canvas {
+public:
+	static constexpr float kHeight = 720;
+
+	Canvas();
+	~Canvas();
+	Canvas(const Canvas&) = delete;
+	Canvas& operator=(const Canvas&) = delete;
+
+	// Al principio de cada fotograma, después del 3D. Recibe la ventana en píxeles.
+	void begin(int pixelWidth, int pixelHeight);
+	float width() const { return m_width / m_scale; }
+	float scale() const { return m_scale; } // píxeles por unidad
+
+	void fillRect(const Rect& rect, const Rgba& color, float radius = 0);
+	// Dibuja una línea de texto. `x` es su izquierda, su centro o su derecha, según `align`.
+	void drawText(const std::string& text, float size, float x, float y, const Rgba& color, Align align = Align::Left);
+	// Centrado en un rectángulo, en horizontal y en vertical.
+	void drawTextIn(const Rect& rect, const std::string& text, float size, const Rgba& color);
+	float textWidth(const std::string& text, float size);
+
+private:
+	// Un texto ya convertido en imagen, en píxeles.
+	struct TextImage {
+		GLuint texture = 0;
+		int width = 0;
+		int height = 0;
+	};
+
+	TTF_Font* fontOf(int pixelSize);
+	const TextImage& imageOf(const std::string& text, float size);
+	void clearImages();
+
+	ShaderProgram m_program;
+	GLuint m_array = 0;
+	std::string m_fontPath;
+	std::string m_symbolPath; // fuente de reserva para las estrellas y las flechas
+	std::map<int, TTF_Font*> m_fonts; // por tamaño
+	std::map<int, TTF_Font*> m_symbols;
+	std::map<std::pair<int, std::string>, TextImage> m_images; // textos ya dibujados, para no repetirlos
+	float m_width = 1;
+	float m_height = 1;
+	float m_scale = 1;
+};
+
+} // namespace meshmaze

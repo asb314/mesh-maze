@@ -1,0 +1,112 @@
+#pragma once
+
+#include <SDL3/SDL_opengl.h>
+
+#include <initializer_list>
+#include <string>
+
+// Lo mínimo para hablar con OpenGL 3.3, la biblioteca con la que se dibuja en la tarjeta gráfica.
+//
+// Windows solo trae las funciones de OpenGL 1.1 (glClear, glEnable...). Las más nuevas hay que pedirlas
+// una a una al controlador de la tarjeta cuando el programa ya está en marcha: eso hace loadGl().
+// Esta lista dice cuáles. Para usar otra función, basta con añadirla aquí.
+#define MESH_MAZE_GL_FUNCTIONS(X)                          \
+	X(PFNGLACTIVETEXTUREPROC, glActiveTexture)             \
+	X(PFNGLATTACHSHADERPROC, glAttachShader)               \
+	X(PFNGLBINDBUFFERPROC, glBindBuffer)                   \
+	X(PFNGLBINDVERTEXARRAYPROC, glBindVertexArray)         \
+	X(PFNGLBUFFERDATAPROC, glBufferData)                   \
+	X(PFNGLCOMPILESHADERPROC, glCompileShader)             \
+	X(PFNGLCREATEPROGRAMPROC, glCreateProgram)             \
+	X(PFNGLCREATESHADERPROC, glCreateShader)               \
+	X(PFNGLDELETEBUFFERSPROC, glDeleteBuffers)             \
+	X(PFNGLDELETEPROGRAMPROC, glDeleteProgram)             \
+	X(PFNGLDELETESHADERPROC, glDeleteShader)               \
+	X(PFNGLDELETEVERTEXARRAYSPROC, glDeleteVertexArrays)   \
+	X(PFNGLDRAWARRAYSINSTANCEDPROC, glDrawArraysInstanced) \
+	X(PFNGLENABLEVERTEXATTRIBARRAYPROC, glEnableVertexAttribArray) \
+	X(PFNGLGENBUFFERSPROC, glGenBuffers)                   \
+	X(PFNGLGENERATEMIPMAPPROC, glGenerateMipmap)           \
+	X(PFNGLGENVERTEXARRAYSPROC, glGenVertexArrays)         \
+	X(PFNGLGETATTRIBLOCATIONPROC, glGetAttribLocation)     \
+	X(PFNGLGETPROGRAMINFOLOGPROC, glGetProgramInfoLog)     \
+	X(PFNGLGETPROGRAMIVPROC, glGetProgramiv)               \
+	X(PFNGLGETSHADERINFOLOGPROC, glGetShaderInfoLog)       \
+	X(PFNGLGETSHADERIVPROC, glGetShaderiv)                 \
+	X(PFNGLGETUNIFORMLOCATIONPROC, glGetUniformLocation)   \
+	X(PFNGLLINKPROGRAMPROC, glLinkProgram)                 \
+	X(PFNGLSHADERSOURCEPROC, glShaderSource)               \
+	X(PFNGLUNIFORM1FPROC, glUniform1f)                     \
+	X(PFNGLUNIFORM1IPROC, glUniform1i)                     \
+	X(PFNGLUNIFORM2FPROC, glUniform2f)                     \
+	X(PFNGLUNIFORM3FPROC, glUniform3f)                     \
+	X(PFNGLUNIFORM4FPROC, glUniform4f)                     \
+	X(PFNGLUNIFORMMATRIX4FVPROC, glUniformMatrix4fv)       \
+	X(PFNGLUSEPROGRAMPROC, glUseProgram)                   \
+	X(PFNGLVERTEXATTRIBDIVISORPROC, glVertexAttribDivisor) \
+	X(PFNGLVERTEXATTRIBPOINTERPROC, glVertexAttribPointer)
+
+namespace meshmaze {
+
+#define MESH_MAZE_DECLARE(type, name) extern type name;
+MESH_MAZE_GL_FUNCTIONS(MESH_MAZE_DECLARE)
+#undef MESH_MAZE_DECLARE
+
+// Hay que llamarla una vez, con el contexto de OpenGL ya creado. Devuelve false si falta alguna.
+bool loadGl();
+
+// Un programa de la tarjeta gráfica, hecho de dos sombreadores (shaders):
+// - el de vértices calcula en qué punto de la pantalla cae cada vértice;
+// - el de fragmentos calcula de qué color es cada píxel.
+class ShaderProgram {
+public:
+	ShaderProgram(const std::string& vertexSource, const std::string& fragmentSource);
+	~ShaderProgram();
+	ShaderProgram(const ShaderProgram&) = delete;
+	ShaderProgram& operator=(const ShaderProgram&) = delete;
+
+	void use() const { glUseProgram(m_id); }
+	GLuint id() const { return m_id; }
+
+	// Los «uniform» son las variables del sombreador que se fijan desde C++ antes de dibujar.
+	void set(const char* name, int value) const { glUniform1i(find(name), value); }
+	void set(const char* name, float value) const { glUniform1f(find(name), value); }
+	void set(const char* name, float x, float y) const { glUniform2f(find(name), x, y); }
+	void set(const char* name, float x, float y, float z) const { glUniform3f(find(name), x, y, z); }
+	void set(const char* name, float x, float y, float z, float w) const { glUniform4f(find(name), x, y, z, w); }
+	void setMatrix(const char* name, const float* matrix) const { glUniformMatrix4fv(find(name), 1, GL_FALSE, matrix); }
+
+private:
+	GLint find(const char* name) const { return glGetUniformLocation(m_id, name); }
+
+	GLuint m_id = 0;
+};
+
+// Un dato de cada vértice: cómo se llama en el sombreador y cuántos números ocupa.
+struct VertexField {
+	const char* name;
+	int count;
+};
+
+// Una lista de vértices guardada en la tarjeta gráfica. Los datos van seguidos: todos los del primer
+// vértice, luego todos los del segundo...
+class VertexList {
+public:
+	// Con `isInstanced`, cada elemento no es un vértice suelto, sino una copia entera de una figura.
+	VertexList(const ShaderProgram& program, std::initializer_list<VertexField> fields, bool isInstanced = false);
+	~VertexList();
+	VertexList(const VertexList&) = delete;
+	VertexList& operator=(const VertexList&) = delete;
+
+	void setData(const float* values, std::size_t valueCount);
+	void bind() const { glBindVertexArray(m_array); }
+	int count() const { return m_count; }
+
+private:
+	GLuint m_array = 0;
+	GLuint m_buffer = 0;
+	int m_stride = 0; // números por vértice
+	int m_count = 0;
+};
+
+} // namespace meshmaze

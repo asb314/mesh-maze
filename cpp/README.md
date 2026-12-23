@@ -1,0 +1,74 @@
+# Mesh Maze (C++)
+
+El juego completo: laberintos cúbicos en 3D, con pasillos en las seis direcciones. Hay 12 niveles con
+tres estrellas cada uno, y un modo libre con laberintos al azar. Sale de la
+[versión web](../README.md), que sigue aparte como prototipo.
+
+## Jugar
+
+Abrir `build/release/mesh_maze.exe`. La carpeta `release` lleva todas las DLL que necesita.
+
+Hay que llegar a la celda dorada. Cada nivel da tres estrellas: llegar, coger todos los cristales y
+tardar menos del tiempo marcado. Se pueden ganar en partidas distintas.
+
+| Teclado | Mando | Qué hace |
+|---|---|---|
+| `W` `A` `S` `D` | palanca izquierda | moverse hacia donde miras |
+| `Espacio` `Mayús` | `A` `B`, o los gatillos | subir y bajar; con gravedad, por las escaleras (fuera de ellas, subir es saltar) |
+| Ratón o flechas | palanca derecha | mirar |
+| `1` `2` `3` | `X` | paredes en malla, sólidas o al estilo DOOM |
+| `Tab` | `LB` | mapa de lo explorado; el tiempo sigue corriendo |
+| `H` | `Y` | pista: enseña el camino 8 segundos y suma 15 al reloj |
+| `Esc` | `Start` | pausa |
+| `F11` | | pantalla completa |
+
+Las letras del mando son las de Xbox. Vale cualquiera que reconozca SDL; se puede enchufar con el juego
+abierto, y si se desenchufa a media partida, se pone en pausa. Los textos del juego dicen teclas o
+botones según lo último que se haya tocado.
+
+En unos niveles se vuela en todas las direcciones. En otros hay gravedad: se anda, los pasos verticales
+son trampillas con escalera y pisar una te hace caer, sin daño.
+
+## Compilar
+
+Hace falta [CMake](https://cmake.org) 3.21 o posterior y [MSYS2](https://www.msys2.org) en `C:\msys64`,
+con estos paquetes (en su terminal UCRT64):
+
+```
+pacman -S mingw-w64-ucrt-x86_64-{gcc,make,sdl3,sdl3-ttf}
+```
+
+Desde esta carpeta, en cualquier terminal:
+
+```
+cmake --preset release
+cmake --build --preset release
+ctest --preset release
+```
+
+Para depurar, lo mismo con `debug`.
+
+## Por dónde empezar a leer el código
+
+1. `src/core/level.cpp`: la lista de niveles. Añadir uno es añadir una línea.
+2. `src/core/session.cpp`: qué pasa en una partida.
+3. `src/app/app.cpp`: cómo se junta todo en cada fotograma.
+4. `src/render/shaders.h`: cómo se pintan las paredes. Es la parte más técnica.
+
+[schema.md](schema.md) dice qué hay en cada fichero.
+
+## Probar el juego sin tocarlo
+
+`mesh_maze.exe --script guion.txt` juega solo, sin enseñar la ventana, y guarda capturas. Las órdenes
+están en `src/app/script.h`. Un guion no toca el progreso guardado.
+
+## Detalles que no se ven a simple vista
+
+- El progreso y las opciones se guardan en `%APPDATA%\Mesh Maze\progreso.txt`, en texto. Borrarlo
+  empieza de cero.
+- La misma semilla da el mismo laberinto que en la versión web. Una prueba lo vigila: si cambia el
+  generador, cambian todos los niveles.
+- La partida avanza a pasos fijos de 1/120 s, así que va igual en cualquier pantalla.
+- No hay ficheros de imagen ni de sonido: las texturas y los sonidos se calculan al usarlos.
+- El texto usa las fuentes de Windows (Segoe UI).
+- Solo se ha probado en Windows. Necesita una tarjeta gráfica con OpenGL 3.3.

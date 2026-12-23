@@ -1,0 +1,230 @@
+#include "core/maze.h"
+
+#include "core/random.h"
+
+#include <algorithm>
+#include <bit>
+#include <utility>
+
+namespace meshmaze {
+
+namespace {
+
+// Probabilidad de seguir cavando desde la última celda: cuanto más alta, más largos los pasillos.
+constexpr double kCorridorBias = 0.8;
+// Con pasillos largos, probabilidad de seguir recto cuando se puede.
+constexpr double kStraightBias = 0.85;
+
+// Resultado de recorrer el laberinto desde una celda, de la más cercana a la más lejana.
+struct Search {
+	std::vector<int> order;	   // celdas, en el orden en que se alcanzan
+	std::vector<int> previous; // desde qué celda se llega a cada una
+};
+
+// Búsqueda en anchura: primero las celdas a un paso, luego las que están a dos, etc.
+Search searchFrom(const Maze& maze, int from) {
+	Search search{{from}, std::vector<int>(maze.links.size(), -1)};
+	search.previous[from] = from;
+	for (std::size_t i = 0; i < search.order.size(); ++i) {
+		const int index = search.order[i];
+		for (int direction = 0; direction < kDirectionCount; ++direction) {
+			if (!maze.hasLink(index, direction)) {
+				continue;
+			}
+			const int neighbor = maze.neighborOf(index, direction);
+			if (search.previous[neighbor] < 0) {
+				search.previous[neighbor] = index;
+				search.order.push_back(neighbor);
+			}
+		}
+	}
+	return search;
+}
+
+// ¿Hay pared en el plano número `plane` del eje `axis`? El plano k separa las celdas k - 1 y k.
+// `cell` dice a qué altura del plano se mira; su coordenada en `axis` no cuenta.
+bool hasWall(const Maze& maze, int axis, int plane, Cell cell) {
+	if (plane <= 0 || plane >= maze.size) {
+		return true; // las paredes de fuera del cubo
+	}
+	cell[axis] = plane - 1;
+	return !maze.hasLink(maze.indexOf(cell), axis * 2);
+}
+
+} // namespace
+
+int Maze::indexAt(const Vec3& position) const {
+	Cell cell;
+	for (int axis = 0; axis < 3; ++axis) {
+		cell[axis] = std::clamp(static_cast<int>(std::floor(position[axis])), 0, size - 1);
+	}
+	return indexOf(cell);
+}
+
+int Maze::neighborOf(int index, int direction) const {
+	Cell cell = cellOf(index);
+	int& coordinate = cell[axisOf(direction)];
+	coordinate += signOf(direction);
+	return coordinate < 0 || coordinate >= size ? -1 : indexOf(cell);
+}
+
+int Maze::linkCount(int index) const {
+	return std::popcount(links[index]);
+}
+
+// Algoritmo del «árbol creciente»: se parte de una celda y se van abriendo pasos hacia celdas sin
+// visitar, hasta visitarlas todas. Como nunca se entra en una ya visitada, no se forman bucles.
+Maze generateMaze(int size, const std::string& seed, bool longCorridors) {
+	Random random(std::to_string(size) + ":" + seed);
+	Maze maze;
+	maze.size = size;
+	maze.links.assign(static_cast<std::size_t>(size) * size * size, 0);
+
+	std::vector<bool> visited(maze.links.size(), false);
+	std::vector<int> arrivals(maze.links.size(), -1); // en qué dirección se entró en cada celda
+	std::vector<int> active = {0};					  // celdas que aún pueden tener vecinas sin visitar
+	visited[0] = true;
+
+	while (!active.empty()) {
+		const int activeCount = static_cast<int>(active.size());
+		const int position = random.next() < kCorridorBias ? activeCount - 1 : random.below(activeCount);
+		const int index = active[position];
+
+		std::vector<int> options; // direcciones que llevan a una celda sin visitar
+		for (int direction = 0; direction < kDirectionCount; ++direction) {
+			const int neighbor = maze.neighborOf(index, direction);
+			if (neighbor >= 0 && !visited[neighbor]) {
+				options.push_back(direction);
+			}
+		}
+		if (options.empty()) {
+			active.erase(active.begin() + position);
+			continue;
+		}
+
+		const bool canGoStraight =
+			longCorridors && std::find(options.begin(), options.end(), arrivals[index]) != options.end();
+		int direction = arrivals[index];
+		if (!canGoStraight || random.next() >= kStraightBias) {
+			direction = options[random.below(static_cast<int>(options.size()))];
+		}
+
+		// Se abre el paso por los dos lados.
+		const int neighbor = maze.neighborOf(index, direction);
+		maze.links[index] |= static_cast<std::uint8_t>(1 << direction);
+		maze.links[neighbor] |= static_cast<std::uint8_t>(1 << oppositeOf(direction));
+		arrivals[neighbor] = direction;
+		visited[neighbor] = true;
+		active.push_back(neighbor);
+	}
+
+	maze.exit = searchFrom(maze, maze.start).order.back();
+	return maze;
+}
+
+std::vector<int> findPath(const Maze& maze, int from, int to) {
+	const std::vector<int> previous = searchFrom(maze, from).previous;
+	std::vector<int> path = {to};
+	while (path.back() != from) {
+		path.push_back(previous[path.back()]);
+	}
+	std::reverse(path.begin(), path.end());
+	return path;
+}
+
+std::vector<Panel> listWalls(const Maze& maze) {
+	std::vector<Panel> walls;
+	for (int axis = 0; axis < 3; ++axis) {
+		const int u = (axis + 1) % 3; // los otros dos ejes, los que recorren el plano
+		const int v = (axis + 2) % 3;
+		for (int plane = 0; plane <= maze.size; ++plane) {
+			for (int i = 0; i < maze.size; ++i) {
+				for (int j = 0; j < maze.size; ++j) {
+					Cell cell = {0, 0, 0};
+					cell[u] = i;
+					cell[v] = j;
+					if (hasWall(maze, axis, plane, cell)) {
+						cell[axis] = plane;
+						walls.push_back({axis, cell});
+					}
+				}
+			}
+		}
+	}
+	return walls;
+}
+
+// Suelo que queda alrededor de cada trampilla: cuatro trozos de panel.
+std::vector<Panel> listHatchPanels(const Maze& maze) {
+	std::vector<Panel> panels;
+	for (int index = 0; index < maze.cellCount(); ++index) {
+		if (!maze.hasLink(index, Up)) {
+			continue;
+		}
+		Cell corner = maze.cellOf(index);
+		corner[1] += 1;
+		panels.push_back({1, corner, {0, 0}, {1, kHatchFrom}});
+		panels.push_back({1, corner, {0, kHatchTo}, {1, 1}});
+		panels.push_back({1, corner, {0, kHatchFrom}, {kHatchFrom, kHatchTo}});
+		panels.push_back({1, corner, {kHatchTo, kHatchFrom}, {1, kHatchTo}});
+	}
+	return panels;
+}
+
+// Mira cada plano que la caja atraviesa. En cada uno, cada celda que toca tiene que tener paso.
+bool hitsWall(const Maze& maze, const Vec3& position, const Body& body) {
+	const Vec3 low = {position[0] - body.side, position[1] - body.below, position[2] - body.side};
+	const Vec3 high = {position[0] + body.side, position[1] + body.above, position[2] + body.side};
+	const auto toCell = [&](double value) {
+		return std::clamp(static_cast<int>(std::floor(value)), 0, maze.size - 1);
+	};
+	for (int axis = 0; axis < 3; ++axis) {
+		const int u = (axis + 1) % 3;
+		const int v = (axis + 2) % 3;
+		for (int plane = static_cast<int>(std::floor(low[axis])) + 1; plane < high[axis]; ++plane) {
+			for (int i = toCell(low[u]); i <= toCell(high[u]); ++i) {
+				for (int j = toCell(low[v]); j <= toCell(high[v]); ++j) {
+					Cell cell = {0, 0, 0};
+					cell[u] = i;
+					cell[v] = j;
+					if (hasWall(maze, axis, plane, cell)) {
+						return true;
+					}
+					const bool fitsHatch = low[u] >= i + kHatchFrom && high[u] <= i + kHatchTo &&
+										   low[v] >= j + kHatchFrom && high[v] <= j + kHatchTo;
+					if (body.hatches && axis == 1 && !fitsHatch) {
+						return true;
+					}
+				}
+			}
+		}
+	}
+	return false;
+}
+
+// Mueve primero en x, luego en y y luego en z. Así, al rozar una pared, el jugador resbala por ella
+// en vez de quedarse clavado.
+Vec3 moveBody(const Maze& maze, const Vec3& position, const Vec3& delta, const Body& body) {
+	Vec3 result = position;
+	// Un movimiento largo se parte en trozos cortos, para no saltarse una pared.
+	const double longest = std::max({std::abs(delta[0]), std::abs(delta[1]), std::abs(delta[2])});
+	const int steps = std::max(1, static_cast<int>(std::ceil(longest / body.side)));
+	for (int step = 0; step < steps; ++step) {
+		for (int axis = 0; axis < 3; ++axis) {
+			double amount = delta[axis] / steps;
+			// Si no cabe, se prueba con la mitad, y así hasta quedar casi pegado a la pared.
+			for (int attempt = 0; attempt < 6 && amount != 0; ++attempt) {
+				Vec3 candidate = result;
+				candidate[axis] += amount;
+				if (!hitsWall(maze, candidate, body)) {
+					result = candidate;
+					break;
+				}
+				amount /= 2;
+			}
+		}
+	}
+	return result;
+}
+
+} // namespace meshmaze

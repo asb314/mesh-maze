@@ -1,0 +1,51 @@
+#pragma once
+
+#include "core/level.h"
+
+#include <map>
+#include <string>
+
+namespace meshmaze {
+
+// Cómo se ven las paredes. Se cambia en plena partida con 1, 2 y 3.
+enum class WallView { Mesh, Solid, Doom };
+inline constexpr int kWallViewCount = 3;
+
+struct Settings {
+	int volume = 7;		  // de 0 a 10
+	int mouseSpeed = 5;	  // de 1 a 10
+	bool invertMouse = false;
+	bool fullscreen = false;
+	bool keyLights = true; // enseñar en la partida las teclas por las que hay paso
+	WallView view = WallView::Mesh;
+};
+
+struct LevelRecord {
+	unsigned stars = 0;	   // suma de Star (session.h)
+	double bestSeconds = 0; // 0 si aún no se ha terminado
+};
+
+// Lo que se guarda entre partidas. Es un texto con una cosa por línea, fácil de leer y de arreglar:
+//     level n01 7 23.4
+//     volume 7
+struct Progress {
+	std::map<std::string, LevelRecord> levels; // por Level::id
+	Settings settings;
+	Level freeMaze = {"libre", "Laberinto libre", "", 5, "", false, false, Material::Brick, 3};
+
+	LevelRecord recordOf(const std::string& levelId) const;
+	// Apunta una partida terminada: suma las estrellas y se queda con el mejor tiempo.
+	// Devuelve true si es un récord.
+	bool addResult(const std::string& levelId, unsigned stars, double seconds);
+	// El primer nivel está siempre abierto; los demás, al terminar el anterior.
+	bool isUnlocked(int levelIndex) const;
+	// Primer nivel sin terminar, o el último si están todos.
+	int nextLevel() const;
+	int starTotal() const;
+
+	std::string toText() const;
+	// Las líneas que no entiende se las salta: un fichero estropeado no impide jugar.
+	static Progress fromText(const std::string& text);
+};
+
+} // namespace meshmaze

@@ -1,0 +1,85 @@
+#pragma once
+
+#include "core/vec3.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace meshmaze {
+
+// Las seis direcciones van por parejas opuestas: +x, -x, +y, -y, +z, -z.
+// Gracias a ese orden, la contraria de d es d ^ 1 y su eje es d / 2.
+enum Direction { East, West, Up, Down, South, North };
+inline constexpr int kDirectionCount = 6;
+
+inline int axisOf(int direction) {
+	return direction / 2;
+}
+inline int signOf(int direction) {
+	return direction % 2 == 0 ? 1 : -1;
+}
+inline int oppositeOf(int direction) {
+	return direction ^ 1;
+}
+
+// Un laberinto cúbico de size × size × size celdas.
+struct Maze {
+	int size = 0;
+	// Un número por celda. Si su bit d está encendido, hay paso en la dirección d.
+	std::vector<std::uint8_t> links;
+	int start = 0;
+	int exit = 0;
+
+	int cellCount() const { return static_cast<int>(links.size()); }
+	int indexOf(const Cell& cell) const { return cell[0] + size * (cell[1] + size * cell[2]); }
+	int indexAt(const Vec3& position) const;
+	Cell cellOf(int index) const { return {index % size, index / size % size, index / (size * size)}; }
+
+	bool hasLink(int index, int direction) const { return (links[index] >> direction & 1) != 0; }
+	// Celda vecina en esa dirección, o -1 si se sale del cubo.
+	int neighborOf(int index, int direction) const;
+	// Cuántos pasos salen de la celda. Con uno solo es un callejón sin salida.
+	int linkCount(int index) const;
+};
+
+// Con gravedad, un paso vertical no abre todo el suelo, sino una trampilla en una esquina.
+// Va de kHatchFrom a kHatchTo de la celda, en x y en z; alrededor queda sitio para rodearla.
+inline constexpr double kHatchFrom = 0.38;
+inline constexpr double kHatchTo = 0.98;
+inline constexpr double kHatchCenter = (kHatchFrom + kHatchTo) / 2;
+
+// Trozo de pared, suelo o techo. `axis` es el eje al que mira y `corner`, su esquina de menor
+// coordenada. `from` y `to` (de 0 a 1) lo recortan; los usa el suelo que rodea una trampilla.
+struct Panel {
+	int axis = 0;
+	Cell corner = {0, 0, 0};
+	std::array<double, 2> from = {0, 0};
+	std::array<double, 2> to = {1, 1};
+};
+
+// Caja que ocupa el jugador, medida desde sus ojos.
+struct Body {
+	double side;  // hacia cada lado, en x y en z
+	double below; // hasta los pies
+	double above; // hasta la coronilla
+	bool hatches; // con gravedad: solo cabe por las trampillas
+};
+
+// Crea un laberinto «perfecto»: entre dos celdas hay siempre un único camino. La salida es la celda
+// más lejana del inicio. `longCorridors` alarga los tramos rectos.
+Maze generateMaze(int size, const std::string& seed, bool longCorridors = false);
+
+// Camino de una celda a otra, con las dos incluidas.
+std::vector<int> findPath(const Maze& maze, int from, int to);
+
+std::vector<Panel> listWalls(const Maze& maze);
+std::vector<Panel> listHatchPanels(const Maze& maze);
+
+// ¿Choca la caja con alguna pared si los ojos están en `position`?
+bool hitsWall(const Maze& maze, const Vec3& position, const Body& body);
+
+// Mueve la caja sin atravesar paredes y devuelve dónde queda.
+Vec3 moveBody(const Maze& maze, const Vec3& position, const Vec3& delta, const Body& body);
+
+} // namespace meshmaze

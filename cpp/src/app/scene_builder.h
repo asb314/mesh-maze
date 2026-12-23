@@ -1,0 +1,16 @@
+#pragma once
+
+#include "core/progress.h"
+#include "core/session.h"
+#include "render/renderer.h"
+
+namespace meshmaze {
+
+// Lo que se ve desde dentro del laberinto. `blend` es el de Session::positionAt y `time`, los
+// segundos que lleva abierto el juego: mueve lo que gira o late.
+Scene buildPlayScene(const Session& session, WallView view, double blend, double time);
+
+// El laberinto visto desde fuera. Normalmente solo enseña lo explorado; con `showAll`, todo.
+Scene buildMapScene(const Session& session, const Look& look, double distance, bool showAll, double time);
+
+} // namespace meshmaze

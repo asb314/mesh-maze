@@ -1,0 +1,91 @@
+cmake_minimum_required(VERSION 3.21)
+project(mesh_maze VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+option(MESH_MAZE_BUILD_APP "Compila el juego (necesita SDL3, SDL3_ttf y OpenGL)" ON)
+
+if(MSVC)
+	set(MESH_MAZE_WARNINGS /W4 /utf-8 /permissive-)
+else()
+	set(MESH_MAZE_WARNINGS -Wall -Wextra -Wpedantic)
+endif()
+
+# 1. Las reglas del juego. Sin ventana ni gráficos: lo usan el juego y las pruebas.
+add_library(mesh_maze_core STATIC
+	src/core/random.cpp
+	src/core/maze.cpp
+	src/core/movement.cpp
+	src/core/level.cpp
+	src/core/session.cpp
+	src/core/progress.cpp
+)
+target_include_directories(mesh_maze_core PUBLIC src)
+target_compile_options(mesh_maze_core PRIVATE ${MESH_MAZE_WARNINGS})
+
+# 2. Las pruebas.
+enable_testing()
+add_executable(mesh_maze_tests
+	tests/test_main.cpp
+	tests/maze_tests.cpp
+	tests/movement_tests.cpp
+	tests/session_tests.cpp
+	tests/progress_tests.cpp
+)
+target_link_libraries(mesh_maze_tests PRIVATE mesh_maze_core)
+target_include_directories(mesh_maze_tests PRIVATE third_party tests)
+target_compile_options(mesh_maze_tests PRIVATE ${MESH_MAZE_WARNINGS})
+if(MINGW)
+	# Sin DLL de MinGW: se ejecuta igual desde cualquier consola.
+	target_link_options(mesh_maze_tests PRIVATE -static)
+endif()
+add_test(NAME mesh_maze_tests COMMAND mesh_maze_tests)
+
+# 3. El juego.
+if(MESH_MAZE_BUILD_APP)
+	find_package(SDL3 CONFIG REQUIRED)
+	find_package(SDL3_ttf CONFIG REQUIRED)
+	find_package(OpenGL REQUIRED)
+
+	add_executable(mesh_maze
+		src/main.cpp
+		src/app/app.cpp
+		src/app/gamepad.cpp
+		src/app/hud.cpp
+		src/app/menu.cpp
+		src/app/scene_builder.cpp
+		src/app/screens.cpp
+		src/app/script.cpp
+		src/audio/sound_player.cpp
+		src/render/canvas.cpp
+		src/render/gl.cpp
+		src/render/renderer.cpp
+		src/render/texture_maker.cpp
+	)
+	target_link_libraries(mesh_maze PRIVATE mesh_maze_core SDL3_ttf::SDL3_ttf SDL3::SDL3 OpenGL::GL)
+	target_compile_options(mesh_maze PRIVATE ${MESH_MAZE_WARNINGS})
+	if(WIN32)
+		enable_language(RC)
+		target_sources(mesh_maze PRIVATE assets/mesh_maze.rc) # el icono
+	endif()
+	if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
+		# Sin la ventana negra de consola detrás del juego.
+		set_target_properties(mesh_maze PROPERTIES WIN32_EXECUTABLE ON)
+	endif()
+	if(MINGW)
+		# Copia junto al exe las DLL que necesita: la carpeta se puede llevar a otro Windows tal cual.
+		target_link_options(mesh_maze PRIVATE -static-libgcc -static-libstdc++)
+		get_filename_component(MESH_MAZE_MINGW_BIN "${CMAKE_CXX_COMPILER}" DIRECTORY)
+		add_custom_command(TARGET mesh_maze POST_BUILD
+			COMMAND ${CMAKE_COMMAND}
+				-DEXE=$<TARGET_FILE:mesh_maze>
+				-DDEST=$<TARGET_FILE_DIR:mesh_maze>
+				-DSEARCH_DIR=${MESH_MAZE_MINGW_BIN}
+				-DOBJDUMP=${CMAKE_OBJDUMP}
+				-P ${CMAKE_SOURCE_DIR}/cmake/copy_runtime_dlls.cmake
+			VERBATIM
+		)
+	endif()
+endif()

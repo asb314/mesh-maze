@@ -1,0 +1,335 @@
+// Los menús de App: qué opciones tiene cada pantalla y cómo se dibuja.
+#include "app/app.h"
+
+#include "app/hud.h"
+#include "app/palette.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace meshmaze {
+
+namespace {
+
+constexpr const char* kMaterialNames[] = {"Lisa", "Ladrillo", "Piedra", "Metal"};
+constexpr const char* kViewNames[] = {"Malla", "Sólida", "DOOM"};
+constexpr int kLevelColumns = 4;
+
+std::string yesOrNo(bool value) {
+	return value ? "Sí" : "No";
+}
+
+// Pasa al valor siguiente o al anterior, y del último vuelve al primero.
+template <typename Enum>
+Enum cycle(Enum value, int step, int count) {
+	return static_cast<Enum>((static_cast<int>(value) + step + count) % count);
+}
+
+} // namespace
+
+void App::openScreen(Screen screen) {
+	const bool isFromReview = m_screen == Screen::Review;
+	m_screen = screen;
+	if (!isFromReview) {
+		m_screenTime = 0; // al volver del recorrido no se repite la animación de victoria
+	}
+	if (screen == Screen::Title) {
+		m_session.reset();
+	}
+	m_menu.select(screen == Screen::Levels ? m_progress.nextLevel() : 0);
+	buildMenu();
+	// En la partida el ratón gira la cámara: se oculta y no se sale de la ventana.
+	SDL_SetWindowRelativeMouseMode(m_window, !isMenuScreen());
+}
+
+void App::buildMenu() {
+	const auto open = [this](Screen screen) {
+		return [this, screen] { openScreen(screen); };
+	};
+	const auto openAndReturn = [this](Screen screen) {
+		return [this, screen] {
+			m_optionsFrom = m_screen;
+			openScreen(screen);
+		};
+	};
+	switch (m_screen) {
+	case Screen::Title: {
+		const int next = m_progress.nextLevel();
+		const std::string first = m_progress.levels.empty() ? "Jugar" : "Continuar: nivel " + std::to_string(next + 1);
+		m_menu.setItems({
+			{first, [this, next] { startLevel(next); }},
+			{"Elegir nivel", open(Screen::Levels)},
+			{"Laberinto libre", open(Screen::FreeMaze)},
+			{"Opciones", openAndReturn(Screen::Options)},
+			{"Cómo se juega", openAndReturn(Screen::Help)},
+			{"Salir", [this] { m_isRunning = false; }},
+		});
+		break;
+	}
+	case Screen::Levels: {
+		std::vector<MenuItem> items;
+		for (int i = 0; i < static_cast<int>(campaignLevels().size()); ++i) {
+			MenuItem item{campaignLevels()[i].name, [this, i] { startLevel(i); }};
+			item.enabled = m_progress.isUnlocked(i);
+			items.push_back(item);
+		}
+		m_menu.setItems(items, kLevelColumns);
+		break;
+	}
+	case Screen::Paused:
+		m_menu.setItems({
+			{"Seguir", open(Screen::Playing)},
+			{"Empezar de nuevo", [this] { restartSession(); }},
+			{"Opciones", openAndReturn(Screen::Options)},
+			{"Cómo se juega", openAndReturn(Screen::Help)},
+			{"Menú principal", open(Screen::Title)},
+		});
+		break;
+	case Screen::Help:
+		m_menu.setItems({{"Volver", [this] { goBack(); }}});
+		break;
+	case Screen::FreeMaze:
+		buildFreeMazeMenu();
+		break;
+	case Screen::Options:
+		buildOptionsMenu();
+		break;
+	case Screen::Won:
+		buildWonMenu();
+		break;
+	case Screen::Playing:
+	case Screen::Map:
+	case Screen::Review:
+		m_menu.setItems({});
+		break;
+	}
+}
+
+void App::buildOptionsMenu() {
+	Settings& settings = m_progress.settings;
+	// Envuelve un cambio: después de hacerlo se aplica, se guarda y se rehace el menú.
+	const auto apply = [this](auto change) {
+		return [this, change](int step) {
+			change(m_progress.settings, step);
+			applySettings();
+			save();
+			buildMenu();
+		};
+	};
+	m_menu.setItems({
+		{"Volumen", {}, std::to_string(settings.volume), apply([](Settings& s, int step) {
+			 s.volume = std::clamp(s.volume + step, 0, 10);
+		 })},
+		{"Velocidad al mirar", {}, std::to_string(settings.mouseSpeed), apply([](Settings& s, int step) {
+			 s.mouseSpeed = std::clamp(s.mouseSpeed + step, 1, 10);
+		 })},
+		{"Arriba y abajo al revés", {}, yesOrNo(settings.invertMouse), apply([](Settings& s, int) {
+			 s.invertMouse = !s.invertMouse;
+		 })},
+		{"Vista", {}, kViewNames[static_cast<int>(settings.view)], apply([](Settings& s, int step) {
+			 s.view = cycle(s.view, step, kWallViewCount);
+		 })},
+		{"Teclas encendidas", {}, yesOrNo(settings.keyLights), apply([](Settings& s, int) {
+			 s.keyLights = !s.keyLights;
+		 })},
+		{"Pantalla completa", {}, yesOrNo(settings.fullscreen), apply([](Settings& s, int) {
+			 s.fullscreen = !s.fullscreen;
+		 })},
+		{"Volver", [this] { goBack(); }},
+	});
+}
+
+void App::buildFreeMazeMenu() {
+	const Level& level = m_progress.freeMaze;
+	const auto apply = [this](auto change) {
+		return [this, change](int step) {
+			change(m_progress.freeMaze, step);
+			buildMenu();
+		};
+	};
+	m_menu.setItems({
+		{"Empezar", [this] { startFreeMaze(); }},
+		{"Tamaño", {}, std::to_string(level.size), apply([](Level& l, int step) {
+			 l.size = std::clamp(l.size + step, 3, 12);
+		 })},
+		{"Gravedad", {}, yesOrNo(level.gravity), apply([](Level& l, int) { l.gravity = !l.gravity; })},
+		{"Pasillos largos", {}, yesOrNo(level.longCorridors), apply([](Level& l, int) {
+			 l.longCorridors = !l.longCorridors;
+		 })},
+		{"Pared", {}, kMaterialNames[static_cast<int>(level.material)], apply([](Level& l, int step) {
+			 l.material = cycle(l.material, step, kMaterialCount);
+		 })},
+		{"Volver", [this] { goBack(); }},
+	});
+}
+
+void App::buildWonMenu() {
+	std::vector<MenuItem> items;
+	if (m_levelIndex < 0) {
+		items.push_back({"Otro laberinto", [this] { startFreeMaze(); }});
+	} else if (m_levelIndex + 1 < static_cast<int>(campaignLevels().size())) {
+		items.push_back({"Siguiente nivel", [this] { startLevel(m_levelIndex + 1); }});
+	}
+	items.push_back({"Repetir", [this] { restartSession(); }});
+	items.push_back({"Ver el recorrido", [this] { openScreen(Screen::Review); }});
+	items.push_back({"Menú principal", [this] { openScreen(Screen::Title); }});
+	m_menu.setItems(items);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Dibujo
+// ---------------------------------------------------------------------------------------------
+
+void App::drawScreen() {
+	const float middle = m_canvas.width() / 2;
+	// Se oscurece el fondo para que se lea el menú.
+	const float shade = m_screen == Screen::Title ? 0.5f : 0.75f;
+	m_canvas.fillRect({0, 0, m_canvas.width(), Canvas::kHeight}, {0.02f, 0.025f, 0.045f, shade});
+
+	switch (m_screen) {
+	case Screen::Title:
+		drawTitle();
+		break;
+	case Screen::Levels:
+		drawLevels();
+		break;
+	case Screen::Help:
+		drawHelp();
+		break;
+	case Screen::Won:
+		drawWon();
+		break;
+	case Screen::Paused:
+		m_canvas.drawText("Pausa", 48, middle, 120, palette::kText, Align::Center);
+		m_menu.placeRows(middle, 220, 360);
+		m_menu.drawRows(m_canvas);
+		break;
+	case Screen::Options:
+		m_canvas.drawText("Opciones", 44, middle, 80, palette::kText, Align::Center);
+		m_menu.placeRows(middle, 170, 560);
+		m_menu.drawRows(m_canvas);
+		break;
+	case Screen::FreeMaze:
+		m_canvas.drawText("Laberinto libre", 44, middle, 80, palette::kText, Align::Center);
+		m_canvas.drawText("Cada vez sale uno distinto", 19, middle, 140, palette::kTextDim, Align::Center);
+		m_menu.placeRows(middle, 200, 560);
+		m_menu.drawRows(m_canvas);
+		break;
+	default:
+		break;
+	}
+}
+
+void App::drawTitle() {
+	const float middle = m_canvas.width() / 2;
+	m_canvas.drawText("MESH MAZE", 84, middle, 70, palette::kText, Align::Center);
+	m_canvas.drawText("Un laberinto en las tres dimensiones", 22, middle, 178, palette::kTextDim, Align::Center);
+	m_menu.placeRows(middle, 250, 360);
+	m_menu.drawRows(m_canvas);
+	const int total = static_cast<int>(campaignLevels().size()) * 3;
+	const std::string stars = "★ " + std::to_string(m_progress.starTotal()) + " / " + std::to_string(total);
+	m_canvas.drawText(stars, 24, middle, 612, palette::kGold, Align::Center);
+}
+
+void App::drawLevels() {
+	const float middle = m_canvas.width() / 2;
+	m_canvas.drawText("Elegir nivel", 44, middle, 50, palette::kText, Align::Center);
+	m_menu.placeCards(middle, 140, 220, 140);
+	for (int i = 0; i < static_cast<int>(m_menu.items().size()); ++i) {
+		const MenuItem& item = m_menu.items()[i];
+		const Rect& rect = item.rect;
+		const LevelRecord record = m_progress.recordOf(campaignLevels()[i].id);
+		const float cardMiddle = rect.x + rect.w / 2;
+		m_canvas.fillRect(rect, i == m_menu.selected() ? palette::kButtonSelected : palette::kButton, 12);
+		const Rgba& color = item.enabled ? palette::kText : palette::kTextOff;
+		m_canvas.drawText(std::to_string(i + 1), 32, cardMiddle, rect.y + 6, color, Align::Center);
+		m_canvas.drawText(item.label, 18, cardMiddle, rect.y + 50, color, Align::Center);
+		if (!item.enabled) {
+			m_canvas.drawText("Cerrado", 16, cardMiddle, rect.y + 88, palette::kTextOff, Align::Center);
+			continue;
+		}
+		drawStars(m_canvas, record.stars, 22, cardMiddle, rect.y + 74);
+		const std::string best = record.bestSeconds > 0 ? formatTime(record.bestSeconds, true) : "Sin terminar";
+		m_canvas.drawText(best, 15, cardMiddle, rect.y + 110, palette::kTextDim, Align::Center);
+	}
+	const char* footer = m_usesGamepad ? "{elegir}: jugar · {volver}: volver" : "Flechas e Intro, o ratón · {volver}: volver";
+	m_canvas.drawText(nameControls(footer), 17, middle, 630, palette::kTextDim, Align::Center);
+}
+
+void App::drawHelp() {
+	const float middle = m_canvas.width() / 2;
+	m_canvas.drawText("Cómo se juega", 40, middle, 34, palette::kText, Align::Center);
+	m_canvas.drawText("Encuentra la celda dorada. Los cristales y el tiempo dan más estrellas.", 19, middle, 92, palette::kTextDim, Align::Center);
+	const std::pair<const char*, const char*> lines[] = {
+		{m_usesGamepad ? "Palanca izquierda" : "W A S D", "Moverse hacia donde miras"},
+		{"{subir} · {bajar}", "Subir y bajar. Con gravedad: escalera, o saltar"},
+		{m_usesGamepad ? "Palanca derecha" : "Ratón o flechas", "Mirar"},
+		{"{vista}", "Ver las paredes en malla, sólidas o al estilo DOOM"},
+		{"{mapa}", "Mapa de lo que has explorado. El tiempo sigue corriendo"},
+		{"{pista}", "Pista: enseña el camino 8 segundos y suma 15 al reloj"},
+		{"{pausa}", "Pausa"},
+		{"F11", "Pantalla completa"},
+	};
+	float y = 142;
+	for (const auto& [key, meaning] : lines) {
+		m_canvas.drawText(nameControls(key), 20, middle - 190, y, palette::kGold, Align::Right);
+		m_canvas.drawText(meaning, 20, middle - 160, y, palette::kText);
+		y += 38;
+	}
+	m_canvas.drawText("Abajo se enciende por dónde hay paso: en blanco si no lo has cruzado y en verde si sí.", 18, middle, y + 14, palette::kTextDim, Align::Center);
+	m_canvas.drawText("Con gravedad, si pisas una trampilla te caes a la planta de abajo. No duele.", 18, middle, y + 44, palette::kTextDim, Align::Center);
+	m_menu.placeRows(middle, 600, 240);
+	m_menu.drawRows(m_canvas);
+}
+
+void App::drawWon() {
+	const float middle = m_canvas.width() / 2;
+	const auto elapsed = static_cast<float>(m_screenTime);
+	const Session& session = *m_session;
+
+	const Rect card = {middle - 290, 60, 580, 600};
+	m_canvas.fillRect({card.x - 3, card.y - 3, card.w + 6, card.h + 6}, palette::kGold, 19);
+	m_canvas.fillRect(card, palette::kDark, 16);
+	m_canvas.drawText("¡Has llegado a la salida!", 38, middle, 78, palette::kGold, Align::Center);
+	m_canvas.drawText(sessionTitle(), 18, middle, 132, palette::kTextDim, Align::Center);
+
+	// Las tres estrellas, una debajo de otra con su motivo. Aparecen de una en una.
+	struct Goal {
+		Star star;
+		std::string text;
+	};
+	const std::string crystals = std::to_string(session.takenCount()) + " de " + std::to_string(session.crystals().size());
+	const Goal goals[] = {
+		{StarExit, "Llegar a la salida"},
+		{StarCrystals, "Todos los cristales: " + crystals},
+		{StarTime, "Antes de " + formatTime(session.targetSeconds()) + " · " + formatTime(session.seconds(), true)},
+	};
+	float y = 172;
+	float delay = 0.3f;
+	for (const Goal& goal : goals) {
+		const bool isWon = (session.stars() & goal.star) != 0;
+		const float grow = std::clamp((elapsed - delay) / 0.25f, 0.0f, 1.0f);
+		if (grow > 0) {
+			const float size = 34 * (1.6f - 0.6f * grow); // entra grande y encoge hasta su tamaño
+			const Rgba& color = isWon ? palette::kGold : palette::kTextOff;
+			m_canvas.drawTextIn({middle - 215, y, 50, 46}, isWon ? "★" : "☆", size, color);
+			m_canvas.drawText(goal.text, 21, middle - 150, y + 8, isWon ? palette::kText : palette::kTextDim);
+		}
+		y += 50;
+		delay += 0.25f;
+	}
+	if (m_isRecord) {
+		m_canvas.drawText("¡Tu mejor tiempo!", 21, middle, y + 4, palette::kGreen, Align::Center);
+	}
+
+	m_menu.placeRows(middle, 384, 360);
+	m_menu.drawRows(m_canvas);
+
+	// Destello dorado al llegar, que se apaga en un segundo.
+	const float flash = std::max(0.0f, 1 - elapsed / 0.9f);
+	if (flash > 0) {
+		m_canvas.fillRect({0, 0, m_canvas.width(), Canvas::kHeight}, {1.0f, 0.84f, 0.43f, 0.9f * flash * flash});
+	}
+}
+
+} // namespace meshmaze

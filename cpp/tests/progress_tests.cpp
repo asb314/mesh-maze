@@ -1,0 +1,51 @@
+#include "core/progress.h"
+#include "core/session.h"
+
+#include "doctest/doctest.h"
+
+using namespace meshmaze;
+
+TEST_CASE("Lo guardado se lee igual") {
+	Progress progress;
+	progress.addResult("n01", StarExit | StarTime, 23.45);
+	progress.settings = {3, 8, true, true, false, WallView::Doom};
+	progress.freeMaze.size = 9;
+	progress.freeMaze.gravity = true;
+	progress.freeMaze.material = Material::Metal;
+
+	const Progress loaded = Progress::fromText(progress.toText());
+	CHECK(loaded.toText() == progress.toText());
+	CHECK(loaded.recordOf("n01").bestSeconds == doctest::Approx(23.45));
+	CHECK(loaded.settings.view == WallView::Doom);
+	CHECK(loaded.freeMaze.size == 9);
+}
+
+TEST_CASE("Un fichero estropeado no rompe nada") {
+	const Progress progress = Progress::fromText("volume 99\nview -4\nfree 500 1\nlevel n01\nlevel\n\n¿qué?\nmouse x\n");
+	CHECK(progress.settings.volume == 10);
+	CHECK(progress.settings.view == WallView::Mesh);
+	CHECK(progress.freeMaze.size == 5);
+	CHECK(progress.settings.mouseSpeed == 5);
+	CHECK(progress.levels.empty());
+}
+
+TEST_CASE("Las estrellas se suman entre partidas y queda el mejor tiempo") {
+	Progress progress;
+	CHECK(progress.addResult("n01", StarExit | StarCrystals, 50));
+	CHECK(progress.addResult("n01", StarExit | StarTime, 20));
+	CHECK_FALSE(progress.addResult("n01", StarExit, 30));
+	CHECK(progress.recordOf("n01").stars == (StarExit | StarCrystals | StarTime));
+	CHECK(progress.recordOf("n01").bestSeconds == 20);
+	CHECK(progress.starTotal() == 3);
+}
+
+TEST_CASE("Terminar un nivel abre el siguiente") {
+	Progress progress;
+	CHECK(progress.isUnlocked(0));
+	CHECK_FALSE(progress.isUnlocked(1));
+	CHECK(progress.nextLevel() == 0);
+	progress.addResult(campaignLevels()[0].id, StarExit, 40);
+	CHECK(progress.isUnlocked(1));
+	CHECK_FALSE(progress.isUnlocked(2));
+	CHECK(progress.nextLevel() == 1);
+}

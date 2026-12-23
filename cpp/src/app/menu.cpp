@@ -1,0 +1,118 @@
+#include "app/menu.h"
+
+#include "app/palette.h"
+
+#include <algorithm>
+#include <utility>
+
+namespace meshmaze {
+
+namespace {
+
+constexpr float kRowHeight = 46;
+constexpr float kGap = 10;
+
+} // namespace
+
+void Menu::setItems(std::vector<MenuItem> items, int columns) {
+	m_items = std::move(items);
+	m_columns = columns;
+	m_selected = std::clamp(m_selected, 0, std::max(0, static_cast<int>(m_items.size()) - 1));
+}
+
+bool Menu::move(int columns, int rows) {
+	if (m_items.empty()) {
+		return false;
+	}
+	if (columns != 0 && m_columns == 1) {
+		// Copia a propósito: al cambiar un valor se rehace el menú, y con él esta misma función.
+		const auto change = m_items[m_selected].change;
+		if (!change) {
+			return false;
+		}
+		change(columns);
+		return true;
+	}
+	const int target = m_selected + columns + rows * m_columns;
+	if (target < 0 || target >= static_cast<int>(m_items.size()) || !m_items[target].enabled) {
+		return false;
+	}
+	m_selected = target;
+	return true;
+}
+
+bool Menu::pick() {
+	if (m_items.empty() || !m_items[m_selected].enabled) {
+		return false;
+	}
+	const auto pick = m_items[m_selected].pick; // copia, por lo mismo que en move()
+	if (!pick) {
+		return move(1, 0);
+	}
+	pick();
+	return true;
+}
+
+bool Menu::hover(float x, float y) {
+	for (int i = 0; i < static_cast<int>(m_items.size()); ++i) {
+		if (m_items[i].enabled && m_items[i].rect.contains(x, y)) {
+			return std::exchange(m_selected, i) != i;
+		}
+	}
+	return false;
+}
+
+bool Menu::click(float x, float y) {
+	for (int i = 0; i < static_cast<int>(m_items.size()); ++i) {
+		const MenuItem& item = m_items[i];
+		if (!item.enabled || !item.rect.contains(x, y)) {
+			continue;
+		}
+		m_selected = i;
+		if (item.change) {
+			// El valor ocupa la mitad derecha: pinchar en su izquierda lo baja y en su derecha lo sube.
+			return move(x < item.rect.x + item.rect.w * 0.75f ? -1 : 1, 0);
+		}
+		return pick();
+	}
+	return false;
+}
+
+void Menu::placeRows(float centerX, float top, float width) {
+	for (MenuItem& item : m_items) {
+		item.rect = {centerX - width / 2, top, width, kRowHeight};
+		top += kRowHeight + kGap;
+	}
+}
+
+void Menu::placeCards(float centerX, float top, float cardWidth, float cardHeight) {
+	const auto columns = static_cast<float>(m_columns);
+	const float left = centerX - (columns * cardWidth + (columns - 1) * kGap) / 2;
+	for (int i = 0; i < static_cast<int>(m_items.size()); ++i) {
+		const auto column = static_cast<float>(i % m_columns);
+		const auto row = static_cast<float>(i / m_columns);
+		m_items[i].rect = {left + column * (cardWidth + kGap), top + row * (cardHeight + kGap), cardWidth, cardHeight};
+	}
+}
+
+void Menu::drawRows(Canvas& canvas) const {
+	for (int i = 0; i < static_cast<int>(m_items.size()); ++i) {
+		const MenuItem& item = m_items[i];
+		const Rect& rect = item.rect;
+		const bool isSelected = i == m_selected;
+		canvas.fillRect(rect, isSelected ? palette::kButtonSelected : palette::kButton, 9);
+		const Rgba& color = item.enabled ? palette::kText : palette::kTextOff;
+		if (!item.change) {
+			canvas.drawTextIn(rect, item.label, 21, color);
+			continue;
+		}
+		canvas.drawText(item.label, 20, rect.x + 18, rect.y + 9, color);
+		const Rect right = {rect.x + rect.w / 2, rect.y, rect.w / 2, rect.h};
+		canvas.drawTextIn(right, item.value, 20, palette::kGold);
+		const Rgba& arrows = isSelected ? palette::kText : palette::kTextOff;
+		canvas.drawTextIn({right.x, right.y, 34, right.h}, "‹", 26, arrows);
+		canvas.drawTextIn({right.x + right.w - 34, right.y, 34, right.h}, "›", 26, arrows);
+	}
+}
+
+} // namespace meshmaze

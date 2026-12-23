@@ -1,0 +1,105 @@
+#include "render/gl.h"
+
+#include <SDL3/SDL.h>
+
+#include <stdexcept>
+
+namespace meshmaze {
+
+#define MESH_MAZE_DEFINE(type, name) type name = nullptr;
+MESH_MAZE_GL_FUNCTIONS(MESH_MAZE_DEFINE)
+#undef MESH_MAZE_DEFINE
+
+bool loadGl() {
+	bool isComplete = true;
+#define MESH_MAZE_LOAD(type, name)                                   \
+	name = reinterpret_cast<type>(SDL_GL_GetProcAddress(#name));     \
+	if (!name) {                                                     \
+		SDL_Log("El controlador gráfico no tiene la función " #name); \
+		isComplete = false;                                          \
+	}
+	MESH_MAZE_GL_FUNCTIONS(MESH_MAZE_LOAD)
+#undef MESH_MAZE_LOAD
+	return isComplete;
+}
+
+namespace {
+
+GLuint compileShader(GLenum type, const std::string& source) {
+	const GLuint shader = glCreateShader(type);
+	const char* text = source.c_str();
+	glShaderSource(shader, 1, &text, nullptr);
+	glCompileShader(shader);
+	GLint isOk = 0;
+	glGetShaderiv(shader, GL_COMPILE_STATUS, &isOk);
+	if (!isOk) {
+		char log[2048] = "";
+		glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
+		throw std::runtime_error(std::string("Error en un sombreador:\n") + log);
+	}
+	return shader;
+}
+
+} // namespace
+
+ShaderProgram::ShaderProgram(const std::string& vertexSource, const std::string& fragmentSource) {
+	const GLuint vertex = compileShader(GL_VERTEX_SHADER, vertexSource);
+	const GLuint fragment = compileShader(GL_FRAGMENT_SHADER, fragmentSource);
+	m_id = glCreateProgram();
+	glAttachShader(m_id, vertex);
+	glAttachShader(m_id, fragment);
+	glLinkProgram(m_id);
+	// Ya están dentro del programa: las piezas sueltas sobran.
+	glDeleteShader(vertex);
+	glDeleteShader(fragment);
+	GLint isOk = 0;
+	glGetProgramiv(m_id, GL_LINK_STATUS, &isOk);
+	if (!isOk) {
+		char log[2048] = "";
+		glGetProgramInfoLog(m_id, sizeof(log), nullptr, log);
+		throw std::runtime_error(std::string("Error al enlazar los sombreadores:\n") + log);
+	}
+}
+
+ShaderProgram::~ShaderProgram() {
+	glDeleteProgram(m_id);
+}
+
+VertexList::VertexList(const ShaderProgram& program, std::initializer_list<VertexField> fields, bool isInstanced) {
+	glGenVertexArrays(1, &m_array);
+	glGenBuffers(1, &m_buffer);
+	glBindVertexArray(m_array);
+	glBindBuffer(GL_ARRAY_BUFFER, m_buffer);
+	for (const VertexField& field : fields) {
+		m_stride += field.count;
+	}
+	// Se le explica a la tarjeta en qué posición de cada vértice está cada dato.
+	std::size_t offset = 0;
+	for (const VertexField& field : fields) {
+		const auto location = static_cast<GLuint>(glGetAttribLocation(program.id(), field.name));
+		glEnableVertexAttribArray(location);
+		glVertexAttribPointer(
+			location,
+			field.count,
+			GL_FLOAT,
+			GL_FALSE,
+			static_cast<GLsizei>(m_stride * sizeof(float)),
+			reinterpret_cast<const void*>(offset * sizeof(float))
+		);
+		glVertexAttribDivisor(location, isInstanced ? 1 : 0);
+		offset += static_cast<std::size_t>(field.count);
+	}
+}
+
+VertexList::~VertexList() {
+	glDeleteBuffers(1, &m_buffer);
+	glDeleteVertexArrays(1, &m_array);
+}
+
+void VertexList::setData(const float* values, std::size_t valueCount) {
+	glBindBuffer(GL_ARRAY_BUFFER, m_buffer);
+	glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(valueCount * sizeof(float)), values, GL_DYNAMIC_DRAW);
+	m_count = static_cast<int>(valueCount) / m_stride;
+}
+
+} // namespace meshmaze

@@ -1,0 +1,73 @@
+# Estructura
+
+```
+cpp/
+├── CMakeLists.txt      qué se compila: reglas, pruebas y juego
+├── CMakePresets.json   configuraciones `debug` y `release`
+├── assets/             icono del ejecutable
+├── cmake/              copia las DLL junto al exe
+├── src/
+│   ├── main.cpp        abre la ventana y lleva el bucle principal
+│   ├── core/           las reglas del juego; sin ventana, gráficos ni sonido
+│   ├── render/         dibujo con OpenGL
+│   ├── audio/          sonidos
+│   └── app/            menús, marcador, teclado, ratón y mando
+├── tests/              pruebas de core/, con un jugador automático (`bot.h`)
+└── third_party/        doctest (pruebas)
+```
+
+`core` no conoce a nadie. `render` y `audio` conocen a `core`. `app` los junta a todos.
+
+## core: las reglas
+
+| Fichero | Qué hay |
+|---|---|
+| `vec3.h` | puntos (`Vec3`), celdas (`Cell`) y sus cuentas |
+| `look.h` | hacia dónde se mira (`Look`) y los ejes que salen de ahí (`Basis`) |
+| `random.h` | `Random`: números al azar a partir de una semilla |
+| `maze.h` | `Maze`: crear el laberinto, buscar caminos, listar paredes y chocar con ellas |
+| `movement.h` | un instante de movimiento, volando (`stepFlight`) o andando (`stepWalk`) |
+| `level.h` | `Level` y la lista de niveles |
+| `session.h` | `Session`: una partida, con jugador, cristales, reloj, pista y estrellas |
+| `progress.h` | `Progress`: lo que se guarda entre partidas |
+
+## render, audio y app
+
+| Fichero | Qué hay |
+|---|---|
+| `render/gl.h` | carga de OpenGL, `ShaderProgram` y `VertexList` |
+| `render/shaders.h` | los programas de la tarjeta gráfica (GLSL) |
+| `render/renderer.h` | `Scene`, lo que hay que dibujar, y `Renderer`, que lo dibuja en 3D |
+| `render/texture_maker.h` | ladrillo, piedra y metal pintados con código |
+| `render/canvas.h` | `Canvas`: rectángulos y texto en 2D, para menús y marcador |
+| `audio/sound_player.h` | `SoundPlayer`: calcula los sonidos y los toca |
+| `app/app.h` | `App`: pantalla actual, entrada, partida y ajustes |
+| `app/gamepad.h` | `Gamepad`: el mando, y el nombre de cada tecla o botón para los textos |
+| `app/screens.cpp` | los menús de `App` |
+| `app/menu.h` | `Menu`: lista de opciones con teclado y ratón |
+| `app/scene_builder.h` | convierte la partida en una `Scene`, desde dentro o como mapa |
+| `app/hud.h` | marcador, teclas encendidas y etiqueta de la salida |
+| `app/palette.h` | los colores |
+| `app/script.h` | `Script`: jugar con un guion, para probar |
+
+## Un fotograma
+
+1. `main.cpp` pasa los eventos a `App::handleEvent`.
+2. `App::update` da a `Session::step` los pasos de 1/120 s que toquen, y convierte sus avisos en sonidos.
+3. `App::draw` pide la `Scene` a `scene_builder`, la dibuja con `Renderer` y pone encima el marcador o el
+   menú con `Canvas`.
+
+## Datos
+
+- Una celda mide 1 y la `y` es la altura. Índice de celda: `x + size * (y + size * z)`.
+- `Maze::links` lleva 6 bits por celda, uno por dirección (+x, -x, +y, -y, +z, -z). La contraria de `d` es
+  `d ^ 1`.
+- Las estrellas son 3 bits: salida 1, cristales 2, tiempo 4.
+- `progreso.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo).
+
+## Dependencias
+
+- **SDL3**: ventana, teclado, ratón, mando y sonido.
+- **SDL3_ttf**: convertir texto en imágenes.
+- **OpenGL 3.3**: dibujo en 3D; lo trae el controlador de la tarjeta gráfica.
+- **doctest**: pruebas; va incluido en `third_party/`.

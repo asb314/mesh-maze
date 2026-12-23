@@ -1,0 +1,248 @@
+#include "render/renderer.h"
+
+#include "render/shaders.h"
+
+#include <cmath>
+#include <numbers>
+
+namespace meshmaze {
+
+namespace {
+
+constexpr double kFieldOfView = 75 * std::numbers::pi / 180; // ángulo de visión vertical
+// Solo se dibuja lo que está entre estas dos distancias.
+constexpr double kNear = 0.02;
+constexpr double kFar = 200;
+constexpr int kTextureSize = 512;
+
+// Los mismos números que en el sombreador de paredes.
+enum WallMode { XRay = 0, PanelOnly = 1, Solid = 2, Doom = 3 };
+
+void append(std::vector<float>& values, const Vec3& point) {
+	for (const double coordinate : point) {
+		values.push_back(static_cast<float>(coordinate));
+	}
+}
+
+void append(std::vector<float>& values, const Color3& color) {
+	values.insert(values.end(), color.begin(), color.end());
+}
+
+GLuint createTexture(int size, const std::vector<std::uint8_t>& pixels) {
+	GLuint texture = 0;
+	glGenTextures(1, &texture);
+	glBindTexture(GL_TEXTURE_2D, texture);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, size, size, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+	// Mipmaps: copias cada vez más pequeñas de la imagen. De lejos se usan ellas y no hay parpadeo.
+	glGenerateMipmap(GL_TEXTURE_2D);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+	// Filtro anisótropo: el suelo, visto de refilón, se mantiene nítido.
+	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, 8);
+	return texture;
+}
+
+} // namespace
+
+void Scene::addLine(const Vec3& from, const Vec3& to, const Color3& color, double width) {
+	append(lines, from);
+	append(lines, to);
+	append(lines, color);
+	lines.push_back(static_cast<float>(width));
+}
+
+void Scene::addPoint(const Vec3& position, const Color3& color, double size) {
+	append(points, position);
+	append(points, color);
+	points.push_back(static_cast<float>(size));
+}
+
+void Scene::addCube(const Vec3& center, double half, double angle, const Color3& color, double width) {
+	// Las esquinas van del 0 al 7: cada bit dice en qué lado está en x, en y y en z.
+	const auto corner = [&](int index) {
+		const double x = index & 1 ? half : -half;
+		const double y = index & 2 ? half : -half;
+		const double z = index & 4 ? half : -half;
+		return center + Vec3{x * std::cos(angle) - z * std::sin(angle), y, x * std::sin(angle) + z * std::cos(angle)};
+	};
+	// Dos esquinas forman arista si solo cambia un bit.
+	for (int index = 0; index < 8; ++index) {
+		for (const int bit : {1, 2, 4}) {
+			if ((index & bit) == 0) {
+				addLine(corner(index), corner(index | bit), color, width);
+			}
+		}
+	}
+}
+
+void Scene::addGem(const Vec3& center, double radius, double angle, const Color3& color) {
+	constexpr double kPi = std::numbers::pi;
+	for (int side = 0; side < 4; ++side) {
+		const double a = angle + side * kPi / 2;
+		const double b = a + kPi / 2;
+		const Vec3 left = center + Vec3{std::cos(a), 0, std::sin(a)} * (radius * 0.7);
+		const Vec3 right = center + Vec3{std::cos(b), 0, std::sin(b)} * (radius * 0.7);
+		// Cada cara lleva un tono según hacia dónde mira: con eso basta para que parezca sólida.
+		const double facing = 0.5 + 0.5 * std::cos(a + kPi / 4 - 0.8);
+		for (const double tip : {radius, -radius}) {
+			const auto shade = static_cast<float>((tip > 0 ? 0.65 : 0.35) + 0.6 * facing);
+			const Color3 faceColor = {color[0] * shade, color[1] * shade, color[2] * shade};
+			for (const Vec3& corner : {center + Vec3{0, tip, 0}, left, right}) {
+				append(solids, corner);
+				append(solids, faceColor);
+			}
+		}
+	}
+}
+
+Renderer::Renderer()
+	: m_wallProgram(std::string(shaders::kVersion) + shaders::kWallVertex, std::string(shaders::kVersion) + shaders::kWallFragment),
+	  m_lineProgram(std::string(shaders::kVersion) + shaders::kLineVertex, std::string(shaders::kVersion) + shaders::kColorFragment),
+	  m_pointProgram(std::string(shaders::kVersion) + shaders::kPointVertex, std::string(shaders::kVersion) + shaders::kColorFragment),
+	  m_solidProgram(std::string(shaders::kVersion) + shaders::kSolidVertex, std::string(shaders::kVersion) + shaders::kColorFragment),
+	  m_walls(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}}),
+	  m_lines(m_lineProgram, {{"from", 3}, {"to", 3}, {"color", 4}}, true),
+	  m_points(m_pointProgram, {{"position", 3}, {"color", 4}}),
+	  m_solids(m_solidProgram, {{"position", 3}, {"color", 3}}) {
+	glEnable(GL_PROGRAM_POINT_SIZE); // deja que el sombreador elija el tamaño de cada punto
+}
+
+void Renderer::setPanels(const std::vector<Panel>& panels) {
+	std::vector<float> values;
+	values.reserve(panels.size() * 6 * 6);
+	for (const Panel& panel : panels) {
+		const double u0 = panel.from[0];
+		const double v0 = panel.from[1];
+		const double u1 = panel.to[0];
+		const double v1 = panel.to[1];
+		// La tarjeta solo sabe de triángulos: cada panel son dos.
+		const std::array<double, 2> corners[] = {{u0, v0}, {u1, v0}, {u1, v1}, {u0, v0}, {u1, v1}, {u0, v1}};
+		for (const auto& [u, v] : corners) {
+			Vec3 position;
+			for (int axis = 0; axis < 3; ++axis) {
+				position[axis] = panel.corner[axis];
+			}
+			position[(panel.axis + 1) % 3] += u;
+			position[(panel.axis + 2) % 3] += v;
+			append(values, position);
+			values.push_back(static_cast<float>(u));
+			values.push_back(static_cast<float>(v));
+			values.push_back(static_cast<float>(panel.axis));
+		}
+	}
+	m_walls.setData(values.data(), values.size());
+}
+
+void Renderer::setMaterial(Material material) {
+	m_material = material;
+	if (material != Material::Plain && !m_textures.contains(material)) {
+		const TextureImage image = makeTexture(material, kTextureSize);
+		m_textures[material] = {createTexture(image.size, image.color), createTexture(image.size, image.normal)};
+	}
+}
+
+// Junta en una sola matriz la posición de la cámara, hacia dónde mira y la perspectiva.
+Matrix Renderer::viewProjection(const Camera& camera, double aspect) {
+	const Basis basis = basisOf(camera.look);
+	const double scale = 1 / std::tan(kFieldOfView / 2);
+	const double depth = (kFar + kNear) / (kFar - kNear);
+	const double depthOffset = -2 * kFar * kNear / (kFar - kNear);
+	Matrix matrix;
+	for (int column = 0; column < 4; ++column) {
+		// Las tres primeras columnas giran; la cuarta desplaza hasta poner el ojo en el origen.
+		const auto pick = [&](const Vec3& axis) { return column < 3 ? axis[column] : -dot(axis, camera.eye); };
+		matrix[column * 4] = static_cast<float>(pick(basis.right) * scale / aspect);
+		matrix[column * 4 + 1] = static_cast<float>(pick(basis.up) * scale);
+		matrix[column * 4 + 2] = static_cast<float>(pick(basis.forward) * depth + (column == 3 ? depthOffset : 0));
+		matrix[column * 4 + 3] = static_cast<float>(pick(basis.forward));
+	}
+	return matrix;
+}
+
+void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode) {
+	const Vec3& eye = scene.camera.eye;
+	const auto toFloat = [](double value) { return static_cast<float>(value); };
+	m_wallProgram.use();
+	m_wallProgram.setMatrix("viewProjection", matrix.data());
+	m_wallProgram.set("eye", toFloat(eye[0]), toFloat(eye[1]), toFloat(eye[2]));
+	m_wallProgram.set("size", toFloat(scene.mazeSize));
+	m_wallProgram.set("mode", mode);
+	m_wallProgram.set("exitCell", toFloat(scene.exitCell[0]), toFloat(scene.exitCell[1]), toFloat(scene.exitCell[2]));
+	m_wallProgram.set("exitLight", toFloat(scene.exitLight));
+	m_wallProgram.set("textured", m_material == Material::Plain ? 0 : 1);
+	m_wallProgram.set("colorMap", 0);
+	m_wallProgram.set("normalMap", 1);
+	if (m_material != Material::Plain) {
+		glActiveTexture(GL_TEXTURE1);
+		glBindTexture(GL_TEXTURE_2D, m_textures[m_material].normal);
+		glActiveTexture(GL_TEXTURE0);
+		glBindTexture(GL_TEXTURE_2D, m_textures[m_material].color);
+	}
+	m_walls.bind();
+	glDrawArrays(GL_TRIANGLES, 0, m_walls.count());
+}
+
+// Todo lo que no son paredes: líneas, puntos y gemas.
+void Renderer::drawGuides(const Scene& scene, const Matrix& matrix, int width, int height, float lineScale) {
+	for (const ShaderProgram* program : {&m_lineProgram, &m_pointProgram}) {
+		program->use();
+		program->setMatrix("viewProjection", matrix.data());
+		program->set("viewport", static_cast<float>(width), static_cast<float>(height));
+		program->set("focus", static_cast<float>(scene.focus));
+		program->set("fade", static_cast<float>(scene.fade));
+		program->set("isRound", program == &m_pointProgram ? 1 : 0);
+	}
+	m_lineProgram.use();
+	m_lineProgram.set("width", lineScale);
+	m_lines.bind();
+	glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, m_lines.count());
+	m_pointProgram.use();
+	m_points.bind();
+	glDrawArrays(GL_POINTS, 0, m_points.count());
+
+	m_solidProgram.use();
+	m_solidProgram.setMatrix("viewProjection", matrix.data());
+	m_solidProgram.set("isRound", 0);
+	m_solids.bind();
+	glDrawArrays(GL_TRIANGLES, 0, m_solids.count());
+}
+
+void Renderer::draw(const Scene& scene, int width, int height, float lineScale) {
+	const Matrix matrix = viewProjection(scene.camera, static_cast<double>(width) / height);
+	m_lines.setData(scene.lines.data(), scene.lines.size());
+	m_points.setData(scene.points.data(), scene.points.size());
+	m_solids.setData(scene.solids.data(), scene.solids.size());
+
+	glViewport(0, 0, width, height);
+	glClearColor(0.02f, 0.025f, 0.045f, 1);
+	glDisable(GL_BLEND);
+	glEnable(GL_DEPTH_TEST); // lo cercano tapa a lo lejano
+	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+	if (scene.walls == WallView::Mesh) {
+		// 1. Rayos X: todo el laberinto en rejilla, sumando colores y sin que nada tape a nada.
+		glDisable(GL_DEPTH_TEST);
+		glEnable(GL_BLEND);
+		glBlendFunc(GL_ONE, GL_ONE);
+		drawWalls(scene, matrix, XRay);
+		glDisable(GL_BLEND);
+		drawGuides(scene, matrix, width, height, lineScale);
+		// 2. Encima, medio opacas, solo las paredes que se ven de verdad. Para saber cuáles son, se
+		//    dibujan dos veces: la primera apunta la profundidad y la segunda pinta las más cercanas.
+		//    Así un hueco se distingue de una pared.
+		glEnable(GL_DEPTH_TEST);
+		glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+		drawWalls(scene, matrix, PanelOnly);
+		glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+		glEnable(GL_BLEND);
+		glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+		glDepthFunc(GL_LEQUAL);
+		drawWalls(scene, matrix, PanelOnly);
+		glDepthFunc(GL_LESS);
+		glDisable(GL_BLEND);
+	} else if (scene.walls) {
+		drawWalls(scene, matrix, scene.walls == WallView::Doom ? Doom : Solid);
+	}
+	drawGuides(scene, matrix, width, height, lineScale);
+}
+
+} // namespace meshmaze

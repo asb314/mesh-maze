@@ -1,0 +1,300 @@
+#pragma once
+
+// Los sombreadores: programas que se ejecutan en la tarjeta gráfica. Están en GLSL, un lenguaje
+// parecido a C con vectores (vec2, vec3, vec4) y matrices (mat4). gl.h explica qué hace cada tipo.
+namespace meshmaze::shaders {
+
+// En los de 3D, multiplicar un punto por `viewProjection` lo lleva del laberinto a la pantalla: esa
+// matriz lleva dentro la posición de la cámara y la perspectiva (lo lejano, más pequeño).
+
+// Primera línea de todos: la versión de GLSL.
+inline constexpr const char* kVersion = "#version 330 core\n";
+
+// ---------------------------------------------------------------------------------------------
+// Paredes
+// ---------------------------------------------------------------------------------------------
+
+inline constexpr const char* kWallVertex = R"(
+in vec3 position;
+in vec2 uv;      // punto del panel, de 0 a 1
+in float axis;   // eje al que mira el panel: 0 = x, 1 = y (suelos y techos), 2 = z
+uniform mat4 viewProjection;
+uniform vec3 eye;
+uniform float size;
+out vec2 vUv;
+out vec3 vOffset;      // del ojo al punto
+flat out vec3 vColor;
+flat out int vAxis;
+flat out vec2 vShift;
+
+void main() {
+	vUv = uv;
+	vOffset = position - eye;
+	vAxis = int(axis);
+	// Un color por orientación (el suelo y el techo siempre azules), para no perder el norte.
+	vec3 base = vAxis == 0 ? vec3(1.0, 0.36, 0.62) : vAxis == 1 ? vec3(0.25, 0.62, 1.0) : vec3(1.0, 0.72, 0.25);
+	// Los paneles vecinos alternan de tono: si no, una pared larga parece un pasillo.
+	vec3 corner = position - (vAxis == 0 ? vec3(0.0, uv) : vAxis == 1 ? vec3(uv.y, 0.0, uv.x) : vec3(uv, 0.0));
+	float parity = mod(floor(corner.x + corner.y + corner.z + 0.5), 2.0);
+	vColor = base * (0.65 + 0.35 * corner / size) * (parity > 0.5 ? 1.0 : 0.62);
+	// Cada panel empieza la textura en un punto distinto, para que no se note que se repite.
+	vec3 cell = floor(corner + 0.5) + 7.0 * axis;
+	vShift = fract(sin(vec2(dot(cell, vec3(12.99, 78.23, 37.72)), dot(cell, vec3(39.35, 11.14, 83.16)))) * 43.75);
+	gl_Position = viewProjection * vec4(position, 1.0);
+}
+)";
+
+// Los valores de `mode` son los de WallMode, en renderer.cpp.
+inline constexpr const char* kWallFragment = R"(
+in vec2 vUv;
+in vec3 vOffset;
+flat in vec3 vColor;
+flat in int vAxis;
+flat in vec2 vShift;
+uniform int mode;
+uniform bool textured;
+uniform vec3 eye;
+uniform vec3 exitCell;
+uniform float exitLight;
+uniform sampler2D colorMap;
+uniform sampler2D normalMap;
+out vec4 fragment;
+
+const int XRAY = 0;
+const int PANEL = 1;
+const int SOLID = 2;
+const int DOOM = 3;
+const vec3 GOLD = vec3(1.0, 0.78, 0.3);
+// Cuánto tapa en la malla cada pared visible lo que tiene detrás: 0 nada, 1 todo.
+const float PANEL_OPACITY = 0.4;
+
+// Cuadrícula de `divisions` × `divisions` líneas finas: 1 sobre una línea y 0 fuera.
+float grid(float divisions) {
+	vec2 scaled = vUv * divisions;
+	vec2 pixel = max(fwidth(scaled), 1e-5);
+	vec2 gap = abs(fract(scaled - 0.5) - 0.5) / pixel;
+	float line = 1.0 - clamp(min(gap.x, gap.y) - 0.4, 0.0, 1.0);
+	// De lejos las líneas se juntan: se pasa a su media, para que no parpadeen.
+	return mix(line, 0.2, smoothstep(0.25, 0.7, max(pixel.x, pixel.y)));
+}
+
+// ¿Es una cara de la celda de salida? Por dentro o, con algo de margen, también por fuera.
+bool isExit(float margin) {
+	vec3 point = vOffset + eye;
+	point[vAxis] -= sign(vOffset[vAxis]) * 0.01;
+	return all(lessThan(abs(point - exitCell - 0.5), vec3(0.5 + margin)));
+}
+
+// La salida tiene luz propia: se ve encendida desde lejos, sin que la distancia la apague.
+vec3 lightExit(vec3 color, vec3 lit) {
+	return isExit(0.0) ? color * GOLD * exitLight : lit;
+}
+
+// Pasa una dirección a los ejes de la textura: horizontal, vertical y hacia el jugador.
+vec3 toPanel(vec3 v) {
+	float side = -sign(vOffset[vAxis]);
+	return vAxis == 0 ? vec3(v.zy, v.x * side) : vAxis == 1 ? vec3(v.zx, v.y * side) : vec3(v.xy, v.z * side);
+}
+
+// Punto de la textura. En las paredes, su vertical es la del laberinto: los ladrillos quedan tumbados.
+vec2 texturePoint() {
+	return (vAxis == 0 ? vUv.yx : vUv) + vShift;
+}
+
+// Material iluminado por la linterna del jugador. El mapa de relieve (normalMap) dice hacia dónde mira
+// cada punto de la superficie, y con eso se calculan la sombra y el brillo.
+vec3 getTextured(float range) {
+	vec4 surface = texture(colorMap, texturePoint());
+	vec3 relief = normalize(texture(normalMap, texturePoint()).xyz * 2.0 - 1.0);
+	// La luz va algo separada de los ojos: justo en ellos, el relieve no haría sombra.
+	vec3 light = normalize(toPanel(vec3(0.1, 0.15, 0.07) - vOffset));
+	vec3 halfway = normalize(light + toPanel(-vOffset / max(range, 1e-4)));
+	float diffuse = max(dot(relief, light), 0.0);
+	float shine = surface.a * pow(max(dot(relief, halfway), 0.0), 40.0);
+	// Se tiñe a medias con el color de la orientación, para seguir sabiendo cuál es el suelo.
+	vec3 tint = 1.6 * mix(vec3(dot(vColor, vec3(0.42))), vColor, 0.45);
+	return surface.rgb * tint * (0.2 + 0.95 * diffuse) + 0.5 * shine;
+}
+
+// Material con el relieve «pintado», como en DOOM: la luz viene siempre de arriba a la izquierda.
+vec3 getPainted() {
+	vec3 normal = texture(normalMap, texturePoint()).xyz;
+	vec3 tint = 1.9 * mix(vec3(dot(vColor, vec3(0.42))), vColor, 0.25);
+	return texture(colorMap, texturePoint()).rgb * tint * (0.85 + dot(normal.xy * 2.0 - 1.0, vec2(-0.6, 0.8)));
+}
+
+// Luz de DOOM: solo depende de la profundidad, no del ángulo, y baja en 16 escalones. Unas
+// orientaciones van más oscuras que otras, para que se lean las esquinas.
+float getDoomLight() {
+	float depth = 1.0 / gl_FragCoord.w;
+	float light = min(1.25 / (1.0 + 0.03 * depth * depth), 1.0);
+	float contrast = vAxis == 0 ? 1.0 : vAxis == 1 ? 0.7 : 0.82;
+	return contrast * ceil(light * 16.0) / 16.0;
+}
+
+void main() {
+	float range = length(vOffset);
+	if (mode == XRAY) {
+		float strength = 0.6 * grid(4.0) + 1.3 * grid(1.0);
+		vec3 color = isExit(0.02) ? GOLD * exp(-0.12 * range) : vColor * exp(-0.4 * range);
+		fragment = vec4(color * strength, 1.0);
+		return;
+	}
+
+	// Linterna: alumbra más lo que está cerca y de frente.
+	float fall = 1.0 / (1.0 + 0.12 * range * range);
+	float facing = abs(vOffset[vAxis]) / max(range, 1e-4);
+	float headlamp = (0.3 + 0.7 * facing) * fall;
+	// Marco oscuro en el borde de cada panel, como una viga: separa una celda de la siguiente.
+	vec2 margin = min(vUv, 1.0 - vUv);
+	float beam = smoothstep(0.02, 0.05, min(margin.x, margin.y));
+
+	if (mode == PANEL) {
+		vec3 color = lightExit(vec3(0.8), vColor * headlamp);
+		fragment = vec4(color * (0.35 * PANEL_OPACITY + 0.7 * grid(4.0)) * (0.2 + 0.8 * beam), PANEL_OPACITY);
+		return;
+	}
+
+	vec3 color;
+	vec3 lit;
+	if (mode == DOOM) {
+		color = textured ? getPainted() : vColor * (0.9 - 0.35 * grid(4.0));
+		lit = color * getDoomLight();
+	} else {
+		color = textured ? getTextured(range) : vColor * (0.8 - 0.3 * grid(4.0));
+		lit = color * (textured ? fall : headlamp);
+	}
+	fragment = vec4(lightExit(color, lit) * (0.15 + 0.85 * beam), 1.0);
+}
+)";
+
+// ---------------------------------------------------------------------------------------------
+// Líneas con grosor (escaleras, marcos, pista, mapa)
+// ---------------------------------------------------------------------------------------------
+
+// OpenGL moderno no dibuja líneas gruesas. Cada línea es un rectángulo de cuatro vértices que se
+// estira entre sus dos extremos, siempre de cara a la pantalla.
+inline constexpr const char* kLineVertex = R"(
+in vec3 from;
+in vec3 to;
+in vec4 color;        // rgb y grosor
+uniform mat4 viewProjection;
+uniform vec2 viewport;
+uniform float width;
+uniform float focus;  // a esta distancia, la línea mide justo su grosor
+uniform float fade;   // cuánto se apaga con la distancia
+out vec3 vColor;
+
+void main() {
+	vec2 corner = vec2(gl_VertexID / 2, (gl_VertexID % 2) * 2 - 1); // qué extremo y qué lado
+	vec4 a = viewProjection * vec4(from, 1.0);
+	vec4 b = viewProjection * vec4(to, 1.0);
+	// Lo que queda detrás de la cámara se recorta.
+	const float near = 0.03;
+	if (a.w < near && b.w < near) {
+		gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+		vColor = vec3(0.0);
+		return;
+	}
+	if (a.w < near) a = mix(b, a, (b.w - near) / (b.w - a.w));
+	else if (b.w < near) b = mix(a, b, (a.w - near) / (a.w - b.w));
+	vec2 direction = (b.xy / b.w - a.xy / a.w) * viewport;
+	direction = length(direction) > 1e-4 ? normalize(direction) : vec2(1.0, 0.0);
+	vec4 point = corner.x < 0.5 ? a : b;
+	float halfWidth = max(0.5, 0.5 * width * color.a * clamp(focus / point.w, 0.4, 2.5));
+	vec2 offset = vec2(-direction.y, direction.x) * corner.y + direction * (corner.x * 2.0 - 1.0);
+	point.xy += offset * halfWidth * 2.0 / viewport * point.w;
+	vColor = color.rgb * clamp(exp(-fade * (point.w - focus)), 0.08, 1.3);
+	gl_Position = point;
+}
+)";
+
+// ---------------------------------------------------------------------------------------------
+// Puntos redondos (celdas del mapa)
+// ---------------------------------------------------------------------------------------------
+
+inline constexpr const char* kPointVertex = R"(
+in vec3 position;
+in vec4 color;        // rgb y tamaño
+uniform mat4 viewProjection;
+uniform vec2 viewport;
+uniform float focus;
+uniform float fade;
+out vec3 vColor;
+
+void main() {
+	gl_Position = viewProjection * vec4(position, 1.0);
+	gl_PointSize = max(2.0, color.a * viewport.y / max(gl_Position.w, 0.01));
+	vColor = color.rgb * clamp(exp(-fade * (gl_Position.w - focus)), 0.08, 1.3);
+}
+)";
+
+// ---------------------------------------------------------------------------------------------
+// Triángulos de color liso (cristales y la gema de la salida)
+// ---------------------------------------------------------------------------------------------
+
+inline constexpr const char* kSolidVertex = R"(
+in vec3 position;
+in vec3 color;
+uniform mat4 viewProjection;
+out vec3 vColor;
+
+void main() {
+	gl_Position = viewProjection * vec4(position, 1.0);
+	vColor = color;
+}
+)";
+
+// Vale para líneas, puntos y triángulos: pinta el color tal cual.
+inline constexpr const char* kColorFragment = R"(
+in vec3 vColor;
+uniform bool isRound;
+out vec4 fragment;
+
+void main() {
+	if (isRound && length(gl_PointCoord - 0.5) > 0.5) discard;
+	fragment = vec4(vColor, 1.0);
+}
+)";
+
+// ---------------------------------------------------------------------------------------------
+// Interfaz en 2D (menús, marcador y texto)
+// ---------------------------------------------------------------------------------------------
+
+// Un rectángulo en píxeles. No necesita datos de vértices: las cuatro esquinas salen de gl_VertexID.
+inline constexpr const char* kCanvasVertex = R"(
+uniform vec4 box;       // x, y, ancho y alto
+uniform vec2 viewport;
+out vec2 vPoint;        // punto del rectángulo, de 0 a 1
+
+void main() {
+	vPoint = vec2(gl_VertexID / 2, gl_VertexID % 2);
+	vec2 pixel = box.xy + vPoint * box.zw;
+	// En OpenGL la pantalla va de -1 a 1 y la y crece hacia arriba.
+	gl_Position = vec4(pixel.x / viewport.x * 2.0 - 1.0, 1.0 - pixel.y / viewport.y * 2.0, 0.0, 1.0);
+}
+)";
+
+inline constexpr const char* kCanvasFragment = R"(
+in vec2 vPoint;
+uniform vec4 box;
+uniform vec4 color;
+uniform float radius;   // esquinas redondeadas
+uniform bool isText;
+uniform sampler2D letters;
+out vec4 fragment;
+
+void main() {
+	if (isText) {
+		fragment = vec4(color.rgb, color.a * texture(letters, vPoint).a);
+		return;
+	}
+	// Distancia al borde redondeado: negativa dentro y positiva fuera.
+	vec2 fromCenter = abs(vPoint - 0.5) * box.zw;
+	vec2 beyond = fromCenter - box.zw * 0.5 + radius;
+	float distance = length(max(beyond, 0.0)) + min(max(beyond.x, beyond.y), 0.0) - radius;
+	fragment = vec4(color.rgb, color.a * clamp(0.5 - distance, 0.0, 1.0));
+}
+)";
+
+} // namespace meshmaze::shaders
