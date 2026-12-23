@@ -55,8 +55,9 @@ public:
 	// Al empezar un laberinto: sube sus paredes a la tarjeta gráfica.
 	void setPanels(const std::vector<Panel>& panels);
 	void setMaterial(Material material);
-	// `width` y `height` son los de la ventana, en píxeles, y `lineScale`, píxeles por unidad de grosor.
-	void draw(const Scene& scene, int width, int height, float lineScale);
+	// Dibuja en un trozo de la ventana, en píxeles: todo el ancho, y `height` de alto a partir de `bottom`,
+	// que se cuenta desde abajo. `lineScale` son los píxeles por unidad de grosor.
+	void draw(const Scene& scene, int bottom, int width, int height, float lineScale);
 
 	static Matrix viewProjection(const Camera& camera, double aspect);
 

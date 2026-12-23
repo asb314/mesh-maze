@@ -71,7 +71,8 @@ bool Menu::click(float x, float y) {
 		m_selected = i;
 		if (item.change) {
 			// El valor ocupa la mitad derecha: pinchar en su izquierda lo baja y en su derecha lo sube.
-			return move(x < item.rect.x + item.rect.w * 0.75f ? -1 : 1, 0);
+			const float place = (x - item.rect.x) / item.rect.w;
+			return place > 0.5f && move(place < 0.75f ? -1 : 1, 0);
 		}
 		return pick();
 	}

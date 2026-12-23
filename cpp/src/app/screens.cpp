@@ -38,6 +38,8 @@ void App::openScreen(Screen screen) {
 	}
 	m_menu.select(screen == Screen::Levels ? m_progress.nextLevel() : 0);
 	buildMenu();
+	m_isMouseAwake = false;
+	m_restX = -1;
 	// En la partida el ratón gira la cámara: se oculta y no se sale de la ventana.
 	SDL_SetWindowRelativeMouseMode(m_window, !isMenuScreen());
 }

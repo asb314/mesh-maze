@@ -41,6 +41,12 @@ bool Gamepad::handleConnection(const SDL_Event& event) {
 	} else if (event.type == SDL_EVENT_GAMEPAD_REMOVED && m_pad && SDL_GetGamepadID(m_pad) == event.gdevice.which) {
 		SDL_CloseGamepad(m_pad);
 		m_pad = nullptr;
+		// Si hay otro enchufado, se pasa a ese.
+		SDL_JoystickID* others = SDL_GetGamepads(nullptr); // lista acabada en cero
+		if (others && others[0] != 0) {
+			m_pad = SDL_OpenGamepad(others[0]);
+		}
+		SDL_free(others);
 		return true;
 	}
 	return false;

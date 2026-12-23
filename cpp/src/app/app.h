@@ -30,7 +30,7 @@ enum class Screen {
 	Review, // el laberinto entero, después de ganar
 };
 
-// Junta todas las piezas: recibe el teclado y el ratón, avanza la partida y manda dibujar.
+// Junta todas las piezas: recibe el teclado, el ratón y el mando, avanza la partida y manda dibujar.
 // Está en dos ficheros: app.cpp (partida, entrada y dibujo) y screens.cpp (los menús).
 class App {
 public:
@@ -50,6 +50,7 @@ private:
 	// app.cpp
 	void handleKey(SDL_Scancode key, bool isRepeat);
 	void handleMouseMove(const SDL_MouseMotionEvent& motion);
+	SDL_FPoint toCanvas(float x, float y) const;
 	void handleButton(SDL_GamepadButton button, bool isDown);
 	void readSticks(double seconds);
 	void look(double yaw, double pitch);
@@ -99,10 +100,16 @@ private:
 	int m_levelIndex = -1;				 // -1 en un laberinto libre
 	bool m_isRecord = false;
 	double m_sessionTime = 0;			 // segundos reales desde que empezó, para quitar el consejo
+	int m_band = 0;						 // alto de las bandas de arriba y abajo, en píxeles (ver draw)
 	double m_pending = 0;				 // tiempo que aún no se ha simulado (ver update)
 	std::set<SDL_Scancode> m_heldKeys;
 
 	Gamepad m_gamepad;
+	// Para no hacer caso al ratón en un menú hasta que se mueva de verdad (ver handleMouseMove).
+	bool m_isMouseAwake = false;
+	float m_restX = -1;
+	float m_restY = -1;
+
 	bool m_usesGamepad = false;							// lo último que se ha tocado es el mando
 	SDL_Scancode m_stickKey = SDL_SCANCODE_UNKNOWN; // flecha hacia la que apunta la palanca izquierda
 

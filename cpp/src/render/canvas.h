@@ -60,6 +60,7 @@ private:
 	TTF_Font* fontOf(int pixelSize);
 	const TextImage& imageOf(const std::string& text, float size);
 	void clearImages();
+	void clearFonts();
 
 	ShaderProgram m_program;
 	GLuint m_array = 0;

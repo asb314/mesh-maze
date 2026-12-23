@@ -13,7 +13,7 @@ namespace {
 constexpr double kPi = std::numbers::pi;
 // No se deja mirar recto arriba o abajo: ahí «adelante» deja de tener sentido.
 constexpr double kPitchLimit = 1.55;
-// A esta distancia de su centro se coge un cristal o se alcanza la salida.
+// A esta distancia se coge un cristal.
 constexpr double kReach = 0.48;
 constexpr double kHintSeconds = 8;
 constexpr double kHintPenalty = 15;
@@ -158,16 +158,13 @@ void Session::enterCell(int cell) {
 }
 
 void Session::touchThings() {
-	const auto isNear = [&](int cell) {
-		return length(m_position - centerOf(m_maze.cellOf(cell))) < kReach;
-	};
 	for (Crystal& crystal : m_crystals) {
-		if (!crystal.taken && isNear(crystal.cell)) {
+		if (!crystal.taken && length(m_position - centerOf(m_maze.cellOf(crystal.cell))) < kReach) {
 			crystal.taken = true;
 			m_events.push_back(GameEvent::CrystalTaken);
 		}
 	}
-	if (isNear(m_maze.exit)) {
+	if (m_current == m_maze.exit) {
 		m_finished = true;
 		m_events.push_back(GameEvent::ExitReached);
 	}

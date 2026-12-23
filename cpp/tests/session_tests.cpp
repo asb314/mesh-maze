@@ -35,6 +35,22 @@ TEST_CASE("Todos los niveles se pueden terminar con las tres estrellas") {
 	}
 }
 
+TEST_CASE("Pisar la celda de salida termina la partida, se entre por donde se entre") {
+	for (const Level& level : campaignLevels()) {
+		CAPTURE(level.name);
+		Session session(level);
+		const std::vector<int> path = findPath(session.maze(), session.maze().start, session.maze().exit);
+		REQUIRE(Bot(session).goTo(path[path.size() - 2]));
+		// Los últimos pasos, de uno en uno y arrimado a un lado de la puerta.
+		const Vec3 step = centerOf(session.maze().cellOf(path.back())) - session.position();
+		session.turn(std::atan2(step[0], -step[2]) - session.look().yaw, 0);
+		for (int frame = 0; frame < 240 && !session.isFinished(); ++frame) {
+			session.step({1, 0.4, step[1] > 0.7, step[1] < -0.7}, 1.0 / 120);
+			CHECK(session.isFinished() == (session.currentCell() == session.maze().exit));
+		}
+	}
+}
+
 TEST_CASE("Los cristales están en callejones distintos, y nunca en el inicio ni en la salida") {
 	for (const Level& level : campaignLevels()) {
 		const Session session(level);

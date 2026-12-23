@@ -47,19 +47,30 @@ Canvas::Canvas() : m_program(std::string(shaders::kVersion) + shaders::kCanvasVe
 
 Canvas::~Canvas() {
 	clearImages();
+	clearFonts();
+	glDeleteVertexArrays(1, &m_array);
+}
+
+void Canvas::clearFonts() {
 	for (const auto& [size, font] : m_fonts) {
 		TTF_CloseFont(font);
 	}
 	for (const auto& [size, font] : m_symbols) {
 		TTF_CloseFont(font);
 	}
-	glDeleteVertexArrays(1, &m_array);
+	m_fonts.clear();
+	m_symbols.clear();
 }
 
 void Canvas::begin(int pixelWidth, int pixelHeight) {
 	m_width = static_cast<float>(pixelWidth);
 	m_height = static_cast<float>(pixelHeight);
-	m_scale = m_height / kHeight;
+	if (m_scale != m_height / kHeight) {
+		// Otro tamaño de ventana, otros tamaños de letra: los de antes ya no sirven.
+		m_scale = m_height / kHeight;
+		clearImages();
+		clearFonts();
+	}
 	glDisable(GL_DEPTH_TEST);
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); // transparencia normal

@@ -121,6 +121,8 @@ bool Script::advance(const Actions& actions, double frameSeconds) {
 		actions.saveShot(command[1]);
 	} else if (name == "print") {
 		actions.printState();
+	} else if (name == "size") {
+		actions.resizeWindow(static_cast<int>(x), static_cast<int>(y));
 	} else {
 		SDL_Log("Orden desconocida en el guion: %s", name.c_str());
 	}

@@ -78,8 +78,9 @@ void drawExitMarker(Canvas& canvas, const Session& session, const Camera& camera
 	const double w = project(3);
 	double x = project(0) / std::max(std::abs(w), 1e-6);
 	double y = project(1) / std::max(std::abs(w), 1e-6);
-	// Se deja más margen en vertical, para que no la tapen el marcador ni las teclas.
-	const double reach = std::max(std::abs(x) / 0.9, std::abs(y) / 0.74);
+	// Margen: a los lados, media etiqueta; en vertical más, para que no la tapen el marcador ni las teclas.
+	const double sideLimit = 1 - 130 / canvas.width();
+	const double reach = std::max(std::abs(x) / sideLimit, std::abs(y) / 0.74);
 	if (reach > 1 || w < 0) {
 		x /= std::max(reach, 1e-6);
 		y /= std::max(reach, 1e-6);
@@ -116,9 +117,10 @@ void drawKeyLights(Canvas& canvas, const Session& session, const std::array<std:
 	// Hacia dónde sigue el camino a la salida, si hay una pista en marcha.
 	int hinted = -1;
 	if (session.isHintVisible()) {
-		const int next = findPath(session.maze(), session.currentCell(), session.maze().exit)[1];
+		const std::vector<int> path = findPath(session.maze(), session.currentCell(), session.maze().exit);
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
-			if (session.maze().neighborOf(session.currentCell(), direction) == next) {
+			// path[0] es la celda actual. En la propia salida no hay más.
+			if (path.size() > 1 && session.maze().neighborOf(session.currentCell(), direction) == path[1]) {
 				hinted = direction;
 			}
 		}

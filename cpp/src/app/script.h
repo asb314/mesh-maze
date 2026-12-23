@@ -21,12 +21,14 @@ namespace meshmaze {
 //     wait 0.5          espera
 //     shot foto.bmp     guarda lo que se ve
 //     print             escribe el estado de la partida
+//     size 960 1000     cambia el tamaño de la ventana
 class Script {
 public:
 	// Lo que el guion no puede hacer solo. Se lo da main.cpp.
 	struct Actions {
 		std::function<void(const std::string& path)> saveShot;
 		std::function<void()> printState;
+		std::function<void(int width, int height)> resizeWindow;
 	};
 
 	explicit Script(const std::string& text);

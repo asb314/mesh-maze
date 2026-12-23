@@ -105,6 +105,10 @@ void runScript(SDL_Window* window, const Arguments& arguments) {
 	const Script::Actions actions = {
 		[&](const std::string& path) { saveShot(window, path); },
 		[&] { std::puts(app.describe().c_str()); },
+		[&](int width, int height) {
+			SDL_SetWindowSize(window, width, height);
+			SDL_SyncWindow(window);
+		},
 	};
 	app.draw();
 	while (app.isRunning() && script.advance(actions, kFrameSeconds)) {

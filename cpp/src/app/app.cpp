@@ -95,7 +95,8 @@ void App::startLevel(int levelIndex) {
 }
 
 void App::startFreeMaze() {
-	// Semilla de cinco letras al azar. Sale en el marcador: con ella se puede repetir el laberinto.
+	// Semilla de cinco letras al azar. Sale en el marcador; en la versión web, la misma semilla con el
+	// mismo tamaño da el mismo laberinto.
 	std::string seed;
 	for (int i = 0; i < 5; ++i) {
 		seed += static_cast<char>('a' + SDL_rand(26));
@@ -217,8 +218,8 @@ void App::handleEvent(const SDL_Event& event) {
 		break;
 	case SDL_EVENT_MOUSE_BUTTON_DOWN:
 		if (isMenuScreen() && event.button.button == SDL_BUTTON_LEFT) {
-			const float toUnits = SDL_GetWindowPixelDensity(m_window) / m_canvas.scale();
-			if (m_menu.click(event.button.x * toUnits, event.button.y * toUnits)) {
+			const SDL_FPoint point = toCanvas(event.button.x, event.button.y);
+			if (m_menu.click(point.x, point.y)) {
 				m_sounds.play(Sound::MenuPick);
 			}
 		}
@@ -322,10 +323,23 @@ void App::goBack() {
 	}
 }
 
+// De un punto de la ventana a las unidades de los menús.
+SDL_FPoint App::toCanvas(float x, float y) const {
+	const float density = SDL_GetWindowPixelDensity(m_window);
+	return {x * density / m_canvas.scale(), (y * density - static_cast<float>(m_band)) / m_canvas.scale()};
+}
+
 void App::handleMouseMove(const SDL_MouseMotionEvent& motion) {
 	if (isMenuScreen()) {
-		const float toUnits = SDL_GetWindowPixelDensity(m_window) / m_canvas.scale();
-		if (m_menu.hover(motion.x * toUnits, motion.y * toUnits)) {
+		const auto [x, y] = toCanvas(motion.x, motion.y);
+		// Al acabar la partida el cursor reaparece, y eso llega como un movimiento más. Si contara, se
+		// cambiaría sola la opción elegida.
+		if (m_restX < 0) {
+			m_restX = x;
+			m_restY = y;
+		}
+		m_isMouseAwake = m_isMouseAwake || std::hypot(x - m_restX, y - m_restY) > 8;
+		if (m_isMouseAwake && m_menu.hover(x, y)) {
 			m_sounds.play(Sound::MenuMove);
 		}
 		return;
@@ -434,16 +448,19 @@ void App::update(double seconds) {
 	m_time += seconds;
 	m_screenTime += seconds;
 	readSticks(seconds);
-	if (m_screen != Screen::Playing && m_screen != Screen::Map) {
+	if (isMenuScreen()) {
 		return;
 	}
-	m_sessionTime += seconds;
 
 	// Las flechas también giran, para quien no quiera usar el ratón.
 	const auto isHeld = [&](SDL_Scancode key) { return m_heldKeys.contains(key); };
 	const double yaw = (isHeld(SDL_SCANCODE_RIGHT) - isHeld(SDL_SCANCODE_LEFT)) * kKeyTurn * seconds;
 	const double pitch = (isHeld(SDL_SCANCODE_UP) - isHeld(SDL_SCANCODE_DOWN)) * kKeyTurn * seconds;
 	look(yaw, pitch);
+	if (m_screen == Screen::Review) {
+		return; // la partida ya ha terminado
+	}
+	m_sessionTime += seconds;
 
 	// Se dan todos los pasos de 1/120 s que caben en el tiempo pasado; el resto queda para luego.
 	const PlayerInput input = m_screen == Screen::Playing ? readInput() : PlayerInput{};
@@ -465,6 +482,11 @@ void App::draw() {
 	if (width == 0 || height == 0) {
 		return; // minimizada
 	}
+	// En una ventana más estrecha que 4:3 (media pantalla, por ejemplo) los menús no caben a lo ancho:
+	// se dibuja en 4:3 y quedan dos bandas, arriba y abajo.
+	const int fullHeight = height;
+	height = std::min(height, width * 3 / 4);
+	m_band = (fullHeight - height) / 2;
 
 	// 1. El mundo en 3D.
 	const bool isMap = m_screen == Screen::Map || m_screen == Screen::Review;
@@ -481,7 +503,7 @@ void App::draw() {
 		scene.addCube(m_session->position(), 0.26, 0, palette::kPlayer, 2);
 		scene.addPoint(m_session->position(), palette::kPlayer, 0.3);
 	}
-	m_renderer.draw(scene, width, height, static_cast<float>(height) / Canvas::kHeight);
+	m_renderer.draw(scene, m_band, width, height, static_cast<float>(height) / Canvas::kHeight);
 
 	// 2. Encima, el marcador y los menús.
 	m_canvas.begin(width, height);
@@ -510,6 +532,7 @@ void App::draw() {
 
 std::string App::describe() const {
 	std::string text = "pantalla=" + std::to_string(static_cast<int>(m_screen));
+	text += " opcion=" + std::to_string(m_menu.selected());
 	if (m_session) {
 		text += " nivel=" + std::to_string(m_levelIndex + 1) + " celda=" + std::to_string(m_session->currentCell()) +
 				" cristales=" + std::to_string(m_session->takenCount()) + " tiempo=" + formatTime(m_session->seconds(), true) +

@@ -206,13 +206,13 @@ void Renderer::drawGuides(const Scene& scene, const Matrix& matrix, int width, i
 	glDrawArrays(GL_TRIANGLES, 0, m_solids.count());
 }
 
-void Renderer::draw(const Scene& scene, int width, int height, float lineScale) {
+void Renderer::draw(const Scene& scene, int bottom, int width, int height, float lineScale) {
 	const Matrix matrix = viewProjection(scene.camera, static_cast<double>(width) / height);
 	m_lines.setData(scene.lines.data(), scene.lines.size());
 	m_points.setData(scene.points.data(), scene.points.size());
 	m_solids.setData(scene.solids.data(), scene.solids.size());
 
-	glViewport(0, 0, width, height);
+	glViewport(0, bottom, width, height);
 	glClearColor(0.02f, 0.025f, 0.045f, 1);
 	glDisable(GL_BLEND);
 	glEnable(GL_DEPTH_TEST); // lo cercano tapa a lo lejano
