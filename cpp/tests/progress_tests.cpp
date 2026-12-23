@@ -8,7 +8,7 @@ using namespace meshmaze;
 TEST_CASE("Lo guardado se lee igual") {
 	Progress progress;
 	progress.addResult("n01", StarExit | StarTime, 23.45);
-	progress.settings = {3, 8, true, true, false, WallView::Doom};
+	progress.settings = {3, 0, 8, true, true, false, WallView::Doom};
 	progress.freeMaze.size = 9;
 	progress.freeMaze.gravity = true;
 	progress.freeMaze.material = Material::Metal;
@@ -18,6 +18,7 @@ TEST_CASE("Lo guardado se lee igual") {
 	const Progress loaded = Progress::fromText(progress.toText());
 	CHECK(loaded.toText() == progress.toText());
 	CHECK(loaded.recordOf("n01").bestSeconds == doctest::Approx(23.45));
+	CHECK(loaded.settings.music == 0);
 	CHECK(loaded.settings.view == WallView::Doom);
 	CHECK(loaded.freeMaze.size == 9);
 	CHECK(loaded.freeMaze.guards == 2);

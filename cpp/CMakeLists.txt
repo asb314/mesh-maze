@@ -40,6 +40,9 @@ add_executable(mesh_maze_tests
 	tests/lock_tests.cpp
 	tests/decor_tests.cpp
 	tests/progress_tests.cpp
+	tests/hearing_tests.cpp
+	tests/music_tests.cpp
+	src/audio/music.cpp
 )
 target_link_libraries(mesh_maze_tests PRIVATE mesh_maze_core)
 target_include_directories(mesh_maze_tests PRIVATE third_party tests)
@@ -65,6 +68,7 @@ if(MESH_MAZE_BUILD_APP)
 		src/app/scene_builder.cpp
 		src/app/screens.cpp
 		src/app/script.cpp
+		src/audio/music.cpp
 		src/audio/sound_player.cpp
 		src/render/canvas.cpp
 		src/render/gl.cpp

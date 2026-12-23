@@ -12,7 +12,8 @@ enum class WallView { Mesh, Solid, Doom };
 inline constexpr int kWallViewCount = 3;
 
 struct Settings {
-	int volume = 7;		  // de 0 a 10
+	int volume = 7;		  // de todo el sonido, de 0 a 10
+	int music = 5;		  // de 0 a 10; 0, sin música
 	int mouseSpeed = 5;	  // de 1 a 10
 	bool invertMouse = false;
 	bool fullscreen = false;

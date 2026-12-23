@@ -75,6 +75,7 @@ App::App(SDL_Window* window, const std::string& savePath) : m_window(window), m_
 // Lleva los ajustes a la ventana y al sonido.
 void App::applySettings() {
 	m_sounds.setVolume(m_progress.settings.volume);
+	m_sounds.setMusicVolume(m_progress.settings.music);
 	SDL_SetWindowFullscreen(m_window, m_progress.settings.fullscreen);
 }
 
@@ -188,11 +189,16 @@ void App::playEvents() {
 	}
 }
 
-// En los menús, en pausa o sin vigilantes cerca, no suena.
-void App::updateHum() {
-	const bool isLive = m_screen == Screen::Playing || m_screen == Screen::Map;
-	const Hearing hearing = isLive ? hearGuards(*m_session) : Hearing{};
-	m_sounds.updateHum(hearing.left, hearing.right, isLive && m_session->isChased());
+// Lo que se oye alrededor del jugador. En los menús y en pausa, solo queda la música.
+void App::updateAmbience() {
+	Ambience ambience;
+	if (m_screen == Screen::Playing || m_screen == Screen::Map) {
+		ambience.guards = hearGuards(*m_session);
+		ambience.isChased = m_session->isChased();
+		ambience.exit = hearExit(*m_session);
+		ambience.echo = measureEcho(*m_session);
+	}
+	m_sounds.updateAmbience(ambience);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -478,7 +484,7 @@ PlayerInput App::readInput() const {
 void App::update(double seconds) {
 	m_time += seconds;
 	m_screenTime += seconds;
-	updateHum();
+	updateAmbience();
 	readSticks(seconds);
 	if (isMenuScreen()) {
 		return;

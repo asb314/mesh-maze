@@ -67,6 +67,16 @@ Hay puertas violetas, naranjas y blancas, y cada una se abre con la llave de su 
 Muchas puertas y vigilantes en un laberinto pequeño salen a veces muy difíciles: los pasillos son
 estrechos y no siempre hay por dónde rodear.
 
+### El sonido
+
+Conviene jugar con auriculares: el sonido ayuda a orientarse.
+
+- La salida canta. Se oye a unas diez celdas de camino y suena por el lado por el que se llega. Si hay una
+  puerta cerrada en medio, calla.
+- En los pasillos largos y rectos hay eco y corre algo de aire. En los recodos, no.
+- La música va aparte: en Opciones se baja o se quita. Mientras te persiguen baja sola, para que se oiga el
+  zumbido del vigilante.
+
 ## Compilar
 
 Hace falta [CMake](https://cmake.org) 3.21 o posterior y [MSYS2](https://www.msys2.org) en `C:\msys64`,
@@ -98,7 +108,7 @@ Para depurar, lo mismo con `debug`.
 ## Probar el juego sin tocarlo
 
 `mesh_maze.exe --script guion.txt` juega solo, sin enseñar la ventana, y guarda capturas. Las órdenes
-están en `src/app/script.h`. Un guion no toca el progreso guardado.
+están en `src/app/script.h`. Un guion no hace ruido ni toca el progreso guardado.
 
 ## Detalles que no se ven a simple vista
 

@@ -1,13 +1,25 @@
 #pragma once
 
+#include "audio/music.h"
+#include "core/hearing.h"
+
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <map>
 #include <vector>
 
 namespace meshmaze {
 
 enum class Sound { MenuMove, MenuPick, Step, Landing, Crystal, Hint, Win, Alert, Caught, Key, Door, Locked };
+
+// Lo que suena sin parar alrededor del jugador (ver core/hearing.h).
+struct Ambience {
+	Hearing guards; // el zumbido de los vigilantes
+	bool isChased = false; // más agudo y más rápido
+	Hearing exit; // el canto de la salida
+	double echo = 0; // cuánto resuena el sitio, de 0 a 1
+};
 
 // Los sonidos del juego. No hay ficheros de audio: se calculan al arrancar.
 // Si el equipo no tiene sonido, play() no hace nada.
@@ -19,29 +31,41 @@ public:
 	SoundPlayer& operator=(const SoundPlayer&) = delete;
 
 	void play(Sound sound);
-	void setVolume(int volume); // de 0 a 10
-
-	// El zumbido de los vigilantes, en estéreo. Hay que llamarla en cada fotograma, con la fuerza en cada
-	// oído (de 0 a 1). `isUrgent` lo vuelve más agudo y más rápido.
-	void updateHum(double left, double right, bool isUrgent);
+	void setVolume(int volume); // de todo, de 0 a 10
+	void setMusicVolume(int volume);
+	// Hay que llamarla en cada fotograma.
+	void updateAmbience(const Ambience& ambience);
 
 private:
 	// Cada sonido tiene su propio canal, para que uno no corte a otro.
 	struct Channel {
 		SDL_AudioStream* stream = nullptr;
-		std::vector<float> samples; // la onda: 48 000 valores por segundo, de -1 a 1
+		std::vector<float> samples; // la onda: kAudioRate valores por segundo, de -1 a 1
 	};
+
+	static void SDLCALL feedMusic(void* music, SDL_AudioStream* stream, int missing, int total);
+	void addEcho(const std::vector<float>& samples);
 
 	SDL_AudioDeviceID m_device = 0;
 	std::map<Sound, Channel> m_channels;
 
-	// El zumbido no tiene final: se va calculando poco antes de que suene.
-	SDL_AudioStream* m_hum = nullptr;
-	double m_humLeft = 0; // la fuerza que lleva; se acerca poco a poco a la pedida, para que no chasquee
-	double m_humRight = 0;
-	double m_humUrgency = 0;
-	double m_humPhase = 0; // por dónde va la onda, de 0 a 1
-	double m_beatPhase = 0; // y el latido
+	// El ambiente no tiene final: se va calculando poco antes de que suene.
+	SDL_AudioStream* m_ambience = nullptr;
+	Ambience m_current; // lo que suena ahora; se acerca poco a poco a lo pedido, para que no chasquee
+	double m_urgency = 0;
+	double m_humPhase = 0; // por dónde va la onda del zumbido, de 0 a 1
+	double m_beatPhase = 0; // y su latido
+	double m_exitTime = 0; // segundos que lleva calculados el canto de la salida
+	std::array<double, 2> m_air = {0, 0}; // último valor del rumor del aire, a medio suavizar y suavizado
+	Random m_airRandom;
+	// El eco que está por llegar, un anillo por oído: m_echoAt es el valor que toca ahora.
+	std::array<std::vector<float>, 2> m_echo;
+	std::size_t m_echoAt = 0;
+	int m_echoLeft = 0; // valores que faltan para que se apague
+
+	Music m_music;
+	SDL_AudioStream* m_musicStream = nullptr;
+	double m_musicVolume = 0; // el elegido en las opciones, de 0 a 1
 };
 
 } // namespace meshmaze

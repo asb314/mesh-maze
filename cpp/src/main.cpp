@@ -129,6 +129,9 @@ void run(const Arguments& arguments) {
 	if (!SDL_Init(SDL_INIT_VIDEO) || !TTF_Init()) {
 		fail("No se puede arrancar SDL");
 	}
+	if (isScript) {
+		SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"); // un guion no hace ruido
+	}
 	SDL_InitSubSystem(SDL_INIT_AUDIO); // sin sonido ni mando también se puede jugar
 	if (isScript) {
 		// Sin esto, SDL no hace caso al mando mientras la ventana está oculta.

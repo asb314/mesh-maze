@@ -11,7 +11,10 @@ namespace meshmaze {
 
 namespace {
 
-constexpr int kRate = 48000; // valores por segundo
+constexpr int kRate = kAudioRate;
+constexpr int kPairBytes = 2 * sizeof(float); // un valor por oído
+constexpr double kTurn = 2 * std::numbers::pi;
+constexpr int kEchoCount = 4; // veces que rebota cada sonido
 
 // Suma a la onda una nota que empieza en `start` segundos y se va apagando.
 void addNote(std::vector<float>& samples, double start, double frequency, double seconds, double loudness) {
@@ -108,7 +111,7 @@ std::vector<float> makeSamples(Sound sound) {
 
 } // namespace
 
-SoundPlayer::SoundPlayer() {
+SoundPlayer::SoundPlayer() : m_airRandom("aire") {
 	const SDL_AudioSpec format{SDL_AUDIO_F32, 1, kRate};
 	const SDL_AudioSpec stereo{SDL_AUDIO_F32, 2, kRate};
 	m_device = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &stereo);
@@ -134,15 +137,22 @@ SoundPlayer::SoundPlayer() {
 		SDL_BindAudioStream(m_device, channel.stream);
 		m_channels[sound] = std::move(channel);
 	}
-	m_hum = SDL_CreateAudioStream(&stereo, nullptr);
-	SDL_BindAudioStream(m_device, m_hum);
+	m_echo.fill(std::vector<float>(static_cast<std::size_t>(4 * kRate), 0.0f)); // cuatro segundos
+	m_ambience = SDL_CreateAudioStream(&stereo, nullptr);
+	SDL_BindAudioStream(m_device, m_ambience);
+	// La música la pide SDL cuando le hace falta, desde su propio hilo: así no se corta aunque el juego se
+	// pare un momento. Desde aquí, a m_music solo se le puede cambiar el volumen.
+	m_musicStream = SDL_CreateAudioStream(&stereo, nullptr);
+	SDL_SetAudioStreamGetCallback(m_musicStream, feedMusic, &m_music);
+	SDL_BindAudioStream(m_device, m_musicStream);
 }
 
 SoundPlayer::~SoundPlayer() {
 	for (const auto& [sound, channel] : m_channels) {
 		SDL_DestroyAudioStream(channel.stream);
 	}
-	SDL_DestroyAudioStream(m_hum);
+	SDL_DestroyAudioStream(m_ambience);
+	SDL_DestroyAudioStream(m_musicStream);
 	SDL_CloseAudioDevice(m_device);
 }
 
@@ -155,38 +165,113 @@ void SoundPlayer::play(Sound sound) {
 	SDL_ClearAudioStream(channel.stream); // si aún sonaba, vuelve a empezar
 	SDL_PutAudioStreamData(channel.stream, channel.samples.data(), static_cast<int>(channel.samples.size() * sizeof(float)));
 	SDL_FlushAudioStream(channel.stream);
+	addEcho(channel.samples);
 }
 
-void SoundPlayer::updateHum(double left, double right, bool isUrgent) {
+void SDLCALL SoundPlayer::feedMusic(void* music, SDL_AudioStream* stream, int missing, int) {
+	std::vector<float> samples(static_cast<std::size_t>(missing / kPairBytes + 1) * 2);
+	static_cast<Music*>(music)->render(samples.data(), static_cast<int>(samples.size() / 2));
+	SDL_PutAudioStreamData(stream, samples.data(), static_cast<int>(samples.size() * sizeof(float)));
+}
+
+// Apunta los rebotes de un sonido que empieza ahora: copias cada vez más tardías, flojas y sordas.
+void SoundPlayer::addEcho(const std::vector<float>& samples) {
+	const double echo = m_current.echo;
+	if (echo < 0.05) {
+		return;
+	}
+	const int queued = SDL_GetAudioStreamQueued(m_ambience) / kPairBytes; // lo ya calculado no se puede tocar
+	std::vector<float> muffled = samples;
+	for (int bounce = 1; bounce <= kEchoCount; ++bounce) {
+		// Las paredes se comen los agudos: quedarse cerca del valor anterior los quita.
+		double smoothed = 0;
+		for (float& value : muffled) {
+			smoothed += (value - smoothed) * 0.35;
+			value = static_cast<float>(smoothed);
+		}
+		const double strength = 0.55 * echo * std::pow(0.5, bounce - 1);
+		for (int ear = 0; ear < 2; ++ear) {
+			// Cuanto más largo el pasillo, más tarda en volver. A cada oído, en un momento distinto.
+			const double seconds = bounce * (0.11 + 0.1 * echo) * (ear == 0 ? 1 : 1.21);
+			const int delay = std::max(0, static_cast<int>(seconds * kRate) - queued);
+			std::vector<float>& ring = m_echo[ear];
+			std::size_t at = (m_echoAt + delay) % ring.size();
+			for (const float value : muffled) {
+				ring[at] += static_cast<float>(strength * value);
+				at = at + 1 == ring.size() ? 0 : at + 1;
+			}
+			m_echoLeft = std::max(m_echoLeft, delay + static_cast<int>(muffled.size()));
+		}
+	}
+}
+
+void SoundPlayer::updateAmbience(const Ambience& ambience) {
+	if (!m_ambience) {
+		return;
+	}
+	// Mientras persiguen al jugador, la música baja: lo que importa es oír por dónde vienen.
+	m_music.setVolume(static_cast<float>(m_musicVolume * (ambience.isChased ? 0.4 : 1)));
+
 	constexpr double kSilence = 0.001;
-	if (!m_hum || std::max({left, right, m_humLeft, m_humRight}) < kSilence) {
+	const auto isQuiet = [](const Ambience& a) {
+		return std::max({a.guards.left, a.guards.right, a.exit.left, a.exit.right, a.echo}) < kSilence;
+	};
+	if (isQuiet(ambience) && isQuiet(m_current) && m_urgency < kSilence && m_echoLeft <= 0) {
 		return;
 	}
 	// Se tienen siempre preparadas unas ocho centésimas de segundo: menos se cortaría entre fotogramas,
 	// y más llegaría tarde.
-	constexpr int kAhead = kRate / 12;
-	constexpr int kPairBytes = 2 * sizeof(float); // un valor por oído
-	const int missing = kAhead - SDL_GetAudioStreamQueued(m_hum) / kPairBytes;
+	const int missing = kRate / 12 - SDL_GetAudioStreamQueued(m_ambience) / kPairBytes;
 	if (missing <= 0) {
 		return;
 	}
 	constexpr double kApproach = 1.0 / (0.06 * kRate); // tarda unas seis centésimas en llegar a lo pedido
+	const auto approach = [](double& value, double goal) { value += (goal - value) * kApproach; };
 	std::vector<float> samples;
 	samples.reserve(static_cast<std::size_t>(missing) * 2);
 	for (int i = 0; i < missing; ++i) {
-		m_humLeft += (left - m_humLeft) * kApproach;
-		m_humRight += (right - m_humRight) * kApproach;
-		m_humUrgency += ((isUrgent ? 1 : 0) - m_humUrgency) * kApproach;
-		m_humPhase = std::fmod(m_humPhase + (98 + 49 * m_humUrgency) / kRate, 1.0);
-		m_beatPhase = std::fmod(m_beatPhase + (1.6 + 4.4 * m_humUrgency) / kRate, 1.0);
-		// Un tono grave con otros más agudos encima, para que también se oiga en altavoces pequeños.
-		const double angle = 2 * std::numbers::pi * m_humPhase;
+		approach(m_current.guards.left, ambience.guards.left);
+		approach(m_current.guards.right, ambience.guards.right);
+		approach(m_current.exit.left, ambience.exit.left);
+		approach(m_current.exit.right, ambience.exit.right);
+		approach(m_current.echo, ambience.echo);
+		approach(m_urgency, ambience.isChased ? 1 : 0);
+
+		// Los vigilantes: un tono grave con otros más agudos encima, para que también se oiga en altavoces
+		// pequeños.
+		m_humPhase = std::fmod(m_humPhase + (98 + 49 * m_urgency) / kRate, 1.0);
+		m_beatPhase = std::fmod(m_beatPhase + (1.6 + 4.4 * m_urgency) / kRate, 1.0);
+		const double angle = kTurn * m_humPhase;
 		const double wave = std::sin(angle) + 0.6 * std::sin(2 * angle) + 0.4 * std::sin(3 * angle) + 0.25 * std::sin(5 * angle);
-		const double beat = 0.45 + 0.55 * std::pow(0.5 + 0.5 * std::cos(2 * std::numbers::pi * m_beatPhase), 2);
-		samples.push_back(static_cast<float>(0.22 * wave * beat * m_humLeft));
-		samples.push_back(static_cast<float>(0.22 * wave * beat * m_humRight));
+		const double beat = 0.45 + 0.55 * std::pow(0.5 + 0.5 * std::cos(kTurn * m_beatPhase), 2);
+		const double hum = 0.22 * wave * beat;
+
+		// La salida: tres notas limpias (re, la y re), que suben y bajan cada una a su ritmo.
+		m_exitTime += 1.0 / kRate;
+		const auto note = [&](double frequency, double sway) {
+			return std::sin(kTurn * frequency * m_exitTime) * (0.6 + 0.4 * std::sin(kTurn * sway * m_exitTime));
+		};
+		const double song = 0.13 * (note(587.33, 0.7) + 0.6 * note(880, 0.9) + 0.35 * note(1174.66, 1.3));
+
+		// En los pasillos largos corre el aire: ruido muy flojo, suavizado dos veces, que va y viene.
+		m_air[0] += (m_airRandom.next() * 2 - 1 - m_air[0]) * 0.03;
+		m_air[1] += (m_air[0] - m_air[1]) * 0.03;
+		const double air = 0.2 * m_air[1] * m_current.echo * (0.7 + 0.3 * std::sin(kTurn * 0.13 * m_exitTime));
+
+		const double left = hum * m_current.guards.left + song * m_current.exit.left + air + m_echo[0][m_echoAt];
+		const double right = hum * m_current.guards.right + song * m_current.exit.right + air + m_echo[1][m_echoAt];
+		samples.push_back(static_cast<float>(left));
+		samples.push_back(static_cast<float>(right));
+		m_echo[0][m_echoAt] = 0;
+		m_echo[1][m_echoAt] = 0;
+		m_echoAt = (m_echoAt + 1) % m_echo[0].size();
 	}
-	SDL_PutAudioStreamData(m_hum, samples.data(), static_cast<int>(samples.size() * sizeof(float)));
+	m_echoLeft = std::max(0, m_echoLeft - missing);
+	SDL_PutAudioStreamData(m_ambience, samples.data(), static_cast<int>(samples.size() * sizeof(float)));
+}
+
+void SoundPlayer::setMusicVolume(int volume) {
+	m_musicVolume = volume / 10.0; // se aplica en updateAmbience
 }
 
 void SoundPlayer::setVolume(int volume) {

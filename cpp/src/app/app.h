@@ -57,7 +57,7 @@ private:
 	void zoomMap(double steps);
 	PlayerInput readInput() const;
 	void playEvents();
-	void updateHum();
+	void updateAmbience();
 	void startLevel(int levelIndex);
 	void startFreeMaze();
 	void startSession(const Level& level);

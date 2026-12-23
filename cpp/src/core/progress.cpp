@@ -53,6 +53,7 @@ std::string Progress::toText() const {
 		text << "level " << id << ' ' << record.stars << ' ' << record.bestSeconds << '\n';
 	}
 	text << "volume " << settings.volume << '\n';
+	text << "music " << settings.music << '\n';
 	text << "mouse " << settings.mouseSpeed << '\n';
 	text << "invert " << settings.invertMouse << '\n';
 	text << "fullscreen " << settings.fullscreen << '\n';
@@ -93,6 +94,8 @@ Progress Progress::fromText(const std::string& text) {
 		const int value = values[0];
 		if (name == "volume") {
 			settings.volume = std::clamp(value, 0, 10);
+		} else if (name == "music") {
+			settings.music = std::clamp(value, 0, 10);
 		} else if (name == "mouse") {
 			settings.mouseSpeed = std::clamp(value, 1, 10);
 		} else if (name == "invert") {

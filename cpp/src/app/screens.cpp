@@ -123,6 +123,9 @@ void App::buildOptionsMenu() {
 		{"Volumen", {}, std::to_string(settings.volume), apply([](Settings& s, int step) {
 			 s.volume = std::clamp(s.volume + step, 0, 10);
 		 })},
+		{"Música", {}, settings.music == 0 ? "No" : std::to_string(settings.music), apply([](Settings& s, int step) {
+			 s.music = std::clamp(s.music + step, 0, 10);
+		 })},
 		{"Velocidad al mirar", {}, std::to_string(settings.mouseSpeed), apply([](Settings& s, int step) {
 			 s.mouseSpeed = std::clamp(s.mouseSpeed + step, 1, 10);
 		 })},

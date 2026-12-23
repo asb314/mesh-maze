@@ -32,7 +32,7 @@ cpp/
 | `level.h` | `Level` y la lista de niveles |
 | `decor.h` | de qué es cada pared: las zonas (`paintCells`) y las grietas, tuberías y lámparas (`dressPanels`) |
 | `session.h` | `Session`: una partida, con jugador, cristales, llaves, vigilantes, reloj, pista y estrellas |
-| `hearing.h` | `hearGuards`: con qué fuerza llega a cada oído el zumbido de los vigilantes |
+| `hearing.h` | con qué fuerza llegan a cada oído los vigilantes y la salida, y cuánto eco hay |
 | `progress.h` | `Progress`: lo que se guarda entre partidas |
 
 ## render, audio y app
@@ -44,7 +44,8 @@ cpp/
 | `render/renderer.h` | `Scene`, lo que hay que dibujar, y `Renderer`, que lo dibuja en 3D |
 | `render/texture_maker.h` | ladrillo, piedra, metal, madera y azulejo, pintados con código |
 | `render/canvas.h` | `Canvas`: rectángulos y texto en 2D, para menús y marcador |
-| `audio/sound_player.h` | `SoundPlayer`: calcula los sonidos y los toca, y el zumbido en estéreo |
+| `audio/sound_player.h` | `SoundPlayer`: calcula los sonidos y los toca, con su eco, y el ambiente en estéreo |
+| `audio/music.h` | `Music`: inventa la música de fondo sobre la marcha |
 | `app/app.h` | `App`: pantalla actual, entrada, partida y ajustes |
 | `app/gamepad.h` | `Gamepad`: el mando, y el nombre de cada tecla o botón para los textos |
 | `app/screens.cpp` | los menús de `App` |
@@ -70,6 +71,8 @@ cpp/
   Con el segundo se dibujan las paredes y se mueven los vigilantes.
 - Los materiales van en dos pilas de imágenes (`sampler2DArray`): color y brillo, y relieve y distancia a la
   junta. Cada panel dice qué capa toca en cada cara. Las grietas, tuberías y lámparas las dibuja el sombreador.
+- La música se calcula en el hilo de sonido de SDL, que la pide cuando le hace falta. El resto del sonido se
+  prepara en cada fotograma, unas ocho centésimas de segundo por delante.
 - Las estrellas son 3 bits: salida 1, cristales 2, tiempo 4.
 - `progreso.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo).
 
