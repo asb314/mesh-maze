@@ -20,6 +20,7 @@ struct Surface {
 	double height = 0;
 	Color color = {0, 0, 0};
 	double gloss = 0;
+	double joint = 0; // distancia a la junta más cercana, en anchos de panel
 };
 
 // Un material es una función: dado un punto (u, v) de la imagen, dice cómo es ahí la superficie.
@@ -120,6 +121,7 @@ SurfaceFunction makeBrick(Random& random) {
 			body * (0.75 + 0.15 * tone) + 0.14 * grainHere,
 			mixColor({0.58, 0.55, 0.5}, brick, body) * shade,
 			0.04,
+			edge / rows,
 		};
 	};
 }
@@ -164,6 +166,7 @@ SurfaceFunction makeStone(Random& random) {
 			body * 0.55 + 0.2 * smooth(0.1, 0.8, gap) + 0.28 * grainHere,
 			mixColor({0.2, 0.19, 0.17}, stone, body) * (0.55 + 0.6 * grainHere),
 			0.08 * body,
+			gap / 2 / count,
 		};
 	};
 }
@@ -196,6 +199,71 @@ SurfaceFunction makeMetal(Random& random) {
 			plate * 0.5 + rivet * 0.35 + rust * 0.12 * fineHere + 0.01 * brushedHere,
 			mixColor({0.1, 0.1, 0.11}, mixColor(steel * (0.78 + 0.3 * brushedHere), rusty, rust), plate),
 			0.75 * plate * (1 - 0.92 * rust),
+			std::min(edgeX, edgeY) / plates,
+		};
+	};
+}
+
+SurfaceFunction makeWood(Random& random) {
+	constexpr int rows = 5; // tablas, tumbadas
+	const std::vector<double> tones = randomValues(random, rows);
+	const std::vector<double> ends = randomValues(random, rows); // dónde acaba una tabla y empieza la siguiente
+	const Noise fiber(random, 4, 128);							 // vetas: ruido muy estirado a lo largo
+	const FractalNoise wave(random, 3, 3);
+	const FractalNoise grain(random, 24, 3);
+	return [=](double u, double v) {
+		const int row = static_cast<int>(v * rows);
+		const double alongY = v * rows - row;
+		const double alongX = u - ends[row] + (u < ends[row] ? 1 : 0); // desde el extremo de la tabla
+		const double edgeX = std::min(alongX, 1 - alongX);
+		const double edge = std::min(edgeX, std::min(alongY, 1 - alongY) / rows);
+		const double plank = smooth(0.003, 0.012, edge); // 0 en la junta, 1 en la tabla
+		// Las vetas más marcadas son los anillos del árbol: ondas que siguen la tabla y se tuercen un poco.
+		const double ring = 0.5 + 0.5 * std::sin(40 * (alongY / rows + 0.35 * wave(u, v)) + 30 * tones[row]);
+		const double veins = 0.55 * ring + 0.45 * fiber(u, v);
+		// Un clavo cerca de cada extremo.
+		const double nail = 1 - smooth(0.006, 0.01, std::hypot(edgeX - 0.035, (alongY - 0.5) / rows));
+		const Color board = mixColor({0.34, 0.2, 0.09}, {0.72, 0.5, 0.27}, 0.35 * tones[row] + 0.65 * veins);
+		return Surface{
+			plank * (0.7 + 0.12 * veins) + 0.08 * grain(u, v) + 0.1 * nail,
+			mixColor({0.07, 0.045, 0.03}, mixColor(board, {0.2, 0.2, 0.22}, nail), plank) * (0.8 + 0.3 * grain(u, v)),
+			0.12 * plank + 0.4 * nail,
+			edge,
+		};
+	};
+}
+
+// Azulejos puestos en rombo, en dos tonos, con alguno roto.
+SurfaceFunction makeTile(Random& random) {
+	constexpr int count = 3;
+	const std::vector<double> tones = randomValues(random, 4 * count * count);
+	const FractalNoise stain(random, 4, 4);
+	const FractalNoise grain(random, 32, 3);
+	return [=](double u, double v) {
+		// Ejes girados 45 grados. Al avanzar un panel entero suman `count` cada uno, o suma uno y resta el otro.
+		const double a = (u + v) * count;
+		const double b = (u - v) * count + count; // sin negativos
+		const int column = static_cast<int>(a);
+		const int row = static_cast<int>(b);
+		const double alongA = a - column;
+		const double alongB = b - row;
+		const double edge = std::min(std::min(alongA, 1 - alongA), std::min(alongB, 1 - alongB));
+		// El mismo azulejo tiene que salir igual por los dos bordes de la imagen: se identifica por su centro.
+		const double centerU = (column + row - count + 1) / (2.0 * count);
+		const double centerV = (column - row + count) / (2.0 * count);
+		const int columnHere = static_cast<int>(std::lround((centerU - std::floor(centerU)) * 2 * count)) % (2 * count);
+		const int rowHere = static_cast<int>(std::lround((centerV - std::floor(centerV)) * 2 * count)) % (2 * count);
+		const double tone = tones[columnHere / 2 + rowHere * count];
+		const bool isBroken = tone > 0.9;
+		const double body = isBroken ? 0 : smooth(0.03, 0.07, edge); // 0 en la junta, 1 en el azulejo
+		const double grainHere = grain(u, v);
+		const Color glaze = (column + row) % 2 == 0 ? Color{0.62, 0.8, 0.74} : Color{0.16, 0.42, 0.42};
+		const double dirt = smooth(0.45, 0.75, stain(u, v));
+		return Surface{
+			body * (0.6 + 0.1 * smooth(0.05, 0.3, edge)) + (1 - body) * 0.25 * grainHere,
+			mixColor(Color{0.42, 0.4, 0.36} * (0.6 + 0.6 * grainHere), glaze * (0.9 + 0.2 * tone), body) * (1 - 0.45 * dirt),
+			0.8 * body * (1 - 0.6 * dirt),
+			edge / (count * std::sqrt(2.0)),
 		};
 	};
 }
@@ -217,6 +285,14 @@ TextureImage makeTexture(Material material, int size) {
 		Random random("metal");
 		getSurface = makeMetal(random);
 		relief = 0.018;
+	} else if (material == Material::Wood) {
+		Random random("wood");
+		getSurface = makeWood(random);
+		relief = 0.014;
+	} else if (material == Material::Tile) {
+		Random random("tile");
+		getSurface = makeTile(random);
+		relief = 0.012;
 	} else {
 		Random random("brick");
 		getSurface = makeBrick(random);
@@ -235,6 +311,7 @@ TextureImage makeTexture(Material material, int size) {
 				image.color[point * 4 + channel] = toByte(surface.color[channel]);
 			}
 			image.color[point * 4 + 3] = toByte(surface.gloss);
+			image.normal[point * 4 + 3] = toByte(surface.joint / kJointReach);
 		}
 	}
 
@@ -253,7 +330,6 @@ TextureImage makeTexture(Material material, int size) {
 			for (int channel = 0; channel < 3; ++channel) {
 				image.normal[point + channel] = toByte(normal[channel] / size3 / 2 + 0.5);
 			}
-			image.normal[point + 3] = 255;
 		}
 	}
 	return image;

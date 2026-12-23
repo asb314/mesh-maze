@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/decor.h"
 #include "core/guard.h"
 #include "core/level.h"
 #include "core/lock.h"
@@ -42,6 +43,8 @@ public:
 	const Maze& maze() const { return m_maze; }
 	// El mismo, con todas las puertas abiertas. Sirve para dibujar las paredes, que no cambian.
 	const Maze& layout() const { return m_layout; }
+	// De qué material es cada celda.
+	const std::vector<Material>& materials() const { return m_materials; }
 	const std::vector<Crystal>& crystals() const { return m_crystals; }
 	const std::vector<Guard>& guards() const { return m_guards; }
 	const std::vector<Lock>& locks() const { return m_locks; }
@@ -88,6 +91,7 @@ private:
 	Level m_level;
 	Maze m_maze;
 	Maze m_layout;
+	std::vector<Material> m_materials;
 	std::vector<Lock> m_locks;
 	int m_blockingLock = -1;
 	std::vector<Crystal> m_crystals;

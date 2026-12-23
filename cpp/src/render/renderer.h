@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/decor.h"
 #include "core/look.h"
 #include "core/maze.h"
 #include "core/progress.h"
@@ -7,7 +8,6 @@
 #include "render/texture_maker.h"
 
 #include <array>
-#include <map>
 #include <optional>
 #include <vector>
 
@@ -68,9 +68,8 @@ class Renderer {
 public:
 	Renderer();
 
-	// Al empezar un laberinto: sube sus paredes a la tarjeta gráfica.
-	void setPanels(const std::vector<Panel>& panels);
-	void setMaterial(Material material);
+	// Al empezar un laberinto: sube sus paredes a la tarjeta gráfica. `looks` lleva el aspecto de cada una.
+	void setPanels(const std::vector<Panel>& panels, const std::vector<PanelLook>& looks);
 	// Dibuja en un trozo de la ventana, en píxeles: todo el ancho, y `height` de alto a partir de `bottom`,
 	// que se cuenta desde abajo. `lineScale` son los píxeles por unidad de grosor.
 	void draw(const Scene& scene, int bottom, int width, int height, float lineScale);
@@ -78,11 +77,7 @@ public:
 	static Matrix viewProjection(const Camera& camera, double aspect);
 
 private:
-	struct MaterialTextures {
-		GLuint color = 0;
-		GLuint normal = 0;
-	};
-
+	void createTextures();
 	void setDoors(const std::vector<Scene::Door>& doors);
 	void drawWalls(const Scene& scene, const Matrix& matrix, int mode);
 	void drawGuides(const Scene& scene, const Matrix& matrix, int width, int height, float lineScale);
@@ -96,8 +91,9 @@ private:
 	VertexList m_lines;
 	VertexList m_points;
 	VertexList m_solids;
-	std::map<Material, MaterialTextures> m_textures; // las ya creadas
-	Material m_material = Material::Plain;
+	// Todos los materiales juntos: cada textura es una pila de imágenes, una por material.
+	GLuint m_colorMap = 0;
+	GLuint m_normalMap = 0;
 };
 
 } // namespace meshmaze

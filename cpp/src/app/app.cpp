@@ -123,8 +123,7 @@ void App::startSession(const Level& level) {
 		const std::vector<Panel> floors = listHatchPanels(m_session->layout());
 		panels.insert(panels.end(), floors.begin(), floors.end());
 	}
-	m_renderer.setPanels(panels);
-	m_renderer.setMaterial(level.material);
+	m_renderer.setPanels(panels, dressPanels(m_session->layout(), panels, m_session->materials(), level.seed));
 	m_mapLook = {0.55, -0.4};
 	m_mapDistance = level.size * 1.75;
 	m_sessionTime = 0;
@@ -563,7 +562,10 @@ void App::draw() {
 			drawNotice(m_canvas, nameControls(m_session->level().tip), 556, static_cast<float>(std::min(1.0, left)));
 		}
 	} else if (m_screen == Screen::Map) {
-		const char* legend = "Dorado: salida · Verde: recorrido · Cabos sueltos: pasos sin cruzar · {mapa}: volver";
+		const bool hasZones = m_session->level().material == Material::Mixed;
+		const std::string legend = std::string("Dorado: salida · Verde: recorrido · ") +
+								   (hasZones ? "Puntos: zonas · " : "") +
+								   "Cabos sueltos: pasos sin cruzar · {mapa}: volver";
 		drawNotice(m_canvas, nameControls(legend), 660);
 	} else if (m_screen == Screen::Review) {
 		const char* legend = "El laberinto entero; en verde, tu recorrido · {mirar}: girar · {elegir}: volver";

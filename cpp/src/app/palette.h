@@ -39,6 +39,18 @@ inline constexpr Rgba lockRgba(int lock) {
 	return {color[0], color[1], color[2]};
 }
 
+// Las zonas, en el mapa: el color de cada Material. Plain y Mixed no salen nunca.
+inline constexpr Color3 kMaterials[] = {
+	kVisited,
+	{0.95f, 0.42f, 0.34f},
+	{0.72f, 0.72f, 0.7f},
+	{0.4f, 0.58f, 1.0f},
+	{0.62f, 0.38f, 0.14f},
+	{0.08f, 0.5f, 0.46f},
+	kVisited,
+};
+static_assert(std::size(kMaterials) == kMaterialCount);
+
 // En los menús y el marcador.
 inline constexpr Rgba kText = {0.9f, 0.93f, 1.0f};
 inline constexpr Rgba kTextDim = {0.58f, 0.64f, 0.78f};

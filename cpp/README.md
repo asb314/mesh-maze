@@ -26,6 +26,12 @@ Las letras del mando son las de Xbox. Vale cualquiera que reconozca SDL; se pued
 abierto, y si se desenchufa a media partida, se pone en pausa. Los textos del juego dicen teclas o
 botones según lo último que se haya tocado.
 
+Desde el nivel 5, el laberinto está partido en zonas, cada una con su pared: ladrillo, piedra, metal, madera
+o azulejo. Una zona es un trozo seguido, así que si cambia la pared, has pasado a otra parte. En la malla se
+distinguen por el dibujo de las líneas, y en el mapa, por el color de los puntos. Las grietas, las tuberías y
+las lámparas, que solo salen en las otras dos vistas, están siempre en los mismos sitios de cada nivel y
+sirven de referencia. En el laberinto libre, la opción es «Pared: Por zonas».
+
 En unos niveles se vuela en todas las direcciones. En otros hay gravedad: se anda, los pasos verticales
 son trampillas con escalera y pisar una te hace caer, sin daño.
 
@@ -102,6 +108,6 @@ están en `src/app/script.h`. Un guion no toca el progreso guardado.
   generador, cambian todos los niveles. Con vigilantes o puertas no coincide, porque se abren y se
   cierran pasos.
 - La partida avanza a pasos fijos de 1/120 s, así que va igual en cualquier pantalla.
-- No hay ficheros de imagen ni de sonido: las texturas y los sonidos se calculan al usarlos.
+- No hay ficheros de imagen ni de sonido: las texturas y los sonidos se calculan con código al arrancar.
 - El texto usa las fuentes de Windows (Segoe UI).
 - Solo se ha probado en Windows. Necesita una tarjeta gráfica con OpenGL 3.3.

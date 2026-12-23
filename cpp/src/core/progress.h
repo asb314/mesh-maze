@@ -31,7 +31,7 @@ struct LevelRecord {
 struct Progress {
 	std::map<std::string, LevelRecord> levels; // por Level::id
 	Settings settings;
-	Level freeMaze = {"libre", "Laberinto libre", "", 5, "", false, false, Material::Brick, 3};
+	Level freeMaze = {"libre", "Laberinto libre", "", 5, "", false, false, Material::Mixed, 3};
 
 	LevelRecord recordOf(const std::string& levelId) const;
 	// Apunta una partida terminada: suma las estrellas y se queda con el mejor tiempo.

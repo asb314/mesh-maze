@@ -3,6 +3,7 @@
 #include "render/shaders.h"
 
 #include <cmath>
+#include <future>
 #include <numbers>
 #include <utility>
 
@@ -15,6 +16,18 @@ constexpr double kFieldOfView = 75 * std::numbers::pi / 180; // ángulo de visi�
 constexpr double kNear = 0.02;
 constexpr double kFar = 200;
 constexpr int kTextureSize = 512;
+
+// Los materiales con textura, en el orden de la pila. Los demás no tienen capa (-1).
+constexpr Material kTextured[] = {Material::Brick, Material::Stone, Material::Metal, Material::Wood, Material::Tile};
+
+float layerOf(Material material) {
+	for (std::size_t layer = 0; layer < std::size(kTextured); ++layer) {
+		if (kTextured[layer] == material) {
+			return static_cast<float>(layer);
+		}
+	}
+	return -1;
+}
 
 // Los mismos números que en el sombreador de paredes.
 enum WallMode { XRay = 0, PanelOnly = 1, Solid = 2, Doom = 3 };
@@ -29,17 +42,21 @@ void append(std::vector<float>& values, const Color3& color) {
 	values.insert(values.end(), color.begin(), color.end());
 }
 
-GLuint createTexture(int size, const std::vector<std::uint8_t>& pixels) {
+// Crea una pila de imágenes del mismo tamaño y la deja elegida.
+GLuint createTextureStack(int size, int layers) {
 	GLuint texture = 0;
 	glGenTextures(1, &texture);
-	glBindTexture(GL_TEXTURE_2D, texture);
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, size, size, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
-	// Mipmaps: copias cada vez más pequeñas de la imagen. De lejos se usan ellas y no hay parpadeo.
-	glGenerateMipmap(GL_TEXTURE_2D);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+	glBindTexture(GL_TEXTURE_2D_ARRAY, texture);
+	glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, size, size, layers, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
 	// Filtro anisótropo: el suelo, visto de refilón, se mantiene nítido.
-	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, 8);
+	glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY_EXT, 8);
 	return texture;
+}
+
+void fillLayer(GLuint texture, int layer, int size, const std::vector<std::uint8_t>& pixels) {
+	glBindTexture(GL_TEXTURE_2D_ARRAY, texture);
+	glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer, size, size, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
 }
 
 } // namespace
@@ -111,18 +128,41 @@ Renderer::Renderer()
 	  m_lineProgram(std::string(shaders::kVersion) + shaders::kLineVertex, std::string(shaders::kVersion) + shaders::kColorFragment),
 	  m_pointProgram(std::string(shaders::kVersion) + shaders::kPointVertex, std::string(shaders::kVersion) + shaders::kColorFragment),
 	  m_solidProgram(std::string(shaders::kVersion) + shaders::kSolidVertex, std::string(shaders::kVersion) + shaders::kColorFragment),
-	  m_walls(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}}),
+	  m_walls(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}, {"layers", 2}, {"detail", 1}}),
 	  m_doors(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}}),
 	  m_lines(m_lineProgram, {{"from", 3}, {"to", 3}, {"color", 4}}, true),
 	  m_points(m_pointProgram, {{"position", 3}, {"color", 4}}),
 	  m_solids(m_solidProgram, {{"position", 3}, {"color", 3}}) {
 	glEnable(GL_PROGRAM_POINT_SIZE); // deja que el sombreador elija el tamaño de cada punto
+	createTextures();
 }
 
-void Renderer::setPanels(const std::vector<Panel>& panels) {
+void Renderer::createTextures() {
+	// Se pintan todas a la vez, cada una en un hilo: así el juego arranca antes.
+	std::vector<std::future<TextureImage>> images;
+	for (const Material material : kTextured) {
+		images.push_back(std::async(std::launch::async, makeTexture, material, kTextureSize));
+	}
+	const int count = static_cast<int>(images.size());
+	m_colorMap = createTextureStack(kTextureSize, count);
+	m_normalMap = createTextureStack(kTextureSize, count);
+	for (int layer = 0; layer < count; ++layer) {
+		const TextureImage image = images[layer].get();
+		fillLayer(m_colorMap, layer, image.size, image.color);
+		fillLayer(m_normalMap, layer, image.size, image.normal);
+	}
+	// Mipmaps: copias cada vez más pequeñas de la imagen. De lejos se usan ellas y no hay parpadeo.
+	for (const GLuint texture : {m_colorMap, m_normalMap}) {
+		glBindTexture(GL_TEXTURE_2D_ARRAY, texture);
+		glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+	}
+}
+
+void Renderer::setPanels(const std::vector<Panel>& panels, const std::vector<PanelLook>& looks) {
 	std::vector<float> values;
-	values.reserve(panels.size() * 6 * 6);
-	for (const Panel& panel : panels) {
+	values.reserve(panels.size() * 6 * 9);
+	for (std::size_t i = 0; i < panels.size(); ++i) {
+		const Panel& panel = panels[i];
 		const double u0 = panel.from[0];
 		const double v0 = panel.from[1];
 		const double u1 = panel.to[0];
@@ -140,17 +180,12 @@ void Renderer::setPanels(const std::vector<Panel>& panels) {
 			values.push_back(static_cast<float>(u));
 			values.push_back(static_cast<float>(v));
 			values.push_back(static_cast<float>(panel.axis));
+			values.push_back(layerOf(looks[i].low));
+			values.push_back(layerOf(looks[i].high));
+			values.push_back(static_cast<float>(looks[i].detail));
 		}
 	}
 	m_walls.setData(values.data(), values.size());
-}
-
-void Renderer::setMaterial(Material material) {
-	m_material = material;
-	if (material != Material::Plain && !m_textures.contains(material)) {
-		const TextureImage image = makeTexture(material, kTextureSize);
-		m_textures[material] = {createTexture(image.size, image.color), createTexture(image.size, image.normal)};
-	}
 }
 
 // Junta en una sola matriz la posición de la cámara, hacia dónde mira y la perspectiva.
@@ -223,15 +258,13 @@ void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode) {
 		const Vec3& at = light.position;
 		m_wallProgram.set(name.c_str(), toFloat(at[0]), toFloat(at[1]), toFloat(at[2]), toFloat(light.strength));
 	}
-	m_wallProgram.set("textured", m_material == Material::Plain ? 0 : 1);
 	m_wallProgram.set("colorMap", 0);
 	m_wallProgram.set("normalMap", 1);
-	if (m_material != Material::Plain) {
-		glActiveTexture(GL_TEXTURE1);
-		glBindTexture(GL_TEXTURE_2D, m_textures[m_material].normal);
-		glActiveTexture(GL_TEXTURE0);
-		glBindTexture(GL_TEXTURE_2D, m_textures[m_material].color);
-	}
+	m_wallProgram.set("jointReach", toFloat(kJointReach));
+	glActiveTexture(GL_TEXTURE1);
+	glBindTexture(GL_TEXTURE_2D_ARRAY, m_normalMap);
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D_ARRAY, m_colorMap);
 	m_wallProgram.set("door", 0, 0, 0, 0);
 	m_walls.bind();
 	glDrawArrays(GL_TRIANGLES, 0, m_walls.count());

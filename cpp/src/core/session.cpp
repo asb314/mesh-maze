@@ -53,6 +53,7 @@ Session::Session(const Level& level) : m_level(level) {
 	for (const Lock& lock : m_locks) {
 		setLink(m_layout, lock.cell, lock.direction, true);
 	}
+	m_materials = paintCells(m_layout, level.material, level.seed);
 	m_targetSeconds = targetFor(m_layout, m_locks, level.guards);
 
 	m_visited.assign(m_maze.links.size(), false);

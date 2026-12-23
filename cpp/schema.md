@@ -30,6 +30,7 @@ cpp/
 | `guard.h` | `Guard`: un vigilante, con su ronda, lo que ve y cómo persigue |
 | `lock.h` | `Lock`: una puerta de color y su llave, y dónde se ponen |
 | `level.h` | `Level` y la lista de niveles |
+| `decor.h` | de qué es cada pared: las zonas (`paintCells`) y las grietas, tuberías y lámparas (`dressPanels`) |
 | `session.h` | `Session`: una partida, con jugador, cristales, llaves, vigilantes, reloj, pista y estrellas |
 | `hearing.h` | `hearGuards`: con qué fuerza llega a cada oído el zumbido de los vigilantes |
 | `progress.h` | `Progress`: lo que se guarda entre partidas |
@@ -41,7 +42,7 @@ cpp/
 | `render/gl.h` | carga de OpenGL, `ShaderProgram` y `VertexList` |
 | `render/shaders.h` | los programas de la tarjeta gráfica (GLSL) |
 | `render/renderer.h` | `Scene`, lo que hay que dibujar, y `Renderer`, que lo dibuja en 3D |
-| `render/texture_maker.h` | ladrillo, piedra y metal pintados con código |
+| `render/texture_maker.h` | ladrillo, piedra, metal, madera y azulejo, pintados con código |
 | `render/canvas.h` | `Canvas`: rectángulos y texto en 2D, para menús y marcador |
 | `audio/sound_player.h` | `SoundPlayer`: calcula los sonidos y los toca, y el zumbido en estéreo |
 | `app/app.h` | `App`: pantalla actual, entrada, partida y ajustes |
@@ -67,6 +68,8 @@ cpp/
   `d ^ 1`.
 - `Session` tiene dos laberintos: `maze()`, tal como está ahora, y `layout()`, con todas las puertas abiertas.
   Con el segundo se dibujan las paredes y se mueven los vigilantes.
+- Los materiales van en dos pilas de imágenes (`sampler2DArray`): color y brillo, y relieve y distancia a la
+  junta. Cada panel dice qué capa toca en cada cara. Las grietas, tuberías y lámparas las dibuja el sombreador.
 - Las estrellas son 3 bits: salida 1, cristales 2, tiempo 4.
 - `progreso.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo).
 

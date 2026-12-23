@@ -5,8 +5,10 @@
 
 namespace meshmaze {
 
-enum class Material { Plain, Brick, Stone, Metal };
-inline constexpr int kMaterialCount = 4;
+// Mixed no es un material más: parte el laberinto en zonas, cada una del suyo (ver decor.h).
+// El orden se guarda en el progreso: los nuevos, al final.
+enum class Material { Plain, Brick, Stone, Metal, Wood, Tile, Mixed };
+inline constexpr int kMaterialCount = 7;
 
 // Los que admite el laberinto libre, y los que caben en el sombreador de paredes (shaders.h).
 inline constexpr int kMaxGuards = 3;

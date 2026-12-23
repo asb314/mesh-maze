@@ -220,7 +220,11 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, b
 			continue;
 		}
 		const Vec3 from = centerOf(maze.cellOf(index));
-		scene.addPoint(from, session.hasVisited(index) ? palette::kVisited : palette::kPassage, 0.12);
+		if (session.level().material == Material::Mixed) {
+			scene.addPoint(from, palette::kMaterials[static_cast<int>(session.materials()[index])], 0.24);
+		} else {
+			scene.addPoint(from, session.hasVisited(index) ? palette::kVisited : palette::kPassage, 0.12);
+		}
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
 			if (!maze.hasLink(index, direction)) {
 				continue;

@@ -18,6 +18,8 @@ inline constexpr const char* kWallVertex = R"(
 in vec3 position;
 in vec2 uv;      // punto del panel, de 0 a 1
 in float axis;   // eje al que mira el panel: 0 = x, 1 = y (suelos y techos), 2 = z
+in vec2 layers;  // material de cada cara (la de menor coordenada y la otra), o -1 si es lisa
+in float detail; // qué lleva encima: los valores de Detail, en decor.h
 uniform mat4 viewProjection;
 uniform vec3 eye;
 uniform float size;
@@ -26,11 +28,15 @@ out vec3 vOffset;      // del ojo al punto
 flat out vec3 vColor;
 flat out int vAxis;
 flat out vec2 vShift;
+flat out int vLayer;
+flat out int vDetail;
 
 void main() {
 	vUv = uv;
 	vOffset = position - eye;
 	vAxis = int(axis);
+	vLayer = int(vOffset[vAxis] > 0.0 ? layers.x : layers.y); // la cara que da al ojo
+	vDetail = int(detail);
 	// Un color por orientación (el suelo y el techo siempre azules), para no perder el norte.
 	vec3 base = vAxis == 0 ? vec3(1.0, 0.36, 0.62) : vAxis == 1 ? vec3(0.25, 0.62, 1.0) : vec3(1.0, 0.72, 0.25);
 	// Los paneles vecinos alternan de tono: si no, una pared larga parece un pasillo.
@@ -51,21 +57,26 @@ in vec3 vOffset;
 flat in vec3 vColor;
 flat in int vAxis;
 flat in vec2 vShift;
+flat in int vLayer;     // capa del material en colorMap y normalMap, o -1 si la pared es lisa
+flat in int vDetail;
 uniform int mode;
-uniform bool textured;
 uniform vec3 eye;
 uniform vec3 exitCell;
 uniform float exitLight;
 uniform vec4 guards[3]; // vigilantes: posición y fuerza de su luz; con fuerza 0, no hay (ver kMaxGuards)
 uniform vec4 door;      // color de la puerta que se dibuja; con el cuarto número a 0, es una pared
-uniform sampler2D colorMap;
-uniform sampler2D normalMap;
+uniform sampler2DArray colorMap;  // color y brillo
+uniform sampler2DArray normalMap; // relieve y distancia a la junta más cercana
+uniform float jointReach;         // la distancia que en normalMap vale 1
 out vec4 fragment;
 
 const int XRAY = 0;
 const int PANEL = 1;
 const int SOLID = 2;
 const int DOOM = 3;
+const int CRACK = 1;
+const int PIPE = 2;
+const int LAMP = 3;
 const vec3 GOLD = vec3(1.0, 0.78, 0.3);
 // Cuánto tapa en la malla cada pared visible lo que tiene detrás: 0 nada, 1 todo.
 const float PANEL_OPACITY = 0.4;
@@ -112,31 +123,78 @@ vec3 toPanel(vec3 v) {
 	return vAxis == 0 ? vec3(v.zy, v.x * side) : vAxis == 1 ? vec3(v.zx, v.y * side) : vec3(v.xy, v.z * side);
 }
 
-// Punto de la textura. En las paredes, su vertical es la del laberinto: los ladrillos quedan tumbados.
-vec2 texturePoint() {
-	return (vAxis == 0 ? vUv.yx : vUv) + vShift;
+// Punto del panel, en horizontal y vertical. En las paredes, su vertical es la del laberinto: los
+// ladrillos quedan tumbados.
+vec2 panelPoint() {
+	return vAxis == 0 ? vUv.yx : vUv;
 }
 
-// Material iluminado por la linterna del jugador. El mapa de relieve (normalMap) dice hacia dónde mira
-// cada punto de la superficie, y con eso se calculan la sombra y el brillo.
-vec3 getTextured(float range) {
-	vec4 surface = texture(colorMap, texturePoint());
-	vec3 relief = normalize(texture(normalMap, texturePoint()).xyz * 2.0 - 1.0);
+// Las juntas del material, en líneas finas: 1 sobre una junta y 0 fuera. En la malla distinguen las zonas.
+float joints() {
+	float pixel = max(max(fwidth(vUv.x), fwidth(vUv.y)), 0.002);
+	float gap = texture(normalMap, vec3(panelPoint(), vLayer)).a * jointReach;
+	float line = 1.0 - clamp(gap / pixel - 0.4, 0.0, 1.0);
+	return mix(line, 0.2, smoothstep(0.02, 0.07, pixel)); // de lejos, su media, como en grid()
+}
+
+// Cómo es la pared en un punto, con su detalle ya puesto.
+struct Skin {
+	vec3 color;
+	vec3 relief; // hacia dónde mira, en los ejes del panel
+	float gloss;
+	vec3 glow; // luz propia
+};
+
+Skin getSkin() {
+	vec3 place = vec3(panelPoint() + vShift, vLayer);
+	vec4 surface = texture(colorMap, place);
+	Skin skin = Skin(surface.rgb, normalize(texture(normalMap, place).xyz * 2.0 - 1.0), surface.a, vec3(0.0));
+	vec2 point = panelPoint() - 0.5;
+	if (vDetail == CRACK) {
+		// Una raya que zigzaguea de arriba abajo y se afina hacia las puntas.
+		vec2 bend = abs(fract(point.y * vec2(3.0, 7.0) + vShift) - 0.5);
+		float gap = abs(point.x + 0.3 * vShift.x - 0.4 + 0.5 * bend.x - 0.16 * bend.y);
+		float width = 0.022 * (1.0 - smoothstep(0.05, 0.42, abs(point.y)));
+		skin.color *= 1.0 - 0.9 * (1.0 - smoothstep(0.4 * width, width + 0.002, gap));
+	} else if (vDetail == PIPE) {
+		// Una tubería de cobre que cruza la pared, con una abrazadera a cada lado, y su sombra debajo.
+		bool isClamp = abs(abs(point.x) - 0.3) < 0.03;
+		float height = point.y - 0.27; // sobre el centro de la tubería
+		float across = height / (isClamp ? 0.062 : 0.05);
+		if (abs(across) < 1.0) {
+			skin.color = isClamp ? vec3(0.3, 0.31, 0.33) : vec3(0.72, 0.42, 0.28);
+			skin.relief = vec3(0.0, across, sqrt(1.0 - across * across));
+			skin.gloss = 0.7;
+		} else if (height < 0.0) {
+			skin.color *= 1.0 - 0.6 * smoothstep(-0.13, -0.05, height);
+		}
+	} else if (vDetail == LAMP && vOffset.y > 0.0) {
+		// Un aplique redondo en el techo; desde arriba no se ve.
+		float reach = length(point);
+		float cage = step(0.012, abs(point.x)) * step(0.012, abs(point.y));
+		skin.glow = vec3(0.75, 0.9, 1.0) * (reach < 0.12 ? cage : 0.45 * exp(-9.0 * (reach - 0.12)));
+		skin.color = reach < 0.15 ? vec3(0.12) : skin.color;
+	}
+	return skin;
+}
+
+// Material iluminado por la linterna del jugador. El relieve dice hacia dónde mira cada punto de la
+// superficie, y con eso se calculan la sombra y el brillo.
+vec3 getTextured(Skin skin, float range) {
 	// La luz va algo separada de los ojos: justo en ellos, el relieve no haría sombra.
 	vec3 light = normalize(toPanel(vec3(0.1, 0.15, 0.07) - vOffset));
 	vec3 halfway = normalize(light + toPanel(-vOffset / max(range, 1e-4)));
-	float diffuse = max(dot(relief, light), 0.0);
-	float shine = surface.a * pow(max(dot(relief, halfway), 0.0), 40.0);
+	float diffuse = max(dot(skin.relief, light), 0.0);
+	float shine = skin.gloss * pow(max(dot(skin.relief, halfway), 0.0), 40.0);
 	// Se tiñe a medias con el color de la orientación, para seguir sabiendo cuál es el suelo.
 	vec3 tint = 1.6 * mix(vec3(dot(vColor, vec3(0.42))), vColor, 0.45);
-	return surface.rgb * tint * (0.2 + 0.95 * diffuse) + 0.5 * shine;
+	return skin.color * tint * (0.2 + 0.95 * diffuse) + 0.5 * shine;
 }
 
 // Material con el relieve «pintado», como en DOOM: la luz viene siempre de arriba a la izquierda.
-vec3 getPainted() {
-	vec3 normal = texture(normalMap, texturePoint()).xyz;
+vec3 getPainted(Skin skin) {
 	vec3 tint = 1.9 * mix(vec3(dot(vColor, vec3(0.42))), vColor, 0.25);
-	return texture(colorMap, texturePoint()).rgb * tint * (0.85 + dot(normal.xy * 2.0 - 1.0, vec2(-0.6, 0.8)));
+	return skin.color * tint * (0.85 + dot(skin.relief.xy, vec2(-0.6, 0.8)));
 }
 
 // Luz de DOOM: solo depende de la profundidad, no del ángulo, y baja en 16 escalones. Unas
@@ -192,20 +250,23 @@ void main() {
 
 	if (mode == PANEL) {
 		vec3 color = lightExit(vec3(0.8), vColor * headlamp) + lightGuards();
-		fragment = vec4(color * (0.35 * PANEL_OPACITY + 0.7 * grid(4.0)) * (0.2 + 0.8 * beam), PANEL_OPACITY);
+		float lines = vLayer < 0 ? grid(4.0) : max(joints(), grid(1.0));
+		fragment = vec4(color * (0.35 * PANEL_OPACITY + 0.7 * lines) * (0.2 + 0.8 * beam), PANEL_OPACITY);
 		return;
 	}
 
+	bool isPlain = vLayer < 0;
+	Skin skin = isPlain ? Skin(vec3(0.0), vec3(0.0), 0.0, vec3(0.0)) : getSkin();
 	vec3 color;
 	vec3 lit;
 	if (mode == DOOM) {
-		color = textured ? getPainted() : vColor * (0.9 - 0.35 * grid(4.0));
+		color = isPlain ? vColor * (0.9 - 0.35 * grid(4.0)) : getPainted(skin);
 		lit = color * getDoomLight();
 	} else {
-		color = textured ? getTextured(range) : vColor * (0.8 - 0.3 * grid(4.0));
-		lit = color * (textured ? fall : headlamp);
+		color = isPlain ? vColor * (0.8 - 0.3 * grid(4.0)) : getTextured(skin, range);
+		lit = color * (isPlain ? headlamp : fall);
 	}
-	lit = lightExit(color, lit) + (0.25 + color) * lightGuards();
+	lit = lightExit(color, lit) + (0.25 + color) * lightGuards() + skin.glow;
 	fragment = vec4(lit * (0.15 + 0.85 * beam), 1.0);
 }
 )";

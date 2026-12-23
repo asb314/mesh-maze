@@ -11,7 +11,8 @@ namespace meshmaze {
 
 namespace {
 
-constexpr const char* kMaterialNames[] = {"Lisa", "Ladrillo", "Piedra", "Metal"};
+constexpr const char* kMaterialNames[] = {"Lisa", "Ladrillo", "Piedra", "Metal", "Madera", "Azulejo", "Por zonas"};
+static_assert(std::size(kMaterialNames) == kMaterialCount);
 constexpr const char* kViewNames[] = {"Malla", "Sólida", "DOOM"};
 constexpr int kLevelColumns = 5;
 

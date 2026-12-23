@@ -36,6 +36,8 @@
 	X(PFNGLGETUNIFORMLOCATIONPROC, glGetUniformLocation)   \
 	X(PFNGLLINKPROGRAMPROC, glLinkProgram)                 \
 	X(PFNGLSHADERSOURCEPROC, glShaderSource)               \
+	X(PFNGLTEXIMAGE3DPROC, glTexImage3D)                   \
+	X(PFNGLTEXSUBIMAGE3DPROC, glTexSubImage3D)             \
 	X(PFNGLUNIFORM1FPROC, glUniform1f)                     \
 	X(PFNGLUNIFORM1IPROC, glUniform1i)                     \
 	X(PFNGLUNIFORM2FPROC, glUniform2f)                     \
