@@ -57,6 +57,7 @@ private:
 	void zoomMap(double steps);
 	PlayerInput readInput() const;
 	void playEvents();
+	void updateHum();
 	void startLevel(int levelIndex);
 	void startFreeMaze();
 	void startSession(const Level& level);
@@ -99,6 +100,7 @@ private:
 	std::unique_ptr<Session> m_backdrop; // el laberinto que gira detrás de los menús
 	int m_levelIndex = -1;				 // -1 en un laberinto libre
 	bool m_isRecord = false;
+	double m_caughtLeft = 0;			 // segundos que queda en pantalla el aviso de que lo han atrapado
 	double m_sessionTime = 0;			 // segundos reales desde que empezó, para quitar el consejo
 	int m_band = 0;						 // alto de las bandas de arriba y abajo, en píxeles (ver draw)
 	double m_pending = 0;				 // tiempo que aún no se ha simulado (ver update)

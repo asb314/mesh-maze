@@ -122,6 +122,38 @@ Maze generateMaze(int size, const std::string& seed, bool longCorridors) {
 	return maze;
 }
 
+void openLoops(Maze& maze, int count, const std::string& seed) {
+	Random random("bucles:" + seed);
+	// Se prueban paredes al azar. No todas sirven, y por eso hay un tope de intentos.
+	for (int attempt = 0; attempt < count * 60 && count > 0; ++attempt) {
+		const int index = random.below(maze.cellCount());
+		const int direction = random.below(kDirectionCount);
+		const int neighbor = maze.neighborOf(index, direction);
+		if (neighbor < 0 || maze.hasLink(index, direction) || maze.linkCount(index) == 1 || maze.linkCount(neighbor) == 1) {
+			continue;
+		}
+		// Si ya se llega al otro lado en unos pocos pasos, el atajo no aporta nada.
+		if (static_cast<int>(findPath(maze, index, neighbor).size()) <= maze.size) {
+			continue;
+		}
+		maze.links[index] |= static_cast<std::uint8_t>(1 << direction);
+		maze.links[neighbor] |= static_cast<std::uint8_t>(1 << oppositeOf(direction));
+		--count;
+	}
+	maze.exit = searchFrom(maze, maze.start).order.back();
+}
+
+std::vector<int> stepsFrom(const Maze& maze, int from) {
+	const Search search = searchFrom(maze, from);
+	std::vector<int> steps(maze.links.size(), 0);
+	for (const int cell : search.order) {
+		if (cell != from) {
+			steps[cell] = steps[search.previous[cell]] + 1;
+		}
+	}
+	return steps;
+}
+
 std::vector<int> findPath(const Maze& maze, int from, int to) {
 	const std::vector<int> previous = searchFrom(maze, from).previous;
 	std::vector<int> path = {to};

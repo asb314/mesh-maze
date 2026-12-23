@@ -68,6 +68,17 @@ std::vector<float> makeSamples(Sound sound) {
 		addNote(samples, 0, 784, 0.2, 0.12);
 		addNote(samples, 0.12, 659, 0.3, 0.12);
 		break;
+	case Sound::Alert:
+		addNote(samples, 0, 330, 0.12, 0.2);
+		addNote(samples, 0.09, 494, 0.12, 0.2);
+		addNote(samples, 0.18, 740, 0.35, 0.22);
+		break;
+	case Sound::Caught:
+		addThud(samples, 0.35, 3);
+		addNote(samples, 0, 220, 0.35, 0.22);
+		addNote(samples, 0.16, 165, 0.4, 0.22);
+		addNote(samples, 0.34, 110, 0.7, 0.26);
+		break;
 	case Sound::Win:
 		addNote(samples, 0, 523, 0.3, 0.16);
 		addNote(samples, 0.13, 659, 0.3, 0.16);
@@ -83,7 +94,8 @@ std::vector<float> makeSamples(Sound sound) {
 
 SoundPlayer::SoundPlayer() {
 	const SDL_AudioSpec format{SDL_AUDIO_F32, 1, kRate};
-	m_device = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &format);
+	const SDL_AudioSpec stereo{SDL_AUDIO_F32, 2, kRate};
+	m_device = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &stereo);
 	if (m_device == 0) {
 		SDL_Log("Sin sonido: %s", SDL_GetError());
 		return;
@@ -96,17 +108,22 @@ SoundPlayer::SoundPlayer() {
 			 Sound::Crystal,
 			 Sound::Hint,
 			 Sound::Win,
+			 Sound::Alert,
+			 Sound::Caught,
 		 }) {
 		Channel channel{SDL_CreateAudioStream(&format, nullptr), makeSamples(sound)};
 		SDL_BindAudioStream(m_device, channel.stream);
 		m_channels[sound] = std::move(channel);
 	}
+	m_hum = SDL_CreateAudioStream(&stereo, nullptr);
+	SDL_BindAudioStream(m_device, m_hum);
 }
 
 SoundPlayer::~SoundPlayer() {
 	for (const auto& [sound, channel] : m_channels) {
 		SDL_DestroyAudioStream(channel.stream);
 	}
+	SDL_DestroyAudioStream(m_hum);
 	SDL_CloseAudioDevice(m_device);
 }
 
@@ -119,6 +136,38 @@ void SoundPlayer::play(Sound sound) {
 	SDL_ClearAudioStream(channel.stream); // si aún sonaba, vuelve a empezar
 	SDL_PutAudioStreamData(channel.stream, channel.samples.data(), static_cast<int>(channel.samples.size() * sizeof(float)));
 	SDL_FlushAudioStream(channel.stream);
+}
+
+void SoundPlayer::updateHum(double left, double right, bool isUrgent) {
+	constexpr double kSilence = 0.001;
+	if (!m_hum || std::max({left, right, m_humLeft, m_humRight}) < kSilence) {
+		return;
+	}
+	// Se tienen siempre preparadas unas ocho centésimas de segundo: menos se cortaría entre fotogramas,
+	// y más llegaría tarde.
+	constexpr int kAhead = kRate / 12;
+	constexpr int kPairBytes = 2 * sizeof(float); // un valor por oído
+	const int missing = kAhead - SDL_GetAudioStreamQueued(m_hum) / kPairBytes;
+	if (missing <= 0) {
+		return;
+	}
+	constexpr double kApproach = 1.0 / (0.06 * kRate); // tarda unas seis centésimas en llegar a lo pedido
+	std::vector<float> samples;
+	samples.reserve(static_cast<std::size_t>(missing) * 2);
+	for (int i = 0; i < missing; ++i) {
+		m_humLeft += (left - m_humLeft) * kApproach;
+		m_humRight += (right - m_humRight) * kApproach;
+		m_humUrgency += ((isUrgent ? 1 : 0) - m_humUrgency) * kApproach;
+		m_humPhase = std::fmod(m_humPhase + (98 + 49 * m_humUrgency) / kRate, 1.0);
+		m_beatPhase = std::fmod(m_beatPhase + (1.6 + 4.4 * m_humUrgency) / kRate, 1.0);
+		// Un tono grave con otros más agudos encima, para que también se oiga en altavoces pequeños.
+		const double angle = 2 * std::numbers::pi * m_humPhase;
+		const double wave = std::sin(angle) + 0.6 * std::sin(2 * angle) + 0.4 * std::sin(3 * angle) + 0.25 * std::sin(5 * angle);
+		const double beat = 0.45 + 0.55 * std::pow(0.5 + 0.5 * std::cos(2 * std::numbers::pi * m_beatPhase), 2);
+		samples.push_back(static_cast<float>(0.22 * wave * beat * m_humLeft));
+		samples.push_back(static_cast<float>(0.22 * wave * beat * m_humRight));
+	}
+	SDL_PutAudioStreamData(m_hum, samples.data(), static_cast<int>(samples.size() * sizeof(float)));
 }
 
 void SoundPlayer::setVolume(int volume) {

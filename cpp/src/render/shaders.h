@@ -56,6 +56,7 @@ uniform bool textured;
 uniform vec3 eye;
 uniform vec3 exitCell;
 uniform float exitLight;
+uniform vec4 guards[3]; // vigilantes: posición y fuerza de su luz; con fuerza 0, no hay (ver kMaxGuards)
 uniform sampler2D colorMap;
 uniform sampler2D normalMap;
 out vec4 fragment;
@@ -88,6 +89,20 @@ bool isExit(float margin) {
 // La salida tiene luz propia: se ve encendida desde lejos, sin que la distancia la apague.
 vec3 lightExit(vec3 color, vec3 lit) {
 	return isExit(0.0) ? color * GOLD * exitLight : lit;
+}
+
+// La luz roja de los vigilantes. Llega poco más allá de su celda, y no a las caras que le dan la
+// espalda: así no se cuela por detrás de una pared.
+vec3 lightGuards() {
+	float total = 0.0;
+	for (int i = 0; i < 3; ++i) {
+		vec3 way = guards[i].xyz - vOffset - eye;
+		float reach = max(1.0 - length(way) / 1.7, 0.0);
+		// El panel mira hacia el jugador; si el vigilante está al otro lado, no lo alumbra.
+		bool isFacing = way[vAxis] * vOffset[vAxis] < 0.0;
+		total += isFacing ? guards[i].w * reach * reach : 0.0;
+	}
+	return vec3(1.0, 0.13, 0.08) * total;
 }
 
 // Pasa una dirección a los ejes de la textura: horizontal, vertical y hacia el jugador.
@@ -150,7 +165,7 @@ void main() {
 	float beam = smoothstep(0.02, 0.05, min(margin.x, margin.y));
 
 	if (mode == PANEL) {
-		vec3 color = lightExit(vec3(0.8), vColor * headlamp);
+		vec3 color = lightExit(vec3(0.8), vColor * headlamp) + lightGuards();
 		fragment = vec4(color * (0.35 * PANEL_OPACITY + 0.7 * grid(4.0)) * (0.2 + 0.8 * beam), PANEL_OPACITY);
 		return;
 	}
@@ -164,7 +179,8 @@ void main() {
 		color = textured ? getTextured(range) : vColor * (0.8 - 0.3 * grid(4.0));
 		lit = color * (textured ? fall : headlamp);
 	}
-	fragment = vec4(lightExit(color, lit) * (0.15 + 0.85 * beam), 1.0);
+	lit = lightExit(color, lit) + (0.25 + color) * lightGuards();
+	fragment = vec4(lit * (0.15 + 0.85 * beam), 1.0);
 }
 )";
 

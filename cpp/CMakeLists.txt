@@ -18,8 +18,10 @@ add_library(mesh_maze_core STATIC
 	src/core/random.cpp
 	src/core/maze.cpp
 	src/core/movement.cpp
+	src/core/guard.cpp
 	src/core/level.cpp
 	src/core/session.cpp
+	src/core/hearing.cpp
 	src/core/progress.cpp
 )
 target_include_directories(mesh_maze_core PUBLIC src)
@@ -32,6 +34,7 @@ add_executable(mesh_maze_tests
 	tests/maze_tests.cpp
 	tests/movement_tests.cpp
 	tests/session_tests.cpp
+	tests/guard_tests.cpp
 	tests/progress_tests.cpp
 )
 target_link_libraries(mesh_maze_tests PRIVATE mesh_maze_core)

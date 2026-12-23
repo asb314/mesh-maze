@@ -3,7 +3,7 @@
 namespace meshmaze {
 
 const std::vector<Level>& campaignLevels() {
-	// id, nombre, consejo, tamaño, semilla, gravedad, pasillos largos, material, cristales
+	// id, nombre, consejo, tamaño, semilla, gravedad, pasillos largos, material, cristales, vigilantes
 	static const std::vector<Level> levels = {
 		{"n01", "Primeros pasos", "Aquí vuelas. Busca la luz dorada: es la salida.", 3, "n01", false, false, Material::Brick, 2},
 		{"n02", "La escalera", "Aquí pesas. {subir} sube por las escaleras; {bajar} baja.", 3, "n02", true, false, Material::Brick, 2},
@@ -16,7 +16,10 @@ const std::vector<Level>& campaignLevels() {
 		{"n09", "Catacumbas", "Cada estrella se puede ganar en una partida distinta.", 7, "n09", true, false, Material::Stone, 5},
 		{"n10", "Línea recta", "A lo lejos el pasillo se cierra: prueba la vista DOOM.", 8, "n10", false, true, Material::Metal, 5},
 		{"n11", "La torre", "Mira el mapa antes de subir.", 8, "n11", true, false, Material::Brick, 5},
-		{"n12", "El cubo", "El último. Mil celdas.", 10, "n12", false, false, Material::Stone, 6},
+		{"n12", "El cubo", "El más grande: mil celdas.", 10, "n12", false, false, Material::Stone, 6},
+		{"n13", "La ronda", "Una luz roja patrulla. Si te ve en línea recta, te sigue. ¡Corre!", 5, "n132", false, false, Material::Brick, 3, 1},
+		{"n14", "El sereno", "Escucha: el zumbido viene por el lado por el que llegaría.", 6, "n14", true, false, Material::Stone, 3, 2},
+		{"n15", "La fuga", "En los pasillos largos te ven de lejos. Dobla esquinas.", 8, "n15", false, true, Material::Metal, 4, 3},
 	};
 	return levels;
 }

@@ -20,26 +20,47 @@ constexpr double kHintPenalty = 15;
 // Distancia entre dos ruidos de pasos.
 constexpr double kStrideLength = 0.6;
 
-// Diez segundos de margen y dos por celda del camino, redondeado hacia arriba a múltiplos de cinco.
-double targetFor(const Maze& maze) {
+// Los vigilantes no se alejan de su sitio más de estos pasos, ni hacen la ronda tan cerca del inicio.
+constexpr int kPatrolRange = 6;
+constexpr int kSafeSteps = 4;
+
+Maze buildMaze(const Level& level) {
+	Maze maze = generateMaze(level.size, level.seed, level.longCorridors);
+	if (level.guards > 0) {
+		openLoops(maze, level.size * level.size, level.seed);
+	}
+	return maze;
+}
+
+// Diez segundos de margen, dos por celda del camino y quince por vigilante, que obliga a esperar o a
+// dar un rodeo. Redondeado hacia arriba a múltiplos de cinco.
+double targetFor(const Maze& maze, int guards) {
 	const double steps = static_cast<double>(findPath(maze, maze.start, maze.exit).size()) - 1;
-	return std::ceil((10 + 2 * steps) / 5) * 5;
+	return std::ceil((10 + 2 * steps + 15 * guards) / 5) * 5;
 }
 
 } // namespace
 
 Session::Session(const Level& level)
 	: m_level(level),
-	  m_maze(generateMaze(level.size, level.seed, level.longCorridors)),
+	  m_maze(buildMaze(level)),
 	  m_current(m_maze.start),
 	  m_visited(m_maze.links.size(), false),
 	  m_crossed(m_maze.links.size(), 0),
-	  m_targetSeconds(targetFor(m_maze)) {
+	  m_targetSeconds(targetFor(m_maze, level.guards)) {
 	m_visited[m_current] = true;
-	m_walker.position = standIn(m_maze, m_current);
-	m_position = level.gravity ? m_walker.position : centerOf(m_maze.cellOf(m_current));
-	m_previous = m_position;
 	placeCrystals();
+	placeGuards();
+	standAtStart();
+}
+
+// Al empezar, y cada vez que lo atrapa un vigilante.
+void Session::standAtStart() {
+	m_current = m_maze.start;
+	m_walker = {};
+	m_walker.position = standIn(m_maze, m_current);
+	m_position = m_level.gravity ? m_walker.position : centerOf(m_maze.cellOf(m_current));
+	m_previous = m_position;
 	lookAtOpening();
 }
 
@@ -56,6 +77,27 @@ void Session::placeCrystals() {
 		const int choice = random.below(static_cast<int>(deadEnds.size()));
 		m_crystals.push_back({deadEnds[choice]});
 		deadEnds.erase(deadEnds.begin() + choice);
+	}
+}
+
+// Los vigilantes se reparten por el camino a la salida, a distancias parecidas.
+void Session::placeGuards() {
+	if (m_level.guards == 0) {
+		return;
+	}
+	const std::vector<int> path = findPath(m_maze, m_maze.start, m_maze.exit);
+	const std::vector<int> fromStart = stepsFrom(m_maze, m_maze.start);
+	const int last = static_cast<int>(path.size()) - 1;
+	for (int i = 0; i < m_level.guards; ++i) {
+		const int home = path[std::max(last * (i + 1) / (m_level.guards + 1), std::min(kSafeSteps + 1, last))];
+		const std::vector<int> fromHome = stepsFrom(m_maze, home);
+		std::vector<int> zone = {home};
+		for (int cell = 0; cell < m_maze.cellCount(); ++cell) {
+			if (cell != home && fromHome[cell] <= kPatrolRange && fromStart[cell] > kSafeSteps) {
+				zone.push_back(cell);
+			}
+		}
+		m_guards.emplace_back(m_maze, home, zone, "vigilante:" + std::to_string(i) + ":" + m_level.seed);
 	}
 }
 
@@ -100,6 +142,33 @@ void Session::step(const PlayerInput& input, double seconds) {
 	m_hintLeft = std::max(0.0, m_hintLeft - seconds);
 	enterCell(m_maze.indexAt(m_position));
 	touchThings();
+	if (m_started && !m_finished) {
+		stepGuards(seconds);
+	}
+}
+
+void Session::stepGuards(double seconds) {
+	bool isCaught = false;
+	for (Guard& guard : m_guards) {
+		if (guard.step(m_maze, m_level.gravity, m_position, seconds)) {
+			m_events.push_back(GameEvent::GuardAlerted);
+		}
+		isCaught = isCaught || (m_current != m_maze.start && guard.touches(m_position));
+	}
+	if (!isCaught) {
+		return;
+	}
+	// De vuelta al principio. Los cristales, lo explorado y el reloj se quedan como estaban.
+	++m_timesCaught;
+	m_events.push_back(GameEvent::Caught);
+	standAtStart();
+	for (Guard& guard : m_guards) {
+		guard.reset(m_maze);
+	}
+}
+
+bool Session::isChased() const {
+	return std::any_of(m_guards.begin(), m_guards.end(), [](const Guard& guard) { return guard.isChasing(); });
 }
 
 void Session::walk(const PlayerInput& input, double seconds) {

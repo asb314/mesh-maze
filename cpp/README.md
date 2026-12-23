@@ -1,6 +1,6 @@
 # Mesh Maze (C++)
 
-El juego completo: laberintos cúbicos en 3D, con pasillos en las seis direcciones. Hay 12 niveles con
+El juego completo: laberintos cúbicos en 3D, con pasillos en las seis direcciones. Hay 15 niveles con
 tres estrellas cada uno, y un modo libre con laberintos al azar. Sale de la
 [versión web](../README.md), que sigue aparte como prototipo.
 
@@ -28,6 +28,21 @@ botones según lo último que se haya tocado.
 
 En unos niveles se vuela en todas las direcciones. En otros hay gravedad: se anda, los pasos verticales
 son trampillas con escalera y pisar una te hace caer, sin daño.
+
+### Los vigilantes
+
+Son luces rojas que patrullan los pasillos. Salen en los niveles 13, 14 y 15, y en el laberinto libre si se
+piden (de 0 a 3).
+
+- Ven en línea recta, hasta 5 celdas. Al descubrirte se paran un momento y luego te siguen, algo más
+  despacio que tú. Si te pierden de vista dos segundos y medio, vuelven a su ronda.
+- Si te tocan, vuelves al principio. Conservas los cristales y lo explorado; el reloj no se para. La celda
+  de inicio es un refugio: ahí ni te ven ni te atrapan.
+- En la vista de malla se ven a través de las paredes. En las otras dos hay que guiarse por su luz y por su
+  zumbido, que suena por el lado por el que llegarían.
+- Donde hay vigilantes, el laberinto tiene más pasos abiertos, para poder rodearlos.
+
+Para cambiar su velocidad o su memoria, están al principio de `src/core/guard.cpp`.
 
 ## Compilar
 
@@ -67,7 +82,7 @@ están en `src/app/script.h`. Un guion no toca el progreso guardado.
 - El progreso y las opciones se guardan en `%APPDATA%\Mesh Maze\progreso.txt`, en texto. Borrarlo
   empieza de cero.
 - La misma semilla da el mismo laberinto que en la versión web. Una prueba lo vigila: si cambia el
-  generador, cambian todos los niveles.
+  generador, cambian todos los niveles. Con vigilantes no coincide, porque se abren pasos de más.
 - La partida avanza a pasos fijos de 1/120 s, así que va igual en cualquier pantalla.
 - No hay ficheros de imagen ni de sonido: las texturas y los sonidos se calculan al usarlos.
 - El texto usa las fuentes de Windows (Segoe UI).

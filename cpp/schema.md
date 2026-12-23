@@ -27,8 +27,10 @@ cpp/
 | `random.h` | `Random`: números al azar a partir de una semilla |
 | `maze.h` | `Maze`: crear el laberinto, buscar caminos, listar paredes y chocar con ellas |
 | `movement.h` | un instante de movimiento, volando (`stepFlight`) o andando (`stepWalk`) |
+| `guard.h` | `Guard`: un vigilante, con su ronda, lo que ve y cómo persigue |
 | `level.h` | `Level` y la lista de niveles |
-| `session.h` | `Session`: una partida, con jugador, cristales, reloj, pista y estrellas |
+| `session.h` | `Session`: una partida, con jugador, cristales, vigilantes, reloj, pista y estrellas |
+| `hearing.h` | `hearGuards`: con qué fuerza llega a cada oído el zumbido de los vigilantes |
 | `progress.h` | `Progress`: lo que se guarda entre partidas |
 
 ## render, audio y app
@@ -40,7 +42,7 @@ cpp/
 | `render/renderer.h` | `Scene`, lo que hay que dibujar, y `Renderer`, que lo dibuja en 3D |
 | `render/texture_maker.h` | ladrillo, piedra y metal pintados con código |
 | `render/canvas.h` | `Canvas`: rectángulos y texto en 2D, para menús y marcador |
-| `audio/sound_player.h` | `SoundPlayer`: calcula los sonidos y los toca |
+| `audio/sound_player.h` | `SoundPlayer`: calcula los sonidos y los toca, y el zumbido en estéreo |
 | `app/app.h` | `App`: pantalla actual, entrada, partida y ajustes |
 | `app/gamepad.h` | `Gamepad`: el mando, y el nombre de cada tecla o botón para los textos |
 | `app/screens.cpp` | los menús de `App` |

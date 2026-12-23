@@ -74,6 +74,17 @@ void Scene::addCube(const Vec3& center, double half, double angle, const Color3&
 	}
 }
 
+void Scene::addRing(const Vec3& center, const Vec3& u, const Vec3& v, const Color3& color, double width) {
+	constexpr int kSides = 20;
+	const auto point = [&](int side) {
+		const double angle = 2 * std::numbers::pi * side / kSides;
+		return center + u * std::cos(angle) + v * std::sin(angle);
+	};
+	for (int side = 0; side < kSides; ++side) {
+		addLine(point(side), point(side + 1), color, width);
+	}
+}
+
 void Scene::addGem(const Vec3& center, double radius, double angle, const Color3& color) {
 	constexpr double kPi = std::numbers::pi;
 	for (int side = 0; side < 4; ++side) {
@@ -168,6 +179,13 @@ void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode) {
 	m_wallProgram.set("mode", mode);
 	m_wallProgram.set("exitCell", toFloat(scene.exitCell[0]), toFloat(scene.exitCell[1]), toFloat(scene.exitCell[2]));
 	m_wallProgram.set("exitLight", toFloat(scene.exitLight));
+	for (int i = 0; i < kMaxGuards; ++i) {
+		const bool isThere = i < static_cast<int>(scene.guardLights.size());
+		const Scene::GuardLight light = isThere ? scene.guardLights[i] : Scene::GuardLight{{0, 0, 0}, 0};
+		const std::string name = "guards[" + std::to_string(i) + "]";
+		const Vec3& at = light.position;
+		m_wallProgram.set(name.c_str(), toFloat(at[0]), toFloat(at[1]), toFloat(at[2]), toFloat(light.strength));
+	}
 	m_wallProgram.set("textured", m_material == Material::Plain ? 0 : 1);
 	m_wallProgram.set("colorMap", 0);
 	m_wallProgram.set("normalMap", 1);

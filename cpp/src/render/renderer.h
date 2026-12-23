@@ -30,6 +30,12 @@ struct Scene {
 	int mazeSize = 1;
 	Cell exitCell = {0, 0, 0};
 	double exitLight = 1.5;
+	// Luces rojas de los vigilantes. Alumbran las paredes de alrededor.
+	struct GuardLight {
+		Vec3 position;
+		double strength;
+	};
+	std::vector<GuardLight> guardLights;
 
 	double focus = 1;	// distancia a la que las líneas miden justo su grosor
 	double fade = 0.12; // cuánto se apagan las líneas y los puntos con la distancia
@@ -38,6 +44,8 @@ struct Scene {
 	void addPoint(const Vec3& position, const Color3& color, double size);
 	// Las doce aristas de un cubo, girado `angle` radianes sobre sí mismo.
 	void addCube(const Vec3& center, double half, double angle, const Color3& color, double width);
+	// Un aro alrededor de `center`. `u` y `v` son dos flechas en ángulo recto, tan largas como su radio.
+	void addRing(const Vec3& center, const Vec3& u, const Vec3& v, const Color3& color, double width);
 	// Una gema de ocho caras que gira.
 	void addGem(const Vec3& center, double radius, double angle, const Color3& color);
 

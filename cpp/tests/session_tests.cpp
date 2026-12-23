@@ -17,21 +17,22 @@ TEST_CASE("Todos los niveles se pueden terminar con las tres estrellas") {
 		CHECK(static_cast<int>(full.crystals().size()) == level.crystals);
 		Bot fullBot(full);
 		for (const Crystal& crystal : full.crystals()) {
-			REQUIRE(fullBot.goTo(crystal.cell));
+			REQUIRE(fullBot.sneakTo(crystal.cell));
 			CHECK(crystal.taken);
 		}
-		REQUIRE(fullBot.goTo(full.maze().exit));
+		REQUIRE(fullBot.sneakTo(full.maze().exit));
 		CHECK(full.isFinished());
 		CHECK((full.stars() & (StarExit | StarCrystals)) == (StarExit | StarCrystals));
 
 		// Y otra yendo directo, para el reloj. Tiene que sobrar tiempo: una persona no es tan rápida.
 		Session direct(level);
 		Bot directBot(direct);
-		REQUIRE(directBot.goTo(direct.maze().exit));
+		REQUIRE(directBot.sneakTo(direct.maze().exit));
 		CHECK((direct.stars() & StarTime) != 0);
 		CHECK(direct.seconds() < direct.targetSeconds() * 0.75);
 		MESSAGE(level.id << ": directo " << direct.seconds() << " s, completo " << full.seconds() << " s, objetivo "
-						 << direct.targetSeconds() << " s");
+						 << direct.targetSeconds() << " s, atrapado " << direct.timesCaught() << " y " << full.timesCaught()
+						 << " veces");
 	}
 }
 
@@ -40,7 +41,7 @@ TEST_CASE("Pisar la celda de salida termina la partida, se entre por donde se en
 		CAPTURE(level.name);
 		Session session(level);
 		const std::vector<int> path = findPath(session.maze(), session.maze().start, session.maze().exit);
-		REQUIRE(Bot(session).goTo(path[path.size() - 2]));
+		REQUIRE(Bot(session).sneakTo(path[path.size() - 2]));
 		// Los últimos pasos, de uno en uno y arrimado a un lado de la puerta.
 		const Vec3 step = centerOf(session.maze().cellOf(path.back())) - session.position();
 		session.turn(std::atan2(step[0], -step[2]) - session.look().yaw, 0);

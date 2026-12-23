@@ -70,7 +70,15 @@ struct Body {
 // más lejana del inicio. `longCorridors` alarga los tramos rectos.
 Maze generateMaze(int size, const std::string& seed, bool longCorridors = false);
 
-// Camino de una celda a otra, con las dos incluidas.
+// Abre hasta `count` pasos más, para que haya caminos alternativos: sin ellos, un vigilante en medio
+// del único camino no se podría rodear. Deja como están los callejones sin salida. La salida puede
+// cambiar de sitio, porque sigue siendo la celda más lejana.
+void openLoops(Maze& maze, int count, const std::string& seed);
+
+// A cuántos pasos está cada celda de `from`.
+std::vector<int> stepsFrom(const Maze& maze, int from);
+
+// Camino más corto de una celda a otra, con las dos incluidas.
 std::vector<int> findPath(const Maze& maze, int from, int to);
 
 std::vector<Panel> listWalls(const Maze& maze);

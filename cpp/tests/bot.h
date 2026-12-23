@@ -12,7 +12,7 @@ class Bot {
 public:
 	explicit Bot(Session& session) : m_session(session) {}
 
-	// Va hasta la celda por el camino más corto. Devuelve false si se atasca.
+	// Va hasta la celda por el camino más corto. Devuelve false si se atasca o lo atrapan.
 	bool goTo(int cell) {
 		const std::vector<int> path = findPath(m_session.maze(), m_session.currentCell(), cell);
 		for (std::size_t i = 1; i < path.size() && !m_session.isFinished(); ++i) {
@@ -23,13 +23,82 @@ public:
 		return true;
 	}
 
+	// Como goTo, pero esquivando a los vigilantes como quien los ve venir en la malla: da un rodeo si
+	// lo hay y, si no, se aparta o espera. Si lo atrapan, vuelve a intentarlo. False si no llega nunca.
+	bool sneakTo(int goal) {
+		const Maze& maze = m_session.maze();
+		const double limit = m_session.seconds() + 400;
+		while (m_session.currentCell() != goal && !m_session.isFinished()) {
+			if (m_session.seconds() > limit) {
+				return false;
+			}
+			// A cuántos pasos está cada celda del vigilante más cercano.
+			std::vector<int> gap(maze.links.size(), 99);
+			for (const Guard& guard : m_session.guards()) {
+				const std::vector<int> steps = stepsFrom(maze, maze.indexAt(guard.position()));
+				for (std::size_t i = 0; i < gap.size(); ++i) {
+					gap[i] = std::min(gap[i], steps[i]);
+				}
+			}
+			const int here = m_session.currentCell();
+			int next = stepAvoiding(here, goal, gap);
+			if (next < 0) {
+				next = here;
+				for (int direction = 0; direction < kDirectionCount; ++direction) {
+					if (maze.hasLink(here, direction) && gap[maze.neighborOf(here, direction)] > gap[next]) {
+						next = maze.neighborOf(here, direction);
+					}
+				}
+			}
+			if (next == here) {
+				for (int frame = 0; frame < 12; ++frame) {
+					m_session.step({0.001, 0, false, false}, kFrame); // quieto del todo, el reloj no arrancaría
+				}
+				continue;
+			}
+			const int caught = m_session.timesCaught();
+			if (!goTo(next) && m_session.timesCaught() == caught) {
+				return false; // atascado
+			}
+		}
+		return true;
+	}
+
 private:
 	static constexpr double kFrame = 1.0 / 120;
+
+	// Primer paso del camino más corto que no se acerca a menos de tres celdas de un vigilante; -1 si no
+	// hay. Solo cuentan los próximos seis pasos: más allá, ya se habrá movido.
+	int stepAvoiding(int from, int goal, const std::vector<int>& gap) const {
+		const Maze& maze = m_session.maze();
+		std::vector<int> first(maze.links.size(), -1);
+		std::vector<int> steps(maze.links.size(), 0);
+		std::vector<int> queue = {from};
+		for (std::size_t i = 0; i < queue.size(); ++i) {
+			for (int direction = 0; direction < kDirectionCount; ++direction) {
+				const int next = maze.neighborOf(queue[i], direction);
+				if (!maze.hasLink(queue[i], direction) || next == from || first[next] >= 0) {
+					continue;
+				}
+				steps[next] = steps[queue[i]] + 1;
+				if (steps[next] <= 6 && gap[next] < 3) {
+					continue;
+				}
+				first[next] = queue[i] == from ? next : first[queue[i]];
+				queue.push_back(next);
+			}
+		}
+		return first[goal];
+	}
 
 	// Repite `play` hasta que `isDone` se cumpla. Diez segundos sin lograrlo es un atasco.
 	template <typename Play, typename Done>
 	bool repeat(Play play, Done isDone) {
+		const int caught = m_session.timesCaught();
 		for (int frame = 0; frame < 1200; ++frame) {
+			if (m_session.timesCaught() != caught) {
+				return false;
+			}
 			if (isDone() || m_session.isFinished()) {
 				return true;
 			}

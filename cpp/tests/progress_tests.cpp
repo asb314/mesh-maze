@@ -12,12 +12,17 @@ TEST_CASE("Lo guardado se lee igual") {
 	progress.freeMaze.size = 9;
 	progress.freeMaze.gravity = true;
 	progress.freeMaze.material = Material::Metal;
+	progress.freeMaze.guards = 2;
 
 	const Progress loaded = Progress::fromText(progress.toText());
 	CHECK(loaded.toText() == progress.toText());
 	CHECK(loaded.recordOf("n01").bestSeconds == doctest::Approx(23.45));
 	CHECK(loaded.settings.view == WallView::Doom);
 	CHECK(loaded.freeMaze.size == 9);
+	CHECK(loaded.freeMaze.guards == 2);
+	// Un fichero de antes de que hubiera vigilantes.
+	CHECK(Progress::fromText("free 7 1 0 2\n").freeMaze.size == 7);
+	CHECK(Progress::fromText("free 7 1 0 2\n").freeMaze.guards == 0);
 }
 
 TEST_CASE("Un fichero estropeado no rompe nada") {

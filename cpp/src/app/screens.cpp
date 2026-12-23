@@ -13,7 +13,7 @@ namespace {
 
 constexpr const char* kMaterialNames[] = {"Lisa", "Ladrillo", "Piedra", "Metal"};
 constexpr const char* kViewNames[] = {"Malla", "Sólida", "DOOM"};
-constexpr int kLevelColumns = 4;
+constexpr int kLevelColumns = 5;
 
 std::string yesOrNo(bool value) {
 	return value ? "Sí" : "No";
@@ -161,6 +161,9 @@ void App::buildFreeMazeMenu() {
 		{"Pared", {}, kMaterialNames[static_cast<int>(level.material)], apply([](Level& l, int step) {
 			 l.material = cycle(l.material, step, kMaterialCount);
 		 })},
+		{"Vigilantes", {}, std::to_string(level.guards), apply([](Level& l, int step) {
+			 l.guards = std::clamp(l.guards + step, 0, kMaxGuards);
+		 })},
 		{"Volver", [this] { goBack(); }},
 	});
 }
@@ -236,7 +239,7 @@ void App::drawTitle() {
 void App::drawLevels() {
 	const float middle = m_canvas.width() / 2;
 	m_canvas.drawText("Elegir nivel", 44, middle, 50, palette::kText, Align::Center);
-	m_menu.placeCards(middle, 140, 220, 140);
+	m_menu.placeCards(middle, 140, 178, 140);
 	for (int i = 0; i < static_cast<int>(m_menu.items().size()); ++i) {
 		const MenuItem& item = m_menu.items()[i];
 		const Rect& rect = item.rect;
@@ -280,6 +283,7 @@ void App::drawHelp() {
 	}
 	m_canvas.drawText("Abajo se enciende por dónde hay paso: en blanco si no lo has cruzado y en verde si sí.", 18, middle, y + 14, palette::kTextDim, Align::Center);
 	m_canvas.drawText("Con gravedad, si pisas una trampilla te caes a la planta de abajo. No duele.", 18, middle, y + 44, palette::kTextDim, Align::Center);
+	m_canvas.drawText("Los vigilantes te siguen si te ven en línea recta. Si te tocan, vuelves al principio.", 18, middle, y + 74, palette::kTextDim, Align::Center);
 	m_menu.placeRows(middle, 600, 240);
 	m_menu.drawRows(m_canvas);
 }
@@ -293,7 +297,11 @@ void App::drawWon() {
 	m_canvas.fillRect({card.x - 3, card.y - 3, card.w + 6, card.h + 6}, palette::kGold, 19);
 	m_canvas.fillRect(card, palette::kDark, 16);
 	m_canvas.drawText("¡Has llegado a la salida!", 38, middle, 78, palette::kGold, Align::Center);
-	m_canvas.drawText(sessionTitle(), 18, middle, 132, palette::kTextDim, Align::Center);
+	std::string title = sessionTitle();
+	if (const int times = session.timesCaught(); times > 0) {
+		title += times == 1 ? " · te han atrapado 1 vez" : " · te han atrapado " + std::to_string(times) + " veces";
+	}
+	m_canvas.drawText(title, 18, middle, 132, palette::kTextDim, Align::Center);
 
 	// Las tres estrellas, una debajo de otra con su motivo. Aparecen de una en una.
 	struct Goal {

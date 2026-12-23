@@ -1,0 +1,56 @@
+#pragma once
+
+#include "core/maze.h"
+#include "core/random.h"
+
+#include <string>
+#include <vector>
+
+namespace meshmaze {
+
+// Hasta cuántas celdas ve un vigilante por un pasillo recto.
+inline constexpr int kGuardSight = 5;
+// A esta distancia de los ojos del jugador, lo atrapa. Con una pared en medio no se llega a tanto.
+inline constexpr double kGuardReach = 0.4;
+
+// Un vigilante: una luz roja que patrulla cerca de su sitio y persigue al jugador si lo ve.
+// Va por los mismos pasos que el jugador, trampillas incluidas, pero flota: ni cae ni choca.
+class Guard {
+public:
+	// `home` es su sitio y `zone`, las celdas entre las que patrulla. `seed` decide sus rondas.
+	Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed);
+
+	// Avanza un instante. Devuelve true si acaba de descubrir al jugador.
+	bool step(const Maze& maze, bool gravity, const Vec3& player, double seconds);
+	// Vuelve a su sitio y se olvida del jugador.
+	void reset(const Maze& maze);
+
+	bool touches(const Vec3& player) const { return length(player - m_position) < kGuardReach; }
+	bool isChasing() const { return m_memory > 0; }
+	const Vec3& position() const { return m_position; }
+	Vec3 positionAt(double blend) const { return m_previous + (m_position - m_previous) * blend; }
+
+private:
+	void moveTo(const Maze& maze, bool gravity, int cell, const Vec3& point, double distance);
+
+	int m_home;
+	std::vector<int> m_zone;
+	Random m_random;
+
+	Vec3 m_position = {0, 0, 0};
+	Vec3 m_previous = {0, 0, 0};
+	int m_target = 0;	 // celda a la que va de ronda
+	double m_pause = 0;	 // segundos que le quedan quieto
+	double m_memory = 0; // segundos que seguirá al jugador aunque no lo vea; 0 si está de ronda
+
+	// La próxima celda del camino. Se guarda para no buscar el camino en cada instante.
+	int m_routeFrom = -1;
+	int m_routeTo = -1;
+	int m_routeNext = -1;
+};
+
+// ¿Se ve una celda desde la otra? Solo por un pasillo recto, sin paredes en medio. Con gravedad,
+// el suelo tapa: no se ve de una planta a otra.
+bool canSee(const Maze& maze, bool gravity, int from, int to);
+
+} // namespace meshmaze

@@ -21,6 +21,32 @@ int nearestDirection(const Vec3& arrow) {
 	return axis * 2 + (arrow[axis] < 0 ? 1 : 0);
 }
 
+// Etiqueta sobre un punto del laberinto, con lo lejos que está. Fuera de la pantalla se pega al borde.
+void drawMarker(Canvas& canvas, const Camera& camera, const Vec3& point, const char* name, const Rgba& color) {
+	const Matrix matrix = Renderer::viewProjection(camera, canvas.width() / Canvas::kHeight);
+	const auto project = [&](int row) {
+		return matrix[row] * point[0] + matrix[row + 4] * point[1] + matrix[row + 8] * point[2] + matrix[row + 12];
+	};
+	// Posición en la pantalla, de -1 a 1. Con w negativa está detrás de la cámara.
+	const double w = project(3);
+	double x = project(0) / std::max(std::abs(w), 1e-6);
+	double y = project(1) / std::max(std::abs(w), 1e-6);
+	// Margen: a los lados, media etiqueta; en vertical más, para que no la tapen el marcador ni las teclas.
+	const double sideLimit = 1 - 130 / canvas.width();
+	const double reach = std::max(std::abs(x) / sideLimit, std::abs(y) / 0.74);
+	if (reach > 1 || w < 0) {
+		x /= std::max(reach, 1e-6);
+		y /= std::max(reach, 1e-6);
+	}
+	char text[48];
+	std::snprintf(text, sizeof(text), "%s · %.1f", name, length(point - camera.eye));
+	const float centerX = static_cast<float>((x + 1) / 2) * canvas.width();
+	const float centerY = static_cast<float>((1 - y) / 2) * Canvas::kHeight;
+	const Rect box = {centerX - 52, centerY - 12, 104, 24};
+	canvas.fillRect(box, color, 12);
+	canvas.drawTextIn(box, text, 15, palette::kDark);
+}
+
 } // namespace
 
 std::string formatTime(double seconds, bool withTenths) {
@@ -48,9 +74,14 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& title
 	const float right = canvas.width() - 20;
 	const float middle = canvas.width() / 2;
 
-	canvas.fillRect({14, 12, std::max(150.0f, canvas.textWidth(title, 20) + 28), 58}, palette::kPanel, 10);
+	std::string rules = session.level().gravity ? "Con gravedad" : "Volando";
+	if (const int guards = session.level().guards; guards > 0) {
+		rules += guards == 1 ? " · 1 vigilante" : " · " + std::to_string(guards) + " vigilantes";
+	}
+	const float textWidth = std::max(canvas.textWidth(title, 20), canvas.textWidth(rules, 15));
+	canvas.fillRect({14, 12, std::max(150.0f, textWidth + 28), 58}, palette::kPanel, 10);
 	canvas.drawText(title, 20, 28, 15, palette::kText);
-	canvas.drawText(session.level().gravity ? "Con gravedad" : "Volando", 15, 28, 43, palette::kTextDim);
+	canvas.drawText(rules, 15, 28, 43, palette::kTextDim);
 
 	// El reloj deja de estar en blanco cuando se pierde la estrella del tiempo.
 	const bool isLate = session.seconds() > session.targetSeconds();
@@ -70,28 +101,15 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& title
 
 void drawExitMarker(Canvas& canvas, const Session& session, const Camera& camera) {
 	const Vec3 exit = centerOf(session.maze().cellOf(session.maze().exit));
-	const Matrix matrix = Renderer::viewProjection(camera, canvas.width() / Canvas::kHeight);
-	const auto project = [&](int row) {
-		return matrix[row] * exit[0] + matrix[row + 4] * exit[1] + matrix[row + 8] * exit[2] + matrix[row + 12];
-	};
-	// Posición en la pantalla, de -1 a 1. Con w negativa está detrás de la cámara.
-	const double w = project(3);
-	double x = project(0) / std::max(std::abs(w), 1e-6);
-	double y = project(1) / std::max(std::abs(w), 1e-6);
-	// Margen: a los lados, media etiqueta; en vertical más, para que no la tapen el marcador ni las teclas.
-	const double sideLimit = 1 - 130 / canvas.width();
-	const double reach = std::max(std::abs(x) / sideLimit, std::abs(y) / 0.74);
-	if (reach > 1 || w < 0) {
-		x /= std::max(reach, 1e-6);
-		y /= std::max(reach, 1e-6);
+	drawMarker(canvas, camera, exit, "salida", palette::kGold);
+}
+
+void drawGuardMarkers(Canvas& canvas, const Session& session, const Camera& camera) {
+	for (const Guard& guard : session.guards()) {
+		if (guard.isChasing()) {
+			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, "te sigue", palette::kRed); // encima
+		}
 	}
-	char text[32];
-	std::snprintf(text, sizeof(text), "salida · %.1f", length(exit - session.position()));
-	const float centerX = static_cast<float>((x + 1) / 2) * canvas.width();
-	const float centerY = static_cast<float>((1 - y) / 2) * Canvas::kHeight;
-	const Rect box = {centerX - 52, centerY - 12, 104, 24};
-	canvas.fillRect(box, palette::kGold, 12);
-	canvas.drawTextIn(box, text, 15, palette::kDark);
 }
 
 std::array<std::string, 6> moveLabels(const Gamepad& gamepad, bool useGamepad) {

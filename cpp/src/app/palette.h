@@ -17,6 +17,7 @@ inline constexpr Color3 kPassage = {0.33f, 0.42f, 0.62f};
 inline constexpr Color3 kNearby = {1.0f, 1.0f, 1.0f};
 inline constexpr Color3 kDoor = {0.66f, 0.7f, 0.8f};
 inline constexpr Color3 kDoorVisited = {0.14f, 0.68f, 0.4f};
+inline constexpr Color3 kGuard = {1.0f, 0.22f, 0.16f};
 inline constexpr Color3 kFrame = {0.16f, 0.2f, 0.32f};
 
 // En los menús y el marcador.
@@ -26,6 +27,7 @@ inline constexpr Rgba kTextOff = {0.36f, 0.4f, 0.5f};
 inline constexpr Rgba kGold = {1.0f, 0.8f, 0.3f};
 inline constexpr Rgba kCyan = {0.45f, 0.9f, 1.0f};
 inline constexpr Rgba kGreen = {0.2f, 0.9f, 0.53f};
+inline constexpr Rgba kRed = {1.0f, 0.36f, 0.3f};
 inline constexpr Rgba kDark = {0.06f, 0.07f, 0.12f};
 inline constexpr Rgba kPanel = {0.06f, 0.075f, 0.13f, 0.88f};
 inline constexpr Rgba kButton = {0.11f, 0.14f, 0.23f, 0.94f};

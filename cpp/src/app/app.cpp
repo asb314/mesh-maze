@@ -3,6 +3,7 @@
 #include "app/hud.h"
 #include "app/palette.h"
 #include "app/scene_builder.h"
+#include "core/hearing.h"
 
 #include <algorithm>
 #include <cmath>
@@ -19,6 +20,7 @@ constexpr double kMouseTurn = 0.0024; // radianes por punto de ratón, con la ve
 constexpr double kKeyTurn = 2;		  // radianes por segundo con las flechas
 constexpr double kStickTurn = 2.8;	  // y con la palanca a tope, con la velocidad en 5
 constexpr double kTipSeconds = 7;
+constexpr double kCaughtSeconds = 3;
 
 // El mando no tiene órdenes propias: cada botón hace de una tecla, distinta en los menús y en la partida.
 SDL_Scancode keyOfButton(SDL_GamepadButton button, bool isMenu) {
@@ -121,6 +123,7 @@ void App::startSession(const Level& level) {
 	m_mapLook = {0.55, -0.4};
 	m_mapDistance = level.size * 1.75;
 	m_sessionTime = 0;
+	m_caughtLeft = 0;
 	m_pending = 0;
 	openScreen(Screen::Playing);
 }
@@ -160,8 +163,23 @@ void App::playEvents() {
 		case GameEvent::ExitReached:
 			m_sounds.play(Sound::Win);
 			break;
+		case GameEvent::GuardAlerted:
+			m_sounds.play(Sound::Alert);
+			break;
+		case GameEvent::Caught:
+			m_sounds.play(Sound::Caught);
+			m_caughtLeft = kCaughtSeconds;
+			openScreen(Screen::Playing); // por si estaba mirando el mapa
+			break;
 		}
 	}
+}
+
+// En los menús, en pausa o sin vigilantes cerca, no suena.
+void App::updateHum() {
+	const bool isLive = m_screen == Screen::Playing || m_screen == Screen::Map;
+	const Hearing hearing = isLive ? hearGuards(*m_session) : Hearing{};
+	m_sounds.updateHum(hearing.left, hearing.right, isLive && m_session->isChased());
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -447,6 +465,7 @@ PlayerInput App::readInput() const {
 void App::update(double seconds) {
 	m_time += seconds;
 	m_screenTime += seconds;
+	updateHum();
 	readSticks(seconds);
 	if (isMenuScreen()) {
 		return;
@@ -461,6 +480,7 @@ void App::update(double seconds) {
 		return; // la partida ya ha terminado
 	}
 	m_sessionTime += seconds;
+	m_caughtLeft = std::max(0.0, m_caughtLeft - seconds);
 
 	// Se dan todos los pasos de 1/120 s que caben en el tiempo pasado; el resto queda para luego.
 	const PlayerInput input = m_screen == Screen::Playing ? readInput() : PlayerInput{};
@@ -512,11 +532,18 @@ void App::draw() {
 	}
 	if (m_screen == Screen::Playing) {
 		drawExitMarker(m_canvas, *m_session, scene.camera);
+		drawGuardMarkers(m_canvas, *m_session, scene.camera);
 		if (m_progress.settings.keyLights) {
 			drawKeyLights(m_canvas, *m_session, moveLabels(m_gamepad, m_usesGamepad));
 		}
 		const double left = kTipSeconds - m_sessionTime;
-		if (left > 0 && !m_session->level().tip.empty()) {
+		if (m_caughtLeft > 0) {
+			// La pantalla se tiñe de rojo, se aclara en menos de un segundo y queda el aviso.
+			const auto flash = static_cast<float>(std::max(0.0, m_caughtLeft - kCaughtSeconds + 0.8) * 0.6);
+			m_canvas.fillRect({0, 0, m_canvas.width(), Canvas::kHeight}, {0.8f, 0.05f, 0.03f, flash});
+			const char* notice = "¡Te han atrapado! Vuelves al principio, con tus cristales";
+			drawNotice(m_canvas, notice, 556, static_cast<float>(std::min(1.0, m_caughtLeft)));
+		} else if (left > 0 && !m_session->level().tip.empty()) {
 			drawNotice(m_canvas, nameControls(m_session->level().tip), 556, static_cast<float>(std::min(1.0, left)));
 		}
 	} else if (m_screen == Screen::Map) {
@@ -536,7 +563,7 @@ std::string App::describe() const {
 	if (m_session) {
 		text += " nivel=" + std::to_string(m_levelIndex + 1) + " celda=" + std::to_string(m_session->currentCell()) +
 				" cristales=" + std::to_string(m_session->takenCount()) + " tiempo=" + formatTime(m_session->seconds(), true) +
-				" estrellas=" + std::to_string(m_session->stars()) +
+				" atrapado=" + std::to_string(m_session->timesCaught()) + " estrellas=" + std::to_string(m_session->stars()) +
 				" giro=" + std::to_string(std::lround(m_session->look().yaw * 180 / std::numbers::pi));
 	}
 	return text;

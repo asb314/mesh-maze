@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/guard.h"
 #include "core/level.h"
 #include "core/look.h"
 #include "core/maze.h"
@@ -13,14 +14,14 @@ namespace meshmaze {
 enum Star : unsigned { StarExit = 1, StarCrystals = 2, StarTime = 4 };
 
 // Cosas que acaban de pasar. La partida no sabe de sonidos: solo avisa, y la app decide qué suena.
-enum class GameEvent { Step, Landed, CrystalTaken, ExitReached };
+enum class GameEvent { Step, Landed, CrystalTaken, ExitReached, GuardAlerted, Caught };
 
 struct Crystal {
 	int cell = 0;
 	bool taken = false;
 };
 
-// Una partida en marcha: el laberinto, el jugador, los cristales y el reloj.
+// Una partida en marcha: el laberinto, el jugador, los cristales, los vigilantes y el reloj.
 // Es solo lógica: no dibuja ni lee el teclado, y por eso se puede probar sin abrir una ventana.
 class Session {
 public:
@@ -37,6 +38,11 @@ public:
 	const Level& level() const { return m_level; }
 	const Maze& maze() const { return m_maze; }
 	const std::vector<Crystal>& crystals() const { return m_crystals; }
+	const std::vector<Guard>& guards() const { return m_guards; }
+	// ¿Lo persigue algún vigilante?
+	bool isChased() const;
+	int timesCaught() const { return m_timesCaught; }
+
 	const Look& look() const { return m_look; }
 	const Vec3& position() const { return m_position; }
 	// Posición intermedia entre el instante anterior (0) y el actual (1), para dibujar sin tirones.
@@ -58,15 +64,20 @@ public:
 
 private:
 	void placeCrystals();
+	void placeGuards();
+	void standAtStart();
 	void lookAtOpening();
 	void walk(const PlayerInput& input, double seconds);
 	void fly(const PlayerInput& input, double seconds);
 	void enterCell(int cell);
 	void touchThings();
+	void stepGuards(double seconds);
 
 	Level m_level;
 	Maze m_maze;
 	std::vector<Crystal> m_crystals;
+	std::vector<Guard> m_guards;
+	int m_timesCaught = 0;
 	std::vector<GameEvent> m_events;
 
 	Look m_look;

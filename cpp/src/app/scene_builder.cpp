@@ -27,6 +27,21 @@ void addExitAndCrystals(Scene& scene, const Session& session, double time, doubl
 	}
 }
 
+// Un vigilante: un núcleo rojo con dos aros que giran. Cuando persigue, gira y late más deprisa.
+void addGuard(Scene& scene, const Guard& guard, const Vec3& position, double time) {
+	const bool isChasing = guard.isChasing();
+	const double angle = time * (isChasing ? 7 : 1.6);
+	const double beat = 0.5 + 0.5 * std::sin(time * (isChasing ? 14 : 3));
+	scene.addGem(position, 0.1 + 0.03 * beat, angle, palette::kGuard);
+	const double radius = isChasing ? 0.24 : 0.2;
+	const Vec3 side = {radius * std::cos(angle), 0, radius * std::sin(angle)};
+	const Vec3 across = {-radius * std::sin(angle), 0, radius * std::cos(angle)};
+	const Vec3 up = {0, radius, 0};
+	scene.addRing(position, side, up, palette::kGuard, 3);
+	scene.addRing(position, across, (side + up) * std::sqrt(0.5), palette::kGuard, 2);
+	scene.guardLights.push_back({position, isChasing ? 1.3 + 0.5 * beat : 0.8 + 0.2 * beat});
+}
+
 // Una escalera por paso vertical, pegada al borde de la trampilla y asomando por arriba.
 void addLadders(Scene& scene, const Session& session, double range) {
 	const Maze& maze = session.maze();
@@ -103,6 +118,9 @@ Scene buildPlayScene(const Session& session, WallView view, double blend, double
 	scene.exitLight = 1.5 + 0.25 * std::sin(time * 3); // late despacio, para llamar la atención
 
 	addExitAndCrystals(scene, session, time, 3);
+	for (const Guard& guard : session.guards()) {
+		addGuard(scene, guard, guard.positionAt(blend), time);
+	}
 	// La estela: por dónde se ha pasado ya.
 	for (int index = 0; index < maze.cellCount(); ++index) {
 		for (const int direction : {East, Up, South}) { // las otras tres son las mismas, vistas al revés
@@ -137,6 +155,12 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, b
 
 	scene.addCube(center, half, 0, palette::kFrame, 1.5);
 	addExitAndCrystals(scene, session, time, 3);
+	// Los vigilantes solo salen en el mapa cuando pasan por lo ya explorado.
+	for (const Guard& guard : session.guards()) {
+		if (showAll || session.hasVisited(maze.indexAt(guard.position()))) {
+			addGuard(scene, guard, guard.position(), time);
+		}
+	}
 
 	const int current = session.currentCell();
 	for (int index = 0; index < maze.cellCount(); ++index) {
