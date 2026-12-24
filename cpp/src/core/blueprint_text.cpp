@@ -4,6 +4,7 @@
 #include "core/window.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <map>
 #include <set>
@@ -363,6 +364,7 @@ bool isDoor(char letter) {
 }
 
 // Lo que separa una celda de otra o, en el borde, de fuera: una puerta, un paso, una ventana o, con lo demás, una pared.
+// Una letra o un cristal ahí es que se ha escrito una columna más allá: mejor decirlo que perderlo.
 void Reader::readSide(char letter, int cell, int direction, int line) {
 	const bool isBorder = blueprint.layout.neighborOf(cell, direction) < 0;
 	if (letter == kGlassWindow || letter == kOpenWindow) {
@@ -374,6 +376,8 @@ void Reader::readSide(char letter, int cell, int direction, int line) {
 		putDoor(letter, cell, direction, line);
 	} else if (!isBorder && letter == ' ') {
 		setLink(blueprint.layout, cell, direction, true);
+	} else if (!isDoor(letter) && (std::isalnum(static_cast<unsigned char>(letter)) || letter == '*' || letter == '!')) {
+		fail(line, tr("'{}' is in place of a wall: it goes inside a cell", letter));
 	}
 }
 

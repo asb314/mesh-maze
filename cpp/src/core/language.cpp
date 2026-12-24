@@ -380,6 +380,7 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"guard {} is there twice", "el vigilante {} está dos veces"},
 	{"key {} is there twice", "la llave {} está dos veces"},
 	{"there is no floor above to climb to", "no hay planta encima a la que subir"},
+	{"'{}' is in place of a wall: it goes inside a cell", "«{}» está en el sitio de una pared: va dentro de una celda"},
 	{"there are two things in the same cell", "hay dos cosas en la misma celda"},
 	{"there is no floor with that number", "no hay ninguna planta con ese número"},
 	{"one line of letters is needed for each row of cells", "hace falta una línea de letras por cada fila de celdas"},
