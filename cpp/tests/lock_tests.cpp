@@ -152,6 +152,53 @@ TEST_CASE("Una puerta cerrada tapa la vista de los vigilantes, pero no les corta
 	CHECK_FALSE(lock.isOpen);
 }
 
+TEST_CASE("Una palanca abre su puerta desde lejos, y solo si se tira de ella") {
+	Level level = freeLevel(5, "palanca", true, 0, 2);
+	level.levers = 2;
+	Session session(level);
+	Bot bot(session);
+	const Lock& lock = session.locks()[0];
+	REQUIRE(lock.isLever);
+	CHECK(session.leverHere() == -1);
+	CHECK(session.hintPath().back() == lock.keyCell);
+	const std::vector<int> way = findWayOut(session.maze(), session.locks());
+	REQUIRE_FALSE(way.empty());
+	CHECK(std::find(way.begin(), way.end(), lock.keyCell) != way.end());
+
+	REQUIRE(bot.goTo(lock.keyCell));
+	CHECK(session.leverHere() == 0);
+	CHECK_FALSE(lock.hasKey); // pasar por encima no basta
+	CHECK(session.maze().indexAt(session.leverPosition(0)) == lock.keyCell);
+	session.takeEvents();
+	session.push();
+	CHECK(lock.isOpen);
+	CHECK(session.maze().hasLink(lock.cell, lock.direction));
+	CHECK(session.walls().hasLink(lock.cell, lock.direction));
+	CHECK(session.takeEvents() == std::vector<GameEvent>{GameEvent::LeverPulled});
+	CHECK(session.hintPath().back() == session.locks()[1].keyCell);
+	session.push(); // ya no hace nada: empuja la pared, si hay
+	const std::vector<GameEvent> events = session.takeEvents();
+	CHECK(std::count(events.begin(), events.end(), GameEvent::LeverPulled) == 0);
+
+	REQUIRE(bot.openDoors());
+	REQUIRE(bot.goTo(session.maze().exit));
+	CHECK(session.isFinished());
+}
+
+TEST_CASE("Mezclando llaves y palancas, cualquier laberinto se puede terminar") {
+	for (const char* seed : {"a", "b", "c", "d"}) {
+		CAPTURE(seed);
+		Level level = freeLevel(5, seed, seed[0] % 2 == 0, 0, 3);
+		level.levers = seed[0] - 'a';
+		Session session(level);
+		CHECK(std::count_if(session.locks().begin(), session.locks().end(), [](const Lock& lock) { return lock.isLever; }) == level.levers);
+		Bot bot(session);
+		REQUIRE(bot.openDoors());
+		REQUIRE(bot.sneakTo(session.maze().exit));
+		CHECK(session.isFinished());
+	}
+}
+
 TEST_CASE("Si empieza junto a dos puertas, no avisa hasta que se mueve, y pide la primera llave") {
 	const std::vector<Level>& levels = campaignLevels();
 	Session session(*std::find_if(levels.begin(), levels.end(), [](const Level& level) { return level.id == "h06"; }));

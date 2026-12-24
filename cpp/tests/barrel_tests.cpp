@@ -276,10 +276,10 @@ TEST_CASE("Un barril se pone en una esquina libre, entre paredes, y nunca en la 
 	setLink(plan.layout, middle, North, true);
 	// La única esquina entre dos paredes es la del sureste, y ahí está el hueco de bajar.
 	const Vec3 center = centerOf({1, 1, 1});
-	const Vec3 aside = standBarrel(plan.layout, middle, listTakenCorners(plan)[middle]) - center;
+	const Vec3 aside = standInCorner(plan.layout, middle, listTakenCorners(plan)[middle]) - center;
 	CHECK((aside[0] < 0 || aside[2] < 0));
 	CHECK(aside[1] == 0);
-	const Vec3 corner = standBarrel(plan.layout, middle, 0) - center;
+	const Vec3 corner = standInCorner(plan.layout, middle, 0) - center;
 	CHECK(corner[0] > 0);
 	CHECK(corner[2] > 0);
 }

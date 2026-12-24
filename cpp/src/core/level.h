@@ -43,6 +43,7 @@ struct Level {
 	int secrets = 0;	// puertas secretas: atajos que hay que descubrir
 	int weapons = 0;	// armas que se encuentran: 1, una pistola; 2, también una escopeta; y con ellas, munición y barriles que explotan
 	bool hasWindows = true;
+	int levers = 0; // cuántas de las puertas de color se abren con una palanca, y no con su llave
 	// Si está hecho a mano, su dibujo (handmade_levels.h). Entonces solo cuentan el nombre y el consejo.
 	const char* drawing = nullptr;
 };

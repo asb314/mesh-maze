@@ -13,7 +13,7 @@ KEYS
 	Mouse or arrows    look around
 	Left button        shoot, once you find a weapon; Q changes it. The barrels with a shield explode
 	F                  flashlight
-	E                  push a wall: some are secret doors
+	E                  pull a lever, or push a wall: some are secret doors
 	Tab                map of what you have seen; you can walk with it open
 	H                  hint (adds 15 seconds)
 	V                  walls as a mesh, solid or DOOM style

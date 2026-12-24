@@ -108,7 +108,7 @@ std::vector<int> findWayOut(Maze maze, std::vector<Lock> locks) {
 		const int cell = way.back();
 		for (Lock& lock : locks) {
 			lock.hasKey = lock.hasKey || std::find(path.begin(), path.end(), lock.keyCell) != path.end();
-			if (!lock.isOpen && lock.hasKey && (cell == lock.cell || cell == maze.neighborOf(lock.cell, lock.direction))) {
+			if (!lock.isOpen && lock.hasKey && (lock.isLever || cell == lock.cell || cell == maze.neighborOf(lock.cell, lock.direction))) {
 				lock.isOpen = true;
 				setLink(maze, lock.cell, lock.direction, true);
 			}

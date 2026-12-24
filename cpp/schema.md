@@ -36,9 +36,9 @@ cpp/
 | `character.h` | `Character`: un explorador, un robot o un bicho: por dónde pasea, cómo se aparta y, si es un bicho, a dónde huye |
 | `door.h` | `Door`: una puerta sin llave o la tapa de una trampilla, y cómo se reparten solas (`placeDoors`) |
 | `secret.h` | `Secret`: una puerta secreta durante la partida, y cómo se reparten solas (`placeSecrets`) |
-| `barrel.h` | `Barrel`: un barril que explota durante la partida, a qué celdas llega (`listBlastCells`), en qué esquina se pone, y cómo se reparten solos, con la pared agrietada que tiran (`placeBarrels`) |
+| `barrel.h` | `Barrel`: un barril que explota durante la partida, a qué celdas llega (`listBlastCells`), en qué esquina se pone (`standInCorner`, que también usan las palancas), y cómo se reparten solos, con la pared agrietada que tiran (`placeBarrels`) |
 | `window.h` | `Window`: una ventana durante la partida, qué cielo se ve por ella (`skyOf`), dónde caben y cómo se reparten solas (`placeWindows`) |
-| `lock.h` | `Lock`: una puerta de color y su llave, dónde se ponen, qué hace falta abrir y el camino entero a la salida |
+| `lock.h` | `Lock`: una puerta de color y su llave o su palanca, dónde se ponen, qué hace falta abrir y el camino entero a la salida |
 | `cheats.h` | `Cheats`: qué trucos están puestos, y los códigos que los ponen |
 | `language.h` | `tr`: los textos del juego en el idioma elegido, y sus traducciones |
 | `level.h` | `Level`, la receta de un nivel, y la lista de los del juego |
@@ -133,7 +133,7 @@ cpp/
   todos son una pared: con él se mueven los vigilantes. `maze()`, por dónde puede pasar el jugador: faltan además los
   pasos cerrados con llave, y con él se buscan caminos. `walls()`, lo que hay en este instante: faltan también las
   puertas sin llave que estén cerradas, y con él se choca y se ve.
-- Hay dos clases de puerta en el plano: `locks`, las tres de color con su llave, y `doors`, las que no llevan. De
+- Hay dos clases de puerta en el plano: `locks`, las tres de color con su llave o, con `isLever`, su palanca, y `doors`, las que no llevan. De
   estas se guarda siempre el mismo lado (este, arriba o sur; `doorAt`), para que no haya dos en el mismo sitio.
 - Una puerta secreta es una de `doors` con `isSecret`. En `Blueprint::layout` tiene su paso, como las demás;
   `layoutWithoutSecrets` da el laberinto como se ve al empezar, y con él se reparte y se comprueba todo lo que no debe
@@ -168,7 +168,7 @@ cpp/
 - `App` tiene los trucos (`Cheats`) y se los pasa a `Session`, que aplica los de la partida. La velocidad y el mapa
   entero los aplica `App`.
 - `progress.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Van por nombre
-  interno (`n01` a `n21`, generados; `h01` a `h16`, hechos a mano), así que se puede cambiar el orden. Los niveles
+  interno (`n01` a `n21`, generados; `h01` a `h17`, hechos a mano), así que se puede cambiar el orden. Los niveles
   propios van igual, con un número sacado de su contenido.
 - `levels/*.txt`: un nivel propio por fichero, siempre en inglés. El formato está en el README.
 

@@ -33,6 +33,8 @@ inline constexpr Color3 kLocks[] = {
 };
 static_assert(std::size(kLocks) == kMaxDoors);
 
+inline constexpr Color3 kLeverBox = {0.62f, 0.68f, 0.76f}; // la caja y el brazo de una palanca
+
 // Las puertas sin llave: de cerca, de lo que son, y en los mapas, todas igual.
 inline constexpr Color3 kWoodDoor = {0.55f, 0.35f, 0.19f};
 inline constexpr Color3 kMetalDoor = {0.4f, 0.46f, 0.52f};

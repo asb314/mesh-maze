@@ -65,7 +65,7 @@ Session::Session(const Blueprint& blueprint)
 	for (int color = 0; color < kMaxDoors; ++color) {
 		const LockPlan& lock = blueprint.locks[color];
 		if (lock.hasDoor() && lock.hasKey()) {
-			m_locks.push_back({color, lock.cell, lock.direction, lock.keyCell});
+			m_locks.push_back({color, lock.cell, lock.direction, lock.keyCell, lock.isLever});
 			setLink(m_maze, lock.cell, lock.direction, false);
 		}
 	}
@@ -136,9 +136,12 @@ void Session::placeGuards() {
 }
 
 void Session::placeThings(const CornerList& corners) {
+	for (const Lock& lock : m_locks) {
+		m_leverPositions.push_back(standInCorner(layout(), lock.keyCell, corners[lock.keyCell]));
+	}
 	for (const ItemPlan& item : m_blueprint.items) {
 		if (item.kind == ItemKind::Barrel) {
-			m_barrels.push_back({item.cell, standBarrel(layout(), item.cell, corners[item.cell])});
+			m_barrels.push_back({item.cell, standInCorner(layout(), item.cell, corners[item.cell])});
 		} else {
 			m_items.push_back({item.kind, item.cell});
 		}
@@ -637,7 +640,7 @@ void Session::touchLocks(double seconds) {
 	int blocking = -1;
 	for (std::size_t i = 0; i < m_locks.size(); ++i) {
 		Lock& lock = m_locks[i];
-		const bool isAtKey = length(m_position - centerOf(m_maze.cellOf(lock.keyCell))) < kReach;
+		const bool isAtKey = !lock.isLever && length(m_position - centerOf(m_maze.cellOf(lock.keyCell))) < kReach;
 		if (!lock.hasKey && (isAtKey || m_cheats.has(Cheat::Keys))) {
 			lock.hasKey = true;
 			m_events.push_back(GameEvent::KeyTaken);
@@ -646,9 +649,7 @@ void Session::touchLocks(double seconds) {
 			lock.openness = std::min(1.0, lock.openness + seconds / kDoorSeconds);
 		} else if (isAtDoor(m_maze, lock.cell, lock.direction, hasGravity(), m_position, kDoorReach)) {
 			if (lock.hasKey) {
-				lock.isOpen = true;
-				setLink(m_maze, lock.cell, lock.direction, true);
-				setLink(m_walls, lock.cell, lock.direction, true);
+				openLock(lock);
 				m_events.push_back(GameEvent::DoorOpened);
 			} else if (m_started && blocking < 0 && !m_cheats.has(Cheat::Walls)) {
 				blocking = static_cast<int>(i); // si hay varias, la primera: su llave es la que toca
@@ -659,6 +660,17 @@ void Session::touchLocks(double seconds) {
 		m_events.push_back(GameEvent::DoorBlocked); // solo al llegar, no todo el rato
 	}
 	m_blockingLock = blocking;
+}
+
+void Session::openLock(Lock& lock) {
+	lock.isOpen = true;
+	setLink(m_maze, lock.cell, lock.direction, true);
+	setLink(m_walls, lock.cell, lock.direction, true);
+}
+
+int Session::leverHere() const {
+	const auto found = std::find_if(m_locks.begin(), m_locks.end(), [&](const Lock& lock) { return lock.isLever && lock.keyCell == m_current; });
+	return found == m_locks.end() ? -1 : static_cast<int>(found - m_locks.begin());
 }
 
 // Las puertas sin llave se abren a quien se acerque: el jugador, un vigilante, un robot... Así, una que se mueve sola
@@ -685,6 +697,13 @@ void Session::touchDoors(double seconds) {
 
 void Session::push() {
 	if (m_finished) {
+		return;
+	}
+	if (const int lever = leverHere(); lever >= 0 && !m_locks[lever].isOpen) {
+		m_started = true; // puede estar al lado del inicio
+		m_locks[lever].hasKey = true;
+		openLock(m_locks[lever]);
+		m_events.push_back(GameEvent::LeverPulled);
 		return;
 	}
 	// La primera pared de su celda a la que se llega yendo recto hacia donde mira. Mire arriba o abajo, da igual.

@@ -41,7 +41,7 @@ bool isInBlast(const Maze& maze, const std::vector<int>& cells, int wallCell, in
 	return contains(cells, wallCell) || contains(cells, maze.neighborOf(wallCell, direction));
 }
 
-Vec3 standBarrel(const Maze& layout, int cell, int takenCorners) {
+Vec3 standInCorner(const Maze& layout, int cell, int takenCorners) {
 	int best = 0;
 	int bestScore = -1;
 	for (int turn = 0; turn < 4; ++turn) {

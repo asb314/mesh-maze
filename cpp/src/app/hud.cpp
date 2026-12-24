@@ -101,6 +101,17 @@ void drawKeyIcon(Canvas& canvas, float x, float y, const Rgba& color, float size
 	fill(27, 2, 3, 6, color, 0);
 }
 
+void drawLeverIcon(Canvas& canvas, float x, float y, const Rgba& color, float size) {
+	const auto fill = [&](float left, float top, float width, float height, float radius) {
+		canvas.fillRect({x + left * size, y + top * size, width * size, height * size}, color, radius * size);
+	};
+	fill(3, 6, 24, 6, 1.5f); // la caja
+	for (int part = 0; part < 6; ++part) { // el brazo, inclinado
+		fill(7 + 1.7f * static_cast<float>(part), -6 + 2.2f * static_cast<float>(part), 4, 4, 1);
+	}
+	fill(3, -11, 9, 9, 4.5f); // la bola
+}
+
 void drawItemIcon(Canvas& canvas, float x, float y, ItemKind kind, const Rgba& color, float size) {
 	const auto fill = [&](float left, float top, float width, float height, float radius) {
 		canvas.fillRect({x + left * size, y + top * size, width * size, height * size}, color, radius * size);
@@ -207,7 +218,7 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 		for (int i = 0; i < count; ++i) {
 			Rgba color = palette::lockRgba(session.locks()[i].color);
 			color.a = session.locks()[i].hasKey ? 1 : 0.3f;
-			drawKeyIcon(canvas, left + 11 + static_cast<float>(i) * 38, 41, color);
+			(session.locks()[i].isLever ? drawLeverIcon : drawKeyIcon)(canvas, left + 11 + static_cast<float>(i) * 38, 41, color, 1);
 		}
 		left -= 8;
 	}

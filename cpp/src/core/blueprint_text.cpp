@@ -28,6 +28,7 @@ constexpr const char* kSecretLegend = "# ? a secret door: it looks like a wall u
 constexpr const char* kCrackLegend = "# % a cracked wall: a barrel exploding next to it brings it down.\n";
 constexpr const char* kWindowLegend = "# = a window, : a window without glass. They also go in the outer walls, to look at the landscape.\n";
 constexpr const char* kFlashlightLegend = "# F the flashlight; if it is not in the drawing, you carry it from the start.\n";
+constexpr const char* kLeverLegend = "# levers: the keys that are levers: pulling one opens its door from afar.\n";
 constexpr const char* kItemLegend = "# P a pistol, G a shotgun, ! a box of ammunition for both.\n";
 constexpr const char* kBarrelLegend = "# O a barrel that explodes when someone shoots it.\n";
 constexpr const char* kSpiderLegend = "# spider 1: like guard 1, but the one drawn as 1 is a spider, with its little ones.\n";
@@ -206,6 +207,7 @@ struct Reader {
 	std::optional<Block> characters;
 	std::map<int, Line> patrols;	// la ronda de cada vigilante, sin interpretar aún
 	std::set<int> spiders;			// cuáles de ellos son arañas
+	Line levers;					// las llaves que son palancas, sin interpretar aún
 	std::map<int, int> guardCells;	// en qué celda está dibujado cada uno
 	int starts = 0;
 	int exits = 0;
@@ -220,6 +222,7 @@ struct Reader {
 	void readProps(const Block& block);
 	void readCharacters(const Block& block);
 	void readGuards();
+	void readLevers();
 	void putDoor(char letter, int cell, int direction, int line);
 	void readSide(char letter, int cell, int direction, int line);
 	void putThing(char letter, int cell, int line);
@@ -304,6 +307,8 @@ void Reader::readValue(const std::string& name, const std::string& value, int li
 		const int number = readNumber(trim(name.substr(7)), line);
 		patrols[number] = {line, value};
 		spiders.insert(number);
+	} else if (name == "levers") {
+		levers = {line, value};
 	} else {
 		fail(line, tr("'{}' is not understood", name));
 	}
@@ -609,6 +614,20 @@ void Reader::readGuards() {
 	}
 }
 
+void Reader::readLevers() {
+	std::istringstream words(levers.text);
+	for (std::string word; words >> word;) {
+		const int color = word.size() == 1 ? word[0] - 'a' : -1;
+		if (color < 0 || color >= kMaxDoors) {
+			fail(levers.number, tr("'{}' is not understood", word));
+		}
+		if (!blueprint.locks[color].hasKey()) {
+			fail(levers.number, tr("'{}' is not in the drawing", word));
+		}
+		blueprint.locks[color].isLever = true;
+	}
+}
+
 } // namespace
 
 const char* const kExampleLevel = R"(mesh-maze 1
@@ -730,6 +749,11 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	};
 	text << (hasPlainDoors ? kDoorLegend : "") << (countDoors(false) > 0 ? kSecretLegend : "") << (countDoors(true) > 0 ? kCrackLegend : "");
 	text << (blueprint.windows.empty() ? "" : kWindowLegend) << (hasSpiders ? kSpiderLegend : "") << (blueprint.flashlight >= 0 ? kFlashlightLegend : "");
+	std::string levers;
+	for (int color = 0; color < kMaxDoors; ++color) {
+		levers += blueprint.locks[color].isLever ? std::string(" ") + static_cast<char>('a' + color) : "";
+	}
+	text << (levers.empty() ? "" : kLeverLegend);
 	text << (blueprint.hasWeapons() || blueprint.hasItem(ItemKind::Ammo) ? kItemLegend : "") << (blueprint.hasItem(ItemKind::Barrel) ? kBarrelLegend : "");
 	text << (isAllLit ? "" : kLightLegend) << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (blueprint.characters ? kCharacterLegend : "");
 	text << "name: " << blueprint.name << '\n';
@@ -740,6 +764,9 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 		text << "seed: " << blueprint.seed << '\n';
 	}
 	text << "gravity: " << (blueprint.gravity ? "yes" : "no") << '\n';
+	if (!levers.empty()) {
+		text << "levers:" << levers << '\n';
+	}
 	for (std::size_t i = 0; i < blueprint.guards.size(); ++i) {
 		const GuardPlan& guard = blueprint.guards[i];
 		text << (guard.isSpider ? "spider " : "guard ") << i + 1 << ": ";
@@ -799,6 +826,7 @@ std::optional<Blueprint> readBlueprint(const std::string& text, std::string& err
 			reader.readCharacters(*reader.characters); // después del dibujo: hay que saber qué hay en cada celda
 		}
 		reader.readGuards();
+		reader.readLevers();
 		const int drawing = reader.floors.begin()->second.number;
 		if (reader.starts != 1) {
 			fail(drawing, tr("there has to be one start (S), and only one"));

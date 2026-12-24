@@ -73,15 +73,15 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		if (lock.hasDoor() && !lock.hasKey()) {
 			serious.push_back({true, tr("The {} door has no key", name), lock.cell});
 		} else if (!lock.hasDoor() && lock.hasKey()) {
-			minor.push_back({false, tr("The {} key opens no door", name), lock.keyCell});
+			minor.push_back({false, lock.isLever ? tr("The {} lever opens no door", name) : tr("The {} key opens no door", name), lock.keyCell});
 		} else if (lock.hasDoor() && reachable[lock.keyCell] == kUnreachable) {
 			// Si impide terminar es grave; si no, solo sobra.
 			const bool isNeeded = reachable[layout.exit] == kUnreachable;
 			const bool isHidden = withLuck[lock.keyCell] < kUnreachable;
 			if (isHidden && isNeeded) {
-				serious.push_back({true, tr("The {} key is behind a secret door", name), lock.keyCell});
+				serious.push_back({true, lock.isLever ? tr("The {} lever is behind a secret door", name) : tr("The {} key is behind a secret door", name), lock.keyCell});
 			} else if (!isHidden) {
-				(isNeeded ? serious : minor).push_back({isNeeded, tr("The {} key can't be reached", name), lock.keyCell});
+				(isNeeded ? serious : minor).push_back({isNeeded, lock.isLever ? tr("The {} lever can't be reached", name) : tr("The {} key can't be reached", name), lock.keyCell});
 			}
 		}
 	}

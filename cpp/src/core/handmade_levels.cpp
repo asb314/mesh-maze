@@ -1199,4 +1199,32 @@ xxxxx.....
 ..........
 )";
 
+// La sala de control. Tres palancas para tres puertas, siempre lejos de lo que abren. La primera está en una sala con
+// ventanas: desde ella se ve abrirse la puerta. Con la segunda se abre la del otro lado, y con la tercera, la de la salida,
+// que está en la misma sala.
+const char* const kControlDrawing = R"(mesh-maze 1
+gravity: yes
+levers: a b c
+
+floor 1
++---+---+---+---+---+---+---+---+---+
+| *     |       |     * |         b |
++   +---+   +   +   +---+   +---+---+
+|           |           A           |
++   +---+---+-:-+-:-+-:-+---+---+---+
+| S               a     C         E |
++   +---+---+-:-+-:-+-:-+---+---+---+
+|               |       B           |
++   +   +---+   +   +---+   +---+   +
+|   | *     |         *     |     c |
++---+---+---+---+---+---+---+---+---+
+
+walls 1
+BBBBBBSSS
+BBBBBBSSS
+WMMMMMTTT
+BBBBBBSSS
+BBBBBBSSS
+)";
+
 } // namespace meshmaze

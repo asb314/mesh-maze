@@ -157,6 +157,19 @@ TEST_CASE("Luces, linterna y objetos se leen como están escritos, y si no se us
 	CHECK(errorOf(replaced(kSample, "|           |", "|F   F      |")).find("twice") != std::string::npos);
 }
 
+TEST_CASE("Las palancas van en una línea aparte, que solo está si las hay") {
+	Blueprint sample = read(kSample);
+	CHECK(writeBlueprint(sample).find("levers") == std::string::npos);
+	sample.locks[0].isLever = true;
+	const std::string text = writeBlueprint(sample);
+	CHECK(text.find("\nlevers: a\n") != std::string::npos);
+	CHECK(read(text) == sample);
+	CHECK(errorOf(replaced(text, "\nlevers: a", "\nlevers: z")).find("'z' is not understood") != std::string::npos);
+	CHECK(errorOf(replaced(text, "\nlevers: a", "\nlevers: a c")).find("'c' is not in the drawing") != std::string::npos);
+	sample.locks[0].cell = -1;
+	CHECK(hasProblem(sample, "lever opens no door", false));
+}
+
 TEST_CASE("Los personajes se leen como están escritos, y los que no caben se explican") {
 	const std::string sample = std::string(kSample) + "\ncharacters\n";
 	const Blueprint plan = read(sample + "critter 2,1,2\nexplorer 1,2,2\n");
@@ -242,7 +255,7 @@ TEST_CASE("Los niveles hechos a mano están bien, y conservan su idea") {
 			CHECK(findPath(without, maze.start, maze.exit).size() == findPath(maze, maze.start, maze.exit).size());
 		}
 	}
-	CHECK(count == 16);
+	CHECK(count == 17);
 }
 
 TEST_CASE("Da igual cómo guarde el editor de texto: marcas, finales de línea o espacios que faltan") {

@@ -41,11 +41,13 @@ struct LockPlan {
 	int cell = -1; // la puerta tapa el paso de esta celda a su vecina en esa dirección
 	int direction = East;
 	int keyCell = -1;
+	bool isLever = false; // en vez de una llave hay una palanca: al tirar de ella, la puerta se abre desde lejos
 
 	bool hasDoor() const { return cell >= 0; }
 	bool hasKey() const { return keyCell >= 0; }
 	// ¿Está la puerta en ese lado de esa celda? Vale desde cualquiera de las dos que separa.
 	bool isAt(const Maze& maze, int fromCell, int fromDirection) const;
+	void removeKey(); // o la palanca
 	bool operator==(const LockPlan&) const = default;
 };
 

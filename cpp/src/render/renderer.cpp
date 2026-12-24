@@ -134,6 +134,24 @@ void Scene::addRing(const Vec3& center, const Vec3& u, const Vec3& v, const Colo
 	}
 }
 
+void Scene::addBlock(const Vec3& center, const Vec3& half, const Color3& color) {
+	for (int axis = 0; axis < 3; ++axis) {
+		const Vec3 u = axis == 0 ? Vec3{0, half[1], 0} : Vec3{half[0], 0, 0};
+		const Vec3 v = axis == 2 ? Vec3{0, half[1], 0} : Vec3{0, 0, half[2]};
+		for (const double side : {1.0, -1.0}) {
+			Vec3 middle = center;
+			middle[axis] += side * half[axis];
+			// Cada cara con su tono, como en addGem: la de arriba es la más clara.
+			const float shade = axis == 1 ? (side > 0 ? 1.0f : 0.35f) : axis == 0 ? 0.72f : 0.55f;
+			const Color3 faceColor = {color[0] * shade, color[1] * shade, color[2] * shade};
+			for (const Vec3& corner : {middle - u - v, middle + u - v, middle + u + v, middle - u - v, middle + u + v, middle - u + v}) {
+				append(solids, corner);
+				append(solids, faceColor);
+			}
+		}
+	}
+}
+
 void Scene::addGem(const Vec3& center, double radius, double angle, const Color3& color) {
 	constexpr double kPi = std::numbers::pi;
 	for (int side = 0; side < 4; ++side) {

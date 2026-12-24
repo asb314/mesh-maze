@@ -101,6 +101,10 @@ public:
 				if (!sneakTo(lock.hasKey ? side : lock.keyCell)) {
 					return false;
 				}
+				if (lock.isLever) {
+					m_session.push(); // si lo han atrapado, no está en la celda y lo vuelve a intentar
+					continue;
+				}
 				if (lock.hasKey && m_session.currentCell() == side) {
 					const bool isThrough = m_session.hasGravity() ? walkTo(side, beyond) : flyTo(beyond);
 					if (!isThrough && m_session.timesCaught() == caught) {

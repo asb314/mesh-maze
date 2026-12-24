@@ -52,6 +52,7 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 	if (level.guards + level.spiders > 0) {
 		level.weapons = random.below(kWeaponCount + 1); // o sin armas, a esconderse
 	}
+	level.levers = random.below(level.doors + 1);
 	return level;
 }
 

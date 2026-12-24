@@ -133,9 +133,10 @@ out vec4 fragment;
 
 const int CRACK = 1;
 const int PIPE = 2;
-// Las clases de puerta: con cerradura, de madera o de metal.
+// Las clases de puerta: con cerradura, de madera, de metal o de las que abre una palanca.
 const float LOCKED = 1.0;
 const float METAL = 3.0;
+const float REMOTE = 4.0;
 const vec3 GOLD = vec3(1.0, 0.78, 0.3);
 // Cuánto tapa en la malla cada pared visible lo que tiene detrás: 0 nada, 1 todo.
 const float PANEL_OPACITY = 0.4;
@@ -309,9 +310,15 @@ vec3 getDoor() {
 	float border = step(0.43, max(abs(point.x), abs(point.y)));
 	float seam = 1.0 - smoothstep(0.004, 0.012, abs(point.x));
 	vec3 color = door.rgb * mix(0.5 * rib, 1.0, border) * (1.0 - 0.8 * seam);
-	// La cerradura: un disco claro con el ojo oscuro.
+	// La cerradura: un disco claro con el ojo oscuro. En la que se abre desde lejos, el dibujo de una palanca.
 	float disc = 1.0 - smoothstep(0.125, 0.135, length(point));
 	bool isHole = length(point - vec2(0.0, 0.03)) < 0.035 || (abs(point.x) < 0.014 && point.y < 0.03 && point.y > -0.07);
+	if (door.a == REMOTE) {
+		vec2 arm = point - vec2(0.0, -0.05);
+		float along = dot(arm, vec2(-0.6, 0.8));
+		bool isArm = along > 0.0 && along < 0.11 && abs(dot(arm, vec2(0.8, 0.6))) < 0.011;
+		isHole = isArm || length(arm - 0.12 * vec2(-0.6, 0.8)) < 0.027 || (abs(point.x) < 0.07 && abs(point.y + 0.055) < 0.016);
+	}
 	return mix(color, isHole ? vec3(0.02) : 0.35 + 0.75 * door.rgb, disc);
 }
 
@@ -369,7 +376,7 @@ void main() {
 	float cracks = getCracks();
 	if (door.a > 0.0) {
 		vec3 color;
-		if (door.a == LOCKED) {
+		if (door.a == LOCKED || door.a == REMOTE) {
 			// Con algo de luz propia, para reconocer el color de lejos.
 			color = getDoor() * (0.4 + 0.8 / (1.0 + 0.12 * range * range)) + lightGuards();
 		} else {

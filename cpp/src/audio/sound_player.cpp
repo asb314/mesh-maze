@@ -219,6 +219,16 @@ std::vector<float> makeSamples(Sound sound) {
 		}
 		limitPeaks(samples, 0.75f);
 		break;
+	case Sound::Lever: // la palanca, que cae con un golpe, y la puerta, que se abre lejos
+		addNoise(samples, 0, 0.05, 0.3, 0.4);
+		addNote(samples, 0, 420, 0.05, 0.1);
+		addNoise(samples, 0.14, 0.12, 0.12, 1.1);
+		addNote(samples, 0.14, 175, 0.12, 0.2);
+		for (int step = 0; step < 3; ++step) {
+			addNote(samples, 0.42 + 0.12 * step, 147 + 73.5 * step, 0.45, 0.11);
+		}
+		addNoise(samples, 0.42, 0.5, 0.04, 1.3);
+		break;
 	case Sound::Hurt:
 		addNoise(samples, 0, 0.08, 0.15, 0.7);
 		addGrowl(samples, 190, 120, 0.32, 0.5);

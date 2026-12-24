@@ -27,8 +27,9 @@ std::vector<int> listBlastCells(const Maze& maze, int cell);
 // ¿Caería esa pared agrietada? Basta con que dé a una de esas celdas.
 bool isInBlast(const Maze& maze, const std::vector<int>& cells, int wallCell, int direction);
 
-// En qué punto de su celda se pone: en la esquina con más paredes de las que no tienen nada (ver listTakenCorners).
-Vec3 standBarrel(const Maze& layout, int cell, int takenCorners);
+// En qué punto de su celda se pone un barril, o una palanca: en la esquina con más paredes de las que no tienen nada (ver
+// listTakenCorners).
+Vec3 standInCorner(const Maze& layout, int cell, int takenCorners);
 
 // Reparte barriles por un laberinto con armas, y agrieta una de sus puertas secretas, si tiene, con un barril al lado.
 // Una misma semilla los pone siempre en los mismos sitios.

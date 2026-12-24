@@ -15,7 +15,8 @@ struct Lock {
 	int cell = 0;
 	int direction = East;
 	int keyCell = 0;
-	bool hasKey = false;
+	bool isLever = false; // lo que hay en keyCell es una palanca
+	bool hasKey = false;  // o ha tirado ya de la palanca
 	bool isOpen = false;
 	double openness = 0; // de 0 a 1: cuánto se han apartado ya las dos hojas
 };

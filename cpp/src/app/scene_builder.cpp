@@ -425,9 +425,27 @@ void addKey(Scene& scene, const Vec3& center, double time, const Color3& color) 
 	scene.addLine(at(0, -0.1), at(0.055, -0.1), color, 7);
 }
 
+// Una palanca: una caja en el suelo, con su ranura, y el brazo, que acaba en una bola del color de su puerta. Al tirar cae
+// al otro lado. Sin gravedad, flota a media altura.
+void addLever(Scene& scene, const Session& session, const Lock& lock, int number, double time) {
+	const Color3& color = palette::kLocks[lock.color];
+	const Vec3 base = session.leverPosition(number) - Vec3{0, session.hasGravity() ? 0.45 : 0.2, 0};
+	const double light = std::max(brightnessOf(session.lights()[lock.keyCell]), 0.3); // a oscuras se adivina
+	const Color3 metal = scale(palette::kLeverBox, light);
+	scene.addBlock(base, {0.13, 0.05, 0.07}, metal);
+	scene.addBlock(base + Vec3{0, 0.05, 0}, {0.09, 0.004, 0.02}, scale(metal, 0.15));
+	const double lean = 0.75 * (1 - 2 * std::min(1.0, 1.6 * lock.openness)); // va más deprisa que la puerta
+	const Vec3 tip = base + Vec3{-0.3 * std::sin(lean), 0.05 + 0.3 * std::cos(lean), 0};
+	scene.addLine(base + Vec3{0, 0.05, 0}, tip, metal, 14);
+	scene.addGem(tip, lock.isOpen ? 0.06 : 0.075 + 0.012 * std::sin(time * 4), 0, lock.isOpen ? scale(color, 0.55) : color);
+}
+
 void addKeys(Scene& scene, const Session& session, double time, const CellFilter& isShown) {
-	for (const Lock& lock : session.locks()) {
-		if (!lock.hasKey && isShown(lock.keyCell)) {
+	for (std::size_t i = 0; i < session.locks().size(); ++i) {
+		const Lock& lock = session.locks()[i];
+		if (lock.isLever && isShown(lock.keyCell)) {
+			addLever(scene, session, lock, static_cast<int>(i), time);
+		} else if (!lock.hasKey && isShown(lock.keyCell)) {
 			addKey(scene, centerOf(session.maze().cellOf(lock.keyCell)), time, palette::kLocks[lock.color]);
 		}
 	}
@@ -446,7 +464,8 @@ Panel panelOf(const Session& session, int cell, int direction) {
 void addDoors(Scene& scene, const Session& session) {
 	for (const Lock& lock : session.locks()) {
 		if (lock.openness < 1) {
-			scene.doors.push_back({panelOf(session, lock.cell, lock.direction), palette::kLocks[lock.color], lock.openness});
+			const Scene::DoorStyle style = lock.isLever ? Scene::DoorStyle::Remote : Scene::DoorStyle::Locked;
+			scene.doors.push_back({panelOf(session, lock.cell, lock.direction), palette::kLocks[lock.color], lock.openness, style});
 		}
 	}
 	for (const Door& door : session.doors()) {

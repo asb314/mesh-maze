@@ -36,7 +36,7 @@ ToolText textOf(Tool tool) {
 		{tr("Exit"), tr("Click, or drag: the player wins here")},
 		{tr("Items, barrels"), tr("Click, or drag: put the one chosen on the left · Right button: remove")},
 		{tr("Characters"), tr("Click: add the one chosen on the left · Drag: move it · Right button: remove it")},
-		{tr("Doors, windows"), tr("Click near a side of the cell, or on ▲ ▼: the door · In the middle: its key · Right button: remove")},
+		{tr("Doors, windows"), tr("Click near a side, or on ▲ ▼: the door · In the middle: its key; again, a lever · Right button: remove")},
 		{tr("Walls"), tr("Click, or drag: what the walls of the cell are made of · Right button: plain")},
 		{tr("Objects"), tr("Click near a wall: put it there; on one already there, the next model · Drag: one per cell · Right button: remove")},
 		{tr("Light"), tr("Click, or drag: how much light there is · Right button: lit")},

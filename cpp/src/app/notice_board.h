@@ -22,6 +22,7 @@ public:
 	void showSecret();	   // ha encontrado una puerta secreta
 	void showWeapon(Weapon weapon); // un arma nueva
 	void showEmpty();				// ha apretado el gatillo sin munición
+	void showLever(int color);		// ha tirado de la palanca que abre la puerta de ese color
 	void showCode(const std::string& text); // lo que ha hecho el código que ha escrito
 	void update(double seconds, const Session& session);
 
@@ -42,6 +43,8 @@ private:
 	double m_weaponLeft = 0;
 	Weapon m_weapon = Weapon::Pistol;
 	double m_emptyLeft = 0;
+	double m_leverLeft = 0;
+	int m_leverColor = 0;
 	double m_darkLeft = 0;	// cómo se enciende la linterna: solo se gasta estando a oscuras
 	double m_guideLeft = 0; // qué señala un explorador: solo se gasta mientras lo hace
 	double m_barrelLeft = 0; // qué hace un barril: solo se gasta con uno a la vista

@@ -49,7 +49,7 @@ struct Scene {
 	void addLine(const Vec3& from, const Vec3& to, const Color3& color, double width);
 	void addPoint(const Vec3& position, const Color3& color, double size);
 	// Puertas. `openness`, de 0 (cerrada) a 1, es cuánto se han apartado sus dos hojas.
-	enum class DoorStyle { Locked = 1, Wood, Metal }; // los números son los de los sombreadores
+	enum class DoorStyle { Locked = 1, Wood, Metal, Remote }; // los números son los de los sombreadores
 	struct Door {
 		Panel panel;
 		Color3 color;
@@ -83,6 +83,8 @@ struct Scene {
 	void addCube(const Vec3& center, double half, double angle, const Color3& color, double width);
 	// Un aro alrededor de `center`. `u` y `v` son dos flechas en ángulo recto, tan largas como su radio.
 	void addRing(const Vec3& center, const Vec3& u, const Vec3& v, const Color3& color, double width);
+	// Una caja maciza.
+	void addBlock(const Vec3& center, const Vec3& half, const Color3& color);
 	// Una gema de ocho caras que gira.
 	void addGem(const Vec3& center, double radius, double angle, const Color3& color);
 

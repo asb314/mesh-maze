@@ -30,7 +30,7 @@ enum Star : unsigned { StarExit = 1, StarCrystals = 2, StarTime = 4 };
 enum class GameEvent {
 	Step, Landed, CrystalTaken, ExitReached, GuardAlerted, Caught, KeyTaken, DoorOpened, DoorBlocked, FlashlightTaken, Bitten, SpiderlingLanded,
 	DoorMoved, SecretFound, WallPushed, WeaponTaken, AmmoTaken, WeaponChanged, PistolFired, ShotgunFired, GunEmpty, EnemyHurt, EnemyKilled,
-	GlassBroken, CrackPushed, Exploded, Blasted, BlownUp,
+	GlassBroken, CrackPushed, Exploded, Blasted, BlownUp, LeverPulled,
 };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita
@@ -72,7 +72,7 @@ public:
 	void turn(double yaw, double pitch);
 	// Enseña el camino a la salida unos segundos, a cambio de sumar tiempo.
 	void showHint();
-	// Empuja la pared que tiene enfrente. Si es una puerta secreta, se abre.
+	// Tira de la palanca que haya en su celda. Si no, empuja la pared que tiene enfrente: una puerta secreta se abre.
 	void push();
 	// Enciende o apaga la linterna, si la tiene.
 	void toggleFlashlight();
@@ -116,6 +116,10 @@ public:
 	const std::vector<Window>& windows() const { return m_windows; }
 	// Puerta cerrada que el jugador tiene delante sin su llave, o -1.
 	int blockingLock() const { return m_blockingLock; }
+	// La puerta de la palanca que hay en su celda, haya tirado ya de ella o no; o -1.
+	int leverHere() const;
+	// Dónde está esa palanca: en una esquina de su celda, a media altura.
+	const Vec3& leverPosition(int lock) const { return m_leverPositions[lock]; }
 	bool hasFlashlight() const { return m_hasFlashlight; }
 	bool isFlashlightOn() const { return m_isFlashlightOn; }
 	// Está a oscuras y aún no ha encendido nunca la linterna: conviene decirle cómo.
@@ -185,6 +189,7 @@ private:
 	void enterCell(int cell);
 	void touchThings();
 	void touchLocks(double seconds);
+	void openLock(Lock& lock);
 	void touchDoors(double seconds);
 	void raiseSecrets(double seconds);
 	void stepGuards(double seconds);
@@ -213,6 +218,7 @@ private:
 	std::vector<Door> m_doors;
 	std::vector<Secret> m_secrets;
 	std::vector<Window> m_windows;
+	std::vector<Vec3> m_leverPositions; // una por puerta de color, aunque no lleve palanca
 	int m_blockingLock = -1;
 	std::vector<Crystal> m_crystals;
 	std::vector<Guard> m_guards;

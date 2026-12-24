@@ -50,6 +50,7 @@ const std::vector<Level>& campaignLevels() {
 		{.id = "h05", .name = "The sentries", .tip = "They only move if they see you. Get one to chase you and run around the block.", .drawing = kSentriesDrawing},
 		{"n17", "Two locks", "Each key is before its door. {hint} leads to the next one.", 6, "n17i", true, false, Material::Mixed, 3, 0, 2, Lighting::Everywhere, 0, 0, 1},
 		{.id = "h06", .name = "The lobby", .tip = "Three doors in one room. Each floor brings you back with the next key.", .drawing = kLobbyDrawing},
+		{.id = "h17", .name = "The control room", .tip = "Three levers open doors from afar. Watch through the windows: {push} pulls them.", .drawing = kControlDrawing},
 		{"n18", "The vault", "If they catch you, you keep the keys and the doors stay open.", 7, "n18b", false, false, Material::Mixed, 4, 2, 3, Lighting::Everywhere, 0, 0, 3},
 		{.id = "h07", .name = "The mirror", .tip = "Upstairs is the same as downstairs. Learn the way where nobody is watching.", .drawing = kMirrorDrawing},
 		{.id = "h08", .name = "The heist", .tip = "A bit of everything. The white door is optional: it hides a crystal.", .drawing = kHeistDrawing},

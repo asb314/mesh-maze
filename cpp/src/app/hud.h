@@ -59,6 +59,8 @@ void drawNotice(Canvas& canvas, const std::string& text, float y, float opacity 
 
 // Una llave tumbada, de 30 unidades de largo por `size`. `x` es su izquierda e `y`, su centro.
 void drawKeyIcon(Canvas& canvas, float x, float y, const Rgba& color, float size = 1);
+// Y una palanca, que ocupa lo mismo.
+void drawLeverIcon(Canvas& canvas, float x, float y, const Rgba& color, float size = 1);
 // Igual de larga, un arma o una caja de munición.
 void drawItemIcon(Canvas& canvas, float x, float y, ItemKind kind, const Rgba& color, float size = 1);
 

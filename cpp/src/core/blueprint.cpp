@@ -154,6 +154,11 @@ bool LockPlan::isAt(const Maze& maze, int fromCell, int fromDirection) const {
 	return hasDoor() && maze.joins(cell, direction, fromCell, maze.neighborOf(fromCell, fromDirection));
 }
 
+void LockPlan::removeKey() {
+	keyCell = -1;
+	isLever = false;
+}
+
 bool Blueprint::hasZones() const {
 	return std::any_of(materials.begin(), materials.end(), [&](Material material) { return material != materials[0]; });
 }
@@ -334,6 +339,9 @@ Blueprint createBlueprint(const Level& level) {
 	Maze maze = generateMaze(size, level.seed, level.longCorridors);
 	const std::vector<LockPlan> locks = placeLocks(maze, level.doors, level.seed);
 	std::copy(locks.begin(), locks.end(), blueprint.locks.begin());
+	for (int color = 0; color < std::min<int>(level.levers, static_cast<int>(locks.size())); ++color) {
+		blueprint.locks[color].isLever = true;
+	}
 	const int guards = std::min(level.guards + level.spiders, kMaxGuards);
 	if (guards > 0) {
 		openLoops(maze, level.size * level.size, level.seed);

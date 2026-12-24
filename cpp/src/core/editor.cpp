@@ -383,8 +383,12 @@ void Editor::applyLock(const Spot& spot) {
 		}
 		if (m_isErasing) {
 			for (LockPlan& other : plan.locks) {
-				other.keyCell = other.keyCell == spot.cell ? -1 : other.keyCell;
+				if (other.keyCell == spot.cell) {
+					other.removeKey();
+				}
 			}
+		} else if (plan.locks[lock].keyCell == spot.cell) {
+			plan.locks[lock].isLever = !plan.locks[lock].isLever; // encima de la suya: de llave a palanca, y al revés
 		} else if (makeRoom(spot.cell)) {
 			plan.locks[lock].keyCell = spot.cell;
 		}
@@ -550,7 +554,9 @@ void Editor::removeThings(int cell) {
 	std::erase_if(m_blueprint.items, [&](const ItemPlan& other) { return other.cell == cell; });
 	m_blueprint.flashlight = m_blueprint.flashlight == cell ? -1 : m_blueprint.flashlight;
 	for (LockPlan& other : m_blueprint.locks) {
-		other.keyCell = other.keyCell == cell ? -1 : other.keyCell;
+		if (other.keyCell == cell) {
+			other.removeKey();
+		}
 	}
 }
 
@@ -731,7 +737,9 @@ void Editor::resize(const Cell& size) {
 	for (LockPlan& other : plan.locks) {
 		const int beyond = other.hasDoor() ? move(from.neighborOf(other.cell, other.direction)) : -1;
 		other.cell = beyond < 0 ? -1 : move(other.cell);
-		other.keyCell = move(other.keyCell);
+		if (other.keyCell = move(other.keyCell); !other.hasKey()) {
+			other.removeKey();
+		}
 	}
 	for (GuardPlan& guard : plan.guards) {
 		guard.cell = move(guard.cell);
