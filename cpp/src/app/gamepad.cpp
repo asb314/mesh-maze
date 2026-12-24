@@ -1,5 +1,7 @@
 #include "app/gamepad.h"
 
+#include "core/language.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -9,24 +11,6 @@ namespace {
 
 // Una palanca suelta nunca queda en el centro exacto: por debajo de esto se toma como quieta.
 constexpr double kDeadZone = 0.2;
-
-struct ControlName {
-	const char* mark;
-	const char* key;
-	SDL_GamepadButton button; // INVALID es la palanca derecha
-};
-
-constexpr ControlName kControlNames[] = {
-	{"{subir}", "Espacio", SDL_GAMEPAD_BUTTON_SOUTH},
-	{"{bajar}", "Mayús", SDL_GAMEPAD_BUTTON_EAST},
-	{"{vista}", "1, 2 y 3", SDL_GAMEPAD_BUTTON_WEST},
-	{"{pista}", "H", SDL_GAMEPAD_BUTTON_NORTH},
-	{"{mapa}", "Tab", SDL_GAMEPAD_BUTTON_LEFT_SHOULDER},
-	{"{pausa}", "Esc", SDL_GAMEPAD_BUTTON_START},
-	{"{elegir}", "Intro", SDL_GAMEPAD_BUTTON_SOUTH},
-	{"{volver}", "Esc", SDL_GAMEPAD_BUTTON_EAST},
-	{"{mirar}", "Ratón", SDL_GAMEPAD_BUTTON_INVALID},
-};
 
 } // namespace
 
@@ -97,14 +81,30 @@ std::string Gamepad::nameOf(SDL_GamepadButton button) const {
 }
 
 std::string nameControls(std::string text, const Gamepad& gamepad, bool useGamepad) {
-	for (const ControlName& control : kControlNames) {
+	struct ControlName {
+		const char* mark;
+		const char* key;
+		SDL_GamepadButton button; // INVALID es la palanca derecha
+	};
+	const ControlName controls[] = {
+		{"{up}", tr("Space"), SDL_GAMEPAD_BUTTON_SOUTH},
+		{"{down}", tr("Shift"), SDL_GAMEPAD_BUTTON_EAST},
+		{"{view}", tr("1, 2 and 3"), SDL_GAMEPAD_BUTTON_WEST},
+		{"{hint}", "H", SDL_GAMEPAD_BUTTON_NORTH},
+		{"{map}", "Tab", SDL_GAMEPAD_BUTTON_LEFT_SHOULDER},
+		{"{pause}", "Esc", SDL_GAMEPAD_BUTTON_START},
+		{"{select}", tr("Enter"), SDL_GAMEPAD_BUTTON_SOUTH},
+		{"{back}", "Esc", SDL_GAMEPAD_BUTTON_EAST},
+		{"{look}", tr("Mouse"), SDL_GAMEPAD_BUTTON_INVALID},
+	};
+	for (const ControlName& control : controls) {
 		const std::size_t place = text.find(control.mark);
 		if (place == std::string::npos) {
 			continue;
 		}
 		std::string name = control.key;
 		if (useGamepad) {
-			name = control.button == SDL_GAMEPAD_BUTTON_INVALID ? "Palanca derecha" : gamepad.nameOf(control.button);
+			name = control.button == SDL_GAMEPAD_BUTTON_INVALID ? tr("Right stick") : gamepad.nameOf(control.button);
 		}
 		text.replace(place, std::string(control.mark).size(), name);
 	}

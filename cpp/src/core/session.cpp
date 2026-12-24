@@ -25,25 +25,9 @@ constexpr double kDoorSeconds = 0.5;
 
 // Diez segundos de margen, dos por celda del camino, quince por vigilante, que obliga a esperar o a dar
 // un rodeo, y diez por llave, que hay que encontrar. Redondeado hacia arriba a múltiplos de cinco.
-double targetFor(Maze maze, std::vector<Lock> locks, std::size_t guards) {
-	// Lo que anda quien se sabe el camino: a por cada llave que haga falta, y a la salida.
-	std::size_t steps = 0;
-	int cell = maze.start;
-	while (cell != maze.exit) {
-		const std::vector<int> path = findNextPath(maze, locks, cell);
-		if (path.empty()) {
-			break; // no se puede terminar
-		}
-		steps += path.size() - 1;
-		cell = path.back();
-		for (Lock& lock : locks) {
-			lock.hasKey = lock.hasKey || std::find(path.begin(), path.end(), lock.keyCell) != path.end();
-			if (!lock.isOpen && lock.hasKey && (cell == lock.cell || cell == maze.neighborOf(lock.cell, lock.direction))) {
-				lock.isOpen = true;
-				setLink(maze, lock.cell, lock.direction, true);
-			}
-		}
-	}
+double targetFor(const Maze& maze, const std::vector<Lock>& locks, std::size_t guards) {
+	const std::size_t cells = findWayOut(maze, locks).size();
+	const std::size_t steps = cells > 0 ? cells - 1 : 0;
 	const std::size_t total = 10 + 2 * steps + 15 * guards + 10 * locks.size();
 	return std::ceil(static_cast<double>(total) / 5) * 5;
 }

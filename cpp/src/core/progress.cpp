@@ -52,6 +52,7 @@ std::string Progress::toText() const {
 	for (const auto& [id, record] : levels) {
 		text << "level " << id << ' ' << record.stars << ' ' << record.bestSeconds << '\n';
 	}
+	text << "language " << static_cast<int>(settings.language) << '\n';
 	text << "volume " << settings.volume << '\n';
 	text << "music " << settings.music << '\n';
 	text << "mouse " << settings.mouseSpeed << '\n';
@@ -93,7 +94,9 @@ Progress Progress::fromText(const std::string& text) {
 			continue;
 		}
 		const int value = values[0];
-		if (name == "volume") {
+		if (name == "language") {
+			settings.language = static_cast<Language>(std::clamp(value, 0, kLanguageCount - 1));
+		} else if (name == "volume") {
 			settings.volume = std::clamp(value, 0, 10);
 		} else if (name == "music") {
 			settings.music = std::clamp(value, 0, 10);

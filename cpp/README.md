@@ -4,6 +4,8 @@ El juego completo: laberintos en 3D, con pasillos en las seis direcciones. Hay 1
 tres estrellas cada uno, laberintos al azar con cuatro dificultades y un editor de niveles. Sale de la
 [versión web](../README.md), que sigue aparte como prototipo.
 
+Sale en inglés. Para ponerlo en español: «Options» → «Language». Aquí las opciones se nombran en español.
+
 ## Jugar
 
 Abrir `build/release/mesh_maze.exe`. La carpeta `release` lleva todas las DLL que necesita.
@@ -54,10 +56,11 @@ Las dificultades están en `src/core/difficulty.cpp`.
 
 ### El editor de niveles
 
-«Mis niveles» → «Nuevo nivel», o «Editar» en uno que ya exista. Se maneja con ratón y teclado.
+«Mis niveles» («My levels») → «Nuevo nivel», o «Editar» en uno que ya exista. Se maneja con ratón y teclado.
 
 En medio está el plano de una planta y, a la derecha, el nivel entero en 3D; `Tab` los cambia de sitio. Se
-edita igual en los dos: en el 3D se pincha en el punto de cada celda. Con una sola planta el laberinto es 2D.
+edita igual en los dos: en el 3D se pincha en el punto de cada celda. Un nivel nuevo tiene tres plantas; con una
+sola, el laberinto es 2D.
 
 | Tecla | Herramienta | Botón izquierdo | Botón derecho |
 |---|---|---|---|
@@ -73,7 +76,10 @@ edita igual en los dos: en el 3D se pincha en el punto de cada celda. Con una so
   Con «De ronda», cada clic añade un punto; vuelve a empezar al acabar.
 - **Plantas**: la rueda, `RePág` y `AvPág` o los números de la izquierda. Si se cambia de planta a medio
   arrastrar un pasillo, el pasillo sube o baja.
-- **3D**: arrastrar el fondo lo gira y la rueda lo acerca.
+- **3D**: arrastrar el fondo lo gira y la rueda lo acerca. La planta del plano sale encendida y las demás,
+  apagadas.
+- **Camino a la salida**: el botón «Salida · a 32 pasos» lo dibuja, pasando por las llaves que hagan falta. Se ve
+  de un vistazo si los cristales quedan fuera de él y los vigilantes, en medio.
 - **Probar**: `F5` juega el nivel desde el principio y `F6`, desde la celda que señala el ratón. `F5` o `Esc`
   vuelven al editor, que está como se dejó.
 - **Fallos**: abajo dice si el nivel se puede terminar y qué sobra o falta. Un clic ahí enseña dónde. Un
@@ -83,42 +89,44 @@ edita igual en los dos: en el 3D se pincha en el punto de cada celda. Con una so
 
 ### Mis niveles
 
-Cada nivel propio es un fichero de texto en `%APPDATA%\Mesh Maze\niveles`. La primera vez hay uno de ejemplo.
+Cada nivel propio es un fichero de texto en `%APPDATA%\Mesh Maze\levels`. La primera vez hay uno de ejemplo.
 Para compartir un nivel basta con pasar su fichero; para añadir uno, copiarlo en esa carpeta («Abrir la
 carpeta» la enseña). Un laberinto al azar que guste se guarda ahí desde la pausa o al terminarlo.
 
-El fichero está dibujado, planta a planta, y también se puede cambiar con cualquier editor de texto:
+El fichero está dibujado, planta a planta, y también se puede cambiar con cualquier editor de texto. Va siempre
+en inglés, sea cual sea el idioma del juego, para poder compartirlo:
 
 ```
 mesh-maze 1
-nombre: Dos plantas
-gravedad: sí
-vigilante 1: ronda 3,2,1 1,2,1
+name: Two floors
+gravity: yes
+guard 1: route 3,2,1 1,2,1
 
-planta 1
+floor 1
 +---+---+---+
-|I   a   ^  |
+|S   a   ^  |
 +   +---+---+
 |          *|
 +---+---+---+
 
-planta 2
+floor 2
 +---+---+---+
 |  1        |
 +-A-+---+---+
-|          S|
+|          E|
 +---+---+---+
 ```
 
-- `I` inicio, `S` salida, `*` cristal, `1` `2` `3` vigilantes.
+- `S` inicio (*start*), `E` salida (*exit*), `*` cristal, `1` `2` `3` vigilantes.
 - `a` `b` `c` son las llaves, y `A` `B` `C`, sus puertas: violeta, naranja y blanca. Una puerta va en el
   hueco de una pared, o en lugar de `^` si está en una trampilla.
 - `^`: se puede subir a la planta de encima. Es lo único que se apunta en vertical, y solo en la de abajo.
 - Cada celda tiene tres letras de ancho; dentro de ella, el orden da igual.
-- Un vigilante va `al azar`, `quieto` o de `ronda` por unos puntos: columna, planta y fila, desde 1.
-- Son opcionales `consejo:`, que sale al empezar; `semilla:`, que decide las grietas y los paseos al azar; y
-  un bloque `paredes 1` por planta, con una letra por celda: `L` ladrillo, `P` piedra, `M` metal, `D` madera,
-  `Z` azulejo y `.` lisa.
+- Un vigilante va al azar (`random`), quieto (`still`) o de ronda (`route`) por unos puntos: columna, planta y
+  fila, desde 1.
+- Son opcionales `tip:`, el consejo que sale al empezar; `seed:`, que decide las grietas y los paseos al azar; y
+  un bloque `walls 1` por planta, con una letra por celda: `B` ladrillo, `S` piedra, `M` metal, `W` madera,
+  `T` azulejo y `.` lisa.
 - Mide lo que mida el dibujo: de 2 a 24 celdas de ancho y de fondo y hasta 12 plantas, con 2000 celdas en
   total. Con una sola planta es un laberinto en 2D.
 
@@ -191,7 +199,7 @@ Para depurar, lo mismo con `debug`.
 
 ## Por dónde empezar a leer el código
 
-1. `src/core/level.cpp`: la lista de niveles. Añadir uno es añadir una línea.
+1. `src/core/level.cpp`: la lista de niveles. Añadir uno es añadir una línea, y su traducción en `language.cpp`.
 2. `src/core/blueprint.h`: el plano de un nivel, lo que hay antes de empezar a jugar.
 3. `src/core/session.cpp`: qué pasa en una partida.
 4. `src/app/app.cpp`: cómo se junta todo en cada fotograma.
@@ -200,15 +208,22 @@ Para depurar, lo mismo con `debug`.
 
 [schema.md](schema.md) dice qué hay en cada fichero.
 
+### Los idiomas
+
+En el código, los textos que ve el jugador se escriben en inglés y dentro de `tr`: `tr("Play")`. La traducción se
+añade en `src/core/language.cpp`. Una prueba busca en el código los textos sin traducir y avisa si falta alguno.
+Para otro idioma hacen falta otra tabla en ese fichero y su nombre en `kLanguageNames` (`src/app/screens.cpp`).
+
 ## Probar el juego sin tocarlo
 
-`mesh_maze.exe --script guion.txt` juega solo, sin enseñar la ventana, y guarda capturas. Las órdenes
+`mesh_maze.exe --script script.txt` juega solo, sin enseñar la ventana, y guarda capturas. Las órdenes
 están en `src/app/script.h`. Un guion no hace ruido ni toca el progreso guardado.
 
 ## Detalles que no se ven a simple vista
 
-- El progreso y las opciones se guardan en `%APPDATA%\Mesh Maze\progreso.txt`, en texto. Borrarlo
-  empieza de cero; los niveles propios están aparte. Con `--data otra/progreso.txt`, los dos van a esa carpeta.
+- El progreso y las opciones se guardan en `%APPDATA%\Mesh Maze\progress.txt`, en texto. Borrarlo
+  empieza de cero; los niveles propios están aparte. Con `--data otra/progress.txt`, los dos van a esa carpeta.
+  Antes se llamaba `progreso.txt`: al abrir el juego se le cambia el nombre solo.
 - La misma semilla da el mismo laberinto que en la versión web. Una prueba lo vigila: si cambia el
   generador, cambian todos los niveles. Con vigilantes o puertas no coincide, porque se abren y se
   cierran pasos.

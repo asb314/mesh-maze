@@ -7,7 +7,7 @@ namespace meshmaze {
 namespace {
 
 struct Recipe {
-	const char* name;
+	const char* name; // en inglés, como los de level.cpp
 	int smallest; // tamaño
 	int largest;
 	int hazards; // vigilantes o puertas
@@ -15,10 +15,10 @@ struct Recipe {
 
 // Probado con un jugador simulado que no conoce el laberinto. Lo que más pesa es el tamaño.
 constexpr Recipe kRecipes[] = {
-	{"Fácil", 4, 5, 0},
-	{"Media", 5, 6, 1},
-	{"Difícil", 7, 7, 2},
-	{"Extrema", 8, 9, 3},
+	{"Easy", 4, 5, 0},
+	{"Medium", 5, 6, 1},
+	{"Hard", 7, 7, 2},
+	{"Extreme", 8, 9, 3},
 };
 static_assert(std::size(kRecipes) == kDifficultyCount - 1); // todas menos Custom
 

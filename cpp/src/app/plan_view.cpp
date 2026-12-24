@@ -93,6 +93,7 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 			canvas.fillRect(rectOf({x, floor, z}), toRgba(palette::kMaterials[static_cast<int>(plan.materials[cell])], shade));
 		}
 	}
+	drawTrail(canvas, maze, floor, marks.wayOut, palette::kGreen);
 	drawPatrol(canvas, plan, floor, marks);
 	drawWalls(canvas, maze, floor);
 	drawThings(canvas, plan, floor);
@@ -120,6 +121,22 @@ void PlanView::drawWalls(Canvas& canvas, const Maze& maze, int floor) const {
 	}
 }
 
+// Una línea por el medio de esas celdas, en orden: lo que cae en esta planta.
+void PlanView::drawTrail(Canvas& canvas, const Maze& maze, int floor, const std::vector<int>& cells, Rgba color) const {
+	color.a = 0.7f;
+	const float thickness = std::max(2.0f, m_side * 0.09f);
+	for (std::size_t i = 1; i < cells.size(); ++i) {
+		const Cell from = maze.cellOf(cells[i - 1]);
+		const Cell to = maze.cellOf(cells[i]);
+		if (from[1] == floor && to[1] == floor) {
+			const Rect a = rectOf({std::min(from[0], to[0]), floor, std::min(from[2], to[2])});
+			const float width = static_cast<float>(std::abs(from[0] - to[0])) * m_side + thickness;
+			const float height = static_cast<float>(std::abs(from[2] - to[2])) * m_side + thickness;
+			canvas.fillRect({a.x + (m_side - thickness) / 2, a.y + (m_side - thickness) / 2, width, height}, color);
+		}
+	}
+}
+
 // La ronda del vigilante elegido: por dónde va o, si pasea al azar, entre qué celdas.
 void PlanView::drawPatrol(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const {
 	if (marks.guard < 0) {
@@ -133,18 +150,7 @@ void PlanView::drawPatrol(Canvas& canvas, const Blueprint& plan, int floor, cons
 			canvas.fillRect(rectOf(maze.cellOf(static_cast<int>(cell))), color);
 		}
 	}
-	color.a = 0.7f;
-	const float thickness = std::max(2.0f, m_side * 0.09f);
-	for (std::size_t i = 1; i < marks.route.size(); ++i) {
-		const Cell from = maze.cellOf(marks.route[i - 1]);
-		const Cell to = maze.cellOf(marks.route[i]);
-		if (from[1] == floor && to[1] == floor) {
-			const Rect a = rectOf({std::min(from[0], to[0]), floor, std::min(from[2], to[2])});
-			const float width = static_cast<float>(std::abs(from[0] - to[0])) * m_side + thickness;
-			const float height = static_cast<float>(std::abs(from[2] - to[2])) * m_side + thickness;
-			canvas.fillRect({a.x + (m_side - thickness) / 2, a.y + (m_side - thickness) / 2, width, height}, color);
-		}
-	}
+	drawTrail(canvas, maze, floor, marks.route, palette::kRed);
 	const std::vector<int>& points = plan.guards[marks.guard].route;
 	for (std::size_t i = 0; i < points.size(); ++i) {
 		const Cell cell = maze.cellOf(points[i]);
@@ -184,12 +190,12 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor) cons
 	if (isHere(maze.start)) {
 		const Rect box = middleOf(maze.start, 0.56f);
 		canvas.fillRect(box, palette::kGreen, box.w / 2);
-		canvas.drawTextIn(box, "I", box.w * 0.7f, palette::kDark);
+		canvas.drawTextIn(box, "▶", box.w * 0.6f, palette::kDark);
 	}
 	if (isHere(maze.exit)) {
 		const Rect box = middleOf(maze.exit, 0.56f);
 		canvas.fillRect(box, palette::kGold, box.w * 0.2f);
-		canvas.drawTextIn(box, "S", box.w * 0.7f, palette::kDark);
+		canvas.drawTextIn(box, "⚑", box.w * 0.75f, palette::kDark);
 	}
 	for (const int crystal : plan.crystals) {
 		if (isHere(crystal)) {

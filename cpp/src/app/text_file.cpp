@@ -28,7 +28,7 @@ std::optional<std::string> loadText(const std::string& path) {
 bool saveText(const std::string& path, const std::string& text) {
 	const std::string temporary = path + ".tmp";
 	if (!SDL_SaveFile(temporary.c_str(), text.data(), text.size()) || !SDL_RenamePath(temporary.c_str(), path.c_str())) {
-		SDL_Log("No se ha podido guardar %s: %s", path.c_str(), SDL_GetError());
+		SDL_Log("Cannot save %s: %s", path.c_str(), SDL_GetError());
 		return false;
 	}
 	return true;

@@ -155,7 +155,7 @@ bool Script::advance(const Actions& actions, double frameSeconds) {
 	} else if (name == "size") {
 		actions.resizeWindow(static_cast<int>(x), static_cast<int>(y));
 	} else {
-		SDL_Log("Orden desconocida en el guion: %s", name.c_str());
+		SDL_Log("Unknown order in the script: %s", name.c_str());
 	}
 	return true;
 }

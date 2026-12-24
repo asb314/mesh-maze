@@ -41,7 +41,7 @@ Canvas::Canvas() : m_program(std::string(shaders::kVersion) + shaders::kCanvasVe
 		"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
 	});
 	if (m_fontPath.empty()) {
-		SDL_Log("No se ha encontrado ninguna fuente: no se verá el texto.");
+		SDL_Log("No font was found: the text will not be seen.");
 	}
 }
 

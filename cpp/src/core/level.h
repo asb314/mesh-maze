@@ -9,6 +9,7 @@ namespace meshmaze {
 // El orden se guarda en el progreso: los nuevos, al final.
 enum class Material { Plain, Brick, Stone, Metal, Wood, Tile, Mixed };
 inline constexpr int kMaterialCount = 7;
+const char* nameMaterial(Material material); // en el idioma del jugador
 
 // Los que admite un laberinto al azar, y los que caben en el sombreador de paredes (shaders.h).
 inline constexpr int kMaxGuards = 3;
@@ -21,8 +22,8 @@ inline constexpr int kSafeSteps = 4;
 // Las reglas y el aspecto de un laberinto. De aquí sale todo lo demás.
 struct Level {
 	std::string id;	  // nombre interno con el que se guarda el progreso: no cambiarlo
-	std::string name; // el que ve el jugador
-	std::string tip;  // consejo que sale al empezar; {subir}, {mapa}... son teclas (ver app/gamepad.h)
+	std::string name; // el que ve el jugador; está en inglés y al enseñarlo pasa por tr (language.h)
+	std::string tip;  // consejo que sale al empezar, igual; {up}, {map}... son teclas (ver app/gamepad.cpp)
 	int size = 5;
 	std::string seed;
 	bool gravity = false;

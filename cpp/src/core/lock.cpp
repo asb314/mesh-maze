@@ -1,10 +1,17 @@
 #include "core/lock.h"
 
+#include "core/language.h"
 #include "core/random.h"
 
 #include <cmath>
 
 namespace meshmaze {
+
+const char* nameLock(int color) {
+	const char* names[] = {tr("violet"), tr("orange"), tr("white")};
+	static_assert(std::size(names) == kMaxDoors);
+	return names[color];
+}
 
 namespace {
 
@@ -113,6 +120,26 @@ std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, 
 		goal = opened[door]->keyCell;
 		stage = door;
 	}
+}
+
+std::vector<int> findWayOut(Maze maze, std::vector<Lock> locks) {
+	std::vector<int> way = {maze.start};
+	while (way.back() != maze.exit) {
+		const std::vector<int> path = findNextPath(maze, locks, way.back());
+		if (path.empty()) {
+			return {};
+		}
+		way.insert(way.end(), path.begin() + 1, path.end());
+		const int cell = way.back();
+		for (Lock& lock : locks) {
+			lock.hasKey = lock.hasKey || std::find(path.begin(), path.end(), lock.keyCell) != path.end();
+			if (!lock.isOpen && lock.hasKey && (cell == lock.cell || cell == maze.neighborOf(lock.cell, lock.direction))) {
+				lock.isOpen = true;
+				setLink(maze, lock.cell, lock.direction, true);
+			}
+		}
+	}
+	return way;
 }
 
 } // namespace meshmaze

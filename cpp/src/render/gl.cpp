@@ -15,7 +15,7 @@ bool loadGl() {
 #define MESH_MAZE_LOAD(type, name)                                   \
 	name = reinterpret_cast<type>(SDL_GL_GetProcAddress(#name));     \
 	if (!name) {                                                     \
-		SDL_Log("El controlador gráfico no tiene la función " #name); \
+		SDL_Log("The graphics driver lacks the function " #name); \
 		isComplete = false;                                          \
 	}
 	MESH_MAZE_GL_FUNCTIONS(MESH_MAZE_LOAD)
@@ -35,7 +35,7 @@ GLuint compileShader(GLenum type, const std::string& source) {
 	if (!isOk) {
 		char log[2048] = "";
 		glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
-		throw std::runtime_error(std::string("Error en un sombreador:\n") + log);
+		throw std::runtime_error(std::string("Error in a shader:\n") + log);
 	}
 	return shader;
 }
@@ -57,7 +57,7 @@ ShaderProgram::ShaderProgram(const std::string& vertexSource, const std::string&
 	if (!isOk) {
 		char log[2048] = "";
 		glGetProgramInfoLog(m_id, sizeof(log), nullptr, log);
-		throw std::runtime_error(std::string("Error al enlazar los sombreadores:\n") + log);
+		throw std::runtime_error(std::string("Error linking the shaders:\n") + log);
 	}
 }
 

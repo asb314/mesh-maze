@@ -112,6 +112,26 @@ TEST_CASE("La pista lleva a la llave, luego a la puerta y al final a la salida")
 	CHECK(session.hintPath().back() == session.maze().exit);
 }
 
+TEST_CASE("El camino a la salida pasa por todas las llaves, celda a celda") {
+	const Session session(freeLevel(6, "camino", false, 0, 3));
+	const std::vector<int> way = findWayOut(session.maze(), session.locks());
+	REQUIRE(way.size() > 1);
+	CHECK(way.front() == session.maze().start);
+	CHECK(way.back() == session.maze().exit);
+	for (std::size_t i = 1; i < way.size(); ++i) {
+		CHECK(findPath(session.layout(), way[i - 1], way[i]).size() == 2); // vecinas y sin pared en medio
+	}
+	for (const Lock& lock : session.locks()) {
+		const auto key = std::find(way.begin(), way.end(), lock.keyCell);
+		const auto door = std::adjacent_find(way.begin(), way.end(), [&](int from, int to) {
+			return std::minmax(from, to) == std::minmax(lock.cell, session.maze().neighborOf(lock.cell, lock.direction));
+		});
+		CHECK(key < door); // primero la llave
+		CHECK(door != way.end());
+	}
+	CHECK(findWayOut(createEmptyBlueprint({3, 1, 3}).layout, {}).empty()); // todo son paredes
+}
+
 TEST_CASE("Una puerta cerrada tapa la vista de los vigilantes, pero no les corta el paso") {
 	Session session(freeLevel(6, "vigilada", false, kMaxGuards, 1));
 	const Lock& lock = session.locks()[0];

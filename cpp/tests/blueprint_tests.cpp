@@ -16,27 +16,27 @@ constexpr double kFrame = 1.0 / 120;
 
 // Dos plantas, con una puerta en el camino y un vigilante de ronda. Se sube por la segunda celda.
 constexpr const char* kSample = R"(mesh-maze 1
-nombre: Dos plantas
-gravedad: sí
-vigilante 1: ronda 1,2,1 3,2,1
+name: Two floors
+gravity: yes
+guard 1: route 1,2,1 3,2,1
 
-planta 1
+floor 1
 +---+---+---+
-|I   a ^|  *|
+|S   a ^|  *|
 +---+---+   +
 |           |
 +---+---+---+
 
-planta 2
+floor 2
 +---+---+---+
 |   |     1 |
 +   +-A-+---+
-|          S|
+|          E|
 +---+---+---+
 
-paredes 1
-LLP
-LPP
+walls 1
+BBS
+BSS
 )";
 
 Blueprint read(const std::string& text) {
@@ -74,7 +74,7 @@ bool hasProblem(const Blueprint& blueprint, const std::string& words, bool isSer
 TEST_CASE("Un nivel escrito a mano se lee como está dibujado") {
 	const Blueprint sample = read(kSample);
 	const Maze& maze = sample.layout;
-	CHECK(sample.name == "Dos plantas");
+	CHECK(sample.name == "Two floors");
 	CHECK(sample.gravity);
 	CHECK(maze.size == Cell{3, 2, 2});
 	CHECK(maze.start == maze.indexOf({0, 0, 0}));
@@ -124,29 +124,29 @@ TEST_CASE("Da igual cómo guarde el editor de texto: marcas, finales de línea o
 	}
 	CHECK(read(windows) == read(kSample));
 	CHECK(read(replaced(kSample, "|           |", "|")) == read(kSample));
-	CHECK(read(replaced(kSample, "nombre", "# un comentario\nnombre")) == read(kSample));
+	CHECK(read(replaced(kSample, "name", "# un comentario\nname")) == read(kSample));
 	CHECK(read(replaced(kSample, "a ^|", "^ a|")) == read(kSample)); // en la celda, el orden da igual
 }
 
 TEST_CASE("Un fichero mal escrito dice qué pasa y en qué línea") {
-	CHECK(errorOf("") == "Línea 1: el fichero está vacío");
+	CHECK(errorOf("") == "Line 1: the file is empty");
 	CHECK(errorOf("hola").find("mesh-maze 1") != std::string::npos);
-	CHECK(errorOf("mesh-maze 1\n").find("planta 1") != std::string::npos);
-	CHECK(errorOf(replaced(kSample, "gravedad: sí", "gravedad: quizá")).rfind("Línea 3:", 0) == 0);
-	CHECK(errorOf(replaced(kSample, "gravedad", "gravedadd")).find("gravedadd") != std::string::npos);
-	CHECK(errorOf(replaced(kSample, "|I ", "|  ")).find("inicio") != std::string::npos);
-	CHECK(errorOf(replaced(kSample, "S|", "*|")).find("salida") != std::string::npos);
-	CHECK(errorOf(replaced(kSample, "  *|", " **|")).rfind("Línea 8:", 0) == 0);
-	CHECK(errorOf(replaced(kSample, "|   |", "|  ^|")).find("encima") != std::string::npos);
-	CHECK(errorOf(replaced(kSample, "|   |", "| 1 |")).find("dos veces") != std::string::npos);
-	CHECK(errorOf(replaced(kSample, "|   |", "|a  |")).find("dos veces") != std::string::npos);
-	CHECK(errorOf(replaced(kSample, "+   +-A-+---+", "+   +-A-+-A-+")).find("dos veces") != std::string::npos);
-	CHECK(errorOf(replaced(kSample, "3,2,1", "4,2,1")).find("ronda") != std::string::npos);
-	CHECK(errorOf(replaced(kSample, "3,2,1", "3,2")).find("número") != std::string::npos);
-	CHECK(errorOf(replaced(kSample, "planta 2", "planta 3")).find("seguidas") != std::string::npos);
-	CHECK(errorOf(replaced(kSample, "LLP\n", "LLP\nLLP\n")).find("fila") != std::string::npos);
-	CHECK(errorOf(replaced(kSample, "LLP", "LXP")).find("«X»") != std::string::npos);
-	CHECK(errorOf(replaced(kSample, "vigilante 1", "vigilante 2")).find("no está") != std::string::npos);
+	CHECK(errorOf("mesh-maze 1\n").find("floor 1") != std::string::npos);
+	CHECK(errorOf(replaced(kSample, "gravity: yes", "gravity: maybe")).rfind("Line 3:", 0) == 0);
+	CHECK(errorOf(replaced(kSample, "gravity", "gravityy")).find("gravityy") != std::string::npos);
+	CHECK(errorOf(replaced(kSample, "|S ", "|  ")).find("one start") != std::string::npos);
+	CHECK(errorOf(replaced(kSample, "E|", "*|")).find("one exit") != std::string::npos);
+	CHECK(errorOf(replaced(kSample, "  *|", " **|")).rfind("Line 8:", 0) == 0);
+	CHECK(errorOf(replaced(kSample, "|   |", "|  ^|")).find("above") != std::string::npos);
+	CHECK(errorOf(replaced(kSample, "|   |", "| 1 |")).find("twice") != std::string::npos);
+	CHECK(errorOf(replaced(kSample, "|   |", "|a  |")).find("twice") != std::string::npos);
+	CHECK(errorOf(replaced(kSample, "+   +-A-+---+", "+   +-A-+-A-+")).find("twice") != std::string::npos);
+	CHECK(errorOf(replaced(kSample, "3,2,1", "4,2,1")).find("outside") != std::string::npos);
+	CHECK(errorOf(replaced(kSample, "3,2,1", "3,2")).find("number") != std::string::npos);
+	CHECK(errorOf(replaced(kSample, "floor 2", "floor 3")).find("in order") != std::string::npos);
+	CHECK(errorOf(replaced(kSample, "BBS\n", "BBS\nBBS\n")).find("row") != std::string::npos);
+	CHECK(errorOf(replaced(kSample, "BBS", "BXS")).find("'X'") != std::string::npos);
+	CHECK(errorOf(replaced(kSample, "guard 1", "guard 2")).find("not in the drawing") != std::string::npos);
 	// Trozos al azar del fichero: puede no entenderlo, pero nunca se cuelga.
 	const std::string whole = kSample;
 	for (std::size_t length = 0; length < whole.size(); ++length) {
@@ -172,16 +172,16 @@ TEST_CASE("Un fichero mal escrito dice qué pasa y en qué línea") {
 TEST_CASE("La revisión encuentra lo que impide terminar un nivel") {
 	const Blueprint sample = read(kSample);
 	CHECK(checkBlueprint(sample).size() == 1); // solo el cristal, que está en un cuarto cerrado
-	CHECK(hasProblem(sample, "cristal", false));
+	CHECK(hasProblem(sample, "crystal", false));
 	CHECK(isPlayable(sample));
 
-	CHECK(hasProblem(read(replaced(kSample, "^", " ")), "No hay camino", true));
-	CHECK(hasProblem(read(replaced(kSample, "a ^", "  ^")), "le falta su llave", true));
-	CHECK(hasProblem(read(replaced(kSample, "-A-", "   ")), "no abre ninguna puerta", false));
+	CHECK(hasProblem(read(replaced(kSample, "^", " ")), "no way", true));
+	CHECK(hasProblem(read(replaced(kSample, "a ^", "  ^")), "has no key", true));
+	CHECK(hasProblem(read(replaced(kSample, "-A-", "   ")), "opens no door", false));
 	// La llave, detrás de su propia puerta.
 	Blueprint trapped = sample;
 	trapped.locks[0].keyCell = sample.layout.indexOf({1, 1, 1});
-	CHECK(hasProblem(trapped, "No se puede llegar a la llave violeta", true));
+	CHECK(hasProblem(trapped, "The violet key can't be reached", true));
 	CHECK_FALSE(isPlayable(trapped));
 	// Dos puertas, cada una con la llave de la otra detrás.
 	Blueprint crossed = trapped;
@@ -191,13 +191,13 @@ TEST_CASE("La revisión encuentra lo que impide terminar un nivel") {
 
 	Blueprint guarded = sample;
 	guarded.guards = {{sample.layout.start}};
-	CHECK(hasProblem(guarded, "está en el inicio", true));
+	CHECK(hasProblem(guarded, "at the start", true));
 	guarded.guards = {{sample.layout.indexOf({1, 1, 1}), Patrol::Still}};
-	CHECK(hasProblem(guarded, "único camino", false));
+	CHECK(hasProblem(guarded, "only way", false));
 	guarded.guards = {{sample.layout.indexOf({2, 1, 0}), Patrol::Route}};
-	CHECK(hasProblem(guarded, "no tiene puntos", false));
+	CHECK(hasProblem(guarded, "no stops", false));
 	guarded.guards[0].route = {sample.layout.indexOf({2, 0, 1})};
-	CHECK(hasProblem(guarded, "no puede llegar", false));
+	CHECK(hasProblem(guarded, "can't reach", false));
 
 	CHECK_FALSE(isPlayable(createEmptyBlueprint({4, 1, 4})));
 }
@@ -218,9 +218,9 @@ TEST_CASE("El nivel de ejemplo se lee, no tiene fallos y se termina con todos lo
 
 TEST_CASE("Cada nivel tiene un nombre de fichero que Windows admite, y un número propio") {
 	CHECK(makeFileName("La cueva del Ñandú (2)") == "la-cueva-del-nandu-2");
-	CHECK(makeFileName("") == "nivel");
-	CHECK(makeFileName("¿¡!?") == "nivel");
-	CHECK(makeFileName("con") == "nivel-con");
+	CHECK(makeFileName("") == "level");
+	CHECK(makeFileName("¿¡!?") == "level");
+	CHECK(makeFileName("con") == "level-con");
 	CHECK(makeFileName("../../fuera") == "fuera");
 	CHECK(makeFileName(std::string(300, 'x')).size() == 40);
 	Blueprint sample = read(kSample);
@@ -247,11 +247,11 @@ TEST_CASE("Un nivel propio se juega: la pista lleva a la llave, a la puerta y a 
 TEST_CASE("La pista no se empeña en abrir una puerta que no hace falta") {
 	// La puerta violeta corta el camino corto y no tiene la llave a mano; por abajo se llega dando un rodeo.
 	const Blueprint sample = read(R"(mesh-maze 1
-gravedad: no
+gravity: no
 
-planta 1
+floor 1
 +---+---+---+
-|I  A     S |
+|S  A     E |
 +   +---+   +
 |       | a |
 +   +---+   +
@@ -266,11 +266,11 @@ planta 1
 TEST_CASE("Con puertas liadas, la pista encuentra el orden en que hay que abrirlas") {
 	// La llave violeta está justo detrás de su propia puerta, pero también se llega a ella por la naranja.
 	const Blueprint sample = read(R"(mesh-maze 1
-gravedad: no
+gravity: no
 
-planta 1
+floor 1
 +---+---+---+---+
-|I  A a   S     |
+|S  A a   E     |
 +   +---+-C-+---+
 |     b B c     |
 +---+---+---+---+

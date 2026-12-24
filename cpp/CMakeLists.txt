@@ -26,6 +26,7 @@ add_library(mesh_maze_core STATIC
 	src/core/editor.cpp
 	src/core/lock.cpp
 	src/core/decor.cpp
+	src/core/language.cpp
 	src/core/level.cpp
 	src/core/session.cpp
 	src/core/hearing.cpp
@@ -48,6 +49,7 @@ add_executable(mesh_maze_tests
 	tests/editor_tests.cpp
 	tests/decor_tests.cpp
 	tests/progress_tests.cpp
+	tests/language_tests.cpp
 	tests/hearing_tests.cpp
 	tests/music_tests.cpp
 	src/audio/music.cpp
@@ -55,6 +57,8 @@ add_executable(mesh_maze_tests
 target_link_libraries(mesh_maze_tests PRIVATE mesh_maze_core)
 target_include_directories(mesh_maze_tests PRIVATE third_party tests)
 target_compile_options(mesh_maze_tests PRIVATE ${MESH_MAZE_WARNINGS})
+# Una prueba busca en el código los textos sin traducir.
+target_compile_definitions(mesh_maze_tests PRIVATE MESH_MAZE_SOURCES="${CMAKE_SOURCE_DIR}/src")
 if(MINGW)
 	# Sin DLL de MinGW: se ejecuta igual desde cualquier consola.
 	target_link_options(mesh_maze_tests PRIVATE -static)

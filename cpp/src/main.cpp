@@ -2,8 +2,8 @@
 // leer el teclado, el ratón y el mando, avanzar el juego y dibujar.
 //
 //     mesh_maze                          jugar
-//     mesh_maze --data progreso.txt      guardar el progreso en ese fichero
-//     mesh_maze --script guion.txt       probar el juego con un guion (ver app/script.h)
+//     mesh_maze --data progress.txt      guardar el progreso en ese fichero
+//     mesh_maze --script script.txt      probar el juego con un guion (ver app/script.h)
 #include "app/app.h"
 #include "app/script.h"
 #include "app/text_file.h"
@@ -44,7 +44,11 @@ Arguments readArguments(int argc, char* argv[]) {
 	// Un guion no toca el progreso de verdad: solo guarda si se le dice dónde.
 	if (arguments.dataPath.empty() && arguments.scriptPath.empty()) {
 		if (char* folder = SDL_GetPrefPath(nullptr, "Mesh Maze")) { // en Windows, dentro de %APPDATA%
-			arguments.dataPath = std::string(folder) + "progreso.txt";
+			arguments.dataPath = std::string(folder) + "progress.txt";
+			// Antes estaba en español: quien ya había jugado conserva sus estrellas.
+			if (!SDL_GetPathInfo(arguments.dataPath.c_str(), nullptr)) {
+				SDL_RenamePath((std::string(folder) + "progreso.txt").c_str(), arguments.dataPath.c_str());
+			}
 			SDL_free(folder);
 		}
 	}
@@ -64,7 +68,7 @@ void saveShot(SDL_Window* window, const std::string& path) {
 	glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, image->pixels);
 	SDL_FlipSurface(image, SDL_FLIP_VERTICAL);
 	if (!SDL_SaveBMP(image, path.c_str())) {
-		SDL_Log("No se ha podido guardar %s: %s", path.c_str(), SDL_GetError());
+		SDL_Log("Cannot save %s: %s", path.c_str(), SDL_GetError());
 	}
 	SDL_DestroySurface(image);
 }
@@ -93,7 +97,7 @@ void runScript(SDL_Window* window, const Arguments& arguments) {
 	constexpr double kFrameSeconds = 1.0 / 60; // tiempo fijo: el guion da siempre el mismo resultado
 	const std::optional<std::string> commands = loadText(arguments.scriptPath);
 	if (!commands) {
-		fail("No se puede leer " + arguments.scriptPath);
+		fail("Cannot read " + arguments.scriptPath);
 	}
 	App app(window, arguments.dataPath);
 	Script script(*commands);
@@ -122,7 +126,7 @@ void runScript(SDL_Window* window, const Arguments& arguments) {
 void run(const Arguments& arguments) {
 	const bool isScript = !arguments.scriptPath.empty();
 	if (!SDL_Init(SDL_INIT_VIDEO) || !TTF_Init()) {
-		fail("No se puede arrancar SDL");
+		fail("SDL cannot start");
 	}
 	if (isScript) {
 		SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"); // un guion no hace ruido
@@ -147,12 +151,12 @@ void run(const Arguments& arguments) {
 		SDL_DestroyWindow
 	);
 	if (!window) {
-		fail("No se puede abrir la ventana");
+		fail("The window cannot be opened");
 	}
 	SDL_SetWindowMinimumSize(window.get(), 960, 540);
 	const SDL_GLContext context = SDL_GL_CreateContext(window.get());
 	if (!context || !loadGl()) {
-		fail("Hace falta una tarjeta gráfica con OpenGL 3.3");
+		fail("A graphics card with OpenGL 3.3 is needed");
 	}
 	SDL_GL_SetSwapInterval(isScript ? 0 : 1);
 	if (isScript) {

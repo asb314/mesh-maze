@@ -17,7 +17,7 @@ LevelLibrary::LevelLibrary(const std::string& folder) : m_folder(folder) {
 	}
 	if (!SDL_GetPathInfo(m_folder.c_str(), nullptr)) {
 		SDL_CreateDirectory(m_folder.c_str());
-		saveText(m_folder + "ejemplo.txt", kExampleLevel);
+		saveText(m_folder + "example.txt", kExampleLevel);
 	}
 	refresh();
 }
@@ -110,7 +110,7 @@ void LevelLibrary::openFolder() const {
 		}
 	}
 	if (!SDL_OpenURL(address.c_str())) {
-		SDL_Log("No se ha podido abrir la carpeta: %s", SDL_GetError());
+		SDL_Log("Cannot open the folder: %s", SDL_GetError());
 	}
 }
 

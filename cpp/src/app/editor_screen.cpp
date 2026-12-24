@@ -2,6 +2,8 @@
 
 #include "app/palette.h"
 #include "app/scene_builder.h"
+#include "core/language.h"
+#include "core/lock.h"
 
 #include <algorithm>
 #include <cmath>
@@ -25,19 +27,21 @@ struct ToolText {
 	const char* name;
 	const char* help;
 };
-constexpr ToolText kTools[] = {
-	{"Pasos", "Arrastra para abrir un pasillo; con el botón derecho, para cerrarlo. Un clic junto a una pared la quita o la pone"},
-	{"Subidas", "Clic: abrir el paso a la planta de encima · Botón derecho: cerrarlo"},
-	{"Inicio", "Clic, o arrastrar: aquí empieza el jugador"},
-	{"Salida", "Clic, o arrastrar: aquí se gana"},
-	{"Cristales", "Clic, o arrastrar: poner · Botón derecho: quitar"},
-	{"Vigilantes", "Clic: poner un vigilante · Arrastrar: moverlo · Botón derecho: quitarlo"},
-	{"Puertas", "Clic junto a un lado de la celda, o en ▲ ▼: la puerta · En el medio: su llave · Botón derecho: quitar"},
-	{"Paredes", "Clic, o arrastrar: de qué son las paredes de la celda · Botón derecho: lisas"},
-};
-static_assert(std::size(kTools) == kToolCount);
-constexpr const char* kRouteHelp = "Clic: añadir un punto a su ronda · Botón derecho: quitarlo · Arrastrar el vigilante: moverlo";
-constexpr const char* kPatrolNames[] = {"Al azar", "Quieto", "De ronda"};
+
+ToolText textOf(Tool tool) {
+	const ToolText texts[] = {
+		{tr("Passages"), tr("Drag to open a corridor; with the right button, to close it. A click next to a wall removes it or puts it back")},
+		{tr("Ways up"), tr("Click: open the way to the floor above · Right button: close it")},
+		{tr("Start"), tr("Click, or drag: the player starts here")},
+		{tr("Exit"), tr("Click, or drag: the player wins here")},
+		{tr("Crystals"), tr("Click, or drag: add · Right button: remove")},
+		{tr("Guards"), tr("Click: add a guard · Drag: move it · Right button: remove it")},
+		{tr("Doors"), tr("Click near a side of the cell, or on ▲ ▼: the door · In the middle: its key · Right button: remove")},
+		{tr("Walls"), tr("Click, or drag: what the walls of the cell are made of · Right button: plain")},
+	};
+	static_assert(std::size(texts) == kToolCount);
+	return texts[static_cast<int>(tool)];
+}
 
 // Quita la última letra. En UTF-8 puede ocupar varios bytes: los de detrás empiezan por 10.
 void removeLastLetter(std::string& text) {
@@ -65,6 +69,8 @@ void EditorScreen::refresh() {
 		m_preview = std::make_unique<Session>(plan);
 		m_problems = checkBlueprint(plan);
 		m_problem = 0;
+		const bool isPlayable = m_problems.empty() || !m_problems[0].isSerious;
+		m_wayOut = isPlayable ? findWayOut(m_preview->maze(), m_preview->locks()) : std::vector<int>{};
 		m_floor = std::clamp(m_floor, 0, plan.layout.size[1] - 1);
 		if (m_marks.hover.cell >= plan.layout.cellCount()) {
 			m_marks.hover = {};
@@ -74,6 +80,7 @@ void EditorScreen::refresh() {
 		std::transform(steps.begin(), steps.end(), m_marks.reachable.begin(), [](int count) { return count < kUnreachable; });
 	}
 
+	m_marks.wayOut = m_isWayShown ? m_wayOut : std::vector<int>{};
 	m_marks.hoverColor = m_editor.tool == Tool::Lock ? palette::lockRgba(m_editor.lock) : palette::kText;
 
 	// Por dónde anda el vigilante elegido, solo con su herramienta.
@@ -122,18 +129,18 @@ void EditorScreen::place(float width) {
 		addButton({right, 10, size, 34}, label, std::move(press), false, isEnabled);
 		right -= kGap;
 	};
-	addCommand("Salir", 68, true, [this] { m_request = Request::Leave; });
-	addCommand(hasChanges() || m_path.empty() ? "Guardar" : "Guardado", 92, hasChanges() || m_path.empty(), [this] { m_request = Request::Save; });
-	addCommand("Probar · F5", 112, true, [this] { requestTest(false); });
-	addCommand("Rehacer", 84, m_editor.canRedo(), [this] { showCell(m_editor.redo()); });
-	addCommand("Deshacer", 92, m_editor.canUndo(), [this] { showCell(m_editor.undo()); });
+	addCommand(tr("Close"), 68, true, [this] { m_request = Request::Leave; });
+	addCommand(hasChanges() || m_path.empty() ? tr("Save") : tr("Saved"), 92, hasChanges() || m_path.empty(), [this] { m_request = Request::Save; });
+	addCommand(tr("Test · F5"), 112, true, [this] { requestTest(false); });
+	addCommand(tr("Redo"), 84, m_editor.canRedo(), [this] { showCell(m_editor.redo()); });
+	addCommand(tr("Undo"), 92, m_editor.canUndo(), [this] { showCell(m_editor.undo()); });
 	m_nameRect = {kMargin, 10, std::min(right - kMargin - 8, 460.0f), 34};
 
 	// A la izquierda: las herramientas y, debajo, las opciones de la elegida.
 	const float leftWidth = 150;
 	float y = kTop;
 	for (int tool = 0; tool < kToolCount; ++tool) {
-		const std::string label = std::to_string(tool + 1) + "  " + kTools[tool].name;
+		const std::string label = std::to_string(tool + 1) + "  " + textOf(static_cast<Tool>(tool)).name;
 		addButton({kMargin, y, leftWidth, 34}, label, [this, tool] { selectTool(tool); }, static_cast<int>(m_editor.tool) == tool);
 		y += 34 + kGap;
 	}
@@ -152,7 +159,7 @@ void EditorScreen::place(float width) {
 	const float floorHeight = std::min(34.0f, (large.h - 24) / static_cast<float>(maze.size[1]) - kGap);
 	float floorTop = large.y + large.h - static_cast<float>(maze.size[1]) * (floorHeight + kGap) + kGap;
 	if (maze.size[1] > 1) {
-		m_labels.push_back({{floorsLeft - 8, floorTop - 28, 60, 24}, "Planta"});
+		m_labels.push_back({{floorsLeft - 8, floorTop - 28, 60, 24}, tr("Floor")});
 	}
 	for (int floor = maze.size[1] - 1; floor >= 0 && maze.size[1] > 1; --floor) {
 		addButton({floorsLeft, floorTop, 32, floorHeight}, std::to_string(floor + 1), [this, floor] { selectFloor(floor); }, floor == m_floor);
@@ -171,16 +178,14 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		y += kRow + kGap;
 	};
 	if (m_editor.tool == Tool::Material) {
-		constexpr const char* kNames[] = {"Lisa", "Ladrillo", "Piedra", "Metal", "Madera", "Azulejo"};
-		static_assert(std::size(kNames) == kMaterialCount - 1);
 		for (int i = 0; i < kMaterialCount - 1; ++i) {
 			const auto material = static_cast<Material>(i);
 			const Color3& color = palette::kMaterials[i];
-			addSample(kNames[i], {color[0], color[1], color[2]}, m_editor.material == material, [this, material] { m_editor.material = material; });
+			addSample(nameMaterial(material), {color[0], color[1], color[2]}, m_editor.material == material, [this, material] { m_editor.material = material; });
 		}
 	} else if (m_editor.tool == Tool::Lock) {
 		for (int color = 0; color < kMaxDoors; ++color) {
-			addSample(palette::kLocks[color].name, palette::lockRgba(color), m_editor.lock == color, [this, color] { m_editor.lock = color; });
+			addSample(nameLock(color), palette::lockRgba(color), m_editor.lock == color, [this, color] { m_editor.lock = color; });
 		}
 	} else if (m_editor.tool == Tool::Guard) {
 		const int count = static_cast<int>(plan.guards.size());
@@ -191,9 +196,10 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		}
 		y += kRow + kGap + 6;
 		if (m_editor.guard() < count) {
+			const char* names[] = {tr("Random"), tr("Still"), tr("Route")};
 			for (int i = 0; i < 3; ++i) {
 				const auto patrol = static_cast<Patrol>(i);
-				addButton({x, y, width, kRow}, kPatrolNames[i], [this, patrol] { m_editor.setPatrol(patrol); }, plan.guards[m_editor.guard()].patrol == patrol);
+				addButton({x, y, width, kRow}, names[i], [this, patrol] { m_editor.setPatrol(patrol); }, plan.guards[m_editor.guard()].patrol == patrol);
 				y += kRow + kGap;
 			}
 		}
@@ -202,9 +208,9 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 
 void EditorScreen::placeSettings(float x, float y, float width) {
 	const Blueprint& plan = blueprint();
-	addButton({x, y, width, kRow}, m_isViewLarge ? "Plano en grande · Tab" : "3D en grande · Tab", [this] { m_isViewLarge = !m_isViewLarge; });
+	addButton({x, y, width, kRow}, m_isViewLarge ? tr("Larger plan · Tab") : tr("Larger 3D · Tab"), [this] { m_isViewLarge = !m_isViewLarge; });
 	y += kRow + 10;
-	const std::pair<const char*, int> sizes[] = {{"Ancho", 0}, {"Fondo", 2}, {"Plantas", 1}};
+	const std::pair<const char*, int> sizes[] = {{tr("Width"), 0}, {tr("Depth"), 2}, {tr("Floors"), 1}};
 	for (const auto& [name, axis] : sizes) {
 		m_labels.push_back({{x, y, width - 124, kRow}, name});
 		m_labels.push_back({{x + width - 84, y, 44, kRow}, std::to_string(plan.layout.size[axis])});
@@ -216,10 +222,14 @@ void EditorScreen::placeSettings(float x, float y, float width) {
 		}
 		y += kRow + kGap;
 	}
-	m_labels.push_back({{x, y, width - 124, kRow}, "Gravedad"});
-	addButton({x + width - 120, y, 120, kRow}, plan.gravity ? "Sí" : "No", [this] { m_editor.setGravity(!blueprint().gravity); }, plan.gravity);
+	m_labels.push_back({{x, y, width - 124, kRow}, tr("Gravity")});
+	addButton({x + width - 120, y, 120, kRow}, plan.gravity ? tr("Yes") : tr("No"), [this] { m_editor.setGravity(!blueprint().gravity); }, plan.gravity);
 	y += kRow + 12;
-	addButton({x, y, width, kRow}, "Pasillos al azar", [this] {
+	const bool hasWay = !m_wayOut.empty();
+	const std::string way = hasWay ? trCount(static_cast<int>(m_wayOut.size()) - 1, "Way out · 1 step", "Way out · {} steps") : tr("Way out");
+	addButton({x, y, width, kRow}, way, [this] { m_isWayShown = !m_isWayShown; }, hasWay && m_isWayShown, hasWay);
+	y += kRow + kGap;
+	addButton({x, y, width, kRow}, tr("Random passages"), [this] {
 		std::string seed;
 		for (int i = 0; i < 5; ++i) {
 			seed += static_cast<char>('a' + SDL_rand(26));
@@ -227,9 +237,9 @@ void EditorScreen::placeSettings(float x, float y, float width) {
 		m_editor.shufflePassages(seed);
 	});
 	y += kRow + kGap;
-	addButton({x, y, width, kRow}, "Vaciar", [this] { m_editor.clear(); });
+	addButton({x, y, width, kRow}, tr("Clear"), [this] { m_editor.clear(); });
 	y += kRow + 12;
-	m_labels.push_back({{x, y, width, 22}, "Consejo al empezar"});
+	m_labels.push_back({{x, y, width, 22}, tr("Tip at the start")});
 	m_tipRect = {x, y + 28, width, kRow};
 }
 
@@ -274,13 +284,13 @@ void EditorScreen::requestTest(bool isFromHere) {
 	refresh();
 	m_testCell = isFromHere ? m_marks.hover.cell : -1;
 	if (isFromHere && m_testCell < 0) {
-		notify("Para probar desde una celda, pon el ratón encima y pulsa F6", palette::kGold);
+		notify(tr("To test from a cell, point at it and press F6"), palette::kGold);
 	} else if (m_testCell == blueprint().layout.exit) {
-		notify("Desde la salida no hay nada que probar", palette::kGold);
+		notify(tr("There is nothing to test from the exit"), palette::kGold);
 	} else if (!isFromHere && !m_problems.empty() && m_problems[0].isSerious) {
 		m_problem = 0;
 		showCell(m_problems[0].cell);
-		notify("Aún no se puede probar: " + m_problems[0].text, palette::kRed);
+		notify(tr("It can't be tested yet: {}", m_problems[0].text), palette::kRed);
 	} else {
 		m_request = Request::Test;
 	}
@@ -296,12 +306,12 @@ Blueprint EditorScreen::testBlueprint() const {
 
 void EditorScreen::finishSave(const std::string& path) {
 	if (path.empty()) {
-		notify("No se ha podido guardar", palette::kRed);
+		notify(tr("It could not be saved"), palette::kRed);
 		return;
 	}
 	m_path = path;
 	m_editor.markSaved();
-	notify("Guardado en «Mis niveles»", palette::kGreen);
+	notify(tr("Saved to My levels"), palette::kGreen);
 }
 
 void EditorScreen::notify(const std::string& text, const Rgba& color) {
@@ -392,8 +402,9 @@ void EditorScreen::handleKey(SDL_Scancode key, bool isCtrl, bool isShift) {
 Camera EditorScreen::viewCamera() const {
 	const Cell& size = blueprint().layout.size;
 	const Vec3 center = {size[0] / 2.0, size[1] / 2.0, size[2] / 2.0};
-	// `length(center)` es medio laberinto en diagonal: desde el doble de lejos, o casi, se ve entero.
-	return {center - basisOf(m_look).forward * (length(center) * 1.8 * m_zoom), m_look};
+	// `length(center)` es medio laberinto en diagonal: desde aquí se ve entero, se gire como se gire.
+	const double narrowness = std::min(1.0f, m_view.w / m_view.h); // si es más alta que ancha, desde más lejos
+	return {center - basisOf(m_look).forward * (length(center) * 1.65 / narrowness * m_zoom), m_look};
 }
 
 // La celda cuyo punto cae bajo el ratón en el 3D, o -1. Durante un trazo solo valen la celda por la que va
@@ -413,8 +424,8 @@ int EditorScreen::pickCell(float x, float y) const {
 		}
 		const auto [u, v, distance] = projectPoint(matrix, centerOf(maze.cellOf(cell)));
 		const double away = std::hypot((u + 1) / 2 * m_view.w + m_view.x - x, (1 - v) / 2 * m_view.h + m_view.y - y);
-		// De las que están cerca del ratón, mejor las de delante.
-		const double score = away + distance;
+		// De las que están cerca del ratón, mejor las de la planta encendida y las de delante.
+		const double score = away + distance + (maze.cellOf(cell)[1] == m_floor ? 0 : 6);
 		if (distance > 0 && away < kPickReach && score < bestScore) {
 			best = cell;
 			bestScore = score;
@@ -510,7 +521,7 @@ Scene EditorScreen::buildScene(double time) {
 	const Maze& maze = plan.layout;
 	const Camera camera = viewCamera();
 	const Vec3 center = {maze.size[0] / 2.0, maze.size[1] / 2.0, maze.size[2] / 2.0};
-	Scene scene = buildMapScene(*m_preview, m_look, length(camera.eye - center), true, time);
+	Scene scene = buildMapScene(*m_preview, m_look, length(camera.eye - center), true, time, m_floor);
 
 	scene.addCube(centerOf(maze.cellOf(maze.start)), 0.26, 0, palette::kPlayer, 2);
 	// Las puertas sin llave y las llaves sin puerta no están en la partida: se marcan con un punto.
@@ -518,15 +529,22 @@ Scene EditorScreen::buildScene(double time) {
 		const LockPlan& lock = plan.locks[color];
 		if (lock.hasDoor() && !lock.hasKey()) {
 			const Vec3 middle = (centerOf(maze.cellOf(lock.cell)) + centerOf(maze.cellOf(maze.neighborOf(lock.cell, lock.direction)))) * 0.5;
-			scene.addPoint(middle, palette::kLocks[color].color, 0.4);
+			scene.addPoint(middle, palette::kLocks[color], 0.4);
 		} else if (lock.hasKey() && !lock.hasDoor()) {
-			scene.addPoint(centerOf(maze.cellOf(lock.keyCell)), palette::kLocks[color].color, 0.4);
+			scene.addPoint(centerOf(maze.cellOf(lock.keyCell)), palette::kLocks[color], 0.4);
 		}
 	}
-	for (std::size_t i = 1; i < m_marks.route.size(); ++i) {
-		scene.addLine(centerOf(maze.cellOf(m_marks.route[i - 1])), centerOf(maze.cellOf(m_marks.route[i])), palette::kGuard, 3);
+	const auto addTrail = [&](const std::vector<int>& cells, const Color3& color) {
+		for (std::size_t i = 1; i < cells.size(); ++i) {
+			scene.addLine(centerOf(maze.cellOf(cells[i - 1])), centerOf(maze.cellOf(cells[i])), color, 6);
+		}
+	};
+	addTrail(m_marks.wayOut, palette::kVisited);
+	addTrail(m_marks.route, palette::kGuard);
+	// Dónde acaba cada planta; la del plano, enmarcada, y la celda que se señala.
+	for (int floor = 1; floor < maze.size[1]; ++floor) {
+		scene.addBox({center[0], static_cast<double>(floor), center[2]}, {center[0], 0, center[2]}, palette::kFrame, 1);
 	}
-	// La planta del plano, enmarcada, y la celda que se señala.
 	if (maze.size[1] > 1) {
 		scene.addBox({center[0], m_floor + 0.5, center[2]}, {center[0], 0.5, center[2]}, palette::kFloorFrame, 2);
 	}
@@ -557,8 +575,8 @@ void EditorScreen::draw(Canvas& canvas, double time) {
 			canvas.drawText(label.text, 16, label.rect.x + 2, label.rect.y + 4, palette::kTextDim);
 		}
 	}
-	drawField(canvas, m_nameRect, Field::Name, blueprint().name, "Escribe aquí un nombre", time);
-	drawField(canvas, m_tipRect, Field::Tip, blueprint().tip, "Ninguno", time);
+	drawField(canvas, m_nameRect, Field::Name, blueprint().name, tr("Type a name here"), time);
+	drawField(canvas, m_tipRect, Field::Tip, blueprint().tip, tr("None"), time);
 	drawStatus(canvas, time);
 }
 
@@ -587,9 +605,9 @@ void EditorScreen::drawField(Canvas& canvas, const Rect& rect, Field field, cons
 std::string EditorScreen::helpText() const {
 	const std::vector<GuardPlan>& guards = blueprint().guards;
 	if (m_marks.guard >= 0 && guards[m_marks.guard].patrol == Patrol::Route) {
-		return kRouteHelp;
+		return tr("Click: add a stop to its route · Right button: remove it · Drag the guard: move it");
 	}
-	return kTools[static_cast<int>(m_editor.tool)].help;
+	return textOf(m_editor.tool).help;
 }
 
 void EditorScreen::drawStatus(Canvas& canvas, double time) {
@@ -600,14 +618,14 @@ void EditorScreen::drawStatus(Canvas& canvas, double time) {
 	const bool isFine = m_problems.empty();
 	const bool isSerious = !isFine && m_problems[m_problem].isSerious;
 	const Rgba& color = isFine ? palette::kGreen : isSerious ? palette::kRed : palette::kGold;
-	std::string text = isFine ? "Sin fallos: se puede terminar" : m_problems[m_problem].text;
+	std::string text = isFine ? tr("No problems: it can be finished") : m_problems[m_problem].text;
 	if (m_problems.size() > 1) {
-		text += " (" + std::to_string(m_problem + 1) + " de " + std::to_string(m_problems.size()) + ")";
+		text += " (" + tr("{} of {}", m_problem + 1, m_problems.size()) + ")";
 	}
 	canvas.fillRect({kMargin, m_problemRect.y + 7, 12, 12}, color, 6);
 	canvas.drawText(text, 17, kMargin + 20, m_problemRect.y, color);
 	const bool isInView = m_view.contains(m_mouseX, m_mouseY);
-	const char* keys = isInView ? "Arrastrar el fondo: girar · Rueda: acercar" : "Rueda: planta · F6: probar desde aquí";
+	const char* keys = isInView ? tr("Drag the background: turn · Wheel: zoom") : tr("Wheel: floor · F6: test from here");
 	canvas.drawText(keys, 15, m_width - kMargin, m_problemRect.y + 2, palette::kTextOff, Align::Right);
 }
 

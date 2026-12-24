@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/difficulty.h"
+#include "core/language.h"
 #include "core/level.h"
 
 #include <map>
@@ -20,6 +21,7 @@ struct Settings {
 	bool fullscreen = false;
 	bool keyLights = true; // enseñar en la partida las teclas por las que hay paso
 	WallView view = WallView::Mesh;
+	Language language = Language::English;
 };
 
 struct LevelRecord {
@@ -35,7 +37,7 @@ struct Progress {
 	Settings settings;
 	Difficulty difficulty = Difficulty::Medium; // la de los laberintos al azar
 	// Con Difficulty::Custom, cómo los quiere el jugador.
-	Level freeMaze = {"libre", "A mi gusto", "", 5, "", false, false, Material::Mixed, 3};
+	Level freeMaze = {"libre", "Custom", "", 5, "", false, false, Material::Mixed, 3};
 
 	LevelRecord recordOf(const std::string& levelId) const;
 	// Apunta una partida terminada: suma las estrellas y se queda con el mejor tiempo.

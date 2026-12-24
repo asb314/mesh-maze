@@ -6,6 +6,8 @@
 #include "app/text_file.h"
 #include "core/blueprint_text.h"
 #include "core/hearing.h"
+#include "core/language.h"
+#include "core/lock.h"
 
 #include <algorithm>
 #include <cmath>
@@ -65,7 +67,7 @@ int countKeys(const Session& session) {
 } // namespace
 
 App::App(SDL_Window* window, const std::string& savePath)
-	: m_window(window), m_savePath(savePath), m_library(savePath.empty() ? "" : folderOf(savePath) + "niveles/") {
+	: m_window(window), m_savePath(savePath), m_library(savePath.empty() ? "" : folderOf(savePath) + "levels/") {
 	if (!savePath.empty()) {
 		m_progress = Progress::fromText(loadText(savePath).value_or(""));
 	}
@@ -73,8 +75,9 @@ App::App(SDL_Window* window, const std::string& savePath)
 	openScreen(Screen::Title);
 }
 
-// Lleva los ajustes a la ventana y al sonido.
+// Lleva los ajustes a los textos, a la ventana y al sonido.
 void App::applySettings() {
+	setLanguage(m_progress.settings.language);
 	m_sounds.setVolume(m_progress.settings.volume);
 	m_sounds.setMusicVolume(m_progress.settings.music);
 	SDL_SetWindowFullscreen(m_window, m_progress.settings.fullscreen);
@@ -207,11 +210,11 @@ std::string App::sessionTitle() const {
 	const Blueprint& blueprint = m_session->blueprint();
 	switch (m_origin) {
 	case Origin::Campaign:
-		return std::to_string(m_levelIndex + 1) + " · " + blueprint.name;
+		return std::to_string(m_levelIndex + 1) + " · " + tr(blueprint.name);
 	case Origin::Random:
-		return blueprint.name + " · " + blueprint.seed;
+		return tr(blueprint.name) + " · " + blueprint.seed;
 	case Origin::Test:
-		return "Prueba · " + blueprint.name;
+		return tr("Test · {}", blueprint.name);
 	case Origin::Own:
 		break;
 	}
@@ -718,21 +721,22 @@ void App::draw() {
 			// La pantalla se tiñe de rojo, se aclara en menos de un segundo y queda el aviso.
 			const auto flash = static_cast<float>(std::max(0.0, m_caughtLeft - kCaughtSeconds + 0.8) * 0.6);
 			m_canvas.fillRect({0, 0, m_canvas.width(), Canvas::kHeight}, {0.8f, 0.05f, 0.03f, flash});
-			const char* notice = "¡Te han atrapado! Vuelves al principio, con tus cristales";
+			const char* notice = tr("You've been caught! Back to the start, with your crystals");
 			drawNotice(m_canvas, notice, 556, static_cast<float>(std::min(1.0, m_caughtLeft)));
 		} else if (const int lock = m_session->blockingLock(); lock >= 0) {
-			drawNotice(m_canvas, std::string("Cerrada: busca la llave ") + palette::kLocks[m_session->locks()[lock].color].name, 556);
+			drawNotice(m_canvas, tr("Locked: find the {} key", nameLock(m_session->locks()[lock].color)), 556);
 		} else if (left > 0 && !m_session->blueprint().tip.empty()) {
-			drawNotice(m_canvas, nameControls(m_session->blueprint().tip), 556, static_cast<float>(std::min(1.0, left)));
+			const std::string& tip = m_session->blueprint().tip;
+			const bool isOurs = m_origin == Origin::Campaign; // los de los niveles propios, tal como estén escritos
+			drawNotice(m_canvas, nameControls(isOurs ? tr(tip) : tip), 556, static_cast<float>(std::min(1.0, left)));
 		}
 	} else if (m_screen == Screen::Map) {
 		const bool hasZones = m_session->blueprint().hasZones();
-		const std::string legend = std::string("Dorado: salida · Verde: recorrido · ") +
-								   (hasZones ? "Puntos: zonas · " : "") +
-								   "Cabos sueltos: pasos sin cruzar · {mapa}: volver";
+		const char* legend = hasZones ? tr("Gold: exit · Green: your route · Dots: zones · Loose ends: ways not taken · {map}: back")
+									  : tr("Gold: exit · Green: your route · Loose ends: ways not taken · {map}: back");
 		drawNotice(m_canvas, nameControls(legend), 660);
 	} else if (m_screen == Screen::Review) {
-		const char* legend = "El laberinto entero; en verde, tu recorrido · {mirar}: girar · {elegir}: volver";
+		const char* legend = tr("The whole maze; your route, in green · {look}: turn · {select}: back");
 		drawNotice(m_canvas, nameControls(legend), 660);
 	} else {
 		drawScreen();

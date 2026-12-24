@@ -115,7 +115,7 @@ void addKey(Scene& scene, const Vec3& center, double time, const Color3& color) 
 void addKeys(Scene& scene, const Session& session, double time) {
 	for (const Lock& lock : session.locks()) {
 		if (!lock.hasKey) {
-			addKey(scene, centerOf(session.maze().cellOf(lock.keyCell)), time, palette::kLocks[lock.color].color);
+			addKey(scene, centerOf(session.maze().cellOf(lock.keyCell)), time, palette::kLocks[lock.color]);
 		}
 	}
 }
@@ -131,8 +131,14 @@ void addDoors(Scene& scene, const Session& session) {
 			panel.from = {kHatchFrom, kHatchFrom};
 			panel.to = {kHatchTo, kHatchTo};
 		}
-		scene.doors.push_back({panel, palette::kLocks[lock.color].color, lock.openness});
+		scene.doors.push_back({panel, palette::kLocks[lock.color], lock.openness});
 	}
+}
+
+// El mismo color, apagado.
+Color3 dim(const Color3& color) {
+	constexpr float kLeft = 0.42f;
+	return {color[0] * kLeft, color[1] * kLeft, color[2] * kLeft};
 }
 
 void addHintPath(Scene& scene, const Session& session, const Vec3& offset, double lineWidth) {
@@ -184,7 +190,7 @@ Scene buildPlayScene(const Session& session, WallView view, double blend, double
 	return scene;
 }
 
-Scene buildMapScene(const Session& session, const Look& look, double distance, bool showAll, double time) {
+Scene buildMapScene(const Session& session, const Look& look, double distance, bool showAll, double time, int brightFloor) {
 	const Maze& maze = session.maze();
 	const Vec3 center = {maze.size[0] / 2.0, maze.size[1] / 2.0, maze.size[2] / 2.0}; // y también medio lado
 	Scene scene;
@@ -199,8 +205,8 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, b
 	addKeys(scene, session, time);
 	for (const Lock& lock : session.locks()) {
 		if (!lock.isOpen) {
-			addFrame(scene, session, lock.cell, lock.direction, 0.8, palette::kLocks[lock.color].color, 5);
-			addFrame(scene, session, lock.cell, lock.direction, 0.4, palette::kLocks[lock.color].color, 5);
+			addFrame(scene, session, lock.cell, lock.direction, 0.8, palette::kLocks[lock.color], 5);
+			addFrame(scene, session, lock.cell, lock.direction, 0.4, palette::kLocks[lock.color], 5);
 		}
 	}
 	// Los vigilantes solo salen en el mapa cuando pasan por lo ya explorado.
@@ -217,12 +223,14 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, b
 			continue;
 		}
 		const Vec3 from = centerOf(maze.cellOf(index));
+		const bool isBright = brightFloor < 0 || maze.cellOf(index)[1] == brightFloor;
+		const auto shade = [&](const Color3& color) { return isBright ? color : dim(color); };
 		if (maze.linkCount(index) == 0) {
-			scene.addPoint(from, palette::kPassage, 0.07); // en el editor: aún no lleva a ningún sitio
+			scene.addPoint(from, shade(palette::kPassage), 0.07); // en el editor: aún no lleva a ningún sitio
 		} else if (hasZones) {
-			scene.addPoint(from, palette::kMaterials[static_cast<int>(session.blueprint().materials[index])], 0.24);
+			scene.addPoint(from, shade(palette::kMaterials[static_cast<int>(session.blueprint().materials[index])]), isBright ? 0.24 : 0.12);
 		} else {
-			scene.addPoint(from, session.hasVisited(index) ? palette::kVisited : palette::kPassage, 0.12);
+			scene.addPoint(from, shade(session.hasVisited(index) ? palette::kVisited : palette::kPassage), 0.12);
 		}
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
 			if (!maze.hasLink(index, direction)) {
@@ -232,11 +240,11 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, b
 			// Cada celda pinta su mitad del pasillo. Así, un paso sin cruzar queda como un cabo suelto.
 			const Vec3 middle = (from + to) * 0.5;
 			if (session.hasCrossed(index, direction)) {
-				scene.addLine(from, middle, palette::kVisited, 5);
+				scene.addLine(from, middle, shade(palette::kVisited), 5);
 			} else if (index == current && !showAll) {
 				scene.addLine(from, middle, palette::kNearby, 4);
 			} else {
-				scene.addLine(from, middle, palette::kPassage, 3);
+				scene.addLine(from, middle, shade(palette::kPassage), 3);
 			}
 		}
 	}

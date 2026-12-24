@@ -23,19 +23,15 @@ inline constexpr Color3 kGuard = {1.0f, 0.22f, 0.16f};
 inline constexpr Color3 kFrame = {0.16f, 0.2f, 0.32f};
 
 // Cada puerta y su llave, por su Lock::color. Son bien distintos entre sí y de los demás.
-struct LockColor {
-	Color3 color;
-	const char* name;
-};
-inline constexpr LockColor kLocks[] = {
-	{{0.68f, 0.38f, 1.0f}, "violeta"},
-	{{1.0f, 0.5f, 0.1f}, "naranja"},
-	{{0.95f, 0.97f, 1.0f}, "blanca"},
+inline constexpr Color3 kLocks[] = {
+	{0.68f, 0.38f, 1.0f},
+	{1.0f, 0.5f, 0.1f},
+	{0.95f, 0.97f, 1.0f},
 };
 static_assert(std::size(kLocks) == kMaxDoors);
 
 inline constexpr Rgba lockRgba(int lock) {
-	const Color3& color = kLocks[lock].color;
+	const Color3& color = kLocks[lock];
 	return {color[0], color[1], color[2]};
 }
 

@@ -93,6 +93,7 @@ private:
 	int m_revision = -1;
 	std::unique_ptr<Session> m_preview;
 	std::vector<Problem> m_problems;
+	std::vector<int> m_wayOut; // vacío si no se puede terminar
 	PlanView::Marks m_marks;
 	std::size_t m_problem = 0; // el que se enseña abajo
 
@@ -100,6 +101,7 @@ private:
 	bool m_isViewLarge = false; // el 3D en medio y el plano a la derecha
 	Look m_look = {0.55, -0.6};
 	double m_zoom = 1;
+	bool m_isWayShown = false;	// se enseña el camino a la salida
 	bool m_isTurning = false; // se arrastra el 3D para girarlo
 	int m_testCell = -1;	  // desde dónde se prueba; -1, desde el inicio
 

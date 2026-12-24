@@ -20,7 +20,7 @@ namespace meshmaze {
 //     wheel 1           gira la rueda
 //     down Left_Ctrl    pulsa una tecla sin soltarla
 //     up Left_Ctrl      y la suelta
-//     type Mi_nivel     escribe un texto
+//     type My_level     escribe un texto
 //     button a 0.5      pulsa un botón de un mando simulado (a, b, x, y, start, leftshoulder, dpup...)
 //     stick left 0 -1   pone así una palanca (left o right), hasta nueva orden
 //     unplug            desenchufa el mando

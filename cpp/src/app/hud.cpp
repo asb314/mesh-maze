@@ -1,6 +1,7 @@
 #include "app/hud.h"
 
 #include "app/palette.h"
+#include "core/language.h"
 
 #include <algorithm>
 #include <cmath>
@@ -80,9 +81,9 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 	const float middle = canvas.width() / 2;
 	const std::string title = canvas.shorten(fullTitle, 20, middle - 130); // sin llegar al reloj
 
-	std::string rules = session.hasGravity() ? "Con gravedad" : "Volando";
+	std::string rules = session.hasGravity() ? tr("With gravity") : tr("Flying");
 	if (const std::size_t guards = session.guards().size(); guards > 0) {
-		rules += guards == 1 ? " · 1 vigilante" : " · " + std::to_string(guards) + " vigilantes";
+		rules += " · " + trCount(static_cast<int>(guards), "1 guard", "{} guards");
 	}
 	const float textWidth = std::max(canvas.textWidth(title, 20), canvas.textWidth(rules, 15));
 	canvas.fillRect({14, 12, std::max(150.0f, textWidth + 28), 58}, palette::kPanel, 10);
@@ -120,28 +121,28 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 
 void drawExitMarker(Canvas& canvas, const Session& session, const Camera& camera) {
 	const Vec3 exit = centerOf(session.maze().cellOf(session.maze().exit));
-	drawMarker(canvas, camera, exit, "salida", palette::kGold);
+	drawMarker(canvas, camera, exit, tr("exit"), palette::kGold);
 }
 
 void drawGuardMarkers(Canvas& canvas, const Session& session, const Camera& camera) {
 	for (const Guard& guard : session.guards()) {
 		if (guard.isChasing()) {
-			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, "te sigue", palette::kRed); // encima
+			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("chasing"), palette::kRed); // encima
 		}
 	}
 }
 
 std::array<std::string, 6> moveLabels(const Gamepad& gamepad, bool useGamepad) {
 	if (!useGamepad) {
-		return {"W", "A", "S", "D", "Espacio ↑", "Mayús ↓"};
+		return {"W", "A", "S", "D", tr("Space") + std::string(" ↑"), tr("Shift") + std::string(" ↓")};
 	}
 	return {
 		"↑",
 		"←",
 		"↓",
 		"→",
-		gamepad.nameOf(SDL_GAMEPAD_BUTTON_SOUTH) + " subir",
-		gamepad.nameOf(SDL_GAMEPAD_BUTTON_EAST) + " bajar",
+		gamepad.nameOf(SDL_GAMEPAD_BUTTON_SOUTH) + " " + tr("up"),
+		gamepad.nameOf(SDL_GAMEPAD_BUTTON_EAST) + " " + tr("down"),
 	};
 }
 

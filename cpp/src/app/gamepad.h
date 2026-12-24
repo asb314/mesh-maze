@@ -38,8 +38,8 @@ private:
 	SDL_Gamepad* m_pad = nullptr;
 };
 
-// Pone en un texto el nombre de la tecla o del botón que toque. Por ejemplo, «{subir} sube» queda en
-// «Espacio sube» o, con `useGamepad`, en «A sube». Los nombres posibles están en gamepad.cpp.
+// Pone en un texto el nombre de la tecla o del botón que toque. Por ejemplo, «{up}: climb» queda en
+// «Space: climb» o, con `useGamepad`, en «A: climb». Los nombres posibles están en gamepad.cpp.
 std::string nameControls(std::string text, const Gamepad& gamepad, bool useGamepad);
 
 } // namespace meshmaze

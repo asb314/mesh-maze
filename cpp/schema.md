@@ -28,7 +28,8 @@ cpp/
 | `maze.h` | `Maze`: crear el laberinto, buscar caminos, listar paredes y chocar con ellas |
 | `movement.h` | un instante de movimiento, volando (`stepFlight`) o andando (`stepWalk`) |
 | `guard.h` | `Guard`: un vigilante, con su ronda, lo que ve y cómo persigue |
-| `lock.h` | `Lock`: una puerta de color y su llave, dónde se ponen y qué hace falta abrir para salir |
+| `lock.h` | `Lock`: una puerta de color y su llave, dónde se ponen, qué hace falta abrir y el camino entero a la salida |
+| `language.h` | `tr`: los textos del juego en el idioma elegido, y sus traducciones |
 | `level.h` | `Level`, la receta de un nivel, y la lista de los del juego |
 | `blueprint.h` | `Blueprint`: el plano de un nivel, con todo en su sitio. Sale de una receta, de un fichero o del editor |
 | `blueprint_text.h` | el plano como texto dibujado: escribirlo y leerlo |
@@ -76,7 +77,7 @@ cpp/
 - `EditorScreen` pasa del ratón a un `Spot` (una celda o uno de sus lados), en el plano o en el 3D, y se lo da
   a `Editor` como un trazo: `press`, `drag` y `release`. `Editor` no sabe de ventanas; por eso se prueba solo.
 - Para deshacer se guarda el plano entero antes de cada trazo. Ocupa unos pocos kilobytes.
-- La revisión, la vista 3D y la ronda de los vigilantes se calculan del plano cada vez que cambia.
+- La revisión, la vista 3D, el camino a la salida y la ronda de los vigilantes se calculan del plano cada vez que cambia.
 - Lo que no puede hacer solo (guardar, probar, salir) se lo pide a `App` con un `Request`.
 
 ## Datos
@@ -94,9 +95,9 @@ cpp/
 - La música se calcula en el hilo de sonido de SDL, que la pide cuando le hace falta. El resto del sonido se
   prepara en cada fotograma, unas ocho centésimas de segundo por delante.
 - Las estrellas son 3 bits: salida 1, cristales 2, tiempo 4.
-- `progreso.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Los niveles
+- `progress.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Los niveles
   propios van igual, con un número sacado de su contenido.
-- `niveles/*.txt`: un nivel propio por fichero. El formato está en el README.
+- `levels/*.txt`: un nivel propio por fichero, siempre en inglés. El formato está en el README.
 
 ## Dependencias
 

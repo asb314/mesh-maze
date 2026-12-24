@@ -116,7 +116,7 @@ SoundPlayer::SoundPlayer() : m_airRandom("aire") {
 	const SDL_AudioSpec stereo{SDL_AUDIO_F32, 2, kRate};
 	m_device = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &stereo);
 	if (m_device == 0) {
-		SDL_Log("Sin sonido: %s", SDL_GetError());
+		SDL_Log("No sound: %s", SDL_GetError());
 		return;
 	}
 	for (const Sound sound : {

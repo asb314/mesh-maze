@@ -1,5 +1,7 @@
 #include "core/blueprint_text.h"
 
+#include "core/language.h"
+
 #include <algorithm>
 #include <cstdint>
 #include <map>
@@ -12,11 +14,11 @@ namespace {
 
 constexpr const char* kHeader = "mesh-maze 1";
 constexpr const char* kLegend =
-	"# I inicio, S salida, * cristal, 1 2 3 vigilantes. El norte está arriba.\n"
-	"# a b c llaves y A B C sus puertas: violeta, naranja y blanca.\n"
-	"# ^ se puede subir a la planta de encima; con A, B o C, por una puerta.\n"
-	"# paredes: L ladrillo, P piedra, M metal, D madera, Z azulejo, . lisa.\n";
-constexpr char kMaterialLetters[] = {'.', 'L', 'P', 'M', 'D', 'Z'}; // en el orden de Material, sin Mixed
+	"# S start, E exit, * crystal, 1 2 3 guards. North is up.\n"
+	"# a b c keys and A B C their doors: violet, orange and white.\n"
+	"# ^ there is a way to the floor above; A, B or C there is a door in that way.\n"
+	"# walls: B brick, S stone, M metal, W wood, T tile, . plain.\n";
+constexpr char kMaterialLetters[] = {'.', 'B', 'S', 'M', 'W', 'T'}; // en el orden de Material, sin Mixed
 static_assert(std::size(kMaterialLetters) == kMaterialCount - 1);
 
 // Lo que mide cada celda en el dibujo, contando una de sus paredes.
@@ -36,10 +38,10 @@ char doorLetter(const Blueprint& blueprint, int cell, int direction) {
 
 char thingLetter(const Blueprint& blueprint, int cell) {
 	if (cell == blueprint.layout.start) {
-		return 'I';
+		return 'S';
 	}
 	if (cell == blueprint.layout.exit) {
-		return 'S';
+		return 'E';
 	}
 	for (int color = 0; color < kMaxDoors; ++color) {
 		if (blueprint.locks[color].keyCell == cell) {
@@ -97,7 +99,7 @@ std::string nameCell(const Maze& maze, int index) {
 
 // Dentro de este fichero, un texto mal escrito es una excepción; readBlueprint la convierte en mensaje.
 [[noreturn]] void fail(int line, const std::string& message) {
-	throw std::runtime_error("Línea " + std::to_string(line) + ": " + message);
+	throw std::runtime_error(tr("Line {}: {}", line, message));
 }
 
 struct Line {
@@ -126,7 +128,7 @@ int readNumber(const std::string& text, int line) {
 		return letter >= '0' && letter <= '9';
 	});
 	if (!isNumber) {
-		fail(line, "se esperaba un número y pone «" + text + "»");
+		fail(line, tr("a number was expected instead of '{}'", text));
 	}
 	return std::stoi(text);
 }
@@ -172,7 +174,7 @@ void Reader::readLines(const std::string& text) {
 		}
 		if (!hasHeader) {
 			if (line != kHeader) {
-				fail(number, std::string("el fichero tiene que empezar por «") + kHeader + "»");
+				fail(number, tr("the file has to begin with '{}'", kHeader));
 			}
 			hasHeader = true;
 			continue;
@@ -189,69 +191,68 @@ void Reader::readLines(const std::string& text) {
 		std::string name;
 		std::string floor;
 		words >> name >> floor;
-		if (name != "planta" && name != "paredes") {
-			fail(number, "no se entiende «" + line + "»");
+		if (name != "floor" && name != "walls") {
+			fail(number, tr("'{}' is not understood", line));
 		}
-		std::map<int, Block>& blocks = name == "planta" ? floors : materials;
+		std::map<int, Block>& blocks = name == "floor" ? floors : materials;
 		block = &blocks[readNumber(floor, number)];
 		if (block->number != 0) {
-			fail(number, "«" + line + "» está repetida");
+			fail(number, tr("'{}' is repeated", line));
 		}
 		block->number = number;
 	}
 	if (!hasHeader) {
-		fail(1, "el fichero está vacío");
+		fail(1, tr("the file is empty"));
 	}
 }
 
 void Reader::readValue(const std::string& name, const std::string& value, int line) {
-	if (name == "nombre") {
+	if (name == "name") {
 		blueprint.name = value;
-	} else if (name == "consejo") {
+	} else if (name == "tip") {
 		blueprint.tip = value;
-	} else if (name == "semilla") {
+	} else if (name == "seed") {
 		blueprint.seed = value;
-	} else if (name == "gravedad") {
+	} else if (name == "gravity") {
 		const char answer = value.empty() ? ' ' : value[0];
-		if (answer != 's' && answer != 'S' && answer != 'n' && answer != 'N') {
-			fail(line, "la gravedad es «sí» o «no»");
+		if (answer != 'y' && answer != 'Y' && answer != 'n' && answer != 'N') {
+			fail(line, tr("gravity is 'yes' or 'no'"));
 		}
-		blueprint.gravity = answer == 's' || answer == 'S';
-	} else if (name.rfind("vigilante ", 0) == 0) {
-		patrols[readNumber(trim(name.substr(10)), line)] = {line, value};
+		blueprint.gravity = answer == 'y' || answer == 'Y';
+	} else if (name.rfind("guard ", 0) == 0) {
+		patrols[readNumber(trim(name.substr(6)), line)] = {line, value};
 	} else {
-		fail(line, "no se entiende «" + name + "»");
+		fail(line, tr("'{}' is not understood", name));
 	}
 }
 
 // Las medidas no se escriben: son las del dibujo.
 void Reader::readSize() {
 	if (floors.empty()) {
-		fail(1, "falta el dibujo («planta 1»)");
+		fail(1, tr("the drawing is missing ('floor 1')"));
 	}
 	const Block& first = floors.begin()->second;
 	const int height = static_cast<int>(floors.size());
 	if (floors.begin()->first != 1 || floors.rbegin()->first != height) {
-		fail(first.number, "las plantas se numeran seguidas, desde la 1");
+		fail(first.number, tr("floors are numbered in order, from 1"));
 	}
 	const int columns = first.lines.empty() ? 0 : static_cast<int>(first.lines[0].text.size());
 	const int rows = static_cast<int>(first.lines.size());
 	if (columns % kCellWidth != 1 || rows % 2 != 1) {
-		fail(first.number, "el dibujo no está completo: cada celda son «+---» de ancho y dos líneas de alto");
+		fail(first.number, tr("the drawing is not complete: each cell is '+---' wide and two lines high"));
 	}
 	const Cell size = {columns / kCellWidth, height, rows / 2};
 	if (!isValidSize(size)) {
-		fail(first.number, "medidas no admitidas: de " + std::to_string(kMinSide) + " a " + std::to_string(kMaxSide) +
-							   " de ancho y de fondo, hasta " + std::to_string(kMaxFloors) + " plantas y " +
-							   std::to_string(kMaxCells) + " celdas en total");
+		const std::string limits = tr("size not allowed: from {} to {} wide and deep, up to {} floors and {} cells in all", kMinSide, kMaxSide, kMaxFloors, kMaxCells);
+		fail(first.number, limits);
 	}
 	for (const auto& [number, block] : floors) {
 		if (static_cast<int>(block.lines.size()) != rows) {
-			fail(block.number, "todas las plantas tienen que medir lo mismo");
+			fail(block.number, tr("all the floors have to be the same size"));
 		}
 		for (const Line& line : block.lines) {
 			if (static_cast<int>(line.text.size()) > columns) {
-				fail(line.number, "esta línea es más larga que la primera del dibujo");
+				fail(line.number, tr("this line is longer than the first one of the drawing"));
 			}
 		}
 	}
@@ -263,7 +264,7 @@ void Reader::readSize() {
 void Reader::putDoor(char letter, int cell, int direction, int line) {
 	LockPlan& lock = blueprint.locks[letter - 'A'];
 	if (lock.hasDoor()) {
-		fail(line, std::string("la puerta ") + letter + " está dos veces");
+		fail(line, tr("door {} is there twice", letter));
 	}
 	lock.cell = cell;
 	lock.direction = direction;
@@ -273,12 +274,12 @@ void Reader::putDoor(char letter, int cell, int direction, int line) {
 void Reader::putThing(char letter, int cell, int line) {
 	if (letter >= '1' && letter < '1' + kMaxGuards) {
 		if (!guardCells.emplace(letter - '0', cell).second) {
-			fail(line, std::string("el vigilante ") + letter + " está dos veces");
+			fail(line, tr("guard {} is there twice", letter));
 		}
-	} else if (letter == 'I') {
+	} else if (letter == 'S') {
 		blueprint.layout.start = cell;
 		++starts;
-	} else if (letter == 'S') {
+	} else if (letter == 'E') {
 		blueprint.layout.exit = cell;
 		++exits;
 	} else if (letter == '*') {
@@ -286,17 +287,17 @@ void Reader::putThing(char letter, int cell, int line) {
 	} else if (letter >= 'a' && letter < 'a' + kMaxDoors) {
 		LockPlan& lock = blueprint.locks[letter - 'a'];
 		if (lock.hasKey()) {
-			fail(line, std::string("la llave ") + letter + " está dos veces");
+			fail(line, tr("key {} is there twice", letter));
 		}
 		lock.keyCell = cell;
 	} else {
-		fail(line, std::string("no se sabe qué es «") + letter + "»");
+		fail(line, tr("'{}' is not understood", letter));
 	}
 }
 
 void Reader::putHatch(char letter, int cell, int line) {
 	if (blueprint.layout.neighborOf(cell, Up) < 0) {
-		fail(line, "no hay planta encima a la que subir");
+		fail(line, tr("there is no floor above to climb to"));
 	}
 	if (letter == '^') {
 		setLink(blueprint.layout, cell, Up, true);
@@ -325,7 +326,7 @@ void Reader::readFloor(int floor, const Block& block) {
 				}
 			}
 			if (things > 1) {
-				fail(cells.number, "hay dos cosas en la misma celda");
+				fail(cells.number, tr("there are two things in the same cell"));
 			}
 
 			// Las paredes de fuera no se miran: siempre están.
@@ -352,20 +353,20 @@ void Reader::readFloor(int floor, const Block& block) {
 void Reader::readMaterials(int floor, const Block& block) {
 	const Maze& maze = blueprint.layout;
 	if (floor < 0 || floor >= maze.size[1]) {
-		fail(block.number, "no hay ninguna planta con ese número");
+		fail(block.number, tr("there is no floor with that number"));
 	}
 	if (static_cast<int>(block.lines.size()) != maze.size[2]) {
-		fail(block.number, "hace falta una línea de letras por cada fila de celdas");
+		fail(block.number, tr("one line of letters is needed for each row of cells"));
 	}
 	for (int z = 0; z < maze.size[2]; ++z) {
 		const auto& [number, letters] = block.lines[z];
 		if (static_cast<int>(letters.size()) != maze.size[0]) {
-			fail(number, "hace falta una letra por celda");
+			fail(number, tr("one letter is needed for each cell"));
 		}
 		for (int x = 0; x < maze.size[0]; ++x) {
 			const auto found = std::find(std::begin(kMaterialLetters), std::end(kMaterialLetters), letters[x]);
 			if (found == std::end(kMaterialLetters)) {
-				fail(number, std::string("no hay paredes «") + letters[x] + "»");
+				fail(number, tr("there are no '{}' walls", letters[x]));
 			}
 			const auto material = static_cast<Material>(found - std::begin(kMaterialLetters));
 			blueprint.materials[maze.indexOf({x, floor, z})] = material;
@@ -383,9 +384,9 @@ void Reader::readGuards() {
 			std::istringstream words(patrol);
 			std::string kind;
 			words >> kind;
-			if (kind == "quieto") {
+			if (kind == "still") {
 				guard.patrol = Patrol::Still;
-			} else if (kind == "ronda") {
+			} else if (kind == "route") {
 				guard.patrol = Patrol::Route;
 				for (std::string point; words >> point;) {
 					std::replace(point.begin(), point.end(), ',', ' ');
@@ -396,40 +397,40 @@ void Reader::readGuards() {
 						numbers >> value;
 						place[axis] = readNumber(value, line) - 1;
 						if (place[axis] < 0 || place[axis] >= maze.size[axis]) {
-							fail(line, "un punto de la ronda se sale del laberinto");
+							fail(line, tr("a stop of the route is outside the maze"));
 						}
 					}
 					guard.route.push_back(maze.indexOf(place));
 				}
-			} else if (kind != "al") {
-				fail(line, "un vigilante va «al azar», «quieto» o de «ronda»");
+			} else if (kind != "random") {
+				fail(line, tr("a guard is 'random', 'still' or on a 'route'"));
 			}
 			patrols.erase(found);
 		}
 		blueprint.guards.push_back(guard);
 	}
 	if (!patrols.empty()) {
-		fail(patrols.begin()->second.number, "ese vigilante no está en el dibujo");
+		fail(patrols.begin()->second.number, tr("that guard is not in the drawing"));
 	}
 }
 
 } // namespace
 
 const char* const kExampleLevel = R"(mesh-maze 1
-# Este fichero es un nivel: se puede cambiar con el editor del juego o aquí mismo, a mano.
-# I inicio, S salida, * cristal, 1 2 3 vigilantes. El norte está arriba.
-# a b c llaves y A B C sus puertas: violeta, naranja y blanca.
-# ^ se puede subir a la planta de encima; con A, B o C, por una puerta.
-# paredes: L ladrillo, P piedra, M metal, D madera, Z azulejo, . lisa.
-nombre: Ejemplo
-consejo: Coge la llave antes de subir
-semilla: ejemplo
-gravedad: sí
-vigilante 1: ronda 4,2,1 6,2,4 1,2,3
+# This file is a level: change it with the game's editor or right here, by hand.
+# S start, E exit, * crystal, 1 2 3 guards. North is up.
+# a b c keys and A B C their doors: violet, orange and white.
+# ^ there is a way to the floor above; A, B or C there is a door in that way.
+# walls: B brick, S stone, M metal, W wood, T tile, . plain.
+name: Example
+tip: Get the key before you climb
+seed: example
+gravity: yes
+guard 1: route 4,2,1 6,2,4 1,2,3
 
-planta 1
+floor 1
 +---+---+---+---+---+---+
-|I                   *  |
+|S                   *  |
 +---+---+   +   +---+---+
 |       |   |           |
 +   +---+   +---+---+   +
@@ -438,28 +439,45 @@ planta 1
 |        *  |  ^        |
 +---+---+---+---+---+---+
 
-planta 2
+floor 2
 +---+---+---+---+---+---+
 |     1         |    *  |
 +   +---+---+   +   +---+
 |   |       |           |
 +   +   +   +---+---+   +
-|       |   |    S  |   |
+|       |   |    ^  |   |
 +---+---+   +-A-+---+   +
 |                       |
 +---+---+---+---+---+---+
 
-paredes 1
-LLLPPP
-LLLPPP
-LLLPPP
-LLLPPP
+floor 3
++---+---+---+---+---+---+
+| E |                   |
++   +   +---+   +   +---+
+|   |   |       |       |
++   +---+   +---+---+   +
+|           |           |
++---+---+   +   +---+---+
+| *         |           |
++---+---+---+---+---+---+
 
-paredes 2
-ZZZMMM
-ZZZMMM
-ZZZMMM
-ZZZMMM
+walls 1
+BBBSSS
+BBBSSS
+BBBSSS
+BBBSSS
+
+walls 2
+TTTMMM
+TTTMMM
+TTTMMM
+TTTMMM
+
+walls 3
+WWWWWW
+WWWWWW
+WWWWWW
+WWWWWW
 )";
 
 std::string makeFileName(const std::string& levelName) {
@@ -488,7 +506,7 @@ std::string makeFileName(const std::string& levelName) {
 		name.pop_back();
 	}
 	// Windows no deja llamar «con», «aux» o «com1» a un fichero: los nombres cortos van con algo delante.
-	return name.size() > 4 ? name : name.empty() ? "nivel" : "nivel-" + name;
+	return name.size() > 4 ? name : name.empty() ? "level" : "level-" + name;
 }
 
 std::string levelIdOf(const Blueprint& blueprint) {
@@ -500,7 +518,7 @@ std::string levelIdOf(const Blueprint& blueprint) {
 		hash = (hash ^ static_cast<unsigned char>(letter)) * 1099511628211u;
 	}
 	std::ostringstream id;
-	id << "propio-" << std::hex << hash;
+	id << "own-" << std::hex << hash;
 	return id.str();
 }
 
@@ -508,18 +526,18 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	const Maze& maze = blueprint.layout;
 	std::ostringstream text;
 	text << kHeader << '\n' << kLegend;
-	text << "nombre: " << blueprint.name << '\n';
+	text << "name: " << blueprint.name << '\n';
 	if (!blueprint.tip.empty()) {
-		text << "consejo: " << blueprint.tip << '\n';
+		text << "tip: " << blueprint.tip << '\n';
 	}
 	if (!blueprint.seed.empty()) {
-		text << "semilla: " << blueprint.seed << '\n';
+		text << "seed: " << blueprint.seed << '\n';
 	}
-	text << "gravedad: " << (blueprint.gravity ? "sí" : "no") << '\n';
+	text << "gravity: " << (blueprint.gravity ? "yes" : "no") << '\n';
 	for (std::size_t i = 0; i < blueprint.guards.size(); ++i) {
 		const GuardPlan& guard = blueprint.guards[i];
-		text << "vigilante " << i + 1 << ": ";
-		text << (guard.patrol == Patrol::Random ? "al azar" : guard.patrol == Patrol::Still ? "quieto" : "ronda");
+		text << "guard " << i + 1 << ": ";
+		text << (guard.patrol == Patrol::Random ? "random" : guard.patrol == Patrol::Still ? "still" : "route");
 		if (guard.patrol == Patrol::Route) {
 			for (const int cell : guard.route) {
 				text << ' ' << nameCell(maze, cell);
@@ -528,11 +546,11 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 		text << '\n';
 	}
 	for (int floor = 0; floor < maze.size[1]; ++floor) {
-		text << "\nplanta " << floor + 1 << '\n';
+		text << "\nfloor " << floor + 1 << '\n';
 		writeFloor(text, blueprint, floor);
 	}
 	for (int floor = 0; floor < maze.size[1]; ++floor) {
-		text << "\nparedes " << floor + 1 << '\n';
+		text << "\nwalls " << floor + 1 << '\n';
 		for (int z = 0; z < maze.size[2]; ++z) {
 			for (int x = 0; x < maze.size[0]; ++x) {
 				text << kMaterialLetters[static_cast<int>(blueprint.materials[maze.indexOf({x, floor, z})])];
@@ -557,10 +575,10 @@ std::optional<Blueprint> readBlueprint(const std::string& text, std::string& err
 		reader.readGuards();
 		const int drawing = reader.floors.begin()->second.number;
 		if (reader.starts != 1) {
-			fail(drawing, "tiene que haber un inicio (I), y solo uno");
+			fail(drawing, tr("there has to be one start (S), and only one"));
 		}
 		if (reader.exits != 1) {
-			fail(drawing, "tiene que haber una salida (S), y solo una");
+			fail(drawing, tr("there has to be one exit (E), and only one"));
 		}
 		return reader.blueprint;
 	} catch (const std::runtime_error& problem) {

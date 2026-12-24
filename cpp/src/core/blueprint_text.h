@@ -11,23 +11,24 @@ namespace meshmaze {
 // cualquier editor y compartirlos:
 //
 //     mesh-maze 1
-//     nombre: Dos plantas
-//     gravedad: sí
-//     vigilante 1: ronda 3,1,2 1,1,2
+//     name: Two floors
+//     gravity: yes
+//     guard 1: route 3,1,2 1,1,2
 //
-//     planta 1
+//     floor 1
 //     +---+---+---+
-//     |I ^| *     |
+//     |S ^| *     |
 //     +   +---+-A-+
 //     |     1 | a |
 //     +---+---+---+
 //
-//     paredes 1
-//     LLP
-//     LPP
+//     walls 1
+//     BBS
+//     BSS
 //
 // Cada celda ocupa tres letras, en cualquier orden: lo que hay en ella, el vigilante y si se puede subir.
-// La leyenda completa va en cada fichero, como comentario.
+// La leyenda completa va en cada fichero, como comentario. Los ficheros están siempre en inglés, sea cual
+// sea el idioma del juego, para poder compartirlos.
 std::string writeBlueprint(const Blueprint& blueprint);
 
 // Lo contrario. Si el texto está mal, no devuelve nada y en `error` queda qué pasa y en qué línea.
