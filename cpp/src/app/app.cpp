@@ -104,17 +104,18 @@ void App::startLevel(int levelIndex) {
 
 void App::startFreeMaze() {
 	// Semilla de cinco letras al azar. Sale en el marcador; en la versión web, la misma semilla con el
-	// mismo tamaño da el mismo laberinto.
+	// mismo tamaño da el mismo laberinto, si no lleva vigilantes ni puertas.
 	std::string seed;
 	for (int i = 0; i < 5; ++i) {
 		seed += static_cast<char>('a' + SDL_rand(26));
 	}
-	Level& level = m_progress.freeMaze;
-	level.seed = seed;
-	level.crystals = level.size;
+	Level& custom = m_progress.freeMaze;
+	custom.seed = seed;
+	custom.crystals = custom.size;
+	const Difficulty difficulty = m_progress.difficulty;
 	m_levelIndex = -1;
 	save();
-	startSession(level);
+	startSession(difficulty == Difficulty::Custom ? custom : createRandomLevel(difficulty, seed));
 }
 
 void App::startSession(const Level& level) {
@@ -149,7 +150,7 @@ void App::finishSession() {
 
 std::string App::sessionTitle() const {
 	const Level& level = m_session->level();
-	return m_levelIndex >= 0 ? std::to_string(m_levelIndex + 1) + " · " + level.name : "Libre · " + level.seed;
+	return m_levelIndex >= 0 ? std::to_string(m_levelIndex + 1) + " · " + level.name : level.name + " · " + level.seed;
 }
 
 // Convierte lo que ha pasado en la partida en sonidos.

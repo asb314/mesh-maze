@@ -10,7 +10,7 @@ namespace meshmaze {
 enum class Material { Plain, Brick, Stone, Metal, Wood, Tile, Mixed };
 inline constexpr int kMaterialCount = 7;
 
-// Los que admite el laberinto libre, y los que caben en el sombreador de paredes (shaders.h).
+// Los que admite un laberinto al azar, y los que caben en el sombreador de paredes (shaders.h).
 inline constexpr int kMaxGuards = 3;
 // Una por color (palette.h).
 inline constexpr int kMaxDoors = 3;

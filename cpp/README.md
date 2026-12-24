@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
 El juego completo: laberintos cúbicos en 3D, con pasillos en las seis direcciones. Hay 18 niveles con
-tres estrellas cada uno, y un modo libre con laberintos al azar. Sale de la
+tres estrellas cada uno, y laberintos al azar con cuatro dificultades. Sale de la
 [versión web](../README.md), que sigue aparte como prototipo.
 
 ## Jugar
@@ -30,15 +30,32 @@ Desde el nivel 5, el laberinto está partido en zonas, cada una con su pared: la
 o azulejo. Una zona es un trozo seguido, así que si cambia la pared, has pasado a otra parte. En la malla se
 distinguen por el dibujo de las líneas, y en el mapa, por el color de los puntos. Las grietas, las tuberías y
 las lámparas, que solo salen en las otras dos vistas, están siempre en los mismos sitios de cada nivel y
-sirven de referencia. En el laberinto libre, la opción es «Pared: Por zonas».
+sirven de referencia. En los laberintos al azar a tu gusto, la opción es «Pared: Por zonas».
 
 En unos niveles se vuela en todas las direcciones. En otros hay gravedad: se anda, los pasos verticales
 son trampillas con escalera y pisar una te hace caer, sin daño.
 
+### Los laberintos al azar
+
+Cada vez sale uno distinto. Se elige la dificultad:
+
+| Dificultad | Tamaño | Qué trae | Lo que se tarda, más o menos |
+|---|---|---|---|
+| Fácil | 4 o 5 | nada | 1 minuto |
+| Media | 5 o 6 | un vigilante o una puerta | 3 minutos |
+| Difícil | 7 | dos vigilantes o dos puertas | 7 minutos |
+| Extrema | 8 o 9 | tres vigilantes o tres puertas | 11 minutos |
+
+La gravedad y los pasillos largos se echan a suertes. Los tiempos son la mediana de un jugador simulado que
+no conoce el laberinto: lo más corto y lo más largo se alejan bastante. Con «A mi gusto» se elige todo a
+mano, de tamaño 3 a 12.
+
+Las dificultades están en `src/core/difficulty.cpp`.
+
 ### Los vigilantes
 
-Son luces rojas que patrullan los pasillos. Salen en los niveles 13, 14, 15 y 18, y en el laberinto libre si
-se piden (de 0 a 3).
+Son luces rojas que patrullan los pasillos. Salen en los niveles 13, 14, 15 y 18, y en los
+laberintos al azar (de 0 a 3).
 
 - Ven en línea recta, hasta 5 celdas. Al descubrirte se paran un momento y luego te siguen, algo más
   despacio que tú; por las escaleras, a la mitad. Si te pierden de vista dos segundos y medio, vuelven a su
@@ -55,7 +72,7 @@ Para cambiar su velocidad o su memoria, están al principio de `src/core/guard.c
 ### Las llaves y las puertas
 
 Hay puertas violetas, naranjas y blancas, y cada una se abre con la llave de su color. Salen en los niveles
-16, 17 y 18, y en el laberinto libre si se piden (de 0 a 3).
+16, 17 y 18, y en los laberintos al azar (de 0 a 3).
 
 - Las llaves se cogen al pasar. Si se tiene la suya, la puerta se abre sola al acercarse y ya no se cierra.
 - La llave de una puerta está siempre antes de ella, así que no hay forma de quedarse encerrado.

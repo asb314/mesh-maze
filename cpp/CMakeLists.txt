@@ -18,6 +18,7 @@ add_library(mesh_maze_core STATIC
 	src/core/random.cpp
 	src/core/maze.cpp
 	src/core/movement.cpp
+	src/core/difficulty.cpp
 	src/core/guard.cpp
 	src/core/lock.cpp
 	src/core/decor.cpp
@@ -37,6 +38,7 @@ add_executable(mesh_maze_tests
 	tests/movement_tests.cpp
 	tests/session_tests.cpp
 	tests/guard_tests.cpp
+	tests/difficulty_tests.cpp
 	tests/lock_tests.cpp
 	tests/decor_tests.cpp
 	tests/progress_tests.cpp

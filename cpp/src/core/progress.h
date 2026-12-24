@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/difficulty.h"
 #include "core/level.h"
 
 #include <map>
@@ -32,7 +33,9 @@ struct LevelRecord {
 struct Progress {
 	std::map<std::string, LevelRecord> levels; // por Level::id
 	Settings settings;
-	Level freeMaze = {"libre", "Laberinto libre", "", 5, "", false, false, Material::Mixed, 3};
+	Difficulty difficulty = Difficulty::Medium; // la de los laberintos al azar
+	// Con Difficulty::Custom, cómo los quiere el jugador.
+	Level freeMaze = {"libre", "A mi gusto", "", 5, "", false, false, Material::Mixed, 3};
 
 	LevelRecord recordOf(const std::string& levelId) const;
 	// Apunta una partida terminada: suma las estrellas y se queda con el mejor tiempo.

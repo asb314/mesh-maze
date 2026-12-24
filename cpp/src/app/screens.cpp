@@ -14,6 +14,15 @@ namespace {
 constexpr const char* kMaterialNames[] = {"Lisa", "Ladrillo", "Piedra", "Metal", "Madera", "Azulejo", "Por zonas"};
 static_assert(std::size(kMaterialNames) == kMaterialCount);
 constexpr const char* kViewNames[] = {"Malla", "Sólida", "DOOM"};
+// Nombre de cada dificultad y qué trae.
+constexpr std::pair<const char*, const char*> kDifficulties[] = {
+	{"A mi gusto", "Cada vez sale uno distinto, con lo que elijas aquí"},
+	{"Fácil", "Pequeño, para dar un paseo de un par de minutos"},
+	{"Media", "Mediano, con un vigilante o una puerta"},
+	{"Difícil", "Grande, con dos vigilantes o dos puertas"},
+	{"Extrema", "Enorme, con tres vigilantes o tres puertas"},
+};
+static_assert(std::size(kDifficulties) == kDifficultyCount);
 constexpr int kLevelColumns = 5;
 
 std::string yesOrNo(bool value) {
@@ -62,7 +71,7 @@ void App::buildMenu() {
 		m_menu.setItems({
 			{first, [this, next] { startLevel(next); }},
 			{"Elegir nivel", open(Screen::Levels)},
-			{"Laberinto libre", open(Screen::FreeMaze)},
+			{"Laberinto al azar", open(Screen::FreeMaze)},
 			{"Opciones", openAndReturn(Screen::Options)},
 			{"Cómo se juega", openAndReturn(Screen::Help)},
 			{"Salir", [this] { m_isRunning = false; }},
@@ -153,8 +162,14 @@ void App::buildFreeMazeMenu() {
 			buildMenu();
 		};
 	};
-	m_menu.setItems({
+	std::vector<MenuItem> items = {
 		{"Empezar", [this] { startFreeMaze(); }},
+		{"Dificultad", {}, kDifficulties[static_cast<int>(m_progress.difficulty)].first, [this](int step) {
+			 m_progress.difficulty = cycle(m_progress.difficulty, step, kDifficultyCount);
+			 buildMenu();
+		 }},
+	};
+	const std::vector<MenuItem> details = {
 		{"Tamaño", {}, std::to_string(level.size), apply([](Level& l, int step) {
 			 l.size = std::clamp(l.size + step, 3, 12);
 		 })},
@@ -171,8 +186,12 @@ void App::buildFreeMazeMenu() {
 		{"Puertas", {}, std::to_string(level.doors), apply([](Level& l, int step) {
 			 l.doors = std::clamp(l.doors + step, 0, kMaxDoors);
 		 })},
-		{"Volver", [this] { goBack(); }},
-	});
+	};
+	if (m_progress.difficulty == Difficulty::Custom) {
+		items.insert(items.end(), details.begin(), details.end());
+	}
+	items.push_back({"Volver", [this] { goBack(); }});
+	m_menu.setItems(items);
 }
 
 void App::buildWonMenu() {
@@ -222,9 +241,9 @@ void App::drawScreen() {
 		m_menu.drawRows(m_canvas);
 		break;
 	case Screen::FreeMaze:
-		m_canvas.drawText("Laberinto libre", 44, middle, 80, palette::kText, Align::Center);
-		m_canvas.drawText("Cada vez sale uno distinto", 19, middle, 140, palette::kTextDim, Align::Center);
-		m_menu.placeRows(middle, 190, 560);
+		m_canvas.drawText("Laberinto al azar", 44, middle, 70, palette::kText, Align::Center);
+		m_canvas.drawText(kDifficulties[static_cast<int>(m_progress.difficulty)].second, 19, middle, 130, palette::kTextDim, Align::Center);
+		m_menu.placeRows(middle, 176, 560);
 		m_menu.drawRows(m_canvas);
 		break;
 	default:

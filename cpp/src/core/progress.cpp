@@ -59,6 +59,7 @@ std::string Progress::toText() const {
 	text << "fullscreen " << settings.fullscreen << '\n';
 	text << "keylights " << settings.keyLights << '\n';
 	text << "view " << static_cast<int>(settings.view) << '\n';
+	text << "difficulty " << static_cast<int>(difficulty) << '\n';
 	text << "free " << freeMaze.size << ' ' << freeMaze.gravity << ' ' << freeMaze.longCorridors << ' '
 		 << static_cast<int>(freeMaze.material) << ' ' << freeMaze.guards << ' '
 		 << freeMaze.doors << '\n';
@@ -106,6 +107,8 @@ Progress Progress::fromText(const std::string& text) {
 			settings.keyLights = value != 0;
 		} else if (name == "view") {
 			settings.view = static_cast<WallView>(std::clamp(value, 0, kWallViewCount - 1));
+		} else if (name == "difficulty") {
+			progress.difficulty = static_cast<Difficulty>(std::clamp(value, 0, kDifficultyCount - 1));
 		} else if (name == "free" && values.size() >= 4) {
 			progress.freeMaze.size = std::clamp(value, 3, 12);
 			progress.freeMaze.gravity = values[1] != 0;

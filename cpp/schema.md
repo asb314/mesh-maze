@@ -30,6 +30,7 @@ cpp/
 | `guard.h` | `Guard`: un vigilante, con su ronda, lo que ve y cómo persigue |
 | `lock.h` | `Lock`: una puerta de color y su llave, y dónde se ponen |
 | `level.h` | `Level` y la lista de niveles |
+| `difficulty.h` | `Difficulty` y `createRandomLevel`: inventa un laberinto al azar de una dificultad |
 | `decor.h` | de qué es cada pared: las zonas (`paintCells`) y las grietas, tuberías y lámparas (`dressPanels`) |
 | `session.h` | `Session`: una partida, con jugador, cristales, llaves, vigilantes, reloj, pista y estrellas |
 | `hearing.h` | con qué fuerza llegan a cada oído los vigilantes y la salida, y cuánto eco hay |

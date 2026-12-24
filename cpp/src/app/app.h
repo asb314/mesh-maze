@@ -20,7 +20,7 @@ namespace meshmaze {
 enum class Screen {
 	Title,
 	Levels,
-	FreeMaze, // elegir cómo será un laberinto libre
+	FreeMaze, // elegir cómo será un laberinto al azar
 	Options,
 	Help,
 	Playing,
@@ -98,7 +98,7 @@ private:
 
 	std::unique_ptr<Session> m_session;	 // la partida; vacía mientras no se juega
 	std::unique_ptr<Session> m_backdrop; // el laberinto que gira detrás de los menús
-	int m_levelIndex = -1;				 // -1 en un laberinto libre
+	int m_levelIndex = -1;				 // -1 en un laberinto al azar
 	bool m_isRecord = false;
 	double m_caughtLeft = 0;			 // segundos que queda en pantalla el aviso de que lo han atrapado
 	double m_sessionTime = 0;			 // segundos reales desde que empezó, para quitar el consejo
