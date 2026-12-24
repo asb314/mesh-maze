@@ -76,9 +76,13 @@ public:
 			int next = stepAvoiding(here, goal, gap, isBold ? 3 : 6);
 			if (next < 0) {
 				next = here;
+				const std::vector<bool>& burning = m_session.blueprint().burning;
+				int safest = burning[here] ? -1 : gap[here]; // donde quema no se espera: a donde sea
 				for (int direction = 0; direction < kDirectionCount; ++direction) {
-					if (maze.hasLink(here, direction) && gap[maze.neighborOf(here, direction)] > gap[next]) {
-						next = maze.neighborOf(here, direction);
+					const int side = maze.hasLink(here, direction) ? maze.neighborOf(here, direction) : here;
+					if (side != here && gap[side] > safest && (!burning[side] || burning[here])) {
+						next = side;
+						safest = gap[side];
 					}
 				}
 			}

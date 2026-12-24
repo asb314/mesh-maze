@@ -1,6 +1,8 @@
 #include "core/blueprint_text.h"
 
+#include "core/fire.h"
 #include "core/language.h"
+#include "core/lift.h"
 #include "core/teleport.h"
 #include "core/window.h"
 
@@ -31,6 +33,8 @@ constexpr const char* kWindowLegend = "# = a window, : a window without glass. T
 constexpr const char* kFlashlightLegend = "# F the flashlight; if it is not in the drawing, you carry it from the start.\n";
 constexpr const char* kLeverLegend = "# levers: the keys that are levers: pulling one opens its door from afar.\n";
 constexpr const char* kTeleportLegend = "# x y z teleporters, in pairs: you go into one and come out of the other.\n";
+constexpr const char* kLiftLegend = "# L like ^, but with a lift instead of a ladder. It needs floor under it.\n";
+constexpr const char* kGroundLegend = "# ground: . cool, ~ red hot: standing on it burns.\n";
 constexpr const char* kItemLegend = "# P a pistol, G a shotgun, ! a box of ammunition for both.\n";
 constexpr const char* kBarrelLegend = "# O a barrel that explodes when someone shoots it.\n";
 constexpr const char* kSpiderLegend = "# spider 1: like guard 1, but the one drawn as 1 is a spider, with its little ones.\n";
@@ -44,6 +48,7 @@ constexpr char kItemLetters[] = {'P', 'G', '!', 'O'}; // en el orden de ItemKind
 static_assert(std::size(kItemLetters) == kItemKindCount);
 constexpr char kLightLetters[] = {'.', '-', 'x'}; // en el orden de Light
 static_assert(std::size(kLightLetters) == kLightCount);
+constexpr char kGroundLetters[] = {'.', '~'}; // si quema o no
 constexpr const char* kPropNames[] = {"barrel", "crate", "plant", "vine", "vase", "shelf", "picture", "drain", "outlet", "lamp", "sconce"}; // en el de PropKind
 static_assert(std::size(kPropNames) == kPropKindCount);
 constexpr const char* kCharacterNames[] = {"explorer", "robot", "critter"}; // en el de CharacterKind
@@ -54,6 +59,7 @@ constexpr char kPlainDoor = 'D'; // una puerta sin llave; las de color son A, B 
 static_assert(kPlainDoor >= 'A' + kMaxDoors);
 constexpr char kSecretDoor = '?';
 constexpr char kCrackedWall = '%';
+constexpr char kLift = 'L'; // en el sitio de la subida
 constexpr char kGlassWindow = '=';
 constexpr char kOpenWindow = ':';
 
@@ -139,7 +145,7 @@ void writeFloor(std::ostream& text, const Blueprint& blueprint, int floor) {
 			const char hatch = doorLetter(blueprint, cell, Up);
 			cells += thingLetter(blueprint, cell);
 			cells += guardLetter(blueprint, cell);
-			cells += hatch ? hatch : maze.hasLink(cell, Up) ? '^' : ' ';
+			cells += hatch ? hatch : blueprint.hasLift(cell) ? kLift : maze.hasLink(cell, Up) ? '^' : ' ';
 			const char right = sideLetter(blueprint, cell, East);
 			cells += right ? right : maze.hasLink(cell, East) ? ' ' : '|';
 			const char below = sideLetter(blueprint, cell, South);
@@ -209,7 +215,8 @@ struct Reader {
 	Blueprint blueprint;
 	std::map<int, Block> floors;	// por número de planta
 	std::map<int, Block> materials; // lo mismo, las letras de las paredes
-	std::map<int, Block> lights;	// y las de las luces
+	std::map<int, Block> lights;	// las de las luces
+	std::map<int, Block> grounds;	// y las del suelo que quema
 	std::optional<Block> props;
 	std::optional<Block> characters;
 	std::map<int, Line> patrols;	// la ronda de cada vigilante, sin interpretar aún
@@ -230,7 +237,7 @@ struct Reader {
 	void readCharacters(const Block& block);
 	void readGuards();
 	void readLevers();
-	void checkTeleports() const;
+	void checkPlaces() const;
 	void putDoor(char letter, int cell, int direction, int line);
 	void readSide(char letter, int cell, int direction, int line);
 	void putThing(char letter, int cell, int line);
@@ -281,10 +288,10 @@ void Reader::readLines(const std::string& text) {
 			block = &*list;
 			continue;
 		}
-		if (name != "floor" && name != "walls" && name != "lights") {
+		if (name != "floor" && name != "walls" && name != "lights" && name != "ground") {
 			fail(number, tr("'{}' is not understood", line));
 		}
-		std::map<int, Block>& blocks = name == "floor" ? floors : name == "walls" ? materials : lights;
+		std::map<int, Block>& blocks = name == "floor" ? floors : name == "walls" ? materials : name == "lights" ? lights : grounds;
 		block = &blocks[readNumber(floor, number)];
 		if (block->number != 0) {
 			fail(number, tr("'{}' is repeated", line));
@@ -356,6 +363,7 @@ void Reader::readSize() {
 	blueprint.layout = empty.layout;
 	blueprint.materials = empty.materials;
 	blueprint.lights = empty.lights;
+	blueprint.burning = empty.burning;
 }
 
 void Reader::putDoor(char letter, int cell, int direction, int line) {
@@ -439,8 +447,11 @@ void Reader::putHatch(char letter, int cell, int line) {
 	if (letter == kSecretDoor || letter == kCrackedWall) {
 		fail(line, letter == kSecretDoor ? tr("a secret door goes in a wall, not in a floor") : tr("a cracked wall can't be a floor"));
 	}
-	if (letter == '^') {
+	if (letter == '^' || letter == kLift) {
 		setLink(blueprint.layout, cell, Up, true);
+		if (letter == kLift) {
+			blueprint.lifts.push_back(cell);
+		}
 	} else {
 		putDoor(letter, cell, Up, line);
 	}
@@ -457,7 +468,7 @@ void Reader::readFloor(int floor, const Block& block) {
 			int things = 0; // una celda admite una sola cosa, además del vigilante y la subida
 			for (int place = 0; place < kCellWidth - 1; ++place) {
 				const char letter = letterAt(cells.text, column + place);
-				if (letter == '^' || isDoor(letter)) {
+				if (letter == '^' || letter == kLift || isDoor(letter)) {
 					putHatch(letter, cell, cells.number);
 				} else if (letter != ' ') {
 					putThing(letter, cell, cells.number);
@@ -642,14 +653,24 @@ void Reader::readLevers() {
 	}
 }
 
-// Hasta que no está el dibujo entero no se sabe si una celda tiene suelo.
-void Reader::checkTeleports() const {
+// Lo que no cabe donde está. Hasta que no está el dibujo entero no se sabe, por ejemplo, si una celda tiene suelo.
+void Reader::checkPlaces() const {
+	const auto lineOf = [&](const std::map<int, Block>& blocks, int cell) { return blocks.at(blueprint.layout.cellOf(cell)[1] + 1).number; };
 	for (int pair = 0; pair < kMaxTeleports; ++pair) {
 		for (const int cell : {blueprint.teleports[pair].one, blueprint.teleports[pair].other}) {
 			if (cell >= 0 && !fitsTeleport(blueprint, cell)) {
-				const int floor = blueprint.layout.cellOf(cell)[1] + 1;
-				fail(floors.at(floor).number, tr("teleporter {} has no floor: there is a hatch", static_cast<char>('x' + pair)));
+				fail(lineOf(floors, cell), tr("teleporter {} has no floor: there is a hatch", static_cast<char>('x' + pair)));
 			}
+		}
+	}
+	for (const int cell : blueprint.lifts) {
+		if (!fitsLift(blueprint, cell)) {
+			fail(lineOf(floors, cell), tr("a lift has no floor: there is a hatch under it"));
+		}
+	}
+	for (int cell = 0; cell < blueprint.layout.cellCount(); ++cell) {
+		if (blueprint.burning[cell] && !fitsFire(blueprint, cell)) {
+			fail(lineOf(grounds, cell), tr("the ground can't burn at the start, nor where there isn't any"));
 		}
 	}
 }
@@ -780,7 +801,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 		levers += blueprint.locks[color].isLever ? std::string(" ") + static_cast<char>('a' + color) : "";
 	}
 	const bool hasTeleports = std::any_of(blueprint.teleports.begin(), blueprint.teleports.end(), [](const TeleportPlan& pair) { return pair != TeleportPlan{}; });
-	text << (levers.empty() ? "" : kLeverLegend) << (hasTeleports ? kTeleportLegend : "");
+	text << (levers.empty() ? "" : kLeverLegend) << (hasTeleports ? kTeleportLegend : "") << (blueprint.lifts.empty() ? "" : kLiftLegend) << (blueprint.hasFires() ? kGroundLegend : "");
 	text << (blueprint.hasWeapons() || blueprint.hasItem(ItemKind::Ammo) ? kItemLegend : "") << (blueprint.hasItem(ItemKind::Barrel) ? kBarrelLegend : "");
 	text << (isAllLit ? "" : kLightLegend) << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (blueprint.characters ? kCharacterLegend : "");
 	text << "name: " << blueprint.name << '\n';
@@ -817,6 +838,10 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 		text << "\nlights " << floor + 1 << '\n';
 		writeLetters(text, maze, floor, [&](int cell) { return kLightLetters[static_cast<int>(blueprint.lights[cell])]; });
 	}
+	for (int floor = 0; floor < maze.size[1] && blueprint.hasFires(); ++floor) {
+		text << "\nground " << floor + 1 << '\n';
+		writeLetters(text, maze, floor, [&](int cell) { return kGroundLetters[blueprint.burning[cell]]; });
+	}
 	if (blueprint.props) {
 		text << "\nobjects\n";
 		for (const Prop& prop : *blueprint.props) {
@@ -846,6 +871,9 @@ std::optional<Blueprint> readBlueprint(const std::string& text, std::string& err
 		for (const auto& [number, block] : reader.lights) {
 			reader.readLetters(number - 1, block, kLightLetters, reader.blueprint.lights);
 		}
+		for (const auto& [number, block] : reader.grounds) {
+			reader.readLetters(number - 1, block, kGroundLetters, reader.blueprint.burning);
+		}
 		if (reader.props) {
 			reader.readProps(*reader.props);
 		}
@@ -854,7 +882,7 @@ std::optional<Blueprint> readBlueprint(const std::string& text, std::string& err
 		}
 		reader.readGuards();
 		reader.readLevers();
-		reader.checkTeleports();
+		reader.checkPlaces();
 		const int drawing = reader.floors.begin()->second.number;
 		if (reader.starts != 1) {
 			fail(drawing, tr("there has to be one start (S), and only one"));

@@ -32,8 +32,10 @@ Vec3 standIn(const Maze& maze, int index);
 
 bool isOnLadder(const Maze& maze, const Vec3& position);
 
-// Avanza un instante andando: cae, salta y trepa. `walkX` y `walkZ` van de -1 a 1.
-Walker stepWalk(const Maze& maze, const Walker& walker, double walkX, double walkZ, bool up, bool down, double seconds);
+// Avanza un instante andando: cae, salta y trepa. `walkX` y `walkZ` van de -1 a 1. `platform` es la altura del ascensor que
+// tenga debajo: lo para como un suelo.
+inline constexpr double kNoPlatform = -1e6;
+Walker stepWalk(const Maze& maze, const Walker& walker, double walkX, double walkZ, bool up, bool down, double seconds, double platform = kNoPlatform);
 
 // Avanza un instante volando. De `direction` solo importa hacia dónde va; lo rápido que se vuela lo
 // dice `strength`, de 0 a 1. Con `throughWalls` no choca, pero tampoco se sale del laberinto.

@@ -70,11 +70,12 @@ void placeFixtures(
 	const std::string& seed
 );
 
-// En qué caras de cada panel hay una lámpara encendida: ahí se pinta su resplandor.
+// Lo que brilla en las caras de cada panel: el resplandor de una lámpara encendida, o el suelo que quema.
+enum class Glow { None, Lamp, Fire }; // también en shaders.h
 struct PanelGlow {
-	bool low = false; // la cara que da a la celda de menor coordenada
-	bool high = false; // la otra
+	Glow low = Glow::None; // la cara que da a la celda de menor coordenada
+	Glow high = Glow::None; // la otra
 };
-std::vector<PanelGlow> findGlows(const Maze& layout, const std::vector<Panel>& panels, const std::vector<Prop>& props);
+std::vector<PanelGlow> findGlows(const Maze& layout, const std::vector<Panel>& panels, const std::vector<Prop>& props, const std::vector<bool>& burning);
 
 } // namespace meshmaze

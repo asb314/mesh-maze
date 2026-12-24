@@ -112,6 +112,11 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 			}
 			const float shade = marks.reachable[cell] ? 0.36f : 0.13f;
 			canvas.fillRect(rectOf({x, floor, z}), toRgba(palette::kMaterials[static_cast<int>(plan.materials[cell])], shade));
+			if (plan.burning[cell]) {
+				const float edge = m_side * 0.1f;
+				const Rect rect = rectOf({x, floor, z});
+				canvas.fillRect({rect.x + edge, rect.y + edge, m_side - 2 * edge, m_side - 2 * edge}, toRgba(palette::kFire, 1, 0.5f), edge);
+			}
 			// La oscuridad, un velo que deja a la vista el borde: así se sabe también de qué es la pared.
 			const Light light = marks.lights[cell];
 			if (light != Light::Lit) {
@@ -340,6 +345,11 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor, cons
 					const Rect rect = hatchRect(rectOf({x, floor, z}), direction);
 					const bool isCrossed = marks.session && marks.session->hasCrossed(cell, direction);
 					const Rgba color = isCrossed ? palette::kGreen : isKnown ? palette::kPlanHatch : toRgba(palette::kUnseen, 1.8f);
+					if (plan.hasLift(direction == Up ? cell : maze.neighborOf(cell, Down))) { // un ascensor: la flecha, en su caja
+						const float edge = std::max(1.0f, rect.w * 0.1f);
+						canvas.fillRect(rect, color, 2);
+						canvas.fillRect({rect.x + edge, rect.y + edge, rect.w - 2 * edge, rect.h - 2 * edge}, palette::kDark, 1);
+					}
 					canvas.drawTextIn(rect, direction == Up ? "▲" : "▼", rect.w * 0.95f, color);
 				}
 			}

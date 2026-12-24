@@ -80,6 +80,15 @@ Session::Session(const Blueprint& blueprint)
 			setLink(m_walls, door.cell, door.direction, false);
 		}
 	}
+	m_hasFires = blueprint.hasFires();
+	if (hasGravity()) {
+		for (Maze* maze : {&m_layout, &m_maze, &m_walls}) {
+			markLifts(*maze, blueprint);
+		}
+		for (const int cell : blueprint.lifts) {
+			m_lifts.push_back({cell});
+		}
+	}
 	openWindows(m_walls, blueprint);
 	openTeleports(m_maze, blueprint);
 	for (const WindowPlan& window : blueprint.windows) {
@@ -202,6 +211,7 @@ void Session::step(const PlayerInput& input, double seconds) {
 	enterCell(m_maze.indexAt(m_position));
 	m_jumpAge += seconds;
 	touchTeleports();
+	touchFire(seconds);
 	touchThings();
 	touchLocks(seconds);
 	touchDoors(seconds);
@@ -256,6 +266,7 @@ void Session::sendToStart(GameEvent reason) {
 	++m_timesCaught;
 	m_events.push_back(reason);
 	m_hearts = kHearts;
+	m_heat = 0;
 	standAtStart();
 	for (Guard& guard : m_guards) {
 		guard.reset(m_maze);
@@ -426,12 +437,17 @@ void Session::explode(const Barrel& barrel) {
 	}
 	makeNoise(barrel.cell, kBlastNoise);
 	if (!isSafe() && isReached(m_position)) {
-		m_hearts -= length(m_position - barrel.position) < kBlastClose ? 2 : 1;
-		if (m_hearts > 0) {
-			m_events.push_back(GameEvent::Blasted);
-		} else {
-			sendToStart(GameEvent::BlownUp);
-		}
+		loseHearts(length(m_position - barrel.position) < kBlastClose ? 2 : 1, GameEvent::Blasted, GameEvent::BlownUp);
+	}
+}
+
+// Con el último, vuelve al principio.
+void Session::loseHearts(int count, GameEvent reason, GameEvent lastReason) {
+	m_hearts -= count;
+	if (m_hearts > 0) {
+		m_events.push_back(reason);
+	} else {
+		sendToStart(lastReason);
 	}
 }
 
@@ -552,8 +568,16 @@ void Session::walk(const PlayerInput& input, double seconds) {
 		direction = direction * (1 / size); // en diagonal no se corre más
 	}
 
+	const bool isCarried = rideLifts(input, seconds);
 	const Walker before = m_walker;
-	m_walker = stepWalk(m_walls, before, pace() * direction[0], pace() * direction[2], input.up, input.down, seconds);
+	double platform = kNoPlatform;
+	for (const Lift& lift : m_lifts) {
+		const double height = platformOf(m_walls, lift);
+		if (isInShaft(m_walls, lift, before.position) && height < before.position[1]) {
+			platform = std::max(platform, height);
+		}
+	}
+	m_walker = stepWalk(m_walls, before, pace() * direction[0], pace() * direction[2], input.up && !isCarried, input.down, seconds, platform);
 	m_position = m_walker.position;
 
 	// Ruidos: un paso cada cierta distancia, tanto por el suelo como por la escalera.
@@ -567,6 +591,32 @@ void Session::walk(const PlayerInput& input, double seconds) {
 		m_stepDistance = 0;
 		m_events.push_back(GameEvent::Step);
 	}
+}
+
+// Mueve los ascensores, con el jugador encima si va en uno. Devuelve si lo está llevando: entonces la tecla de subir es para
+// el ascensor, y no salta.
+bool Session::rideLifts(const PlayerInput& input, double seconds) {
+	if (m_callCell != m_current && !m_lifts.empty()) {
+		m_callCell = m_current;
+		const std::vector<int> steps = stepsFrom(m_maze, m_current);
+		m_liftCalls.clear();
+		for (const Lift& lift : m_lifts) {
+			const int below = steps[lift.cell];
+			const int above = steps[m_maze.neighborOf(lift.cell, Up)];
+			m_liftCalls.push_back(std::min(below, above) > kLiftCallSteps ? 0 : above < below ? 1 : -1);
+		}
+	}
+	bool isCarried = false;
+	for (std::size_t i = 0; i < m_lifts.size(); ++i) {
+		Lift& lift = m_lifts[i];
+		const bool wasMoving = lift.isMoving();
+		stepLift(lift, m_walls, m_walker, m_liftCalls[i], input.up, input.down, seconds);
+		isCarried = isCarried || (lift.isMoving() && isAboard(m_walls, lift, m_walker.position));
+		if (lift.isMoving() && !wasMoving) {
+			m_events.push_back(GameEvent::LiftMoved); // solo salen con alguien cerca: siempre se oye
+		}
+	}
+	return isCarried;
 }
 
 void Session::fly(const PlayerInput& input, double seconds) {
@@ -620,6 +670,21 @@ void Session::touchTeleports() {
 	m_jumpAge = 0;
 	lookAtOpening();
 	m_events.push_back(GameEvent::Teleported);
+}
+
+// Se calienta donde quema el suelo, si lo pisa, y se enfría en lo demás.
+void Session::touchFire(double seconds) {
+	const auto isCarried = [&](const Lift& lift) { return isAboard(m_walls, lift, m_position); };
+	const bool isTouching = !hasGravity() || m_cheats.has(Cheat::Walls) || (m_walker.grounded && std::none_of(m_lifts.begin(), m_lifts.end(), isCarried));
+	if (!m_blueprint.burning[m_current] || !isTouching || isSafe()) {
+		m_heat = std::max(0.0, m_heat - seconds / kCoolSeconds);
+		return;
+	}
+	m_heat += seconds / kHeatSeconds;
+	if (m_heat >= 1) {
+		m_heat = 0;
+		loseHearts(1, GameEvent::Burned, GameEvent::BurnedUp);
+	}
 }
 
 void Session::touchThings() {

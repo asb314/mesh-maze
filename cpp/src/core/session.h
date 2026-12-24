@@ -6,8 +6,10 @@
 #include "core/cheats.h"
 #include "core/discovery.h"
 #include "core/door.h"
+#include "core/fire.h"
 #include "core/guard.h"
 #include "core/level.h"
+#include "core/lift.h"
 #include "core/lock.h"
 #include "core/look.h"
 #include "core/maze.h"
@@ -31,11 +33,11 @@ enum Star : unsigned { StarExit = 1, StarCrystals = 2, StarTime = 4 };
 enum class GameEvent {
 	Step, Landed, CrystalTaken, ExitReached, GuardAlerted, Caught, KeyTaken, DoorOpened, DoorBlocked, FlashlightTaken, Bitten, SpiderlingLanded,
 	DoorMoved, SecretFound, WallPushed, WeaponTaken, AmmoTaken, WeaponChanged, PistolFired, ShotgunFired, GunEmpty, EnemyHurt, EnemyKilled,
-	GlassBroken, CrackPushed, Exploded, Blasted, BlownUp, LeverPulled, Teleported,
+	GlassBroken, CrackPushed, Exploded, Blasted, BlownUp, LeverPulled, Teleported, Burned, BurnedUp, LiftMoved,
 };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita
-// dos y, algo más lejos, uno. En el inicio se cura.
+// dos y, algo más lejos, uno. También los quita quedarse donde quema el suelo. En el inicio se cura.
 inline constexpr int kHearts = 3;
 
 struct Crystal {
@@ -104,9 +106,12 @@ public:
 	const std::vector<Spiderling>& spiderlings() const { return m_spiderlings; }
 	// Cuántas lleva encima el jugador. Cada una lo frena un poco.
 	int clingingCount() const;
-	// Lo que le queda de vida, hasta kHearts. Solo importa si hay arañas o barriles.
+	// Lo que le queda de vida, hasta kHearts. Solo importa si hay algo que la quite.
 	int hearts() const { return m_hearts; }
-	bool hasHearts() const { return !m_spiderlings.empty() || !m_barrels.empty(); }
+	bool hasHearts() const { return !m_spiderlings.empty() || !m_barrels.empty() || m_hasFires; }
+	// Lo que se ha calentado, de 0 a 1, por estar donde quema el suelo. Al llegar a 1 pierde un corazón.
+	double heat() const { return m_heat; }
+	const std::vector<Lift>& lifts() const { return m_lifts; }
 	const std::vector<Character>& characters() const { return m_characters; }
 	// ¿Hay algún explorador señalándole el camino?
 	bool isGuided() const;
@@ -189,9 +194,12 @@ private:
 	void leaveWalls();
 	void lookAtOpening();
 	void walk(const PlayerInput& input, double seconds);
+	bool rideLifts(const PlayerInput& input, double seconds);
 	void fly(const PlayerInput& input, double seconds);
 	void enterCell(int cell);
 	void touchTeleports();
+	void touchFire(double seconds);
+	void loseHearts(int count, GameEvent reason, GameEvent lastReason);
 	void touchThings();
 	void touchLocks(double seconds);
 	void openLock(Lock& lock);
@@ -227,6 +235,11 @@ private:
 	int m_blockingLock = -1;
 	int m_arrival = -1; // la celda en la que ha aparecido, mientras no salga de ella
 	double m_jumpAge = 1e6;
+	std::vector<Lift> m_lifts;
+	std::vector<int> m_liftCalls; // desde qué planta llama a cada uno (ver stepLift), estando en m_callCell
+	int m_callCell = -1;
+	bool m_hasFires = false;
+	double m_heat = 0;
 	std::vector<Crystal> m_crystals;
 	std::vector<Guard> m_guards;
 	std::vector<Spiderling> m_spiderlings; // seguidas las de cada madre, en el orden de m_guards

@@ -220,11 +220,16 @@ void placeFixtures(
 	}
 }
 
-std::vector<PanelGlow> findGlows(const Maze& layout, const std::vector<Panel>& panels, const std::vector<Prop>& props) {
-	std::vector<bool> isGlowing(layout.links.size() * kDirectionCount, false); // cada lado de cada celda
+std::vector<PanelGlow> findGlows(const Maze& layout, const std::vector<Panel>& panels, const std::vector<Prop>& props, const std::vector<bool>& burning) {
+	std::vector<Glow> sides(layout.links.size() * kDirectionCount, Glow::None); // cada lado de cada celda
 	for (const Prop& prop : props) {
 		if (isLit(prop)) {
-			isGlowing[prop.cell * kDirectionCount + prop.wall] = true;
+			sides[prop.cell * kDirectionCount + prop.wall] = Glow::Lamp;
+		}
+	}
+	for (int cell = 0; cell < layout.cellCount(); ++cell) {
+		if (burning[cell]) {
+			sides[cell * kDirectionCount + Down] = Glow::Fire;
 		}
 	}
 	std::vector<PanelGlow> glows;
@@ -236,8 +241,8 @@ std::vector<PanelGlow> findGlows(const Maze& layout, const std::vector<Panel>& p
 		const bool hasHigh = panel.corner[panel.axis] < layout.size[panel.axis];
 		// El panel es el lado de más coordenada de una celda y el de menos de la otra.
 		glows.push_back({
-			hasLow && isGlowing[layout.indexOf(low) * kDirectionCount + panel.axis * 2],
-			hasHigh && isGlowing[layout.indexOf(panel.corner) * kDirectionCount + panel.axis * 2 + 1],
+			hasLow ? sides[layout.indexOf(low) * kDirectionCount + panel.axis * 2] : Glow::None,
+			hasHigh ? sides[layout.indexOf(panel.corner) * kDirectionCount + panel.axis * 2 + 1] : Glow::None,
 		});
 	}
 	return glows;

@@ -8,15 +8,17 @@
 
 namespace meshmaze {
 
+// Lo que le ha hecho daño.
+enum class Harm { Guard, Spider, Blast, Fire };
+
 // Los avisos que salen durante la partida: el consejo del nivel, una puerta cerrada, la linterna, un truco...
 // Lleva la cuenta de cuánto le queda a cada uno y enseña solo el más urgente.
 class NoticeBoard {
 public:
 	// Al empezar un nivel: quita lo que hubiera y enseña su consejo.
 	void start();
-	void showCaught(bool isBlast); // lo acaban de atrapar, o ha acabado con él una explosión
-	void showBite();			   // le ha picado una araña
-	void showBlast();			   // le ha alcanzado una explosión
+	void showCaught(Harm harm); // lo ha mandado al principio
+	void showHurt(Harm harm);	// le ha quitado corazones
 	void showCrack();			   // ha empujado una pared agrietada
 	void showFlashlight(); // acaba de coger la linterna
 	void showSecret();	   // ha encontrado una puerta secreta
@@ -36,8 +38,10 @@ private:
 	// Segundos que le quedan a cada uno en pantalla.
 	double m_tipLeft = 0;
 	double m_caughtLeft = 0;
-	double m_biteLeft = 0;
-	bool m_isBlast = false; // la última vez que perdió corazones, si fue por una explosión
+	double m_hurtLeft = 0;
+	Harm m_harm = Harm::Guard; // lo último que se lo hizo
+	double m_fireLeft = 0;
+	bool m_hasBurned = false; // el suelo que quema, también solo la primera vez
 	double m_crackLeft = 0;
 	double m_flashlightLeft = 0;
 	double m_secretLeft = 0;

@@ -36,6 +36,8 @@ struct Maze {
 	// Y con los teletransportes: a qué celda lleva cada una, o -1. Casi siempre está vacío: solo lo llevan los laberintos con
 	// los que se buscan caminos para el jugador (ver openTeleports, en teleport.h).
 	std::vector<int> jumps;
+	// En qué celdas la subida es un ascensor, y no una escalera (ver markLifts, en lift.h). Vacío, si no hay ninguno.
+	std::vector<bool> lifts;
 	int start = 0;
 	int exit = 0;
 
@@ -53,6 +55,7 @@ struct Maze {
 	int beyondWindow(int index, int direction) const;
 	// A dónde lleva el teletransporte de esa celda, o -1.
 	int jumpFrom(int index) const { return jumps.empty() ? -1 : jumps[index]; }
+	bool hasLift(int index) const { return !lifts.empty() && lifts[index]; }
 	// ¿Se puede estar en la celda? A una sin ningún paso no se llega: es como si fuera de piedra.
 	bool isInUse(int index) const { return links[index] != 0 || index == start; }
 	// ¿Une esas dos celdas el paso que sale de `index` en esa dirección? Da igual en qué orden se den.

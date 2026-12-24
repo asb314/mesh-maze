@@ -236,6 +236,20 @@ std::vector<float> makeSamples(Sound sound) {
 		addNoise(samples, 0.2, 0.35, 0.1, 0.9);
 		addNote(samples, 0.28, 1568, 0.4, 0.07);
 		break;
+	case Sound::Burn: // un siseo, y un quejido como el de la picadura
+		addNoise(samples, 0, 0.55, 0.85, 0.28);
+		addNoise(samples, 0.05, 0.3, 0.4, 0.3);
+		addNote(samples, 0.03, 208, 0.25, 0.2);
+		addNote(samples, 0.1, 147, 0.35, 0.18);
+		break;
+	case Sound::Lift: // el tirón del motor y su zumbido
+		addThud(samples, 0.1, 1.6);
+		for (int turn = 0; turn < 16; ++turn) {
+			addNote(samples, 0.055 * turn, 98 + 3 * (turn % 2), 0.12, 0.07);
+			addNote(samples, 0.055 * turn, 196, 0.1, 0.025);
+		}
+		addNoise(samples, 0, 0.9, 0.06, 0.35);
+		break;
 	case Sound::Hurt:
 		addNoise(samples, 0, 0.08, 0.15, 0.7);
 		addGrowl(samples, 190, 120, 0.32, 0.5);

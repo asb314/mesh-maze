@@ -11,10 +11,12 @@ namespace meshmaze {
 enum class Tool { Passage, Hatch, Start, Exit, Crystal, Guard, Lock, Material, Prop, Light };
 inline constexpr int kToolCount = 10;
 
-// Con Tool::Hatch, además de la subida: los teletransportes, por parejas de un color.
+// Con Tool::Hatch: una subida con escalera o con ascensor, los teletransportes, por parejas de un color, y el suelo que quema.
 inline constexpr int kLadderWay = 0;
-inline constexpr int kTeleportWay = 1;
-inline constexpr int kWayOptionCount = kTeleportWay + kMaxTeleports;
+inline constexpr int kLiftWay = 1;
+inline constexpr int kTeleportWay = 2;
+inline constexpr int kFireWay = kTeleportWay + kMaxTeleports;
+inline constexpr int kWayOptionCount = kFireWay + 1;
 
 // Lo que pone Tool::Light: más o menos luz, la linterna, o una lámpara o un aplique, encendidos o apagados.
 enum class LightOption { Lit, Dim, Dark, Flashlight, Lamp, LampOff, Sconce, SconceOff };
@@ -57,6 +59,7 @@ public:
 	std::optional<ItemKind> item; // con Tool::Crystal, pone un arma o munición en vez de un cristal
 	// ¿Lo que pone la herramienta va en un lado de la celda? Si no, da igual a qué lado se señale.
 	bool usesSides() const;
+	bool putsTeleports() const { return tool == Tool::Hatch && way >= kTeleportWay && way < kFireWay; }
 	int guard() const { return m_guard; } // vigilante elegido; si es igual a los que hay, uno nuevo
 	std::optional<CharacterKind> character; // con Tool::Guard, pone uno de estos en vez de un vigilante
 	void selectGuard(int guard);

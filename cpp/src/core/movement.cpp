@@ -15,6 +15,8 @@ constexpr double kFallLimit = 6;
 constexpr double kGravity = 6;
 // Margen para agarrarse a la escalera desde arriba y para asomar los pies sobre el suelo.
 constexpr double kGrip = 0.03;
+// Lo que quedan los pies por encima de un suelo.
+constexpr double kSkin = 0.001;
 
 bool isInsideHatch(double value) {
 	const double rest = value - std::floor(value);
@@ -26,7 +28,7 @@ bool isInsideHatch(double value) {
 Vec3 standIn(const Maze& maze, int index) {
 	const Cell cell = maze.cellOf(index);
 	const double side = maze.hasLink(index, Down) ? 0.2 : 0.5;
-	return {cell[0] + side, cell[1] + kWalkBody.below + 0.001, cell[2] + side};
+	return {cell[0] + side, cell[1] + kWalkBody.below + kSkin, cell[2] + side};
 }
 
 bool isOnLadder(const Maze& maze, const Vec3& position) {
@@ -40,14 +42,14 @@ bool isOnLadder(const Maze& maze, const Vec3& position) {
 			continue;
 		}
 		const Cell cell = {static_cast<int>(position[0]), level, static_cast<int>(position[2])};
-		if (maze.hasLink(maze.indexOf(cell), Up)) {
+		if (maze.hasLink(maze.indexOf(cell), Up) && !maze.hasLift(maze.indexOf(cell))) {
 			return true;
 		}
 	}
 	return false;
 }
 
-Walker stepWalk(const Maze& maze, const Walker& walker, double walkX, double walkZ, bool up, bool down, double seconds) {
+Walker stepWalk(const Maze& maze, const Walker& walker, double walkX, double walkZ, bool up, bool down, double seconds, double platform) {
 	// Se agarra a la escalera al subir o bajar por ella, y sigue agarrado al soltar las teclas.
 	const bool climbing = isOnLadder(maze, walker.position) && (up || down || walker.climbing);
 
@@ -76,18 +78,21 @@ Walker stepWalk(const Maze& maze, const Walker& walker, double walkX, double wal
 	}
 
 	// 2. Movimiento vertical.
-	const double rise = speed * seconds;
+	double rise = speed * seconds;
+	const double feet = moved[1] - kWalkBody.below;
+	const bool isHeld = isInHatch(moved) && feet > platform - kGrip && feet + rise < platform + kSkin;
+	rise = isHeld ? platform + kSkin - feet : rise;
 	Vec3 position = moveBody(maze, moved, {0, rise, 0}, kWalkBody);
 	if (climbing && speed > 0 && !isOnLadder(maze, position)) {
 		// Se acabó la escalera: se queda arriba, agarrado, hasta que eche a andar.
 		position = moved;
 	}
 
-	const bool blocked = std::abs(position[1] - moved[1] - rise) > 1e-9;
+	const bool blocked = isHeld || std::abs(position[1] - moved[1] - rise) > 1e-9;
 	Walker next;
 	next.position = position;
 	next.fallSpeed = blocked ? 0 : speed;
-	next.grounded = blocked && speed < 0;
+	next.grounded = blocked && speed <= 0;
 	next.climbing = climbing && !next.grounded && isOnLadder(maze, position);
 	return next;
 }

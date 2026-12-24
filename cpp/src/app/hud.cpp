@@ -239,6 +239,16 @@ void drawJumpFlash(Canvas& canvas, const Session& session) {
 	}
 }
 
+void drawHeat(Canvas& canvas, const Session& session) {
+	constexpr int kStrips = 24;
+	const auto heat = static_cast<float>(session.heat());
+	const float reach = Canvas::kHeight * (0.2f + 0.5f * heat);
+	for (int strip = 0; strip < kStrips && heat > 0; ++strip) {
+		const float part = static_cast<float>(strip) / kStrips;
+		canvas.fillRect({0, Canvas::kHeight - reach * (1 - part), canvas.width(), reach / kStrips + 0.5f}, {1.0f, 0.25f, 0.03f, 0.75f * heat * part * part});
+	}
+}
+
 void drawExitMarker(Canvas& canvas, const Session& session, const Camera& camera) {
 	const Vec3 exit = centerOf(session.maze().cellOf(session.maze().exit));
 	drawMarker(canvas, camera, exit, tr("exit"), palette::kGold, session.weapon().has_value());

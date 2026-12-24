@@ -54,6 +54,8 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 	}
 	level.levers = random.below(level.doors + 1);
 	level.teleports = random.below(recipe.hazards + 1);
+	level.fires = random.below(2 * recipe.hazards + 1);
+	level.lifts = level.gravity ? random.below(recipe.hazards + 1) : 0;
 	return level;
 }
 

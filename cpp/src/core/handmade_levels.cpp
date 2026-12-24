@@ -1255,4 +1255,79 @@ SWWWSSSSSS
 WWWWSSSSSS
 )";
 
+// La fragua. El suelo quema: celdas sueltas, que se cruzan sin pararse, y dos cristales al final de tramos más largos, que
+// hay que pasar a saltos o dejándose algún corazón. Un ascensor sube y otro baja a la salida; entre los dos se puede ir
+// derecho, por el fuego, o dar la vuelta.
+const char* const kForgeDrawing = R"(mesh-maze 1
+gravity: yes
+
+floor 1
++---+---+---+---+---+---+---+-=-+---+
+=       |   |                 * |   |
++   +---+---+   +---+---+---+---+---+
+|       |   |   |   |   |   |   |   |
++---+   +---+   +---+---+---+---+---+
+| S                    L|   |   |   |
++---+   +---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |  L    |
++---+   +---+---+---+---+---+---+   +
+|   |             * |   |   |   | E =
++---+---+---+---+---+---+---+---+---+
+
+floor 2
++---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |               |
++---+---+---+---+---+   +---+   +   +
+|   |   |   |   |   |   |   |   |   =
++---+   +---+---+---+   +-=-+---+   +
+= *                             |   |
++---+---+---+   +---+---+-:-+   +   +
+|   |   |   |   |   |   |   |       |
++---+---+---+   +---+---+---+---+---+
+|   |   |   |       |   |   |   |   |
++---+---+---+---+---+---+---+---+---+
+
+walls 1
+BBBMMMMMM
+BBBMMMMMM
+BBBMMMSSS
+BBBSSSSSS
+BBBSSSSSS
+
+walls 2
+SSSMMMMMM
+SSSMMMMMM
+SSSMMMMMM
+SSSMMMMMM
+SSSMMMMMM
+
+lights 1
+..-..---.
+.--------
+......---
+..-------
+..---....
+
+lights 2
+-----....
+--------.
+--------.
+-------..
+---------
+
+ground 1
+....~~~..
+.........
+..~.~....
+.........
+..~~.....
+
+ground 2
+.........
+.........
+.~~.~.~~.
+.........
+.........
+)";
+
 } // namespace meshmaze

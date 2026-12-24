@@ -189,12 +189,12 @@ TEST_CASE("Una lámpara encendida alumbra su celda y un poco las de al lado; apa
 	CHECK(session.lights()[cell] == Light::Lit);
 	// Su resplandor va en la cara de su pared, y en ninguna otra.
 	const std::vector<Panel> panels = listWalls(plan.layout);
-	const std::vector<PanelGlow> glows = findGlows(plan.layout, panels, *plan.props);
+	const std::vector<PanelGlow> glows = findGlows(plan.layout, panels, *plan.props, plan.burning);
 	int count = 0;
 	for (std::size_t i = 0; i < panels.size(); ++i) {
-		if (glows[i].low || glows[i].high) {
+		if (glows[i].low != Glow::None || glows[i].high != Glow::None) {
 			++count;
-			CHECK((panels[i].axis == 2 && panels[i].corner == Cell{2, 0, 0} && glows[i].high));
+			CHECK((panels[i].axis == 2 && panels[i].corner == Cell{2, 0, 0} && glows[i].high == Glow::Lamp));
 		}
 	}
 	CHECK(count == 1);

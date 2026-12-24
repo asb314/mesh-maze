@@ -190,11 +190,13 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 	};
 	if (m_editor.tool == Tool::Hatch) {
 		addSample(tr("Way up"), palette::kPlanHatch, m_editor.way == kLadderWay, [this] { m_editor.way = kLadderWay; });
+		addSample(tr("Lift"), {palette::kLiftEdge[0], palette::kLiftEdge[1], palette::kLiftEdge[2]}, m_editor.way == kLiftWay, [this] { m_editor.way = kLiftWay; });
 		for (int i = 0; i < kMaxTeleports; ++i) {
 			const Color3& color = palette::kTeleports[i];
 			const int way = kTeleportWay + i;
 			addSample(tr("Teleporter {}", i + 1), {color[0], color[1], color[2]}, m_editor.way == way, [this, way] { m_editor.way = way; });
 		}
+		addSample(tr("Burning floor"), {palette::kFire[0], palette::kFire[1], palette::kFire[2]}, m_editor.way == kFireWay, [this] { m_editor.way = kFireWay; });
 	} else if (m_editor.tool == Tool::Material) {
 		for (int i = 0; i < kMaterialCount - 1; ++i) {
 			const auto material = static_cast<Material>(i);
@@ -733,7 +735,13 @@ std::string EditorScreen::helpText() const {
 	if (m_marks.guard >= 0 && guards[m_marks.guard].patrol == Patrol::Route) {
 		return tr("Click: add a stop to its route · Right button: remove it · Drag the guard: move it");
 	}
-	if (m_editor.tool == Tool::Hatch && m_editor.way >= kTeleportWay) {
+	if (m_editor.tool == Tool::Hatch && m_editor.way == kLiftWay) {
+		return tr("Click: a lift to the floor above. It needs floor under it, and only moves with gravity · Right button: close the way");
+	}
+	if (m_editor.tool == Tool::Hatch && m_editor.way == kFireWay) {
+		return tr("Click, or drag: the floor burns. One cell can be crossed; two in a row cost a heart · Right button: remove");
+	}
+	if (m_editor.putsTeleports()) {
 		return tr("Click twice, in two cells: you go into one and come out of the other · Drag: move it · Right button: remove");
 	}
 	if (m_editor.tool == Tool::Light && m_editor.light == LightOption::Flashlight) {

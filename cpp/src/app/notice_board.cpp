@@ -12,7 +12,7 @@ namespace {
 
 constexpr double kTipSeconds = 7;
 constexpr double kCaughtSeconds = 3;
-constexpr double kBiteSeconds = 2;
+constexpr double kHurtSeconds = 2;
 constexpr double kSecretSeconds = 4;
 constexpr double kEmptySeconds = 1.5;
 constexpr double kCodeSeconds = 2.5;
@@ -22,6 +22,28 @@ constexpr float kCodeTop = 84;
 // Un aviso se va apagando en su último segundo.
 float fade(double left) {
 	return static_cast<float>(std::min(1.0, left));
+}
+
+std::string describeEnd(Harm harm) {
+	switch (harm) {
+	case Harm::Blast:
+		return tr("Too close to the blast! Back to the start, with your crystals");
+	case Harm::Fire:
+		return tr("The floor has burned you! Back to the start, with your crystals");
+	default:
+		return tr("You've been caught! Back to the start, with your crystals");
+	}
+}
+
+std::string describeHurt(Harm harm, int hearts) {
+	switch (harm) {
+	case Harm::Blast:
+		return trCount(hearts, "The blast got you! You have 1 heart left", "The blast got you! You have {} hearts left");
+	case Harm::Fire:
+		return trCount(hearts, "You are burning! You have 1 heart left", "You are burning! You have {} hearts left");
+	default:
+		return trCount(hearts, "A bite! You have 1 heart left", "A bite! You have {} hearts left");
+	}
 }
 
 } // namespace
@@ -35,19 +57,14 @@ void NoticeBoard::start() {
 	m_broodLeft = kTipSeconds;
 }
 
-void NoticeBoard::showCaught(bool isBlast) {
-	m_isBlast = isBlast;
+void NoticeBoard::showCaught(Harm harm) {
+	m_harm = harm;
 	m_caughtLeft = kCaughtSeconds;
 }
 
-void NoticeBoard::showBite() {
-	m_isBlast = false;
-	m_biteLeft = kBiteSeconds;
-}
-
-void NoticeBoard::showBlast() {
-	m_isBlast = true;
-	m_biteLeft = kBiteSeconds;
+void NoticeBoard::showHurt(Harm harm) {
+	m_harm = harm;
+	m_hurtLeft = kHurtSeconds;
 }
 
 void NoticeBoard::showCrack() {
@@ -99,9 +116,14 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	if (session.clingingCount() > 0) {
 		m_broodLeft -= seconds;
 	}
+	if (session.heat() > 0 && !m_hasBurned) {
+		m_hasBurned = true;
+		m_fireLeft = kSecretSeconds;
+	}
+	m_fireLeft -= seconds;
 	m_tipLeft -= seconds;
 	m_caughtLeft -= seconds;
-	m_biteLeft -= seconds;
+	m_hurtLeft -= seconds;
 	m_flashlightLeft -= seconds;
 	m_secretLeft -= seconds;
 	m_crackLeft -= seconds;
@@ -123,11 +145,10 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 	// Del más urgente al menos.
 	if (m_caughtLeft > 0) {
 		flash(m_caughtLeft - kCaughtSeconds + 0.8, 0.6);
-		show(m_isBlast ? tr("Too close to the blast! Back to the start, with your crystals") : tr("You've been caught! Back to the start, with your crystals"), m_caughtLeft);
-	} else if (m_biteLeft > 0) {
-		flash(m_biteLeft - kBiteSeconds + 0.5, 0.7);
-		show(m_isBlast ? trCount(session.hearts(), "The blast got you! You have 1 heart left", "The blast got you! You have {} hearts left")
-					   : trCount(session.hearts(), "A bite! You have 1 heart left", "A bite! You have {} hearts left"), m_biteLeft);
+		show(describeEnd(m_harm), m_caughtLeft);
+	} else if (m_hurtLeft > 0) {
+		flash(m_hurtLeft - kHurtSeconds + 0.5, 0.7);
+		show(describeHurt(m_harm, session.hearts()), m_hurtLeft);
 	} else if (m_secretLeft > 0) {
 		show(tr("A secret is revealed! {} of {}", session.foundSecrets(), session.secrets().size()), m_secretLeft);
 	} else if (m_leverLeft > 0) {
@@ -145,6 +166,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(m_weapon == Weapon::Pistol ? tr("A pistol · {fire}: shoot · The guards who hear it will come") : tr("A shotgun · {fire}: shoot · Deadly up close, and very loud"), m_weaponLeft);
 	} else if (m_flashlightLeft > 0) {
 		show(tr("You have the flashlight · {light}: turn it on and off"), m_flashlightLeft);
+	} else if (m_fireLeft > 0) {
+		show(session.hasGravity() ? tr("The floor burns here! Don't stop, or jump over it") : tr("The floor burns here! Don't stop"), m_fireLeft);
 	} else if (m_teleportLeft > 0) {
 		show(tr("A teleporter: you have come out of the other one of its color"), m_teleportLeft);
 	} else if (m_tipLeft > 0 && !tip.empty()) {

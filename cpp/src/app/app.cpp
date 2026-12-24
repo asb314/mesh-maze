@@ -213,7 +213,7 @@ void App::startSession(const Blueprint& blueprint) {
 		looks[i].detail = i >= fixed || (hasCracks && looks[i].detail == Detail::Crack) ? Detail::None : looks[i].detail;
 	}
 	const std::vector<PanelLight> lights = lightPanels(m_session->layout(), panels, m_session->lights(), blueprint.gravity);
-	m_renderer.setPanels(panels, looks, lights, findGlows(layout, panels, propsOf(blueprint)));
+	m_renderer.setPanels(panels, looks, lights, findGlows(layout, panels, propsOf(blueprint), blueprint.burning));
 	m_renderer.setProps(blueprint);
 	m_mapLook = {0.55, mapPitchFor(m_session->maze())};
 	m_mapDistance = m_session->maze().longestSide() * 1.75;
@@ -327,7 +327,7 @@ void App::playEvents() {
 			m_sounds.play(Sound::Explosion);
 			break;
 		case GameEvent::Blasted:
-			m_notices.showBlast();
+			m_notices.showHurt(Harm::Blast);
 			break;
 		case GameEvent::LeverPulled:
 			m_sounds.play(Sound::Lever);
@@ -348,19 +348,31 @@ void App::playEvents() {
 			break;
 		case GameEvent::Bitten:
 			m_sounds.play(Sound::Bite);
-			m_notices.showBite();
+			m_notices.showHurt(Harm::Spider);
 			break;
 		case GameEvent::SpiderlingLanded:
 			m_sounds.play(Sound::Skitter);
 			break;
 		case GameEvent::Caught:
 			m_sounds.play(Sound::Caught);
-			m_notices.showCaught(false);
+			m_notices.showCaught(Harm::Guard);
 			openScreen(Screen::Playing); // por si estaba mirando el mapa
 			break;
 		case GameEvent::BlownUp:
-			m_notices.showCaught(true);
+			m_notices.showCaught(Harm::Blast);
 			openScreen(Screen::Playing);
+			break;
+		case GameEvent::Burned:
+			m_sounds.play(Sound::Burn);
+			m_notices.showHurt(Harm::Fire);
+			break;
+		case GameEvent::BurnedUp:
+			m_sounds.play(Sound::Burn);
+			m_notices.showCaught(Harm::Fire);
+			openScreen(Screen::Playing);
+			break;
+		case GameEvent::LiftMoved:
+			m_sounds.play(Sound::Lift);
 			break;
 		}
 	}
@@ -946,6 +958,7 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 // Lo que se ve encima del laberinto mientras se juega.
 void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 	drawJumpFlash(m_canvas, *m_session);
+	drawHeat(m_canvas, *m_session);
 	drawStatus(m_canvas, *m_session, sessionTitle());
 	drawExitMarker(m_canvas, *m_session, camera);
 	drawGuardMarkers(m_canvas, *m_session, camera);

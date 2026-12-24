@@ -1,5 +1,7 @@
 #include "core/editor.h"
 
+#include "core/fire.h"
+#include "core/lift.h"
 #include "core/teleport.h"
 #include "core/window.h"
 
@@ -19,7 +21,7 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 		return -1;
 	}
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell]) {
+		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell]) {
 			return cell;
 		}
 	}
@@ -29,7 +31,7 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 	if (before.layout.exit != maze.exit) {
 		return maze.exit;
 	}
-	for (const auto& [one, other] : {std::pair{&after.crystals, &before.crystals}, {&before.crystals, &after.crystals}}) {
+	for (const auto& [one, other] : {std::pair{&after.crystals, &before.crystals}, {&before.crystals, &after.crystals}, {&after.lifts, &before.lifts}, {&before.lifts, &after.lifts}}) {
 		for (const int cell : *one) {
 			if (std::find(other->begin(), other->end(), cell) == other->end()) {
 				return cell;
@@ -125,6 +127,10 @@ void Editor::commit() {
 			}
 		}
 	}
+	std::erase_if(m_blueprint.lifts, [&](int cell) { return !fitsLift(m_blueprint, cell); });
+	for (int cell = 0; cell < m_blueprint.layout.cellCount(); ++cell) {
+		m_blueprint.burning[cell] = m_blueprint.burning[cell] && fitsFire(m_blueprint, cell);
+	}
 	if (m_blueprint.props) {
 		// Los objetos que se han quedado sin pared, sin suelo o sin techo desaparecen.
 		std::erase_if(*m_blueprint.props, [&](const Prop& other) { return !fitsHere(other); });
@@ -185,7 +191,7 @@ void Editor::press(const Spot& spot, bool isErasing) {
 		const bool isNew = m_guard == static_cast<int>(guards.size());
 		m_isMovingGuard = found >= 0 || (!isNew && guards[m_guard].patrol != Patrol::Route);
 	}
-	m_movingEnd = tool == Tool::Hatch && way >= kTeleportWay ? findTeleport(spot.cell) : -1;
+	m_movingEnd = putsTeleports() ? findTeleport(spot.cell) : -1;
 	m_isMovingDoor = tool == Tool::Lock && spot.direction >= 0;
 	m_spot = spot;
 	if (tool != Tool::Passage) {
@@ -200,7 +206,7 @@ void Editor::drag(const Spot& spot) {
 	}
 	++m_revision;
 	const bool isMoving = tool == Tool::Start || tool == Tool::Exit || tool == Tool::Guard || tool == Tool::Lock || (tool == Tool::Light && light == LightOption::Flashlight) ||
-						  (tool == Tool::Hatch && way >= kTeleportWay);
+						  putsTeleports();
 	if (isMoving && !m_isErasing) {
 		// Lo que se lleva con el ratón no debe borrar aquello por lo que pasa: se vuelve a como estaba todo
 		// y se pone en el sitio nuevo.
@@ -314,10 +320,17 @@ void Editor::applyWay(int cell) {
 		for (TeleportPlan& pair : plan.teleports) {
 			pair.remove(cell);
 		}
-	} else if (way == kLadderWay) {
+	} else if (way == kFireWay) {
+		plan.burning[cell] = !m_isErasing && fitsFire(plan, cell);
+	} else if (way < kTeleportWay) {
 		// Al quitar, si no se sube, se quita la bajada.
 		const bool isDown = m_isErasing && !plan.layout.hasLink(cell, Up);
 		setPassage(cell, isDown ? Down : Up, !m_isErasing);
+		std::erase(plan.lifts, cell);
+		if (way == kLiftWay && !m_isErasing && fitsLift(plan, cell)) {
+			plan.lifts.push_back(cell);
+			std::sort(plan.lifts.begin(), plan.lifts.end());
+		}
 	} else if (!m_isErasing && findTeleport(cell) < 0 && fitsTeleport(plan, cell) && makeRoom(cell)) {
 		TeleportPlan& pair = plan.teleports[way - kTeleportWay];
 		if (m_movingEnd >= 0) {
@@ -718,6 +731,7 @@ void Editor::resize(const Cell& size) {
 	plan.layout = empty.layout;
 	plan.materials = empty.materials;
 	plan.lights = empty.lights;
+	plan.burning = empty.burning;
 	Maze& to = plan.layout;
 
 	// El número de cada celda cambia con las medidas. Las que ya no caben pasan a ser -1.
@@ -751,6 +765,7 @@ void Editor::resize(const Cell& size) {
 				setLink(to, index, direction, true);
 			}
 		}
+		plan.burning[index] = near == cell && old.burning[from.indexOf(near)];
 	}
 	to.start = moveInside(from.start);
 	to.exit = moveInside(from.exit);
@@ -758,6 +773,7 @@ void Editor::resize(const Cell& size) {
 		to.exit = to.start == to.cellCount() - 1 ? 0 : to.cellCount() - 1;
 	}
 	moveAll(plan.crystals);
+	moveAll(plan.lifts);
 	for (ItemPlan& other : plan.items) {
 		other.cell = move(other.cell);
 	}

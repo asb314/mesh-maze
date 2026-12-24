@@ -1,6 +1,8 @@
 #include "core/blueprint_check.h"
 #include "core/blueprint_text.h"
 #include "core/editor.h"
+#include "core/fire.h"
+#include "core/lift.h"
 #include "core/teleport.h"
 #include "core/random.h"
 #include "core/session.h"
@@ -62,6 +64,12 @@ bool isSound(const Blueprint& plan) {
 				haveFloor = haveFloor && isInside(cell) && fitsTeleport(plan, cell);
 			}
 		}
+	}
+	for (int cell = 0; cell < count; ++cell) {
+		haveFloor = haveFloor && (!plan.burning[cell] || fitsFire(plan, cell));
+	}
+	for (const int cell : plan.lifts) {
+		haveFloor = haveFloor && isInside(cell) && fitsLift(plan, cell) && std::count(plan.lifts.begin(), plan.lifts.end(), cell) == 1;
 	}
 	bool isRight = isValidSize(maze.size) && static_cast<int>(plan.materials.size()) == count &&
 				   static_cast<int>(plan.lights.size()) == count &&

@@ -69,7 +69,7 @@ in vec2 uv;      // punto del panel, de 0 a 1
 in float axis;   // eje al que mira el panel: 0 = x, 1 = y (suelos y techos), 2 = z
 in vec2 layers;  // material de cada cara (la de menor coordenada y la otra), o -1 si es lisa
 in float detail; // qué lleva encima: los valores de Detail, en decor.h
-in vec2 glows;   // si en cada cara hay una lámpara encendida, 1
+in vec2 glows;   // lo que brilla en cada cara: los valores de Glow, en prop.h
 in vec4 lightLow;  // luz en las esquinas de cada cara (ver PanelLight, en light.h)
 in vec4 lightHigh;
 uniform mat4 viewProjection;
@@ -129,6 +129,7 @@ uniform int crack;       // 1, una pared agrietada; 2, el boquete que deja al ca
 uniform sampler2DArray colorMap;  // color y brillo
 uniform sampler2DArray normalMap; // relieve y distancia a la junta más cercana
 uniform float jointReach;         // la distancia que en normalMap vale 1
+uniform float time;
 out vec4 fragment;
 
 const int CRACK = 1;
@@ -138,6 +139,9 @@ const float LOCKED = 1.0;
 const float METAL = 3.0;
 const float REMOTE = 4.0;
 const vec3 GOLD = vec3(1.0, 0.78, 0.3);
+// Los valores de Glow.
+const float LAMP_GLOW = 1.0;
+const float FIRE_GLOW = 2.0;
 // Cuánto tapa en la malla cada pared visible lo que tiene detrás: 0 nada, 1 todo.
 const float PANEL_OPACITY = 0.4;
 
@@ -276,7 +280,30 @@ vec3 lightLamp() {
 	vec2 point = panelPoint() - 0.5;
 	point.y -= vAxis == 1 ? 0.0 : 0.2; // a la altura de kSconceHeight, en prop.h
 	float reach = length(point);
-	return vGlow * LAMP_COLOR * 1.1 * exp(-5.0 * reach) * smoothstep(0.62, 0.2, reach);
+	return (vGlow == LAMP_GLOW ? 1.0 : 0.0) * LAMP_COLOR * 1.1 * exp(-5.0 * reach) * smoothstep(0.62, 0.2, reach);
+}
+
+// El suelo que quema: placas oscuras y, por las grietas que quedan entre ellas, el fuego, que late. Las placas salen de
+// repartir puntos: cada una es la zona que tiene más cerca el suyo, y la grieta, donde dos puntos quedan a la misma distancia.
+vec3 lightFire() {
+	if (vGlow != FIRE_GLOW) {
+		return vec3(0.0);
+	}
+	vec2 place = 4.0 * (vUv + 5.0 * vShift);
+	float nearest = 9.0;
+	float second = 9.0;
+	for (int i = -1; i <= 1; ++i) {
+		for (int j = -1; j <= 1; ++j) {
+			vec2 tile = floor(place) + vec2(i, j);
+			vec2 spot = tile + 0.5 + 0.35 * sin(vec2(dot(tile, vec2(12.99, 78.23)), dot(tile, vec2(39.35, 11.14))));
+			float gap = length(place - spot);
+			second = gap < nearest ? nearest : min(second, gap);
+			nearest = min(nearest, gap);
+		}
+	}
+	float beat = 0.8 + 0.2 * sin(2.2 * time + 3.0 * sin(place.x) + 2.0 * place.y);
+	float fire = exp(-7.0 * (second - nearest)) * beat;
+	return vec3(0.22, 0.03, 0.0) * beat + mix(vec3(1.0, 0.2, 0.02), vec3(1.0, 0.8, 0.3), fire) * 1.5 * fire;
 }
 
 // Material iluminado por la linterna del jugador. El relieve dice hacia dónde mira cada punto de la
@@ -397,7 +424,8 @@ void main() {
 	float flashlight = flashlightAt(vOffset);
 	if (mode == XRAY) {
 		float strength = 0.6 * grid(4.0) + 1.3 * grid(1.0) + 0.8 * cracks;
-		vec3 color = isExit(0.02) ? GOLD * exp(-0.12 * range) : vColor * exp(-0.4 * range) * min(room + flashlight, 1.3);
+		vec3 paint = vGlow == FIRE_GLOW ? vec3(1.0, 0.35, 0.05) : vColor;
+		vec3 color = isExit(0.02) ? GOLD * exp(-0.12 * range) : paint * exp(-0.4 * range) * min(room + flashlight, 1.3);
 		fragment = vec4(color * strength, 1.0);
 		return;
 	}
@@ -415,7 +443,7 @@ void main() {
 		float lines = vLayer < 0 ? grid(4.0) : max(joints(), grid(1.0));
 		lines = max(max(lines, 0.6 * getGap()), 1.6 * cracks);
 		lines = max(lines, 1.0 - smoothstep(0.0, 0.03, hole)); // el borde del boquete
-		fragment = vec4(color * (0.35 * PANEL_OPACITY + 0.7 * lines) * (0.2 + 0.8 * beam), PANEL_OPACITY);
+		fragment = vec4(color * (0.35 * PANEL_OPACITY + 0.7 * lines) * (0.2 + 0.8 * beam) + 0.7 * lightFire(), PANEL_OPACITY);
 		return;
 	}
 
@@ -434,6 +462,8 @@ void main() {
 	lit *= 1.0 - 0.75 * getGap();
 	lit *= 1.0 - 0.92 * cracks;
 	lit *= 0.35 + 0.65 * smoothstep(0.0, 0.05, hole); // lo roto queda más oscuro
+	vec3 fire = lightFire();
+	lit = fire == vec3(0.0) ? lit : 0.35 * lit + fire;
 	fragment = vec4(lit * (0.15 + 0.85 * beam), 1.0);
 }
 )";

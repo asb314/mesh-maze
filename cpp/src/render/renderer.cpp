@@ -491,8 +491,10 @@ void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode) {
 	m_wallProgram.set("mode", mode);
 	m_wallProgram.set("exitCell", toFloat(scene.exitCell[0]), toFloat(scene.exitCell[1]), toFloat(scene.exitCell[2]));
 	m_wallProgram.set("exitLight", toFloat(scene.exitLight));
+	m_wallProgram.set("time", toFloat(scene.time));
 	m_wallProgram.set("colorMap", 0);
 	m_wallProgram.set("normalMap", 1);
+	m_wallProgram.set("time", static_cast<float>(scene.time));
 	m_wallProgram.set("jointReach", toFloat(kJointReach));
 	glActiveTexture(GL_TEXTURE1);
 	glBindTexture(GL_TEXTURE_2D_ARRAY, m_normalMap);

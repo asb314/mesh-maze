@@ -4,6 +4,8 @@
 #include "core/blueprint_text.h"
 #include "core/decor.h"
 #include "core/door.h"
+#include "core/fire.h"
+#include "core/lift.h"
 #include "core/lock.h"
 #include "core/random.h"
 #include "core/secret.h"
@@ -205,6 +207,14 @@ bool Blueprint::hasTeleport(int cell) const {
 	return std::any_of(teleports.begin(), teleports.end(), [&](const TeleportPlan& pair) { return pair.one == cell || pair.other == cell; });
 }
 
+bool Blueprint::hasLift(int cell) const {
+	return std::find(lifts.begin(), lifts.end(), cell) != lifts.end();
+}
+
+bool Blueprint::hasFires() const {
+	return std::find(burning.begin(), burning.end(), true) != burning.end();
+}
+
 bool Blueprint::isTaken(int cell) const {
 	return hasTeleport(cell) || cell == layout.start || cell == layout.exit || cell == flashlight || std::find(crystals.begin(), crystals.end(), cell) != crystals.end() ||
 		   std::any_of(locks.begin(), locks.end(), [&](const LockPlan& lock) { return lock.keyCell == cell; }) ||
@@ -227,8 +237,11 @@ std::vector<Prop> propsOf(const Blueprint& blueprint) {
 	}
 	std::vector<Prop> props = placeProps(blueprint.layout, blueprint.materials, blueprint.seed);
 	placeFixtures(props, blueprint.layout, blueprint.materials, blueprint.lights, blueprint.seed);
-	// Ni en una ventana, ni una alcantarilla debajo de un teletransporte.
-	std::erase_if(props, [&](const Prop& prop) { return blueprint.findWindow(prop.cell, prop.wall) || (prop.wall == Down && blueprint.hasTeleport(prop.cell)); });
+	// Ni en una ventana, ni una alcantarilla debajo de un teletransporte. Donde quema el suelo, solo lo que cuelga.
+	std::erase_if(props, [&](const Prop& prop) {
+		const bool isHanging = prop.kind == PropKind::Picture || isLamp(prop.kind);
+		return blueprint.findWindow(prop.cell, prop.wall) || (prop.wall == Down && blueprint.hasTeleport(prop.cell)) || (blueprint.burning[prop.cell] && !isHanging);
+	});
 	return props;
 }
 
@@ -255,6 +268,7 @@ std::vector<Light> lightsOf(const Blueprint& blueprint) {
 	Maze open = maze; // con sus ventanas
 	openWindows(open, blueprint);
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
+		lights[cell] = blueprint.burning[cell] && lights[cell] == Light::Dark ? Light::Dim : lights[cell];
 		for (const int direction : {East, West, South, North}) {
 			const bool isOutside = open.hasWindow(cell, direction) && open.beyondWindow(cell, direction) < 0;
 			lights[cell] = isOutside && lights[cell] == Light::Dark ? Light::Dim : lights[cell];
@@ -282,7 +296,7 @@ std::vector<CharacterPlan> charactersOf(const Blueprint& blueprint) {
 }
 
 bool fitsCharacter(const Blueprint& blueprint, int cell) {
-	return !blueprint.isTaken(cell) && !(blueprint.gravity && blueprint.layout.hasLink(cell, Down));
+	return !blueprint.isTaken(cell) && !blueprint.burning[cell] && !(blueprint.gravity && blueprint.layout.hasLink(cell, Down));
 }
 
 Maze groundOf(const Blueprint& blueprint, const CharacterPlan& character) {
@@ -363,6 +377,7 @@ Blueprint createBlueprint(const Level& level) {
 	blueprint.layout = maze;
 	blueprint.materials = paintCells(maze, level.material, level.seed);
 	blueprint.lights = paintLights(maze, level.lighting, level.seed);
+	blueprint.burning.assign(maze.links.size(), false);
 	blueprint.doors = placeDoors(blueprint, level.plainDoors);
 	blueprint.crystals = placeCrystals(blueprint, level.crystals);
 	blueprint.guards = placeGuards(maze, guards);
@@ -382,6 +397,10 @@ Blueprint createBlueprint(const Level& level) {
 		blueprint.windows = placeWindows(blueprint);
 	}
 	placeTeleports(blueprint, level.teleports);
+	placeFires(blueprint, level.fires);
+	if (level.gravity) {
+		placeLifts(blueprint, level.lifts);
+	}
 	return blueprint;
 }
 
@@ -392,6 +411,7 @@ Blueprint createEmptyBlueprint(const Cell& size) {
 	blueprint.layout.exit = blueprint.layout.cellCount() - 1;
 	blueprint.materials.assign(blueprint.layout.links.size(), Material::Brick);
 	blueprint.lights.assign(blueprint.layout.links.size(), Light::Lit);
+	blueprint.burning.assign(blueprint.layout.links.size(), false);
 	return blueprint;
 }
 

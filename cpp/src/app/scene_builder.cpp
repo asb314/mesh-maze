@@ -28,6 +28,7 @@ constexpr Vec3 kGuideOffset = {0.08, -0.3, 0.08};
 constexpr double kLadderRange = 9;
 constexpr double kLadderRangeMesh = 2.5;
 constexpr double kWebRange = 6;
+constexpr double kSparkRange = 7;
 // Lo que alumbra una explosión: durante cuántos segundos y hasta cuántas celdas.
 constexpr double kBlastLight = 0.4;
 constexpr double kBlastLightRange = 7;
@@ -350,7 +351,7 @@ void addFlashlight(Scene& scene, const Vec3& center, double time) {
 void addLadders(Scene& scene, const Session& session, double range) {
 	const Maze& maze = session.layout();
 	for (int index = 0; index < maze.cellCount(); ++index) {
-		if (!maze.hasLink(index, Up)) {
+		if (!maze.hasLink(index, Up) || maze.hasLift(index)) {
 			continue;
 		}
 		const double height = session.walls().hasLink(index, Up) ? 1.12 : 0.98; // con la trampilla cerrada no asoma
@@ -372,6 +373,51 @@ void addLadders(Scene& scene, const Session& session, double range) {
 		}
 		for (double rung = 0.08; rung < height - 0.02; rung += 0.125) {
 			scene.addLine({x, y + rung, left}, {x, y + rung, right}, colorAt(rung), 3);
+		}
+	}
+}
+
+// Los ascensores: la plataforma, con el borde pintado, y las cuatro guías por las que sube.
+void addLifts(Scene& scene, const Session& session, double range) {
+	const Maze& maze = session.layout();
+	for (const Lift& lift : session.lifts()) {
+		const Cell cell = maze.cellOf(lift.cell);
+		const Vec3 base = {cell[0] + kHatchCenter, static_cast<double>(cell[1]), cell[2] + kHatchCenter};
+		if (length(base + Vec3{0, 0.5, 0} - scene.camera.eye) > range) {
+			continue;
+		}
+		const double half = (kHatchTo - kHatchFrom) / 2 - 0.01;
+		const Vec3 center = base + Vec3{0, lift.height + 0.005, 0};
+		const int floor = lift.height > 0.9 ? maze.neighborOf(lift.cell, Up) : lift.cell;
+		const double light = std::min(1.0, lightAt(scene, session, floor, center));
+		scene.addBlock(center, {half, 0.02, half}, scale(palette::kLift, std::max(light, 0.15)));
+		const Color3 edge = scale(palette::kLiftEdge, std::max(light, 0.2));
+		for (const double side : {-1.0, 1.0}) {
+			const Vec3 top = center + Vec3{0, 0.024, 0};
+			const double inner = half - 0.02;
+			scene.addLine(top + Vec3{-inner, 0, side * inner}, top + Vec3{inner, 0, side * inner}, edge, 5);
+			scene.addLine(top + Vec3{side * inner, 0, -inner}, top + Vec3{side * inner, 0, inner}, edge, 5);
+			for (const double other : {-1.0, 1.0}) {
+				scene.addLine(base + Vec3{side * half, 0, other * half}, base + Vec3{side * half, 1, other * half}, scale(palette::kLadder, light), 2.5);
+			}
+		}
+	}
+}
+
+// Chispas que suben de donde quema el suelo.
+void addSparks(Scene& scene, const Session& session, double time) {
+	for (int cell = 0; cell < session.layout().cellCount(); ++cell) {
+		const Vec3 floor = centerOf(session.layout().cellOf(cell)) - Vec3{0, 0.5, 0};
+		if (!session.blueprint().burning[cell] || length(floor - scene.camera.eye) > kSparkRange) {
+			continue;
+		}
+		for (int spark = 0; spark < 9; ++spark) {
+			const double turn = 0.45 * time + 0.37 * spark + 0.13 * cell;
+			const double rise = turn - std::floor(turn);
+			const double angle = 2.4 * spark + 5.1 * std::floor(turn); // cada vez sale de un sitio
+			const double reach = 0.14 + 0.3 * std::abs(std::sin(7.0 * angle));
+			const Vec3 place = {reach * std::cos(angle) + 0.03 * std::sin(6 * time + spark), 0.6 * rise, reach * std::sin(angle)};
+			scene.addPoint(floor + place, scale(palette::kFire, 1.5 * (1 - rise)), 0.028 * (1 - 0.6 * rise));
 		}
 	}
 }
@@ -599,8 +645,11 @@ Scene buildPlayScene(const Session& session, const std::vector<int>& hint, WallV
 		}
 		addOpenings(scene, session);
 	}
+	addSparks(scene, session, time);
 	if (session.hasGravity()) {
-		addLadders(scene, session, view == WallView::Mesh ? kLadderRangeMesh : kLadderRange);
+		const double range = view == WallView::Mesh ? kLadderRangeMesh : kLadderRange;
+		addLadders(scene, session, range);
+		addLifts(scene, session, range);
 	}
 	return scene;
 }
@@ -696,6 +745,9 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 			scene.addPoint(from, shade(palette::kMaterials[static_cast<int>(session.blueprint().materials[index])]), isBright ? 0.24 : 0.12);
 		} else {
 			scene.addPoint(from, shade(session.hasVisited(index) ? palette::kVisited : palette::kPassage), 0.12);
+		}
+		if (session.blueprint().burning[index]) {
+			scene.addPoint(from - Vec3{0, 0.3, 0}, shade(palette::kFire), 0.2);
 		}
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
 			if (!maze.hasLink(index, direction) || !(showAll || discovery.hasSeen(index, direction))) {

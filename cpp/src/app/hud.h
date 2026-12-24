@@ -30,6 +30,9 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& title
 // El destello de un teletransporte: la pantalla se aclara un momento.
 void drawJumpFlash(Canvas& canvas, const Session& session);
 
+// Lo que se está calentando: un resplandor que sube desde abajo.
+void drawHeat(Canvas& canvas, const Session& session);
+
 void drawExitMarker(Canvas& canvas, const Session& session, const Camera& camera);
 
 // Lo mismo para cada vigilante que persigue al jugador, en rojo: avisa de por dónde viene. En naranja, los que han oído un

@@ -96,6 +96,8 @@ struct Blueprint {
 	Maze layout; // con todas las puertas abiertas; lleva también el inicio y la salida
 	std::vector<Material> materials; // de qué es cada celda
 	std::vector<Light> lights;		 // y cuánta luz tiene
+	std::vector<bool> burning;		 // en cuáles quema el suelo (fire.h)
+	std::vector<int> lifts;			 // de cuáles se sube en ascensor, y no por una escalera (lift.h)
 	int flashlight = -1;			 // dónde está la linterna, o -1 si se lleva desde el principio
 	std::optional<std::vector<Prop>> props; // los objetos, si se han puesto a mano (ver propsOf)
 	std::vector<int> crystals;
@@ -122,6 +124,8 @@ struct Blueprint {
 	bool hasWeapons() const;
 	bool hasItem(ItemKind kind) const;
 	bool hasTeleport(int cell) const;
+	bool hasLift(int cell) const;
+	bool hasFires() const;
 	// ¿Hay algo en medio de esa celda? El inicio, la salida, un cristal, una llave, la linterna, un arma...
 	bool isTaken(int cell) const;
 	bool operator==(const Blueprint&) const = default;
@@ -144,7 +148,7 @@ std::vector<Prop> propsOf(const Blueprint& blueprint);
 CornerList listTakenCorners(const Blueprint& blueprint);
 
 // La luz que hay de verdad en cada celda. En un sitio sin luz, una lámpara encendida la da en su celda y deja en
-// penumbra las de al lado, y por una ventana que da afuera entra la de la luna. Donde ya la había, no cambia nada.
+// penumbra las de al lado, un suelo que quema da algo y por una ventana que da afuera entra la de la luna. Donde ya la había, no cambia nada.
 std::vector<Light> lightsOf(const Blueprint& blueprint);
 
 // Los personajes del nivel: los puestos a mano o, si no, unos cuantos repartidos según la semilla.
