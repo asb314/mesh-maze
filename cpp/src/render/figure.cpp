@@ -102,6 +102,9 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 	for (Vec3& corner : board.corners) {
 		const Vec3 line = corner - eye;
 		corner = corner - line * std::min(kPull / std::max(length(line), 1e-6), 0.5);
+		if (!figure.isFloating) {
+			corner[1] = std::max(corner[1], base[1]); // desde la planta de abajo, sus pies asomarían por el techo
+		}
 	}
 	return board;
 }

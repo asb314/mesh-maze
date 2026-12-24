@@ -111,6 +111,8 @@ TEST_CASE("Escribir y volver a leer un nivel no cambia nada") {
 		CHECK(after.guards == before.guards);
 		CHECK(after.gravity == before.gravity);
 		CHECK(after.lights == before.lights);
+		CHECK(after.doors.size() == before.doors.size());
+		CHECK(Session(after).walls().links == Session(before).walls().links); // tampoco cambian de sitio las que no llevan llave
 		CHECK(after.flashlight == before.flashlight);
 		CHECK(after.props == before.props);
 		CHECK(std::set<int>(after.crystals.begin(), after.crystals.end()) == std::set<int>(before.crystals.begin(), before.crystals.end()));
@@ -122,7 +124,7 @@ TEST_CASE("Escribir y volver a leer un nivel no cambia nada") {
 
 TEST_CASE("Luces, linterna y objetos se leen como están escritos, y si no se usan no salen en el fichero") {
 	const std::string plain = writeBlueprint(read(kSample));
-	for (const char* word : {"lights", "flashlight", "objects", "characters"}) {
+	for (const char* word : {"lights", "flashlight", "objects", "characters", "without a key", "lamp"}) {
 		CHECK(plain.find(word) == std::string::npos); // así los ficheros de siempre siguen iguales, y conservan su récord
 	}
 	const std::string extra = "\nlights 2\nx-.\n...\n\nobjects\npicture 1,1,1 north 9\nshelf 3,2,2 east\n";
@@ -240,7 +242,7 @@ TEST_CASE("Los niveles hechos a mano están bien, y conservan su idea") {
 			CHECK(findPath(without, maze.start, maze.exit).size() == findPath(maze, maze.start, maze.exit).size());
 		}
 	}
-	CHECK(count == 11);
+	CHECK(count == 12);
 }
 
 TEST_CASE("Da igual cómo guarde el editor de texto: marcas, finales de línea o espacios que faltan") {

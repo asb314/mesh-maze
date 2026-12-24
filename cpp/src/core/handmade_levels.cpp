@@ -270,6 +270,15 @@ TTTTTTTT
 TSSTTTTT
 
 objects
+lamp 3,1,5 up 1
+lamp 7,1,4 up 1
+lamp 4,1,2 up 1
+lamp 7,1,2 up 1
+lamp 2,2,2 up 2
+lamp 5,2,2 up 2
+lamp 5,2,5 up 2
+lamp 7,2,4 up 2
+sconce 6,1,5 south 1
 plant 1,1,5 west 1
 picture 2,1,5 south 1
 picture 3,1,5 north 10
@@ -762,6 +771,124 @@ lights 1
 -xxxxxxxx
 xxxxxxxx-
 ..-xxxxx-
+)";
+
+// Las alcantarillas. Arriba, la calle está cortada, y hay que pasar por debajo. Un vigilante da vueltas por el anillo de
+// abajo; la galería del medio tiene una puerta en cada punta y sirve para esperar a que pase. Todo está a oscuras menos
+// debajo de los apliques, y ahí ve de lejos.
+const char* const kSewersDrawing = R"(mesh-maze 1
+gravity: yes
+guard 1: route 2,1,2 2,1,6 8,1,6
+
+floor 1
++---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+
+|                             1    D|
++---+   +---+---+-D-+---+---+   +---+
+|   |   |   |   |   |   |   |   |   |
++---+   +---+---+   +---+---+   +---+
+|   |   D    *  |  D|*      D   |   |
++---+   +---+---+   +---+---+   +---+
+|   |   |   |   |   |   |   |   |   |
++---+   +---+---+-D-+---+---+   +---+
+|  D                                |
++---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+
+
+floor 2
++---+---+---+---+---+---+---+---+---+
+|           |   |   |   |   |   |   |
++   +---+   +---+---+---+---+---+---+
+|S  |   |   |   |   |   |   |   |   |
++   +---+---+---+---+---+---+---+   +
+|   |   |   |   |    *  |   |   |   |
++   +   +---+---+   +---+---+---+   +
+|   D   |   |   |   |   |           |
++   +---+---+---+---+---+   +---+---+
+|   |   |   |   |   |   |   |   |   |
++   +---+---+---+---+---+-D-+---+---+
+|   |   |   |   |   |   |E  |   |   |
++---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+
+
+walls 1
+SSSSSSSSS
+BBBBBBBBB
+SBSSSSSBS
+SBMMSMMBS
+SBSSSSSBS
+BBBBBBBBB
+SSSSSSSSS
+
+walls 2
+BBBBBBBBB
+BWBTTTBBB
+BWWTTTBBB
+BWWTTTTTB
+BWWTTTTTB
+BBBTTTTTB
+BBBBBBBBB
+
+lights 1
+xxxxxxxxx
+xxxxxxxxx
+xxxxxxxxx
+xxxxxxxxx
+xxxxxxxxx
+xxxxxxxxx
+xxxxxxxxx
+
+lights 2
+---------
+---------
+-.-------
+-.-------
+---------
+------.--
+---------
+
+objects
+sconce 1,2,2 west 2
+sconce 1,2,5 west 2
+sconce 3,2,1 east 5
+barrel 2,2,1 north 2
+crate 3,2,2 south 3
+drain 1,2,3 down 4
+lamp 2,2,4 up 1
+shelf 2,2,3 north 1
+picture 2,2,3 east 2
+plant 2,2,4 south 1
+vine 5,2,3 west 2
+sconce 5,2,4 south 2
+plant 6,2,3 east 2
+sconce 9,2,3 east 2
+barrel 9,2,4 south 3
+drain 8,2,4 down 5
+crate 7,2,4 north 1
+sconce 7,2,5 west 2
+sconce 1,1,6 west 3
+sconce 2,1,3 west 6
+sconce 5,1,2 north 3
+sconce 5,1,6 south 3
+sconce 8,1,4 east 6
+sconce 8,1,6 south 3
+sconce 3,1,2 south 6
+lamp 4,1,4 up 5
+lamp 6,1,4 up 2
+outlet 1,1,2 west 2
+outlet 3,1,2 north 1
+outlet 7,1,2 north 5
+outlet 4,1,6 south 1
+outlet 9,1,6 east 4
+drain 6,1,2 down 2
+drain 3,1,6 down 5
+drain 2,1,5 down 4
+barrel 9,1,6 south 2
+crate 3,1,4 south 3
+vine 8,1,2 north 1
 )";
 
 // La telaraña, que es lo que parece el plano: dos anillos y cuatro radios, con la araña en el centro. El anillo de fuera

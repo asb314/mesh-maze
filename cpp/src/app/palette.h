@@ -32,8 +32,14 @@ inline constexpr Color3 kLocks[] = {
 };
 static_assert(std::size(kLocks) == kMaxDoors);
 
-inline constexpr Rgba lockRgba(int lock) {
-	const Color3& color = kLocks[lock];
+// Las puertas sin llave: de cerca, de lo que son, y en los mapas, todas igual.
+inline constexpr Color3 kWoodDoor = {0.55f, 0.35f, 0.19f};
+inline constexpr Color3 kMetalDoor = {0.4f, 0.46f, 0.52f};
+inline constexpr Color3 kLid = {0.36f, 0.38f, 0.4f};
+inline constexpr Color3 kPlainDoor = {0.72f, 0.55f, 0.36f};
+
+inline constexpr Rgba lockRgba(int lock) { // kMaxDoors es la que no lleva llave
+	const Color3& color = lock < kMaxDoors ? kLocks[lock] : kPlainDoor;
 	return {color[0], color[1], color[2]};
 }
 
@@ -64,8 +70,13 @@ inline constexpr Rgba kProps[] = {
 	{0.3f, 0.72f, 0.8f},
 	{0.95f, 0.4f, 0.35f},
 	{1.0f, 0.85f, 0.35f},
+	{0.55f, 0.6f, 0.64f},
+	{0.62f, 0.74f, 0.3f},
+	{1.0f, 0.88f, 0.5f},
+	{1.0f, 0.72f, 0.3f},
 };
 static_assert(std::size(kProps) == kPropKindCount);
+inline constexpr Rgba kLampOff = {0.42f, 0.45f, 0.52f}; // las lámparas apagadas
 
 // Y cada clase de personaje, por su CharacterKind.
 inline constexpr Rgba kCharacters[] = {

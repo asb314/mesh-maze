@@ -53,7 +53,7 @@ Hearing hearExit(const Session& session) {
 }
 
 double measureEcho(const Session& session) {
-	const Maze& maze = session.maze();
+	const Maze& maze = session.walls();
 	int longest = 0;
 	for (const int forward : {East, Up, South}) {
 		// Celdas seguidas en línea recta, hacia un lado y hacia el otro.

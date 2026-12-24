@@ -14,6 +14,7 @@ public:
 	struct Marks {
 		Spot hover;					  // lo que señala el ratón
 		Rgba hoverColor = {1, 1, 1};  // de qué color se marca
+		std::vector<Light> lights;	  // la luz de cada celda, contando las lámparas
 		std::vector<bool> reachable;  // celdas a las que se llega; las demás salen apagadas
 		int guard = -1;				  // vigilante del que se enseña la ronda
 		std::vector<int> route;		  // celdas por las que pasa, en orden
@@ -21,6 +22,7 @@ public:
 		std::vector<int> wayOut;	  // el camino a la salida; vacío si no se enseña
 		std::vector<Prop> props;	  // los objetos, puestos a mano o no
 		bool arePropsBright = false;  // si no, medio apagados
+		bool areLampsBright = false;
 		std::vector<CharacterPlan> characters; // los personajes, igual que los objetos
 		bool areCharactersBright = false;
 	};
@@ -43,6 +45,7 @@ private:
 	void drawPatrol(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
 	void drawProps(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;
 	void drawCharacters(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;
+	void drawDoor(Canvas& canvas, const Maze& maze, int floor, int cell, int direction, const Rgba& color) const;
 	void drawThings(Canvas& canvas, const Blueprint& plan, int floor) const;
 	void drawHover(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;
 

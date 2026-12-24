@@ -48,6 +48,17 @@ struct LockPlan {
 	bool operator==(const LockPlan&) const = default;
 };
 
+// Una puerta sin llave: tapa el paso de esta celda a su vecina en esa dirección, que es East, Up o South (doorAt).
+struct DoorPlan {
+	int cell = 0;
+	int direction = East;
+
+	bool operator==(const DoorPlan&) const = default;
+};
+
+// La que tapa ese paso, dicha siempre igual: se vea desde el lado que se vea.
+DoorPlan doorAt(const Maze& maze, int cell, int direction);
+
 // El plano de un nivel: todo lo que hay y dónde está, antes de empezar a jugar. De aquí sale una partida
 // (Session), venga de una receta (Level), de un fichero (blueprint_text.h) o del editor (editor.h).
 struct Blueprint {
@@ -62,6 +73,7 @@ struct Blueprint {
 	std::optional<std::vector<Prop>> props; // los objetos, si se han puesto a mano (ver propsOf)
 	std::vector<int> crystals;
 	std::array<LockPlan, kMaxDoors> locks; // una por color, en el orden de palette.h
+	std::vector<DoorPlan> doors;		   // las que no llevan llave
 	std::vector<GuardPlan> guards;
 	std::optional<std::vector<CharacterPlan>> characters; // los personajes, igual que los objetos (ver charactersOf)
 
@@ -69,6 +81,8 @@ struct Blueprint {
 	bool hasZones() const;
 	// ¿Hay algún sitio a oscuras?
 	bool hasDark() const;
+	// ¿Tapa alguna puerta, con llave o sin ella, ese lado de esa celda?
+	bool hasDoor(int cell, int direction) const;
 	bool operator==(const Blueprint&) const = default;
 };
 
@@ -78,8 +92,12 @@ Blueprint createBlueprint(const Level& level);
 // Un plano vacío de esas medidas: todo paredes, con el inicio en una esquina y la salida en la contraria.
 Blueprint createEmptyBlueprint(const Cell& size);
 
-// Los objetos del nivel: los puestos a mano o, si no, los que reparte placeProps.
+// Los objetos del nivel: los puestos a mano o, si no, los que reparten placeProps y placeFixtures.
 std::vector<Prop> propsOf(const Blueprint& blueprint);
+
+// La luz que hay de verdad en cada celda. En un sitio sin luz, una lámpara encendida la da en su celda y deja en
+// penumbra las de al lado. Donde ya la había, no cambia nada.
+std::vector<Light> lightsOf(const Blueprint& blueprint);
 
 // Los personajes del nivel: los puestos a mano o, si no, unos cuantos repartidos según la semilla.
 std::vector<CharacterPlan> charactersOf(const Blueprint& blueprint);

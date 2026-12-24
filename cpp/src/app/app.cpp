@@ -188,7 +188,8 @@ void App::startSession(const Blueprint& blueprint) {
 		panels.insert(panels.end(), floors.begin(), floors.end());
 	}
 	const std::vector<PanelLook> looks = dressPanels(m_session->layout(), panels, blueprint.materials, blueprint.seed);
-	m_renderer.setPanels(panels, looks, lightPanels(m_session->layout(), panels, blueprint.lights, blueprint.gravity));
+	const std::vector<PanelLight> lights = lightPanels(m_session->layout(), panels, m_session->lights(), blueprint.gravity);
+	m_renderer.setPanels(panels, looks, lights, findGlows(m_session->layout(), panels, propsOf(blueprint)));
 	m_renderer.setProps(blueprint);
 	m_mapLook = {0.55, mapPitchFor(m_session->maze())};
 	m_mapDistance = m_session->maze().longestSide() * 1.75;
@@ -257,6 +258,9 @@ void App::playEvents() {
 			break;
 		case GameEvent::DoorOpened:
 			m_sounds.play(Sound::Door);
+			break;
+		case GameEvent::DoorMoved:
+			m_sounds.play(Sound::Creak);
 			break;
 		case GameEvent::DoorBlocked:
 			m_sounds.play(Sound::Locked);

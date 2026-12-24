@@ -16,7 +16,7 @@ namespace meshmaze {
 std::vector<Material> paintCells(const Maze& layout, Material material, const std::string& seed);
 
 // Cosas sueltas que rompen la monotonía y sirven de referencia.
-enum class Detail { None, Crack, Pipe, Lamp };
+enum class Detail { None, Crack, Pipe };
 
 // Un panel separa dos celdas, y cada cara es del material de la suya.
 struct PanelLook {

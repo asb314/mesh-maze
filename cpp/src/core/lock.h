@@ -27,10 +27,6 @@ const char* nameLock(int color); // «violeta», «naranja»... en el idioma del
 // Hay que llamarla antes que a openLoops, cuando el camino a la salida todavía es único.
 std::vector<LockPlan> placeLocks(Maze& maze, int count, const std::string& seed);
 
-// ¿Está junto a la puerta, por cualquiera de sus dos lados? Con gravedad, una trampilla hay que
-// tenerla justo encima o debajo.
-bool isAtDoor(const Maze& maze, const Lock& lock, bool gravity, const Vec3& position);
-
 // El camino de `from` a lo próximo que hace falta para salir: una llave, el otro lado de una puerta que ya
 // se puede abrir o la salida. `maze` es el laberinto como está ahora. Vacío si no hay forma de salir.
 std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, int from);

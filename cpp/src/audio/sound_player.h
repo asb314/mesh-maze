@@ -10,7 +10,7 @@
 
 namespace meshmaze {
 
-enum class Sound { MenuMove, MenuPick, Step, Landing, Crystal, Hint, Win, Alert, Caught, Key, Door, Locked, Bite, Skitter, Switch };
+enum class Sound { MenuMove, MenuPick, Step, Landing, Crystal, Hint, Win, Alert, Caught, Key, Door, Locked, Bite, Skitter, Creak, Switch };
 inline constexpr int kSoundCount = static_cast<int>(Sound::Switch) + 1; // Switch tiene que seguir siendo el último
 
 // Lo que suena sin parar alrededor del jugador (ver core/hearing.h).

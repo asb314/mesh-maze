@@ -23,6 +23,7 @@ const int PANEL = 1;
 const int SOLID = 2;
 const int DOOM = 3;
 const vec3 GUARD_COLOR = vec3(1.0, 0.13, 0.08);
+const vec3 LAMP_COLOR = vec3(1.0, 0.8, 0.48);
 // De dónde sale la luz del jugador, contado desde el ojo. Justo en él, el relieve no haría sombra.
 const vec3 LAMP_OFFSET = vec3(0.1, 0.15, 0.07);
 
@@ -67,6 +68,7 @@ in vec2 uv;      // punto del panel, de 0 a 1
 in float axis;   // eje al que mira el panel: 0 = x, 1 = y (suelos y techos), 2 = z
 in vec2 layers;  // material de cada cara (la de menor coordenada y la otra), o -1 si es lisa
 in float detail; // qué lleva encima: los valores de Detail, en decor.h
+in vec2 glows;   // si en cada cara hay una lámpara encendida, 1
 in vec4 lightLow;  // luz en las esquinas de cada cara (ver PanelLight, en light.h)
 in vec4 lightHigh;
 uniform mat4 viewProjection;
@@ -79,6 +81,7 @@ flat out int vAxis;
 flat out vec2 vShift;
 flat out int vLayer;
 flat out int vDetail;
+flat out float vGlow;
 flat out vec4 vLight;
 
 void main() {
@@ -89,6 +92,7 @@ void main() {
 	vLayer = int(isLow ? layers.x : layers.y);
 	vLight = isLow ? lightLow : lightHigh;
 	vDetail = int(detail);
+	vGlow = isLow ? glows.x : glows.y;
 	// Un color por orientación (el suelo y el techo siempre azules), para no perder el norte.
 	vec3 base = vAxis == 0 ? vec3(1.0, 0.36, 0.62) : vAxis == 1 ? vec3(0.25, 0.62, 1.0) : vec3(1.0, 0.72, 0.25);
 	// Los paneles vecinos alternan de tono: si no, una pared larga parece un pasillo.
@@ -111,10 +115,12 @@ flat in int vAxis;
 flat in vec2 vShift;
 flat in int vLayer;     // capa del material en colorMap y normalMap, o -1 si la pared es lisa
 flat in int vDetail;
+flat in float vGlow;
 flat in vec4 vLight;
 uniform vec3 exitCell;
 uniform float exitLight;
-uniform vec4 door;      // color de la puerta que se dibuja; con el cuarto número a 0, es una pared
+uniform vec4 door;      // color de la puerta que se dibuja y de qué clase es (DoorStyle); con 0, es una pared
+uniform float doorLight; // la luz que hay delante de ella
 uniform sampler2DArray colorMap;  // color y brillo
 uniform sampler2DArray normalMap; // relieve y distancia a la junta más cercana
 uniform float jointReach;         // la distancia que en normalMap vale 1
@@ -122,7 +128,9 @@ out vec4 fragment;
 
 const int CRACK = 1;
 const int PIPE = 2;
-const int LAMP = 3;
+// Las clases de puerta: con cerradura, de madera o de metal.
+const float LOCKED = 1.0;
+const float METAL = 3.0;
 const vec3 GOLD = vec3(1.0, 0.78, 0.3);
 // Cuánto tapa en la malla cada pared visible lo que tiene detrás: 0 nada, 1 todo.
 const float PANEL_OPACITY = 0.4;
@@ -186,13 +194,12 @@ struct Skin {
 	vec3 color;
 	vec3 relief; // hacia dónde mira, en los ejes del panel
 	float gloss;
-	vec3 glow; // luz propia
 };
 
 Skin getSkin() {
 	vec3 place = vec3(panelPoint() + vShift, vLayer);
 	vec4 surface = texture(colorMap, place);
-	Skin skin = Skin(surface.rgb, normalize(texture(normalMap, place).xyz * 2.0 - 1.0), surface.a, vec3(0.0));
+	Skin skin = Skin(surface.rgb, normalize(texture(normalMap, place).xyz * 2.0 - 1.0), surface.a);
 	vec2 point = panelPoint() - 0.5;
 	if (vDetail == CRACK) {
 		// Una raya que zigzaguea de arriba abajo y se afina hacia las puntas.
@@ -212,14 +219,16 @@ Skin getSkin() {
 		} else if (height < 0.0) {
 			skin.color *= 1.0 - 0.6 * smoothstep(-0.13, -0.05, height);
 		}
-	} else if (vDetail == LAMP && vOffset.y > 0.0) {
-		// Un aplique redondo en el techo; desde arriba no se ve.
-		float reach = length(point);
-		float cage = step(0.012, abs(point.x)) * step(0.012, abs(point.y));
-		skin.glow = vec3(0.75, 0.9, 1.0) * (reach < 0.12 ? cage : 0.45 * exp(-9.0 * (reach - 0.12)));
-		skin.color = reach < 0.15 ? vec3(0.12) : skin.color;
 	}
 	return skin;
+}
+
+// El resplandor de una lámpara encendida en su techo, o el de un aplique en su pared. Se acaba antes del borde.
+vec3 lightLamp() {
+	vec2 point = panelPoint() - 0.5;
+	point.y -= vAxis == 1 ? 0.0 : 0.2; // a la altura de kSconceHeight, en prop.h
+	float reach = length(point);
+	return vGlow * LAMP_COLOR * 1.1 * exp(-5.0 * reach) * smoothstep(0.62, 0.2, reach);
 }
 
 // Material iluminado por la linterna del jugador. El relieve dice hacia dónde mira cada punto de la
@@ -259,12 +268,61 @@ vec3 getDoor() {
 	return mix(color, isHole ? vec3(0.02) : 0.35 + 0.75 * door.rgb, disc);
 }
 
+// Una puerta sin llave: de madera, con cuarterones, o de chapa, con dos ventanas. En una trampilla es una tapa: de
+// tablas o, si es de metal, la de una alcantarilla.
+vec3 getPlainDoor() {
+	bool isMetal = door.a == METAL;
+	vec2 point = (vAxis == 0 ? vUv.yx : vUv) - 0.5;
+	float seam = 1.0 - smoothstep(0.004, 0.012, abs(point.x));
+	vec3 color = door.rgb;
+	if (vAxis == 1) {
+		float reach = length(point);
+		if (isMetal) {
+			// Anillos y radios en relieve, y dos agujeros para levantarla.
+			float turn = atan(point.y, point.x) / 6.2832;
+			float ring = smoothstep(0.1, 0.2, abs(fract(reach * 8.0) - 0.5));
+			float spoke = smoothstep(0.1, 0.2, abs(fract(turn * 16.0 + 0.5 * floor(reach * 8.0)) - 0.5));
+			color *= 0.55 + 0.45 * ring * spoke;
+			color *= length(abs(point) - vec2(0.3, 0.0)) < 0.04 ? 0.1 : 1.0;
+			color = reach > 0.47 ? vec3(0.1) : color;
+			seam *= 0.5;
+		} else {
+			color *= 0.88 + 0.12 * sin(70.0 * point.y + 4.0 * sin(8.0 * point.x));
+			color *= 0.35 + 0.65 * smoothstep(0.0, 0.05, abs(fract(point.y * 5.0) - 0.5));
+			color = abs(length(point - vec2(0.2, 0.0)) - 0.07) < 0.015 ? vec3(0.16) : color; // la argolla
+		}
+		return color * (1.0 - 0.8 * seam);
+	}
+	color *= isMetal ? 0.95 + 0.05 * sin(300.0 * point.y) : 0.9 + 0.1 * sin(110.0 * point.x + 5.0 * sin(7.0 * point.y));
+	// Cuatro recuadros hundidos, dos por hoja. En la de metal, los de arriba son de cristal.
+	vec2 place = abs(vec2(abs(point.x) - 0.235, abs(point.y) - 0.215));
+	float gap = max(place.x - 0.14, place.y - 0.15); // negativo dentro
+	bool isGlass = isMetal && gap < 0.0 && point.y > 0.0;
+	color *= gap < 0.0 ? 0.8 : 1.0;
+	color *= 1.0 - 0.6 * (1.0 - smoothstep(0.006, 0.02, abs(gap)));
+	if (isGlass) {
+		vec2 wire = abs(fract(point * 22.0) - 0.5);
+		color = max(wire.x, wire.y) > 0.46 ? vec3(0.3) : vec3(0.1, 0.17, 0.22) + 0.12 * step(0.9, fract(2.0 * (point.x + point.y)));
+	}
+	color *= max(abs(point.x), abs(point.y)) > 0.45 ? 0.55 : 1.0; // el marco
+	bool isHandle = abs(abs(point.x) - 0.045) < 0.013 && abs(point.y) < 0.075;
+	color = isHandle ? (isMetal ? vec3(0.75, 0.78, 0.8) : vec3(0.85, 0.65, 0.3)) : color;
+	return color * (1.0 - 0.8 * seam);
+}
+
 void main() {
 	float range = length(vOffset);
 	if (door.a > 0.0) {
-		// Con algo de luz propia, para reconocer el color de lejos.
-		float light = 0.4 + 0.8 / (1.0 + 0.12 * range * range);
-		vec3 color = getDoor() * light + lightGuards();
+		vec3 color;
+		if (door.a == LOCKED) {
+			// Con algo de luz propia, para reconocer el color de lejos.
+			color = getDoor() * (0.4 + 0.8 / (1.0 + 0.12 * range * range)) + lightGuards();
+		} else {
+			color = getPlainDoor();
+			float room = roomLight(doorLight, range);
+			float light = mode == DOOM ? getDoomLight(room, flashlightAt(vOffset)) : fadeLight(room, flashlightAt(vOffset), range);
+			color = 1.4 * color * light + (0.25 + color) * lightGuards();
+		}
 		if (mode == XRAY) {
 			fragment = vec4(color * 0.5 * exp(-0.25 * range), 1.0);
 		} else {
@@ -291,14 +349,14 @@ void main() {
 	float beam = smoothstep(0.02, 0.05, min(margin.x, margin.y));
 
 	if (mode == PANEL) {
-		vec3 color = lightExit(vec3(0.8), vColor * frontLight) + lightGuards();
+		vec3 color = lightExit(vec3(0.8), vColor * frontLight) + lightGuards() + lightLamp();
 		float lines = vLayer < 0 ? grid(4.0) : max(joints(), grid(1.0));
 		fragment = vec4(color * (0.35 * PANEL_OPACITY + 0.7 * lines) * (0.2 + 0.8 * beam), PANEL_OPACITY);
 		return;
 	}
 
 	bool isPlain = vLayer < 0;
-	Skin skin = isPlain ? Skin(vec3(0.0), vec3(0.0), 0.0, vec3(0.0)) : getSkin();
+	Skin skin = isPlain ? Skin(vec3(0.0), vec3(0.0), 0.0) : getSkin();
 	vec3 color;
 	vec3 lit;
 	if (mode == DOOM) {
@@ -308,7 +366,7 @@ void main() {
 		color = isPlain ? vColor * (0.8 - 0.3 * grid(4.0)) : getTextured(skin, range);
 		lit = color * (isPlain ? frontLight : light);
 	}
-	lit = lightExit(color, lit) + (0.25 + color) * lightGuards() + skin.glow * room; // a oscuras, las lámparas están apagadas
+	lit = lightExit(color, lit) + (0.25 + color) * (lightGuards() + lightLamp());
 	fragment = vec4(lit * (0.15 + 0.85 * beam), 1.0);
 }
 )";
@@ -321,7 +379,7 @@ inline constexpr const char* kPropVertex = R"(
 in vec3 position;
 in vec3 normal;       // hacia dónde mira la superficie
 in vec3 color;
-in float light;       // la que hay en su celda
+in float light;       // la que hay en su celda; más de 1, brilla solo: es el cristal de una lámpara encendida
 uniform mat4 viewProjection;
 uniform vec3 eye;
 out vec3 vOffset;     // del ojo al punto
@@ -349,6 +407,12 @@ void main() {
 	float range = length(vOffset);
 	vec3 toEye = -vOffset / max(range, 1e-4);
 	vec3 normal = normalize(vNormal);
+	if (vLight > 1.0) {
+		// El centro, casi blanco, y el borde, de su color.
+		float middle = abs(dot(normal, toEye));
+		fragment = vec4(mix(vColor, vec3(1.0, 0.97, 0.88), 0.6 * middle * middle) * exp(-0.03 * range), 1.0);
+		return;
+	}
 	normal *= dot(normal, toEye) < 0.0 ? -1.0 : 1.0; // las hojas se ven por las dos caras
 
 	vec3 glow = vec3(0.0);

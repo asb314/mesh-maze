@@ -41,6 +41,8 @@ TEST_CASE("Cada dificultad es más grande y trae más peligros que la anterior")
 			CHECK(level.doors <= kMaxDoors);
 			CHECK((hazards < 0 || level.guards + level.spiders + level.doors == hazards));
 			hazards = level.guards + level.spiders + level.doors;
+			CHECK((level.plainDoors > 0) == (hazards > 0));
+			CHECK(level.plainDoors <= kMaxPlainDoors);
 			largest = std::max(largest, level.size);
 			gravities.insert(level.gravity);
 			withGuards.insert(level.guards + level.spiders > 0);

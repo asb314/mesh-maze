@@ -46,11 +46,14 @@ struct Scene {
 
 	void addLine(const Vec3& from, const Vec3& to, const Color3& color, double width);
 	void addPoint(const Vec3& position, const Color3& color, double size);
-	// Puertas de color. `openness`, de 0 (cerrada) a 1, es cuánto se han apartado sus dos hojas.
+	// Puertas. `openness`, de 0 (cerrada) a 1, es cuánto se han apartado sus dos hojas.
+	enum class DoorStyle { Locked = 1, Wood, Metal }; // los números son los de los sombreadores
 	struct Door {
 		Panel panel;
 		Color3 color;
-		double openness;
+		double openness = 0;
+		DoorStyle style = DoorStyle::Locked;
+		double light = 1; // la que hay delante; a las de color no les hace falta
 	};
 	std::vector<Door> doors;
 	std::vector<Figure> figures; // los vigilantes y los personajes
@@ -95,9 +98,14 @@ class Renderer {
 public:
 	Renderer();
 
-	// Al empezar un laberinto: sube sus paredes a la tarjeta gráfica. `looks` lleva el aspecto de cada una y `lights`,
-	// la luz que le llega.
-	void setPanels(const std::vector<Panel>& panels, const std::vector<PanelLook>& looks, const std::vector<PanelLight>& lights);
+	// Al empezar un laberinto: sube sus paredes a la tarjeta gráfica. `looks` lleva el aspecto de cada una, `lights`, la
+	// luz que le llega, y `glows`, las lámparas que tiene.
+	void setPanels(
+		const std::vector<Panel>& panels,
+		const std::vector<PanelLook>& looks,
+		const std::vector<PanelLight>& lights,
+		const std::vector<PanelGlow>& glows
+	);
 	// Lo mismo con sus objetos: barriles, plantas, cuadros...
 	void setProps(const Blueprint& plan);
 	// Borra la ventana y dibuja en ese trozo. `lineScale` son los píxeles por unidad de grosor.

@@ -54,6 +54,13 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 			}
 		}
 	}
+	for (const auto& [one, other] : {std::pair{&after.doors, &before.doors}, {&before.doors, &after.doors}}) {
+		for (const DoorPlan& door : *one) {
+			if (std::find(other->begin(), other->end(), door) == other->end()) {
+				return door.cell;
+			}
+		}
+	}
 	for (int color = 0; color < kMaxDoors; ++color) {
 		const LockPlan& one = after.locks[color];
 		const LockPlan& other = before.locks[color];
@@ -157,7 +164,7 @@ void Editor::drag(const Spot& spot) {
 		return;
 	}
 	++m_revision;
-	const bool isMoving = tool == Tool::Start || tool == Tool::Exit || tool == Tool::Guard || tool == Tool::Lock || (tool == Tool::Light && isFlashlight);
+	const bool isMoving = tool == Tool::Start || tool == Tool::Exit || tool == Tool::Guard || tool == Tool::Lock || (tool == Tool::Light && light == LightOption::Flashlight);
 	if (isMoving && !m_isErasing) {
 		// Lo que se lleva con el ratón no debe borrar aquello por lo que pasa: se vuelve a como estaba todo
 		// y se pone en el sitio nuevo.
@@ -257,15 +264,26 @@ void Editor::apply(const Spot& spot) {
 		applyProp(spot);
 		break;
 	case Tool::Light:
-		if (!isFlashlight) {
-			plan.lights[cell] = m_isErasing ? Light::Lit : light;
-		} else if (m_isErasing) {
-			plan.flashlight = plan.flashlight == cell ? -1 : plan.flashlight;
-		} else if (makeRoom(cell)) {
-			plan.flashlight = cell;
-		}
+		applyLight(spot);
 		break;
 	}
+}
+
+void Editor::applyLight(const Spot& spot) {
+	Blueprint& plan = m_blueprint;
+	if (light > LightOption::Flashlight) {
+		applyProp(spot);
+	} else if (light < LightOption::Flashlight) {
+		plan.lights[spot.cell] = m_isErasing ? Light::Lit : static_cast<Light>(light); // las tres primeras son las de Light
+	} else if (m_isErasing) {
+		plan.flashlight = plan.flashlight == spot.cell ? -1 : plan.flashlight;
+	} else if (makeRoom(spot.cell)) {
+		plan.flashlight = spot.cell;
+	}
+}
+
+bool Editor::usesSides() const {
+	return tool == Tool::Passage || tool == Tool::Lock || tool == Tool::Prop || (tool == Tool::Light && light > LightOption::Flashlight);
 }
 
 int Editor::findGuard(int cell) const {
@@ -336,14 +354,16 @@ void Editor::applyCharacter(int cell) {
 
 void Editor::applyLock(const Spot& spot) {
 	Blueprint& plan = m_blueprint;
-	LockPlan& mine = plan.locks[lock];
 	if (spot.direction < 0) {
+		if (lock == kNoColor && !m_isErasing) {
+			return; // la que no lleva llave solo se pone en un lado
+		}
 		if (m_isErasing) {
 			for (LockPlan& other : plan.locks) {
 				other.keyCell = other.keyCell == spot.cell ? -1 : other.keyCell;
 			}
 		} else if (makeRoom(spot.cell)) {
-			mine.keyCell = spot.cell;
+			plan.locks[lock].keyCell = spot.cell;
 		}
 		return;
 	}
@@ -352,18 +372,51 @@ void Editor::applyLock(const Spot& spot) {
 		return;
 	}
 	removeDoor(spot.cell, spot.direction); // donde había otra, se cambia
-	if (!m_isErasing) {
-		mine.cell = spot.cell;
-		mine.direction = spot.direction;
-		setLink(plan.layout, spot.cell, spot.direction, true);
+	if (m_isErasing) {
+		return;
+	}
+	setLink(plan.layout, spot.cell, spot.direction, true);
+	if (lock == kNoColor) {
+		plan.doors.push_back(doorAt(plan.layout, spot.cell, spot.direction));
+	} else {
+		plan.locks[lock].cell = spot.cell;
+		plan.locks[lock].direction = spot.direction;
 	}
 }
 
+// El objeto que toca poner, sin decidir aún dónde.
+Prop Editor::chosenProp() const {
+	if (tool != Tool::Light) {
+		return {prop};
+	}
+	const bool isOff = light == LightOption::LampOff || light == LightOption::SconceOff;
+	const bool isSconce = light == LightOption::Sconce || light == LightOption::SconceOff;
+	return {isSconce ? PropKind::Sconce : PropKind::Lamp, 0, East, isOff ? kLampModels : 0};
+}
+
+// El modelo que sigue al de otro objeto de la misma clase. Las lámparas siguen encendidas o apagadas, según lo elegido.
+int Editor::nextVariantOf(const Prop& other) const {
+	if (tool != Tool::Light) {
+		return (other.variant + 1) % countVariants(other.kind);
+	}
+	const Prop mine = chosenProp();
+	const int model = other.variant % kLampModels;
+	return mine.variant + (isLit(other) == isLit(mine) ? (model + 1) % kLampModels : model); // si no, la enciende o la apaga
+}
+
 // Un objeto contra la pared que se señala o, si se señala la celda, contra la primera en la que quepa. Encima de otro
-// lo cambia; si es de la misma clase, por el siguiente modelo.
+// lo cambia; si es de la misma clase, por el siguiente modelo. Las lámparas del techo y las alcantarillas van siempre en
+// el mismo sitio, se señale lo que se señale.
 void Editor::applyProp(const Spot& spot) {
 	std::vector<Prop> props = propsOf(m_blueprint);
-	const auto isHere = [&](const Prop& other) { return other.cell == spot.cell && (spot.direction < 0 || other.wall == spot.direction); };
+	Prop mine = chosenProp();
+	mine.cell = spot.cell;
+	const int side = fixedWallOf(mine.kind) >= 0 ? fixedWallOf(mine.kind) : spot.direction;
+	const bool isAnyWall = side < 0;
+	const auto isHere = [&](const Prop& other) {
+		// Sin señalar una pared, valen las cuatro. Al quitar, también el techo y el suelo.
+		return other.cell == spot.cell && (other.wall == side || (isAnyWall && (m_isErasing || axisOf(other.wall) != 1)));
+	};
 	const auto found = std::find_if(props.begin(), props.end(), isHere);
 	if (m_isErasing) {
 		if (found != props.end()) {
@@ -372,14 +425,13 @@ void Editor::applyProp(const Spot& spot) {
 		}
 		return;
 	}
-	Prop mine{prop, spot.cell};
 	if (found != props.end()) {
 		mine.wall = found->wall;
-		if (found->kind == prop) {
+		if (found->kind == mine.kind) {
 			if (m_hasMoved) {
 				return; // al arrastrar por encima se queda como está
 			}
-			mine.variant = (found->variant + 1) % countVariants(prop);
+			mine.variant = nextVariantOf(*found);
 		}
 		if (fitsProp(m_blueprint.layout, mine)) {
 			*found = mine;
@@ -387,12 +439,14 @@ void Editor::applyProp(const Spot& spot) {
 		}
 		return;
 	}
-	for (const int wall : {North, West, South, East}) {
+	for (const int wall : {North, West, South, East, Up, Down}) {
 		mine.wall = wall;
-		if ((spot.direction < 0 || spot.direction == wall) && fitsProp(m_blueprint.layout, mine)) {
+		if ((isAnyWall || side == wall) && fitsProp(m_blueprint.layout, mine)) {
 			// Uno distinto del último de su clase, para que no salgan todos iguales.
-			const auto last = std::find_if(props.rbegin(), props.rend(), [&](const Prop& other) { return other.kind == prop; });
-			mine.variant = last == props.rend() ? 0 : (last->variant + 1) % countVariants(prop);
+			const auto last = std::find_if(props.rbegin(), props.rend(), [&](const Prop& other) {
+				return other.kind == mine.kind && isLit(other) == isLit(mine);
+			});
+			mine.variant = last == props.rend() ? mine.variant : nextVariantOf(*last);
 			props.push_back(mine);
 			m_blueprint.props = props;
 			return;
@@ -418,6 +472,7 @@ void Editor::removeDoor(int cell, int direction) {
 			other.cell = -1;
 		}
 	}
+	std::erase(m_blueprint.doors, doorAt(m_blueprint.layout, cell, direction));
 }
 
 // Deja sitio para poner algo en la celda. Devuelve false si no puede ser: el inicio y la salida no se quitan.
@@ -485,22 +540,16 @@ void Editor::chooseNextOption() {
 		break;
 	}
 	case Tool::Lock:
-		lock = next(lock, kMaxDoors);
+		lock = next(lock, kMaxDoors + 1);
 		break;
 	case Tool::Material:
 		material = next(material, kMaterialCount - 1);
 		break;
 	case Tool::Prop:
-		prop = next(prop, kPropKindCount);
+		prop = next(prop, kPropKindCount - kLampKindCount); // las lámparas se ponen con Tool::Light
 		break;
 	case Tool::Light:
-		// Con luz, penumbra, a oscuras y la linterna.
-		if (isFlashlight || light != Light::Dark) {
-			light = isFlashlight ? Light::Lit : next(light, kLightCount);
-			isFlashlight = false;
-		} else {
-			isFlashlight = true;
-		}
+		light = next(light, kLightOptionCount);
 		break;
 	default:
 		break; // las demás no tienen opciones
@@ -599,6 +648,11 @@ void Editor::resize(const Cell& size) {
 		}
 		std::erase_if(*plan.characters, [](const CharacterPlan& other) { return other.cell < 0; });
 	}
+	for (DoorPlan& other : plan.doors) {
+		const int beyond = move(from.neighborOf(other.cell, other.direction));
+		other.cell = beyond < 0 ? -1 : move(other.cell);
+	}
+	std::erase_if(plan.doors, [](const DoorPlan& other) { return other.cell < 0; });
 	for (LockPlan& other : plan.locks) {
 		const int beyond = other.hasDoor() ? move(from.neighborOf(other.cell, other.direction)) : -1;
 		other.cell = beyond < 0 ? -1 : move(other.cell);
@@ -624,6 +678,9 @@ void Editor::shufflePassages(const std::string& seed) {
 		if (other.hasDoor()) {
 			setLink(maze, other.cell, other.direction, true);
 		}
+	}
+	for (const DoorPlan& other : m_blueprint.doors) {
+		setLink(maze, other.cell, other.direction, true);
 	}
 	commit();
 }

@@ -18,7 +18,7 @@ Color3 scale(const Color3& color, double factor) {
 // Cuánta luz le llega a algo que no brilla solo. A oscuras y sin linterna, lo de al lado aún se ve un poco.
 double lightAt(const Scene& scene, const Session& session, int cell, const Vec3& point) {
 	const double nearby = 0.5 * std::exp(-1.2 * length(point - scene.camera.eye));
-	return std::min(1.0, std::max(brightnessOf(session.blueprint().lights[cell]), nearby) + flashlightAt(scene, point));
+	return std::min(1.0, std::max(brightnessOf(session.lights()[cell]), nearby) + flashlightAt(scene, point));
 }
 
 // Las líneas del camino van algo por debajo de los ojos, para no taparlos.
@@ -64,7 +64,7 @@ void addGuardMark(Scene& scene, const Guard& guard, const Vec3& position, double
 // La luz que hay en un punto: entre dos celdas que se comunican cambia poco a poco, como en las paredes.
 double roomLightAt(const Session& session, const Vec3& point) {
 	const Maze& maze = session.layout();
-	const std::vector<Light>& lights = session.blueprint().lights;
+	const std::vector<Light>& lights = session.lights();
 	const int cell = maze.indexAt(point);
 	const Vec3 aside = point - centerOf(maze.cellOf(cell));
 	int direction = East;
@@ -223,7 +223,7 @@ void addLadders(Scene& scene, const Session& session, double range) {
 		if (!maze.hasLink(index, Up)) {
 			continue;
 		}
-		const double height = session.maze().hasLink(index, Up) ? 1.12 : 0.98; // con la trampilla cerrada no asoma
+		const double height = session.walls().hasLink(index, Up) ? 1.12 : 0.98; // con la trampilla cerrada no asoma
 		const Cell cell = maze.cellOf(index);
 		const double x = cell[0] + 0.94;
 		const double y = cell[1];
@@ -303,18 +303,42 @@ void addKeys(Scene& scene, const Session& session, double time) {
 	}
 }
 
+// El hueco que tapa la puerta de ese lado de la celda.
+Panel panelOf(const Session& session, int cell, int direction) {
+	Panel panel{axisOf(direction), session.maze().cellOf(cell)};
+	panel.corner[panel.axis] += signOf(direction) > 0 ? 1 : 0;
+	if (session.hasGravity() && panel.axis == 1) {
+		panel.from = {kHatchFrom, kHatchFrom};
+		panel.to = {kHatchTo, kHatchTo};
+	}
+	return panel;
+}
+
 void addDoors(Scene& scene, const Session& session) {
 	for (const Lock& lock : session.locks()) {
-		if (lock.openness >= 1) {
+		if (lock.openness < 1) {
+			scene.doors.push_back({panelOf(session, lock.cell, lock.direction), palette::kLocks[lock.color], lock.openness});
+		}
+	}
+	for (const Door& door : session.doors()) {
+		if (door.openness >= 1) {
 			continue;
 		}
-		Panel panel{axisOf(lock.direction), session.maze().cellOf(lock.cell)};
-		panel.corner[panel.axis] += signOf(lock.direction) > 0 ? 1 : 0;
-		if (session.hasGravity() && panel.axis == 1) {
-			panel.from = {kHatchFrom, kHatchFrom};
-			panel.to = {kHatchTo, kHatchTo};
-		}
-		scene.doors.push_back({panel, palette::kLocks[lock.color], lock.openness});
+		// De madera o de metal, según las paredes. Entre dos plantas es una tapa.
+		const Material material = session.blueprint().materials[door.cell];
+		const bool isLid = axisOf(door.direction) == 1;
+		const bool isWood = material == Material::Wood || material == Material::Plain || (material == Material::Brick && !isLid);
+		const Panel panel = panelOf(session, door.cell, door.direction);
+		// La luz, la del lado desde el que se mira.
+		const bool isBeyond = scene.camera.eye[panel.axis] > panel.corner[panel.axis]; // las direcciones de Door van a más
+		const int side = isBeyond ? session.layout().neighborOf(door.cell, door.direction) : door.cell;
+		scene.doors.push_back({
+			panel,
+			isWood ? palette::kWoodDoor : isLid ? palette::kLid : palette::kMetalDoor,
+			door.openness,
+			isWood ? Scene::DoorStyle::Wood : Scene::DoorStyle::Metal,
+			brightnessOf(session.lights()[side]),
+		});
 	}
 }
 
@@ -400,6 +424,12 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, b
 			addFrame(scene, session, lock.cell, lock.direction, 0.4, palette::kLocks[lock.color], 5);
 		}
 	}
+	// Las que no llevan llave, un cuadrado más pequeño y solo donde ya se ha estado.
+	for (const Door& door : session.doors()) {
+		if (showAll || session.hasVisited(door.cell) || session.hasVisited(maze.neighborOf(door.cell, door.direction))) {
+			addFrame(scene, session, door.cell, door.direction, 0.55, palette::kPlainDoor, 2.5);
+		}
+	}
 	// Los vigilantes solo salen en el mapa cuando pasan por lo ya explorado.
 	for (const Guard& guard : session.guards()) {
 		if (showAll || session.hasVisited(maze.indexAt(guard.position()))) {
@@ -415,7 +445,7 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, b
 		}
 		const Vec3 from = centerOf(maze.cellOf(index));
 		const bool isBright = brightFloor < 0 || maze.cellOf(index)[1] == brightFloor;
-		const Light lit = session.blueprint().lights[index]; // lo que está a oscuras, también en el mapa
+		const Light lit = session.lights()[index]; // lo que está a oscuras, también en el mapa
 		const double light = lit == Light::Lit ? 1 : lit == Light::Dim ? 0.7 : 0.4;
 		const auto shade = [&](const Color3& color) { return scale(color, (isBright ? 1 : 0.42) * light); };
 		if (maze.linkCount(index) == 0) {

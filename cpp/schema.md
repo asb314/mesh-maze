@@ -33,6 +33,7 @@ cpp/
 | `guard.h` | `Guard`: un vigilante o una araña grande, con su ronda, lo que ve y cómo persigue |
 | `spiderling.h` | `Spiderling`: una araña pequeña: cómo sigue a su madre, se sube al jugador y huye de la linterna |
 | `character.h` | `Character`: un explorador, un robot o un bicho: por dónde pasea, cómo se aparta y, si es un bicho, a dónde huye |
+| `door.h` | `Door`: una puerta sin llave o la tapa de una trampilla, y cómo se reparten solas (`placeDoors`) |
 | `lock.h` | `Lock`: una puerta de color y su llave, dónde se ponen, qué hace falta abrir y el camino entero a la salida |
 | `cheats.h` | `Cheats`: qué trucos están puestos, y los códigos que los ponen |
 | `language.h` | `tr`: los textos del juego en el idioma elegido, y sus traducciones |
@@ -43,10 +44,10 @@ cpp/
 | `editor.h` | `Editor`: lo que hace cada herramienta del editor de niveles, deshacer y rehacer |
 | `blueprint_check.h` | revisa un plano: si se puede terminar y qué sobra o falta |
 | `difficulty.h` | `Difficulty` y `createRandomLevel`: inventa un laberinto al azar de una dificultad |
-| `decor.h` | de qué es cada pared: las zonas (`paintCells`) y las grietas, tuberías y lámparas (`dressPanels`) |
-| `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), dónde caben (`fitsProp`) y cómo se reparten solos (`placeProps`) |
+| `decor.h` | de qué es cada pared: las zonas (`paintCells`) y las grietas y tuberías (`dressPanels`) |
+| `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), dónde caben (`fitsProp`) y cómo se reparten solos: los sueltos (`placeProps`) y lámparas, apliques, alcantarillas y desagües (`placeFixtures`) |
 | `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`) y desde dónde se ve al jugador (`sightAt`) |
-| `session.h` | `Session`: una partida, con jugador, cristales, llaves, vigilantes, arañas y corazones, personajes, linterna, reloj, pista y estrellas |
+| `session.h` | `Session`: una partida, con jugador, cristales, llaves, puertas, vigilantes, arañas y corazones, personajes, linterna, reloj, pista y estrellas |
 | `hearing.h` | con qué fuerza llegan a cada oído los vigilantes y la salida, y cuánto eco hay |
 | `progress.h` | `Progress`: lo que se guarda entre partidas |
 
@@ -113,10 +114,18 @@ cpp/
   tocar al jugador, que lo decide `Session`. Las cuatro pequeñas no están en el plano: las pone `Session` en su nido.
 - `Maze::links` lleva 6 bits por celda, uno por dirección (+x, -x, +y, -y, +z, -z). La contraria de `d` es
   `d ^ 1`.
-- `Session` tiene dos laberintos: `maze()`, tal como está ahora, y `layout()`, con todas las puertas abiertas.
-  Con el segundo se dibujan las paredes y se mueven los vigilantes.
+- `Session` tiene tres laberintos. `layout()`, con todas las puertas abiertas: con él se dibujan las paredes y se
+  mueven los vigilantes. `maze()`, por dónde puede pasar el jugador: faltan los pasos cerrados con llave, y con él se
+  buscan caminos. `walls()`, lo que hay en este instante: faltan también las puertas sin llave que estén cerradas, y
+  con él se choca y se ve.
+- Hay dos clases de puerta en el plano: `locks`, las tres de color con su llave, y `doors`, las que no llevan. De
+  estas se guarda siempre el mismo lado (este, arriba o sur; `doorAt`), para que no haya dos en el mismo sitio.
+- Las lámparas y los apliques son objetos: los modelos 1 a 3, encendidos, y los 4 a 6, los mismos apagados.
+  `lightsOf` suma su luz a la del plano, y `Session::lights()` la da ya sumada. Las que se ponen solas están apagadas
+  donde no hay luz, así que no cambian el nivel. Su resplandor en la pared lo pinta el sombreador (`findGlows` le
+  dice en qué caras).
 - Los materiales van en dos pilas de imágenes (`sampler2DArray`): color y brillo, y relieve y distancia a la
-  junta. Cada panel dice qué capa toca en cada cara. Las grietas, tuberías y lámparas las dibuja el sombreador.
+  junta. Cada panel dice qué capa toca en cada cara. Las grietas y tuberías las dibuja el sombreador.
 - La luz de cada cara va en sus cuatro esquinas y el sombreador la mezcla. Cada esquina es la media de las celdas que
   se comunican ahí, así que no pasa a través de las paredes. La linterna es un foco que sale de los ojos: su cuenta
   está en `shaders.h` y, para lo que se dibuja con líneas, repetida en `renderer.cpp` (`flashlightAt`).
@@ -127,7 +136,7 @@ cpp/
 - `App` tiene los trucos (`Cheats`) y se los pasa a `Session`, que aplica los de la partida. La velocidad y el mapa
   entero los aplica `App`.
 - `progress.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Van por nombre
-  interno (`n01` a `n19`, generados; `h01` a `h11`, hechos a mano), así que se puede cambiar el orden. Los niveles
+  interno (`n01` a `n20`, generados; `h01` a `h12`, hechos a mano), así que se puede cambiar el orden. Los niveles
   propios van igual, con un número sacado de su contenido.
 - `levels/*.txt`: un nivel propio por fichero, siempre en inglés. El formato está en el README.
 

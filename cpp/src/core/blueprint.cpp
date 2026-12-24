@@ -2,6 +2,7 @@
 
 #include "core/blueprint_text.h"
 #include "core/decor.h"
+#include "core/door.h"
 #include "core/lock.h"
 #include "core/random.h"
 
@@ -95,6 +96,10 @@ std::vector<CharacterPlan> placeCharacters(const Blueprint& blueprint) {
 
 } // namespace
 
+DoorPlan doorAt(const Maze& maze, int cell, int direction) {
+	return signOf(direction) > 0 ? DoorPlan{cell, direction} : DoorPlan{maze.neighborOf(cell, direction), oppositeOf(direction)};
+}
+
 bool LockPlan::isAt(const Maze& maze, int fromCell, int fromDirection) const {
 	return hasDoor() && maze.joins(cell, direction, fromCell, maze.neighborOf(fromCell, fromDirection));
 }
@@ -107,8 +112,38 @@ bool Blueprint::hasDark() const {
 	return std::find(lights.begin(), lights.end(), Light::Dark) != lights.end();
 }
 
+bool Blueprint::hasDoor(int cell, int direction) const {
+	return std::find(doors.begin(), doors.end(), doorAt(layout, cell, direction)) != doors.end() ||
+		   std::any_of(locks.begin(), locks.end(), [&](const LockPlan& lock) { return lock.isAt(layout, cell, direction); });
+}
+
 std::vector<Prop> propsOf(const Blueprint& blueprint) {
-	return blueprint.props ? *blueprint.props : placeProps(blueprint.layout, blueprint.materials, blueprint.seed);
+	if (blueprint.props) {
+		return *blueprint.props;
+	}
+	std::vector<Prop> props = placeProps(blueprint.layout, blueprint.materials, blueprint.seed);
+	placeFixtures(props, blueprint.layout, blueprint.materials, blueprint.lights, blueprint.seed);
+	return props;
+}
+
+std::vector<Light> lightsOf(const Blueprint& blueprint) {
+	const Maze& maze = blueprint.layout;
+	std::vector<Light> lights = blueprint.lights;
+	for (const Prop& prop : propsOf(blueprint)) {
+		if (!isLit(prop) || blueprint.lights[prop.cell] == Light::Lit) {
+			continue;
+		}
+		lights[prop.cell] = Light::Lit;
+		for (int direction = 0; direction < kDirectionCount; ++direction) {
+			// Por una trampilla no pasa bastante luz, y una puerta la tapa.
+			const bool isWay = maze.hasLink(prop.cell, direction) && !(blueprint.gravity && axisOf(direction) == 1) && !blueprint.hasDoor(prop.cell, direction);
+			const int beyond = isWay ? maze.neighborOf(prop.cell, direction) : -1;
+			if (beyond >= 0 && lights[beyond] == Light::Dark) {
+				lights[beyond] = Light::Dim;
+			}
+		}
+	}
+	return lights;
 }
 
 std::vector<CharacterPlan> charactersOf(const Blueprint& blueprint) {
@@ -199,6 +234,7 @@ Blueprint createBlueprint(const Level& level) {
 	blueprint.layout = maze;
 	blueprint.materials = paintCells(maze, level.material, level.seed);
 	blueprint.lights = paintLights(maze, level.lighting, level.seed);
+	blueprint.doors = placeDoors(blueprint, level.plainDoors);
 	blueprint.crystals = placeCrystals(blueprint, level.crystals);
 	blueprint.guards = placeGuards(maze, guards);
 	for (std::size_t i = level.guards; i < blueprint.guards.size(); ++i) {

@@ -13,7 +13,7 @@ const char* nameMaterial(Material material) {
 
 const std::vector<Level>& campaignLevels() {
 	// id, nombre, consejo, tamaño, semilla, gravedad, pasillos largos, material, cristales, vigilantes,
-	// puertas, luz y arañas. Los hechos a mano (h01...) solo llevan su dibujo. El nombre y el consejo se traducen en
+	// puertas, luz, arañas y puertas sin llave. Los hechos a mano (h01...) solo llevan su dibujo. El nombre y el consejo se traducen en
 	// language.cpp.
 	static const std::vector<Level> levels = {
 		{"n01", "First steps", "You fly here. Look for the golden light: it is the exit.", 3, "n01", false, false, Material::Brick, 2},
@@ -38,6 +38,8 @@ const std::vector<Level>& campaignLevels() {
 		{.id = "h10", .name = "The shadows", .tip = "In the dark they only see you up close, unless your flashlight is on: {light}.", .drawing = kShadowsDrawing},
 		{"n19", "The nest", "A big spider bites. The little ones only slow you down, and fear your light: {light}.", 6, "n19", true, false, Material::Mixed, 3, 0, 0, Lighting::Everywhere, 1},
 		{.id = "h11", .name = "The web", .tip = "Your light scares the little ones, but it shows you to their mother.", .drawing = kWebDrawing},
+		{"n20", "Closed doors", "Doors without a key open by themselves. Once closed, they hide you.", 6, "n20", false, false, Material::Mixed, 3, 1, 0, Lighting::Everywhere, 0, 8},
+		{.id = "h12", .name = "The sewers", .tip = "The street is cut: go underneath. They see you from afar under a lit lamp.", .drawing = kSewersDrawing},
 		{"n15", "The escape", "In long corridors they see you from afar. Turn corners.", 8, "n15", false, true, Material::Mixed, 4, 3},
 		{"n16", "The key", "The violet door opens with the violet key. Find it.", 5, "n16e", false, false, Material::Mixed, 3, 0, 1},
 		{.id = "h05", .name = "The sentries", .tip = "They only move if they see you. Get one to chase you and run around the block.", .drawing = kSentriesDrawing},

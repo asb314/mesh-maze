@@ -13,6 +13,7 @@ namespace meshmaze {
 namespace {
 
 static_assert(kPropDepth < kFlyBody.side && kPropDepth < kWalkBody.side);
+static_assert(kLampDrop < kFlyBody.above && kLampDrop < kWalkBody.above);
 
 constexpr int kWalls[] = {East, West, South, North};
 // Lo que va en una esquina se aparta esto del centro de la pared.
@@ -45,7 +46,7 @@ double chanceIn(const Maze& layout, int cell) {
 
 // Los planos van en el centro de la pared; el resto, en una esquina.
 bool isCentered(PropKind kind) {
-	return kind == PropKind::Picture || kind == PropKind::Shelf;
+	return kind == PropKind::Picture || kind == PropKind::Shelf || kind == PropKind::Outlet || isLamp(kind) || fixedWallOf(kind) >= 0;
 }
 
 // ¿Hay pared también al otro lado de su esquina?
@@ -67,7 +68,10 @@ void prefer(std::vector<int>& walls, Condition isGood) {
 } // namespace
 
 const char* nameProp(PropKind kind) {
-	const char* names[] = {tr("Barrels"), tr("Crates"), tr("Plant"), tr("Vines"), tr("Vase"), tr("Bookshelf"), tr("Picture")};
+	const char* names[] = {
+		tr("Barrels"), tr("Crates"), tr("Plant"), tr("Vines"), tr("Vase"), tr("Bookshelf"), tr("Picture"),
+		tr("Sewer cover"), tr("Drainpipe"), tr("Lamp"), tr("Sconce"),
+	};
 	static_assert(std::size(names) == kPropKindCount);
 	return names[static_cast<int>(kind)];
 }
@@ -75,15 +79,32 @@ const char* nameProp(PropKind kind) {
 int countVariants(PropKind kind) {
 	return kind == PropKind::Picture ? kPictureCount * kFrameCount : 6;
 }
+static_assert(2 * kLampModels == 6);
+
+bool isLamp(PropKind kind) {
+	return kind == PropKind::Lamp || kind == PropKind::Sconce;
+}
+
+bool isLit(const Prop& prop) {
+	return isLamp(prop.kind) && prop.variant < kLampModels;
+}
+
+int fixedWallOf(PropKind kind) {
+	return kind == PropKind::Lamp ? Up : kind == PropKind::Drain ? Down : -1;
+}
 
 bool fitsProp(const Maze& layout, const Prop& prop) {
 	const bool hasLadder = layout.hasLink(prop.cell, Up);
+	if (const int fixed = fixedWallOf(prop.kind); fixed >= 0) {
+		return prop.wall == fixed && !layout.hasLink(prop.cell, fixed);
+	}
 	if (axisOf(prop.wall) == 1 || layout.hasLink(prop.cell, prop.wall) || (hasLadder && prop.wall == East)) {
 		return false; // la escalera está en la pared del este
 	}
 	const bool hasFloor = !layout.hasLink(prop.cell, Down);
 	switch (prop.kind) {
 	case PropKind::Picture:
+	case PropKind::Sconce:
 		return true;
 	case PropKind::Vine:
 		return !hasLadder;
@@ -152,6 +173,74 @@ std::vector<Prop> placeProps(const Maze& layout, const std::vector<Material>& ce
 		props.push_back(prop);
 	}
 	return props;
+}
+
+void placeFixtures(
+	std::vector<Prop>& props,
+	const Maze& layout,
+	const std::vector<Material>& cells,
+	const std::vector<Light>& lights,
+	const std::string& seed
+) {
+	Random random("instalacion:" + seed);
+	const std::vector<Prop> before = props;
+	const auto isFree = [&](const Prop& prop) {
+		return fitsProp(layout, prop) && std::none_of(before.begin(), before.end(), [&](const Prop& other) { return other.cell == prop.cell && other.wall == prop.wall; });
+	};
+	// Lo pone en una pared libre, mejor si se ve desde un paso que haya enfrente.
+	const auto put = [&](PropKind kind, int cell, int variant) {
+		std::vector<int> walls;
+		for (const int wall : {East, West, Up, Down, South, North}) {
+			if (isFree({kind, cell, wall})) {
+				walls.push_back(wall);
+			}
+		}
+		prefer(walls, [&](int wall) { return layout.hasLink(cell, oppositeOf(wall)); });
+		if (!walls.empty()) {
+			props.push_back({kind, cell, walls[random.below(static_cast<int>(walls.size()))], variant});
+		}
+	};
+	for (int cell = 0; cell < layout.cellCount(); ++cell) {
+		// Cada celda gasta los mismos números al azar, lleve algo o no.
+		const double lampRoll = random.next();
+		const double drainRoll = random.next();
+		const int model = random.below(kLampModels);
+		const bool isBroken = random.next() < 0.12;
+		const int variant = random.below(countVariants(PropKind::Drain));
+		const bool isPlain = layout.linkCount(cell) == 0 || cell == layout.start || cell == layout.exit || cells[cell] == Material::Plain;
+		if (isPlain) {
+			continue;
+		}
+		if (lampRoll < 0.3) {
+			const bool isOff = isBroken || lights[cell] != Light::Lit;
+			put(lampRoll < 0.14 ? PropKind::Lamp : PropKind::Sconce, cell, model + (isOff ? kLampModels : 0));
+		} else if (cells[cell] != Material::Wood && drainRoll < 0.18) {
+			put(drainRoll < 0.1 ? PropKind::Drain : PropKind::Outlet, cell, variant);
+		}
+	}
+}
+
+std::vector<PanelGlow> findGlows(const Maze& layout, const std::vector<Panel>& panels, const std::vector<Prop>& props) {
+	std::vector<bool> isGlowing(layout.links.size() * kDirectionCount, false); // cada lado de cada celda
+	for (const Prop& prop : props) {
+		if (isLit(prop)) {
+			isGlowing[prop.cell * kDirectionCount + prop.wall] = true;
+		}
+	}
+	std::vector<PanelGlow> glows;
+	glows.reserve(panels.size());
+	for (const Panel& panel : panels) {
+		Cell low = panel.corner;
+		--low[panel.axis];
+		const bool hasLow = low[panel.axis] >= 0;
+		const bool hasHigh = panel.corner[panel.axis] < layout.size[panel.axis];
+		// El panel es el lado de más coordenada de una celda y el de menos de la otra.
+		glows.push_back({
+			hasLow && isGlowing[layout.indexOf(low) * kDirectionCount + panel.axis * 2],
+			hasHigh && isGlowing[layout.indexOf(panel.corner) * kDirectionCount + panel.axis * 2 + 1],
+		});
+	}
+	return glows;
 }
 
 } // namespace meshmaze

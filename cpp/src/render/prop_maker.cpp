@@ -15,6 +15,7 @@ namespace meshmaze {
 namespace {
 
 constexpr double kPi = std::numbers::pi;
+constexpr float kOwnLight = 2; // en vez de la luz de la celda: la superficie brilla sola (ver shaders.h)
 
 // Los ejes de un objeto: a lo largo de la pared, hacia arriba y lo que se separa de ella. Así cada uno se describe una
 // vez y vale para las cuatro paredes.
@@ -22,6 +23,10 @@ Frame frameOf(const Maze& maze, const Prop& prop) {
 	const int axis = axisOf(prop.wall);
 	const Cell cell = maze.cellOf(prop.cell);
 	Frame frame;
+	if (axis == 1) { // en el techo o en el suelo: en medio de la celda, contando la altura desde el suelo
+		frame.origin = {cell[0] + 0.5, static_cast<double>(cell[1]), cell[2] + 0.5};
+		return frame;
+	}
 	frame.along = {axis == 0 ? 0.0 : 1.0, 0, axis == 0 ? 1.0 : 0.0};
 	frame.out = {0, 0, 0};
 	frame.out[axis] = -signOf(prop.wall);
@@ -366,12 +371,170 @@ void addPicture(Shape& shape, int variant) {
 	}
 }
 
+// Una alcantarilla en el suelo: una tapa redonda de hierro o una rejilla.
+void addDrain(Shape& shape, int variant) {
+	constexpr Color kIrons[] = {{0.36, 0.38, 0.4}, {0.45, 0.3, 0.2}, {0.3, 0.38, 0.32}};
+	constexpr Color kHole = {0.02, 0.025, 0.02};
+	const Color iron = kIrons[variant % 3];
+	if (variant >= 3) {
+		constexpr double kHalf = 0.15;
+		constexpr double kBorder = 0.014;
+		shape.quad({-kHalf, 0.003, kHalf}, {kHalf, 0.003, kHalf}, {kHalf, 0.003, -kHalf}, {-kHalf, 0.003, -kHalf}, kHole);
+		for (const int side : {-1, 1}) {
+			shape.box({0, 0.006, side * kHalf}, {kHalf + kBorder, 0.006, kBorder}, 0, shade(iron, 0.8));
+			shape.box({side * kHalf, 0.006, 0}, {kBorder, 0.006, kHalf}, 0, shade(iron, 0.8));
+		}
+		constexpr int kBars = 6;
+		for (int i = 0; i < kBars; ++i) {
+			shape.box({-kHalf + 2 * kHalf * (i + 0.5) / kBars, 0.005, 0}, {0.009, 0.005, kHalf}, 0, iron);
+		}
+		return;
+	}
+	constexpr double kRadius = 0.15;
+	shape.lathe({0, 0, 0}, {
+		{{kRadius + 0.02, 0}, {kRadius + 0.016, 0.008}, shade(iron, 0.7)},
+		{{kRadius + 0.016, 0.008}, {kRadius, 0.008}, shade(iron, 0.7)},
+		{{kRadius, 0.004}, {kRadius - 0.008, 0.004}, kHole}, // la junta
+		{{kRadius - 0.008, 0.007}, {0, 0.007}, shade(iron, 0.75)},
+	}, false, 24);
+	for (const auto& [reach, count] : {std::pair{0.115, 12}, {0.065, 8}}) {
+		for (int i = 0; i < count; ++i) {
+			const double angle = 2 * kPi * i / count;
+			shape.box({reach * std::cos(angle), 0.009, reach * std::sin(angle)}, {0.016, 0.003, 0.007}, angle, iron);
+		}
+	}
+	for (const int side : {-1, 1}) {
+		shape.box({side * 0.09, 0.0085, 0}, {0.008, 0.002, 0.012}, 0, kHole); // por donde se levanta
+	}
+}
+
+// Un desagüe: la boca de una tubería, a veces con barrotes, de la que cae algo que mejor no pisar.
+void addOutlet(Shape& shape, int variant) {
+	constexpr Color kPipe = {0.5, 0.5, 0.47};
+	constexpr Color kSlimes[] = {{0.3, 0.42, 0.1}, {0.16, 0.34, 0.4}};
+	constexpr int kSides = 18;
+	constexpr double kMiddle = 0.24;
+	constexpr double kOuter = 0.135;
+	constexpr double kInner = 0.108;
+	constexpr double kLength = 0.1;
+	const auto rim = [&](int side, double radius, double out) {
+		const double angle = 2 * kPi * side / kSides;
+		return Vec3{radius * std::cos(angle), kMiddle + radius * std::sin(angle), out};
+	};
+	for (int side = 0; side < kSides; ++side) {
+		const auto strip = [&](double fromRadius, double fromOut, double toRadius, double toOut, const Color& color) {
+			shape.quad(rim(side, fromRadius, fromOut), rim(side + 1, fromRadius, fromOut), rim(side + 1, toRadius, toOut), rim(side, toRadius, toOut), color);
+		};
+		strip(kOuter, 0, kOuter, kLength, shade(kPipe, 0.8));
+		strip(kOuter + 0.012, kLength - 0.03, kOuter + 0.012, kLength, kPipe); // el reborde
+		strip(kOuter + 0.012, kLength - 0.03, kOuter, kLength - 0.03, kPipe);
+		strip(kOuter + 0.012, kLength, kInner, kLength, shade(kPipe, 1.15));
+		strip(kInner, kLength, kInner, 0.004, shade(kPipe, 0.25));
+		strip(kInner, 0.004, 0, 0.004, {0.012, 0.014, 0.012});
+	}
+	if (variant < 3) {
+		for (const double x : {-0.054, 0.0, 0.054}) {
+			const double half = std::sqrt(kInner * kInner - x * x);
+			shape.box({x, kMiddle, kLength - 0.014}, {0.007, half, 0.007}, 0, {0.24, 0.17, 0.12});
+		}
+	}
+	if (variant % 3 == 2) {
+		return; // seco
+	}
+	const Color slime = kSlimes[variant % 3];
+	const double lip = kMiddle - kInner + 0.004;
+	shape.quad({-0.04, lip, 0.01}, {0.04, lip, 0.01}, {0.032, lip, kLength + 0.006}, {-0.032, lip, kLength + 0.006}, shade(slime, 0.6), slime);
+	shape.quad({-0.02, 0, 0.118}, {0.026, 0, 0.118}, {0.032, lip, kLength + 0.006}, {-0.032, lip, kLength + 0.006}, shade(slime, 1.2), slime);
+	// El charco.
+	const auto edge = [&](int side) {
+		const double angle = 2 * kPi * side / kSides;
+		return Vec3{(0.15 + 0.02 * std::sin(3 * angle)) * std::cos(angle), 0.003, 0.09 + 0.072 * std::sin(angle)};
+	};
+	for (int side = 0; side < kSides; side += 2) {
+		shape.quad({0, 0.003, 0.09}, edge(side + 2), edge(side + 1), edge(side), shade(slime, 1.1), slime);
+	}
+}
+
+// Una lámpara tiene dos partes: el armazón, y el cristal, que si está encendida brilla solo.
+constexpr Color kGlassOff = {0.4, 0.42, 0.44};
+
+// Las del techo: un globo, una pantalla de chapa o un fluorescente.
+void addLamp(Shape& body, Shape& glass, int model, bool isOn) {
+	const Color light = isOn ? Color{1, 0.84, 0.52} : kGlassOff;
+	if (model == 0) {
+		constexpr Color kBrass = {0.62, 0.47, 0.22};
+		body.lathe({0, 0, 0}, {{{0.07, 0.975}, {0.075, 1}, kBrass}, {{0, 0.975}, {0.07, 0.975}, kBrass}});
+		glass.ball({0, 0.95, 0}, {0.062, 0.045, 0.062}, light);
+	} else if (model == 1) {
+		constexpr Color kEnamel = {0.16, 0.36, 0.28};
+		body.lathe({0, 0, 0}, {
+			{{0.112, 0.905}, {0.034, 0.965}, kEnamel},
+			{{0.034, 0.965}, {0.02, 1}, shade(kEnamel, 0.8)},
+		}, false, 20);
+		(isOn ? glass : body).lathe({0, 0, 0}, {{{0.106, 0.906}, {0.03, 0.962}, isOn ? Color{0.95, 0.72, 0.4} : Color{0.7, 0.7, 0.66}}}, false, 20);
+		glass.ball({0, 0.922, 0}, {0.03, 0.03, 0.03}, light);
+	} else {
+		body.box({0, 0.985, 0}, {0.21, 0.015, 0.05}, 0, {0.72, 0.74, 0.74});
+		for (const int side : {-1, 1}) {
+			body.box({side * 0.195, 0.955, 0}, {0.008, 0.017, 0.036}, 0, {0.55, 0.57, 0.58});
+			glass.box({0, 0.953, side * 0.021}, {0.186, 0.01, 0.01}, 0, isOn ? Color{0.8, 0.92, 1} : kGlassOff);
+		}
+	}
+}
+
+// Los de la pared: una tulipa, un farol o un foco con rejilla.
+void addSconce(Shape& body, Shape& glass, int model, bool isOn) {
+	const Color light = isOn ? Color{1, 0.8, 0.45} : kGlassOff;
+	const double y = kSconceHeight;
+	if (model == 0) {
+		constexpr Color kBrass = {0.7, 0.52, 0.24};
+		body.box({0, y - 0.03, 0.007}, {0.024, 0.062, 0.007}, 0, kBrass);
+		body.box({0, y - 0.055, 0.045}, {0.008, 0.008, 0.04}, 0, shade(kBrass, 0.85));
+		body.lathe({0, y, 0.088}, {{{0.012, -0.07}, {0.024, -0.04}, kBrass}});
+		glass.lathe({0, y, 0.088}, {
+			{{0.024, -0.04}, {0.05, 0.01}, shade(light, 0.95)},
+			{{0.05, 0.01}, {0.066, 0.055}, light},
+			{{0.066, 0.055}, {0, 0.02}, shade(light, isOn ? 1 : 0.7)},
+		});
+	} else if (model == 1) {
+		constexpr Color kIron = {0.17, 0.17, 0.19};
+		constexpr double kOut = 0.085;
+		body.box({0, y + 0.02, 0.006}, {0.028, 0.075, 0.006}, 0, kIron);
+		body.box({0, y + 0.075, 0.045}, {0.007, 0.007, 0.045}, 0, kIron);
+		body.lathe({0, y, kOut}, {{{0.062, 0.05}, {0.012, 0.085}, kIron}, {{0, 0.05}, {0.062, 0.05}, kIron}}, false, 4);
+		body.box({0, y - 0.062, kOut}, {0.044, 0.007, 0.044}, 0, kIron);
+		for (const int a : {-1, 1}) {
+			for (const int b : {-1, 1}) {
+				body.box({a * 0.038, y - 0.006, kOut + b * 0.038}, {0.005, 0.056, 0.005}, 0, kIron);
+			}
+		}
+		glass.box({0, y - 0.006, kOut}, {0.033, 0.054, 0.033}, 0, light);
+	} else {
+		constexpr Color kSteel = {0.45, 0.48, 0.5};
+		body.ball({0, y, 0.021}, {0.098, 0.07, 0.02}, shade(kSteel, 0.75));
+		glass.ball({0, y, 0.032}, {0.076, 0.05, 0.03}, light);
+		for (const double x : {-0.036, 0.0, 0.036}) {
+			body.box({x, y, 0.066}, {0.004, 0.052, 0.004}, 0, kSteel);
+			for (const int side : {-1, 1}) {
+				body.box({x, y + side * 0.052, 0.036}, {0.004, 0.004, 0.034}, 0, kSteel);
+			}
+		}
+		body.box({0, y, 0.068}, {0.08, 0.004, 0.004}, 0, kSteel);
+		for (const int side : {-1, 1}) {
+			body.box({side * 0.08, y, 0.036}, {0.004, 0.004, 0.034}, 0, kSteel);
+		}
+	}
+}
+
 } // namespace
 
 std::vector<float> buildProps(const Blueprint& plan) {
 	std::vector<float> values;
+	const std::vector<Light> lights = lightsOf(plan);
 	for (const Prop& prop : propsOf(plan)) {
-		Shape shape(values, frameOf(plan.layout, prop), {static_cast<float>(brightnessOf(plan.lights[prop.cell]))});
+		const auto light = static_cast<float>(brightnessOf(lights[prop.cell]));
+		Shape shape(values, frameOf(plan.layout, prop), {light});
+		Shape glass(values, frameOf(plan.layout, prop), {isLit(prop) ? kOwnLight : light});
 		const bool isMetal = plan.materials[prop.cell] == Material::Metal; // bidones en vez de barriles, y cajas de chapa
 		Random random("objeto:" + std::to_string(prop.cell) + ":" + std::to_string(prop.variant)); // las hojas, distintas en cada uno
 		switch (prop.kind) {
@@ -395,6 +558,18 @@ std::vector<float> buildProps(const Blueprint& plan) {
 			break;
 		case PropKind::Picture:
 			addPicture(shape, prop.variant);
+			break;
+		case PropKind::Drain:
+			addDrain(shape, prop.variant);
+			break;
+		case PropKind::Outlet:
+			addOutlet(shape, prop.variant);
+			break;
+		case PropKind::Lamp:
+			addLamp(shape, glass, prop.variant % kLampModels, isLit(prop));
+			break;
+		case PropKind::Sconce:
+			addSconce(shape, glass, prop.variant % kLampModels, isLit(prop));
 			break;
 		}
 	}

@@ -11,6 +11,13 @@ namespace meshmaze {
 enum class Tool { Passage, Hatch, Start, Exit, Crystal, Guard, Lock, Material, Prop, Light };
 inline constexpr int kToolCount = 10;
 
+// Lo que pone Tool::Light: más o menos luz, la linterna, o una lámpara o un aplique, encendidos o apagados.
+enum class LightOption { Lit, Dim, Dark, Flashlight, Lamp, LampOff, Sconce, SconceOff };
+inline constexpr int kLightOptionCount = 8;
+
+// Con Tool::Lock, además de los colores: una puerta sin llave.
+inline constexpr int kNoColor = kMaxDoors;
+
 // Lo que se señala con el ratón: una celda o, cerca de su borde, uno de sus seis lados.
 struct Spot {
 	int cell = -1;
@@ -31,11 +38,12 @@ public:
 
 	// Herramienta elegida y lo que pone.
 	Tool tool = Tool::Passage;
-	int lock = 0;						  // color de la puerta o la llave
+	int lock = 0;						  // color de la puerta o la llave, o kNoColor
 	Material material = Material::Stone;
 	PropKind prop = PropKind::Barrel;
-	Light light = Light::Dark;
-	bool isFlashlight = false;			  // con Tool::Light, pone la linterna en vez de cambiar la luz
+	LightOption light = LightOption::Dark;
+	// ¿Lo que pone la herramienta va en un lado de la celda? Si no, da igual a qué lado se señale.
+	bool usesSides() const;
 	int guard() const { return m_guard; } // vigilante elegido; si es igual a los que hay, uno nuevo
 	std::optional<CharacterKind> character; // con Tool::Guard, pone uno de estos en vez de un vigilante
 	void selectGuard(int guard);
@@ -84,10 +92,13 @@ private:
 	void applyCharacter(int cell);
 	void applyLock(const Spot& spot);
 	void applyProp(const Spot& spot);
+	void applyLight(const Spot& spot);
+	Prop chosenProp() const;
+	int nextVariantOf(const Prop& other) const;
 	void setPassage(int cell, int direction, bool isOpen);
 	bool makeRoom(int cell);
 	void removeThings(int cell);
-	void removeDoor(int cell, int direction);
+	void removeDoor(int cell, int direction); // la que haya, con llave o sin ella
 
 	Blueprint m_blueprint;
 	Blueprint m_saved; // como está en el fichero

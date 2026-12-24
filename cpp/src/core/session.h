@@ -3,6 +3,7 @@
 #include "core/blueprint.h"
 #include "core/character.h"
 #include "core/cheats.h"
+#include "core/door.h"
 #include "core/guard.h"
 #include "core/level.h"
 #include "core/lock.h"
@@ -19,7 +20,7 @@ namespace meshmaze {
 enum Star : unsigned { StarExit = 1, StarCrystals = 2, StarTime = 4 };
 
 // Cosas que acaban de pasar. La partida no sabe de sonidos: solo avisa, y la app decide qué suena.
-enum class GameEvent { Step, Landed, CrystalTaken, ExitReached, GuardAlerted, Caught, KeyTaken, DoorOpened, DoorBlocked, FlashlightTaken, Bitten, SpiderlingLanded };
+enum class GameEvent { Step, Landed, CrystalTaken, ExitReached, GuardAlerted, Caught, KeyTaken, DoorOpened, DoorBlocked, FlashlightTaken, Bitten, SpiderlingLanded, DoorMoved };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. En el inicio se cura.
 inline constexpr int kHearts = 3;
@@ -52,10 +53,14 @@ public:
 	// El plano del que ha salido. No cambia durante la partida.
 	const Blueprint& blueprint() const { return m_blueprint; }
 	bool hasGravity() const { return m_blueprint.gravity; }
-	// El laberinto tal como está ahora: una puerta cerrada es un paso que falta.
+	// El laberinto por el que se puede ir ahora: una puerta que pide su llave es un paso que falta.
 	const Maze& maze() const { return m_maze; }
+	// Contra lo que se choca y lo que tapa la vista: aquí también faltan las puertas sin llave que están cerradas.
+	const Maze& walls() const { return m_walls; }
 	// El mismo, con todas las puertas abiertas. Sirve para dibujar las paredes, que no cambian.
 	const Maze& layout() const { return m_blueprint.layout; }
+	// La luz de cada celda, contando las lámparas.
+	const std::vector<Light>& lights() const { return m_lights; }
 	const std::vector<Crystal>& crystals() const { return m_crystals; }
 	const std::vector<Guard>& guards() const { return m_guards; }
 	bool isSpider(std::size_t guard) const { return m_blueprint.guards[guard].isSpider; }
@@ -70,6 +75,8 @@ public:
 	// ¿Hay algún explorador señalándole el camino?
 	bool isGuided() const;
 	const std::vector<Lock>& locks() const { return m_locks; }
+	// Las puertas sin llave.
+	const std::vector<Door>& doors() const { return m_doors; }
 	// Puerta cerrada que el jugador tiene delante sin su llave, o -1.
 	int blockingLock() const { return m_blockingLock; }
 	bool hasFlashlight() const { return m_hasFlashlight; }
@@ -118,16 +125,20 @@ private:
 	void enterCell(int cell);
 	void touchThings();
 	void touchLocks(double seconds);
+	void touchDoors(double seconds);
 	void stepGuards(double seconds);
 	void stepSpiderlings(double seconds);
 	void sendToStart();
 	double pace() const;
 	void stepCharacters(double seconds);
-	Light lightHere() const { return m_blueprint.lights[m_current]; }
+	Light lightHere() const { return m_lights[m_current]; }
 
 	Blueprint m_blueprint;
 	Maze m_maze;
+	Maze m_walls;
+	std::vector<Light> m_lights;
 	std::vector<Lock> m_locks;
+	std::vector<Door> m_doors;
 	int m_blockingLock = -1;
 	std::vector<Crystal> m_crystals;
 	std::vector<Guard> m_guards;

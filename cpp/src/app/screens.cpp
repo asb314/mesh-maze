@@ -297,6 +297,9 @@ void App::buildFreeMazeMenu() {
 		{tr("Doors"), {}, std::to_string(level.doors), apply([](Level& l, int step) {
 			 l.doors = std::clamp(l.doors + step, 0, kMaxDoors);
 		 })},
+		{tr("Doors without a key"), {}, std::to_string(level.plainDoors), apply([](Level& l, int step) {
+			 l.plainDoors = std::clamp(l.plainDoors + step, 0, kMaxPlainDoors);
+		 })},
 		{tr("Light"), {}, nameLighting(level.lighting), apply([](Level& l, int step) {
 			 l.lighting = cycle(l.lighting, step, kLightingCount);
 		 })},
@@ -503,7 +506,7 @@ void App::drawTitle() {
 void App::drawLevels() {
 	const float middle = m_canvas.width() / 2;
 	m_canvas.drawText(tr("Choose level"), 44, middle, 40, palette::kText, Align::Center);
-	m_menu.placeCards(middle, 112, 146, 92);
+	m_menu.placeCards(middle, 100, 146, 78);
 	for (int i = 0; i < static_cast<int>(m_menu.items().size()); ++i) {
 		const MenuItem& item = m_menu.items()[i];
 		const Rect& rect = item.rect;
@@ -511,14 +514,14 @@ void App::drawLevels() {
 		const float cardMiddle = rect.x + rect.w / 2;
 		m_canvas.fillRect(rect, i == m_menu.selected() ? palette::kButtonSelected : palette::kButton, 12);
 		const Rgba& color = item.enabled ? palette::kText : palette::kTextOff;
-		m_canvas.drawText(std::to_string(i + 1), 20, cardMiddle, rect.y + 2, color, Align::Center);
-		m_canvas.drawText(item.label, 16, cardMiddle, rect.y + 26, color, Align::Center);
+		m_canvas.drawText(std::to_string(i + 1), 17, cardMiddle, rect.y + 1, color, Align::Center);
+		m_canvas.drawText(item.label, 16, cardMiddle, rect.y + 20, color, Align::Center);
 		if (!item.enabled) {
-			m_canvas.drawText(tr("Locked"), 14, cardMiddle, rect.y + 58, palette::kTextOff, Align::Center);
+			m_canvas.drawText(tr("Locked"), 14, cardMiddle, rect.y + 48, palette::kTextOff, Align::Center);
 			continue;
 		}
-		drawStars(m_canvas, record.stars, 18, cardMiddle, rect.y + 45);
-		m_canvas.drawText(describeRecord(record), 13, cardMiddle, rect.y + 70, palette::kTextDim, Align::Center);
+		drawStars(m_canvas, record.stars, 16, cardMiddle, rect.y + 38);
+		m_canvas.drawText(describeRecord(record), 12, cardMiddle, rect.y + 59, palette::kTextDim, Align::Center);
 	}
 	const char* footer = m_usesGamepad ? tr("{select}: play · {back}: back") : tr("Arrows and Enter, or mouse · {back}: back");
 	m_canvas.drawText(nameControls(footer), 17, middle, 630, palette::kTextDim, Align::Center);

@@ -125,6 +125,16 @@ TEST_CASE("Cada figura cabe en su pasillo, se mire desde donde se mire") {
 	}
 }
 
+TEST_CASE("Con gravedad, los pies no atraviesan el suelo aunque se mire desde la planta de abajo") {
+	Figure figure{.kind = FigureKind::Guard};
+	figure.stance.position = {2.5, 1.5, 2.5};
+	for (const double away : {0.3, 1.0, 3.0}) {
+		for (const Vec3& corner : placeBoard(figure, 1, {2.5, 0.6, 2.5 + away}, {}, 0).corners) {
+			CHECK(corner[1] >= 1);
+		}
+	}
+}
+
 TEST_CASE("Al agrandar un dibujo se redondean sus escalones y no cambia lo demás") {
 	// Una diagonal opaca de tres píxeles en una hoja vacía.
 	Picture small{5, 5, std::vector<std::uint8_t>(100)};

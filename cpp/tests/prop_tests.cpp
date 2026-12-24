@@ -1,5 +1,6 @@
 #include "core/blueprint.h"
 #include "core/prop.h"
+#include "core/session.h"
 #include "render/prop_maker.h"
 
 #include "doctest/doctest.h"
@@ -65,12 +66,14 @@ TEST_CASE("Hay de todo, los mismos con la misma semilla, y los cuadros tardan en
 			CHECK(pictures.insert(prop.variant).second);
 		}
 	}
-	CHECK(static_cast<int>(counts.size()) == kPropKindCount);
+	CHECK(static_cast<int>(counts.size()) == kPropKindCount - 4); // lámparas y alcantarillas van aparte
 	CHECK(static_cast<int>(pictures.size()) > kPictureCount);
 	CHECK(props.size() * 2 < plan.layout.links.size()); // sin llenarlo todo: dejarían de servir de referencia
 
 	CHECK(placeProps(plan.layout, plan.materials, plan.seed) == props);
-	CHECK(propsOf(plan) == props);
+	const std::vector<Prop> all = propsOf(plan);
+	REQUIRE(all.size() > props.size());
+	CHECK(std::equal(props.begin(), props.end(), all.begin())); // la instalación se añade detrás, sin mover nada
 	CHECK(placeProps(plan.layout, std::vector<Material>(plan.materials.size(), Material::Plain), plan.seed).empty());
 }
 
@@ -79,6 +82,9 @@ TEST_CASE("Ningún objeto sobresale tanto como para que el jugador se meta dentr
 	const int cell = plan.layout.indexOf({1, 0, 1});
 	for (int kind = 0; kind < kPropKindCount; ++kind) {
 		for (const int wall : {East, West, South, North}) {
+			if (fixedWallOf(static_cast<PropKind>(kind)) >= 0) {
+				continue; // los del techo y el suelo, en la prueba siguiente
+			}
 			for (int variant = 0; variant < countVariants(static_cast<PropKind>(kind)); ++variant) {
 				CAPTURE(kind);
 				CAPTURE(wall);
@@ -103,6 +109,94 @@ TEST_CASE("Ningún objeto sobresale tanto como para que el jugador se meta dentr
 			}
 		}
 	}
+}
+
+TEST_CASE("Las lámparas del techo y las alcantarillas no llegan a donde llegan los ojos") {
+	Blueprint plan = createEmptyBlueprint({3, 1, 3});
+	const int cell = plan.layout.indexOf({1, 0, 1});
+	for (const PropKind kind : {PropKind::Lamp, PropKind::Drain}) {
+		for (int variant = 0; variant < countVariants(kind); ++variant) {
+			CAPTURE(variant);
+			plan.props = {{kind, cell, fixedWallOf(kind), variant}};
+			const std::vector<float> values = buildProps(plan);
+			REQUIRE(!values.empty());
+			bool isRight = true;
+			for (std::size_t i = 0; i < values.size(); i += kPropVertexSize) {
+				const double depth = kind == PropKind::Lamp ? 1 - values[i + 1] : values[i + 1];
+				isRight = isRight && depth > -0.001 && depth <= (kind == PropKind::Lamp ? kLampDrop : 0.02);
+				isRight = isRight && std::abs(values[i] - 1.5) < 0.3 && std::abs(values[i + 2] - 1.5) < 0.3;
+			}
+			CHECK(isRight);
+		}
+	}
+}
+
+TEST_CASE("Lámparas, apliques, alcantarillas y desagües salen solos, cada uno en su sitio") {
+	std::map<PropKind, int> counts;
+	int lit = 0;
+	int off = 0;
+	std::vector<Blueprint> plans = samplePlans();
+	plans.push_back(createBlueprint({"x", "", "", 8, "apagon", true, false, Material::Mixed, 3, 0, 0, Lighting::Zones}));
+	for (const Blueprint& plan : plans) {
+		CAPTURE(plan.name);
+		std::set<std::pair<int, int>> walls;
+		for (const Prop& prop : propsOf(plan)) {
+			CHECK(walls.insert({prop.cell, prop.wall}).second); // uno por pared
+			CHECK(fitsProp(plan.layout, prop));
+			CHECK(prop.variant < countVariants(prop.kind));
+			CHECK((axisOf(prop.wall) == 1) == (fixedWallOf(prop.kind) >= 0));
+			++counts[prop.kind];
+			if (isLamp(prop.kind) && !plan.props) {
+				(isLit(prop) ? lit : off) += 1;
+				CHECK((!isLit(prop) || plan.lights[prop.cell] == Light::Lit)); // a oscuras, todas apagadas
+			}
+		}
+		if (!plan.props) {
+			CHECK(lightsOf(plan) == plan.lights); // las que salen solas no cambian el nivel
+		}
+	}
+	for (const PropKind kind : {PropKind::Lamp, PropKind::Sconce, PropKind::Drain, PropKind::Outlet}) {
+		CHECK(counts[kind] > 20);
+	}
+	CHECK(lit > 3 * off / 2);
+	CHECK(off > 20);
+}
+
+TEST_CASE("Una lámpara encendida alumbra su celda y un poco las de al lado; apagada, nada") {
+	Blueprint plan = createEmptyBlueprint({5, 2, 1 + 1});
+	for (int x = 0; x < 4; ++x) {
+		setLink(plan.layout, plan.layout.indexOf({x, 0, 0}), East, true);
+	}
+	const int cell = plan.layout.indexOf({2, 0, 0});
+	setLink(plan.layout, cell, Up, true);
+	plan.lights.assign(plan.lights.size(), Light::Dark);
+	const auto lightAt = [&](int x, int y = 0) { return lightsOf(plan)[plan.layout.indexOf({x, y, 0})]; };
+	plan.props = {{PropKind::Sconce, cell, North, kLampModels}};
+	CHECK(lightAt(2) == Light::Dark);
+	plan.props = {{PropKind::Sconce, cell, North, 0}};
+	CHECK(lightAt(2) == Light::Lit);
+	CHECK(lightAt(1) == Light::Dim);
+	CHECK(lightAt(3) == Light::Dim);
+	CHECK(lightAt(0) == Light::Dark);
+	CHECK(lightAt(2, 1) == Light::Dim); // volando, sube por el hueco
+	plan.gravity = true;
+	CHECK(lightAt(2, 1) == Light::Dark); // con una trampilla, no
+	plan.doors = {{cell, East}};
+	CHECK(lightAt(3) == Light::Dark); // ni por una puerta
+	// Lo mismo, durante la partida: debajo de la lámpara se le ve de lejos.
+	const Session session(plan);
+	CHECK(session.lights()[cell] == Light::Lit);
+	// Su resplandor va en la cara de su pared, y en ninguna otra.
+	const std::vector<Panel> panels = listWalls(plan.layout);
+	const std::vector<PanelGlow> glows = findGlows(plan.layout, panels, *plan.props);
+	int count = 0;
+	for (std::size_t i = 0; i < panels.size(); ++i) {
+		if (glows[i].low || glows[i].high) {
+			++count;
+			CHECK((panels[i].axis == 2 && panels[i].corner == Cell{2, 0, 0} && glows[i].high));
+		}
+	}
+	CHECK(count == 1);
 }
 
 TEST_CASE("En una celda cabe un objeto por pared, y no se pisan") {

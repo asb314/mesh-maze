@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
-The full game: 3D mazes with corridors in all six directions. It has 30 levels with three stars each,
-eleven of them drawn by hand, random mazes in four difficulties and a level editor. It grew out of the
+The full game: 3D mazes with corridors in all six directions. It has 32 levels with three stars each,
+twelve of them drawn by hand, random mazes in four difficulties and a level editor. It grew out of the
 [web version](../README.md), which stays separate as a prototype.
 
 The game starts in English. For Spanish: "Options" → "Language".
@@ -34,8 +34,8 @@ or buttons depending on which you touched last.
 
 From level 6 on, the maze is split into zones, each with its own walls: brick, stone, metal, wood or tile.
 A zone is one connected piece, so if the walls change, you have moved to another part. In the mesh view you
-tell them apart by the pattern of the lines, and on the map, by the color of the dots. The cracks, pipes and
-lamps, which only appear in the other two views, are always in the same places in each level and serve as
+tell them apart by the pattern of the lines, and on the map, by the color of the dots. The cracks and
+pipes, which only appear in the other two views, are always in the same places in each level and serve as
 landmarks. In custom random mazes, the option is "Wall: By zones".
 
 There are also objects to remember places by, in the three views: barrels, crates, potted plants, vines,
@@ -43,12 +43,15 @@ vases, bookshelves and pictures. Each kind of wall has its own (the plain ones, 
 common at junctions and dead ends. None of the eight pictures is repeated until all of them are up, and then
 it has another frame. You do not bump into the objects, and they never hide a passage.
 
+Ceiling lamps and wall sconces come in three models each, lit or unlit: a few are broken, and the ones in dark
+areas are off. Sewer covers in the floor and drainpipes in the walls, dry or dripping, complete the set.
+
 In some levels you fly in all directions. In others there is gravity: you walk, the vertical passages are
 hatches with a ladder, and stepping on one makes you fall, without damage.
 
 ### The levels drawn by hand
 
-A generator makes 19 of the levels, and they introduce the rules. The other eleven are drawn by hand, and each
+A generator makes 20 of the levels, and they introduce the rules. The other twelve are drawn by hand, and each
 one is built around one idea:
 
 | Level | The idea |
@@ -60,10 +63,11 @@ one is built around one idea:
 | 19 · The avenue | three streets to cross while their guards are at the far end |
 | 20 · The shadows | in the dark the guards cannot see you, unless you turn on the flashlight |
 | 22 · The web | the maze is a spider web, with the spider in the middle; there is always another way around it |
-| 25 · The sentries | they do not move and they block the way: you have to lure them |
-| 27 · The lobby | three doors in the first room; each floor brings you back to it with the next key |
-| 29 · The mirror | both floors are the same: you learn the way downstairs, with no guards |
-| 30 · The heist | a bit of everything, with an optional door |
+| 24 · The sewers | three manholes in a dark street lead to the sewers; behind each door, the guard loses sight of you |
+| 27 · The sentries | they do not move and they block the way: you have to lure them |
+| 29 · The lobby | three doors in the first room; each floor brings you back to it with the next key |
+| 31 · The mirror | both floors are the same: you learn the way downstairs, with no guards |
+| 32 · The heist | a bit of everything, with an optional door |
 
 You can leave them for later: finishing the generated ones is enough to go on.
 
@@ -78,8 +82,9 @@ You get a different one each time. You choose the difficulty:
 | Hard | 7 | two guards or spiders, or two doors | 7 minutes |
 | Extreme | 8 or 9 | three guards or spiders, or three doors | 11 minutes |
 
-Gravity and long corridors are left to chance and, except in the easy ones, so are the dark areas: half of the
-mazes have them. The times are the median of a simulated player who does not
+Except in the easy ones, there are also doors without a key, two or three for each guard, spider or locked
+door. Gravity and long corridors are left to chance and, except in the easy ones, so are the dark areas: half of
+the mazes have them. The times are the median of a simulated player who does not
 know the maze: the shortest and the longest runs are quite far from it. With "Custom" you choose everything
 by hand, from size 3 to 12.
 
@@ -100,10 +105,10 @@ the maze is 2D.
 | `3` `4` | Start and exit | places or drags them | |
 | `5` | Crystals | adds them; also by dragging | removes them |
 | `6` | Characters | guards: adds, selects or drags one; explorers, robots and critters: adds or drags one | removes it |
-| `7` | Doors | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key | removes it |
+| `7` | Doors | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key. With "no key", as many doors as you like | removes it |
 | `8` | Walls | what the walls of that cell are made of | makes them plain |
 | `9` | Objects | puts one against the wall you click next to; on one already there, changes the model | removes it |
-| `0` | Light | lit, dim or dark; also by dragging. With "Flashlight", the cell where the player finds it | lit; removes the flashlight |
+| `0` | Light | lit, dim or dark; also by dragging. With "Flashlight", the cell where the player finds it. With the lamps and sconces, as with the objects | lit; removes the flashlight or the lamp |
 
 Pressing the number of the current tool again goes to its next option: the next wall, object, door color...
 
@@ -115,6 +120,8 @@ Pressing the number of the current tool again goes to its next option: the next 
 - **Objects**: until you touch them, they are placed by themselves, and follow the walls you choose. The first
   change makes them yours; "Automatic" goes back. An object that loses its wall, its floor or its ceiling
   disappears.
+- **Lamps**: a lit lamp or sconce in a dark cell lights it, and a little the ones next to it. Lamps hang from the
+  ceiling and sewer covers go in the floor, wherever you click; the rest go on the wall you click next to.
 - **Light**: dark cells have a black square inside, and dim ones a gray one. Without a flashlight in the level,
   the player carries one from the start.
 - **Floors**: the wheel, `Page Up` and `Page Down`, or the numbers on the left. If you change floor while
@@ -163,6 +170,7 @@ floor 2
 - `S` start, `E` exit, `*` crystal, `1` `2` `3` guards, `F` flashlight (without it, you carry one from the start).
 - `a` `b` `c` are the keys, and `A` `B` `C`, their doors: violet, orange and white. A door goes in the gap of
   a wall, or in place of `^` if it is in a hatch.
+- `D`: a door without a key, in the same places as the others.
 - `^`: there is a way to the floor above. It is the only vertical mark, and it goes only on the lower floor.
 - Each cell is three letters wide; the order inside it does not matter.
 - A guard is `random`, `still` or on a `route` through some stops: column, floor and row, counting from 1. For a big
@@ -174,8 +182,9 @@ floor 2
   floors without it are lit.
 - To place the objects yourself, an `objects` block with one per line: `picture 3,1,2 north 5` is the kind, the
   cell (column, floor and row), the wall and, if you want, the model. The kinds are `barrel`, `crate`, `plant`,
-  `vine`, `vase`, `shelf` and `picture`. An empty block means no objects; without the block, they are placed by
-  themselves.
+  `vine`, `vase`, `shelf`, `picture`, `outlet` (a drainpipe) and `sconce`; and, with `down` and `up` instead of a
+  wall, `drain` (a sewer cover) and `lamp`. Models 1 to 3 of `sconce` and `lamp` are lit, and 4 to 6 are off. An
+  empty block means no objects; without the block, they are placed by themselves.
 - To place the harmless characters yourself, a `characters` block with one per line: `robot 3,1,2` is the kind and the
   cell. The kinds are `explorer`, `robot` and `critter`. As with the objects, an empty block means none.
 - The drawing sets the size: from 2 to 24 cells wide and deep and up to 12 floors, with 2000 cells in all.
@@ -190,14 +199,15 @@ only change its name, it does not.
 ### Darkness and the flashlight
 
 Some corridors are dim, and others have no light at all: you only see what is right next to you and what shines
-by itself, like the exit, the crystals, the keys and the guards. They are in levels 9, 12, 18, 20 and 22, and in
-some random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
+by itself, like the exit, the crystals, the keys and the guards. They are in levels 9, 12, 18, 20, 22 and 24, and
+in some random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
 
 - The flashlight (`F`) lights where you look. It has no battery: use it as much as you like.
 - In level 9 you have to find it first. In the rest you always carry it.
 - It has a price: with it on, guards see you from as far as in the light, 5 cells. With it off, they see you from
   3 cells in dim light and from only 1 in the dark. When you are in the dark with it off, a sign above the tool
   bar says "hidden".
+- In level 24, and in your own levels, there are lamps in the dark areas. Under one, guards see you as in the light.
 - The map also shows the dark areas, dimmer.
 
 How bright each kind of cell is, and how far guards see in it, is in `src/core/light.cpp`.
@@ -205,7 +215,7 @@ How bright each kind of cell is, and how far guards see in it, is in `src/core/l
 ### Guards
 
 They are monsters with a red light that patrol the corridors: a serpent, a worm and an armored brute. They all do the
-same. They appear from level 16 on, except in 21, 22, 24 and 26, and in random mazes (from 0 to 3).
+same. They appear from level 16 on, except in 21, 22, 26 and 28, and in random mazes (from 0 to 3).
 
 - They see in a straight line, up to 5 cells; less if you are in the dark. When they spot you they stop for a
   moment and then follow you, a little slower than you; on ladders, at half speed. If they lose sight of you for
@@ -217,7 +227,7 @@ same. They appear from level 16 on, except in 21, 22, 24 and 26, and in random m
 - In most levels they wander at random near their place. In the ones drawn by hand they follow a fixed round, or
   stand still.
 - Where there are guards, the maze has more open passages, so that you can go around them.
-- The colored doors do not stop them, but closed ones block their view.
+- Doors do not stop them, but closed ones block their view.
 
 To change their speed or their memory, see the top of `src/core/guard.cpp`.
 
@@ -266,13 +276,13 @@ Freedoom. Which one each creature uses, and its size, is in `src/render/figure.c
 ### Keys and doors
 
 There are violet, orange and white doors, and each one opens with the key of its color. They appear from
-level 24 on, except in 29, and in random mazes (from 0 to 3).
+level 26 on, except in 31, and in random mazes (from 0 to 3).
 
 - You pick up keys by passing over them. If you have its key, a door opens by itself when you get close, and
   it never closes again.
 - The key of a door is always before it, so you cannot get locked in.
-- The only doors are the ones on the way to the exit: you have to open them all. The exception is the white door
-  in level 30, which only hides a crystal.
+- The only doors with a key are the ones on the way to the exit: you have to open them all. The exception is the
+  white door in level 32, which only hides a crystal.
 - The top of the screen shows which keys you have. The key light that leads to a closed door is hollow, with a
   border of the door's color, and the map shows the keys and the doors from the start.
 - The hint leads to the next thing you need: the key, its door or the exit.
@@ -280,6 +290,17 @@ level 24 on, except in 29, and in random mazes (from 0 to 3).
 
 Many doors and guards in a small maze sometimes make it very hard: the corridors are narrow and there is not
 always a way around.
+
+### Doors without a key
+
+They are made of wood or metal, like the walls around them. In a hatch they are a lid: a manhole cover or some
+planks. They are in levels 23 and 24, and in random mazes (up to 12).
+
+- They open by themselves when anyone gets close, and close behind them. Stepping on a lid makes you fall.
+- Closed, they block the view: go through one, and the guard loses sight of you.
+- You hear them creak from three cells away. If you did not open it, someone is coming.
+
+How they open is in `touchDoors` (`src/core/session.cpp`); where they go, in `src/core/door.cpp`.
 
 ### Cheats
 

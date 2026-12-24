@@ -108,6 +108,12 @@ std::vector<float> makeSamples(Sound sound) {
 			addNote(samples, 0.035 * tap + 0.012 * (tap % 3), 2300 + 260 * (tap * 5 % 4), 0.018, 0.07);
 		}
 		break;
+	case Sound::Creak: // una puerta sin llave: chirría un poco y golpea al llegar
+		for (int turn = 0; turn < 6; ++turn) {
+			addNote(samples, 0.028 * turn, 310 + 34 * turn, 0.05, 0.05);
+		}
+		addThud(samples, 0.22, 1.3);
+		break;
 	case Sound::Switch:
 		addThud(samples, 0.03, 1.2);
 		addNote(samples, 0.01, 2100, 0.03, 0.07);

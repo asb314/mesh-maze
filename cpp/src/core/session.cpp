@@ -25,6 +25,13 @@ constexpr double kStrideLength = 0.6;
 
 // Lo que tarda en abrirse una puerta. Solo es dibujo: se puede pasar desde el primer momento.
 constexpr double kDoorSeconds = 0.5;
+constexpr double kPlainDoorSeconds = 0.3; // las que no llevan llave van más ligeras
+// A esta distancia se abre, o se nota que falta la llave.
+constexpr double kDoorReach = 0.4;
+constexpr double kPlainDoorReach = 0.55; // se abren un poco antes: quien no las conoce no llega a frenar
+// Cuánto espera abierta una puerta sin llave cuando ya no hay nadie, y a cuántas celdas la oye el jugador moverse.
+constexpr double kDoorWait = 0.7;
+constexpr double kDoorEar = 3;
 
 // Diez segundos de margen, dos por celda del camino, quince por vigilante, que obliga a esperar o a dar
 // un rodeo, y diez por llave, que hay que encontrar. Redondeado hacia arriba a múltiplos de cinco.
@@ -37,13 +44,18 @@ double targetFor(const Maze& maze, const std::vector<Lock>& locks, std::size_t g
 
 } // namespace
 
-Session::Session(const Blueprint& blueprint) : m_blueprint(blueprint), m_maze(blueprint.layout) {
+Session::Session(const Blueprint& blueprint) : m_blueprint(blueprint), m_maze(blueprint.layout), m_lights(lightsOf(blueprint)) {
 	for (int color = 0; color < kMaxDoors; ++color) {
 		const LockPlan& lock = blueprint.locks[color];
 		if (lock.hasDoor() && lock.hasKey()) {
 			m_locks.push_back({color, lock.cell, lock.direction, lock.keyCell});
 			setLink(m_maze, lock.cell, lock.direction, false);
 		}
+	}
+	m_walls = m_maze;
+	for (const DoorPlan& door : blueprint.doors) {
+		m_doors.push_back({door.cell, door.direction});
+		setLink(m_walls, door.cell, door.direction, false);
 	}
 	for (const int cell : blueprint.crystals) {
 		m_crystals.push_back({cell});
@@ -158,6 +170,7 @@ void Session::step(const PlayerInput& input, double seconds) {
 	enterCell(m_maze.indexAt(m_position));
 	touchThings();
 	touchLocks(seconds);
+	touchDoors(seconds);
 	stepCharacters(seconds);
 	if (m_started && !m_finished) {
 		stepGuards(seconds);
@@ -172,7 +185,7 @@ void Session::stepGuards(double seconds) {
 	const int sight = sightAt(lightHere(), m_isFlashlightOn);
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
 		Guard& guard = m_guards[i];
-		if (guard.step(layout(), m_maze, hasGravity(), m_position, seconds, sight)) {
+		if (guard.step(layout(), m_walls, hasGravity(), m_position, seconds, sight)) {
 			m_events.push_back(GameEvent::GuardAlerted);
 		}
 		if (isSafe || m_cheats.has(Cheat::God) || !guard.touches(m_position)) {
@@ -215,9 +228,9 @@ void Session::stepSpiderlings(double seconds) {
 			Spiderling& spiderling = m_spiderlings[next++];
 			const Vec3 way = spiderling.position() - m_position;
 			const bool isInBeam = dot(way, aim) > kBeamCosine * length(way) &&
-								  canSee(m_maze, false, m_current, m_maze.indexAt(spiderling.position()), kBeamCells);
+								  canSee(m_walls, false, m_current, m_maze.indexAt(spiderling.position()), kBeamCells);
 			const bool isLit = m_isFlashlightOn && (spiderling.isClinging() || isInBeam);
-			if (spiderling.step({layout(), m_maze, hasGravity(), m_guards[i].position(), m_position, isLit, sight}, seconds)) {
+			if (spiderling.step({layout(), m_walls, hasGravity(), m_guards[i].position(), m_position, isLit, sight}, seconds)) {
 				m_events.push_back(GameEvent::SpiderlingLanded);
 			}
 		}
@@ -235,7 +248,7 @@ double Session::pace() const {
 
 void Session::stepCharacters(double seconds) {
 	for (Character& character : m_characters) {
-		character.step(m_maze, m_position, seconds);
+		character.step(m_walls, m_position, seconds);
 		if (character.isMeeting() && character.kind() == CharacterKind::Explorer) {
 			// Señala lo mismo que la pista, pero solo el primer paso. Se mira cada vez, porque cambia al coger una llave.
 			const std::vector<int> path = findNextPath(m_maze, m_locks, character.cell());
@@ -264,7 +277,7 @@ void Session::walk(const PlayerInput& input, double seconds) {
 	}
 
 	const Walker before = m_walker;
-	m_walker = stepWalk(m_maze, before, pace() * direction[0], pace() * direction[2], input.up, input.down, seconds);
+	m_walker = stepWalk(m_walls, before, pace() * direction[0], pace() * direction[2], input.up, input.down, seconds);
 	m_position = m_walker.position;
 
 	// Ruidos: un paso cada cierta distancia, tanto por el suelo como por la escalera.
@@ -287,7 +300,7 @@ void Session::fly(const PlayerInput& input, double seconds) {
 	const Vec3 direction = basis.forward * input.forward + basis.right * input.right + vertical;
 	const double push = std::min(1.0, std::hypot(input.forward, input.right));
 	const double strength = input.up || input.down ? 1 : push;
-	m_position = stepFlight(m_maze, m_position, direction, pace() * strength, seconds, m_cheats.has(Cheat::Walls));
+	m_position = stepFlight(m_walls, m_position, direction, pace() * strength, seconds, m_cheats.has(Cheat::Walls));
 }
 
 // Apunta por dónde se ha pasado; lo usan el mapa y las teclas encendidas.
@@ -340,10 +353,11 @@ void Session::touchLocks(double seconds) {
 		}
 		if (lock.isOpen) {
 			lock.openness = std::min(1.0, lock.openness + seconds / kDoorSeconds);
-		} else if (isAtDoor(m_maze, lock, hasGravity(), m_position)) {
+		} else if (isAtDoor(m_maze, lock.cell, lock.direction, hasGravity(), m_position, kDoorReach)) {
 			if (lock.hasKey) {
 				lock.isOpen = true;
 				setLink(m_maze, lock.cell, lock.direction, true);
+				setLink(m_walls, lock.cell, lock.direction, true);
 				m_events.push_back(GameEvent::DoorOpened);
 			} else if (m_started && blocking < 0 && !m_cheats.has(Cheat::Walls)) {
 				blocking = static_cast<int>(i); // si hay varias, la primera: su llave es la que toca
@@ -354,6 +368,27 @@ void Session::touchLocks(double seconds) {
 		m_events.push_back(GameEvent::DoorBlocked); // solo al llegar, no todo el rato
 	}
 	m_blockingLock = blocking;
+}
+
+// Las puertas sin llave se abren a quien se acerque: el jugador, un vigilante, un robot... Así, una que se mueve sola
+// avisa de que viene alguien.
+void Session::touchDoors(double seconds) {
+	for (Door& door : m_doors) {
+		const auto isNear = [&](const auto& someone) {
+			return isAtDoor(m_maze, door.cell, door.direction, hasGravity(), someone.position(), kPlainDoorReach);
+		};
+		const bool isPushed = isNear(*this) || std::any_of(m_guards.begin(), m_guards.end(), isNear) ||
+							  std::any_of(m_spiderlings.begin(), m_spiderlings.end(), isNear) || std::any_of(m_characters.begin(), m_characters.end(), isNear);
+		door.wait = isPushed ? kDoorWait : door.wait - seconds;
+		if (door.isOpen != (door.wait > 0)) {
+			door.isOpen = !door.isOpen;
+			setLink(m_walls, door.cell, door.direction, door.isOpen);
+			if (door.isOpen && m_started && length(m_position - centerOf(m_maze.cellOf(door.cell))) < kDoorEar) {
+				m_events.push_back(GameEvent::DoorMoved);
+			}
+		}
+		door.openness = std::clamp(door.openness + (door.isOpen ? seconds : -seconds) / kPlainDoorSeconds, 0.0, 1.0);
+	}
 }
 
 std::vector<int> Session::hintPath() const {
@@ -399,7 +434,7 @@ void Session::leaveWalls() {
 	if (isShutIn) {
 		m_current = m_maze.start;
 	}
-	if (isShutIn || hitsWall(m_maze, m_position, hasGravity() ? kWalkBody : kFlyBody)) {
+	if (isShutIn || hitsWall(m_walls, m_position, hasGravity() ? kWalkBody : kFlyBody)) {
 		m_position = hasGravity() ? standIn(m_maze, m_current) : centerOf(m_maze.cellOf(m_current));
 		m_previous = m_position;
 	}

@@ -3,7 +3,7 @@
 #include "core/language.h"
 #include "core/random.h"
 
-#include <cmath>
+#include <algorithm>
 
 namespace meshmaze {
 
@@ -12,13 +12,6 @@ const char* nameLock(int color) {
 	static_assert(std::size(names) == kMaxDoors);
 	return names[color];
 }
-
-namespace {
-
-// A esta distancia se abre una puerta, o se nota que falta la llave.
-constexpr double kDoorReach = 0.4;
-
-} // namespace
 
 std::vector<LockPlan> placeLocks(Maze& maze, int count, const std::string& seed) {
 	std::vector<LockPlan> locks;
@@ -54,21 +47,6 @@ std::vector<LockPlan> placeLocks(Maze& maze, int count, const std::string& seed)
 		lock.keyCell = options.empty() ? maze.start : options[random.below(static_cast<int>(options.size()))];
 	}
 	return locks;
-}
-
-bool isAtDoor(const Maze& maze, const Lock& lock, bool gravity, const Vec3& position) {
-	const int here = maze.indexAt(position);
-	if (here != lock.cell && here != maze.neighborOf(lock.cell, lock.direction)) {
-		return false;
-	}
-	const int axis = axisOf(lock.direction);
-	if (gravity && axis == 1) {
-		const double half = (kHatchTo - kHatchFrom) / 2;
-		return std::abs(position[0] - std::floor(position[0]) - kHatchCenter) < half &&
-			   std::abs(position[2] - std::floor(position[2]) - kHatchCenter) < half;
-	}
-	const int plane = maze.cellOf(lock.cell)[axis] + (signOf(lock.direction) > 0 ? 1 : 0);
-	return std::abs(position[axis] - plane) < kDoorReach;
 }
 
 std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, int from) {

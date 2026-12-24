@@ -44,6 +44,9 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 	}
 	level.spiders = random.below(level.guards + 1); // algunos de los vigilantes, o todos, son arañas
 	level.guards -= level.spiders;
+	if (difficulty != Difficulty::Easy) {
+		level.plainDoors = 2 * recipe.hazards + random.below(recipe.hazards + 1);
+	}
 	return level;
 }
 

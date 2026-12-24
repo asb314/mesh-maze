@@ -79,12 +79,11 @@ TEST_CASE("Cada cara de un panel es del material de la celda a la que da") {
 		if (low[panel.axis] >= 0) {
 			CHECK(looks[i].low == cells[maze.indexOf(low)]);
 		}
-		// Las lámparas, solo en el techo, y las tuberías, solo en las paredes.
-		CHECK_FALSE((looks[i].detail == Detail::Lamp && panel.axis != 1));
+		// Las tuberías, solo en las paredes.
 		CHECK_FALSE((looks[i].detail == Detail::Pipe && panel.axis == 1));
 		details.insert(looks[i].detail);
 	}
-	CHECK(details.size() == 4); // hay de todo
+	CHECK(details.size() == 3); // hay de todo
 	const std::vector<PanelLook> again = dressPanels(maze, panels, cells, "prueba");
 	CHECK(std::equal(looks.begin(), looks.end(), again.begin(), [](const PanelLook& a, const PanelLook& b) {
 		return a.detail == b.detail;

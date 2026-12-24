@@ -79,6 +79,7 @@ void EditorScreen::refresh() {
 		}
 		const std::vector<int> steps = stepsFrom(plan.layout, plan.layout.start);
 		m_marks.props = propsOf(plan);
+		m_marks.lights = m_preview->lights();
 		m_marks.characters = charactersOf(plan);
 		m_marks.reachable.resize(steps.size());
 		std::transform(steps.begin(), steps.end(), m_marks.reachable.begin(), [](int count) { return count < kUnreachable; });
@@ -87,6 +88,7 @@ void EditorScreen::refresh() {
 	m_marks.wayOut = m_isWayShown ? m_wayOut : std::vector<int>{};
 	m_marks.hoverColor = m_editor.tool == Tool::Lock ? palette::lockRgba(m_editor.lock) : palette::kText;
 	m_marks.arePropsBright = m_editor.tool == Tool::Prop;
+	m_marks.areLampsBright = m_editor.tool == Tool::Light;
 	m_marks.areCharactersBright = m_editor.tool == Tool::Guard;
 
 	// Por dónde anda el vigilante elegido, solo con su herramienta.
@@ -191,28 +193,44 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		}
 	} else if (m_editor.tool == Tool::Prop) {
 		const bool isAutomatic = !plan.props;
-		addButton({x, y, width, 27}, tr("Automatic"), [this, isAutomatic] { m_editor.setOwnProps(isAutomatic); }, isAutomatic);
-		y += 27 + kGap + 2;
-		for (int i = 0; i < kPropKindCount; ++i) {
+		constexpr float kPropRow = 23; // con las de 27 no caben todas
+		constexpr float kPropGap = 3;
+		addButton({x, y, width, kPropRow}, tr("Automatic"), [this, isAutomatic] { m_editor.setOwnProps(isAutomatic); }, isAutomatic);
+		y += kPropRow + kPropGap + 2;
+		for (int i = 0; i < kPropKindCount - kLampKindCount; ++i) {
 			const auto kind = static_cast<PropKind>(i);
-			addButton({x, y, width, 27}, nameProp(kind), [this, kind] { m_editor.prop = kind; }, m_editor.prop == kind);
+			addButton({x, y, width, kPropRow}, nameProp(kind), [this, kind] { m_editor.prop = kind; }, m_editor.prop == kind);
 			m_buttons.back().color = palette::kProps[i];
-			y += 27 + kGap;
+			y += kPropRow + kPropGap;
 		}
 	} else if (m_editor.tool == Tool::Light) {
-		for (int i = 0; i < kLightCount; ++i) {
-			const auto light = static_cast<Light>(i);
+		const auto shadeOf = [](Light light) {
 			const auto shade = static_cast<float>(0.12 + 0.88 * brightnessOf(light));
-			addSample(nameLight(light), {shade, shade, shade}, !m_editor.isFlashlight && m_editor.light == light, [this, light] {
-				m_editor.light = light;
-				m_editor.isFlashlight = false;
-			});
+			return Rgba{shade, shade, shade};
+		};
+		const Rgba& lamp = palette::kProps[static_cast<int>(PropKind::Lamp)];
+		const Rgba& sconce = palette::kProps[static_cast<int>(PropKind::Sconce)];
+		const std::pair<const char*, Rgba> options[] = {
+			{nameLight(Light::Lit), shadeOf(Light::Lit)},
+			{nameLight(Light::Dim), shadeOf(Light::Dim)},
+			{nameLight(Light::Dark), shadeOf(Light::Dark)},
+			{tr("Flashlight"), {0.6f, 0.62f, 0.68f}},
+			{nameProp(PropKind::Lamp), lamp},
+			{tr("Lamp, off"), palette::kLampOff},
+			{nameProp(PropKind::Sconce), sconce},
+			{tr("Sconce, off"), palette::kLampOff},
+		};
+		static_assert(std::size(options) == kLightOptionCount);
+		for (int i = 0; i < kLightOptionCount; ++i) {
+			const auto option = static_cast<LightOption>(i);
+			addButton({x, y, width, 27}, options[i].first, [this, option] { m_editor.light = option; }, m_editor.light == option);
+			m_buttons.back().color = options[i].second;
+			y += 27 + kGap;
 		}
-		y += 6;
-		addButton({x, y, width, kRow}, tr("Flashlight"), [this] { m_editor.isFlashlight = true; }, m_editor.isFlashlight);
 	} else if (m_editor.tool == Tool::Lock) {
-		for (int color = 0; color < kMaxDoors; ++color) {
-			addSample(nameLock(color), palette::lockRgba(color), m_editor.lock == color, [this, color] { m_editor.lock = color; });
+		for (int color = 0; color <= kNoColor; ++color) {
+			const char* name = color == kNoColor ? tr("no key") : nameLock(color);
+			addSample(name, palette::lockRgba(color), m_editor.lock == color, [this, color] { m_editor.lock = color; });
 		}
 	} else if (m_editor.tool == Tool::Guard) {
 		// Dos listas en una: los vigilantes, con la ronda del elegido, y los inofensivos. Va más apretada, para que quepa.
@@ -496,8 +514,8 @@ Spot EditorScreen::spotAt(float x, float y) const {
 		return {pickCell(x, y), -1};
 	}
 	Spot spot = m_plan.spotAt(x, y, blueprint().layout, m_floor, m_editor.tool == Tool::Lock);
-	if (m_editor.tool != Tool::Passage && m_editor.tool != Tool::Lock && m_editor.tool != Tool::Prop) {
-		spot.direction = -1; // a las demás solo les importa la celda
+	if (!m_editor.usesSides()) {
+		spot.direction = -1; // solo le importa la celda
 	}
 	return spot;
 }
@@ -601,9 +619,12 @@ Scene EditorScreen::buildScene(double time) const {
 		}
 	};
 	addTrail(m_marks.wayOut, palette::kVisited);
-	if (m_editor.tool == Tool::Prop) {
+	if (m_editor.tool == Tool::Prop || m_editor.tool == Tool::Light) {
 		for (const Prop& prop : m_marks.props) {
-			const Rgba& color = palette::kProps[static_cast<int>(prop.kind)];
+			if (isLamp(prop.kind) != (m_editor.tool == Tool::Light)) {
+				continue;
+			}
+			const Rgba& color = isLamp(prop.kind) && !isLit(prop) ? palette::kLampOff : palette::kProps[static_cast<int>(prop.kind)];
 			Vec3 at = centerOf(maze.cellOf(prop.cell));
 			at[axisOf(prop.wall)] += signOf(prop.wall) * 0.34;
 			scene.addPoint(at, {color.r, color.g, color.b}, 0.16);
@@ -637,7 +658,8 @@ void EditorScreen::draw(Canvas& canvas, double time) {
 		const Rgba& color = button.isEnabled ? palette::kText : palette::kTextOff;
 		const float size = std::min(17.0f, button.rect.h * 0.7f);
 		if (button.color.a > 0) {
-			canvas.fillRect({button.rect.x + 9, button.rect.y + 9, button.rect.h - 18, button.rect.h - 18}, button.color, 3);
+			constexpr float kMark = 9;
+			canvas.fillRect({button.rect.x + kMark, button.rect.y + (button.rect.h - kMark) / 2, kMark, kMark}, button.color, 3);
 			canvas.drawText(button.label, size, button.rect.x + 34, button.rect.y + (button.rect.h - 1.35f * size) / 2, color);
 		} else {
 			canvas.drawTextIn(button.rect, button.label, size, color);
@@ -682,8 +704,14 @@ std::string EditorScreen::helpText() const {
 	if (m_marks.guard >= 0 && guards[m_marks.guard].patrol == Patrol::Route) {
 		return tr("Click: add a stop to its route · Right button: remove it · Drag the guard: move it");
 	}
-	if (m_editor.tool == Tool::Light && m_editor.isFlashlight) {
+	if (m_editor.tool == Tool::Light && m_editor.light == LightOption::Flashlight) {
 		return tr("Click, or drag: the player finds it here · Right button: remove it, and the player carries it from the start");
+	}
+	if (m_editor.tool == Tool::Light && m_editor.light > LightOption::Flashlight) {
+		return tr("Click: put it there; on one already there, the next model · If it is on, it lights up a dark cell · Right button: remove");
+	}
+	if (m_editor.tool == Tool::Lock && m_editor.lock == kNoColor) {
+		return tr("Click near a side of the cell, or on ▲ ▼: a door that opens by itself · Right button: remove");
 	}
 	return textOf(m_editor.tool).help;
 }
@@ -722,7 +750,7 @@ std::string EditorScreen::describe() const {
 	text += " pasos=" + std::to_string(links / 2) + " cristales=" + std::to_string(plan.crystals.size()) + " vigilantes=" + std::to_string(plan.guards.size());
 	text += " personajes=" + (plan.characters ? std::to_string(plan.characters->size()) : std::string("solos"));
 	text += " objetos=" + (plan.props ? std::to_string(plan.props->size()) : std::string("solos"));
-	text += " oscuras=" + std::to_string(std::count(plan.lights.begin(), plan.lights.end(), Light::Dark)) + " linterna=" + std::to_string(plan.flashlight);
+	text += " puertas=" + std::to_string(plan.doors.size()) + " oscuras=" + std::to_string(std::count(plan.lights.begin(), plan.lights.end(), Light::Dark)) + " linterna=" + std::to_string(plan.flashlight);
 	text += " cambios=" + std::to_string(hasChanges()) + " fallos=" + std::to_string(m_problems.size()) + " nombre=" + plan.name;
 	return text;
 }

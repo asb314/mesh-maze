@@ -92,7 +92,7 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 			const float shade = marks.reachable[cell] ? 0.36f : 0.13f;
 			canvas.fillRect(rectOf({x, floor, z}), toRgba(palette::kMaterials[static_cast<int>(plan.materials[cell])], shade));
 			// La oscuridad, un velo que deja a la vista el borde: así se sabe también de qué es la pared.
-			const Light light = plan.lights[cell];
+			const Light light = marks.lights[cell];
 			if (light != Light::Lit) {
 				const float margin = m_side * 0.13f;
 				const Rect rect = rectOf({x, floor, z});
@@ -181,9 +181,23 @@ void PlanView::drawProps(Canvas& canvas, const Maze& maze, int floor, const Mark
 		if (cell[1] != floor) {
 			continue;
 		}
-		Rgba color = palette::kProps[static_cast<int>(prop.kind)];
-		color.a = marks.arePropsBright ? 1 : 0.55f;
-		const bool isFlat = prop.kind == PropKind::Vine || prop.kind == PropKind::Shelf || prop.kind == PropKind::Picture;
+		const bool isOff = isLamp(prop.kind) && !isLit(prop);
+		Rgba color = isOff ? palette::kLampOff : palette::kProps[static_cast<int>(prop.kind)];
+		color.a = (isLamp(prop.kind) ? marks.areLampsBright : marks.arePropsBright) ? 1 : 0.55f;
+		if (axisOf(prop.wall) == 1) {
+			// En medio de la celda: una lámpara, un círculo; una alcantarilla, un aro con una barra.
+			const Rect rect = rectOf(cell);
+			const float size = m_side * (prop.kind == PropKind::Lamp ? 0.24f : 0.34f);
+			const Rect round = {rect.x + (m_side - size) / 2, rect.y + (m_side - size) / 2, size, size};
+			canvas.fillRect(round, color, size / 2);
+			if (prop.kind == PropKind::Drain) {
+				const float edge = std::max(1.5f, size * 0.16f);
+				canvas.fillRect({round.x + edge, round.y + edge, size - 2 * edge, size - 2 * edge}, palette::kDark, size / 2 - edge);
+				canvas.fillRect({round.x + (size - edge) / 2, round.y, edge, size}, color);
+			}
+			continue;
+		}
+		const bool isFlat = prop.kind == PropKind::Vine || prop.kind == PropKind::Shelf || prop.kind == PropKind::Picture || prop.kind == PropKind::Outlet;
 		const float deep = m_side * (isFlat ? 0.09f : 0.17f);
 		const float wide = m_side * (isFlat ? 0.38f : 0.17f);
 		const Rect rect = rectOf(cell);
@@ -210,6 +224,25 @@ void PlanView::drawCharacters(Canvas& canvas, const Maze& maze, int floor, const
 		const float top = rect.y + m_side * 0.47f;
 		canvas.fillRect({middle - head / 2, top, head, head}, color, head / 2);
 		canvas.fillRect({middle - m_side * 0.14f, top + head * 1.15f, m_side * 0.28f, m_side * 0.2f}, color, m_side * 0.09f);
+	}
+}
+
+// Una puerta: una barra en su lado o, en una trampilla, la flecha de cada planta sobre un cuadro de su color.
+void PlanView::drawDoor(Canvas& canvas, const Maze& maze, int floor, int cell, int direction, const Rgba& color) const {
+	const auto isHere = [&](int place) { return maze.cellOf(place)[1] == floor; };
+	if (axisOf(direction) != 1) {
+		if (isHere(cell)) {
+			canvas.fillRect(sideOf(maze.cellOf(cell), direction, 0.8f, m_side * 0.2f), palette::kDark, 3);
+			canvas.fillRect(sideOf(maze.cellOf(cell), direction, 0.72f, m_side * 0.13f), color, 2);
+		}
+		return;
+	}
+	for (const auto& [place, way] : {std::pair{cell, direction}, {maze.neighborOf(cell, direction), oppositeOf(direction)}}) {
+		if (isHere(place)) {
+			const Rect rect = hatchRect(rectOf(maze.cellOf(place)), way);
+			canvas.fillRect(rect, color, 3);
+			canvas.drawTextIn(rect, way == Up ? "▲" : "▼", rect.w * 0.8f, palette::kDark);
+		}
 	}
 }
 
@@ -266,24 +299,12 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor) cons
 			const Rect box = middleOf(lock.keyCell, 0.6f);
 			drawKeyIcon(canvas, box.x, box.y + box.h / 2, palette::lockRgba(color), box.w / 30);
 		}
-		if (!lock.hasDoor()) {
-			continue;
+		if (lock.hasDoor()) {
+			drawDoor(canvas, maze, floor, lock.cell, lock.direction, palette::lockRgba(color));
 		}
-		if (axisOf(lock.direction) != 1) {
-			if (isHere(lock.cell)) {
-				canvas.fillRect(sideOf(maze.cellOf(lock.cell), lock.direction, 0.8f, m_side * 0.2f), palette::kDark, 3);
-				canvas.fillRect(sideOf(maze.cellOf(lock.cell), lock.direction, 0.72f, m_side * 0.13f), palette::lockRgba(color), 2);
-			}
-			continue;
-		}
-		// En una trampilla se ve desde las dos plantas.
-		for (const auto& [cell, direction] : {std::pair{lock.cell, lock.direction}, {maze.neighborOf(lock.cell, lock.direction), oppositeOf(lock.direction)}}) {
-			if (isHere(cell)) {
-				const Rect rect = hatchRect(rectOf(maze.cellOf(cell)), direction);
-				canvas.fillRect(rect, palette::lockRgba(color), 3);
-				canvas.drawTextIn(rect, direction == Up ? "▲" : "▼", rect.w * 0.8f, palette::kDark);
-			}
-		}
+	}
+	for (const DoorPlan& door : plan.doors) {
+		drawDoor(canvas, maze, floor, door.cell, door.direction, palette::lockRgba(kMaxDoors));
 	}
 	for (std::size_t i = 0; i < plan.guards.size(); ++i) {
 		if (isHere(plan.guards[i].cell)) {

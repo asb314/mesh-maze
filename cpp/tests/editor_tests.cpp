@@ -59,6 +59,12 @@ bool isSound(const Blueprint& plan) {
 		}
 		isRight = isRight && (!lock.hasDoor() || (isInside(lock.cell) && maze.hasLink(lock.cell, lock.direction)));
 	}
+	for (const DoorPlan& door : plan.doors) {
+		// Cada puerta tapa un paso que existe, y no hay dos en el mismo sitio.
+		isRight = isRight && isInside(door.cell) && maze.hasLink(door.cell, door.direction) && door == doorAt(maze, door.cell, door.direction) &&
+				  std::count(plan.doors.begin(), plan.doors.end(), door) == 1 &&
+				  std::none_of(plan.locks.begin(), plan.locks.end(), [&](const LockPlan& lock) { return lock.isAt(maze, door.cell, door.direction); });
+	}
 	std::sort(things.begin(), things.end());
 	isRight = isRight && std::all_of(things.begin(), things.end(), isInside) &&
 			  std::adjacent_find(things.begin(), things.end()) == things.end();
@@ -285,12 +291,12 @@ TEST_CASE("Objetos: se ponen en la pared que se señala, cambian de modelo y se 
 
 TEST_CASE("Luz: se pinta arrastrando, y la linterna va en una celda libre") {
 	Desk desk({4, 1, 2});
-	desk.editor.light = Light::Dark;
+	desk.editor.light = LightOption::Dark;
 	desk.draw(Tool::Light, {desk.at(0, 0, 0), desk.at(3, 0, 0)});
 	CHECK(std::count(desk.plan().lights.begin(), desk.plan().lights.end(), Light::Dark) == 4);
 	desk.click(Tool::Light, {desk.at(1, 0, 0), -1}, true);
 	CHECK(desk.plan().lights[desk.at(1, 0, 0)] == Light::Lit);
-	desk.editor.isFlashlight = true;
+	desk.editor.light = LightOption::Flashlight;
 	desk.click(Tool::Crystal, {desk.at(2, 0, 0), -1});
 	desk.click(Tool::Light, {desk.at(2, 0, 0), -1});
 	CHECK(desk.plan().flashlight == desk.at(2, 0, 0));
@@ -301,15 +307,76 @@ TEST_CASE("Luz: se pinta arrastrando, y la linterna va en una celda libre") {
 	CHECK(desk.plan().flashlight == -1);
 }
 
+TEST_CASE("Lámparas y apliques: se ponen con la luz, encendidos o apagados, y otro clic cambia el modelo") {
+	Desk desk({3, 2, 3});
+	const int cell = desk.at(1, 0, 1);
+	desk.editor.setOwnProps(true);
+	desk.editor.light = LightOption::Lamp;
+	desk.click(Tool::Light, {cell, East}); // se señale lo que se señale, al techo
+	const auto only = [&] {
+		REQUIRE(desk.plan().props->size() == 1);
+		return desk.plan().props->front();
+	};
+	CHECK(only() == Prop{PropKind::Lamp, cell, Up, 0});
+	desk.click(Tool::Light, {cell, -1});
+	CHECK(only().variant == 1);
+	desk.editor.light = LightOption::LampOff;
+	desk.click(Tool::Light, {cell, -1}); // el mismo modelo, apagado
+	CHECK(only().variant == 1 + kLampModels);
+	desk.click(Tool::Light, {cell, -1});
+	CHECK(only().variant == 2 + kLampModels);
+	desk.click(Tool::Hatch, {cell, -1}); // sin techo se cae
+	CHECK(desk.plan().props->empty());
+	desk.click(Tool::Light, {cell, -1});
+	CHECK(desk.plan().props->empty());
+
+	desk.editor.light = LightOption::Sconce;
+	desk.click(Tool::Light, {cell, West});
+	CHECK(only() == Prop{PropKind::Sconce, cell, West, 0});
+	desk.click(Tool::Light, {cell, -1}, true);
+	CHECK(desk.plan().props->empty());
+	desk.editor.prop = PropKind::Drain;
+	desk.click(Tool::Prop, {cell, North});
+	CHECK(only().wall == Down);
+	desk.click(Tool::Prop, {cell, -1}, true);
+	CHECK(desk.plan().props->empty());
+}
+
+TEST_CASE("Puertas sin llave: tantas como se quiera, en cualquier lado, y ocupan el sitio de las de color") {
+	Desk desk({3, 2, 3});
+	const int cell = desk.at(1, 0, 1);
+	desk.editor.lock = kNoColor;
+	desk.click(Tool::Lock, {cell, East});
+	desk.click(Tool::Lock, {cell, West});
+	desk.click(Tool::Lock, {cell, Up});
+	CHECK(desk.plan().doors == std::vector<DoorPlan>{{cell, East}, {desk.at(0, 0, 1), East}, {cell, Up}});
+	CHECK(desk.maze().hasLink(cell, West)); // abre el paso, si no lo había
+	desk.click(Tool::Lock, {desk.at(2, 0, 1), West}); // la misma, desde el otro lado
+	CHECK(desk.plan().doors.size() == 3);
+	desk.click(Tool::Lock, {cell, -1}); // sin señalar un lado no pone nada
+	CHECK(desk.plan().doors.size() == 3);
+	desk.editor.lock = 0;
+	desk.click(Tool::Lock, {cell, East});
+	CHECK(desk.plan().doors.size() == 2);
+	CHECK(desk.plan().locks[0].isAt(desk.maze(), cell, East));
+	desk.click(Tool::Lock, {cell, Up}, true);
+	CHECK(desk.plan().doors.size() == 1);
+	CHECK(desk.maze().hasLink(cell, Up)); // se quita la puerta, no el paso
+	desk.click(Tool::Passage, {cell, West}); // y al cerrar el paso, la puerta se va con él
+	CHECK(desk.plan().doors.empty());
+	CHECK(desk.editor.undo() == desk.at(0, 0, 1));
+	CHECK(desk.plan().doors.size() == 1);
+}
+
 TEST_CASE("Repetir el número de una herramienta recorre sus opciones y vuelve a la primera") {
 	Desk desk({3, 1, 3});
 	const std::pair<Tool, int> tools[] = {
-		{Tool::Lock, kMaxDoors}, {Tool::Material, kMaterialCount - 1}, {Tool::Prop, kPropKindCount}, {Tool::Light, kLightCount + 1},
+		{Tool::Lock, kMaxDoors + 1}, {Tool::Material, kMaterialCount - 1}, {Tool::Prop, kPropKindCount - kLampKindCount}, {Tool::Light, kLightOptionCount},
 	};
-	const auto options = [&] { return std::tuple(desk.editor.lock, desk.editor.material, desk.editor.prop, desk.editor.light, desk.editor.isFlashlight); };
+	const auto options = [&] { return std::tuple(desk.editor.lock, desk.editor.material, desk.editor.prop, desk.editor.light); };
 	for (const auto& [tool, count] : tools) {
 		desk.editor.tool = tool;
-		desk.editor.light = Light::Lit;
+		desk.editor.light = LightOption::Lit;
 		const auto first = options();
 		for (int i = 1; i <= count; ++i) {
 			desk.editor.chooseNextOption();
@@ -474,11 +541,10 @@ TEST_CASE("Miles de órdenes al azar nunca dejan un plano imposible") {
 				editor.redo();
 			} else {
 				editor.tool = static_cast<Tool>(random.below(kToolCount));
-				editor.lock = random.below(kMaxDoors);
+				editor.lock = random.below(kMaxDoors + 1);
 				editor.material = static_cast<Material>(random.below(kMaterialCount - 1));
 				editor.prop = static_cast<PropKind>(random.below(kPropKindCount));
-				editor.light = static_cast<Light>(random.below(kLightCount));
-				editor.isFlashlight = random.below(3) == 0;
+				editor.light = static_cast<LightOption>(random.below(kLightOptionCount));
 				editor.selectGuard(random.below(kMaxGuards + 1));
 				editor.character.reset();
 				if (random.below(2) == 0) {

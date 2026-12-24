@@ -83,13 +83,13 @@ std::vector<PanelLook> dressPanels(
 		low[panel.axis] = std::max(low[panel.axis] - 1, 0);
 		PanelLook look = {cells[layout.indexOf(low)], cells[layout.indexOf(high)]};
 
-		// Uno de cada cuatro paneles lleva algo: una grieta (en metal, no), una tubería o, en el techo,
-		// una lámpara. Los trozos de suelo de alrededor de una trampilla se quedan como están.
+		// Una de cada cuatro paredes lleva algo: una grieta (en metal, no) o una tubería. En el suelo y el techo, solo
+		// grietas, y los trozos de alrededor de una trampilla se quedan como están.
 		const double roll = random.next();
 		const bool isWhole = panel.from == Panel{}.from && panel.to == Panel{}.to;
 		const bool isMetal = look.low == Material::Metal || look.high == Material::Metal;
 		if (isWhole && roll < 0.12) {
-			look.detail = panel.axis == 1 ? Detail::Lamp : Detail::Pipe;
+			look.detail = panel.axis == 1 ? Detail::None : Detail::Pipe;
 		} else if (isWhole && !isMetal && roll < 0.25) {
 			look.detail = Detail::Crack;
 		}

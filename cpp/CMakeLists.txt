@@ -29,6 +29,7 @@ add_library(mesh_maze_core STATIC
 	src/core/editor.cpp
 	src/core/cheats.cpp
 	src/core/lock.cpp
+	src/core/door.cpp
 	src/core/decor.cpp
 	src/core/prop.cpp
 	src/core/language.cpp
@@ -55,6 +56,7 @@ add_executable(mesh_maze_tests
 	tests/difficulty_tests.cpp
 	tests/cheats_tests.cpp
 	tests/lock_tests.cpp
+	tests/door_tests.cpp
 	tests/blueprint_tests.cpp
 	tests/editor_tests.cpp
 	tests/decor_tests.cpp

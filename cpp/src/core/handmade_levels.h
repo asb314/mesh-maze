@@ -16,5 +16,6 @@ extern const char* const kHeistDrawing;
 extern const char* const kBlackoutDrawing;
 extern const char* const kShadowsDrawing;
 extern const char* const kWebDrawing;
+extern const char* const kSewersDrawing;
 
 } // namespace meshmaze
