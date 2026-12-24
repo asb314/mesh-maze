@@ -74,7 +74,7 @@ What you have seen is worked out in `src/core/discovery.cpp`, and the floors are
 
 ### The levels drawn by hand
 
-A generator makes 21 of the levels, and they introduce the rules. The other seventeen are drawn by hand, and each
+A generator makes 21 of the levels, and they introduce the rules. The other eighteen are drawn by hand, and each
 one is built around one idea:
 
 | Level | The idea |
@@ -94,8 +94,9 @@ one is built around one idea:
 | 32 · The sentries | they do not move and they block the way: you have to lure them |
 | 34 · The lobby | three doors in the first room; each floor brings you back to it with the next key |
 | 35 · The control room | three levers open doors from afar, and you watch them open through the windows |
-| 37 · The mirror | both floors are the same: you learn the way downstairs, with no guards |
-| 38 · The heist | a bit of everything, with an optional door |
+| 36 · The islands | four places that only the teleporters join; you see the exit from the start, and it is the last one you reach |
+| 38 · The mirror | both floors are the same: you learn the way downstairs, with no guards |
+| 39 · The heist | a bit of everything, with an optional door |
 
 You can leave them for later: finishing the generated ones is enough to go on.
 
@@ -116,7 +117,7 @@ dark areas: half of the mazes have them. Where there are guards or spiders, chan
 weapons, only a pistol, or a shotgun too; with weapons come [barrels that explode](#barrels-and-cracked-walls), and one
 of the secret doors is a cracked wall. The times are the median of a simulated player who does not know the maze: the
 shortest and the longest runs are quite far from it. Chance also decides how many of the locked doors open with a
-[lever](#levers) instead of a key. With "Custom" you choose everything by hand, from size 3 to 12.
+[lever](#levers) instead of a key and, except in the easy ones, how many pairs of [teleporters](#teleporters) there are. With "Custom" you choose everything by hand, from size 3 to 12.
 
 The difficulties are in `src/core/difficulty.cpp`.
 
@@ -131,7 +132,7 @@ the maze is 2D.
 | Key | Tool | Left button | Right button |
 |---|---|---|---|
 | `1` | Passages | dragging opens a corridor; a click next to a wall removes it or puts it back | dragging closes it |
-| `2` | Ways up | opens the way to the floor above | closes it |
+| `2` | Ways up, floor | opens the way to the floor above; or, with one of the three teleporters, puts its two ends, one click each | closes the way; removes the teleporter |
 | `3` `4` | Start and exit | places or drags them | |
 | `5` | Items, barrels | a crystal, a pistol, a shotgun, a box of ammunition or a barrel that explodes: the one chosen on the left; also by dragging | removes it |
 | `6` | Characters | guards: adds, selects or drags one; explorers, robots and critters: adds or drags one | removes it |
@@ -202,6 +203,7 @@ floor 2
 - `a` `b` `c` are the keys, and `A` `B` `C`, their doors: violet, orange and white. A door goes in the gap of
   a wall, or in place of `^` if it is in a hatch.
 - `levers: a c`, a line above the drawing: those keys are [levers](#levers).
+- `x` `y` `z`: [teleporters](#teleporters), each one drawn twice. With gravity, they need a floor under them.
 - `D`: a door without a key, in the same places as the others.
 - `?`: a secret door, in the gap of a wall. The exit and the keys must be reachable without it.
 - `%`: a cracked wall. The same goes for it, and it needs a barrel in one of the two cells it separates, or in the next one.
@@ -358,13 +360,13 @@ its size, is in `src/render/figure.cpp`.
 ### Keys and doors
 
 There are violet, orange and white doors, and each one opens with the key of its color. They appear from
-level 29 on, except in 30 and 37, and in random mazes (from 0 to 3).
+level 29 on, except in 30 and 38, and in random mazes (from 0 to 3).
 
 - You pick up keys by passing over them. If you have its key, a door opens by itself when you get close, and
   it never closes again.
 - The key of a door is always before it, so you cannot get locked in.
 - The only doors with a key are the ones on the way to the exit: you have to open them all. The exception is the
-  white door in level 38, which only hides a crystal.
+  white door in level 39, which only hides a crystal.
 - The top of the screen shows which keys you have. The key light that leads to a closed door is hollow, with a
   border of the door's color, and the map shows the keys and the doors you have seen.
 - The hint leads to the next thing you need: the key, its door or the exit.
@@ -383,6 +385,18 @@ Some of those doors open with a lever instead of a key. They are in level 35 and
   hint leads to it, and what you have opened stays open if a guard catches you.
 
 A lever is a `Lock` with `isLever` (`src/core/lock.h`); `push` (`src/core/session.cpp`) pulls it.
+
+### Teleporters
+
+Rings of light that rise from the floor, blue, lime or pink: you go into one and come out of the other one of its color.
+They are in level 36 and in random mazes (up to 3 pairs).
+
+- You cannot walk past one in a corridor. To go back, leave its cell and enter it again.
+- Nobody else uses them: with a guard behind you, they are the way to lose it. You do not carry the noise with you either.
+- In random mazes they join two dead ends that are far apart, never past a locked door that is still closed.
+- The hint and the explorers count on them.
+
+What they do is in `touchTeleports` (`src/core/session.cpp`); where they go in random mazes, in `src/core/teleport.cpp`.
 
 ### Doors without a key
 

@@ -258,6 +258,7 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"This barrel explodes · Shoot it from two cells away or more", "Este barril explota · Dispárale desde dos celdas o más"},
 	{"Locked: find the {} key", "Cerrada: busca la llave {}"},
 	{"Locked: a lever opens it, somewhere else", "Cerrada: la abre una palanca, en otro sitio"},
+	{"A teleporter: you have come out of the other one of its color", "Un teletransporte: has salido por el otro de su color"},
 	{"A lever: it opens the {} door", "Una palanca: abre la puerta {}"},
 	{"{push}: pull it", "{push}: tirar de ella"},
 	{"The {} door has opened", "Se ha abierto la puerta {}"},
@@ -276,7 +277,10 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 
 	// Editor: herramientas
 	{"Passages", "Pasos"},
-	{"Ways up", "Subidas"},
+	{"Ways up, floor", "Subidas, suelo"},
+	{"Way up", "Subida"},
+	{"Teleporter {}", "Teletransporte {}"},
+	{"Click twice, in two cells: you go into one and come out of the other · Drag: move it · Right button: remove", "Dos clics, en dos celdas: se entra en una y se sale por la otra · Arrastrar: moverlo · Botón derecho: quitar"},
 	{"Start", "Inicio"},
 	{"Exit", "Salida"},
 	{"Items, barrels", "Cosas, barriles"},
@@ -343,6 +347,12 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	// Fallos de un nivel
 	{"The start and the exit are in the same cell", "El inicio y la salida están en la misma celda"},
 	{"There is no way from the start to the exit", "No hay camino del inicio a la salida"},
+	{"blue", "azul"},
+	{"lime", "lima"},
+	{"pink", "rosa"},
+	{"The {} teleporter leads nowhere: it needs its pair", "El teletransporte {} no lleva a ningún sitio: le falta su pareja"},
+	{"teleporter {} is there three times", "el teletransporte {} está tres veces"},
+	{"teleporter {} has no floor: there is a hatch", "el teletransporte {} no tiene suelo: hay una trampilla"},
 	{"The {} lever opens no door", "La palanca {} no abre ninguna puerta"},
 	{"The {} lever is behind a secret door", "La palanca {} está detrás de una puerta secreta"},
 	{"The {} lever can't be reached", "No se llega a la palanca {}"},
@@ -484,6 +494,8 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"Shoot the barrels, never up close. They also bring down cracked walls.", "Dispara a los barriles, nunca de cerca. También tiran las paredes agrietadas."},
 	{"The control room", "La sala de control"},
 	{"Three levers open doors from afar. Watch through the windows: {push} pulls them.", "Tres palancas abren puertas desde lejos. Míralo por las ventanas: {push} tira de ellas."},
+	{"The islands", "Las islas"},
+	{"Nothing joins the four islands but the teleporters. Each one leads to the other of its color.", "Entre las cuatro islas solo hay teletransportes. Cada uno lleva al otro de su color."},
 	{"The heist", "El golpe"},
 	{"A bit of everything. The white door is optional: it hides a crystal.", "Un poco de todo. La puerta blanca no hace falta: guarda un cristal."},
 };

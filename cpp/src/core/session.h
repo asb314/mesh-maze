@@ -14,6 +14,7 @@
 #include "core/movement.h"
 #include "core/secret.h"
 #include "core/spiderling.h"
+#include "core/teleport.h"
 #include "core/weapon.h"
 #include "core/window.h"
 
@@ -30,7 +31,7 @@ enum Star : unsigned { StarExit = 1, StarCrystals = 2, StarTime = 4 };
 enum class GameEvent {
 	Step, Landed, CrystalTaken, ExitReached, GuardAlerted, Caught, KeyTaken, DoorOpened, DoorBlocked, FlashlightTaken, Bitten, SpiderlingLanded,
 	DoorMoved, SecretFound, WallPushed, WeaponTaken, AmmoTaken, WeaponChanged, PistolFired, ShotgunFired, GunEmpty, EnemyHurt, EnemyKilled,
-	GlassBroken, CrackPushed, Exploded, Blasted, BlownUp, LeverPulled,
+	GlassBroken, CrackPushed, Exploded, Blasted, BlownUp, LeverPulled, Teleported,
 };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita
@@ -86,7 +87,8 @@ public:
 	// El plano del que ha salido. No cambia durante la partida.
 	const Blueprint& blueprint() const { return m_blueprint; }
 	bool hasGravity() const { return m_blueprint.gravity; }
-	// El laberinto por el que se puede ir ahora: una puerta que pide su llave es un paso que falta.
+	// El laberinto por el que se puede ir ahora: una puerta que pide su llave es un paso que falta. Con él se buscan los
+	// caminos del jugador, y por eso es el único que lleva los teletransportes.
 	const Maze& maze() const { return m_maze; }
 	// Contra lo que se choca y lo que tapa la vista: aquí también faltan las puertas sin llave que están cerradas, y están
 	// las ventanas.
@@ -120,6 +122,8 @@ public:
 	int leverHere() const;
 	// Dónde está esa palanca: en una esquina de su celda, a media altura.
 	const Vec3& leverPosition(int lock) const { return m_leverPositions[lock]; }
+	// Segundos desde el último teletransporte: con ellos se dibuja el destello.
+	double secondsSinceJump() const { return m_jumpAge; }
 	bool hasFlashlight() const { return m_hasFlashlight; }
 	bool isFlashlightOn() const { return m_isFlashlightOn; }
 	// Está a oscuras y aún no ha encendido nunca la linterna: conviene decirle cómo.
@@ -187,6 +191,7 @@ private:
 	void walk(const PlayerInput& input, double seconds);
 	void fly(const PlayerInput& input, double seconds);
 	void enterCell(int cell);
+	void touchTeleports();
 	void touchThings();
 	void touchLocks(double seconds);
 	void openLock(Lock& lock);
@@ -220,6 +225,8 @@ private:
 	std::vector<Window> m_windows;
 	std::vector<Vec3> m_leverPositions; // una por puerta de color, aunque no lleve palanca
 	int m_blockingLock = -1;
+	int m_arrival = -1; // la celda en la que ha aparecido, mientras no salga de ella
+	double m_jumpAge = 1e6;
 	std::vector<Crystal> m_crystals;
 	std::vector<Guard> m_guards;
 	std::vector<Spiderling> m_spiderlings; // seguidas las de cada madre, en el orden de m_guards

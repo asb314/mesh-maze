@@ -4,6 +4,7 @@
 #include "app/scene_builder.h"
 #include "core/language.h"
 #include "core/lock.h"
+#include "core/teleport.h"
 
 #include <algorithm>
 #include <cmath>
@@ -31,7 +32,7 @@ struct ToolText {
 ToolText textOf(Tool tool) {
 	const ToolText texts[] = {
 		{tr("Passages"), tr("Drag to open a corridor; with the right button, to close it. A click next to a wall removes it or puts it back")},
-		{tr("Ways up"), tr("Click: open the way to the floor above · Right button: close it")},
+		{tr("Ways up, floor"), tr("Click: open the way to the floor above · Right button: close it")},
 		{tr("Start"), tr("Click, or drag: the player starts here")},
 		{tr("Exit"), tr("Click, or drag: the player wins here")},
 		{tr("Items, barrels"), tr("Click, or drag: put the one chosen on the left · Right button: remove")},
@@ -77,7 +78,9 @@ void EditorScreen::refresh() {
 		if (m_marks.hover.cell >= plan.layout.cellCount()) {
 			m_marks.hover = {};
 		}
-		const std::vector<int> steps = stepsFrom(plan.layout, plan.layout.start); // contando con los secretos
+		Maze open = plan.layout; // contando con los secretos
+		openTeleports(open, plan);
+		const std::vector<int> steps = stepsFrom(open, open.start);
 		m_marks.props = propsOf(plan);
 		m_marks.lights = m_preview->lights();
 		m_marks.characters = charactersOf(plan);
@@ -185,7 +188,14 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		m_buttons.back().color = color;
 		y += kRow + kGap;
 	};
-	if (m_editor.tool == Tool::Material) {
+	if (m_editor.tool == Tool::Hatch) {
+		addSample(tr("Way up"), palette::kPlanHatch, m_editor.way == kLadderWay, [this] { m_editor.way = kLadderWay; });
+		for (int i = 0; i < kMaxTeleports; ++i) {
+			const Color3& color = palette::kTeleports[i];
+			const int way = kTeleportWay + i;
+			addSample(tr("Teleporter {}", i + 1), {color[0], color[1], color[2]}, m_editor.way == way, [this, way] { m_editor.way = way; });
+		}
+	} else if (m_editor.tool == Tool::Material) {
 		for (int i = 0; i < kMaterialCount - 1; ++i) {
 			const auto material = static_cast<Material>(i);
 			const Color3& color = palette::kMaterials[i];
@@ -623,8 +633,17 @@ Scene EditorScreen::buildScene(double time) const {
 			scene.addPoint(centerOf(maze.cellOf(lock.keyCell)), palette::kLocks[color], 0.4);
 		}
 	}
+	for (int color = 0; color < kMaxTeleports; ++color) {
+		const TeleportPlan& pair = plan.teleports[color];
+		if (!pair.isWhole() && pair != TeleportPlan{}) {
+			scene.addPoint(centerOf(maze.cellOf(std::max(pair.one, pair.other))), palette::kTeleports[color], 0.4);
+		}
+	}
 	const auto addTrail = [&](const std::vector<int>& cells, const Color3& color) {
 		for (std::size_t i = 1; i < cells.size(); ++i) {
+			if (!maze.areNeighbors(cells[i - 1], cells[i])) {
+				continue; // va por un teletransporte
+			}
 			scene.addLine(centerOf(maze.cellOf(cells[i - 1])), centerOf(maze.cellOf(cells[i])), color, 6);
 		}
 	};
@@ -714,6 +733,9 @@ std::string EditorScreen::helpText() const {
 	if (m_marks.guard >= 0 && guards[m_marks.guard].patrol == Patrol::Route) {
 		return tr("Click: add a stop to its route · Right button: remove it · Drag the guard: move it");
 	}
+	if (m_editor.tool == Tool::Hatch && m_editor.way >= kTeleportWay) {
+		return tr("Click twice, in two cells: you go into one and come out of the other · Drag: move it · Right button: remove");
+	}
 	if (m_editor.tool == Tool::Light && m_editor.light == LightOption::Flashlight) {
 		return tr("Click, or drag: the player finds it here · Right button: remove it, and the player carries it from the start");
 	}
@@ -753,7 +775,7 @@ void EditorScreen::drawStatus(Canvas& canvas, double time) {
 	canvas.fillRect({kMargin, m_problemRect.y + 7, 12, 12}, color, 6);
 	canvas.drawText(text, 17, kMargin + 20, m_problemRect.y, color);
 	const bool isInView = m_view.contains(m_mouseX, m_mouseY);
-	const bool hasOptions = m_editor.tool >= Tool::Crystal; // las primeras no tienen
+	const bool hasOptions = m_editor.tool >= Tool::Crystal || m_editor.tool == Tool::Hatch;
 	const char* keys = isInView	   ? tr("Drag the background: turn · Wheel: zoom")
 					   : hasOptions ? tr("Same number again: next option · Wheel: floor · F6: test from here")
 									: tr("Wheel: floor · F6: test from here");

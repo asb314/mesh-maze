@@ -333,6 +333,10 @@ void App::playEvents() {
 			m_sounds.play(Sound::Lever);
 			m_notices.showLever(m_session->locks()[m_session->leverHere()].color);
 			break;
+		case GameEvent::Teleported:
+			m_sounds.play(Sound::Teleport);
+			m_notices.showTeleport();
+			break;
 		case GameEvent::EnemyHurt:
 			m_sounds.play(Sound::Hurt);
 			break;
@@ -941,6 +945,7 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 
 // Lo que se ve encima del laberinto mientras se juega.
 void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
+	drawJumpFlash(m_canvas, *m_session);
 	drawStatus(m_canvas, *m_session, sessionTitle());
 	drawExitMarker(m_canvas, *m_session, camera);
 	drawGuardMarkers(m_canvas, *m_session, camera);

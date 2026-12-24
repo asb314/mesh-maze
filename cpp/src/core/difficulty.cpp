@@ -53,6 +53,7 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 		level.weapons = random.below(kWeaponCount + 1); // o sin armas, a esconderse
 	}
 	level.levers = random.below(level.doors + 1);
+	level.teleports = random.below(recipe.hazards + 1);
 	return level;
 }
 

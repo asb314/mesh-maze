@@ -76,6 +76,16 @@ struct WindowPlan {
 // Como doorAt. En las paredes de fuera no hay otro lado desde el que decirla: ahí vale cualquier dirección.
 WindowPlan windowAt(const Maze& maze, int cell, int direction, bool hasGlass = true);
 
+// Dos celdas unidas: quien entra en una sale por la otra, y al revés. A medio hacer puede faltar una: entonces es -1.
+struct TeleportPlan {
+	int one = -1;
+	int other = -1;
+
+	bool isWhole() const { return one >= 0 && other >= 0; }
+	void remove(int cell); // el que haya en esa celda
+	bool operator==(const TeleportPlan&) const = default;
+};
+
 // El plano de un nivel: todo lo que hay y dónde está, antes de empezar a jugar. De aquí sale una partida
 // (Session), venga de una receta (Level), de un fichero (blueprint_text.h) o del editor (editor.h).
 struct Blueprint {
@@ -92,6 +102,7 @@ struct Blueprint {
 	std::array<LockPlan, kMaxDoors> locks; // una por color, en el orden de palette.h
 	std::vector<DoorPlan> doors;		   // las que no llevan llave, también las secretas
 	std::vector<WindowPlan> windows;
+	std::array<TeleportPlan, kMaxTeleports> teleports; // uno por color, como las puertas (teleport.h)
 	std::vector<GuardPlan> guards;
 	std::vector<ItemPlan> items; // las armas, la munición y los barriles que explotan
 	std::optional<std::vector<CharacterPlan>> characters; // los personajes, igual que los objetos (ver charactersOf)
@@ -110,6 +121,7 @@ struct Blueprint {
 	// ¿Se encuentra algún arma?
 	bool hasWeapons() const;
 	bool hasItem(ItemKind kind) const;
+	bool hasTeleport(int cell) const;
 	// ¿Hay algo en medio de esa celda? El inicio, la salida, un cristal, una llave, la linterna, un arma...
 	bool isTaken(int cell) const;
 	bool operator==(const Blueprint&) const = default;

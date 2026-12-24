@@ -27,6 +27,9 @@ std::string describeGuards(const Blueprint& blueprint);
 void drawStatus(Canvas& canvas, const Session& session, const std::string& title);
 
 // Etiqueta que señala la salida. Si queda fuera de la pantalla, se pega al borde.
+// El destello de un teletransporte: la pantalla se aclara un momento.
+void drawJumpFlash(Canvas& canvas, const Session& session);
+
 void drawExitMarker(Canvas& canvas, const Session& session, const Camera& camera);
 
 // Lo mismo para cada vigilante que persigue al jugador, en rojo: avisa de por dónde viene. En naranja, los que han oído un

@@ -199,7 +199,7 @@ void PlanView::drawTrail(Canvas& canvas, const Maze& maze, int floor, const std:
 	for (std::size_t i = 1; i < cells.size(); ++i) {
 		const Cell from = maze.cellOf(cells[i - 1]);
 		const Cell to = maze.cellOf(cells[i]);
-		if (from[1] == floor && to[1] == floor) {
+		if (from[1] == floor && to[1] == floor && maze.areNeighbors(cells[i - 1], cells[i])) {
 			const Rect a = rectOf({std::min(from[0], to[0]), floor, std::min(from[2], to[2])});
 			const float width = static_cast<float>(std::abs(from[0] - to[0])) * m_side + thickness;
 			const float height = static_cast<float>(std::abs(from[2] - to[2])) * m_side + thickness;
@@ -371,6 +371,14 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor, cons
 		if (isHere(item.cell)) {
 			const Rect box = middleOf(item.cell, 0.6f);
 			drawItemIcon(canvas, box.x, box.y + box.h / 2, item.kind, palette::kItems[static_cast<int>(item.kind)], box.w / 30);
+		}
+	}
+	for (int color = 0; color < kMaxTeleports; ++color) {
+		for (const int cell : {plan.teleports[color].one, plan.teleports[color].other}) {
+			for (int ring = 0; ring < 4 && isHere(cell); ++ring) { // dos aros de su color
+				const Rect box = middleOf(cell, 0.6f - 0.14f * static_cast<float>(ring));
+				canvas.fillRect(box, ring % 2 == 0 ? toRgba(palette::kTeleports[color], 1) : palette::kDark, box.w / 2);
+			}
 		}
 	}
 	if (isHere(plan.flashlight)) {

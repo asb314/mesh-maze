@@ -76,6 +76,11 @@ void NoticeBoard::showLever(int color) {
 	m_leverLeft = kSecretSeconds;
 }
 
+void NoticeBoard::showTeleport() {
+	m_teleportLeft = m_hasTeleported ? m_teleportLeft : kSecretSeconds;
+	m_hasTeleported = true;
+}
+
 void NoticeBoard::showCode(const std::string& text) {
 	m_code = text;
 	m_codeLeft = kCodeSeconds;
@@ -103,6 +108,7 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	m_weaponLeft -= seconds;
 	m_emptyLeft -= seconds;
 	m_leverLeft -= seconds;
+	m_teleportLeft -= seconds;
 	m_codeLeft -= seconds;
 }
 
@@ -139,6 +145,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(m_weapon == Weapon::Pistol ? tr("A pistol · {fire}: shoot · The guards who hear it will come") : tr("A shotgun · {fire}: shoot · Deadly up close, and very loud"), m_weaponLeft);
 	} else if (m_flashlightLeft > 0) {
 		show(tr("You have the flashlight · {light}: turn it on and off"), m_flashlightLeft);
+	} else if (m_teleportLeft > 0) {
+		show(tr("A teleporter: you have come out of the other one of its color"), m_teleportLeft);
 	} else if (m_tipLeft > 0 && !tip.empty()) {
 		show(tip, m_tipLeft);
 	} else if (m_broodLeft > 0 && session.clingingCount() > 0) {

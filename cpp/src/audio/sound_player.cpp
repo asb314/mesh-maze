@@ -229,6 +229,13 @@ std::vector<float> makeSamples(Sound sound) {
 		}
 		addNoise(samples, 0.42, 0.5, 0.04, 1.3);
 		break;
+	case Sound::Teleport: // un remolino de notas que suben muy deprisa, y un golpe de aire al llegar
+		for (int note = 0; note < 12; ++note) {
+			addNote(samples, 0.022 * note, 260 * std::pow(1.19, note), 0.16, 0.05 + 0.004 * note);
+		}
+		addNoise(samples, 0.2, 0.35, 0.1, 0.9);
+		addNote(samples, 0.28, 1568, 0.4, 0.07);
+		break;
 	case Sound::Hurt:
 		addNoise(samples, 0, 0.08, 0.15, 0.7);
 		addGrowl(samples, 190, 120, 0.32, 0.5);

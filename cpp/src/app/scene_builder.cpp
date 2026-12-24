@@ -451,6 +451,35 @@ void addKeys(Scene& scene, const Session& session, double time, const CellFilter
 	}
 }
 
+// Un teletransporte: aros de luz que suben desde el suelo, girando, dentro de un círculo.
+void addTeleports(Scene& scene, const Session& session, double time, const CellFilter& isShown) {
+	constexpr int kRings = 5;
+	constexpr double kRadius = 0.3;
+	for (int color = 0; color < kMaxTeleports; ++color) {
+		const TeleportPlan& pair = session.blueprint().teleports[color];
+		for (const int cell : {pair.one, pair.other}) {
+			if (!pair.isWhole() || !isShown(cell)) {
+				continue;
+			}
+			const Color3& paint = palette::kTeleports[color];
+			const Vec3 floor = centerOf(session.maze().cellOf(cell)) - Vec3{0, 0.48, 0};
+			for (const double radius : {kRadius + 0.05, 0.1}) {
+				scene.addRing(floor, {radius, 0, 0}, {0, 0, radius}, paint, 6);
+			}
+			for (int ring = 0; ring < kRings; ++ring) {
+				const double rise = std::fmod(0.4 * time + static_cast<double>(ring) / kRings, 1.0);
+				const double radius = kRadius * (1 - 0.35 * rise);
+				scene.addRing(floor + Vec3{0, 0.9 * rise, 0}, {radius, 0, 0}, {0, 0, radius}, scale(paint, 1.1 * (1 - rise)), 5);
+			}
+			for (int ray = 0; ray < 4; ++ray) {
+				const double angle = 1.5 * time + ray * 1.5708;
+				const Vec3 side = {kRadius * std::cos(angle), 0, kRadius * std::sin(angle)};
+				scene.addLine(floor + side * 0.35, floor + side, paint, 5);
+			}
+		}
+	}
+}
+
 // El hueco que tapa la puerta de ese lado de la celda.
 Panel panelOf(const Session& session, int cell, int direction) {
 	Panel panel = panelAt(session.maze(), cell, direction);
@@ -507,6 +536,9 @@ void addWindows(Scene& scene, const Session& session) {
 
 void addHintPath(Scene& scene, const Maze& maze, const std::vector<int>& path, const Vec3& offset, double lineWidth) {
 	for (std::size_t i = 1; i < path.size(); ++i) {
+		if (!maze.areNeighbors(path[i - 1], path[i])) {
+			continue; // un teletransporte: la línea acaba en uno y sigue en el otro
+		}
 		const Vec3 from = centerOf(maze.cellOf(path[i - 1])) + offset;
 		const Vec3 to = centerOf(maze.cellOf(path[i])) + offset;
 		scene.addLine(from, to, palette::kHint, lineWidth);
@@ -530,6 +562,7 @@ Scene buildPlayScene(const Session& session, const std::vector<int>& hint, WallV
 	addDoors(scene, session);
 	addWindows(scene, session);
 	addKeys(scene, session, time, showEveryCell);
+	addTeleports(scene, session, time, showEveryCell);
 	if (!session.hasFlashlight()) {
 		addFlashlight(scene, centerOf(maze.cellOf(session.blueprint().flashlight)), time);
 	}
@@ -604,6 +637,7 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 	}
 	// Las llaves y, como dos cuadrados de su color, las puertas cerradas.
 	addKeys(scene, session, time, isShown);
+	addTeleports(scene, session, time, isShown);
 	for (const Lock& lock : session.locks()) {
 		if (!lock.isOpen && isSideShown(lock.cell, lock.direction)) {
 			addFrame(scene, session, lock.cell, lock.direction, 0.8, palette::kLocks[lock.color], 5);

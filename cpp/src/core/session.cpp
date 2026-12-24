@@ -14,6 +14,8 @@ constexpr double kPi = std::numbers::pi;
 constexpr double kPitchLimit = 1.55;
 // A esta distancia se coge un cristal.
 constexpr double kReach = 0.48;
+// Y a esta del centro de su celda, en x y en z, lleva un teletransporte: en un pasillo no se puede esquivar.
+constexpr double kJumpReach = 0.35;
 constexpr double kHintSeconds = 8;
 // Lo que frena cada araña pequeña que lleva encima.
 constexpr double kClingDrag = 0.08;
@@ -79,6 +81,7 @@ Session::Session(const Blueprint& blueprint)
 		}
 	}
 	openWindows(m_walls, blueprint);
+	openTeleports(m_maze, blueprint);
 	for (const WindowPlan& window : blueprint.windows) {
 		const bool isOutside = m_walls.beyondWindow(window.cell, window.direction) < 0;
 		m_windows.push_back({window.cell, window.direction, window.hasGlass ? Window::Glass::Whole : Window::Glass::None, isOutside});
@@ -197,6 +200,8 @@ void Session::step(const PlayerInput& input, double seconds) {
 	}
 	m_hintLeft = std::max(0.0, m_hintLeft - seconds);
 	enterCell(m_maze.indexAt(m_position));
+	m_jumpAge += seconds;
+	touchTeleports();
 	touchThings();
 	touchLocks(seconds);
 	touchDoors(seconds);
@@ -593,6 +598,28 @@ void Session::enterCell(int cell) {
 		m_discovery.enter(path[i]);
 	}
 	m_current = cell;
+}
+
+// Quien llega al medio de un teletransporte sale por el otro, mirando hacia donde se puede ir. Para volver tiene que salir
+// antes de la celda. Los vigilantes no los usan: así se les da esquinazo.
+void Session::touchTeleports() {
+	m_arrival = m_arrival == m_current ? m_arrival : -1;
+	const int beyond = m_maze.jumpFrom(m_current);
+	const Vec3 aside = m_position - centerOf(m_maze.cellOf(m_current));
+	if (beyond < 0 || m_arrival >= 0 || std::max(std::abs(aside[0]), std::abs(aside[2])) > kJumpReach) {
+		return;
+	}
+	// Al andar conserva la altura, que puede venir cayendo; pero entero dentro de la celda, o se quedaría en el techo.
+	const double height = hasGravity() ? std::clamp(aside[1], kWalkBody.below - 0.5, 0.5 - kWalkBody.above) : 0;
+	m_position = centerOf(m_maze.cellOf(beyond)) + Vec3{0, height, 0};
+	m_previous = m_position; // sin camino en medio
+	m_walker.position = m_position;
+	m_walker.climbing = false;
+	enterCell(beyond);
+	m_arrival = beyond;
+	m_jumpAge = 0;
+	lookAtOpening();
+	m_events.push_back(GameEvent::Teleported);
 }
 
 void Session::touchThings() {

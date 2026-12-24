@@ -1,5 +1,6 @@
 #include "core/editor.h"
 
+#include "core/teleport.h"
 #include "core/window.h"
 
 #include <algorithm>
@@ -39,6 +40,15 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 		for (const ItemPlan& item : *one) {
 			if (std::find(other->begin(), other->end(), item) == other->end()) {
 				return item.cell;
+			}
+		}
+	}
+	for (int color = 0; color < kMaxTeleports; ++color) {
+		const TeleportPlan& one = after.teleports[color];
+		const TeleportPlan& other = before.teleports[color];
+		for (const auto& [now, then] : {std::pair{one.one, other.one}, {one.other, other.other}}) {
+			if (now != then) {
+				return now >= 0 ? now : then;
 			}
 		}
 	}
@@ -108,6 +118,13 @@ void Editor::begin() {
 
 void Editor::commit() {
 	std::erase_if(m_blueprint.windows, [&](const WindowPlan& other) { return !fitsWindow(m_blueprint, other.cell, other.direction); });
+	for (TeleportPlan& pair : m_blueprint.teleports) {
+		for (const int cell : {pair.one, pair.other}) {
+			if (cell >= 0 && !fitsTeleport(m_blueprint, cell)) {
+				pair.remove(cell); // le han abierto una trampilla debajo
+			}
+		}
+	}
 	if (m_blueprint.props) {
 		// Los objetos que se han quedado sin pared, sin suelo o sin techo desaparecen.
 		std::erase_if(*m_blueprint.props, [&](const Prop& other) { return !fitsHere(other); });
@@ -168,6 +185,7 @@ void Editor::press(const Spot& spot, bool isErasing) {
 		const bool isNew = m_guard == static_cast<int>(guards.size());
 		m_isMovingGuard = found >= 0 || (!isNew && guards[m_guard].patrol != Patrol::Route);
 	}
+	m_movingEnd = tool == Tool::Hatch && way >= kTeleportWay ? findTeleport(spot.cell) : -1;
 	m_isMovingDoor = tool == Tool::Lock && spot.direction >= 0;
 	m_spot = spot;
 	if (tool != Tool::Passage) {
@@ -181,7 +199,8 @@ void Editor::drag(const Spot& spot) {
 		return;
 	}
 	++m_revision;
-	const bool isMoving = tool == Tool::Start || tool == Tool::Exit || tool == Tool::Guard || tool == Tool::Lock || (tool == Tool::Light && light == LightOption::Flashlight);
+	const bool isMoving = tool == Tool::Start || tool == Tool::Exit || tool == Tool::Guard || tool == Tool::Lock || (tool == Tool::Light && light == LightOption::Flashlight) ||
+						  (tool == Tool::Hatch && way >= kTeleportWay);
 	if (isMoving && !m_isErasing) {
 		// Lo que se lleva con el ratón no debe borrar aquello por lo que pasa: se vuelve a como estaba todo
 		// y se pone en el sitio nuevo.
@@ -233,12 +252,9 @@ void Editor::apply(const Spot& spot) {
 	switch (tool) {
 	case Tool::Passage:
 		break; // lo llevan drag() y release()
-	case Tool::Hatch: {
-		// Al quitar, si no se sube, se quita la bajada.
-		const bool isDown = m_isErasing && !plan.layout.hasLink(cell, Up);
-		setPassage(cell, isDown ? Down : Up, !m_isErasing);
+	case Tool::Hatch:
+		applyWay(cell);
 		break;
-	}
 	case Tool::Start:
 	case Tool::Exit: {
 		int& mine = tool == Tool::Start ? plan.layout.start : plan.layout.exit;
@@ -290,6 +306,34 @@ void Editor::apply(const Spot& spot) {
 		applyLight(spot);
 		break;
 	}
+}
+
+void Editor::applyWay(int cell) {
+	Blueprint& plan = m_blueprint;
+	if (m_isErasing && plan.hasTeleport(cell)) {
+		for (TeleportPlan& pair : plan.teleports) {
+			pair.remove(cell);
+		}
+	} else if (way == kLadderWay) {
+		// Al quitar, si no se sube, se quita la bajada.
+		const bool isDown = m_isErasing && !plan.layout.hasLink(cell, Up);
+		setPassage(cell, isDown ? Down : Up, !m_isErasing);
+	} else if (!m_isErasing && findTeleport(cell) < 0 && fitsTeleport(plan, cell) && makeRoom(cell)) {
+		TeleportPlan& pair = plan.teleports[way - kTeleportWay];
+		if (m_movingEnd >= 0) {
+			(m_movingEnd == 0 ? pair.one : pair.other) = cell;
+		} else if (pair.one < 0 || pair.other < 0) {
+			(pair.one < 0 ? pair.one : pair.other) = cell;
+		} else {
+			pair = {pair.other, cell}; // ya están los dos: se cambia el que lleva más tiempo
+		}
+	}
+}
+
+// Cuál de los dos del color elegido está en esa celda, 0 o 1; o -1.
+int Editor::findTeleport(int cell) const {
+	const TeleportPlan& pair = m_blueprint.teleports[way - kTeleportWay];
+	return pair.one == cell ? 0 : pair.other == cell ? 1 : -1;
 }
 
 void Editor::applyLight(const Spot& spot) {
@@ -553,6 +597,9 @@ void Editor::removeThings(int cell) {
 	std::erase(m_blueprint.crystals, cell);
 	std::erase_if(m_blueprint.items, [&](const ItemPlan& other) { return other.cell == cell; });
 	m_blueprint.flashlight = m_blueprint.flashlight == cell ? -1 : m_blueprint.flashlight;
+	for (TeleportPlan& pair : m_blueprint.teleports) {
+		pair.remove(cell);
+	}
 	for (LockPlan& other : m_blueprint.locks) {
 		if (other.keyCell == cell) {
 			other.removeKey();
@@ -593,6 +640,9 @@ void Editor::setGravity(bool gravity) {
 void Editor::chooseNextOption() {
 	const auto next = [](auto value, int count) { return static_cast<decltype(value)>((static_cast<int>(value) + 1) % count); };
 	switch (tool) {
+	case Tool::Hatch:
+		way = next(way, kWayOptionCount);
+		break;
 	case Tool::Crystal: {
 		// El cristal y cada arma.
 		const int chosen = next(item ? 1 + static_cast<int>(*item) : 0, 1 + kItemKindCount);
@@ -713,6 +763,9 @@ void Editor::resize(const Cell& size) {
 	}
 	std::erase_if(plan.items, [](const ItemPlan& other) { return other.cell < 0; });
 	plan.flashlight = move(plan.flashlight);
+	for (TeleportPlan& pair : plan.teleports) {
+		pair = {move(pair.one), move(pair.other)};
+	}
 	if (plan.props) {
 		for (Prop& other : *plan.props) {
 			other.cell = move(other.cell);

@@ -1,6 +1,7 @@
 #include "core/blueprint_check.h"
 #include "core/blueprint_text.h"
 #include "core/editor.h"
+#include "core/teleport.h"
 #include "core/random.h"
 #include "core/session.h"
 
@@ -53,9 +54,18 @@ bool isSound(const Blueprint& plan) {
 	for (const ItemPlan& item : plan.items) {
 		things.push_back(item.cell);
 	}
+	bool haveFloor = true;
+	for (const TeleportPlan& pair : plan.teleports) {
+		for (const int cell : {pair.one, pair.other}) {
+			if (cell >= 0) {
+				things.push_back(cell);
+				haveFloor = haveFloor && isInside(cell) && fitsTeleport(plan, cell);
+			}
+		}
+	}
 	bool isRight = isValidSize(maze.size) && static_cast<int>(plan.materials.size()) == count &&
 				   static_cast<int>(plan.lights.size()) == count &&
-				   static_cast<int>(maze.links.size()) == count && maze.start != maze.exit;
+				   static_cast<int>(maze.links.size()) == count && maze.start != maze.exit && haveFloor;
 	for (const LockPlan& lock : plan.locks) {
 		if (lock.hasKey()) {
 			things.push_back(lock.keyCell);
@@ -416,9 +426,9 @@ TEST_CASE("Puertas sin llave: tantas como se quiera, en cualquier lado, y ocupan
 TEST_CASE("Repetir el número de una herramienta recorre sus opciones y vuelve a la primera") {
 	Desk desk({3, 1, 3});
 	const std::pair<Tool, int> tools[] = {
-		{Tool::Lock, kLockOptionCount}, {Tool::Material, kMaterialCount - 1}, {Tool::Prop, kPropKindCount - kLampKindCount}, {Tool::Light, kLightOptionCount}, {Tool::Crystal, 1 + kItemKindCount},
+		{Tool::Lock, kLockOptionCount}, {Tool::Material, kMaterialCount - 1}, {Tool::Prop, kPropKindCount - kLampKindCount}, {Tool::Light, kLightOptionCount}, {Tool::Crystal, 1 + kItemKindCount}, {Tool::Hatch, kWayOptionCount},
 	};
-	const auto options = [&] { return std::tuple(desk.editor.lock, desk.editor.material, desk.editor.prop, desk.editor.light, desk.editor.item); };
+	const auto options = [&] { return std::tuple(desk.editor.lock, desk.editor.material, desk.editor.prop, desk.editor.light, desk.editor.item, desk.editor.way); };
 	for (const auto& [tool, count] : tools) {
 		desk.editor.tool = tool;
 		desk.editor.light = LightOption::Lit;
@@ -587,6 +597,7 @@ TEST_CASE("Miles de órdenes al azar nunca dejan un plano imposible") {
 			} else {
 				editor.tool = static_cast<Tool>(random.below(kToolCount));
 				editor.lock = random.below(kMaxDoors + 1);
+				editor.way = random.below(kWayOptionCount);
 				editor.material = static_cast<Material>(random.below(kMaterialCount - 1));
 				editor.prop = static_cast<PropKind>(random.below(kPropKindCount));
 				editor.light = static_cast<LightOption>(random.below(kLightOptionCount));

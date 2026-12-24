@@ -38,6 +38,7 @@ cpp/
 | `secret.h` | `Secret`: una puerta secreta durante la partida, y cómo se reparten solas (`placeSecrets`) |
 | `barrel.h` | `Barrel`: un barril que explota durante la partida, a qué celdas llega (`listBlastCells`), en qué esquina se pone (`standInCorner`, que también usan las palancas), y cómo se reparten solos, con la pared agrietada que tiran (`placeBarrels`) |
 | `window.h` | `Window`: una ventana durante la partida, qué cielo se ve por ella (`skyOf`), dónde caben y cómo se reparten solas (`placeWindows`) |
+| `teleport.h` | los teletransportes: cómo unen dos celdas de un laberinto (`openTeleports`), dónde caben y cómo se reparten solos (`placeTeleports`) |
 | `lock.h` | `Lock`: una puerta de color y su llave o su palanca, dónde se ponen, qué hace falta abrir y el camino entero a la salida |
 | `cheats.h` | `Cheats`: qué trucos están puestos, y los códigos que los ponen |
 | `language.h` | `tr`: los textos del juego en el idioma elegido, y sus traducciones |
@@ -140,6 +141,9 @@ cpp/
   depender de ellas. `Session::push` la abre y `raiseSecrets` la sube: con tres cuartos de su altura ya se pasa, y
   entonces se abre en los tres laberintos. Una pared agrietada es una secreta con `isCracked`: no se empuja, sino que
   `Session::breakWall` la abre de golpe.
+- Los teletransportes van en `Blueprint::teleports`, por parejas. `openTeleports` los apunta en `Maze::jumps`, que solo se
+  rellena en `Session::maze()` y al revisar un plano: así cuentan como un paso para la pista y no para los vigilantes. En
+  un camino, dos celdas seguidas que no son vecinas (`areNeighbors`) son uno.
 - Las ventanas van en `Blueprint::windows`, dichas siempre desde el mismo lado (`windowAt`), como las puertas. `openWindows`
   las apunta en `Maze::windows`, que solo se rellena en `walls()` y al dibujar: así, quien busca caminos no se entera de
   que existen, y la vista (`canSee`, `Discovery::look`) y las balas (`traceShot`) sí. Si al otro lado no se puede estar,
@@ -168,7 +172,7 @@ cpp/
 - `App` tiene los trucos (`Cheats`) y se los pasa a `Session`, que aplica los de la partida. La velocidad y el mapa
   entero los aplica `App`.
 - `progress.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Van por nombre
-  interno (`n01` a `n21`, generados; `h01` a `h17`, hechos a mano), así que se puede cambiar el orden. Los niveles
+  interno (`n01` a `n21`, generados; `h01` a `h18`, hechos a mano), así que se puede cambiar el orden. Los niveles
   propios van igual, con un número sacado de su contenido.
 - `levels/*.txt`: un nivel propio por fichero, siempre en inglés. El formato está en el README.
 

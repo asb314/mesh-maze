@@ -44,6 +44,13 @@ Blueprint describeKnown(const Session& session, bool showAll) {
 			plan.items.push_back({ItemKind::Barrel, barrel.cell});
 		}
 	}
+	for (TeleportPlan& pair : plan.teleports) {
+		for (const int cell : {pair.one, pair.other}) {
+			if (cell >= 0 && !isKnown(cell)) {
+				pair.remove(cell);
+			}
+		}
+	}
 	if (session.hasFlashlight() || !isKnown(plan.flashlight)) {
 		plan.flashlight = -1;
 	}

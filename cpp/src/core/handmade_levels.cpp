@@ -1227,4 +1227,32 @@ BBBBBBSSS
 BBBBBBSSS
 )";
 
+// Las islas. Cuatro sitios sin ningún paso entre ellos, cada uno de su material: solo los unen los teletransportes. La salida
+// se ve desde el primero, por una ventana, y es el último al que se llega. En la isla de metal hay un vigilante, que no
+// puede seguir a nadie fuera de ella.
+const char* const kIslandsDrawing = R"(mesh-maze 1
+gravity: yes
+guard 1: route 4,1,3 4,1,1 6,1,1
+
+floor 1
++---+---+---+---+---+---+---+---+---+-=-+
+| x | *     |             z |           |
++   +---+   +   +---+   +---+   +---+   +
+|     S     |     x |   | * |   |       |
++---+   +---+   +---+   +   +   +   +   +
+=         y |          1    | y | * | a |
++---+-=-+---+---+---+---+---+---+-=-+---+
+|   | E         A       |   |         z |
++---+---+---+   +---+   +---+   +---+   +
+| *             |   |           |       |
++---+---+---+-=-+---+---+---+---+---+---+
+
+walls 1
+BBBMMMMTTT
+BBBMMMMTTT
+BBBMMMMTTT
+SWWWSSSSSS
+WWWWSSSSSS
+)";
+
 } // namespace meshmaze

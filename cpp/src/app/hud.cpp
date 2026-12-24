@@ -232,6 +232,13 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 	}
 }
 
+void drawJumpFlash(Canvas& canvas, const Session& session) {
+	const double left = 1 - session.secondsSinceJump() / 0.45;
+	if (left > 0) {
+		canvas.fillRect({0, 0, canvas.width(), Canvas::kHeight}, {0.75f, 0.9f, 1.0f, static_cast<float>(0.85 * left * left)});
+	}
+}
+
 void drawExitMarker(Canvas& canvas, const Session& session, const Camera& camera) {
 	const Vec3 exit = centerOf(session.maze().cellOf(session.maze().exit));
 	drawMarker(canvas, camera, exit, tr("exit"), palette::kGold, session.weapon().has_value());

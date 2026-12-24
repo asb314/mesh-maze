@@ -7,6 +7,7 @@
 #include "core/lock.h"
 #include "core/random.h"
 #include "core/secret.h"
+#include "core/teleport.h"
 #include "core/window.h"
 
 #include <algorithm>
@@ -159,6 +160,11 @@ void LockPlan::removeKey() {
 	isLever = false;
 }
 
+void TeleportPlan::remove(int cell) {
+	one = one == cell ? -1 : one;
+	other = other == cell ? -1 : other;
+}
+
 bool Blueprint::hasZones() const {
 	return std::any_of(materials.begin(), materials.end(), [&](Material material) { return material != materials[0]; });
 }
@@ -195,8 +201,12 @@ bool Blueprint::hasItem(ItemKind kind) const {
 	return std::any_of(items.begin(), items.end(), [&](const ItemPlan& item) { return item.kind == kind; });
 }
 
+bool Blueprint::hasTeleport(int cell) const {
+	return std::any_of(teleports.begin(), teleports.end(), [&](const TeleportPlan& pair) { return pair.one == cell || pair.other == cell; });
+}
+
 bool Blueprint::isTaken(int cell) const {
-	return cell == layout.start || cell == layout.exit || cell == flashlight || std::find(crystals.begin(), crystals.end(), cell) != crystals.end() ||
+	return hasTeleport(cell) || cell == layout.start || cell == layout.exit || cell == flashlight || std::find(crystals.begin(), crystals.end(), cell) != crystals.end() ||
 		   std::any_of(locks.begin(), locks.end(), [&](const LockPlan& lock) { return lock.keyCell == cell; }) ||
 		   std::any_of(items.begin(), items.end(), [&](const ItemPlan& item) { return item.cell == cell; });
 }
@@ -217,7 +227,8 @@ std::vector<Prop> propsOf(const Blueprint& blueprint) {
 	}
 	std::vector<Prop> props = placeProps(blueprint.layout, blueprint.materials, blueprint.seed);
 	placeFixtures(props, blueprint.layout, blueprint.materials, blueprint.lights, blueprint.seed);
-	std::erase_if(props, [&](const Prop& prop) { return blueprint.findWindow(prop.cell, prop.wall) != nullptr; });
+	// Ni en una ventana, ni una alcantarilla debajo de un teletransporte.
+	std::erase_if(props, [&](const Prop& prop) { return blueprint.findWindow(prop.cell, prop.wall) || (prop.wall == Down && blueprint.hasTeleport(prop.cell)); });
 	return props;
 }
 
@@ -370,6 +381,7 @@ Blueprint createBlueprint(const Level& level) {
 	if (level.hasWindows) {
 		blueprint.windows = placeWindows(blueprint);
 	}
+	placeTeleports(blueprint, level.teleports);
 	return blueprint;
 }
 

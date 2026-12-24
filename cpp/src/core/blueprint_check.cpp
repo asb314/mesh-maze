@@ -3,6 +3,7 @@
 #include "core/barrel.h"
 #include "core/language.h"
 #include "core/lock.h"
+#include "core/teleport.h"
 
 #include <algorithm>
 
@@ -52,16 +53,20 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	std::vector<Problem> serious;
 	std::vector<Problem> minor;
 	// Terminar tiene que poder hacerse sin encontrar ningún secreto. Lo demás puede estar detrás de uno.
-	const Maze layout = layoutWithoutSecrets(blueprint);
+	const Maze ground = layoutWithoutSecrets(blueprint); // por donde van los vigilantes
+	Maze layout = ground;
+	openTeleports(layout, blueprint);
 	const std::vector<int> steps = stepsFrom(layout, layout.start);
 	Maze withKeys = layout;
 	const std::vector<int> reachable = stepsWithKeys(blueprint, withKeys);
 	Maze withSecrets = blueprint.layout;
+	openTeleports(withSecrets, blueprint);
+	const Maze open = withSecrets;
 	const std::vector<int> withLuck = stepsWithKeys(blueprint, withSecrets);
 
 	if (layout.start == layout.exit) {
 		serious.push_back({true, tr("The start and the exit are in the same cell"), layout.start});
-	} else if (steps[layout.exit] == kUnreachable && blueprint.hasSecrets() && stepsFrom(blueprint.layout, layout.start)[layout.exit] < kUnreachable) {
+	} else if (steps[layout.exit] == kUnreachable && blueprint.hasSecrets() && stepsFrom(open, layout.start)[layout.exit] < kUnreachable) {
 		serious.push_back({true, tr("The only way to the exit is through a secret door"), layout.exit});
 	} else if (steps[layout.exit] == kUnreachable) {
 		serious.push_back({true, tr("There is no way from the start to the exit"), layout.exit});
@@ -94,6 +99,13 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			return withLuck[crystal] == kUnreachable;
 		});
 		minor.push_back({false, trCount(lost, "There is a crystal that can't be reached", "There are {} crystals that can't be reached"), cell});
+	}
+
+	for (int color = 0; color < kMaxTeleports; ++color) {
+		const TeleportPlan& pair = blueprint.teleports[color];
+		if (!pair.isWhole() && pair != TeleportPlan{}) {
+			minor.push_back({false, tr("The {} teleporter leads nowhere: it needs its pair", nameTeleport(color)), std::max(pair.one, pair.other)});
+		}
 	}
 
 	if (blueprint.flashlight >= 0 && withLuck[blueprint.flashlight] == kUnreachable) {
@@ -136,7 +148,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			minor.push_back({false, tr("Guard {} stands still in the only way to the exit", number), guard.cell});
 		}
 		if (guard.patrol == Patrol::Route) {
-			const std::vector<int> fromHome = stepsFrom(layout, guard.cell);
+			const std::vector<int> fromHome = stepsFrom(ground, guard.cell);
 			const auto isLost = [&](int cell) { return fromHome[cell] == kUnreachable; };
 			const auto point = std::find_if(guard.route.begin(), guard.route.end(), isLost);
 			if (guard.route.empty()) {

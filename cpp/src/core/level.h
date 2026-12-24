@@ -20,6 +20,7 @@ inline constexpr int kMaxDoors = 3;
 // De las que no llevan llave, las que se pueden pedir. Dibujando el nivel, todas las que se quiera.
 inline constexpr int kMaxPlainDoors = 12;
 inline constexpr int kMaxSecrets = 5; // y de las secretas
+inline constexpr int kMaxTeleports = 3; // parejas, una por color (palette.h)
 
 // Los vigilantes que van al azar no hacen la ronda tan cerca del inicio.
 inline constexpr int kSafeSteps = 4;
@@ -44,6 +45,7 @@ struct Level {
 	int weapons = 0;	// armas que se encuentran: 1, una pistola; 2, también una escopeta; y con ellas, munición y barriles que explotan
 	bool hasWindows = true;
 	int levers = 0; // cuántas de las puertas de color se abren con una palanca, y no con su llave
+	int teleports = 0; // parejas de teletransportes: atajos entre dos callejones
 	// Si está hecho a mano, su dibujo (handmade_levels.h). Entonces solo cuentan el nombre y el consejo.
 	const char* drawing = nullptr;
 };

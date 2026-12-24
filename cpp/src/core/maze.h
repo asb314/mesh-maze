@@ -33,6 +33,9 @@ struct Maze {
 	// al jugar y al dibujar (ver openWindows, en window.h). Una que da a otra celda está en las dos; una que da afuera,
 	// solo en la suya.
 	std::vector<std::uint8_t> windows;
+	// Y con los teletransportes: a qué celda lleva cada una, o -1. Casi siempre está vacío: solo lo llevan los laberintos con
+	// los que se buscan caminos para el jugador (ver openTeleports, en teleport.h).
+	std::vector<int> jumps;
 	int start = 0;
 	int exit = 0;
 
@@ -48,12 +51,16 @@ struct Maze {
 	bool hasWindow(int index, int direction) const { return !windows.empty() && (windows[index] >> direction & 1) != 0; }
 	// La celda que se ve por la ventana de ese lado, o -1 si no hay ventana o da afuera.
 	int beyondWindow(int index, int direction) const;
+	// A dónde lleva el teletransporte de esa celda, o -1.
+	int jumpFrom(int index) const { return jumps.empty() ? -1 : jumps[index]; }
 	// ¿Se puede estar en la celda? A una sin ningún paso no se llega: es como si fuera de piedra.
 	bool isInUse(int index) const { return links[index] != 0 || index == start; }
 	// ¿Une esas dos celdas el paso que sale de `index` en esa dirección? Da igual en qué orden se den.
 	bool joins(int index, int direction, int one, int other) const;
 	// Cuántos pasos salen de la celda. Con uno solo es un callejón sin salida.
 	int linkCount(int index) const;
+	// ¿Está una al lado de la otra? En un camino, dos seguidas que no lo están son un teletransporte.
+	bool areNeighbors(int one, int other) const;
 
 	bool operator==(const Maze&) const = default;
 };
@@ -123,7 +130,7 @@ void setLink(Maze& maze, int cell, int direction, bool isOpen);
 inline constexpr int kUnreachable = 1'000'000;
 std::vector<int> stepsFrom(const Maze& maze, int from);
 
-// Camino más corto de una celda a otra, con las dos incluidas. Vacío si no se puede llegar.
+// Camino más corto de una celda a otra, con las dos incluidas. Un teletransporte es un paso más. Vacío si no se puede llegar.
 std::vector<int> findPath(const Maze& maze, int from, int to);
 
 // Todas las paredes, menos las que hay entre celdas sin ningún paso: ahí no se entra, y en la malla solo

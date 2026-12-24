@@ -14,13 +14,27 @@ public:
 
 	// Va hasta la celda por el camino más corto. Devuelve false si se atasca o lo atrapan.
 	bool goTo(int cell) {
-		const std::vector<int> path = findPath(m_session.maze(), m_session.currentCell(), cell);
-		for (std::size_t i = 1; i < path.size() && !m_session.isFinished(); ++i) {
-			if (!(m_session.hasGravity() ? walkTo(path[i - 1], path[i]) : flyTo(path[i]))) {
+		while (m_session.currentCell() != cell && !m_session.isFinished()) {
+			const std::vector<int> path = findPath(m_session.maze(), m_session.currentCell(), cell);
+			if (path.empty()) {
+				return true; // no se llega: que lo note quien lo ha pedido
+			}
+			if (!stepTo(path[1])) {
 				return false;
 			}
 		}
 		return true;
+	}
+
+	// Un paso a una celda de al lado. Si le toca la del otro teletransporte, está ya en el suyo: tiene que salir para volver a
+	// entrar. False si se atasca o lo atrapan.
+	bool stepTo(int next) {
+		const Maze& maze = m_session.maze();
+		const int here = m_session.currentCell();
+		for (int direction = 0; direction < kDirectionCount && !maze.areNeighbors(here, next); ++direction) {
+			next = maze.hasLink(here, direction) ? maze.neighborOf(here, direction) : next;
+		}
+		return m_session.hasGravity() ? walkTo(here, next) : flyTo(next);
 	}
 
 	// Como goTo, pero esquivando a los vigilantes como quien los ve venir en la malla: da un rodeo si
@@ -76,7 +90,7 @@ public:
 				continue;
 			}
 			const int caught = m_session.timesCaught();
-			if (!goTo(next) && m_session.timesCaught() == caught) {
+			if (!stepTo(next) && m_session.timesCaught() == caught) {
 				return false; // atascado
 			}
 			if (m_session.timesCaught() != caught) {
@@ -246,11 +260,17 @@ private:
 				first[next] = queue[i] == from ? next : first[queue[i]];
 				queue.push_back(next);
 			}
+			if (const int beyond = maze.jumpFrom(queue[i]); beyond >= 0 && beyond != from && first[beyond] < 0) {
+				steps[beyond] = steps[queue[i]] + 1;
+				first[beyond] = queue[i] == from ? beyond : first[queue[i]];
+				queue.push_back(beyond);
+			}
 		}
 		return first[goal];
 	}
 
-	// Repite `play` hasta que `isDone` se cumpla. Diez segundos sin lograrlo es un atasco.
+	// Repite `play` hasta que `isDone` se cumpla, o hasta que se lo lleve un teletransporte. Diez segundos sin lograrlo es un
+	// atasco.
 	template <typename Play, typename Done>
 	bool repeat(Play play, Done isDone) {
 		const int caught = m_session.timesCaught();
@@ -258,10 +278,11 @@ private:
 			if (m_session.timesCaught() != caught) {
 				return false;
 			}
-			if (isDone() || m_session.isFinished()) {
+			if (isDone() || m_hasJumped || m_session.isFinished()) {
 				return true;
 			}
 			m_session.step(play(), kFrame);
+			m_hasJumped = m_session.secondsSinceJump() == 0;
 		}
 		return false;
 	}
@@ -276,6 +297,7 @@ private:
 
 	bool flyTo(int cell) {
 		const Vec3 target = centerOf(m_session.maze().cellOf(cell));
+		m_hasJumped = false;
 		return repeat(
 			[&] {
 				PlayerInput input;
@@ -306,6 +328,7 @@ private:
 	bool walkTo(int from, int to) {
 		const Cell before = m_session.maze().cellOf(from);
 		const Cell cell = m_session.maze().cellOf(to);
+		m_hasJumped = false;
 		if (cell[1] > before[1]) {
 			const bool ok = walkToPoint(cell[0] + kHatchCenter, cell[2] + kHatchCenter, true) &&
 							repeat([] { return PlayerInput{0, 0, true, false}; }, [&] { return feet() >= cell[1]; });
@@ -336,6 +359,7 @@ private:
 	}
 
 	Session& m_session;
+	bool m_hasJumped = false; // en este paso
 };
 
 // Cómo se pasa «Los centinelas» (h05), que no se dejan esquivar: hay que hacer que lo sigan y dar la vuelta.

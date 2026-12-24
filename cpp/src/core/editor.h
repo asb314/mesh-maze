@@ -11,6 +11,11 @@ namespace meshmaze {
 enum class Tool { Passage, Hatch, Start, Exit, Crystal, Guard, Lock, Material, Prop, Light };
 inline constexpr int kToolCount = 10;
 
+// Con Tool::Hatch, además de la subida: los teletransportes, por parejas de un color.
+inline constexpr int kLadderWay = 0;
+inline constexpr int kTeleportWay = 1;
+inline constexpr int kWayOptionCount = kTeleportWay + kMaxTeleports;
+
 // Lo que pone Tool::Light: más o menos luz, la linterna, o una lámpara o un aplique, encendidos o apagados.
 enum class LightOption { Lit, Dim, Dark, Flashlight, Lamp, LampOff, Sconce, SconceOff };
 inline constexpr int kLightOptionCount = 8;
@@ -44,6 +49,7 @@ public:
 
 	// Herramienta elegida y lo que pone.
 	Tool tool = Tool::Passage;
+	int way = kLadderWay;				  // lo que pone Tool::Hatch
 	int lock = 0;						  // color de la puerta o la llave, kNoColor, kSecretColor...
 	Material material = Material::Stone;
 	PropKind prop = PropKind::Barrel;
@@ -97,6 +103,8 @@ private:
 	void applyGuard(int cell);
 	int findCharacter(int cell) const;
 	void applyCharacter(int cell);
+	void applyWay(int cell);
+	int findTeleport(int cell) const;
 	void applyLock(const Spot& spot);
 	void applyWindow(const Spot& spot);
 	bool fitsHere(const Prop& other) const;
@@ -124,6 +132,7 @@ private:
 	bool m_isMovingDoor = false;  // mueve una puerta, y no su llave
 	Spot m_spot;				  // por dónde va el trazo
 	int m_guard = 0;
+	int m_movingEnd = -1; // el teletransporte que mueve el trazo: 0, el primero de la pareja; 1, el segundo; -1, pone uno
 	int m_movingCharacter = -1; // el personaje que mueve el trazo, o -1 si pone uno
 };
 

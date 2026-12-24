@@ -36,6 +36,10 @@ Search searchFrom(const Maze& maze, int from) {
 				search.order.push_back(neighbor);
 			}
 		}
+		if (const int beyond = maze.jumpFrom(index); beyond >= 0 && search.previous[beyond] < 0) {
+			search.previous[beyond] = index;
+			search.order.push_back(beyond);
+		}
 	}
 	return search;
 }
@@ -100,6 +104,10 @@ int Maze::beyondWindow(int index, int direction) const {
 
 int Maze::linkCount(int index) const {
 	return std::popcount(links[index]);
+}
+
+bool Maze::areNeighbors(int one, int other) const {
+	return length(centerOf(cellOf(one)) - centerOf(cellOf(other))) < 1.1; // en diagonal son 1,41
 }
 
 // Algoritmo del «árbol creciente»: se parte de una celda y se van abriendo pasos hacia celdas sin

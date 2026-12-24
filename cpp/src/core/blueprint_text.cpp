@@ -1,6 +1,7 @@
 #include "core/blueprint_text.h"
 
 #include "core/language.h"
+#include "core/teleport.h"
 #include "core/window.h"
 
 #include <algorithm>
@@ -29,6 +30,7 @@ constexpr const char* kCrackLegend = "# % a cracked wall: a barrel exploding nex
 constexpr const char* kWindowLegend = "# = a window, : a window without glass. They also go in the outer walls, to look at the landscape.\n";
 constexpr const char* kFlashlightLegend = "# F the flashlight; if it is not in the drawing, you carry it from the start.\n";
 constexpr const char* kLeverLegend = "# levers: the keys that are levers: pulling one opens its door from afar.\n";
+constexpr const char* kTeleportLegend = "# x y z teleporters, in pairs: you go into one and come out of the other.\n";
 constexpr const char* kItemLegend = "# P a pistol, G a shotgun, ! a box of ammunition for both.\n";
 constexpr const char* kBarrelLegend = "# O a barrel that explodes when someone shoots it.\n";
 constexpr const char* kSpiderLegend = "# spider 1: like guard 1, but the one drawn as 1 is a spider, with its little ones.\n";
@@ -93,6 +95,11 @@ char thingLetter(const Blueprint& blueprint, int cell) {
 	for (int color = 0; color < kMaxDoors; ++color) {
 		if (blueprint.locks[color].keyCell == cell) {
 			return static_cast<char>('a' + color);
+		}
+	}
+	for (int pair = 0; pair < kMaxTeleports; ++pair) {
+		if (blueprint.teleports[pair].one == cell || blueprint.teleports[pair].other == cell) {
+			return static_cast<char>('x' + pair);
 		}
 	}
 	for (const ItemPlan& item : blueprint.items) {
@@ -223,6 +230,7 @@ struct Reader {
 	void readCharacters(const Block& block);
 	void readGuards();
 	void readLevers();
+	void checkTeleports() const;
 	void putDoor(char letter, int cell, int direction, int line);
 	void readSide(char letter, int cell, int direction, int line);
 	void putThing(char letter, int cell, int line);
@@ -413,6 +421,12 @@ void Reader::putThing(char letter, int cell, int line) {
 			fail(line, tr("key {} is there twice", letter));
 		}
 		lock.keyCell = cell;
+	} else if (letter >= 'x' && letter < 'x' + kMaxTeleports) {
+		TeleportPlan& pair = blueprint.teleports[letter - 'x'];
+		if (pair.isWhole()) {
+			fail(line, tr("teleporter {} is there three times", letter));
+		}
+		(pair.one < 0 ? pair.one : pair.other) = cell;
 	} else {
 		fail(line, tr("'{}' is not understood", letter));
 	}
@@ -628,6 +642,18 @@ void Reader::readLevers() {
 	}
 }
 
+// Hasta que no está el dibujo entero no se sabe si una celda tiene suelo.
+void Reader::checkTeleports() const {
+	for (int pair = 0; pair < kMaxTeleports; ++pair) {
+		for (const int cell : {blueprint.teleports[pair].one, blueprint.teleports[pair].other}) {
+			if (cell >= 0 && !fitsTeleport(blueprint, cell)) {
+				const int floor = blueprint.layout.cellOf(cell)[1] + 1;
+				fail(floors.at(floor).number, tr("teleporter {} has no floor: there is a hatch", static_cast<char>('x' + pair)));
+			}
+		}
+	}
+}
+
 } // namespace
 
 const char* const kExampleLevel = R"(mesh-maze 1
@@ -753,7 +779,8 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	for (int color = 0; color < kMaxDoors; ++color) {
 		levers += blueprint.locks[color].isLever ? std::string(" ") + static_cast<char>('a' + color) : "";
 	}
-	text << (levers.empty() ? "" : kLeverLegend);
+	const bool hasTeleports = std::any_of(blueprint.teleports.begin(), blueprint.teleports.end(), [](const TeleportPlan& pair) { return pair != TeleportPlan{}; });
+	text << (levers.empty() ? "" : kLeverLegend) << (hasTeleports ? kTeleportLegend : "");
 	text << (blueprint.hasWeapons() || blueprint.hasItem(ItemKind::Ammo) ? kItemLegend : "") << (blueprint.hasItem(ItemKind::Barrel) ? kBarrelLegend : "");
 	text << (isAllLit ? "" : kLightLegend) << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (blueprint.characters ? kCharacterLegend : "");
 	text << "name: " << blueprint.name << '\n';
@@ -827,6 +854,7 @@ std::optional<Blueprint> readBlueprint(const std::string& text, std::string& err
 		}
 		reader.readGuards();
 		reader.readLevers();
+		reader.checkTeleports();
 		const int drawing = reader.floors.begin()->second.number;
 		if (reader.starts != 1) {
 			fail(drawing, tr("there has to be one start (S), and only one"));

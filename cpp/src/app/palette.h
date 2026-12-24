@@ -33,6 +33,14 @@ inline constexpr Color3 kLocks[] = {
 };
 static_assert(std::size(kLocks) == kMaxDoors);
 
+// Cada pareja de teletransportes. Como las puertas: distintos entre sí y de lo demás que brilla.
+inline constexpr Color3 kTeleports[] = {
+	{0.25f, 0.55f, 1.0f},
+	{0.68f, 1.0f, 0.2f},
+	{1.0f, 0.35f, 0.78f},
+};
+static_assert(std::size(kTeleports) == kMaxTeleports);
+
 inline constexpr Color3 kLeverBox = {0.62f, 0.68f, 0.76f}; // la caja y el brazo de una palanca
 
 // Las puertas sin llave: de cerca, de lo que son, y en los mapas, todas igual.
