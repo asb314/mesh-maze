@@ -52,6 +52,8 @@ void append(std::vector<float>& values, const Color3& color) {
 constexpr double kFigureRange = 16;
 // Y al meterse en uno se va deshaciendo, para que no tape la vista.
 constexpr float kFigureMelt = 0.22f;
+// Los píxeles de alto que debe tener cada dibujo, como poco.
+constexpr int kSharpHeight = 160;
 // De qué color se tiñe lo verde de cada una, para que no salgan todas iguales. Es el truco de DOOM para distinguir a los
 // jugadores.
 constexpr Color3 kDyes[kFigureVariants] = {{0, 1, 0}, {0.2f, 0.45f, 1.1f}, {1, 0.6f, 0.1f}};
@@ -195,9 +197,13 @@ void Renderer::createTextures() {
 // Las hojas con los dibujos de las figuras.
 void Renderer::createSheets() {
 	const auto load = [](Sheet sheet) {
+		// Son dibujos de los años noventa: se agrandan hasta cuatro veces, redondeando, para que de cerca no se noten los
+		// píxeles.
 		Picture picture = readPng(findSpriteFile(planOf(sheet).file));
-		// Son dibujos de los años noventa: se agrandan cuatro veces, redondeando, para que de cerca no se noten los píxeles.
-		return soften(enlarge(enlarge(picture)));
+		while (picture.height < kSharpHeight * (planOf(sheet).steps + 1)) {
+			picture = enlarge(picture);
+		}
+		return soften(picture);
 	};
 	std::vector<std::future<Picture>> pictures;
 	for (int i = 0; i < kSheetCount; ++i) {
@@ -351,7 +357,7 @@ void Renderer::drawProps(const Scene& scene, const Matrix& matrix) {
 
 void Renderer::drawFigures(const Scene& scene, const Matrix& matrix) {
 	std::vector<const Figure*> figures;
-	const auto distanceTo = [&](const Figure* figure) { return length(figure->stance.position - scene.camera.eye); };
+	const auto distanceTo = [&](const Figure* figure) { return figure->isOnFace ? 0 : length(figure->stance.position - scene.camera.eye); };
 	for (const Figure& figure : scene.figures) {
 		if (distanceTo(&figure) < kFigureRange) {
 			figures.push_back(&figure);
@@ -363,7 +369,7 @@ void Renderer::drawFigures(const Scene& scene, const Matrix& matrix) {
 	std::vector<float> values;
 	for (const Figure* figure : figures) {
 		const Sheet sheet = sheetOf(*figure);
-		const Board board = placeBoard(*figure, m_sheets[static_cast<int>(sheet)].aspect, scene.camera.eye, scene.time);
+		const Board board = placeBoard(*figure, m_sheets[static_cast<int>(sheet)].aspect, scene.camera.eye, scene.camera.look, scene.time);
 		const Color3 dye = figure->kind == FigureKind::Guard ? kDyes[0] : kDyes[figure->variant % kFigureVariants];
 		const auto rows = static_cast<float>(planOf(sheet).steps + 1);
 		for (const int corner : {0, 1, 2, 0, 2, 3}) {
@@ -389,8 +395,12 @@ void Renderer::drawFigures(const Scene& scene, const Matrix& matrix) {
 	glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 	for (std::size_t i = 0; i < figures.size(); ++i) {
 		glBindTexture(GL_TEXTURE_2D, m_sheets[static_cast<int>(sheetOf(*figures[i]))].texture);
+		if (figures[i]->isOnFace) {
+			glDisable(GL_DEPTH_TEST); // van las últimas, y ninguna pared las tapa
+		}
 		glDrawArrays(GL_TRIANGLES, static_cast<GLint>(6 * i), 6);
 	}
+	glEnable(GL_DEPTH_TEST);
 	glDisable(GL_BLEND);
 }
 

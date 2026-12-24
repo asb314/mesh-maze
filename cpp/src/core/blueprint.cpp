@@ -189,7 +189,8 @@ Blueprint createBlueprint(const Level& level) {
 	Maze maze = generateMaze(size, level.seed, level.longCorridors);
 	const std::vector<LockPlan> locks = placeLocks(maze, level.doors, level.seed);
 	std::copy(locks.begin(), locks.end(), blueprint.locks.begin());
-	if (level.guards > 0) {
+	const int guards = std::min(level.guards + level.spiders, kMaxGuards);
+	if (guards > 0) {
 		openLoops(maze, level.size * level.size, level.seed);
 	}
 	for (const LockPlan& lock : locks) {
@@ -199,7 +200,10 @@ Blueprint createBlueprint(const Level& level) {
 	blueprint.materials = paintCells(maze, level.material, level.seed);
 	blueprint.lights = paintLights(maze, level.lighting, level.seed);
 	blueprint.crystals = placeCrystals(blueprint, level.crystals);
-	blueprint.guards = placeGuards(maze, level.guards);
+	blueprint.guards = placeGuards(maze, guards);
+	for (std::size_t i = level.guards; i < blueprint.guards.size(); ++i) {
+		blueprint.guards[i].isSpider = true;
+	}
 	return blueprint;
 }
 

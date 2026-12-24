@@ -39,6 +39,7 @@ public:
 	int guard() const { return m_guard; } // vigilante elegido; si es igual a los que hay, uno nuevo
 	std::optional<CharacterKind> character; // con Tool::Guard, pone uno de estos en vez de un vigilante
 	void selectGuard(int guard);
+	void setSpider(bool isSpider); // el elegido pasa a ser una araña, o deja de serlo
 
 	// Un trazo: pulsar, arrastrar y soltar. Con `isErasing` (el botón derecho) quita en vez de poner. Todo
 	// el trazo se deshace de una vez.

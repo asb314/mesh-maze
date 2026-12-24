@@ -9,6 +9,7 @@
 #include "core/look.h"
 #include "core/maze.h"
 #include "core/movement.h"
+#include "core/spiderling.h"
 
 #include <vector>
 
@@ -18,15 +19,18 @@ namespace meshmaze {
 enum Star : unsigned { StarExit = 1, StarCrystals = 2, StarTime = 4 };
 
 // Cosas que acaban de pasar. La partida no sabe de sonidos: solo avisa, y la app decide qué suena.
-enum class GameEvent { Step, Landed, CrystalTaken, ExitReached, GuardAlerted, Caught, KeyTaken, DoorOpened, DoorBlocked, FlashlightTaken };
+enum class GameEvent { Step, Landed, CrystalTaken, ExitReached, GuardAlerted, Caught, KeyTaken, DoorOpened, DoorBlocked, FlashlightTaken, Bitten, SpiderlingLanded };
+
+// Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. En el inicio se cura.
+inline constexpr int kHearts = 3;
 
 struct Crystal {
 	int cell = 0;
 	bool taken = false;
 };
 
-// Una partida en marcha: el laberinto, el jugador, los cristales, los vigilantes, los personajes, las puertas
-// y el reloj.
+// Una partida en marcha: el laberinto, el jugador, los cristales, los vigilantes, las arañas, los personajes, las
+// puertas y el reloj.
 // Es solo lógica: no dibuja ni lee el teclado, y por eso se puede probar sin abrir una ventana.
 class Session {
 public:
@@ -54,6 +58,14 @@ public:
 	const Maze& layout() const { return m_blueprint.layout; }
 	const std::vector<Crystal>& crystals() const { return m_crystals; }
 	const std::vector<Guard>& guards() const { return m_guards; }
+	bool isSpider(std::size_t guard) const { return m_blueprint.guards[guard].isSpider; }
+	// Las arañas pequeñas, cuatro por cada grande.
+	const std::vector<Spiderling>& spiderlings() const { return m_spiderlings; }
+	// Cuántas lleva encima el jugador. Cada una lo frena un poco.
+	int clingingCount() const;
+	// Lo que le queda de vida, hasta kHearts. Solo importa si hay arañas.
+	int hearts() const { return m_hearts; }
+	bool hasSpiders() const { return !m_spiderlings.empty(); }
 	const std::vector<Character>& characters() const { return m_characters; }
 	// ¿Hay algún explorador señalándole el camino?
 	bool isGuided() const;
@@ -107,6 +119,9 @@ private:
 	void touchThings();
 	void touchLocks(double seconds);
 	void stepGuards(double seconds);
+	void stepSpiderlings(double seconds);
+	void sendToStart();
+	double pace() const;
 	void stepCharacters(double seconds);
 	Light lightHere() const { return m_blueprint.lights[m_current]; }
 
@@ -116,6 +131,8 @@ private:
 	int m_blockingLock = -1;
 	std::vector<Crystal> m_crystals;
 	std::vector<Guard> m_guards;
+	std::vector<Spiderling> m_spiderlings; // seguidas las de cada madre, en el orden de m_guards
+	int m_hearts = kHearts;
 	std::vector<Character> m_characters;
 	int m_timesCaught = 0;
 	bool m_hasFlashlight = true;

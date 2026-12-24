@@ -37,9 +37,9 @@ const char* describeDifficulty(Difficulty difficulty) {
 	const char* texts[] = {
 		tr("A different one each time, with what you choose here"),
 		tr("Small, for a stroll of a couple of minutes"),
-		tr("Medium-sized, with one guard or one door"),
-		tr("Large, with two guards or two doors"),
-		tr("Huge, with three guards or three doors"),
+		tr("Medium-sized, with a guard, a spider or a door"),
+		tr("Large, with two guards or spiders, or two doors"),
+		tr("Huge, with three guards or spiders, or three doors"),
 	};
 	static_assert(std::size(texts) == kDifficultyCount);
 	return texts[static_cast<int>(difficulty)];
@@ -64,8 +64,8 @@ std::string describeLevel(const Blueprint& blueprint) {
 	std::string text = std::to_string(size[0]) + " × " + std::to_string(size[2]);
 	text += " · " + trCount(size[1], "1 floor", "{} floors");
 	text += std::string(" · ") + (blueprint.gravity ? tr("with gravity") : tr("flying"));
-	if (!blueprint.guards.empty()) {
-		text += " · " + trCount(static_cast<int>(blueprint.guards.size()), "1 guard", "{} guards");
+	if (const std::string guards = describeGuards(blueprint); !guards.empty()) {
+		text += " · " + guards;
 	}
 	const auto doors = std::count_if(blueprint.locks.begin(), blueprint.locks.end(), [](const LockPlan& lock) { return lock.hasDoor(); });
 	if (doors > 0) {
@@ -288,6 +288,11 @@ void App::buildFreeMazeMenu() {
 		 })},
 		{tr("Guards"), {}, std::to_string(level.guards), apply([](Level& l, int step) {
 			 l.guards = std::clamp(l.guards + step, 0, kMaxGuards);
+			 l.spiders = std::min(l.spiders, kMaxGuards - l.guards); // entre todos, no más de tres
+		 })},
+		{tr("Spiders"), {}, std::to_string(level.spiders), apply([](Level& l, int step) {
+			 l.spiders = std::clamp(l.spiders + step, 0, kMaxGuards);
+			 l.guards = std::min(l.guards, kMaxGuards - l.spiders);
 		 })},
 		{tr("Doors"), {}, std::to_string(level.doors), apply([](Level& l, int step) {
 			 l.doors = std::clamp(l.doors + step, 0, kMaxDoors);
@@ -589,14 +594,15 @@ void App::drawHelp() {
 	for (const auto& [key, meaning] : lines) {
 		m_canvas.drawText(nameControls(key), 20, middle - 190, y, palette::kGold, Align::Right);
 		m_canvas.drawText(meaning, 20, middle - 160, y, palette::kText);
-		y += 38;
+		y += 36;
 	}
 	m_canvas.drawText(tr("The keys below light up where there is a way: white if you have not crossed it, green if you have."), 18, middle, y + 6, palette::kTextDim, Align::Center);
 	m_canvas.drawText(tr("With gravity, stepping on a hatch drops you to the floor below. It doesn't hurt."), 18, middle, y + 33, palette::kTextDim, Align::Center);
 	m_canvas.drawText(tr("Guards follow you if they see you in a straight line. If they touch you, you go back to the start."), 18, middle, y + 60, palette::kTextDim, Align::Center);
-	m_canvas.drawText(tr("Each door opens with the key of its color, which is always before it."), 18, middle, y + 87, palette::kTextDim, Align::Center);
-	m_canvas.drawText(tr("Explorers, robots and critters do no harm, and explorers point to where you have to go next."), 18, middle, y + 114, palette::kTextDim, Align::Center);
-	m_menu.placeRows(middle, 634, 240);
+	m_canvas.drawText(tr("A big spider's bite takes one of your three hearts. The little ones slow you down, and fear the flashlight."), 18, middle, y + 87, palette::kTextDim, Align::Center);
+	m_canvas.drawText(tr("Each door opens with the key of its color, which is always before it."), 18, middle, y + 114, palette::kTextDim, Align::Center);
+	m_canvas.drawText(tr("Explorers, robots and critters do no harm, and explorers point to where you have to go next."), 18, middle, y + 141, palette::kTextDim, Align::Center);
+	m_menu.placeRows(middle, 644, 240);
 	m_menu.drawRows(m_canvas);
 }
 

@@ -30,6 +30,7 @@ struct GuardPlan {
 	int cell = 0; // su sitio: donde empieza y a donde vuelve
 	Patrol patrol = Patrol::Random;
 	std::vector<int> route = {}; // las celdas de la ronda, sin contar su sitio
+	bool isSpider = false;		 // una araña grande: pica en vez de atrapar, y lleva a sus hijas detrás
 
 	bool operator==(const GuardPlan&) const = default;
 };

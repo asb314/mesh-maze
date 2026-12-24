@@ -13,7 +13,7 @@ using namespace meshmaze;
 namespace {
 
 constexpr double kPi = std::numbers::pi;
-constexpr FigureKind kKinds[] = {FigureKind::Guard, FigureKind::Explorer, FigureKind::Robot, FigureKind::Critter};
+constexpr FigureKind kKinds[] = {FigureKind::Guard, FigureKind::Explorer, FigureKind::Robot, FigureKind::Critter, FigureKind::Spider, FigureKind::Spiderling};
 
 // Lo que mide un dibujo de esa hoja, en píxeles.
 std::pair<int, int> cellOf(const Picture& picture, Sheet sheet) {
@@ -60,7 +60,7 @@ TEST_CASE("Una figura enseña el lado que toca según desde dónde se la mira") 
 	figure.stance.position = {5, 0.5, 5};
 	const auto look = [&](double yaw, const Vec3& eye) {
 		figure.stance.yaw = yaw;
-		return placeBoard(figure, 1, eye, 0);
+		return placeBoard(figure, 1, eye, {}, 0);
 	};
 	const Vec3 south = {5, 0.5, 8}; // la mira hacia el norte (yaw 0)
 	CHECK(look(kPi, south).column == 0); // viene hacia el jugador
@@ -80,7 +80,7 @@ TEST_CASE("Los pasos se suceden al andar, y quieta se queda en el primero") {
 	for (int i = 0; i < 40; ++i) {
 		figure.stance.walked = i * 0.05;
 		figure.stance.stride = 1;
-		const int row = placeBoard(figure, 1, eye, 0).row;
+		const int row = placeBoard(figure, 1, eye, {}, 0).row;
 		if (rows.empty() || rows.back() != row) {
 			rows.push_back(row);
 		}
@@ -88,9 +88,9 @@ TEST_CASE("Los pasos se suceden al andar, y quieta se queda en el primero") {
 	REQUIRE(rows.size() > 6);
 	CHECK(std::vector<int>(rows.begin(), rows.begin() + 6) == std::vector<int>{0, 1, 2, 3, 0, 1});
 	figure.stance.stride = 0;
-	CHECK(placeBoard(figure, 1, eye, 0).row == 0);
+	CHECK(placeBoard(figure, 1, eye, {}, 0).row == 0);
 	figure.isGesturing = true;
-	CHECK(placeBoard(figure, 1, eye, 0).row == planOf(Sheet::Serpent).steps);
+	CHECK(placeBoard(figure, 1, eye, {}, 0).row == planOf(Sheet::Serpent).steps);
 }
 
 TEST_CASE("Cada figura cabe en su pasillo, se mire desde donde se mire") {
@@ -109,7 +109,7 @@ TEST_CASE("Cada figura cabe en su pasillo, se mire desde donde se mire") {
 					// Desde el mismo pasillo, a tres distancias, y por encima y por debajo.
 					const double angle = step * kPi / 32;
 					const Vec3 eye = Vec3{0.5, 0.55, 0.5} + Vec3{std::sin(angle), step % 5 * 0.5 - 1, std::cos(angle)} * (0.6 + step % 3);
-					const Board board = placeBoard(figure, aspect, eye, step * 0.37);
+					const Board board = placeBoard(figure, aspect, eye, {}, step * 0.37);
 					CHECK((board.column >= 0 && board.column < kSheetColumns));
 					CHECK((board.row >= 0 && board.row < planOf(sheet).steps));
 					for (const Vec3& corner : board.corners) {
@@ -147,4 +147,35 @@ TEST_CASE("Al agrandar un dibujo se redondean sus escalones y no cambia lo demá
 	const Picture soft = soften(large);
 	CHECK(soft.at(4, 4)[3] < 255);
 	CHECK(soft.at(4, 4)[3] > 127);
+}
+
+TEST_CASE("La araña pequeña es como su madre, pero mucho menor; y la que va en la cara se pone delante de los ojos") {
+	const Vec3 eye = {2.5, 0.5, 4.5};
+	Figure figure{.kind = FigureKind::Spider};
+	figure.stance.position = {2.5, 0.5, 2.5};
+	const auto heightOf = [](const Board& board) { return length(board.corners[3] - board.corners[0]); };
+	const Board mother = placeBoard(figure, 1.6, eye, {}, 0);
+	figure.kind = FigureKind::Spiderling;
+	const Board small = placeBoard(figure, 1.6, eye, {}, 0);
+	CHECK(sheetOf(figure) == Sheet::Spider);
+	CHECK(heightOf(small) < 0.4 * heightOf(mother));
+	CHECK(small.corners[0][1] == doctest::Approx(mother.corners[0][1]).epsilon(0.002)); // las dos, en el suelo
+
+	// En la cara: delante, mire a donde mire, y más arriba en la pantalla cuanto mayor sea la y.
+	figure.isOnFace = true;
+	for (const double yaw : {0.0, 1.0, 2.5, 4.0}) {
+		const Look look{yaw, 0.4};
+		const Basis basis = basisOf(look);
+		const auto centerAt = [&](double x, double y) {
+			figure.stance.position = {x, y, 0};
+			const Board board = placeBoard(figure, 1.6, eye, look, 0);
+			CHECK_FALSE(board.isMirrored);
+			CHECK(board.column == 0);
+			return (board.corners[0] + board.corners[2]) * 0.5 - eye;
+		};
+		CHECK(dot(centerAt(0, 0), basis.forward) > 0.1);
+		CHECK(dot(centerAt(0, 0), basis.right) == doctest::Approx(0).epsilon(1e-9));
+		CHECK(dot(centerAt(1, 0), basis.right) > 0.1);
+		CHECK(dot(centerAt(0, 1), basis.up) > 0.1);
+	}
 }

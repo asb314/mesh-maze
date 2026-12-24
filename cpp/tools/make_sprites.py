@@ -22,6 +22,7 @@ CAST = {
 	"marine": ("play", "abcd", "e"),
 	"walker": ("bspi", "abcdef", "a"),
 	"orb": ("skul", "ab", "c"),
+	"spider": ("spid", "abcdef", "h"),
 }
 SIDES = "12345"
 

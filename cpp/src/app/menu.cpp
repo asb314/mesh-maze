@@ -80,9 +80,12 @@ bool Menu::click(float x, float y) {
 }
 
 void Menu::placeRows(float centerX, float top, float width) {
+	// Si son tantas que no caben hasta abajo, un poco más bajas.
+	const float room = (Canvas::kHeight - 8 - top) / static_cast<float>(std::max<std::size_t>(m_items.size(), 1));
+	const float step = std::min(kRowHeight + kGap, room);
 	for (MenuItem& item : m_items) {
-		item.rect = {centerX - width / 2, top, width, kRowHeight};
-		top += kRowHeight + kGap;
+		item.rect = {centerX - width / 2, top, width, step - kGap};
+		top += step;
 	}
 }
 

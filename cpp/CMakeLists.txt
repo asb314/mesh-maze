@@ -22,6 +22,7 @@ add_library(mesh_maze_core STATIC
 	src/core/traveler.cpp
 	src/core/guard.cpp
 	src/core/character.cpp
+	src/core/spiderling.cpp
 	src/core/blueprint.cpp
 	src/core/blueprint_text.cpp
 	src/core/blueprint_check.cpp
@@ -49,6 +50,7 @@ add_executable(mesh_maze_tests
 	tests/movement_tests.cpp
 	tests/session_tests.cpp
 	tests/guard_tests.cpp
+	tests/spider_tests.cpp
 	tests/character_tests.cpp
 	tests/difficulty_tests.cpp
 	tests/cheats_tests.cpp

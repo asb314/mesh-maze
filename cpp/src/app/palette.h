@@ -21,6 +21,7 @@ inline constexpr Color3 kNearby = {1.0f, 1.0f, 1.0f};
 inline constexpr Color3 kOpening = {0.66f, 0.7f, 0.8f}; // marco de un paso
 inline constexpr Color3 kOpeningVisited = {0.14f, 0.68f, 0.4f};
 inline constexpr Color3 kGuard = {1.0f, 0.22f, 0.16f};
+inline constexpr Color3 kWeb = {0.7f, 0.74f, 0.8f};
 inline constexpr Color3 kFrame = {0.16f, 0.2f, 0.32f};
 
 // Cada puerta y su llave, por su Lock::color. Son bien distintos entre sí y de los demás.

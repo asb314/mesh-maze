@@ -26,6 +26,7 @@ constexpr Vec3 kGuideOffset = {0.08, -0.3, 0.08};
 // Hasta dónde se dibujan las escaleras. En la malla se ven a través de las paredes y estorban.
 constexpr double kLadderRange = 9;
 constexpr double kLadderRangeMesh = 2.5;
+constexpr double kWebRange = 6;
 
 void addExitAndCrystals(Scene& scene, const Session& session, double time, double lineWidth) {
 	const Maze& maze = session.maze();
@@ -93,12 +94,78 @@ void addPointer(Scene& scene, const Vec3& from, const Vec3& way, double time) {
 	}
 }
 
+// Unas telas en los rincones del techo de una celda: avisan de que ahí hay un nido.
+void addWebs(Scene& scene, const Session& session, int cell) {
+	const Vec3 center = centerOf(session.layout().cellOf(cell));
+	if (length(center - scene.camera.eye) > kWebRange) {
+		return;
+	}
+	const Color3 color = scale(palette::kWeb, std::max(roomLightAt(session, center), 0.15));
+	for (const double x : {-1.0, 1.0}) {
+		for (const double z : {-1.0, 1.0}) {
+			const Vec3 corner = center + Vec3{0.48 * x, 0.48, 0.48 * z};
+			const Vec3 rays[] = {{-0.4 * x, 0, 0}, {-0.26 * x, -0.12, -0.12 * z}, {0, -0.4, 0}, {-0.12 * x, -0.12, -0.26 * z}, {0, 0, -0.4 * z}};
+			for (std::size_t i = 0; i < std::size(rays); ++i) {
+				scene.addLine(corner, corner + rays[i], color, 1.2);
+				for (const double turn : {0.4, 0.7, 0.95}) {
+					scene.addLine(corner + rays[i] * turn, corner + rays[(i + 1) % std::size(rays)] * turn, color, 1);
+				}
+			}
+		}
+	}
+}
+
+// Las arañas pequeñas. Las que lleva encima el jugador le andan por delante de los ojos.
+void addSpiderlings(Scene& scene, const Session& session, double blend, double time) {
+	for (std::size_t i = 0; i < session.spiderlings().size(); ++i) {
+		const Spiderling& spiderling = session.spiderlings()[i];
+		const auto number = static_cast<double>(i);
+		Stance stance = spiderling.stanceAt(blend);
+		if (spiderling.isClinging()) {
+			// Cada una da vueltas por su esquina de la pantalla.
+			const double angle = time * 1.3 + 2 * number;
+			stance.position = {(i % 2 == 0 ? -0.95 : 0.95) + 0.22 * std::sin(angle), (i % 4 < 2 ? -0.45 : 0.4) + 0.2 * std::cos(1.3 * angle), 0};
+			stance.yaw = 0.5 * std::sin(angle + 1);
+			stance.walked = time * 1.2 + number;
+			stance.stride = 1;
+		}
+		scene.figures.push_back({
+			.kind = FigureKind::Spiderling,
+			.isFloating = !session.hasGravity(),
+			.stance = stance,
+			.light = std::max(roomLightAt(session, spiderling.position()), spiderling.isClinging() ? 0.35 : 0.0),
+			.isOnFace = spiderling.isClinging(),
+		});
+	}
+}
+
+// Sin gravedad, cuelgan de un hilo del techo de su celda.
+void addThreads(Scene& scene, const Session& session, double blend) {
+	const auto addThread = [&](const Vec3& position) {
+		const int cell = session.layout().indexAt(position);
+		if (!session.layout().hasLink(cell, Up)) {
+			const Vec3 ceiling = {position[0], std::ceil(position[1]), position[2]};
+			scene.addLine(position, ceiling, scale(palette::kWeb, std::max(roomLightAt(session, position), 0.15)), 1);
+		}
+	};
+	for (std::size_t i = 0; i < session.guards().size(); ++i) {
+		if (session.isSpider(i)) {
+			addThread(session.guards()[i].stanceAt(blend).position);
+		}
+	}
+	for (const Spiderling& spiderling : session.spiderlings()) {
+		if (!spiderling.isClinging()) {
+			addThread(spiderling.stanceAt(blend).position);
+		}
+	}
+}
+
 void addFigures(Scene& scene, const Session& session, double blend, double time) {
 	for (std::size_t i = 0; i < session.guards().size(); ++i) {
 		const Guard& guard = session.guards()[i];
 		const Stance stance = guard.stanceAt(blend);
 		scene.figures.push_back({
-			.kind = FigureKind::Guard,
+			.kind = session.isSpider(i) ? FigureKind::Spider : FigureKind::Guard,
 			.variant = static_cast<int>(i),
 			.isFloating = !session.hasGravity(),
 			.stance = stance,
@@ -279,6 +346,15 @@ Scene buildPlayScene(const Session& session, const std::vector<int>& hint, WallV
 	}
 	scene.time = time;
 	addFigures(scene, session, blend, time);
+	addSpiderlings(scene, session, blend, time);
+	if (!session.hasGravity()) {
+		addThreads(scene, session, blend);
+	}
+	for (std::size_t i = 0; i < session.guards().size(); ++i) {
+		if (session.isSpider(i)) {
+			addWebs(scene, session, session.blueprint().guards[i].cell);
+		}
+	}
 	// La estela: por dónde se ha pasado ya.
 	for (int index = 0; index < maze.cellCount(); ++index) {
 		for (const int direction : {East, Up, South}) { // las otras tres son las mismas, vistas al revés

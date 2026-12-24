@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <map>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 
@@ -21,6 +22,7 @@ constexpr const char* kLegend =
 // Estas líneas van solo si hacen falta: así el fichero de un nivel que no use esto sigue igual que siempre, y conserva
 // su récord (ver levelIdOf).
 constexpr const char* kFlashlightLegend = "# F the flashlight; if it is not in the drawing, you carry it from the start.\n";
+constexpr const char* kSpiderLegend = "# spider 1: like guard 1, but the one drawn as 1 is a spider, with its little ones.\n";
 constexpr const char* kLightLegend = "# lights: . lit, - dim, x dark.\n";
 constexpr const char* kPropLegend =
 	"# objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.\n";
@@ -170,6 +172,7 @@ struct Reader {
 	std::optional<Block> props;
 	std::optional<Block> characters;
 	std::map<int, Line> patrols;	// la ronda de cada vigilante, sin interpretar aún
+	std::set<int> spiders;			// cuáles de ellos son arañas
 	std::map<int, int> guardCells;	// en qué celda está dibujado cada uno
 	int starts = 0;
 	int exits = 0;
@@ -263,6 +266,10 @@ void Reader::readValue(const std::string& name, const std::string& value, int li
 		blueprint.gravity = answer == 'y' || answer == 'Y';
 	} else if (name.rfind("guard ", 0) == 0) {
 		patrols[readNumber(trim(name.substr(6)), line)] = {line, value};
+	} else if (name.rfind("spider ", 0) == 0) {
+		const int number = readNumber(trim(name.substr(7)), line);
+		patrols[number] = {line, value};
+		spiders.insert(number);
 	} else {
 		fail(line, tr("'{}' is not understood", name));
 	}
@@ -517,6 +524,7 @@ void Reader::readGuards() {
 	const Maze& maze = blueprint.layout;
 	for (const auto& [number, cell] : guardCells) {
 		GuardPlan guard{cell};
+		guard.isSpider = spiders.contains(number);
 		const auto found = patrols.find(number);
 		if (found != patrols.end()) {
 			const auto& [line, patrol] = found->second;
@@ -655,7 +663,8 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	std::ostringstream text;
 	text << kHeader << '\n' << kLegend;
 	const bool isAllLit = std::all_of(blueprint.lights.begin(), blueprint.lights.end(), [](Light light) { return light == Light::Lit; });
-	text << (blueprint.flashlight >= 0 ? kFlashlightLegend : "") << (isAllLit ? "" : kLightLegend) << (blueprint.props ? kPropLegend : "") << (blueprint.characters ? kCharacterLegend : "");
+	const bool hasSpiders = std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [](const GuardPlan& guard) { return guard.isSpider; });
+	text << (hasSpiders ? kSpiderLegend : "") << (blueprint.flashlight >= 0 ? kFlashlightLegend : "") << (isAllLit ? "" : kLightLegend) << (blueprint.props ? kPropLegend : "") << (blueprint.characters ? kCharacterLegend : "");
 	text << "name: " << blueprint.name << '\n';
 	if (!blueprint.tip.empty()) {
 		text << "tip: " << blueprint.tip << '\n';
@@ -666,7 +675,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	text << "gravity: " << (blueprint.gravity ? "yes" : "no") << '\n';
 	for (std::size_t i = 0; i < blueprint.guards.size(); ++i) {
 		const GuardPlan& guard = blueprint.guards[i];
-		text << "guard " << i + 1 << ": ";
+		text << (guard.isSpider ? "spider " : "guard ") << i + 1 << ": ";
 		text << (guard.patrol == Patrol::Random ? "random" : guard.patrol == Patrol::Still ? "still" : "route");
 		if (guard.patrol == Patrol::Route) {
 			for (const int cell : guard.route) {

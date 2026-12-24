@@ -13,7 +13,7 @@ const char* nameMaterial(Material material) {
 
 const std::vector<Level>& campaignLevels() {
 	// id, nombre, consejo, tamaño, semilla, gravedad, pasillos largos, material, cristales, vigilantes,
-	// puertas, luz. Los hechos a mano (h01...) solo llevan su dibujo. El nombre y el consejo se traducen en
+	// puertas, luz y arañas. Los hechos a mano (h01...) solo llevan su dibujo. El nombre y el consejo se traducen en
 	// language.cpp.
 	static const std::vector<Level> levels = {
 		{"n01", "First steps", "You fly here. Look for the golden light: it is the exit.", 3, "n01", false, false, Material::Brick, 2},
@@ -36,6 +36,8 @@ const std::vector<Level>& campaignLevels() {
 		{"n14", "The night watch", "Listen: the hum comes from the side it would reach you from.", 6, "n14f", true, false, Material::Mixed, 3, 2, 0, Lighting::Zones},
 		{.id = "h04", .name = "The avenue", .tip = "Three streets, three guards. Cross when each one is at the far end.", .drawing = kAvenueDrawing},
 		{.id = "h10", .name = "The shadows", .tip = "In the dark they only see you up close, unless your flashlight is on: {light}.", .drawing = kShadowsDrawing},
+		{"n19", "The nest", "A big spider bites. The little ones only slow you down, and fear your light: {light}.", 6, "n19", true, false, Material::Mixed, 3, 0, 0, Lighting::Everywhere, 1},
+		{.id = "h11", .name = "The web", .tip = "Your light scares the little ones, but it shows you to their mother.", .drawing = kWebDrawing},
 		{"n15", "The escape", "In long corridors they see you from afar. Turn corners.", 8, "n15", false, true, Material::Mixed, 4, 3},
 		{"n16", "The key", "The violet door opens with the violet key. Find it.", 5, "n16e", false, false, Material::Mixed, 3, 0, 1},
 		{.id = "h05", .name = "The sentries", .tip = "They only move if they see you. Get one to chase you and run around the block.", .drawing = kSentriesDrawing},

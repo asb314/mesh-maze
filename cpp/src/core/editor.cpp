@@ -454,6 +454,14 @@ void Editor::setPatrol(Patrol patrol) {
 	}
 }
 
+void Editor::setSpider(bool isSpider) {
+	if (m_guard < static_cast<int>(m_blueprint.guards.size())) {
+		begin();
+		m_blueprint.guards[m_guard].isSpider = isSpider;
+		commit();
+	}
+}
+
 void Editor::setGravity(bool gravity) {
 	begin();
 	m_blueprint.gravity = gravity;

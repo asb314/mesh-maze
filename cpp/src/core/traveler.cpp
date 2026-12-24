@@ -14,13 +14,14 @@ constexpr double kHatchShare = 0.5;
 constexpr double kTurnSpeed = 7;   // radianes por segundo
 constexpr double kStrideSpeed = 6; // lo deprisa que echa a andar y se para
 
-// Punto al que ir para pasar de una celda a la vecina: el centro de la puerta, o un poco más allá
-// para que cambie de celda.
-Vec3 gateOf(const Maze& maze, bool gravity, int cell, int next, const Vec3& position) {
+// Punto al que ir para pasar de una celda a la vecina: un poco más allá de la puerta, para que cambie de celda, y a esa
+// distancia de su centro.
+Vec3 gateOf(const Maze& maze, bool gravity, int cell, int next, const Vec3& position, double lane) {
 	const Vec3 center = centerOf(maze.cellOf(cell));
 	const Vec3 step = centerOf(maze.cellOf(next)) - center;
 	if (!gravity || step[1] == 0) {
-		return center + step * 0.55;
+		const Vec3 side = step[1] == 0 ? Vec3{-step[2], 0, step[0]} : Vec3{1, 0, 0};
+		return center + step * 0.55 + side * lane;
 	}
 	// Por una trampilla: primero se pone debajo (o encima) y luego sube o baja.
 	const Vec3 hatch = {center[0] - 0.5 + kHatchCenter, position[1], center[2] - 0.5 + kHatchCenter};
@@ -46,7 +47,7 @@ void Traveler::placeIn(const Maze& maze, int cell) {
 	m_previous = m_now;
 }
 
-void Traveler::moveTo(const Maze& layout, bool gravity, int cell, const Vec3& point, double distance) {
+void Traveler::moveTo(const Maze& layout, bool gravity, int cell, const Vec3& point, double distance, double lane) {
 	Vec3& position = m_now.position;
 	Vec3 goal = point;
 	const int current = layout.indexAt(position);
@@ -60,7 +61,7 @@ void Traveler::moveTo(const Maze& layout, bool gravity, int cell, const Vec3& po
 			m_routeTo = cell;
 			m_routeNext = path[1];
 		}
-		goal = gateOf(layout, gravity, current, m_routeNext, position);
+		goal = gateOf(layout, gravity, current, m_routeNext, position, lane);
 	}
 	const Vec3 way = goal - position;
 	const double left = length(way);

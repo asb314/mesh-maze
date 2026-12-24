@@ -12,6 +12,7 @@ namespace {
 
 constexpr double kTipSeconds = 7;
 constexpr double kCaughtSeconds = 3;
+constexpr double kBiteSeconds = 2;
 constexpr double kCodeSeconds = 2.5;
 constexpr float kTop = 556;
 constexpr float kCodeTop = 84;
@@ -28,10 +29,15 @@ void NoticeBoard::start() {
 	m_tipLeft = kTipSeconds;
 	m_darkLeft = kTipSeconds;
 	m_guideLeft = kTipSeconds;
+	m_broodLeft = kTipSeconds;
 }
 
 void NoticeBoard::showCaught() {
 	m_caughtLeft = kCaughtSeconds;
+}
+
+void NoticeBoard::showBite() {
+	m_biteLeft = kBiteSeconds;
 }
 
 void NoticeBoard::showFlashlight() {
@@ -50,8 +56,12 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	if (m_tipLeft <= 0 && session.isGuided()) {
 		m_guideLeft -= seconds;
 	}
+	if (session.clingingCount() > 0) {
+		m_broodLeft -= seconds;
+	}
 	m_tipLeft -= seconds;
 	m_caughtLeft -= seconds;
+	m_biteLeft -= seconds;
 	m_flashlightLeft -= seconds;
 	m_codeLeft -= seconds;
 }
@@ -60,18 +70,25 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 	const auto show = [&](const std::string& text, double left) {
 		drawNotice(canvas, nameControls(text, gamepad, useGamepad), kTop, fade(left));
 	};
+	// La pantalla se tiñe de rojo y se aclara en menos de un segundo.
+	const auto flash = [&](double left, double strength) {
+		canvas.fillRect({0, 0, canvas.width(), Canvas::kHeight}, {0.8f, 0.05f, 0.03f, static_cast<float>(std::max(0.0, left) * strength)});
+	};
 	// Del más urgente al menos.
 	if (m_caughtLeft > 0) {
-		// La pantalla se tiñe de rojo, se aclara en menos de un segundo y queda el aviso.
-		const auto flash = static_cast<float>(std::max(0.0, m_caughtLeft - kCaughtSeconds + 0.8) * 0.6);
-		canvas.fillRect({0, 0, canvas.width(), Canvas::kHeight}, {0.8f, 0.05f, 0.03f, flash});
+		flash(m_caughtLeft - kCaughtSeconds + 0.8, 0.6);
 		show(tr("You've been caught! Back to the start, with your crystals"), m_caughtLeft);
+	} else if (m_biteLeft > 0) {
+		flash(m_biteLeft - kBiteSeconds + 0.5, 0.7);
+		show(trCount(session.hearts(), "A bite! You have 1 heart left", "A bite! You have {} hearts left"), m_biteLeft);
 	} else if (const int lock = session.blockingLock(); lock >= 0) {
 		show(tr("Locked: find the {} key", nameLock(session.locks()[lock].color)), 1);
 	} else if (m_flashlightLeft > 0) {
 		show(tr("You have the flashlight · {light}: turn it on and off"), m_flashlightLeft);
 	} else if (m_tipLeft > 0 && !tip.empty()) {
 		show(tip, m_tipLeft);
+	} else if (m_broodLeft > 0 && session.clingingCount() > 0) {
+		show(tr("The little spiders slow you down. Light scares them: {light}"), m_broodLeft);
 	} else if (m_darkLeft > 0 && session.needsFlashlight()) {
 		show(tr("It is dark here · {light}: flashlight"), m_darkLeft);
 	} else if (m_guideLeft > 0 && session.isGuided()) {

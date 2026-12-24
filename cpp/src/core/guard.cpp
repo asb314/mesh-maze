@@ -14,6 +14,7 @@ constexpr double kAlertPause = 0.6;
 // Al dejar de verlo aún lo sigue este tiempo: un par de esquinas.
 constexpr double kMemorySeconds = 2.5;
 constexpr double kPatrolPause = 0.8;
+constexpr double kRestSeconds = 2.5;
 
 } // namespace
 
@@ -49,10 +50,23 @@ void Guard::reset(const Maze& maze) {
 	m_turn = 0;
 	m_pause = 0;
 	m_memory = 0;
+	m_rest = 0;
+}
+
+void Guard::rest() {
+	m_memory = 0;
+	m_rest = kRestSeconds;
+	m_target = m_home;
+	m_turn = 0;
 }
 
 bool Guard::step(const Maze& layout, const Maze& maze, bool gravity, const Vec3& player, double seconds, int sight) {
 	m_traveler.begin();
+	if (m_rest > 0) {
+		m_rest -= seconds;
+		m_traveler.finish(seconds);
+		return false;
+	}
 	const bool isDiscovery = look(maze, gravity, player, seconds, sight);
 	if (m_pause > 0) {
 		m_pause -= seconds;

@@ -76,14 +76,25 @@ void drawStars(Canvas& canvas, unsigned stars, float size, float x, float y) {
 	}
 }
 
+std::string describeGuards(const Blueprint& blueprint) {
+	const std::vector<GuardPlan>& guards = blueprint.guards;
+	const auto spiders = std::count_if(guards.begin(), guards.end(), [](const GuardPlan& guard) { return guard.isSpider; });
+	const auto others = static_cast<long long>(guards.size()) - spiders;
+	std::string text = others > 0 ? trCount(others, "1 guard", "{} guards") : "";
+	if (spiders > 0) {
+		text += (others > 0 ? " · " : "") + trCount(spiders, "1 spider", "{} spiders");
+	}
+	return text;
+}
+
 void drawStatus(Canvas& canvas, const Session& session, const std::string& fullTitle) {
 	const float right = canvas.width() - 20;
 	const float middle = canvas.width() / 2;
 	const std::string title = canvas.shorten(fullTitle, 20, middle - 130); // sin llegar al reloj
 
 	std::string rules = session.hasGravity() ? tr("With gravity") : tr("Flying");
-	if (const std::size_t guards = session.guards().size(); guards > 0) {
-		rules += " · " + trCount(static_cast<int>(guards), "1 guard", "{} guards");
+	if (const std::string guards = describeGuards(session.blueprint()); !guards.empty()) {
+		rules += " · " + guards;
 	}
 	if (session.hasCheated()) {
 		rules += std::string(" · ") + tr("cheats");
@@ -110,14 +121,24 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 
 	// Al lado, una llave por puerta: apagada mientras no se tenga.
 	const int count = static_cast<int>(session.locks().size());
+	float left = right - 142;
 	if (count > 0) {
 		const float width = static_cast<float>(count) * 38 + 14;
-		const float left = right - 142 - width;
+		left -= width;
 		canvas.fillRect({left, 12, width, 58}, palette::kPanel, 10);
 		for (int i = 0; i < count; ++i) {
 			Rgba color = palette::lockRgba(session.locks()[i].color);
 			color.a = session.locks()[i].hasKey ? 1 : 0.3f;
 			drawKeyIcon(canvas, left + 11 + static_cast<float>(i) * 38, 41, color);
+		}
+		left -= 8;
+	}
+	// Y los corazones, si hay arañas que los quiten.
+	if (session.hasSpiders()) {
+		left -= kHearts * 30 + 14;
+		canvas.fillRect({left, 12, kHearts * 30 + 14, 58}, palette::kPanel, 10);
+		for (int i = 0; i < kHearts; ++i) {
+			canvas.drawText("♥", 26, left + 22 + static_cast<float>(i) * 30, 21, i < session.hearts() ? palette::kRed : palette::kTextOff, Align::Center);
 		}
 	}
 }

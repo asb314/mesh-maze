@@ -14,7 +14,8 @@ inline constexpr int kGuardSight = 5;
 // A esta distancia de los ojos del jugador, lo atrapa. Con una pared en medio no se llega a tanto.
 inline constexpr double kGuardReach = 0.4;
 
-// Un vigilante: un centinela de luz roja que patrulla cerca de su sitio y persigue al jugador si lo ve.
+// Un vigilante: un monstruo con una luz roja que patrulla cerca de su sitio y persigue al jugador si lo ve. Las arañas
+// grandes también lo son: solo cambia lo que pasa al tocarlas (ver Session::stepGuards).
 // Va por los mismos pasos que el jugador, trampillas incluidas, pero flota: ni cae ni choca. Las puertas
 // no lo paran, aunque cerradas sí le tapan la vista.
 class Guard {
@@ -27,10 +28,12 @@ public:
 	// puertas abiertas, por donde se mueve, y `maze`, tal como está ahora, lo que le deja ver. `sight` es a cuántas
 	// celdas descubre al jugador: menos si está a oscuras (ver sightAt, en light.h).
 	bool step(const Maze& layout, const Maze& maze, bool gravity, const Vec3& player, double seconds, int sight = kGuardSight);
+	// Se olvida del jugador y se queda quieto un rato. Lo hace una araña después de picar.
+	void rest();
 	// Vuelve a su sitio y se olvida del jugador.
 	void reset(const Maze& maze);
 
-	bool touches(const Vec3& player) const { return length(player - position()) < kGuardReach; }
+	bool touches(const Vec3& player) const { return m_rest <= 0 && length(player - position()) < kGuardReach; }
 	bool isChasing() const { return m_memory > 0; }
 	const Vec3& position() const { return m_traveler.position(); }
 	Stance stanceAt(double blend) const { return m_traveler.stanceAt(blend); }
@@ -49,6 +52,7 @@ private:
 	int m_target = 0;	 // celda a la que va de ronda
 	double m_pause = 0;	 // segundos que le quedan quieto
 	double m_memory = 0; // segundos que seguirá al jugador aunque no lo vea; 0 si está de ronda
+	double m_rest = 0;	 // segundos que le quedan de descanso, sin mirar ni moverse
 };
 
 // ¿Se ve una celda desde la otra? Solo por un pasillo recto, sin paredes en medio. Con gravedad,

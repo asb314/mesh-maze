@@ -97,6 +97,17 @@ std::vector<float> makeSamples(Sound sound) {
 		addNote(samples, 0, 196, 0.1, 0.18);
 		addNote(samples, 0.12, 165, 0.16, 0.18);
 		break;
+	case Sound::Bite: // un chasquido seco y un quejido
+		addThud(samples, 0.12, 3);
+		addNote(samples, 0, 1900, 0.03, 0.14);
+		addNote(samples, 0.03, 196, 0.25, 0.22);
+		addNote(samples, 0.08, 139, 0.35, 0.2);
+		break;
+	case Sound::Skitter: // patitas
+		for (int tap = 0; tap < 9; ++tap) {
+			addNote(samples, 0.035 * tap + 0.012 * (tap % 3), 2300 + 260 * (tap * 5 % 4), 0.018, 0.07);
+		}
+		break;
 	case Sound::Switch:
 		addThud(samples, 0.03, 1.2);
 		addNote(samples, 0.01, 2100, 0.03, 0.07);

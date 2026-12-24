@@ -764,4 +764,55 @@ xxxxxxxx-
 ..-xxxxx-
 )";
 
+// La telaraña, que es lo que parece el plano: dos anillos y cuatro radios, con la araña en el centro. El anillo de fuera
+// está cortado entre el inicio y la salida, así que hay que cruzar por dentro, y siempre hay otro radio por el que dar
+// la vuelta. Dentro está oscuro: la linterna espanta a las pequeñas, pero la madre ve de más lejos.
+const char* const kWebDrawing = R"(mesh-maze 1
+gravity: yes
+spider 1: random
+
+floor 1
++---+---+---+---+---+---+---+---+---+
+| S                               * |
++   +---+---+---+   +---+---+---+---+
+|   |   |   |   |   |   |   |   |   |
++   +---+---+---+   +---+---+---+   +
+|   |   |                   |   |   |
++   +---+   +---+   +---+   +---+   +
+|   |   |   |   |   |   |   |   |   |
++   +---+   +---+   +---+   +---+   +
+|                 *1                |
++   +---+   +---+   +---+   +---+   +
+|   |   |   |   |   |   |   |   |   |
++   +---+   +---+   +---+   +---+   +
+|   |   |                   |   |   |
++   +---+---+---+   +---+---+---+   +
+|   |   |   |   |   |   |   |   |   |
++   +---+---+---+   +---+---+---+   +
+| * |                             E |
++---+---+---+---+---+---+---+---+---+
+
+walls 1
+TTTTTTTTT
+TSSSSSSST
+TSSSSSSST
+TSSWWWSST
+TSSWWWSST
+TSSWWWSST
+TSSSSSSST
+TSSSSSSST
+TTTTTTTTT
+
+lights 1
+.........
+.-------.
+.-xxxxx-.
+.-xxxxx-.
+.-xxxxx-.
+.-xxxxx-.
+.-xxxxx-.
+.-------.
+.........
+)";
+
 } // namespace meshmaze

@@ -216,8 +216,8 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		}
 	} else if (m_editor.tool == Tool::Guard) {
 		// Dos listas en una: los vigilantes, con la ronda del elegido, y los inofensivos. Va más apretada, para que quepa.
-		constexpr float kSmallRow = 25;
-		constexpr float kSmallGap = 3;
+		constexpr float kSmallRow = 23;
+		constexpr float kSmallGap = 2;
 		const auto addTitle = [&](const char* title) {
 			m_labels.push_back({{x, y, width, 22}, title});
 			y += 23;
@@ -244,6 +244,8 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 				const auto patrol = static_cast<Patrol>(i);
 				addRow(names[i], plan.guards[m_editor.guard()].patrol == patrol, [this, patrol] { m_editor.setPatrol(patrol); });
 			}
+			const bool isSpider = plan.guards[m_editor.guard()].isSpider;
+			addRow(tr("Spider"), isSpider, [this, isSpider] { m_editor.setSpider(!isSpider); });
 		}
 		addTitle(tr("Harmless"));
 		const bool isAutomatic = !plan.characters;
@@ -636,7 +638,7 @@ void EditorScreen::draw(Canvas& canvas, double time) {
 		const float size = std::min(17.0f, button.rect.h * 0.7f);
 		if (button.color.a > 0) {
 			canvas.fillRect({button.rect.x + 9, button.rect.y + 9, button.rect.h - 18, button.rect.h - 18}, button.color, 3);
-			canvas.drawText(button.label, size, button.rect.x + 34, button.rect.y + 3, color);
+			canvas.drawText(button.label, size, button.rect.x + 34, button.rect.y + (button.rect.h - 1.35f * size) / 2, color);
 		} else {
 			canvas.drawTextIn(button.rect, button.label, size, color);
 		}

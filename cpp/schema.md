@@ -29,8 +29,9 @@ cpp/
 | `random.h` | `Random`: números al azar a partir de una semilla |
 | `maze.h` | `Maze`: crear el laberinto, buscar caminos, listar paredes y chocar con ellas |
 | `movement.h` | un instante de movimiento, volando (`stepFlight`) o andando (`stepWalk`) |
-| `traveler.h` | `Traveler`: quien se mueve solo de celda en celda, y en qué postura va; lo usan vigilantes y personajes |
-| `guard.h` | `Guard`: un vigilante, con su ronda, lo que ve y cómo persigue |
+| `traveler.h` | `Traveler`: quien se mueve solo de celda en celda, y en qué postura va; lo usan vigilantes, arañas pequeñas y personajes |
+| `guard.h` | `Guard`: un vigilante o una araña grande, con su ronda, lo que ve y cómo persigue |
+| `spiderling.h` | `Spiderling`: una araña pequeña: cómo sigue a su madre, se sube al jugador y huye de la linterna |
 | `character.h` | `Character`: un explorador, un robot o un bicho: por dónde pasea, cómo se aparta y, si es un bicho, a dónde huye |
 | `lock.h` | `Lock`: una puerta de color y su llave, dónde se ponen, qué hace falta abrir y el camino entero a la salida |
 | `cheats.h` | `Cheats`: qué trucos están puestos, y los códigos que los ponen |
@@ -45,7 +46,7 @@ cpp/
 | `decor.h` | de qué es cada pared: las zonas (`paintCells`) y las grietas, tuberías y lámparas (`dressPanels`) |
 | `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), dónde caben (`fitsProp`) y cómo se reparten solos (`placeProps`) |
 | `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`) y desde dónde se ve al jugador (`sightAt`) |
-| `session.h` | `Session`: una partida, con jugador, cristales, llaves, vigilantes, personajes, linterna, reloj, pista y estrellas |
+| `session.h` | `Session`: una partida, con jugador, cristales, llaves, vigilantes, arañas y corazones, personajes, linterna, reloj, pista y estrellas |
 | `hearing.h` | con qué fuerza llegan a cada oído los vigilantes y la salida, y cuánto eco hay |
 | `progress.h` | `Progress`: lo que se guarda entre partidas |
 
@@ -58,7 +59,7 @@ cpp/
 | `render/renderer.h` | `Scene`, lo que hay que dibujar, y `Renderer`, que lo dibuja en 3D |
 | `render/texture_maker.h` | ladrillo, piedra, metal, madera y azulejo, pintados con código |
 | `render/prop_maker.h` | la forma de cada objeto, construida con triángulos (`buildProps`) |
-| `render/figure.h` | los vigilantes y los personajes: qué hoja de dibujos usa cada uno, y qué dibujo toca y dónde se pone (`placeBoard`) |
+| `render/figure.h` | los vigilantes, las arañas y los personajes: qué hoja de dibujos usa cada uno, y qué dibujo toca y dónde se pone (`placeBoard`) |
 | `render/picture.h` | `Picture`: leer un PNG y agrandarlo sin que se noten los píxeles |
 | `render/sprite_files.h` | los PNG de `assets/sprites`, que van dentro del programa |
 | `render/shape.h` | `Shape`: cajas, bolas y figuras de torno con triángulos, para los objetos |
@@ -108,6 +109,8 @@ cpp/
 - Una figura es una lámina plana que da la cara al jugador, como en DOOM. Cada hoja de dibujos tiene cinco columnas (los
   lados; los otros tres salen en espejo) y una fila por paso, más la del gesto. El paso sale de lo que lleva andado: por
   eso va a la par de su velocidad.
+- Una araña grande es un vigilante con `GuardPlan::isSpider`: anda, ve y persigue igual, y solo cambia lo que pasa al
+  tocar al jugador, que lo decide `Session`. Las cuatro pequeñas no están en el plano: las pone `Session` en su nido.
 - `Maze::links` lleva 6 bits por celda, uno por dirección (+x, -x, +y, -y, +z, -z). La contraria de `d` es
   `d ^ 1`.
 - `Session` tiene dos laberintos: `maze()`, tal como está ahora, y `layout()`, con todas las puertas abiertas.
@@ -124,7 +127,7 @@ cpp/
 - `App` tiene los trucos (`Cheats`) y se los pasa a `Session`, que aplica los de la partida. La velocidad y el mapa
   entero los aplica `App`.
 - `progress.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Van por nombre
-  interno (`n01` a `n18`, generados; `h01` a `h10`, hechos a mano), así que se puede cambiar el orden. Los niveles
+  interno (`n01` a `n19`, generados; `h01` a `h11`, hechos a mano), así que se puede cambiar el orden. Los niveles
   propios van igual, con un número sacado de su contenido.
 - `levels/*.txt`: un nivel propio por fichero, siempre en inglés. El formato está en el README.
 

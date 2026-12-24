@@ -14,6 +14,11 @@ constexpr double kPitchLimit = 1.55;
 // A esta distancia se coge un cristal.
 constexpr double kReach = 0.48;
 constexpr double kHintSeconds = 8;
+// Lo que frena cada araña pequeña que lleva encima.
+constexpr double kClingDrag = 0.08;
+// El haz de la linterna que las espanta: hasta estas celdas, y con este ángulo (su coseno) a cada lado.
+constexpr int kBeamCells = 4;
+constexpr double kBeamCosine = 0.88;
 constexpr double kHintPenalty = 15;
 // Distancia entre dos ruidos de pasos.
 constexpr double kStrideLength = 0.6;
@@ -83,6 +88,9 @@ void Session::placeGuards() {
 		}
 		const std::string seed = "vigilante:" + std::to_string(i) + ":" + m_blueprint.seed;
 		m_guards.emplace_back(m_maze, plan.cell, zone, seed, plan.patrol == Patrol::Route);
+		for (int number = 0; number < kBroodSize && plan.isSpider; ++number) {
+			m_spiderlings.emplace_back(layout(), plan.cell, number);
+		}
 	}
 }
 
@@ -153,28 +161,76 @@ void Session::step(const PlayerInput& input, double seconds) {
 	stepCharacters(seconds);
 	if (m_started && !m_finished) {
 		stepGuards(seconds);
+		stepSpiderlings(seconds);
 	}
 }
 
 void Session::stepGuards(double seconds) {
 	bool isCaught = false;
+	const bool isSafe = m_current == m_maze.start;
+	m_hearts = isSafe ? kHearts : m_hearts;
 	const int sight = sightAt(lightHere(), m_isFlashlightOn);
-	for (Guard& guard : m_guards) {
+	for (std::size_t i = 0; i < m_guards.size(); ++i) {
+		Guard& guard = m_guards[i];
 		if (guard.step(layout(), m_maze, hasGravity(), m_position, seconds, sight)) {
 			m_events.push_back(GameEvent::GuardAlerted);
 		}
-		isCaught = isCaught || (m_current != m_maze.start && guard.touches(m_position));
+		if (isSafe || m_cheats.has(Cheat::God) || !guard.touches(m_position)) {
+			continue;
+		}
+		if (isSpider(i) && m_hearts > 1) {
+			// Pica y se queda un momento quieta: da tiempo a escapar.
+			--m_hearts;
+			m_events.push_back(GameEvent::Bitten);
+			guard.rest();
+		} else {
+			isCaught = true;
+		}
 	}
-	if (!isCaught || m_cheats.has(Cheat::God)) {
-		return;
+	if (isCaught) {
+		sendToStart();
 	}
+}
+
+void Session::sendToStart() {
 	// De vuelta al principio. Los cristales, lo explorado y el reloj se quedan como estaban.
 	++m_timesCaught;
 	m_events.push_back(GameEvent::Caught);
+	m_hearts = kHearts;
 	standAtStart();
 	for (Guard& guard : m_guards) {
 		guard.reset(m_maze);
 	}
+	for (Spiderling& spiderling : m_spiderlings) {
+		spiderling.reset(layout());
+	}
+}
+
+void Session::stepSpiderlings(double seconds) {
+	const int sight = sightAt(lightHere(), m_isFlashlightOn);
+	const Vec3 aim = basisOf({m_look.yaw, hasGravity() ? 0 : m_look.pitch}).forward; // al andar, se mire al suelo o al frente
+	std::size_t next = 0;
+	for (std::size_t i = 0; i < m_guards.size(); ++i) {
+		for (int number = 0; number < kBroodSize && isSpider(i); ++number) {
+			Spiderling& spiderling = m_spiderlings[next++];
+			const Vec3 way = spiderling.position() - m_position;
+			const bool isInBeam = dot(way, aim) > kBeamCosine * length(way) &&
+								  canSee(m_maze, false, m_current, m_maze.indexAt(spiderling.position()), kBeamCells);
+			const bool isLit = m_isFlashlightOn && (spiderling.isClinging() || isInBeam);
+			if (spiderling.step({layout(), m_maze, hasGravity(), m_guards[i].position(), m_position, isLit, sight}, seconds)) {
+				m_events.push_back(GameEvent::SpiderlingLanded);
+			}
+		}
+	}
+}
+
+int Session::clingingCount() const {
+	return static_cast<int>(std::count_if(m_spiderlings.begin(), m_spiderlings.end(), [](const Spiderling& spiderling) { return spiderling.isClinging(); }));
+}
+
+// A qué parte de su velocidad normal va el jugador.
+double Session::pace() const {
+	return m_cheats.has(Cheat::God) ? 1 : std::max(0.6, 1 - kClingDrag * clingingCount());
 }
 
 void Session::stepCharacters(double seconds) {
@@ -208,7 +264,7 @@ void Session::walk(const PlayerInput& input, double seconds) {
 	}
 
 	const Walker before = m_walker;
-	m_walker = stepWalk(m_maze, before, direction[0], direction[2], input.up, input.down, seconds);
+	m_walker = stepWalk(m_maze, before, pace() * direction[0], pace() * direction[2], input.up, input.down, seconds);
 	m_position = m_walker.position;
 
 	// Ruidos: un paso cada cierta distancia, tanto por el suelo como por la escalera.
@@ -231,7 +287,7 @@ void Session::fly(const PlayerInput& input, double seconds) {
 	const Vec3 direction = basis.forward * input.forward + basis.right * input.right + vertical;
 	const double push = std::min(1.0, std::hypot(input.forward, input.right));
 	const double strength = input.up || input.down ? 1 : push;
-	m_position = stepFlight(m_maze, m_position, direction, strength, seconds, m_cheats.has(Cheat::Walls));
+	m_position = stepFlight(m_maze, m_position, direction, pace() * strength, seconds, m_cheats.has(Cheat::Walls));
 }
 
 // Apunta por dónde se ha pasado; lo usan el mapa y las teclas encendidas.

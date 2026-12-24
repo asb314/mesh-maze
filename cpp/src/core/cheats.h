@@ -8,7 +8,7 @@ namespace meshmaze {
 
 // Los trucos. Se ponen y se quitan en Opciones o, en plena partida, escribiendo su código, como en DOOM.
 enum class Cheat {
-	God,	// los vigilantes no lo atrapan
+	God,	// los vigilantes no lo atrapan ni las arañas le pican
 	Walls,	// atraviesa paredes y puertas
 	Keys,	// tiene todas las llaves
 	Hint,	// la pista está siempre puesta y no cuesta tiempo

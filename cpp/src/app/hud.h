@@ -20,7 +20,10 @@ std::string formatTime(double seconds, bool withTenths = false);
 // Tres estrellas seguidas, encendidas las que se hayan ganado. `x` es su centro.
 void drawStars(Canvas& canvas, unsigned stars, float size, float x, float y);
 
-// Nombre del nivel, vigilantes, reloj, cristales y llaves, en la parte de arriba.
+// «2 vigilantes · 1 araña», o vacío si no hay.
+std::string describeGuards(const Blueprint& blueprint);
+
+// Nombre del nivel, vigilantes, reloj, cristales, llaves y, si hay arañas, corazones, en la parte de arriba.
 void drawStatus(Canvas& canvas, const Session& session, const std::string& title);
 
 // Etiqueta que señala la salida. Si queda fuera de la pantalla, se pega al borde.

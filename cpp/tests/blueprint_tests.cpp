@@ -224,8 +224,23 @@ TEST_CASE("Los niveles hechos a mano están bien, y conservan su idea") {
 			}
 			CHECK(maze.neighborOf(maze.start, Up) == maze.exit);
 		}
+		if (level.id == "h11") { // la telaraña: igual del derecho que del revés, y con dos caminos para esquivar a la araña
+			const Maze& maze = blueprint.layout;
+			REQUIRE(blueprint.guards.size() == 1);
+			CHECK(blueprint.guards[0].isSpider);
+			CHECK(maze.cellOf(blueprint.guards[0].cell) == Cell{4, 0, 4});
+			for (int cell = 0; cell < maze.cellCount(); ++cell) {
+				const Cell place = maze.cellOf(cell);
+				CHECK(maze.hasLink(cell, East) == maze.hasLink(maze.indexOf({place[2], 0, place[0]}), South));
+			}
+			Maze without = maze;
+			for (const int direction : {East, West, South, North}) {
+				setLink(without, maze.indexOf({4, 0, 4}), direction, false);
+			}
+			CHECK(findPath(without, maze.start, maze.exit).size() == findPath(maze, maze.start, maze.exit).size());
+		}
 	}
-	CHECK(count == 10);
+	CHECK(count == 11);
 }
 
 TEST_CASE("Da igual cómo guarde el editor de texto: marcas, finales de línea o espacios que faltan") {

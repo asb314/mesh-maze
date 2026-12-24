@@ -36,14 +36,14 @@ TEST_CASE("Cada dificultad es más grande y trae más peligros que la anterior")
 		for (int i = 0; i < 60; ++i) {
 			const Level level = createRandomLevel(difficulty, "prueba" + std::to_string(i));
 			CHECK((level.size >= 3 && level.size <= 12));
-			CHECK((level.guards == 0 || level.doors == 0)); // una cosa o la otra
-			CHECK(level.guards <= kMaxGuards);
+			CHECK((level.guards + level.spiders == 0 || level.doors == 0)); // una cosa o la otra
+			CHECK(level.guards + level.spiders <= kMaxGuards);
 			CHECK(level.doors <= kMaxDoors);
-			CHECK((hazards < 0 || level.guards + level.doors == hazards));
-			hazards = level.guards + level.doors;
+			CHECK((hazards < 0 || level.guards + level.spiders + level.doors == hazards));
+			hazards = level.guards + level.spiders + level.doors;
 			largest = std::max(largest, level.size);
 			gravities.insert(level.gravity);
-			withGuards.insert(level.guards > 0);
+			withGuards.insert(level.guards + level.spiders > 0);
 			lightings.insert(level.lighting);
 		}
 		CHECK(lightings.size() == (difficulty == Difficulty::Easy ? 1 : 2)); // en las fáciles siempre se ve

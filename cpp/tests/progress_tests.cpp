@@ -35,6 +35,8 @@ TEST_CASE("Lo guardado se lee igual") {
 	CHECK(Progress::fromText("free 7 1 0 2\n").difficulty == Difficulty::Medium);
 	CHECK(Progress::fromText("difficulty 99\n").difficulty == Difficulty::Extreme);
 	CHECK(Progress::fromText("free 7 1 0 2\n").freeMaze.guards == 0);
+	CHECK(Progress::fromText("free 7 1 0 2 1 0 0\n").freeMaze.spiders == 0);
+	CHECK(Progress::fromText("free 7 1 0 2 1 0 0 3\n").freeMaze.spiders == 2); // con el vigilante, tres
 }
 
 TEST_CASE("Un fichero estropeado no rompe nada") {

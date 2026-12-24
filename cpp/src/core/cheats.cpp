@@ -35,7 +35,7 @@ const char* nameCheat(Cheat cheat) {
 
 const char* describeCheat(Cheat cheat) {
 	const char* texts[] = {
-		tr("Guards see you and follow you, but can't catch you"),
+		tr("Guards and spiders follow you, but can't hurt you"),
 		tr("You fly through walls and closed doors"),
 		tr("Every door opens when you get close"),
 		tr("The way is always shown, and costs no time"),

@@ -13,7 +13,7 @@ enum class Material { Plain, Brick, Stone, Metal, Wood, Tile, Mixed };
 inline constexpr int kMaterialCount = 7;
 const char* nameMaterial(Material material); // en el idioma del jugador
 
-// Los que admite un laberinto al azar, y los que caben en el sombreador de paredes (shaders.h).
+// Los que admite un laberinto al azar, contando las arañas, y los que caben en el sombreador de paredes (shaders.h).
 inline constexpr int kMaxGuards = 3;
 // Una por color (palette.h).
 inline constexpr int kMaxDoors = 3;
@@ -35,6 +35,7 @@ struct Level {
 	int guards = 0; // vigilantes; con alguno, el laberinto tiene además caminos alternativos
 	int doors = 0;	// puertas de color en el camino a la salida, cada una con su llave
 	Lighting lighting = Lighting::Everywhere;
+	int spiders = 0; // arañas grandes; con los vigilantes, no más de kMaxGuards
 	// Si está hecho a mano, su dibujo (handmade_levels.h). Entonces solo cuentan el nombre y el consejo.
 	const char* drawing = nullptr;
 };

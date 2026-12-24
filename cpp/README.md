@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
-The full game: 3D mazes with corridors in all six directions. It has 28 levels with three stars each,
-ten of them drawn by hand, random mazes in four difficulties and a level editor. It grew out of the
+The full game: 3D mazes with corridors in all six directions. It has 30 levels with three stars each,
+eleven of them drawn by hand, random mazes in four difficulties and a level editor. It grew out of the
 [web version](../README.md), which stays separate as a prototype.
 
 The game starts in English. For Spanish: "Options" → "Language".
@@ -48,7 +48,7 @@ hatches with a ladder, and stepping on one makes you fall, without damage.
 
 ### The levels drawn by hand
 
-A generator makes 18 of the levels, and they introduce the rules. The other ten are drawn by hand, and each
+A generator makes 19 of the levels, and they introduce the rules. The other eleven are drawn by hand, and each
 one is built around one idea:
 
 | Level | The idea |
@@ -59,10 +59,11 @@ one is built around one idea:
 | 17 · The museum | the guard always makes the same round, and there are corners to hide in |
 | 19 · The avenue | three streets to cross while their guards are at the far end |
 | 20 · The shadows | in the dark the guards cannot see you, unless you turn on the flashlight |
-| 23 · The sentries | they do not move and they block the way: you have to lure them |
-| 25 · The lobby | three doors in the first room; each floor brings you back to it with the next key |
-| 27 · The mirror | both floors are the same: you learn the way downstairs, with no guards |
-| 28 · The heist | a bit of everything, with an optional door |
+| 22 · The web | the maze is a spider web, with the spider in the middle; there is always another way around it |
+| 25 · The sentries | they do not move and they block the way: you have to lure them |
+| 27 · The lobby | three doors in the first room; each floor brings you back to it with the next key |
+| 29 · The mirror | both floors are the same: you learn the way downstairs, with no guards |
+| 30 · The heist | a bit of everything, with an optional door |
 
 You can leave them for later: finishing the generated ones is enough to go on.
 
@@ -73,9 +74,9 @@ You get a different one each time. You choose the difficulty:
 | Difficulty | Size | What it adds | How long it takes, roughly |
 |---|---|---|---|
 | Easy | 4 or 5 | nothing | 1 minute |
-| Medium | 5 or 6 | one guard or one door | 3 minutes |
-| Hard | 7 | two guards or two doors | 7 minutes |
-| Extreme | 8 or 9 | three guards or three doors | 11 minutes |
+| Medium | 5 or 6 | one guard, spider or door | 3 minutes |
+| Hard | 7 | two guards or spiders, or two doors | 7 minutes |
+| Extreme | 8 or 9 | three guards or spiders, or three doors | 11 minutes |
 
 Gravity and long corridors are left to chance and, except in the easy ones, so are the dark areas: half of the
 mazes have them. The times are the median of a simulated player who does not
@@ -107,7 +108,8 @@ the maze is 2D.
 Pressing the number of the current tool again goes to its next option: the next wall, object, door color...
 
 - **Guards**: selecting one shows where it walks, and lets you choose whether it moves at random, stands
-  still or follows a route. With "Route", each click adds a stop; at the end it starts again.
+  still or follows a route. With "Route", each click adds a stop; at the end it starts again. "Spider" turns it into
+  a big spider, with its little ones.
 - **Harmless characters**: like the objects, they are placed by themselves until you touch them; "Automatic" goes
   back. A click on one with another kind chosen changes it. There can be up to 12.
 - **Objects**: until you touch them, they are placed by themselves, and follow the walls you choose. The first
@@ -163,7 +165,8 @@ floor 2
   a wall, or in place of `^` if it is in a hatch.
 - `^`: there is a way to the floor above. It is the only vertical mark, and it goes only on the lower floor.
 - Each cell is three letters wide; the order inside it does not matter.
-- A guard is `random`, `still` or on a `route` through some stops: column, floor and row, counting from 1.
+- A guard is `random`, `still` or on a `route` through some stops: column, floor and row, counting from 1. For a big
+  spider, write `spider 1:` instead of `guard 1:`; its little ones come by themselves.
 - Optional lines: `tip:`, the tip shown at the start; `seed:`, which decides the cracks, the objects, the harmless
   characters and the random walks; and one `walls 1` block per floor, with one letter per cell: `B` brick, `S`
   stone, `M` metal, `W` wood, `T` tile and `.` plain.
@@ -187,8 +190,8 @@ only change its name, it does not.
 ### Darkness and the flashlight
 
 Some corridors are dim, and others have no light at all: you only see what is right next to you and what shines
-by itself, like the exit, the crystals, the keys and the guards. They are in levels 9, 12, 18 and 20, and in some
-random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
+by itself, like the exit, the crystals, the keys and the guards. They are in levels 9, 12, 18, 20 and 22, and in
+some random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
 
 - The flashlight (`F`) lights where you look. It has no battery: use it as much as you like.
 - In level 9 you have to find it first. In the rest you always carry it.
@@ -202,8 +205,7 @@ How bright each kind of cell is, and how far guards see in it, is in `src/core/l
 ### Guards
 
 They are monsters with a red light that patrol the corridors: a serpent, a worm and an armored brute. They all do the
-same. They appear from level 16 on, except in 22 and
-24, and in random mazes (from 0 to 3).
+same. They appear from level 16 on, except in 21, 22, 24 and 26, and in random mazes (from 0 to 3).
 
 - They see in a straight line, up to 5 cells; less if you are in the dark. When they spot you they stop for a
   moment and then follow you, a little slower than you; on ladders, at half speed. If they lose sight of you for
@@ -218,6 +220,23 @@ same. They appear from level 16 on, except in 22 and
 - The colored doors do not stop them, but closed ones block their view.
 
 To change their speed or their memory, see the top of `src/core/guard.cpp`.
+
+### Spiders
+
+A big spider patrols, sees and chases like a guard, but it does not send you back to the start: it bites. Four little
+ones go with it. They are in levels 21 and 22, and in some random mazes: up to three, counting the guards.
+
+- You have three hearts, at the top of the screen. Each bite takes one, and then the spider stops for two and a half
+  seconds, so that you can get away. With the third bite you go back to the start, as with a guard.
+- The hearts come back when you step on the starting cell.
+- **The little ones** do no damage. If they see you from three cells away or less, they run and climb onto your face:
+  you see them walking in front of your eyes, and each one makes you 8 % slower. They let go after four seconds.
+- The flashlight scares the little ones: point at them and they run away, and leave you alone for a while. The ones on
+  your face let go in less than a second. Their mother does not mind it, and in the dark it lets her see you from
+  further away.
+- The cobwebs in the corners of the ceiling show where the nest is.
+
+The bites are in `src/core/session.cpp`, and how the little ones move, in `src/core/spiderling.cpp`.
 
 ### Explorers, robots and critters
 
@@ -236,8 +255,8 @@ How many there are is in `src/core/blueprint.cpp`; how they behave, in `src/core
 
 ### What they look like
 
-Guards and characters are drawn as in DOOM: flat pictures that always face you, with each creature drawn from eight
-sides. The drawings are not the ones from DOOM, which are not free, but the ones from
+Guards, spiders and characters are drawn as in DOOM: flat pictures that always face you, with each creature drawn from
+eight sides. The drawings are not the ones from DOOM, which are not free, but the ones from
 [Freedoom](https://freedoom.github.io), its free replacement.
 
 They are in `assets/sprites`, one sheet per creature, and go inside the program when you build it. You can change them
@@ -247,13 +266,13 @@ Freedoom. Which one each creature uses, and its size, is in `src/render/figure.c
 ### Keys and doors
 
 There are violet, orange and white doors, and each one opens with the key of its color. They appear from
-level 22 on, except in 27, and in random mazes (from 0 to 3).
+level 24 on, except in 29, and in random mazes (from 0 to 3).
 
 - You pick up keys by passing over them. If you have its key, a door opens by itself when you get close, and
   it never closes again.
 - The key of a door is always before it, so you cannot get locked in.
 - The only doors are the ones on the way to the exit: you have to open them all. The exception is the white door
-  in level 28, which only hides a crystal.
+  in level 30, which only hides a crystal.
 - The top of the screen shows which keys you have. The key light that leads to a closed door is hollow, with a
   border of the door's color, and the map shows the keys and the doors from the start.
 - The hint leads to the next thing you need: the key, its door or the exit.
@@ -269,7 +288,7 @@ while you play, without opening anything, as in DOOM. Typing a code again turns 
 
 | Cheat | Code | What it does |
 |---|---|---|
-| God mode | `IDDQD` | guards see you and follow you, but cannot catch you |
+| God mode | `IDDQD` | guards and spiders follow you, but cannot hurt you |
 | Walk through walls | `IDCLIP` | you fly through walls and closed doors, even in levels with gravity |
 | All the keys | `IDKFA` | every door opens when you get close |
 | Endless hint | `IDFA` | the way is always shown, and costs no time |

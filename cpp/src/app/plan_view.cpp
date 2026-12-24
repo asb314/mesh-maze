@@ -290,6 +290,11 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor) cons
 			// Arriba a la izquierda, por si en la celda hay algo más.
 			const Rect rect = rectOf(maze.cellOf(plan.guards[i].cell));
 			const Rect box = {rect.x + m_side * 0.07f, rect.y + m_side * 0.07f, m_side * 0.5f, m_side * 0.5f};
+			for (const float place : {0.15f, 0.43f, 0.71f}) { // las patas de una araña
+				if (plan.guards[i].isSpider) {
+					canvas.fillRect({box.x - 0.16f * box.w, box.y + place * box.h, 1.32f * box.w, 0.12f * box.h}, palette::kRed);
+				}
+			}
 			canvas.fillRect(box, palette::kRed, box.w / 2);
 			canvas.drawTextIn(box, std::to_string(i + 1), box.w * 0.72f, palette::kDark);
 		}

@@ -264,6 +264,13 @@ void App::playEvents() {
 		case GameEvent::GuardAlerted:
 			m_sounds.play(Sound::Alert);
 			break;
+		case GameEvent::Bitten:
+			m_sounds.play(Sound::Bite);
+			m_notices.showBite();
+			break;
+		case GameEvent::SpiderlingLanded:
+			m_sounds.play(Sound::Skitter);
+			break;
 		case GameEvent::Caught:
 			m_sounds.play(Sound::Caught);
 			m_notices.showCaught();
@@ -826,6 +833,7 @@ std::string App::describe() const {
 				" cristales=" + std::to_string(m_session->takenCount()) + " tiempo=" + formatTime(m_session->seconds(), true) +
 				" llaves=" + std::to_string(countKeys(*m_session)) + " atrapado=" + std::to_string(m_session->timesCaught()) + " estrellas=" + std::to_string(m_session->stars()) +
 				(m_session->hasCheated() ? " trucos" : "") + (m_session->isFlashlightOn() ? " linterna" : "") + (m_session->isHidden() ? " escondido" : "") +
+				(m_session->hasSpiders() ? " corazones=" + std::to_string(m_session->hearts()) + " encima=" + std::to_string(m_session->clingingCount()) : "") +
 				" giro=" + std::to_string(std::lround(m_session->look().yaw * 180 / std::numbers::pi));
 	}
 	return text;

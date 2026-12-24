@@ -24,8 +24,9 @@ public:
 	// Cada instante: begin, moveTo si se mueve, y finish. Se vuelve poco a poco hacia donde anda o, si se da
 	// `gaze`, hacia ese punto.
 	void begin() { m_previous = m_now; }
-	// Da un paso hacia un punto de esa celda. Mientras no esté en ella, va hacia la siguiente puerta.
-	void moveTo(const Maze& layout, bool gravity, int cell, const Vec3& point, double distance);
+	// Da un paso hacia un punto de esa celda. Mientras no esté en ella, va hacia la siguiente puerta: por el medio o, con
+	// `lane`, eso más a un lado, para que varios juntos no vayan en fila.
+	void moveTo(const Maze& layout, bool gravity, int cell, const Vec3& point, double distance, double lane = 0);
 	void finish(double seconds, const std::optional<Vec3>& gaze = std::nullopt);
 
 	const Vec3& position() const { return m_now.position; }
