@@ -1,0 +1,33 @@
+MESH MAZE @PROJECT_VERSION@
+A maze in all three dimensions
+
+TO PLAY
+	Unzip the whole folder anywhere and open mesh_maze.exe. There is nothing to install.
+	Windows may warn you that it does not know the program: "More info", "Run anyway".
+
+	Find the golden cell. Crystals and time give more stars.
+
+KEYS
+	W A S D            move towards where you look
+	Space, Shift       up and down
+	Mouse or arrows    look around
+	1 2 3              walls as a mesh, solid or DOOM style
+	Tab                map
+	H                  hint (adds 15 seconds)
+	Esc                pause
+	F11                full screen
+	An Xbox-style gamepad works too.
+
+LANGUAGE / IDIOMA
+	The game starts in English. Para ponerlo en español: Options, Language.
+
+YOUR FILES
+	Progress and your own levels are in %APPDATA%\Mesh Maze. Delete that folder and this one to remove
+	everything.
+
+IT NEEDS
+	64-bit Windows 10 or 11, and a graphics card with OpenGL 3.3 and its driver installed.
+
+LICENSES
+	The DLL files are free libraries, unmodified, as built by the MSYS2 project. Their licenses are in the
+	"licenses" folder and their source code is at https://packages.msys2.org.

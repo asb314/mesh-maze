@@ -223,6 +223,16 @@ ctest --preset release
 
 To debug, the same with `debug`.
 
+### Share the game
+
+`cpack --preset release`, after building, makes `build/release/package/Mesh Maze <version>.zip`: the game, its
+DLLs, their licenses and a short `README.txt`. The other person unzips it and opens `mesh_maze.exe`; nothing has
+to be installed. The version is in the first lines of `CMakeLists.txt`.
+
+- The program is not signed, so Windows warns about it the first time: "More info" → "Run anyway".
+- It needs a real graphics driver. In a virtual machine or in Windows Sandbox, a message says that OpenGL 3.3 is
+  missing.
+
 ## Where to start reading the code
 
 1. `src/core/level.cpp`: the list of levels. Adding one takes one line, plus its translation in `language.cpp`.

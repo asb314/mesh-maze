@@ -2,6 +2,8 @@
 
 #include "render/shaders.h"
 
+#include <SDL3/SDL.h>
+
 #include <cmath>
 #include <future>
 #include <numbers>
@@ -49,8 +51,11 @@ GLuint createTextureStack(int size, int layers) {
 	glBindTexture(GL_TEXTURE_2D_ARRAY, texture);
 	glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, size, size, layers, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
 	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-	// Filtro anisótropo: el suelo, visto de refilón, se mantiene nítido.
-	glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY_EXT, 8);
+	// Filtro anisótropo: el suelo, visto de refilón, se mantiene nítido. No es parte de OpenGL 3.3, pero lo
+	// tienen casi todas las tarjetas.
+	if (SDL_GL_ExtensionSupported("GL_EXT_texture_filter_anisotropic")) {
+		glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY_EXT, 8);
+	}
 	return texture;
 }
 

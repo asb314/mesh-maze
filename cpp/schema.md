@@ -6,6 +6,7 @@ cpp/
 ├── CMakePresets.json   configuraciones `debug` y `release`
 ├── assets/             icono del ejecutable
 ├── cmake/              copia las DLL junto al exe
+├── package/            el README.txt que va en el ZIP para compartir el juego
 ├── src/
 │   ├── main.cpp        abre la ventana y lleva el bucle principal
 │   ├── core/           las reglas del juego; sin ventana, gráficos ni sonido
@@ -108,4 +109,5 @@ cpp/
 - **SDL3**: ventana, teclado, ratón, mando y sonido.
 - **SDL3_ttf**: convertir texto en imágenes.
 - **OpenGL 3.3**: dibujo en 3D; lo trae el controlador de la tarjeta gráfica.
+- **CPack** (viene con CMake): hace el ZIP. Lleva las licencias de las DLL, que son de MSYS2.
 - **doctest**: pruebas; va incluido en `third_party/`.
