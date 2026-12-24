@@ -34,6 +34,11 @@ tell them apart by the pattern of the lines, and on the map, by the color of the
 lamps, which only appear in the other two views, are always in the same places in each level and serve as
 landmarks. In custom random mazes, the option is "Wall: By zones".
 
+There are also objects to remember places by, in the three views: barrels, crates, potted plants, vines,
+vases, bookshelves and pictures. Each kind of wall has its own (the plain ones, none), and they are more
+common at junctions and dead ends. None of the eight pictures is repeated until all of them are up, and then
+it has another frame. You do not bump into the objects, and they never hide a passage.
+
 In some levels you fly in all directions. In others there is gravity: you walk, the vertical passages are
 hatches with a ladder, and stepping on one makes you fall, without damage.
 
@@ -141,9 +146,9 @@ floor 2
 - `^`: there is a way to the floor above. It is the only vertical mark, and it goes only on the lower floor.
 - Each cell is three letters wide; the order inside it does not matter.
 - A guard is `random`, `still` or on a `route` through some stops: column, floor and row, counting from 1.
-- Optional lines: `tip:`, the tip shown at the start; `seed:`, which decides the cracks and the random
-  walks; and one `walls 1` block per floor, with one letter per cell: `B` brick, `S` stone, `M` metal, `W`
-  wood, `T` tile and `.` plain.
+- Optional lines: `tip:`, the tip shown at the start; `seed:`, which decides the cracks, the objects and
+  the random walks; and one `walls 1` block per floor, with one letter per cell: `B` brick, `S` stone, `M`
+  metal, `W` wood, `T` tile and `.` plain.
 - The drawing sets the size: from 2 to 24 cells wide and deep and up to 12 floors, with 2000 cells in all.
   With a single floor it is a 2D maze.
 

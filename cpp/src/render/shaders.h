@@ -272,6 +272,68 @@ void main() {
 )";
 
 // ---------------------------------------------------------------------------------------------
+// Objetos (barriles, plantas, cuadros...)
+// ---------------------------------------------------------------------------------------------
+
+inline constexpr const char* kPropVertex = R"(
+in vec3 position;
+in vec3 normal;       // hacia dónde mira la superficie
+in vec3 color;
+uniform mat4 viewProjection;
+uniform vec3 eye;
+out vec3 vOffset;     // del ojo al punto
+out vec3 vNormal;
+out vec3 vColor;
+
+void main() {
+	vOffset = position - eye;
+	vNormal = normal;
+	vColor = color;
+	gl_Position = viewProjection * vec4(position, 1.0);
+}
+)";
+
+// Las mismas luces que en las paredes, para que no parezcan pegados encima.
+inline constexpr const char* kPropFragment = R"(
+in vec3 vOffset;
+in vec3 vNormal;
+in vec3 vColor;
+uniform int mode;       // los de WallMode, en renderer.cpp
+uniform vec3 eye;
+uniform vec4 guards[3]; // posición y fuerza de la luz de cada vigilante
+out vec4 fragment;
+
+void main() {
+	float range = length(vOffset);
+	vec3 toEye = -vOffset / max(range, 1e-4);
+	vec3 normal = normalize(vNormal);
+	normal *= dot(normal, toEye) < 0.0 ? -1.0 : 1.0; // las hojas se ven por las dos caras
+
+	vec3 glow = vec3(0.0);
+	for (int i = 0; i < 3; ++i) {
+		vec3 way = guards[i].xyz - vOffset - eye;
+		float reach = max(1.0 - length(way) / 1.7, 0.0);
+		glow += vec3(1.0, 0.13, 0.08) * guards[i].w * reach * reach * max(dot(normal, normalize(way)), 0.0);
+	}
+	vec3 color;
+	if (mode == 1) {
+		// En la malla, un holograma: apagado por dentro y con el contorno encendido.
+		float rim = 1.0 - abs(dot(normal, toEye));
+		color = vColor * (0.6 + 1.1 * rim * rim) / (1.0 + 0.12 * range * range);
+	} else if (mode == 3) {
+		// Como en DOOM: la luz baja a escalones con la profundidad, y viene de arriba a la izquierda.
+		float depth = 1.0 / gl_FragCoord.w;
+		float light = ceil(min(1.25 / (1.0 + 0.03 * depth * depth), 1.0) * 16.0) / 16.0;
+		color = vColor * light * (0.75 + 0.25 * dot(normal, normalize(vec3(-0.5, 0.8, 0.3))));
+	} else {
+		vec3 lamp = normalize(vec3(0.1, 0.15, 0.07) - vOffset);
+		color = vColor * 1.2 * (0.25 + 0.95 * max(dot(normal, lamp), 0.0)) / (1.0 + 0.12 * range * range);
+	}
+	fragment = vec4(color + (0.25 + vColor) * glow, 1.0);
+}
+)";
+
+// ---------------------------------------------------------------------------------------------
 // Líneas con grosor (escaleras, marcos, pista, mapa)
 // ---------------------------------------------------------------------------------------------
 

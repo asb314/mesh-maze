@@ -13,7 +13,7 @@ cpp/
 │   ├── render/         dibujo con OpenGL
 │   ├── audio/          sonidos
 │   └── app/            menús, marcador, teclado, ratón y mando
-├── tests/              pruebas de core/, con un jugador automático (`bot.h`)
+├── tests/              pruebas de core/ y de los objetos, con un jugador automático (`bot.h`)
 └── third_party/        doctest (pruebas)
 ```
 
@@ -40,6 +40,7 @@ cpp/
 | `blueprint_check.h` | revisa un plano: si se puede terminar y qué sobra o falta |
 | `difficulty.h` | `Difficulty` y `createRandomLevel`: inventa un laberinto al azar de una dificultad |
 | `decor.h` | de qué es cada pared: las zonas (`paintCells`) y las grietas, tuberías y lámparas (`dressPanels`) |
+| `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), y dónde va cada uno (`placeProps`) |
 | `session.h` | `Session`: una partida, con jugador, cristales, llaves, vigilantes, reloj, pista y estrellas |
 | `hearing.h` | con qué fuerza llegan a cada oído los vigilantes y la salida, y cuánto eco hay |
 | `progress.h` | `Progress`: lo que se guarda entre partidas |
@@ -52,6 +53,7 @@ cpp/
 | `render/shaders.h` | los programas de la tarjeta gráfica (GLSL) |
 | `render/renderer.h` | `Scene`, lo que hay que dibujar, y `Renderer`, que lo dibuja en 3D |
 | `render/texture_maker.h` | ladrillo, piedra, metal, madera y azulejo, pintados con código |
+| `render/prop_maker.h` | la forma de cada objeto, construida con triángulos (`buildProps`) |
 | `render/canvas.h` | `Canvas`: rectángulos y texto en 2D, para menús y marcador |
 | `audio/sound_player.h` | `SoundPlayer`: calcula los sonidos y los toca, con su eco, y el ambiente en estéreo |
 | `audio/music.h` | `Music`: inventa la música de fondo sobre la marcha |

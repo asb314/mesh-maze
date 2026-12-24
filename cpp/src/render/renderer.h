@@ -4,6 +4,7 @@
 #include "core/look.h"
 #include "core/maze.h"
 #include "core/progress.h"
+#include "core/prop.h"
 #include "render/gl.h"
 #include "render/texture_maker.h"
 
@@ -87,6 +88,8 @@ public:
 
 	// Al empezar un laberinto: sube sus paredes a la tarjeta gráfica. `looks` lleva el aspecto de cada una.
 	void setPanels(const std::vector<Panel>& panels, const std::vector<PanelLook>& looks);
+	// Lo mismo con sus objetos: barriles, plantas, cuadros...
+	void setProps(const std::vector<Prop>& props, const Maze& maze);
 	// Borra la ventana y dibuja en ese trozo. `lineScale` son los píxeles por unidad de grosor.
 	void draw(const Scene& scene, const Viewport& view, float lineScale);
 
@@ -95,18 +98,22 @@ public:
 private:
 	void createTextures();
 	void setDoors(const std::vector<Scene::Door>& doors);
+	void setLights(const ShaderProgram& program, const Scene& scene) const;
 	void drawWalls(const Scene& scene, const Matrix& matrix, int mode);
+	void drawProps(const Scene& scene, const Matrix& matrix);
 	void drawGuides(const Scene& scene, const Matrix& matrix, int width, int height, float lineScale);
 
 	ShaderProgram m_wallProgram;
 	ShaderProgram m_lineProgram;
 	ShaderProgram m_pointProgram;
 	ShaderProgram m_solidProgram;
+	ShaderProgram m_propProgram;
 	VertexList m_walls;
 	VertexList m_doors; // doce vértices por puerta: dos hojas de dos triángulos
 	VertexList m_lines;
 	VertexList m_points;
 	VertexList m_solids;
+	VertexList m_props;
 	// Todos los materiales juntos: cada textura es una pila de imágenes, una por material.
 	GLuint m_colorMap = 0;
 	GLuint m_normalMap = 0;

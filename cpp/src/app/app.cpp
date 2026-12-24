@@ -188,6 +188,7 @@ void App::startSession(const Blueprint& blueprint) {
 		panels.insert(panels.end(), floors.begin(), floors.end());
 	}
 	m_renderer.setPanels(panels, dressPanels(m_session->layout(), panels, blueprint.materials, blueprint.seed));
+	m_renderer.setProps(placeProps(m_session->layout(), blueprint.materials, blueprint.seed), m_session->layout());
 	m_mapLook = {0.55, mapPitchFor(m_session->maze())};
 	m_mapDistance = m_session->maze().longestSide() * 1.75;
 	m_sessionTime = 0;

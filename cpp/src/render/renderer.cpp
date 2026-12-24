@@ -1,5 +1,6 @@
 #include "render/renderer.h"
 
+#include "render/prop_maker.h"
 #include "render/shaders.h"
 
 #include <SDL3/SDL.h>
@@ -141,11 +142,13 @@ Renderer::Renderer()
 	  m_lineProgram(std::string(shaders::kVersion) + shaders::kLineVertex, std::string(shaders::kVersion) + shaders::kColorFragment),
 	  m_pointProgram(std::string(shaders::kVersion) + shaders::kPointVertex, std::string(shaders::kVersion) + shaders::kColorFragment),
 	  m_solidProgram(std::string(shaders::kVersion) + shaders::kSolidVertex, std::string(shaders::kVersion) + shaders::kColorFragment),
+	  m_propProgram(std::string(shaders::kVersion) + shaders::kPropVertex, std::string(shaders::kVersion) + shaders::kPropFragment),
 	  m_walls(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}, {"layers", 2}, {"detail", 1}}),
 	  m_doors(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}}),
 	  m_lines(m_lineProgram, {{"from", 3}, {"to", 3}, {"color", 4}}, true),
 	  m_points(m_pointProgram, {{"position", 3}, {"color", 4}}),
-	  m_solids(m_solidProgram, {{"position", 3}, {"color", 3}}) {
+	  m_solids(m_solidProgram, {{"position", 3}, {"color", 3}}),
+	  m_props(m_propProgram, {{"position", 3}, {"normal", 3}, {"color", 3}}) {
 	glEnable(GL_PROGRAM_POINT_SIZE); // deja que el sombreador elija el tamaño de cada punto
 	createTextures();
 }
@@ -199,6 +202,11 @@ void Renderer::setPanels(const std::vector<Panel>& panels, const std::vector<Pan
 		}
 	}
 	m_walls.setData(values.data(), values.size());
+}
+
+void Renderer::setProps(const std::vector<Prop>& props, const Maze& maze) {
+	const std::vector<float> values = buildProps(props, maze);
+	m_props.setData(values.data(), values.size());
 }
 
 // Junta en una sola matriz la posición de la cámara, hacia dónde mira y la perspectiva.
@@ -263,23 +271,38 @@ void Renderer::setDoors(const std::vector<Scene::Door>& doors) {
 	m_doors.setData(values.data(), values.size());
 }
 
-void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode) {
-	const Vec3& eye = scene.camera.eye;
+// Lo que comparten paredes y objetos: dónde están los ojos y las luces de los vigilantes.
+void Renderer::setLights(const ShaderProgram& program, const Scene& scene) const {
 	const auto toFloat = [](double value) { return static_cast<float>(value); };
-	m_wallProgram.use();
-	m_wallProgram.setMatrix("viewProjection", matrix.data());
-	m_wallProgram.set("eye", toFloat(eye[0]), toFloat(eye[1]), toFloat(eye[2]));
-	m_wallProgram.set("size", toFloat(scene.mazeSize[0]), toFloat(scene.mazeSize[1]), toFloat(scene.mazeSize[2]));
-	m_wallProgram.set("mode", mode);
-	m_wallProgram.set("exitCell", toFloat(scene.exitCell[0]), toFloat(scene.exitCell[1]), toFloat(scene.exitCell[2]));
-	m_wallProgram.set("exitLight", toFloat(scene.exitLight));
+	const Vec3& eye = scene.camera.eye;
+	program.set("eye", toFloat(eye[0]), toFloat(eye[1]), toFloat(eye[2]));
 	for (int i = 0; i < kMaxGuards; ++i) {
 		const bool isThere = i < static_cast<int>(scene.guardLights.size());
 		const Scene::GuardLight light = isThere ? scene.guardLights[i] : Scene::GuardLight{{0, 0, 0}, 0};
 		const std::string name = "guards[" + std::to_string(i) + "]";
 		const Vec3& at = light.position;
-		m_wallProgram.set(name.c_str(), toFloat(at[0]), toFloat(at[1]), toFloat(at[2]), toFloat(light.strength));
+		program.set(name.c_str(), toFloat(at[0]), toFloat(at[1]), toFloat(at[2]), toFloat(light.strength));
 	}
+}
+
+void Renderer::drawProps(const Scene& scene, const Matrix& matrix) {
+	m_propProgram.use();
+	m_propProgram.setMatrix("viewProjection", matrix.data());
+	m_propProgram.set("mode", scene.walls == WallView::Mesh ? PanelOnly : scene.walls == WallView::Doom ? Doom : Solid);
+	setLights(m_propProgram, scene);
+	m_props.bind();
+	glDrawArrays(GL_TRIANGLES, 0, m_props.count());
+}
+
+void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode) {
+	const auto toFloat = [](double value) { return static_cast<float>(value); };
+	m_wallProgram.use();
+	m_wallProgram.setMatrix("viewProjection", matrix.data());
+	setLights(m_wallProgram, scene);
+	m_wallProgram.set("size", toFloat(scene.mazeSize[0]), toFloat(scene.mazeSize[1]), toFloat(scene.mazeSize[2]));
+	m_wallProgram.set("mode", mode);
+	m_wallProgram.set("exitCell", toFloat(scene.exitCell[0]), toFloat(scene.exitCell[1]), toFloat(scene.exitCell[2]));
+	m_wallProgram.set("exitLight", toFloat(scene.exitLight));
 	m_wallProgram.set("colorMap", 0);
 	m_wallProgram.set("normalMap", 1);
 	m_wallProgram.set("jointReach", toFloat(kJointReach));
@@ -363,6 +386,9 @@ void Renderer::draw(const Scene& scene, const Viewport& view, float lineScale) {
 		glDisable(GL_BLEND);
 	} else if (scene.walls) {
 		drawWalls(scene, matrix, scene.walls == WallView::Doom ? Doom : Solid);
+	}
+	if (scene.walls) {
+		drawProps(scene, matrix); // en la malla, solo los que se ven de verdad: a través de las paredes serían un lío
 	}
 	drawGuides(scene, matrix, width, height, lineScale);
 	glDisable(GL_SCISSOR_TEST);

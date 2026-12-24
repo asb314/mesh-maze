@@ -27,6 +27,7 @@ add_library(mesh_maze_core STATIC
 	src/core/cheats.cpp
 	src/core/lock.cpp
 	src/core/decor.cpp
+	src/core/prop.cpp
 	src/core/language.cpp
 	src/core/level.cpp
 	src/core/handmade_levels.cpp
@@ -51,11 +52,13 @@ add_executable(mesh_maze_tests
 	tests/blueprint_tests.cpp
 	tests/editor_tests.cpp
 	tests/decor_tests.cpp
+	tests/prop_tests.cpp
 	tests/progress_tests.cpp
 	tests/language_tests.cpp
 	tests/hearing_tests.cpp
 	tests/music_tests.cpp
 	src/audio/music.cpp
+	src/render/prop_maker.cpp
 )
 target_link_libraries(mesh_maze_tests PRIVATE mesh_maze_core)
 target_include_directories(mesh_maze_tests PRIVATE third_party tests)
@@ -91,6 +94,7 @@ if(MESH_MAZE_BUILD_APP)
 		src/audio/sound_player.cpp
 		src/render/canvas.cpp
 		src/render/gl.cpp
+		src/render/prop_maker.cpp
 		src/render/renderer.cpp
 		src/render/texture_maker.cpp
 	)
