@@ -21,25 +21,10 @@ int nearestDirection(const Vec3& arrow) {
 	return axis * 2 + (arrow[axis] < 0 ? 1 : 0);
 }
 
-// Una llave tumbada, de 30 unidades de largo. `x` es su izquierda e `y`, su centro.
-void drawKeyIcon(Canvas& canvas, float x, float y, const Rgba& color) {
-	canvas.fillRect({x, y - 7, 14, 14}, color, 7);
-	canvas.fillRect({x + 4, y - 3, 6, 6}, palette::kDark, 3);
-	canvas.fillRect({x + 13, y - 2, 17, 4}, color);
-	canvas.fillRect({x + 21, y + 2, 3, 5}, color);
-	canvas.fillRect({x + 27, y + 2, 3, 6}, color);
-}
-
 // Etiqueta sobre un punto del laberinto, con lo lejos que está. Fuera de la pantalla se pega al borde.
 void drawMarker(Canvas& canvas, const Camera& camera, const Vec3& point, const char* name, const Rgba& color) {
 	const Matrix matrix = Renderer::viewProjection(camera, canvas.width() / Canvas::kHeight);
-	const auto project = [&](int row) {
-		return matrix[row] * point[0] + matrix[row + 4] * point[1] + matrix[row + 8] * point[2] + matrix[row + 12];
-	};
-	// Posición en la pantalla, de -1 a 1. Con w negativa está detrás de la cámara.
-	const double w = project(3);
-	double x = project(0) / std::max(std::abs(w), 1e-6);
-	double y = project(1) / std::max(std::abs(w), 1e-6);
+	auto [x, y, w] = projectPoint(matrix, point); // con w negativa está detrás de la cámara
 	// Margen: a los lados, media etiqueta; en vertical más, para que no la tapen el marcador ni las teclas.
 	const double sideLimit = 1 - 130 / canvas.width();
 	const double reach = std::max(std::abs(x) / sideLimit, std::abs(y) / 0.74);
@@ -57,6 +42,17 @@ void drawMarker(Canvas& canvas, const Camera& camera, const Vec3& point, const c
 }
 
 } // namespace
+
+void drawKeyIcon(Canvas& canvas, float x, float y, const Rgba& color, float size) {
+	const auto fill = [&](float left, float top, float width, float height, const Rgba& paint, float radius) {
+		canvas.fillRect({x + left * size, y + top * size, width * size, height * size}, paint, radius * size);
+	};
+	fill(0, -7, 14, 14, color, 7);
+	fill(4, -3, 6, 6, palette::kDark, 3);
+	fill(13, -2, 17, 4, color, 0);
+	fill(21, 2, 3, 5, color, 0);
+	fill(27, 2, 3, 6, color, 0);
+}
 
 std::string formatTime(double seconds, bool withTenths) {
 	const int tenths = static_cast<int>(seconds * 10);

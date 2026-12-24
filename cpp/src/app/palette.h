@@ -51,6 +51,12 @@ inline constexpr Color3 kMaterials[] = {
 };
 static_assert(std::size(kMaterials) == kMaterialCount);
 
+// En el editor.
+inline constexpr Color3 kFloorFrame = {0.45f, 0.6f, 0.95f};
+inline constexpr Rgba kPlanWall = {0.8f, 0.85f, 0.97f};
+inline constexpr Rgba kPlanOpen = {1.0f, 1.0f, 1.0f, 0.07f};
+inline constexpr Rgba kPlanHatch = {1.0f, 0.75f, 0.42f};
+
 // En los menús y el marcador.
 inline constexpr Rgba kText = {0.9f, 0.93f, 1.0f};
 inline constexpr Rgba kTextDim = {0.58f, 0.64f, 0.78f};

@@ -17,6 +17,22 @@ void pushKey(SDL_Scancode key, bool isDown) {
 	SDL_PushEvent(&event);
 }
 
+void pushMouseButton(const std::string& name, bool isDown, float x, float y) {
+	SDL_Event event{};
+	event.type = isDown ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+	event.button.button = name == "right" ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
+	event.button.down = isDown;
+	event.button.x = x;
+	event.button.y = y;
+	SDL_PushEvent(&event);
+}
+
+// «Left_Shift» en el guion es «Left Shift» en SDL.
+std::string withSpaces(std::string text) {
+	std::replace(text.begin(), text.end(), '_', ' ');
+	return text;
+}
+
 } // namespace
 
 Script::Script(const std::string& text) {
@@ -72,9 +88,7 @@ bool Script::advance(const Actions& actions, double frameSeconds) {
 	const auto x = static_cast<float>(std::atof(command[1].c_str()));
 	const auto y = static_cast<float>(std::atof(command[2].c_str()));
 	if (name == "key" || name == "hold") {
-		std::string key = command[1];
-		std::replace(key.begin(), key.end(), '_', ' '); // «Left_Shift» en el guion es «Left Shift» en SDL
-		m_held = SDL_GetScancodeFromName(key.c_str());
+		m_held = SDL_GetScancodeFromName(withSpaces(command[1]).c_str());
 		pushKey(m_held, true);
 		m_waiting = name == "hold" ? y : 0;
 	} else if (name == "button") {
@@ -107,14 +121,31 @@ bool Script::advance(const Actions& actions, double frameSeconds) {
 		event.motion.x = x;
 		event.motion.y = y;
 		SDL_PushEvent(&event);
+		m_mouseX = x;
+		m_mouseY = y;
 		if (name == "click") {
-			event = {};
-			event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
-			event.button.button = SDL_BUTTON_LEFT;
-			event.button.x = x;
-			event.button.y = y;
-			SDL_PushEvent(&event);
+			pushMouseButton(command[3], true, x, y);
+			pushMouseButton(command[3], false, x, y);
 		}
+	} else if (name == "press" || name == "release") {
+		pushMouseButton(command[1], name == "press", m_mouseX, m_mouseY);
+	} else if (name == "wheel") {
+		SDL_Event event{};
+		event.type = SDL_EVENT_MOUSE_WHEEL;
+		event.wheel.y = x;
+		SDL_PushEvent(&event);
+	} else if (name == "down" || name == "up") {
+		pushKey(SDL_GetScancodeFromName(withSpaces(command[1]).c_str()), name == "down");
+	} else if (name == "type") {
+		m_typed = withSpaces(command[1]);
+		SDL_Event event{};
+		event.type = SDL_EVENT_TEXT_INPUT;
+		event.text.text = m_typed.c_str();
+		SDL_PushEvent(&event);
+	} else if (name == "close") {
+		SDL_Event event{};
+		event.type = SDL_EVENT_QUIT;
+		SDL_PushEvent(&event);
 	} else if (name == "wait") {
 		m_waiting = x;
 	} else if (name == "shot") {

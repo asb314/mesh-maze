@@ -10,6 +10,9 @@ namespace meshmaze {
 
 namespace {
 
+// Un vigilante que va al azar no se aleja de su sitio más de estos pasos.
+constexpr int kPatrolRange = 6;
+
 // Los cristales van en callejones sin salida elegidos al azar: así hay motivo para explorarlos.
 std::vector<int> placeCrystals(const Blueprint& blueprint, int count) {
 	const Maze& maze = blueprint.layout;
@@ -45,8 +48,24 @@ std::vector<GuardPlan> placeGuards(const Maze& maze, int count) {
 
 } // namespace
 
+bool LockPlan::isAt(const Maze& maze, int fromCell, int fromDirection) const {
+	const bool isHere = cell == fromCell && direction == fromDirection;
+	const bool isBehind = cell == maze.neighborOf(fromCell, fromDirection) && direction == oppositeOf(fromDirection);
+	return hasDoor() && (isHere || isBehind);
+}
+
 bool Blueprint::hasZones() const {
 	return std::any_of(materials.begin(), materials.end(), [&](Material material) { return material != materials[0]; });
+}
+
+std::vector<bool> patrolZone(const Blueprint& blueprint, const GuardPlan& guard) {
+	const std::vector<int> fromStart = stepsFrom(blueprint.layout, blueprint.layout.start);
+	const std::vector<int> fromHome = stepsFrom(blueprint.layout, guard.cell);
+	std::vector<bool> zone(fromHome.size());
+	for (std::size_t cell = 0; cell < zone.size(); ++cell) {
+		zone[cell] = fromHome[cell] == 0 || (fromHome[cell] <= kPatrolRange && fromStart[cell] > kSafeSteps);
+	}
+	return zone;
 }
 
 bool isValidSize(const Cell& size) {

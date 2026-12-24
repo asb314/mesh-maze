@@ -123,6 +123,54 @@ void App::startOwnLevel() {
 	}
 }
 
+void App::openEditor(const Blueprint& blueprint, const std::string& path) {
+	m_editor = std::make_unique<EditorScreen>(blueprint, path);
+	openScreen(Screen::Editor);
+}
+
+bool App::saveEditor() {
+	const std::string path = m_library.save(m_editor->blueprint(), m_editor->path());
+	m_editor->finishSave(path);
+	return !path.empty();
+}
+
+// Vuelve a la ficha del nivel. Si es nuevo y no se ha guardado, a la lista.
+void App::closeEditor() {
+	m_ownPath = m_editor->path();
+	m_editor.reset();
+	if (m_isQuitting) {
+		m_isRunning = false;
+	}
+	openScreen(m_library.find(m_ownPath) ? Screen::OwnLevel : Screen::OwnLevels);
+}
+
+// Hace lo que haya pedido el editor con la última tecla o el último clic.
+void App::answerEditor() {
+	switch (m_editor->takeRequest()) {
+	case EditorScreen::Request::None:
+		break;
+	case EditorScreen::Request::Save:
+		saveEditor();
+		break;
+	case EditorScreen::Request::Test:
+		m_origin = Origin::Test;
+		m_levelIndex = -1;
+		startSession(m_editor->testBlueprint());
+		return;
+	case EditorScreen::Request::Leave:
+		if (m_editor->hasChanges()) {
+			openScreen(Screen::EditorExit);
+		} else {
+			closeEditor();
+		}
+		return;
+	}
+	// SDL solo manda letras escritas mientras se le pide.
+	if (m_editor->isTyping() != SDL_TextInputActive(m_window)) {
+		m_editor->isTyping() ? SDL_StartTextInput(m_window) : SDL_StopTextInput(m_window);
+	}
+}
+
 void App::startSession(const Blueprint& blueprint) {
 	m_session = std::make_unique<Session>(blueprint);
 	std::vector<Panel> panels = listWalls(m_session->layout()); // sin las puertas: se dibujan aparte
@@ -146,7 +194,7 @@ void App::restartSession() {
 
 void App::finishSession() {
 	m_isRecord = false;
-	if (m_origin != Origin::Random) {
+	if (m_origin == Origin::Campaign || m_origin == Origin::Own) {
 		const bool isOwn = m_origin == Origin::Own;
 		const std::string id = isOwn ? levelIdOf(m_session->blueprint()) : campaignLevels()[m_levelIndex].id;
 		m_isRecord = m_progress.addResult(id, m_session->stars(), m_session->seconds());
@@ -162,6 +210,8 @@ std::string App::sessionTitle() const {
 		return std::to_string(m_levelIndex + 1) + " · " + blueprint.name;
 	case Origin::Random:
 		return blueprint.name + " · " + blueprint.seed;
+	case Origin::Test:
+		return "Prueba · " + blueprint.name;
 	case Origin::Own:
 		break;
 	}
@@ -233,13 +283,24 @@ void App::handleEvent(const SDL_Event& event) {
 	if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
 		m_usesGamepad = false;
 	}
+	if (m_screen == Screen::Editor && handleEditorEvent(event)) {
+		return;
+	}
 	switch (event.type) {
 	case SDL_EVENT_QUIT:
-		m_isRunning = false;
+		if (m_editor && m_editor->hasChanges() && !m_isQuitting) {
+			m_isQuitting = true; // antes pregunta qué hacer con los cambios
+			openScreen(Screen::EditorExit);
+		} else {
+			m_isRunning = false;
+		}
 		break;
 	case SDL_EVENT_WINDOW_FOCUS_LOST:
 		// Al cambiar de ventana se pausa, y se sueltan las teclas: su «soltar» ya no llegaría.
 		m_heldKeys.clear();
+		if (m_editor) {
+			m_editor->releaseMouse();
+		}
 		if (m_screen == Screen::Playing || m_screen == Screen::Map) {
 			openScreen(Screen::Paused);
 		}
@@ -294,6 +355,27 @@ void App::handleEvent(const SDL_Event& event) {
 	}
 }
 
+// El ratón y el texto, en el editor. Las teclas pasan por handleKey, como siempre.
+bool App::handleEditorEvent(const SDL_Event& event) {
+	if (event.type == SDL_EVENT_MOUSE_MOTION) {
+		const auto [x, y] = toCanvas(event.motion.x, event.motion.y);
+		m_editor->moveMouse(x, y);
+	} else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button != SDL_BUTTON_MIDDLE) {
+		const auto [x, y] = toCanvas(event.button.x, event.button.y);
+		m_editor->pressMouse(x, y, event.button.button == SDL_BUTTON_RIGHT);
+	} else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+		m_editor->releaseMouse();
+	} else if (event.type == SDL_EVENT_MOUSE_WHEEL) {
+		m_editor->turnWheel(event.wheel.y);
+	} else if (event.type == SDL_EVENT_TEXT_INPUT) {
+		m_editor->handleText(event.text.text);
+	} else {
+		return false;
+	}
+	answerEditor();
+	return true;
+}
+
 void App::handleKey(SDL_Scancode key, bool isRepeat) {
 	if (key == SDL_SCANCODE_F11 && !isRepeat) {
 		m_progress.settings.fullscreen = !m_progress.settings.fullscreen;
@@ -302,7 +384,23 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 		buildMenu();
 		return;
 	}
-	if (key == SDL_SCANCODE_ESCAPE && !isRepeat) {
+	// Al dejar la tecla pulsada se repite: borrar o deshacer, sí; entrar y salir de una prueba, no.
+	const bool isSwitch = key == SDL_SCANCODE_F5 || key == SDL_SCANCODE_F6 || key == SDL_SCANCODE_ESCAPE || key == SDL_SCANCODE_TAB;
+	if (isRepeat && isSwitch) {
+		return;
+	}
+	if (m_screen == Screen::Editor) {
+		const auto isHeld = [&](SDL_Scancode left, SDL_Scancode right) { return m_heldKeys.contains(left) || m_heldKeys.contains(right); };
+		const bool isCtrl = isHeld(SDL_SCANCODE_LCTRL, SDL_SCANCODE_RCTRL);
+		m_editor->handleKey(key, isCtrl, isHeld(SDL_SCANCODE_LSHIFT, SDL_SCANCODE_RSHIFT));
+		answerEditor();
+		return;
+	}
+	if (key == SDL_SCANCODE_F5 && m_origin == Origin::Test && m_session) {
+		openScreen(Screen::Editor); // la misma tecla prueba el nivel y vuelve
+		return;
+	}
+	if (key == SDL_SCANCODE_ESCAPE) {
 		goBack();
 		return;
 	}
@@ -363,7 +461,7 @@ void App::goBack() {
 		break; // se sale con «Salir», no por pulsar Esc de más
 	case Screen::Playing:
 	case Screen::Map:
-		openScreen(Screen::Paused);
+		openScreen(m_origin == Origin::Test ? Screen::Editor : Screen::Paused);
 		break;
 	case Screen::Paused:
 		openScreen(Screen::Playing);
@@ -378,7 +476,14 @@ void App::goBack() {
 	case Screen::OwnLevel:
 		openScreen(Screen::OwnLevels);
 		break;
+	case Screen::Editor:
+		break; // lo lleva EditorScreen
+	case Screen::EditorExit:
+		openScreen(Screen::Editor);
+		break;
 	case Screen::Won:
+		openScreen(m_origin == Origin::Test ? Screen::Editor : Screen::Title);
+		break;
 	case Screen::Levels:
 	case Screen::FreeMaze:
 	case Screen::OwnLevels:
@@ -554,13 +659,36 @@ void App::draw() {
 	height = std::min(height, width * 3 / 4);
 	m_band = (fullHeight - height) / 2;
 
+	const float scale = static_cast<float>(height) / Canvas::kHeight;
+	if (m_editor && !m_session) {
+		m_editor->place(static_cast<float>(width) / scale);
+		const Rect& rect = m_editor->viewRect();
+		const auto toPixels = [&](float units) { return static_cast<int>(std::lround(units * scale)); };
+		const Viewport view = {toPixels(rect.x), m_band + height - toPixels(rect.y + rect.h), toPixels(rect.w), toPixels(rect.h)};
+		m_renderer.draw(m_editor->buildScene(m_time), view, scale);
+		glViewport(0, m_band, width, height);
+		m_canvas.begin(width, height);
+		m_editor->draw(m_canvas, m_time);
+		if (m_screen != Screen::Editor) {
+			drawScreen(); // la pregunta de si guardar, encima
+		}
+		return;
+	}
+
 	// 1. El mundo en 3D.
 	const bool isMap = m_screen == Screen::Map || m_screen == Screen::Review;
 	Scene scene;
+	Viewport view = {0, m_band, width, height};
 	if (!m_session) {
 		const Maze& maze = m_backdrop->maze();
-		const Look view = {m_time * 0.12, mapPitchFor(maze) + 0.05};
-		scene = buildMapScene(*m_backdrop, view, maze.longestSide() * 1.17, true, m_time);
+		const Look look = {m_time * 0.12, mapPitchFor(maze) + 0.05};
+		const bool isAside = m_screen == Screen::OwnLevel;
+		scene = buildMapScene(*m_backdrop, look, maze.longestSide() * (isAside ? 1.5 : 1.17), true, m_time);
+		if (isAside) {
+			view.left = width / 2; // al lado del menú, para que se vea bien
+			view.width = width / 2;
+			view.height = height * 2 / 3;
+		}
 	} else if (isMap) {
 		scene = buildMapScene(*m_session, m_mapLook, m_mapDistance, m_screen == Screen::Review, m_time);
 	} else {
@@ -571,7 +699,8 @@ void App::draw() {
 		scene.addCube(m_session->position(), 0.26, 0, palette::kPlayer, 2);
 		scene.addPoint(m_session->position(), palette::kPlayer, 0.3);
 	}
-	m_renderer.draw(scene, m_band, width, height, static_cast<float>(height) / Canvas::kHeight);
+	m_renderer.draw(scene, view, scale);
+	glViewport(0, m_band, width, height);
 
 	// 2. Encima, el marcador y los menús.
 	m_canvas.begin(width, height);
@@ -613,6 +742,9 @@ void App::draw() {
 std::string App::describe() const {
 	std::string text = "pantalla=" + std::to_string(static_cast<int>(m_screen));
 	text += " opcion=" + std::to_string(m_menu.selected());
+	if (m_editor) {
+		text += m_editor->describe();
+	}
 	if (m_session) {
 		text += " nivel=" + std::to_string(m_levelIndex + 1) + " celda=" + std::to_string(m_session->currentCell()) +
 				" cristales=" + std::to_string(m_session->takenCount()) + " tiempo=" + formatTime(m_session->seconds(), true) +

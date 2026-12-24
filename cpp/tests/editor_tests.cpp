@@ -1,0 +1,347 @@
+#include "core/blueprint_check.h"
+#include "core/blueprint_text.h"
+#include "core/editor.h"
+#include "core/random.h"
+#include "core/session.h"
+
+#include "doctest/doctest.h"
+
+#include <algorithm>
+
+using namespace meshmaze;
+
+namespace {
+
+// Un editor con un plano vacío y atajos para dar trazos.
+struct Desk {
+	Editor editor;
+
+	explicit Desk(const Cell& size) : editor(createEmptyBlueprint(size)) {}
+
+	const Blueprint& plan() const { return editor.blueprint(); }
+	const Maze& maze() const { return plan().layout; }
+	int at(int x, int y, int z) const { return maze().indexOf({x, y, z}); }
+
+	void click(Tool tool, const Spot& spot, bool isErasing = false) {
+		editor.tool = tool;
+		editor.press(spot, isErasing);
+		editor.release();
+	}
+	void draw(Tool tool, std::initializer_list<int> cells, bool isErasing = false) {
+		editor.tool = tool;
+		editor.press({*cells.begin(), -1}, isErasing);
+		for (const int cell : cells) {
+			editor.drag({cell, -1});
+		}
+		editor.release();
+	}
+};
+
+// Lo que tiene que cumplir cualquier plano, se le haga lo que se le haga.
+bool isSound(const Blueprint& plan) {
+	const Maze& maze = plan.layout;
+	const int count = maze.cellCount();
+	const auto isInside = [&](int cell) { return cell >= 0 && cell < count; };
+	std::vector<int> things = plan.crystals; // una sola cosa por celda
+	things.push_back(maze.start);
+	things.push_back(maze.exit);
+	bool isRight = isValidSize(maze.size) && static_cast<int>(plan.materials.size()) == count &&
+				   static_cast<int>(maze.links.size()) == count && maze.start != maze.exit;
+	for (const LockPlan& lock : plan.locks) {
+		if (lock.hasKey()) {
+			things.push_back(lock.keyCell);
+		}
+		isRight = isRight && (!lock.hasDoor() || (isInside(lock.cell) && maze.hasLink(lock.cell, lock.direction)));
+	}
+	std::sort(things.begin(), things.end());
+	isRight = isRight && std::all_of(things.begin(), things.end(), isInside) &&
+			  std::adjacent_find(things.begin(), things.end()) == things.end();
+	std::vector<int> homes;
+	for (const GuardPlan& guard : plan.guards) {
+		homes.push_back(guard.cell);
+		isRight = isRight && isInside(guard.cell) && guard.cell != maze.start &&
+				  std::all_of(guard.route.begin(), guard.route.end(), isInside);
+	}
+	std::sort(homes.begin(), homes.end());
+	isRight = isRight && std::adjacent_find(homes.begin(), homes.end()) == homes.end() &&
+			  homes.size() <= static_cast<std::size_t>(kMaxGuards);
+	for (int cell = 0; cell < count && isRight; ++cell) {
+		for (int direction = 0; direction < kDirectionCount; ++direction) {
+			const int beyond = maze.neighborOf(cell, direction);
+			const bool isOpen = maze.hasLink(cell, direction);
+			isRight = isRight && (!isOpen || (beyond >= 0 && maze.hasLink(beyond, oppositeOf(direction))));
+		}
+	}
+	return isRight;
+}
+
+} // namespace
+
+TEST_CASE("Arrastrar abre un pasillo, y con el botón derecho lo cierra") {
+	Desk desk({4, 2, 4});
+	desk.draw(Tool::Passage, {desk.at(0, 0, 0), desk.at(1, 0, 0), desk.at(1, 0, 1)});
+	CHECK(desk.maze().hasLink(desk.at(0, 0, 0), East));
+	CHECK(desk.maze().hasLink(desk.at(1, 0, 0), South));
+	CHECK_FALSE(desk.maze().hasLink(desk.at(0, 0, 0), South));
+	// Si el ratón se salta celdas, el pasillo sale seguido igual.
+	desk.draw(Tool::Passage, {desk.at(0, 0, 3), desk.at(3, 0, 3)});
+	CHECK(findPath(desk.maze(), desk.at(0, 0, 3), desk.at(3, 0, 3)).size() == 4);
+	// Cambiando de planta a medio trazo, sube.
+	desk.draw(Tool::Passage, {desk.at(3, 0, 3), desk.at(3, 1, 3)});
+	CHECK(desk.maze().hasLink(desk.at(3, 0, 3), Up));
+	desk.draw(Tool::Passage, {desk.at(0, 0, 3), desk.at(2, 0, 3)}, true);
+	CHECK(findPath(desk.maze(), desk.at(0, 0, 3), desk.at(3, 0, 3)).empty());
+	CHECK(desk.maze().hasLink(desk.at(2, 0, 3), East));
+}
+
+TEST_CASE("Un clic junto a una pared la quita y otro la vuelve a poner; en medio de la celda no hace nada") {
+	Desk desk({3, 1, 3});
+	const int cell = desk.at(1, 0, 1);
+	desk.click(Tool::Passage, {cell, West});
+	CHECK(desk.maze().hasLink(cell, West));
+	desk.click(Tool::Passage, {cell, West});
+	CHECK_FALSE(desk.maze().hasLink(cell, West));
+	const int revision = desk.editor.revision();
+	desk.editor.undo();
+	desk.editor.undo();
+	CHECK_FALSE(desk.editor.canUndo());
+	desk.click(Tool::Passage, {cell, -1});
+	desk.click(Tool::Passage, {desk.at(0, 0, 0), West}); // la pared de fuera no se toca
+	CHECK_FALSE(desk.editor.canUndo());
+	CHECK(desk.editor.revision() > revision);
+}
+
+TEST_CASE("Subidas, cristales y paredes se ponen arrastrando y se quitan igual") {
+	Desk desk({4, 2, 2});
+	desk.draw(Tool::Hatch, {desk.at(0, 0, 0), desk.at(2, 0, 0)});
+	for (int x = 0; x < 3; ++x) {
+		CHECK(desk.maze().hasLink(desk.at(x, 0, 0), Up));
+	}
+	desk.click(Tool::Hatch, {desk.at(3, 1, 0), -1}); // de la última planta no se sube
+	CHECK_FALSE(desk.maze().hasLink(desk.at(3, 0, 0), Up));
+	desk.click(Tool::Hatch, {desk.at(1, 1, 0), -1}, true); // desde arriba, se quita la bajada
+	CHECK_FALSE(desk.maze().hasLink(desk.at(1, 0, 0), Up));
+
+	desk.draw(Tool::Crystal, {desk.at(0, 0, 0), desk.at(3, 0, 0)});
+	CHECK(desk.plan().crystals.size() == 3); // en el inicio no
+	desk.draw(Tool::Crystal, {desk.at(1, 0, 0), desk.at(2, 0, 0)}, true);
+	CHECK(desk.plan().crystals == std::vector<int>{desk.at(3, 0, 0)});
+
+	desk.editor.material = Material::Wood;
+	desk.draw(Tool::Material, {desk.at(0, 1, 0), desk.at(0, 1, 1)});
+	CHECK(desk.plan().materials[desk.at(0, 1, 1)] == Material::Wood);
+	desk.click(Tool::Material, {desk.at(0, 1, 1), -1}, true);
+	CHECK(desk.plan().materials[desk.at(0, 1, 1)] == Material::Plain);
+}
+
+TEST_CASE("El inicio se arrastra sin borrar lo que hay por el camino, y encima de la salida se cambian") {
+	Desk desk({5, 1, 2});
+	desk.click(Tool::Crystal, {desk.at(1, 0, 0), -1});
+	desk.click(Tool::Crystal, {desk.at(3, 0, 0), -1});
+	desk.draw(Tool::Start, {desk.at(0, 0, 0), desk.at(1, 0, 0), desk.at(2, 0, 0), desk.at(3, 0, 0)});
+	CHECK(desk.maze().start == desk.at(3, 0, 0));
+	CHECK(desk.plan().crystals == std::vector<int>{desk.at(1, 0, 0)}); // solo desaparece el de su celda
+	const int exit = desk.maze().exit;
+	desk.click(Tool::Start, {exit, -1});
+	CHECK(desk.maze().start == exit);
+	CHECK(desk.maze().exit == desk.at(3, 0, 0));
+	desk.click(Tool::Exit, {desk.maze().exit, -1}, true); // siempre hay una salida
+	desk.click(Tool::Guard, {desk.at(0, 0, 1), -1});
+	desk.click(Tool::Start, {desk.at(0, 0, 1), -1}); // donde hay un vigilante, no
+	CHECK(desk.maze().start == exit);
+	CHECK(isSound(desk.plan()));
+}
+
+TEST_CASE("Vigilantes: se ponen, se eligen, se mueven y se les marca la ronda") {
+	Desk desk({5, 1, 5});
+	Editor& editor = desk.editor;
+	desk.click(Tool::Guard, {desk.at(2, 0, 2), -1});
+	REQUIRE(desk.plan().guards.size() == 1);
+	CHECK(editor.guard() == 0);
+	desk.click(Tool::Guard, {desk.at(3, 0, 3), -1}); // el elegido se cambia de sitio
+	REQUIRE(desk.plan().guards.size() == 1);
+	CHECK(desk.plan().guards[0].cell == desk.at(3, 0, 3));
+	editor.selectGuard(1); // uno nuevo
+	desk.draw(Tool::Guard, {desk.at(1, 0, 1), desk.at(2, 0, 1), desk.at(3, 0, 1)});
+	REQUIRE(desk.plan().guards.size() == 2);
+	CHECK(desk.plan().guards[1].cell == desk.at(3, 0, 1));
+
+	editor.setPatrol(Patrol::Route);
+	desk.click(Tool::Guard, {desk.at(0, 0, 4), -1});
+	desk.draw(Tool::Guard, {desk.at(1, 0, 4), desk.at(2, 0, 4), desk.at(4, 0, 4)}); // el punto se lleva al sitio
+	CHECK(desk.plan().guards[1].route == std::vector<int>{desk.at(0, 0, 4), desk.at(4, 0, 4)});
+	desk.click(Tool::Guard, {desk.at(0, 0, 4), -1}, true);
+	CHECK(desk.plan().guards[1].route == std::vector<int>{desk.at(4, 0, 4)});
+	// Pulsar encima de otro lo elige sin cambiar nada; arrastrarlo lo mueve.
+	desk.click(Tool::Guard, {desk.at(3, 0, 3), -1});
+	CHECK(editor.guard() == 0);
+	desk.draw(Tool::Guard, {desk.at(3, 0, 3), desk.at(2, 0, 3)});
+	CHECK(desk.plan().guards[0].cell == desk.at(2, 0, 3));
+	desk.draw(Tool::Guard, {desk.at(2, 0, 3), desk.at(3, 0, 1)}); // en la celda de otro no cabe
+	CHECK(desk.plan().guards[0].cell == desk.at(2, 0, 3));
+	desk.click(Tool::Guard, {desk.maze().start, -1}); // y en el inicio tampoco
+	CHECK(desk.plan().guards[0].cell == desk.at(2, 0, 3));
+
+	editor.selectGuard(2);
+	desk.click(Tool::Guard, {desk.at(4, 0, 0), -1});
+	editor.selectGuard(3); // no hay más sitio
+	desk.click(Tool::Guard, {desk.at(4, 0, 1), -1});
+	CHECK(desk.plan().guards.size() == 3);
+	desk.click(Tool::Guard, {desk.at(2, 0, 3), -1}, true);
+	CHECK(desk.plan().guards.size() == 2);
+	CHECK(isSound(desk.plan()));
+}
+
+TEST_CASE("Una puerta va en un lado de la celda y abre el paso; su llave, en el medio") {
+	Desk desk({4, 2, 2});
+	Editor& editor = desk.editor;
+	const int cell = desk.at(1, 0, 0);
+	desk.click(Tool::Lock, {cell, East});
+	desk.click(Tool::Lock, {cell, -1});
+	CHECK(desk.plan().locks[0] == LockPlan{cell, East, cell});
+	CHECK(desk.maze().hasLink(cell, East));
+	// La misma puerta en otro sitio: se mueve. En la trampilla también vale.
+	desk.click(Tool::Lock, {cell, Up});
+	CHECK(desk.plan().locks[0].direction == Up);
+	CHECK(desk.maze().hasLink(cell, East)); // el paso de antes sigue abierto
+	// Otro color, en el mismo sitio desde el otro lado: lo sustituye.
+	editor.lock = 2;
+	desk.click(Tool::Lock, {desk.at(1, 1, 0), Down});
+	CHECK_FALSE(desk.plan().locks[0].hasDoor());
+	CHECK(desk.plan().locks[2].hasDoor());
+	// Poner una pared se lleva la puerta.
+	desk.click(Tool::Hatch, {cell, -1}, true);
+	CHECK_FALSE(desk.plan().locks[2].hasDoor());
+	// Una llave no quita el inicio ni la salida, y una cosa quita otra.
+	desk.click(Tool::Lock, {desk.maze().start, -1});
+	CHECK_FALSE(desk.plan().locks[2].hasKey());
+	desk.click(Tool::Crystal, {cell, -1});
+	CHECK_FALSE(desk.plan().locks[0].hasKey());
+	desk.click(Tool::Lock, {cell, -1});
+	CHECK(desk.plan().crystals.empty());
+	desk.click(Tool::Lock, {cell, -1}, true);
+	CHECK_FALSE(desk.plan().locks[2].hasKey());
+}
+
+TEST_CASE("Deshacer y rehacer van trazo a trazo, y saben si queda algo sin guardar") {
+	Desk desk({6, 1, 2});
+	Editor& editor = desk.editor;
+	CHECK_FALSE(editor.hasChanges());
+	desk.draw(Tool::Passage, {desk.at(0, 0, 0), desk.at(5, 0, 0)}); // cinco pasos, un solo trazo
+	const Blueprint drawn = desk.plan();
+	desk.click(Tool::Crystal, {desk.at(2, 0, 0), -1});
+	CHECK(editor.hasChanges());
+	CHECK(editor.undo() == desk.at(2, 0, 0)); // dice dónde estaba lo deshecho
+	CHECK(desk.plan() == drawn);
+	editor.undo();
+	CHECK_FALSE(editor.hasChanges());
+	CHECK_FALSE(editor.canUndo());
+	CHECK(editor.undo() == -1);
+	editor.redo();
+	CHECK(desk.plan() == drawn);
+	editor.markSaved();
+	editor.redo();
+	CHECK(editor.hasChanges());
+	editor.undo();
+	CHECK_FALSE(editor.hasChanges());
+	desk.click(Tool::Crystal, {desk.at(3, 0, 0), -1});
+	CHECK_FALSE(editor.canRedo()); // un cambio nuevo olvida lo deshecho
+	// Un clic que no cambia nada no cuenta.
+	desk.click(Tool::Start, {desk.maze().start, -1});
+	CHECK(editor.undo() == desk.at(3, 0, 0));
+}
+
+TEST_CASE("Cambiar las medidas conserva lo que cabe y deja el plano en orden") {
+	const Blueprint before = createBlueprint({"x", "", "", 6, "medidas", true, false, Material::Mixed, 5, 3, 3});
+	Editor editor(before);
+	editor.resize({8, 7, 6});
+	const Blueprint& plan = editor.blueprint();
+	CHECK(isSound(plan));
+	CHECK(plan.crystals.size() == before.crystals.size());
+	for (int index = 0; index < before.layout.cellCount(); ++index) {
+		const int moved = plan.layout.indexOf(before.layout.cellOf(index));
+		REQUIRE(plan.layout.links[moved] == before.layout.links[index]);
+		REQUIRE(plan.materials[moved] == before.materials[index]);
+	}
+	editor.resize({6, 6, 6});
+	CHECK(plan.layout == before.layout);
+	CHECK(plan.locks == before.locks);
+	CHECK(plan.guards == before.guards);
+	editor.resize({3, 1, 2});
+	CHECK(isSound(plan));
+	const Blueprint small = plan;
+	editor.resize({1, 1, 2}); // no se admite
+	CHECK(plan == small);
+	editor.undo();
+	CHECK(plan.layout == before.layout);
+}
+
+TEST_CASE("Los pasillos al azar respetan lo que ya hay puesto, y vaciar solo deja el nombre y las medidas") {
+	Desk desk({7, 3, 5});
+	Editor& editor = desk.editor;
+	editor.setTexts("Prueba", "Un consejo");
+	desk.click(Tool::Crystal, {desk.at(3, 1, 2), -1});
+	desk.click(Tool::Lock, {desk.at(3, 1, 2), West});
+	desk.click(Tool::Lock, {desk.at(1, 0, 0), -1});
+	editor.shufflePassages("abc");
+	CHECK(isSound(desk.plan()));
+	CHECK(desk.plan().crystals.size() == 1);
+	CHECK(desk.plan().locks[0].hasDoor());
+	CHECK(findPath(desk.maze(), desk.maze().start, desk.maze().exit).size() > 1);
+	editor.clear();
+	CHECK(desk.plan().name == "Prueba");
+	CHECK(desk.plan().crystals.empty());
+	CHECK(desk.maze().size == Cell{7, 3, 5});
+}
+
+TEST_CASE("Miles de órdenes al azar nunca dejan un plano imposible") {
+	for (const char* seed : {"uno", "dos", "tres"}) {
+		Random random(seed);
+		Editor editor(createEmptyBlueprint({5, 2, 4}));
+		for (int step = 0; step < 3000; ++step) {
+			const int count = editor.blueprint().layout.cellCount();
+			const auto anySpot = [&] { return Spot{random.below(count), random.below(kDirectionCount + 1) - 1}; };
+			const int choice = random.below(24);
+			if (choice == 0) {
+				editor.resize({2 + random.below(6), 1 + random.below(3), 2 + random.below(6)});
+			} else if (choice == 1) {
+				editor.shufflePassages(std::to_string(step));
+			} else if (choice == 2) {
+				editor.setPatrol(static_cast<Patrol>(random.below(3)));
+			} else if (choice < 5) {
+				editor.undo();
+			} else if (choice < 7) {
+				editor.redo();
+			} else {
+				editor.tool = static_cast<Tool>(random.below(kToolCount));
+				editor.lock = random.below(kMaxDoors);
+				editor.material = static_cast<Material>(random.below(kMaterialCount - 1));
+				editor.selectGuard(random.below(kMaxGuards + 1));
+				editor.press(anySpot(), random.below(4) == 0);
+				for (int i = random.below(5); i > 0; --i) {
+					editor.drag(anySpot());
+				}
+				editor.release();
+			}
+			CAPTURE(step);
+			CAPTURE(choice);
+			REQUIRE(isSound(editor.blueprint()));
+			if (step % 50 == 0) {
+				// Se puede guardar, volver a leer, revisar y poner en marcha.
+				std::string error;
+				const auto copy = readBlueprint(writeBlueprint(editor.blueprint()), error);
+				CAPTURE(error);
+				REQUIRE(copy);
+				CHECK(writeBlueprint(*copy) == writeBlueprint(editor.blueprint()));
+				checkBlueprint(*copy);
+				Session session(*copy);
+				session.step({1, 0, false, false}, 1.0 / 120);
+			}
+		}
+		// Deshaciendo todo se vuelve al principio... si no hay más pasos de los que recuerda.
+		while (editor.canUndo()) {
+			editor.undo();
+			REQUIRE(isSound(editor.blueprint()));
+		}
+	}
+}

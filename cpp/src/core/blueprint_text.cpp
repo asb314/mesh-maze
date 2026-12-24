@@ -26,12 +26,8 @@ constexpr int kCellWidth = 4;
 
 // La puerta que tapa el paso de una celda en una dirección, como letra, o '\0'.
 char doorLetter(const Blueprint& blueprint, int cell, int direction) {
-	const int beyond = blueprint.layout.neighborOf(cell, direction);
 	for (int color = 0; color < kMaxDoors; ++color) {
-		const LockPlan& lock = blueprint.locks[color];
-		const bool isHere = lock.cell == cell && lock.direction == direction;
-		const bool isBehind = lock.cell == beyond && lock.direction == oppositeOf(direction);
-		if (lock.hasDoor() && (isHere || isBehind)) {
+		if (blueprint.locks[color].isAt(blueprint.layout, cell, direction)) {
 			return static_cast<char>('A' + color);
 		}
 	}

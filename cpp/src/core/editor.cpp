@@ -1,0 +1,433 @@
+#include "core/editor.h"
+
+#include <algorithm>
+#include <utility>
+
+namespace meshmaze {
+
+namespace {
+
+constexpr std::size_t kUndoSteps = 200;
+
+// Una celda en la que dos planos no coinciden, o -1 si la diferencia no está en ningún sitio concreto.
+int findChange(const Blueprint& before, const Blueprint& after) {
+	const Maze& maze = after.layout;
+	if (before.layout.size != maze.size) {
+		return -1;
+	}
+	for (int cell = 0; cell < maze.cellCount(); ++cell) {
+		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell]) {
+			return cell;
+		}
+	}
+	if (before.layout.start != maze.start) {
+		return maze.start;
+	}
+	if (before.layout.exit != maze.exit) {
+		return maze.exit;
+	}
+	for (const auto& [one, other] : {std::pair{&after.crystals, &before.crystals}, {&before.crystals, &after.crystals}}) {
+		for (const int cell : *one) {
+			if (std::find(other->begin(), other->end(), cell) == other->end()) {
+				return cell;
+			}
+		}
+	}
+	for (int color = 0; color < kMaxDoors; ++color) {
+		const LockPlan& one = after.locks[color];
+		const LockPlan& other = before.locks[color];
+		if (one.keyCell != other.keyCell) {
+			return one.hasKey() ? one.keyCell : other.keyCell;
+		}
+		if (one != other) {
+			return one.hasDoor() ? one.cell : other.cell;
+		}
+	}
+	for (std::size_t i = 0; i < std::max(before.guards.size(), after.guards.size()); ++i) {
+		if (i >= after.guards.size() || i >= before.guards.size() || before.guards[i] != after.guards[i]) {
+			return i < after.guards.size() ? after.guards[i].cell : before.guards[i].cell;
+		}
+	}
+	return -1;
+}
+
+} // namespace
+
+// ---------------------------------------------------------------------------------------------
+// Deshacer
+// ---------------------------------------------------------------------------------------------
+
+void Editor::begin() {
+	m_before = m_blueprint;
+}
+
+void Editor::commit() {
+	if (m_blueprint == m_before) {
+		return;
+	}
+	m_undo.push_back(std::move(m_before));
+	if (m_undo.size() > kUndoSteps) {
+		m_undo.erase(m_undo.begin());
+	}
+	m_redo.clear();
+	++m_revision;
+}
+
+int Editor::swapWith(std::vector<Blueprint>& from, std::vector<Blueprint>& to) {
+	if (from.empty() || m_isDrawing) {
+		return -1;
+	}
+	to.push_back(std::exchange(m_blueprint, std::move(from.back())));
+	from.pop_back();
+	m_guard = std::min(m_guard, static_cast<int>(m_blueprint.guards.size()));
+	++m_revision;
+	return findChange(to.back(), m_blueprint);
+}
+
+int Editor::undo() {
+	return swapWith(m_undo, m_redo);
+}
+
+int Editor::redo() {
+	return swapWith(m_redo, m_undo);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Trazos
+// ---------------------------------------------------------------------------------------------
+
+void Editor::press(const Spot& spot, bool isErasing) {
+	if (m_isDrawing || spot.cell < 0) {
+		return;
+	}
+	begin();
+	m_isDrawing = true;
+	m_isErasing = isErasing;
+	m_hasMoved = false;
+	m_isMovingGuard = false;
+	if (tool == Tool::Guard && !isErasing) {
+		// Pulsar encima de un vigilante lo elige. Con uno de ronda elegido, pulsar en otro sitio añade un punto.
+		const std::vector<GuardPlan>& guards = m_blueprint.guards;
+		const int found = findGuard(spot.cell);
+		m_guard = found >= 0 ? found : m_guard;
+		const bool isNew = m_guard == static_cast<int>(guards.size());
+		m_isMovingGuard = found >= 0 || (!isNew && guards[m_guard].patrol != Patrol::Route);
+	}
+	m_isMovingDoor = tool == Tool::Lock && spot.direction >= 0;
+	m_spot = spot;
+	if (tool != Tool::Passage) {
+		apply(spot); // los pasos esperan a ver si se arrastra
+	}
+	++m_revision;
+}
+
+void Editor::drag(const Spot& spot) {
+	if (!m_isDrawing || spot.cell < 0 || spot == m_spot) {
+		return;
+	}
+	++m_revision;
+	const bool isMoving = tool == Tool::Start || tool == Tool::Exit || tool == Tool::Guard || tool == Tool::Lock;
+	if (isMoving && !m_isErasing) {
+		// Lo que se lleva con el ratón no debe borrar aquello por lo que pasa: se vuelve a como estaba todo
+		// y se pone en el sitio nuevo.
+		if (!m_isMovingDoor || spot.direction >= 0) {
+			m_spot = spot;
+			m_blueprint = m_before;
+			apply(m_isMovingDoor ? spot : Spot{spot.cell, -1});
+		}
+		return;
+	}
+
+	const Maze& maze = m_blueprint.layout;
+	const Cell to = maze.cellOf(spot.cell);
+	// El ratón puede saltarse celdas si va deprisa: se recorren todas, primero a lo ancho.
+	for (const int axis : {0, 2, 1}) {
+		while (maze.cellOf(m_spot.cell)[axis] != to[axis]) {
+			const int direction = axis * 2 + (to[axis] > maze.cellOf(m_spot.cell)[axis] ? 0 : 1);
+			const int next = maze.neighborOf(m_spot.cell, direction);
+			if (tool == Tool::Passage) {
+				setPassage(m_spot.cell, direction, !m_isErasing);
+			}
+			m_hasMoved = true;
+			m_spot = {next, -1};
+			if (tool != Tool::Passage) {
+				apply(m_spot);
+			}
+		}
+	}
+	m_spot = spot;
+}
+
+void Editor::release() {
+	if (!m_isDrawing) {
+		return;
+	}
+	m_isDrawing = false;
+	if (tool == Tool::Passage && !m_hasMoved && m_spot.direction >= 0) {
+		// Un clic junto a una pared la quita, y junto a un paso, la pone.
+		const bool isOpen = m_blueprint.layout.hasLink(m_spot.cell, m_spot.direction);
+		setPassage(m_spot.cell, m_spot.direction, !isOpen && !m_isErasing);
+	}
+	commit();
+}
+
+// Lo que hace la herramienta en un sitio, al pulsar y en cada celda por la que se arrastra.
+void Editor::apply(const Spot& spot) {
+	Blueprint& plan = m_blueprint;
+	const int cell = spot.cell;
+	switch (tool) {
+	case Tool::Passage:
+		break; // lo llevan drag() y release()
+	case Tool::Hatch: {
+		// Al quitar, si no se sube, se quita la bajada.
+		const bool isDown = m_isErasing && !plan.layout.hasLink(cell, Up);
+		setPassage(cell, isDown ? Down : Up, !m_isErasing);
+		break;
+	}
+	case Tool::Start:
+	case Tool::Exit: {
+		int& mine = tool == Tool::Start ? plan.layout.start : plan.layout.exit;
+		int& other = tool == Tool::Start ? plan.layout.exit : plan.layout.start;
+		if (m_isErasing || mine == cell) {
+			break; // siempre hay uno: se mueve, no se quita
+		}
+		const int start = tool == Tool::Start ? cell : other == cell ? mine : other;
+		if (findGuard(start) >= 0) {
+			break; // no se empieza encima de un vigilante
+		}
+		if (other == cell) {
+			other = mine; // se cambian el sitio
+		}
+		removeThings(cell);
+		mine = cell;
+		break;
+	}
+	case Tool::Crystal:
+		if (m_isErasing) {
+			std::erase(plan.crystals, cell);
+		} else if (!hasFixedThing(cell)) {
+			removeThings(cell);
+			plan.crystals.push_back(cell);
+		}
+		break;
+	case Tool::Guard:
+		applyGuard(cell);
+		break;
+	case Tool::Lock:
+		applyLock(spot);
+		break;
+	case Tool::Material:
+		plan.materials[cell] = m_isErasing ? Material::Plain : material;
+		break;
+	}
+}
+
+int Editor::findGuard(int cell) const {
+	const std::vector<GuardPlan>& guards = m_blueprint.guards;
+	const auto found = std::find_if(guards.begin(), guards.end(), [&](const GuardPlan& guard) { return guard.cell == cell; });
+	return found == guards.end() ? -1 : static_cast<int>(found - guards.begin());
+}
+
+void Editor::applyGuard(int cell) {
+	std::vector<GuardPlan>& guards = m_blueprint.guards;
+	const int found = findGuard(cell);
+	if (m_isErasing) {
+		if (found >= 0) {
+			guards.erase(guards.begin() + found);
+			m_guard = std::min(m_guard, static_cast<int>(guards.size()));
+		} else if (m_guard < static_cast<int>(guards.size())) {
+			std::erase(guards[m_guard].route, cell);
+		}
+		return;
+	}
+	if (found >= 0 || cell == m_blueprint.layout.start) {
+		return; // en el inicio no: atraparía nada más empezar
+	}
+	if (m_guard == static_cast<int>(guards.size())) {
+		if (m_guard < kMaxGuards) {
+			guards.push_back({cell});
+		}
+	} else if (m_isMovingGuard) {
+		guards[m_guard].cell = cell;
+	} else {
+		guards[m_guard].route.push_back(cell); // el siguiente punto de su ronda
+	}
+}
+
+void Editor::applyLock(const Spot& spot) {
+	Blueprint& plan = m_blueprint;
+	LockPlan& mine = plan.locks[lock];
+	if (spot.direction < 0) {
+		if (m_isErasing) {
+			for (LockPlan& other : plan.locks) {
+				other.keyCell = other.keyCell == spot.cell ? -1 : other.keyCell;
+			}
+		} else if (!hasFixedThing(spot.cell)) {
+			removeThings(spot.cell);
+			mine.keyCell = spot.cell;
+		}
+		return;
+	}
+	const int beyond = plan.layout.neighborOf(spot.cell, spot.direction);
+	if (beyond < 0) {
+		return;
+	}
+	for (LockPlan& other : plan.locks) {
+		if (other.isAt(plan.layout, spot.cell, spot.direction)) {
+			other.cell = -1; // donde había otra, se cambia
+		}
+	}
+	if (!m_isErasing) {
+		mine.cell = spot.cell;
+		mine.direction = spot.direction;
+		setLink(plan.layout, spot.cell, spot.direction, true);
+	}
+}
+
+// Abre o cierra un paso. Si se cierra uno con puerta, la puerta desaparece.
+void Editor::setPassage(int cell, int direction, bool isOpen) {
+	Maze& maze = m_blueprint.layout;
+	if (maze.neighborOf(cell, direction) < 0) {
+		return;
+	}
+	setLink(maze, cell, direction, isOpen);
+	for (LockPlan& other : m_blueprint.locks) {
+		if (!isOpen && other.isAt(maze, cell, direction)) {
+			other.cell = -1;
+		}
+	}
+}
+
+bool Editor::hasFixedThing(int cell) const {
+	return cell == m_blueprint.layout.start || cell == m_blueprint.layout.exit;
+}
+
+// En una celda cabe una sola cosa: lo que se pone quita lo que hubiera. Los vigilantes van aparte.
+void Editor::removeThings(int cell) {
+	std::erase(m_blueprint.crystals, cell);
+	for (LockPlan& other : m_blueprint.locks) {
+		other.keyCell = other.keyCell == cell ? -1 : other.keyCell;
+	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// Otros cambios
+// ---------------------------------------------------------------------------------------------
+
+void Editor::selectGuard(int guard) {
+	m_guard = std::clamp(guard, 0, static_cast<int>(m_blueprint.guards.size()));
+}
+
+void Editor::setPatrol(Patrol patrol) {
+	if (m_guard < static_cast<int>(m_blueprint.guards.size())) {
+		begin();
+		m_blueprint.guards[m_guard].patrol = patrol;
+		commit();
+	}
+}
+
+void Editor::setGravity(bool gravity) {
+	begin();
+	m_blueprint.gravity = gravity;
+	commit();
+}
+
+void Editor::setTexts(const std::string& name, const std::string& tip) {
+	begin();
+	m_blueprint.name = name;
+	m_blueprint.tip = tip;
+	commit();
+}
+
+void Editor::resize(const Cell& size) {
+	if (!isValidSize(size) || m_isDrawing) {
+		return;
+	}
+	begin();
+	const Blueprint old = m_blueprint;
+	const Maze& from = old.layout;
+	Blueprint& plan = m_blueprint;
+	const Blueprint empty = createEmptyBlueprint(size);
+	plan.layout = empty.layout;
+	plan.materials = empty.materials;
+	Maze& to = plan.layout;
+
+	// El número de cada celda cambia con las medidas. Las que ya no caben pasan a ser -1.
+	const auto move = [&](int index) {
+		if (index < 0) {
+			return -1;
+		}
+		const Cell cell = from.cellOf(index);
+		return cell[0] < size[0] && cell[1] < size[1] && cell[2] < size[2] ? to.indexOf(cell) : -1;
+	};
+	const auto moveInside = [&](int index) {
+		const Cell cell = from.cellOf(index);
+		return to.indexOf({std::min(cell[0], size[0] - 1), std::min(cell[1], size[1] - 1), std::min(cell[2], size[2] - 1)});
+	};
+	const auto moveAll = [&](std::vector<int>& cells) {
+		for (int& cell : cells) {
+			cell = move(cell);
+		}
+		std::erase(cells, -1);
+	};
+
+	for (int index = 0; index < to.cellCount(); ++index) {
+		// Las celdas nuevas siguen con la pared de la más cercana.
+		const Cell cell = to.cellOf(index);
+		const Cell near = {std::min(cell[0], from.size[0] - 1), std::min(cell[1], from.size[1] - 1), std::min(cell[2], from.size[2] - 1)};
+		plan.materials[index] = old.materials[from.indexOf(near)];
+		for (const int direction : {East, Up, South}) {
+			const bool isOpen = near == cell && from.hasLink(from.indexOf(cell), direction);
+			if (isOpen && to.neighborOf(index, direction) >= 0) {
+				setLink(to, index, direction, true);
+			}
+		}
+	}
+	to.start = moveInside(from.start);
+	to.exit = moveInside(from.exit);
+	if (to.start == to.exit) {
+		to.exit = to.start == to.cellCount() - 1 ? 0 : to.cellCount() - 1;
+	}
+	moveAll(plan.crystals);
+	for (LockPlan& other : plan.locks) {
+		const int beyond = other.hasDoor() ? move(from.neighborOf(other.cell, other.direction)) : -1;
+		other.cell = beyond < 0 ? -1 : move(other.cell);
+		other.keyCell = move(other.keyCell);
+	}
+	for (GuardPlan& guard : plan.guards) {
+		guard.cell = move(guard.cell);
+		moveAll(guard.route);
+	}
+	std::erase_if(plan.guards, [&](const GuardPlan& guard) { return guard.cell < 0 || guard.cell == to.start; });
+	// El inicio y la salida pueden haber caído donde ya había algo.
+	removeThings(to.start);
+	removeThings(to.exit);
+	selectGuard(m_guard);
+	commit();
+}
+
+void Editor::shufflePassages(const std::string& seed) {
+	begin();
+	Maze& maze = m_blueprint.layout;
+	maze.links = generateMaze(maze.size, seed).links;
+	for (const LockPlan& other : m_blueprint.locks) {
+		if (other.hasDoor()) {
+			setLink(maze, other.cell, other.direction, true);
+		}
+	}
+	commit();
+}
+
+void Editor::clear() {
+	begin();
+	Blueprint empty = createEmptyBlueprint(m_blueprint.layout.size);
+	empty.name = m_blueprint.name;
+	empty.tip = m_blueprint.tip;
+	empty.seed = m_blueprint.seed;
+	empty.gravity = m_blueprint.gravity;
+	m_blueprint = empty;
+	m_guard = 0;
+	commit();
+}
+
+} // namespace meshmaze

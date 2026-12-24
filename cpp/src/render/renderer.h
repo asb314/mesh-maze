@@ -68,6 +68,18 @@ private:
 	void addTurnedBox(const Vec3& center, const Vec3& half, double angle, const Color3& color, double width);
 };
 
+// En qué punto de la pantalla cae un punto del laberinto: x e y, de -1 a 1, y la distancia hacia delante,
+// que es negativa si está detrás de la cámara.
+Vec3 projectPoint(const Matrix& viewProjection, const Vec3& point);
+
+// Un trozo de la ventana, en píxeles. `bottom` se cuenta desde abajo, como en OpenGL.
+struct Viewport {
+	int left = 0;
+	int bottom = 0;
+	int width = 1;
+	int height = 1;
+};
+
 // Dibuja el mundo en 3D. Los menús y el texto van aparte, en Canvas.
 class Renderer {
 public:
@@ -75,9 +87,8 @@ public:
 
 	// Al empezar un laberinto: sube sus paredes a la tarjeta gráfica. `looks` lleva el aspecto de cada una.
 	void setPanels(const std::vector<Panel>& panels, const std::vector<PanelLook>& looks);
-	// Dibuja en un trozo de la ventana, en píxeles: todo el ancho, y `height` de alto a partir de `bottom`,
-	// que se cuenta desde abajo. `lineScale` son los píxeles por unidad de grosor.
-	void draw(const Scene& scene, int bottom, int width, int height, float lineScale);
+	// Borra la ventana y dibuja en ese trozo. `lineScale` son los píxeles por unidad de grosor.
+	void draw(const Scene& scene, const Viewport& view, float lineScale);
 
 	static Matrix viewProjection(const Camera& camera, double aspect);
 

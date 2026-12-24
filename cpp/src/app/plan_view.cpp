@@ -1,0 +1,256 @@
+#include "app/plan_view.h"
+
+#include "app/hud.h"
+#include "app/palette.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace meshmaze {
+
+namespace {
+
+constexpr float kLargestSide = 72;
+constexpr float kEdgeReach = 0.28f; // más cerca del borde que esto, se señala el lado y no la celda
+constexpr float kHatchSize = 0.36f; // las flechas de subir y bajar, en las esquinas de la derecha
+
+Rgba toRgba(const Color3& color, float shade, float opacity = 1) {
+	return {color[0] * shade, color[1] * shade, color[2] * shade, opacity};
+}
+
+// Las flechas de subir y bajar de una celda.
+Rect hatchRect(const Rect& cell, int direction) {
+	const float size = cell.w * kHatchSize;
+	const float margin = cell.w * 0.05f;
+	return {cell.x + cell.w - size - margin, direction == Up ? cell.y + margin : cell.y + cell.h - size - margin, size, size};
+}
+
+} // namespace
+
+void PlanView::place(const Rect& area, const Maze& maze) {
+	m_area = area;
+	const auto columns = static_cast<float>(maze.size[0]);
+	const auto rows = static_cast<float>(maze.size[2]);
+	m_side = std::min({(area.w - 8) / columns, (area.h - 8) / rows, kLargestSide});
+	m_left = area.x + (area.w - m_side * columns) / 2;
+	m_top = area.y + (area.h - m_side * rows) / 2;
+}
+
+Rect PlanView::rectOf(const Cell& cell) const {
+	return {m_left + static_cast<float>(cell[0]) * m_side, m_top + static_cast<float>(cell[2]) * m_side, m_side, m_side};
+}
+
+// Una barra en un lado de la celda. `length` es su largo, en celdas.
+Rect PlanView::sideOf(const Cell& cell, int direction, float length, float thickness) const {
+	const Rect rect = rectOf(cell);
+	const float half = m_side * length / 2;
+	const float middleX = rect.x + rect.w / 2;
+	const float middleY = rect.y + rect.h / 2;
+	const float reach = signOf(direction) * m_side / 2;
+	if (axisOf(direction) == 0) {
+		return {middleX + reach - thickness / 2, middleY - half, thickness, half * 2};
+	}
+	return {middleX - half, middleY + reach - thickness / 2, half * 2, thickness};
+}
+
+Spot PlanView::spotAt(float x, float y, const Maze& maze, int floor, bool withHatches) const {
+	if (!m_area.contains(x, y)) {
+		return {};
+	}
+	const float column = (x - m_left) / m_side;
+	const float row = (y - m_top) / m_side;
+	const Cell cell = {static_cast<int>(std::floor(column)), floor, static_cast<int>(std::floor(row))};
+	if (cell[0] < 0 || cell[2] < 0 || cell[0] >= maze.size[0] || cell[2] >= maze.size[2]) {
+		return {};
+	}
+	Spot spot = {maze.indexOf(cell), -1};
+	if (withHatches) {
+		for (const int direction : {Up, Down}) {
+			if (maze.hasLink(spot.cell, direction) && hatchRect(rectOf(cell), direction).contains(x, y)) {
+				spot.direction = direction;
+				return spot;
+			}
+		}
+	}
+	const float u = column - static_cast<float>(cell[0]);
+	const float v = row - static_cast<float>(cell[2]);
+	float nearest = kEdgeReach;
+	for (const auto& [direction, distance] : {std::pair{East, 1 - u}, {West, u}, {South, 1 - v}, {North, v}}) {
+		if (distance < nearest) {
+			nearest = distance;
+			spot.direction = direction;
+		}
+	}
+	return spot;
+}
+
+void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const {
+	const Maze& maze = plan.layout;
+	for (int z = 0; z < maze.size[2]; ++z) {
+		for (int x = 0; x < maze.size[0]; ++x) {
+			const int cell = maze.indexOf({x, floor, z});
+			const float shade = marks.reachable[cell] ? 0.36f : 0.13f;
+			canvas.fillRect(rectOf({x, floor, z}), toRgba(palette::kMaterials[static_cast<int>(plan.materials[cell])], shade));
+		}
+	}
+	drawPatrol(canvas, plan, floor, marks);
+	drawWalls(canvas, maze, floor);
+	drawThings(canvas, plan, floor);
+	drawHover(canvas, maze, floor, marks);
+}
+
+void PlanView::drawWalls(Canvas& canvas, const Maze& maze, int floor) const {
+	const float thickness = std::clamp(m_side * 0.08f, 1.5f, 4.0f);
+	const float length = 1 + thickness / m_side; // para que las esquinas casen
+	for (int z = 0; z < maze.size[2]; ++z) {
+		for (int x = 0; x < maze.size[0]; ++x) {
+			const Cell cell = {x, floor, z};
+			for (const int direction : {East, South, West, North}) {
+				const bool isBorder = maze.neighborOf(maze.indexOf(cell), direction) < 0;
+				if (signOf(direction) < 0 && !isBorder) {
+					continue; // ya la dibuja la celda vecina
+				}
+				if (maze.hasLink(maze.indexOf(cell), direction)) {
+					canvas.fillRect(sideOf(cell, direction, 1, 1), palette::kPlanOpen);
+				} else {
+					canvas.fillRect(sideOf(cell, direction, length, thickness), palette::kPlanWall);
+				}
+			}
+		}
+	}
+}
+
+// La ronda del vigilante elegido: por dónde va o, si pasea al azar, entre qué celdas.
+void PlanView::drawPatrol(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const {
+	if (marks.guard < 0) {
+		return;
+	}
+	const Maze& maze = plan.layout;
+	Rgba color = palette::kRed;
+	color.a = 0.22f;
+	for (std::size_t cell = 0; cell < marks.zone.size(); ++cell) {
+		if (marks.zone[cell] && maze.cellOf(static_cast<int>(cell))[1] == floor) {
+			canvas.fillRect(rectOf(maze.cellOf(static_cast<int>(cell))), color);
+		}
+	}
+	color.a = 0.7f;
+	const float thickness = std::max(2.0f, m_side * 0.09f);
+	for (std::size_t i = 1; i < marks.route.size(); ++i) {
+		const Cell from = maze.cellOf(marks.route[i - 1]);
+		const Cell to = maze.cellOf(marks.route[i]);
+		if (from[1] == floor && to[1] == floor) {
+			const Rect a = rectOf({std::min(from[0], to[0]), floor, std::min(from[2], to[2])});
+			const float width = static_cast<float>(std::abs(from[0] - to[0])) * m_side + thickness;
+			const float height = static_cast<float>(std::abs(from[2] - to[2])) * m_side + thickness;
+			canvas.fillRect({a.x + (m_side - thickness) / 2, a.y + (m_side - thickness) / 2, width, height}, color);
+		}
+	}
+	const std::vector<int>& points = plan.guards[marks.guard].route;
+	for (std::size_t i = 0; i < points.size(); ++i) {
+		const Cell cell = maze.cellOf(points[i]);
+		if (cell[1] == floor && plan.guards[marks.guard].patrol == Patrol::Route) {
+			const Rect rect = rectOf(cell);
+			const float size = m_side * 0.42f;
+			const Rect dot = {rect.x + m_side * 0.08f, rect.y + m_side * 0.5f, size, size};
+			canvas.fillRect(dot, palette::kRed, size / 2);
+			canvas.fillRect({dot.x + 1.5f, dot.y + 1.5f, size - 3, size - 3}, palette::kDark, size / 2);
+			canvas.drawTextIn(dot, std::to_string(i + 1), size * 0.62f, palette::kRed);
+		}
+	}
+}
+
+void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor) const {
+	const Maze& maze = plan.layout;
+	const auto isHere = [&](int cell) { return cell >= 0 && maze.cellOf(cell)[1] == floor; };
+	// Un cuadro en medio de la celda, de ese tamaño. Si hay flechas, algo a la izquierda, para que se vean.
+	const auto middleOf = [&](int cell, float size) {
+		const Rect rect = rectOf(maze.cellOf(cell));
+		const float aside = maze.hasLink(cell, Up) || maze.hasLink(cell, Down) ? 0.14f : 0;
+		return Rect{rect.x + m_side * ((1 - size) / 2 - aside), rect.y + m_side * (1 - size) / 2, m_side * size, m_side * size};
+	};
+
+	for (int z = 0; z < maze.size[2]; ++z) {
+		for (int x = 0; x < maze.size[0]; ++x) {
+			const int cell = maze.indexOf({x, floor, z});
+			for (const int direction : {Up, Down}) {
+				if (maze.hasLink(cell, direction)) {
+					const Rect rect = hatchRect(rectOf({x, floor, z}), direction);
+					canvas.drawTextIn(rect, direction == Up ? "▲" : "▼", rect.w * 0.95f, palette::kPlanHatch);
+				}
+			}
+		}
+	}
+
+	if (isHere(maze.start)) {
+		const Rect box = middleOf(maze.start, 0.56f);
+		canvas.fillRect(box, palette::kGreen, box.w / 2);
+		canvas.drawTextIn(box, "I", box.w * 0.7f, palette::kDark);
+	}
+	if (isHere(maze.exit)) {
+		const Rect box = middleOf(maze.exit, 0.56f);
+		canvas.fillRect(box, palette::kGold, box.w * 0.2f);
+		canvas.drawTextIn(box, "S", box.w * 0.7f, palette::kDark);
+	}
+	for (const int crystal : plan.crystals) {
+		if (isHere(crystal)) {
+			canvas.drawTextIn(middleOf(crystal, 1), "◆", m_side * 0.5f, palette::kCyan);
+		}
+	}
+	for (int color = 0; color < kMaxDoors; ++color) {
+		const LockPlan& lock = plan.locks[color];
+		if (isHere(lock.keyCell)) {
+			const Rect box = middleOf(lock.keyCell, 0.6f);
+			drawKeyIcon(canvas, box.x, box.y + box.h / 2, palette::lockRgba(color), box.w / 30);
+		}
+		if (!lock.hasDoor()) {
+			continue;
+		}
+		if (axisOf(lock.direction) != 1) {
+			if (isHere(lock.cell)) {
+				canvas.fillRect(sideOf(maze.cellOf(lock.cell), lock.direction, 0.8f, m_side * 0.2f), palette::kDark, 3);
+				canvas.fillRect(sideOf(maze.cellOf(lock.cell), lock.direction, 0.72f, m_side * 0.13f), palette::lockRgba(color), 2);
+			}
+			continue;
+		}
+		// En una trampilla se ve desde las dos plantas.
+		for (const auto& [cell, direction] : {std::pair{lock.cell, lock.direction}, {maze.neighborOf(lock.cell, lock.direction), oppositeOf(lock.direction)}}) {
+			if (isHere(cell)) {
+				const Rect rect = hatchRect(rectOf(maze.cellOf(cell)), direction);
+				canvas.fillRect(rect, palette::lockRgba(color), 3);
+				canvas.drawTextIn(rect, direction == Up ? "▲" : "▼", rect.w * 0.8f, palette::kDark);
+			}
+		}
+	}
+	for (std::size_t i = 0; i < plan.guards.size(); ++i) {
+		if (isHere(plan.guards[i].cell)) {
+			// Arriba a la izquierda, por si en la celda hay algo más.
+			const Rect rect = rectOf(maze.cellOf(plan.guards[i].cell));
+			const Rect box = {rect.x + m_side * 0.07f, rect.y + m_side * 0.07f, m_side * 0.5f, m_side * 0.5f};
+			canvas.fillRect(box, palette::kRed, box.w / 2);
+			canvas.drawTextIn(box, std::to_string(i + 1), box.w * 0.72f, palette::kDark);
+		}
+	}
+}
+
+void PlanView::drawHover(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const {
+	const Spot& hover = marks.hover;
+	if (hover.cell < 0 || maze.cellOf(hover.cell)[1] != floor) {
+		return;
+	}
+	const Cell cell = maze.cellOf(hover.cell);
+	Rgba color = marks.hoverColor;
+	color.a = 0.16f;
+	canvas.fillRect(rectOf(cell), color);
+	if (hover.direction < 0) {
+		return;
+	}
+	color.a = 0.8f;
+	if (axisOf(hover.direction) == 1) {
+		const Rect rect = hatchRect(rectOf(cell), hover.direction);
+		canvas.fillRect({rect.x - 2, rect.y + rect.h, rect.w + 4, 2}, color);
+	} else {
+		canvas.fillRect(sideOf(cell, hover.direction, 0.9f, std::max(3.0f, m_side * 0.12f)), color, 2);
+	}
+}
+
+} // namespace meshmaze

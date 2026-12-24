@@ -214,6 +214,15 @@ Matrix Renderer::viewProjection(const Camera& camera, double aspect) {
 	return matrix;
 }
 
+Vec3 projectPoint(const Matrix& viewProjection, const Vec3& point) {
+	const auto project = [&](int row) {
+		return viewProjection[row] * point[0] + viewProjection[row + 4] * point[1] + viewProjection[row + 8] * point[2] + viewProjection[row + 12];
+	};
+	const double w = project(3);
+	const double away = std::max(std::abs(w), 1e-6);
+	return {project(0) / away, project(1) / away, w};
+}
+
 // Sube las puertas a la tarjeta gráfica. Va en cada fotograma, porque se mueven al abrirse.
 void Renderer::setDoors(const std::vector<Scene::Door>& doors) {
 	std::vector<float> values;
@@ -310,18 +319,21 @@ void Renderer::drawGuides(const Scene& scene, const Matrix& matrix, int width, i
 	glDrawArrays(GL_TRIANGLES, 0, m_solids.count());
 }
 
-void Renderer::draw(const Scene& scene, int bottom, int width, int height, float lineScale) {
+void Renderer::draw(const Scene& scene, const Viewport& view, float lineScale) {
+	const auto& [left, bottom, width, height] = view;
 	const Matrix matrix = viewProjection(scene.camera, static_cast<double>(width) / height);
 	m_lines.setData(scene.lines.data(), scene.lines.size());
 	m_points.setData(scene.points.data(), scene.points.size());
 	m_solids.setData(scene.solids.data(), scene.solids.size());
 	setDoors(scene.doors);
 
-	glViewport(0, bottom, width, height);
+	glViewport(left, bottom, width, height);
 	glClearColor(0.02f, 0.025f, 0.045f, 1);
 	glDisable(GL_BLEND);
 	glEnable(GL_DEPTH_TEST); // lo cercano tapa a lo lejano
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+	glScissor(left, bottom, width, height); // nada se sale del trozo
+	glEnable(GL_SCISSOR_TEST);
 
 	if (scene.walls == WallView::Mesh) {
 		// 1. Rayos X: todo el laberinto en rejilla, sumando colores y sin que nada tape a nada.
@@ -348,6 +360,7 @@ void Renderer::draw(const Scene& scene, int bottom, int width, int height, float
 		drawWalls(scene, matrix, scene.walls == WallView::Doom ? Doom : Solid);
 	}
 	drawGuides(scene, matrix, width, height, lineScale);
+	glDisable(GL_SCISSOR_TEST);
 }
 
 } // namespace meshmaze

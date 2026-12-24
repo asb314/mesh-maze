@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
 El juego completo: laberintos en 3D, con pasillos en las seis direcciones. Hay 18 niveles con
-tres estrellas cada uno, laberintos al azar con cuatro dificultades y niveles propios. Sale de la
+tres estrellas cada uno, laberintos al azar con cuatro dificultades y un editor de niveles. Sale de la
 [versión web](../README.md), que sigue aparte como prototipo.
 
 ## Jugar
@@ -52,13 +52,42 @@ mano, de tamaño 3 a 12.
 
 Las dificultades están en `src/core/difficulty.cpp`.
 
+### El editor de niveles
+
+«Mis niveles» → «Nuevo nivel», o «Editar» en uno que ya exista. Se maneja con ratón y teclado.
+
+En medio está el plano de una planta y, a la derecha, el nivel entero en 3D; `Tab` los cambia de sitio. Se
+edita igual en los dos: en el 3D se pincha en el punto de cada celda. Con una sola planta el laberinto es 2D.
+
+| Tecla | Herramienta | Botón izquierdo | Botón derecho |
+|---|---|---|---|
+| `1` | Pasos | arrastrar abre un pasillo; un clic junto a una pared la quita o la pone | arrastrar lo cierra |
+| `2` | Subidas | abre el paso a la planta de encima | lo cierra |
+| `3` `4` | Inicio y salida | los pone o los arrastra | |
+| `5` | Cristales | pone; también arrastrando | quita |
+| `6` | Vigilantes | pone, elige o arrastra uno | quita |
+| `7` | Puertas | junto a un lado de la celda, o en `▲` `▼`, la puerta; en el medio, su llave | quita |
+| `8` | Paredes | de qué son las de esa celda | las deja lisas |
+
+- **Vigilantes**: al elegir uno se ve por dónde anda, y se decide si va al azar, está quieto o hace una ronda.
+  Con «De ronda», cada clic añade un punto; vuelve a empezar al acabar.
+- **Plantas**: la rueda, `RePág` y `AvPág` o los números de la izquierda. Si se cambia de planta a medio
+  arrastrar un pasillo, el pasillo sube o baja.
+- **3D**: arrastrar el fondo lo gira y la rueda lo acerca.
+- **Probar**: `F5` juega el nivel desde el principio y `F6`, desde la celda que señala el ratón. `F5` o `Esc`
+  vuelven al editor, que está como se dejó.
+- **Fallos**: abajo dice si el nivel se puede terminar y qué sobra o falta. Un clic ahí enseña dónde. Un
+  nivel a medias se puede guardar, pero no jugar.
+- `Ctrl+Z` y `Ctrl+Y` deshacen y rehacen hasta 200 pasos; `Ctrl+S` guarda.
+- «Pasillos al azar» hace un laberinto nuevo sin tocar lo demás: es buen punto de partida.
+
 ### Mis niveles
 
 Cada nivel propio es un fichero de texto en `%APPDATA%\Mesh Maze\niveles`. La primera vez hay uno de ejemplo.
 Para compartir un nivel basta con pasar su fichero; para añadir uno, copiarlo en esa carpeta («Abrir la
 carpeta» la enseña). Un laberinto al azar que guste se guarda ahí desde la pausa o al terminarlo.
 
-El fichero está dibujado, planta a planta, y se puede cambiar con cualquier editor de texto:
+El fichero está dibujado, planta a planta, y también se puede cambiar con cualquier editor de texto:
 
 ```
 mesh-maze 1
@@ -166,7 +195,8 @@ Para depurar, lo mismo con `debug`.
 2. `src/core/blueprint.h`: el plano de un nivel, lo que hay antes de empezar a jugar.
 3. `src/core/session.cpp`: qué pasa en una partida.
 4. `src/app/app.cpp`: cómo se junta todo en cada fotograma.
-5. `src/render/shaders.h`: cómo se pintan las paredes. Es la parte más técnica.
+5. `src/core/editor.cpp`: qué hace cada herramienta del editor.
+6. `src/render/shaders.h`: cómo se pintan las paredes. Es la parte más técnica.
 
 [schema.md](schema.md) dice qué hay en cada fichero.
 

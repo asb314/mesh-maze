@@ -20,9 +20,6 @@ constexpr double kHintPenalty = 15;
 // Distancia entre dos ruidos de pasos.
 constexpr double kStrideLength = 0.6;
 
-// Un vigilante que va al azar no se aleja de su sitio más de estos pasos.
-constexpr int kPatrolRange = 6;
-
 // Lo que tarda en abrirse una puerta. Solo es dibujo: se puede pasar desde el primer momento.
 constexpr double kDoorSeconds = 0.5;
 
@@ -83,19 +80,19 @@ void Session::standAtStart() {
 }
 
 void Session::placeGuards() {
-	const std::vector<int> fromStart = stepsFrom(layout(), m_maze.start);
 	for (std::size_t i = 0; i < m_blueprint.guards.size(); ++i) {
 		const GuardPlan& plan = m_blueprint.guards[i];
-		const std::vector<int> fromHome = stepsFrom(layout(), plan.cell);
 		std::vector<int> zone = {plan.cell};
 		if (plan.patrol == Patrol::Random) {
+			const std::vector<bool> isInZone = patrolZone(m_blueprint, plan);
 			for (int cell = 0; cell < m_maze.cellCount(); ++cell) {
-				if (cell != plan.cell && fromHome[cell] <= kPatrolRange && fromStart[cell] > kSafeSteps) {
+				if (cell != plan.cell && isInZone[cell]) {
 					zone.push_back(cell);
 				}
 			}
 		} else if (plan.patrol == Patrol::Route) {
 			// A un punto al que no se llega no se puede ir: se lo salta.
+			const std::vector<int> fromHome = stepsFrom(layout(), plan.cell);
 			std::copy_if(plan.route.begin(), plan.route.end(), std::back_inserter(zone), [&](int cell) {
 				return fromHome[cell] < kUnreachable;
 			});

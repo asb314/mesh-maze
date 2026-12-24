@@ -32,6 +32,7 @@ cpp/
 | `level.h` | `Level`, la receta de un nivel, y la lista de los del juego |
 | `blueprint.h` | `Blueprint`: el plano de un nivel, con todo en su sitio. Sale de una receta, de un fichero o del editor |
 | `blueprint_text.h` | el plano como texto dibujado: escribirlo y leerlo |
+| `editor.h` | `Editor`: lo que hace cada herramienta del editor de niveles, deshacer y rehacer |
 | `blueprint_check.h` | revisa un plano: si se puede terminar y qué sobra o falta |
 | `difficulty.h` | `Difficulty` y `createRandomLevel`: inventa un laberinto al azar de una dificultad |
 | `decor.h` | de qué es cada pared: las zonas (`paintCells`) y las grietas, tuberías y lámparas (`dressPanels`) |
@@ -54,6 +55,8 @@ cpp/
 | `app/gamepad.h` | `Gamepad`: el mando, y el nombre de cada tecla o botón para los textos |
 | `app/screens.cpp` | los menús de `App` |
 | `app/menu.h` | `Menu`: lista de opciones con teclado y ratón |
+| `app/editor_screen.h` | `EditorScreen`: la pantalla del editor, con sus botones, el ratón y el teclado |
+| `app/plan_view.h` | `PlanView`: el plano de una planta, y qué celda hay bajo el ratón |
 | `app/level_library.h` | `LevelLibrary`: la carpeta de «Mis niveles» |
 | `app/text_file.h` | leer y guardar ficheros de texto |
 | `app/scene_builder.h` | convierte la partida en una `Scene`, desde dentro o como mapa |
@@ -67,6 +70,14 @@ cpp/
 2. `App::update` da a `Session::step` los pasos de 1/120 s que toquen, y convierte sus avisos en sonidos.
 3. `App::draw` pide la `Scene` a `scene_builder`, la dibuja con `Renderer` y pone encima el marcador o el
    menú con `Canvas`.
+
+## El editor
+
+- `EditorScreen` pasa del ratón a un `Spot` (una celda o uno de sus lados), en el plano o en el 3D, y se lo da
+  a `Editor` como un trazo: `press`, `drag` y `release`. `Editor` no sabe de ventanas; por eso se prueba solo.
+- Para deshacer se guarda el plano entero antes de cada trazo. Ocupa unos pocos kilobytes.
+- La revisión, la vista 3D y la ronda de los vigilantes se calculan del plano cada vez que cambia.
+- Lo que no puede hacer solo (guardar, probar, salir) se lo pide a `App` con un `Request`.
 
 ## Datos
 

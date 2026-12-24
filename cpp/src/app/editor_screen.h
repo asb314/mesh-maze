@@ -1,0 +1,129 @@
+#pragma once
+
+#include "app/plan_view.h"
+#include "core/blueprint_check.h"
+#include "core/editor.h"
+#include "core/session.h"
+#include "render/canvas.h"
+#include "render/renderer.h"
+
+#include <SDL3/SDL.h>
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace meshmaze {
+
+// La pantalla del editor de niveles: a la izquierda las herramientas, en medio el plano de una planta y a
+// la derecha el nivel entero en 3D y sus ajustes. Aquí están los botones, el ratón y el teclado; lo que
+// hace cada herramienta está en core/editor.h. Todas las posiciones van en unidades de Canvas.
+class EditorScreen {
+public:
+	// Lo que pide a App, que es quien puede hacerlo.
+	enum class Request { None, Save, Test, Leave };
+
+	// `path` es el fichero del nivel, o vacío si es nuevo.
+	EditorScreen(const Blueprint& blueprint, const std::string& path);
+
+	void handleKey(SDL_Scancode key, bool isCtrl, bool isShift);
+	void handleText(const std::string& text);
+	void pressMouse(float x, float y, bool isRight);
+	void moveMouse(float x, float y);
+	void releaseMouse();
+	void turnWheel(double steps);
+
+	// Lo que ha pedido el último clic o la última tecla. Al leerlo se borra.
+	Request takeRequest() { return std::exchange(m_request, Request::None); }
+	bool isTyping() const { return m_field != Field::None; }
+	bool hasChanges() const { return m_editor.hasChanges(); }
+	const Blueprint& blueprint() const { return m_editor.blueprint(); }
+	const std::string& path() const { return m_path; }
+	// El nivel para probarlo; con F6, empezando en la celda que señalaba el ratón.
+	Blueprint testBlueprint() const;
+	// Avisa de cómo ha ido el guardado: dónde ha quedado, o vacío si no se ha podido.
+	void finishSave(const std::string& path);
+
+	// Primero se colocan las piezas; luego se dibuja el 3D en viewRect() y, encima, lo demás.
+	void place(float width);
+	const Rect& viewRect() const { return m_view; }
+	Scene buildScene(double time);
+	void draw(Canvas& canvas, double time);
+
+	std::string describe() const;
+
+private:
+	enum class Field { None, Name, Tip };
+
+	struct Button {
+		Rect rect;
+		std::string label;
+		std::function<void()> press;
+		bool isOn = false;
+		bool isEnabled = true;
+		Rgba color = {0, 0, 0, 0}; // una muestra a la izquierda; transparente, sin ella
+	};
+
+	void addButton(const Rect& rect, const std::string& label, std::function<void()> press, bool isOn = false, bool isEnabled = true);
+	void placeToolOptions(float x, float y, float width);
+	void placeSettings(float x, float y, float width);
+	void selectTool(int tool);
+	void selectFloor(int floor);
+	void showCell(int cell);
+	void showNextProblem();
+	void requestTest(bool isFromHere);
+	void startTyping(Field field);
+	void finishTyping(bool isKept);
+	void notify(const std::string& text, const Rgba& color);
+	Camera viewCamera() const;
+	Spot spotAt(float x, float y) const;
+	int pickCell(float x, float y) const;
+	void refresh();
+	std::string helpText() const;
+	void drawStatus(Canvas& canvas, double time);
+	void drawField(Canvas& canvas, const Rect& rect, Field field, const std::string& value, const char* hint, double time);
+
+	Editor m_editor;
+	std::string m_path;
+	Request m_request = Request::None;
+
+	// Lo que se calcula a partir del plano. Se rehace cuando cambia.
+	int m_revision = -1;
+	std::unique_ptr<Session> m_preview;
+	std::vector<Problem> m_problems;
+	PlanView::Marks m_marks;
+	std::size_t m_problem = 0; // el que se enseña abajo
+
+	int m_floor = 0;
+	bool m_isViewLarge = false; // el 3D en medio y el plano a la derecha
+	Look m_look = {0.55, -0.6};
+	double m_zoom = 1;
+	bool m_isTurning = false; // se arrastra el 3D para girarlo
+	int m_testCell = -1;	  // desde dónde se prueba; -1, desde el inicio
+
+	float m_mouseX = -1;
+	float m_mouseY = -1;
+	Field m_field = Field::None;
+	std::string m_text; // lo que se está escribiendo
+	std::string m_notice;
+	Rgba m_noticeColor = {1, 1, 1};
+	double m_noticeUntil = 0;
+	double m_time = 0;
+
+	float m_width = 960;
+	PlanView m_plan;
+	Rect m_view;
+	Rect m_nameRect;
+	Rect m_tipRect;
+	Rect m_problemRect;
+	std::vector<Button> m_buttons;
+	struct Label {
+		Rect rect;
+		std::string text;
+	};
+	std::vector<Label> m_labels;
+};
+
+} // namespace meshmaze

@@ -217,7 +217,9 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, b
 			continue;
 		}
 		const Vec3 from = centerOf(maze.cellOf(index));
-		if (hasZones) {
+		if (maze.linkCount(index) == 0) {
+			scene.addPoint(from, palette::kPassage, 0.07); // en el editor: aún no lleva a ningún sitio
+		} else if (hasZones) {
 			scene.addPoint(from, palette::kMaterials[static_cast<int>(session.blueprint().materials[index])], 0.24);
 		} else {
 			scene.addPoint(from, session.hasVisited(index) ? palette::kVisited : palette::kPassage, 0.12);

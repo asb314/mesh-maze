@@ -1,0 +1,94 @@
+#pragma once
+
+#include "core/blueprint.h"
+
+#include <string>
+#include <vector>
+
+namespace meshmaze {
+
+enum class Tool { Passage, Hatch, Start, Exit, Crystal, Guard, Lock, Material };
+inline constexpr int kToolCount = 8;
+
+// Lo que se señala con el ratón: una celda o, cerca de su borde, uno de sus seis lados.
+struct Spot {
+	int cell = -1;
+	int direction = -1; // -1 si es la celda misma
+
+	bool operator==(const Spot&) const = default;
+};
+
+// El editor de niveles, sin ventana ni dibujo: qué hace cada herramienta, deshacer y rehacer. La pantalla
+// (app/editor_screen.h) solo traduce el ratón y el teclado a estas órdenes.
+class Editor {
+public:
+	explicit Editor(const Blueprint& blueprint) : m_blueprint(blueprint), m_saved(blueprint) {}
+
+	const Blueprint& blueprint() const { return m_blueprint; }
+	// Sube con cada cambio: así se sabe cuándo hay que rehacer lo que se calcula a partir del plano.
+	int revision() const { return m_revision; }
+
+	// Herramienta elegida y lo que pone.
+	Tool tool = Tool::Passage;
+	int lock = 0;						  // color de la puerta o la llave
+	Material material = Material::Stone;
+	int guard() const { return m_guard; } // vigilante elegido; si es igual a los que hay, uno nuevo
+	void selectGuard(int guard);
+
+	// Un trazo: pulsar, arrastrar y soltar. Con `isErasing` (el botón derecho) quita en vez de poner. Todo
+	// el trazo se deshace de una vez.
+	void press(const Spot& spot, bool isErasing);
+	void drag(const Spot& spot);
+	void release();
+	bool isDrawing() const { return m_isDrawing; }
+
+	// Cambios que no se hacen con el ratón.
+	void setPatrol(Patrol patrol); // al vigilante elegido
+	void setGravity(bool gravity);
+	void setTexts(const std::string& name, const std::string& tip);
+	// Lo que queda fuera se pierde; el inicio y la salida se meten dentro.
+	void resize(const Cell& size);
+	// Pasillos nuevos al azar, con todo lo demás en su sitio.
+	void shufflePassages(const std::string& seed);
+	// Vuelve a empezar con las mismas medidas.
+	void clear();
+
+	bool canUndo() const { return !m_undo.empty(); }
+	bool canRedo() const { return !m_redo.empty(); }
+	// Devuelven una celda de lo que ha cambiado, para enseñarla, o -1.
+	int undo();
+	int redo();
+
+	bool hasChanges() const { return m_blueprint != m_saved; }
+	void markSaved() { m_saved = m_blueprint; }
+
+private:
+	void begin();
+	void commit();
+	int swapWith(std::vector<Blueprint>& from, std::vector<Blueprint>& to);
+	void apply(const Spot& spot);
+	int findGuard(int cell) const;
+	void applyGuard(int cell);
+	void applyLock(const Spot& spot);
+	void setPassage(int cell, int direction, bool isOpen);
+	bool hasFixedThing(int cell) const;
+	void removeThings(int cell);
+
+	Blueprint m_blueprint;
+	Blueprint m_saved; // como está en el fichero
+	Blueprint m_before; // como estaba al empezar el trazo
+	// Copias enteras del plano. Son pequeñas, y así cualquier cambio se deshace igual.
+	std::vector<Blueprint> m_undo;
+	std::vector<Blueprint> m_redo;
+	int m_revision = 0;
+
+	bool m_isDrawing = false;
+	bool m_isErasing = false;
+	bool m_hasMoved = false;
+	bool m_isMovingGuard = false; // el trazo mueve al vigilante elegido, en vez de poner algo
+	bool m_isMovingDoor = false;  // mueve una puerta, y no su llave
+	Spot m_spot;				  // por dónde va el trazo
+	int m_guard = 0;
+};
+
+} // namespace meshmaze

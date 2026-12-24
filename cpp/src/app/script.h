@@ -14,7 +14,13 @@ namespace meshmaze {
 //     hold W 0.8        la mantiene 0,8 segundos
 //     turn 90 -20       gira la vista esos grados (derecha y arriba)
 //     move 640 300      mueve el ratón a ese punto de la ventana
-//     click 640 300     y pincha
+//     click 640 300     y pincha; con «right» al final, con el botón derecho
+//     press left        pulsa un botón del ratón sin soltarlo, donde esté el ratón
+//     release left      y lo suelta
+//     wheel 1           gira la rueda
+//     down Left_Ctrl    pulsa una tecla sin soltarla
+//     up Left_Ctrl      y la suelta
+//     type Mi_nivel     escribe un texto
 //     button a 0.5      pulsa un botón de un mando simulado (a, b, x, y, start, leftshoulder, dpup...)
 //     stick left 0 -1   pone así una palanca (left o right), hasta nueva orden
 //     unplug            desenchufa el mando
@@ -22,6 +28,7 @@ namespace meshmaze {
 //     shot foto.bmp     guarda lo que se ve
 //     print             escribe el estado de la partida
 //     size 960 1000     cambia el tamaño de la ventana
+//     close             pide cerrar la ventana, como la X
 class Script {
 public:
 	// Lo que el guion no puede hacer solo. Se lo da main.cpp.
@@ -43,6 +50,9 @@ private:
 	std::size_t m_next = 0;
 	double m_waiting = 0;
 	SDL_Scancode m_held = SDL_SCANCODE_UNKNOWN;
+	float m_mouseX = 0;
+	float m_mouseY = 0;
+	std::string m_typed; // SDL no copia el texto que se le manda: hay que conservarlo
 	SDL_Joystick* m_joystick = nullptr; // el mando simulado; se enchufa la primera vez que hace falta
 	int m_heldButton = SDL_GAMEPAD_BUTTON_INVALID;
 };

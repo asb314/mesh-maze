@@ -25,7 +25,7 @@ constexpr std::pair<const char*, const char*> kDifficulties[] = {
 };
 static_assert(std::size(kDifficulties) == kDifficultyCount);
 constexpr int kLevelColumns = 5;
-constexpr int kOwnPerPage = 18; // además, una casilla para abrir la carpeta y otra para pasar de página
+constexpr int kOwnPerPage = 17; // además, tres casillas para crear uno, abrir la carpeta y pasar de página
 
 std::string yesOrNo(bool value) {
 	return value ? "Sí" : "No";
@@ -60,6 +60,10 @@ void App::openScreen(Screen screen) {
 	m_screen = screen;
 	if (!isFromReview) {
 		m_screenTime = 0; // al volver del recorrido no se repite la animación de victoria
+	}
+	if (screen == Screen::Editor) {
+		m_session.reset(); // puede venir de probar el nivel
+		m_isQuitting = false;
 	}
 	if (screen == Screen::Title || screen == Screen::OwnLevels || screen == Screen::OwnLevel) {
 		m_session.reset();
@@ -131,9 +135,13 @@ void App::buildMenu() {
 	case Screen::Won:
 		buildWonMenu();
 		break;
+	case Screen::EditorExit:
+		buildEditorExitMenu();
+		break;
 	case Screen::Playing:
 	case Screen::Map:
 	case Screen::Review:
+	case Screen::Editor:
 		m_menu.setItems({});
 		break;
 	}
@@ -150,6 +158,11 @@ void App::buildPausedMenu() {
 		{"Seguir", [this] { openScreen(Screen::Playing); }},
 		{"Empezar de nuevo", [this] { restartSession(); }},
 	};
+	if (m_origin == Origin::Test) {
+		items.push_back({"Volver al editor", [this] { openScreen(Screen::Editor); }});
+		m_menu.setItems(items);
+		return;
+	}
 	if (m_origin == Origin::Random) {
 		items.push_back({m_isMazeSaved ? "Guardado en «Mis niveles»" : "Guardar en «Mis niveles»", [this] { saveMaze(); }});
 	}
@@ -238,7 +251,9 @@ void App::buildFreeMazeMenu() {
 
 void App::buildWonMenu() {
 	std::vector<MenuItem> items;
-	if (m_origin == Origin::Random) {
+	if (m_origin == Origin::Test) {
+		items.push_back({"Volver al editor", [this] { openScreen(Screen::Editor); }});
+	} else if (m_origin == Origin::Random) {
 		items.push_back({"Otro laberinto", [this] { startFreeMaze(); }});
 	} else if (m_origin == Origin::Campaign && m_levelIndex + 1 < static_cast<int>(campaignLevels().size())) {
 		items.push_back({"Siguiente nivel", [this] { startLevel(m_levelIndex + 1); }});
@@ -250,7 +265,9 @@ void App::buildWonMenu() {
 	} else if (m_origin == Origin::Own) {
 		items.push_back({"Mis niveles", [this] { openScreen(Screen::OwnLevels); }});
 	}
-	items.push_back({"Menú principal", [this] { openScreen(Screen::Title); }});
+	if (m_origin != Origin::Test) {
+		items.push_back({"Menú principal", [this] { openScreen(Screen::Title); }});
+	}
 	m_menu.setItems(items);
 }
 
@@ -262,7 +279,7 @@ void App::buildOwnLevelsMenu() {
 	const int count = static_cast<int>(m_library.files().size());
 	const int pages = std::max(1, (count + kOwnPerPage - 1) / kOwnPerPage);
 	m_ownPage %= pages; // de la última se vuelve a la primera
-	std::vector<MenuItem> items;
+	std::vector<MenuItem> items = {{"Nuevo nivel", [this] { createLevel(); }}};
 	for (int i = m_ownPage * kOwnPerPage; i < std::min(count, (m_ownPage + 1) * kOwnPerPage); ++i) {
 		const std::string path = m_library.files()[i].path;
 		items.push_back({path, [this, path] { openOwnLevel(path); }});
@@ -289,6 +306,7 @@ void App::buildOwnLevelMenu() {
 		items.push_back({"Jugar", [this] { startOwnLevel(); }});
 	}
 	if (file && file->isReadable) {
+		items.push_back({"Editar", [this] { openEditor(m_library.find(m_ownPath)->blueprint, m_ownPath); }});
 		items.push_back({"Duplicar", [this] {
 							 Blueprint copy = m_library.find(m_ownPath)->blueprint;
 							 copy.name += " (copia)";
@@ -307,6 +325,27 @@ void App::buildOwnLevelMenu() {
 					 }});
 	items.push_back({"Volver", [this] { goBack(); }});
 	m_menu.setItems(items);
+}
+
+void App::createLevel() {
+	Blueprint blueprint = createEmptyBlueprint({8, 1, 8});
+	blueprint.name = "Nivel nuevo";
+	blueprint.seed = std::to_string(SDL_rand(1'000'000)); // cada nivel, con sus grietas y lámparas
+	openEditor(blueprint, "");
+}
+
+void App::buildEditorExitMenu() {
+	m_menu.setItems({
+		{"Guardar y salir", [this] {
+			 if (saveEditor()) {
+				 closeEditor();
+			 } else {
+				 goBack();
+			 }
+		 }},
+		{"Salir sin guardar", [this] { closeEditor(); }},
+		{"Seguir editando", [this] { goBack(); }},
+	});
 }
 
 // Guarda como nivel propio el laberinto al azar que se está jugando.
@@ -339,8 +378,8 @@ void App::showBackdrop() {
 
 void App::drawScreen() {
 	const float middle = m_canvas.width() / 2;
-	// Se oscurece el fondo para que se lea el menú.
-	const float shade = m_screen == Screen::Title ? 0.5f : 0.75f;
+	// Se oscurece el fondo para que se lea el menú, salvo si el laberinto va aparte.
+	const float shade = m_screen == Screen::OwnLevel ? 0 : m_screen == Screen::Title ? 0.5f : 0.75f;
 	m_canvas.fillRect({0, 0, m_canvas.width(), Canvas::kHeight}, {0.02f, 0.025f, 0.045f, shade});
 
 	switch (m_screen) {
@@ -361,6 +400,11 @@ void App::drawScreen() {
 		break;
 	case Screen::OwnLevel:
 		drawOwnLevel();
+		break;
+	case Screen::EditorExit:
+		m_canvas.drawText("Hay cambios sin guardar", 40, middle, 170, palette::kText, Align::Center);
+		m_menu.placeRows(middle, 270, 360);
+		m_menu.drawRows(m_canvas);
 		break;
 	case Screen::Paused:
 		m_canvas.drawText("Pausa", 48, middle, 120, palette::kText, Align::Center);
@@ -467,7 +511,7 @@ void App::drawOwnLevel() {
 	} else {
 		m_canvas.drawText(m_canvas.shorten(file->error, 19, width), 19, middle, 192, palette::kRed, Align::Center);
 	}
-	m_menu.placeRows(middle, 280, 360);
+	m_menu.placeRows(m_canvas.width() * 0.27f, 290, 360);
 	m_menu.drawRows(m_canvas);
 }
 

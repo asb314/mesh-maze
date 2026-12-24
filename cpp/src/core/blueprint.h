@@ -38,6 +38,8 @@ struct LockPlan {
 
 	bool hasDoor() const { return cell >= 0; }
 	bool hasKey() const { return keyCell >= 0; }
+	// ¿Está la puerta en ese lado de esa celda? Vale desde cualquiera de las dos que separa.
+	bool isAt(const Maze& maze, int fromCell, int fromDirection) const;
 	bool operator==(const LockPlan&) const = default;
 };
 
@@ -64,6 +66,9 @@ Blueprint createBlueprint(const Level& level);
 
 // Un plano vacío de esas medidas: todo paredes, con el inicio en una esquina y la salida en la contraria.
 Blueprint createEmptyBlueprint(const Cell& size);
+
+// Entre qué celdas pasea un vigilante que va al azar: las cercanas a su sitio, pero no tanto al inicio.
+std::vector<bool> patrolZone(const Blueprint& blueprint, const GuardPlan& guard);
 
 // ¿Se admiten esas medidas?
 bool isValidSize(const Cell& size);

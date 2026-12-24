@@ -40,4 +40,7 @@ std::array<std::string, 6> moveLabels(const Gamepad& gamepad, bool useGamepad);
 // Una frase en una caja, centrada. `y` es su borde de arriba y `opacity` va de 0 a 1.
 void drawNotice(Canvas& canvas, const std::string& text, float y, float opacity = 1);
 
+// Una llave tumbada, de 30 unidades de largo por `size`. `x` es su izquierda e `y`, su centro.
+void drawKeyIcon(Canvas& canvas, float x, float y, const Rgba& color, float size = 1);
+
 } // namespace meshmaze

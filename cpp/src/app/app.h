@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/editor_screen.h"
 #include "app/gamepad.h"
 #include "app/level_library.h"
 #include "app/menu.h"
@@ -30,14 +31,22 @@ enum class Screen {
 	Won,
 	Review, // el laberinto entero, después de ganar
 	OwnLevels, // la lista de «Mis niveles»
-	OwnLevel,  // uno de ellos: jugarlo, copiarlo o borrarlo
+	OwnLevel,  // uno de ellos: jugarlo, cambiarlo, copiarlo o borrarlo
+	Editor,
+	EditorExit, // salir del editor con cambios sin guardar
 };
 
 // De dónde ha salido el laberinto que se está jugando.
-enum class Origin { Campaign, Random, Own };
+enum class Origin {
+	Campaign,
+	Random,
+	Own,
+	Test, // probar el nivel del editor
+};
 
 // Junta todas las piezas: recibe el teclado, el ratón y el mando, avanza la partida y manda dibujar.
-// Está en dos ficheros: app.cpp (partida, entrada y dibujo) y screens.cpp (los menús).
+// Está en dos ficheros: app.cpp (partida, entrada y dibujo) y screens.cpp (los menús). El editor de niveles
+// va aparte, en EditorScreen.
 class App {
 public:
 	// `savePath` es el fichero del progreso; los niveles propios van en una carpeta a su lado. Vacío, no se
@@ -63,11 +72,16 @@ private:
 	void look(double yaw, double pitch);
 	void zoomMap(double steps);
 	PlayerInput readInput() const;
+	bool handleEditorEvent(const SDL_Event& event);
+	void answerEditor();
 	void playEvents();
 	void updateAmbience();
 	void startLevel(int levelIndex);
 	void startFreeMaze();
 	void startOwnLevel();
+	void openEditor(const Blueprint& blueprint, const std::string& path);
+	bool saveEditor();
+	void closeEditor();
 	void startSession(const Blueprint& blueprint);
 	void finishSession();
 	void restartSession();
@@ -89,6 +103,8 @@ private:
 	void buildOwnLevelsMenu();
 	void buildOwnLevelMenu();
 	void openOwnLevel(const std::string& path);
+	void buildEditorExitMenu();
+	void createLevel();
 	void saveMaze();
 	void showBackdrop();
 	void drawScreen();
@@ -119,6 +135,8 @@ private:
 	Origin m_origin = Origin::Campaign;
 	int m_levelIndex = -1;				 // con Origin::Campaign, qué nivel es; si no, -1
 	std::string m_ownPath;				 // el fichero del nivel propio elegido
+	std::unique_ptr<EditorScreen> m_editor; // el editor; vacío si no se está cambiando ningún nivel
+	bool m_isQuitting = false;			 // al salir del editor hay que cerrar el juego
 	int m_ownPage = 0;					 // la lista va por páginas
 	bool m_isRemoving = false;			 // se ha pulsado «Borrar» una vez: falta confirmarlo
 	bool m_isMazeSaved = false;			 // el laberinto al azar ya está en «Mis niveles»
