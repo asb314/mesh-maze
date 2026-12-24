@@ -1,0 +1,608 @@
+#include "core/handmade_levels.h"
+
+namespace meshmaze {
+
+// Seis caminos. Del centro salen pasillos en las seis direcciones. Se ve la salida al fondo de uno, pero ese
+// acaba en una pared: el bueno es el que baja. Los otros cuatro llevan a los cristales o a nada.
+const char* const kSixWaysDrawing = R"(mesh-maze 1
+gravity: no
+
+floor 1
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |  ^               ^|   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+
+floor 2
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |  ^|   |   |   |  ^|   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+
+floor 3
++---+---+---+---+---+---+---+
+|*  |           |   |   |   |
++   +   +---+---+---+   +---+
+|   |   |   |   |   |   |   |
++   +   +---+---+---+   +---+
+|    S ^     *  |E     ^    |
++---+   +---+---+---+   +---+
+|   |   |   |   |   |   |   |
++---+   +---+---+---+   +---+
+|   |           |   |   |   |
++---+---+---+---+---+---+---+
+
+floor 4
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |  ^|   |   |   |  ^|   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+
+floor 5
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |        *  |   |   |   |
++---+---+---+---+---+   +---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+   +---+
+|   |   |   |   |   |*  |   |
++---+---+---+---+---+---+---+
+
+walls 1
+BBBBBBB
+BBBBBBB
+BBBBBBB
+BBBBBBB
+BBBBBBB
+
+walls 2
+BBBBBBB
+BBBBBBB
+BBBBBBB
+BBBBBBB
+BBBBBBB
+
+walls 3
+WSSSBBB
+WSSSBBB
+WBMMBBB
+B...BBB
+B...BBB
+
+walls 4
+BBBBBBB
+BBBBBBB
+BTTTBBB
+BBBBBBB
+BBBBBBB
+
+walls 5
+BBBBBBB
+BBBBBBB
+BTTTBBB
+BBBBBBB
+BBBBBBB
+)";
+
+// El pozo. Dejarse caer es el atajo, pero cae hasta el fondo, que no tiene salida: hay que agarrarse antes, o
+// subir un piso. La salida está justo debajo del fondo.
+const char* const kWellDrawing = R"(mesh-maze 1
+gravity: yes
+
+floor 1
++---+---+---+---+
+|   |   |   |   |
++---+---+---+---+
+|   |   |   |E  |
++---+---+---+   +
+|   |  ^|   |   |
++---+   +---+   +
+|   |           |
++---+---+---+---+
+
+floor 2
++---+---+---+---+
+|   |   |   |*  |
++---+---+---+   +
+|*  |   |   |  ^|
++   +---+---+---+
+|      ^|   |   |
++---+---+---+---+
+|   |   |   |   |
++---+---+---+---+
+
+floor 3
++---+---+---+---+
+|   |   |   |   |
++---+---+---+---+
+|   |          ^|
++---+   +---+---+
+|   |   |   |   |
++---+---+---+---+
+|   |   |   |   |
++---+---+---+---+
+
+floor 4
++---+---+---+---+
+|   |   |   |   |
++---+---+---+---+
+|   |   |   |  ^|
++---+---+---+---+
+|  ^|   |   |   |
++   +---+---+---+
+|*  |   |   |   |
++---+---+---+---+
+
+floor 5
++---+---+---+---+
+|   |   |   |   |
++---+---+---+---+
+|      ^       ^|
++   +---+---+---+
+|   |   |   |   |
++---+---+---+---+
+|   |   |   |   |
++---+---+---+---+
+
+floor 6
++---+---+---+---+
+|S              |
++---+   +---+   +
+|   |   |   |   |
++---+---+---+   +
+|   |   |   |   |
++---+---+---+   +
+|   |   |   |*  |
++---+---+---+---+
+
+walls 1
+SSSS
+SSSS
+SSSS
+SSSS
+
+walls 2
+MMMM
+MMMM
+MMMM
+MMMM
+
+walls 3
+TTTT
+TTTT
+TTTT
+TTTT
+
+walls 4
+WWWW
+WWWW
+WWWW
+WWWW
+
+walls 5
+BBBB
+BBBB
+BBBB
+BBBB
+
+walls 6
+SSSS
+SSSS
+SSSS
+SSSS
+)";
+
+// El museo. Abajo, un vigilante da vueltas y hay rincones donde esperar a que pase. Arriba es la misma sala,
+// pero el suyo también cruza por el medio, que es por donde se entra.
+const char* const kMuseumDrawing = R"(mesh-maze 1
+gravity: yes
+guard 1: route 7,1,5 2,1,5 2,1,2
+guard 2: route 7,2,5 7,2,2 5,2,2 4,2,4 2,2,4
+
+floor 1
++---+---+---+---+---+---+---+---+
+|   |   |   |    *  |   |   |   |
++---+---+---+   +---+---+---+---+
+|   |                     1 |   |
++---+   +---+---+---+---+   +---+
+|   |   |   |   |   |       |*  |
++---+   +---+---+---+   +   +   +
+|   |   |   |   |   |  ^|       |
++---+   +---+---+---+---+   +---+
+|                           |   |
++   +---+---+---+   +---+---+---+
+|S  |   |   |   |       |   |   |
++---+---+---+---+---+---+---+---+
+
+floor 2
++---+---+---+---+---+---+---+---+
+|E  |   |   |   |   |   |   |   |
++   +---+---+---+---+---+---+---+
+|                           |*  |
++---+   +---+---+   +---+   +   +
+|   |   |   |           |       |
++---+   +---+   +---+   +   +---+
+|   |           |   |   |   |   |
++---+   +---+---+---+---+   +---+
+|   | 2                     |   |
++---+---+   +---+---+---+---+---+
+|   |*      |   |   |   |   |   |
++---+---+---+---+---+---+---+---+
+
+walls 1
+WWWSSWWW
+WWWWWWWW
+WWWWWSWS
+WWWWWSWS
+WWWWWWWW
+WWWWSSWW
+
+walls 2
+TTTTTTTT
+TTTTTTTS
+TTSSSSTS
+TTSSSSTT
+TTTTTTTT
+TSSTTTTT
+)";
+
+// La avenida. Tres calles, cada una con un vigilante que la recorre de punta a punta: se cruza por un extremo
+// cuando está en el otro. Los cristales están en el extremo contrario. En la última, además, hay que andar un
+// trozo por la calle, porque no se sale por donde se entra.
+const char* const kAvenueDrawing = R"(mesh-maze 1
+gravity: yes
+guard 1: route 2,1,2
+guard 2: route 10,1,4
+guard 3: route 2,1,6
+
+floor 1
++---+---+---+---+---+---+---+---+---+---+---+
+|            S                              |
++   +---+---+---+---+---+---+---+---+---+   +
+|                                     1  *  |
++   +---+---+---+---+---+---+---+---+---+---+
+|                                           |
++   +---+---+---+---+---+---+---+---+---+   +
+|*    2                                     |
++---+---+---+---+---+---+---+---+---+---+   +
+|                                           |
++   +---+---+---+---+---+---+---+---+---+   +
+|                                     3  *  |
++---+---+   +---+---+---+---+---+---+---+---+
+|   |   |            E  |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+
+
+walls 1
+BBBBBBBBBBB
+MMMMMMMMMMM
+BBBBBBBBBBB
+MMMMMMMMMMM
+BBBBBBBBBBB
+MMMMMMMMMMM
+BBBBBBBBBBB
+)";
+
+// Los centinelas. No se mueven, y tapan el único paso. Hay que dejarse ver, dar la vuelta a la manzana con él
+// detrás y pasar por donde estaba. El segundo está encima de la llave.
+const char* const kSentriesDrawing = R"(mesh-maze 1
+gravity: no
+guard 1: still
+guard 2: still
+
+floor 1
++---+---+---+---+---+---+---+---+---+---+
+|   |   |                       |   |   |
++---+---+   +---+---+---+---+   +---+---+
+|   |   |   |   |   |   |   |   |   |   |
++---+---+   +---+---+---+---+   +---+---+
+|S          |   |   |   |   | 1        ^|
++---+---+   +---+---+---+---+   +---+---+
+|   |   |   |   |   |   |   |   |   |   |
++---+---+   +---+---+---+---+   +---+---+
+|   |   |                       |   |   |
++---+---+---+   +---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |
++---+---+---+   +---+---+---+---+---+---+
+|   |   |   |        *  |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+
+
+floor 2
++---+---+---+---+---+---+---+---+---+---+
+|   |   |                               |
++---+---+   +---+---+---+---+   +---+   +
+|   |   |   |   |   |   |   |   |   |*  |
++---+---+   +---+---+---+---+   +---+---+
+|   |   |a2 |   |   |   |   |           |
++---+---+   +---+---+---+---+   +---+---+
+|   |   |   |   |   |   |   |   |   |   |
++---+---+   +---+---+---+---+   +---+---+
+|   |   |                       |   |   |
++---+---+---+   + A +---+---+---+---+---+
+|   |*          |   |   |   |   |   |   |
++---+---+---+---+   +---+---+---+---+---+
+|   |   |   |   |E  |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+
+
+walls 1
+MMMMMMMMMM
+MMMMMMMMMM
+MMMMMMMMMM
+MMMMMMMMMM
+MMMMMMMMMM
+MMMMMMMMMM
+MMMMMMMMMM
+
+walls 2
+BBBBBBBBBB
+BBBBBBBBBB
+BBBBBBBBBB
+BBBBBBBBBB
+BBBBBBBBBB
+BBBBBBBBBB
+BBBBBBBBBB
+)";
+
+// El vestíbulo. Tres puertas en la sala del inicio: en el suelo, en el techo y en la pared. Cada una lleva a una
+// planta que da la vuelta y vuelve a la sala con la llave siguiente. La salida está a dos pasos del inicio.
+const char* const kLobbyDrawing = R"(mesh-maze 1
+gravity: yes
+guard 1: route 1,1,1 1,1,3 5,1,3
+
+floor 1
++---+---+---+---+---+
+|        b        1 |
++   +---+---+---+   +
+|   |   |   |   |   |
++   +---+---+---+   +
+|          A        |
++---+---+   +---+---+
+|   |   |   |   |   |
++---+---+   +---+---+
+|   |   |    *  |   |
++---+---+---+---+---+
+
+floor 2
++---+---+---+---+---+
+|*  |   |E  |   |   |
++   +---+   +---+---+
+|   |   |   |   |   |
++   +---+ C +---+---+
+|        S B        |
++   +---+---+---+   +
+|   |   |   |   |   |
++   +---+---+---+   +
+|        a          |
++---+---+---+---+---+
+
+floor 3
++---+---+---+---+---+
+|   |   |           |
++---+---+   +---+   +
+|   |   |   |   |   |
++---+---+   +---+   +
+|           |   |   |
++   +---+   +---+   +
+|*  |   |   |   |   |
++---+---+   +---+   +
+|   |   |        c  |
++---+---+---+---+---+
+
+walls 1
+SSSSS
+SSSSS
+SSSSS
+SSBBS
+SSBBS
+
+walls 2
+BTMTT
+BTMTT
+TTMTT
+TTTTT
+TTTTT
+
+walls 3
+WWWWW
+WWWWW
+BBWWW
+BBWWW
+WWWWW
+)";
+
+// El espejo. Las dos plantas son iguales. La de abajo, sin vigilantes, enseña el camino de la de arriba. La
+// salida está justo encima del inicio.
+const char* const kMirrorDrawing = R"(mesh-maze 1
+gravity: yes
+guard 1: route 5,2,3 5,2,5 3,2,5
+guard 2: route 1,2,3 1,2,7 4,2,7
+
+floor 1
++---+---+---+---+---+---+---+
+|S  |*  |                   |
++   +   +   +---+---+   +   +
+|   |   |   |   |       |   |
++   +   +   +---+---+---+   +
+|                           |
++   +---+   +---+   +---+   +
+|   |   |   |   |   |   |   |
++   +---+   +---+   +---+   +
+|       |                   |
++   +   +---+   +---+   +   +
+|   |   |   |   |*      |   |
++   +---+---+   +---+---+   +
+|                          ^|
++---+---+---+---+---+---+---+
+
+floor 2
++---+---+---+---+---+---+---+
+|E  |   |                   |
++   +   +   +---+---+   +   +
+|   |   |   |   |*      |   |
++   +   +   +---+---+---+   +
+|         1                 |
++   +---+   +---+   +---+   +
+|   |   |   |   |   |   |   |
++   +---+   +---+   +---+   +
+|       |                   |
++   +   +---+   +---+   +   +
+|   |*  |   |   |       |   |
++   +---+---+   +---+---+   +
+| 2                         |
++---+---+---+---+---+---+---+
+
+walls 1
+BBBBMMM
+BBBBMMM
+BBTTTMM
+WWTTTMM
+WWTTTSS
+WWWWSSS
+WWWWSSS
+
+walls 2
+BBBBMMM
+BBBBMMM
+BBTTTMM
+WWTTTMM
+WWTTTSS
+WWWWSSS
+WWWWSSS
+)";
+
+// El golpe. Un poco de todo: se baja por el pozo a por la primera llave, y su puerta abre un atajo de vuelta. La
+// segunda está en otra ronda. La blanca no hace falta para salir: guarda un cristal.
+const char* const kHeistDrawing = R"(mesh-maze 1
+gravity: yes
+guard 1: route 2,1,6 2,1,2 6,1,2
+guard 2: route 6,3,7 2,3,7 2,3,3
+
+floor 1
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |          ^        |   |
++---+   +---+---+---+   +---+
+|   |   |   |   |   |   |   |
++---+   +---+---+---+   +---+
+|       |   |a ^|   |   |   |
++   +   +---+   +---+   +---+
+|*  |   |   |   |   |   |   |
++---+   +---+   +---+   +---+
+|   |                 1 |   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+
+floor 2
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |   |   |  ^        |   |
++---+---+---+---+---+   +---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+   +---+
+|   |   |   |  ^|   |c  |   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+
+floor 3
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |   |   |  ^|   |   |   |
++---+---+---+---+---+---+---+
+|   |                 2 |   |
++---+   +---+---+---+   +---+
+|   |   |   |  A|   |   |   |
++---+   +---+   +---+   +---+
+|   |           |b      |   |
++---+   +---+---+---+   +---+
+|   |   |   |   |   |   |*  |
++---+   +---+---+---+   +   +
+|   |                       |
++---+---+---+---+---+---+---+
+
+floor 4
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |*  |
++---+---+---+   +---+---+   +
+|   |   |   |   |   |   |   |
++---+---+---+   +---+---+   +
+|            S  C           |
++   +---+---+ B +---+---+---+
+|   |   |   |   |   |   |   |
++   +---+---+   +---+---+---+
+|*  |   |   |   |   |   |   |
++---+---+---+   +---+---+---+
+|   |   |   |E  |   |   |   |
++---+---+---+---+---+---+---+
+
+walls 1
+SSSSSSS
+SSSMSSS
+SSSSSSS
+SSSMSSS
+SSSSSSS
+SSSSSSS
+SSSSSSS
+
+walls 2
+BBBBBBB
+BBBMMMB
+BBBBMMB
+BBBMMMB
+BBBBBBB
+BBBBBBB
+BBBBBBB
+
+walls 3
+WWWWWWW
+WWWMWWW
+WWWWWWW
+WWWMWWW
+WWWWWWW
+WWWWWWW
+WWWWWWW
+
+walls 4
+TTTTTTT
+TTTMTTT
+TTTTTTT
+TTTMTTT
+TTTTTTT
+TTTTTTT
+TTTTTTT
+)";
+
+} // namespace meshmaze

@@ -117,6 +117,42 @@ TEST_CASE("Escribir y volver a leer un nivel no cambia nada") {
 	}
 }
 
+TEST_CASE("Los niveles hechos a mano están bien, y conservan su idea") {
+	int count = 0;
+	for (const Level& level : campaignLevels()) {
+		if (!level.drawing) {
+			continue;
+		}
+		CAPTURE(level.id);
+		++count;
+		read(level.drawing); // si no se entiende, dice la línea
+		const Blueprint blueprint = createBlueprint(level);
+		CHECK(blueprint.name == level.name);
+		CHECK(!blueprint.crystals.empty());
+		const std::vector<Problem> problems = checkBlueprint(blueprint);
+		if (level.id == "h05") { // los centinelas: el primero tapa el paso a propósito
+			REQUIRE(problems.size() == 1);
+			CHECK_FALSE(problems[0].isSerious);
+			CHECK(problems[0].cell == blueprint.guards[0].cell);
+			CHECK(blueprint.guards[1].cell == blueprint.locks[0].keyCell);
+		} else {
+			CHECK(problems.empty());
+		}
+		if (level.id == "h07") { // el espejo: las dos plantas, iguales
+			const Maze& maze = blueprint.layout;
+			for (int cell = 0; cell < maze.cellCount(); ++cell) {
+				const Cell place = maze.cellOf(cell);
+				const int other = maze.indexOf({place[0], 1 - place[1], place[2]});
+				for (const int direction : {East, West, South, North}) {
+					CHECK(maze.hasLink(cell, direction) == maze.hasLink(other, direction));
+				}
+			}
+			CHECK(maze.neighborOf(maze.start, Up) == maze.exit);
+		}
+	}
+	CHECK(count == 8);
+}
+
 TEST_CASE("Da igual cómo guarde el editor de texto: marcas, finales de línea o espacios que faltan") {
 	std::string windows = "\xEF\xBB\xBF";
 	for (const char letter : std::string(kSample)) {

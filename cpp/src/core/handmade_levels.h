@@ -1,0 +1,17 @@
+#pragma once
+
+namespace meshmaze {
+
+// Los niveles hechos a mano, dibujados en el formato de los ficheros de nivel (blueprint_text.h). Cada uno
+// tiene una idea propia. Para retocar uno a la vista: copiar su texto a un fichero en la carpeta de «Mis
+// niveles», abrirlo con el editor del juego y traerlo de vuelta. El nombre y el consejo van en level.cpp.
+extern const char* const kSixWaysDrawing;
+extern const char* const kWellDrawing;
+extern const char* const kMuseumDrawing;
+extern const char* const kAvenueDrawing;
+extern const char* const kSentriesDrawing;
+extern const char* const kLobbyDrawing;
+extern const char* const kMirrorDrawing;
+extern const char* const kHeistDrawing;
+
+} // namespace meshmaze

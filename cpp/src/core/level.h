@@ -25,16 +25,19 @@ struct Level {
 	std::string name; // el que ve el jugador; está en inglés y al enseñarlo pasa por tr (language.h)
 	std::string tip;  // consejo que sale al empezar, igual; {up}, {map}... son teclas (ver app/gamepad.cpp)
 	int size = 5;
-	std::string seed;
+	std::string seed = "";
 	bool gravity = false;
 	bool longCorridors = false;
 	Material material = Material::Brick;
 	int crystals = 3;
 	int guards = 0; // vigilantes; con alguno, el laberinto tiene además caminos alternativos
 	int doors = 0;	// puertas de color en el camino a la salida, cada una con su llave
+	// Si está hecho a mano, su dibujo (handmade_levels.h). Entonces solo cuentan el nombre y el consejo.
+	const char* drawing = nullptr;
 };
 
-// Los niveles del juego, en orden. Para añadir uno basta con añadir una línea en level.cpp.
+// Los niveles del juego, en orden. Para añadir uno basta con añadir una línea en level.cpp. Los generados
+// presentan lo nuevo, y los hechos a mano que van detrás le dan una vuelta.
 const std::vector<Level>& campaignLevels();
 
 } // namespace meshmaze

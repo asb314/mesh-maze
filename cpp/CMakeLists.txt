@@ -29,6 +29,7 @@ add_library(mesh_maze_core STATIC
 	src/core/decor.cpp
 	src/core/language.cpp
 	src/core/level.cpp
+	src/core/handmade_levels.cpp
 	src/core/session.cpp
 	src/core/hearing.cpp
 	src/core/progress.cpp

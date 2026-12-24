@@ -33,6 +33,7 @@ cpp/
 | `cheats.h` | `Cheats`: qué trucos están puestos, y los códigos que los ponen |
 | `language.h` | `tr`: los textos del juego en el idioma elegido, y sus traducciones |
 | `level.h` | `Level`, la receta de un nivel, y la lista de los del juego |
+| `handmade_levels.h` | los dibujos de los niveles hechos a mano, cada uno con su idea explicada en el `.cpp` |
 | `blueprint.h` | `Blueprint`: el plano de un nivel, con todo en su sitio. Sale de una receta, de un fichero o del editor |
 | `blueprint_text.h` | el plano como texto dibujado: escribirlo y leerlo |
 | `editor.h` | `Editor`: lo que hace cada herramienta del editor de niveles, deshacer y rehacer |
@@ -85,7 +86,7 @@ cpp/
 ## Datos
 
 - `Level` (receta) → `createBlueprint` → `Blueprint` (plano) → `Session` (partida). Un nivel propio entra
-  directamente como plano.
+  directamente como plano. En los hechos a mano, `Level::drawing` lleva el dibujo y `createBlueprint` lo lee.
 - Una celda mide 1 y la `y` es la altura. `Maze::size` lleva una medida por eje; índice de celda:
   `x + ancho * (y + plantas * z)`.
 - `Maze::links` lleva 6 bits por celda, uno por dirección (+x, -x, +y, -y, +z, -z). La contraria de `d` es
@@ -100,7 +101,8 @@ cpp/
   se guarda.
 - `App` tiene los trucos (`Cheats`) y se los pasa a `Session`, que aplica los de la partida. La velocidad y el mapa
   entero los aplica `App`.
-- `progress.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Los niveles
+- `progress.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Van por nombre
+  interno (`n01` a `n18`, generados; `h01` a `h08`, hechos a mano), así que se puede cambiar el orden. Los niveles
   propios van igual, con un número sacado de su contenido.
 - `levels/*.txt`: un nivel propio por fichero, siempre en inglés. El formato está en el README.
 

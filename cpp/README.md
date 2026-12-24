@@ -1,8 +1,8 @@
 # Mesh Maze (C++)
 
-The full game: 3D mazes with corridors in all six directions. It has 18 levels with three stars each,
-random mazes in four difficulties and a level editor. It grew out of the [web version](../README.md), which
-stays separate as a prototype.
+The full game: 3D mazes with corridors in all six directions. It has 26 levels with three stars each,
+eight of them drawn by hand, random mazes in four difficulties and a level editor. It grew out of the
+[web version](../README.md), which stays separate as a prototype.
 
 The game starts in English. For Spanish: "Options" → "Language".
 
@@ -28,7 +28,7 @@ The gamepad letters are the Xbox ones. Any gamepad that SDL recognizes will do; 
 game open, and if it is unplugged in the middle of a run, the game pauses. The texts in the game name keys
 or buttons depending on which you touched last.
 
-From level 5 on, the maze is split into zones, each with its own walls: brick, stone, metal, wood or tile.
+From level 6 on, the maze is split into zones, each with its own walls: brick, stone, metal, wood or tile.
 A zone is one connected piece, so if the walls change, you have moved to another part. In the mesh view you
 tell them apart by the pattern of the lines, and on the map, by the color of the dots. The cracks, pipes and
 lamps, which only appear in the other two views, are always in the same places in each level and serve as
@@ -36,6 +36,22 @@ landmarks. In custom random mazes, the option is "Wall: By zones".
 
 In some levels you fly in all directions. In others there is gravity: you walk, the vertical passages are
 hatches with a ladder, and stepping on one makes you fall, without damage.
+
+### The levels drawn by hand
+
+A generator makes 18 of the levels, and they introduce the rules. The other eight are drawn by hand, and each
+one is built around one idea:
+
+| Level | The idea |
+|---|---|
+| 4 · Six ways | the exit is in sight, behind a wall; one of the six corridors goes around it |
+| 6 · The well | falling is the shortcut, but the bottom is a dead end: you have to grab the ladder in time |
+| 16 · The museum | the guard always makes the same round, and there are corners to hide in |
+| 18 · The avenue | three streets to cross while their guards are at the far end |
+| 21 · The sentries | they do not move and they block the way: you have to lure them |
+| 23 · The lobby | three doors in the first room; each floor brings you back to it with the next key |
+| 25 · The mirror | both floors are the same: you learn the way downstairs, with no guards |
+| 26 · The heist | a bit of everything, with an optional door |
 
 ### Random mazes
 
@@ -137,8 +153,8 @@ only change its name, it does not.
 
 ### Guards
 
-They are red lights that patrol the corridors. They appear in levels 13, 14, 15 and 18, and in random mazes
-(from 0 to 3).
+They are red lights that patrol the corridors. They appear from level 15 on, except in 20 and
+22, and in random mazes (from 0 to 3).
 
 - They see in a straight line, up to 5 cells. When they spot you they stop for a moment and then follow you,
   a little slower than you; on ladders, at half speed. If they lose sight of you for two and a half seconds,
@@ -147,6 +163,8 @@ They are red lights that patrol the corridors. They appear in levels 13, 14, 15 
   does not stop. The starting cell is a refuge: there they neither see you nor catch you.
 - In the mesh view you see them through the walls. In the other two you have to go by their light and their
   hum, which comes from the side they would reach you from.
+- In most levels they wander at random near their place. In the ones drawn by hand they follow a fixed round, or
+  stand still.
 - Where there are guards, the maze has more open passages, so that you can go around them.
 - The colored doors do not stop them, but closed ones block their view.
 
@@ -154,13 +172,14 @@ To change their speed or their memory, see the top of `src/core/guard.cpp`.
 
 ### Keys and doors
 
-There are violet, orange and white doors, and each one opens with the key of its color. They appear in levels
-16, 17 and 18, and in random mazes (from 0 to 3).
+There are violet, orange and white doors, and each one opens with the key of its color. They appear from
+level 20 on, except in 25, and in random mazes (from 0 to 3).
 
 - You pick up keys by passing over them. If you have its key, a door opens by itself when you get close, and
   it never closes again.
 - The key of a door is always before it, so you cannot get locked in.
-- The only doors are the ones on the way to the exit: you have to open them all.
+- The only doors are the ones on the way to the exit: you have to open them all. The exception is the white door
+  in level 26, which only hides a crystal.
 - The top of the screen shows which keys you have. The key light that leads to a closed door is hollow, with a
   border of the door's color, and the map shows the keys and the doors from the start.
 - The hint leads to the next thing you need: the key, its door or the exit.
@@ -236,6 +255,8 @@ to be installed. The version is in the first lines of `CMakeLists.txt`.
 ## Where to start reading the code
 
 1. `src/core/level.cpp`: the list of levels. Adding one takes one line, plus its translation in `language.cpp`.
+   The ones drawn by hand are in `src/core/handmade_levels.cpp`, in the same format as your own levels: you can
+   copy one into a file, change it with the editor and bring it back.
 2. `src/core/blueprint.h`: the plan of a level, everything that exists before you start playing.
 3. `src/core/session.cpp`: what happens during a run.
 4. `src/app/app.cpp`: how it all comes together in each frame.

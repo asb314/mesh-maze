@@ -103,6 +103,14 @@ public:
 		return true;
 	}
 
+	// Va de una celda a otra sin mirar a los vigilantes: para cuando hay que dejar que lo persigan.
+	bool follow(const std::vector<Cell>& cells) {
+		return std::all_of(cells.begin(), cells.end(), [this](const Cell& cell) {
+			const int goal = m_session.maze().indexOf(cell);
+			return goTo(goal) && m_session.currentCell() == goal;
+		});
+	}
+
 private:
 	static constexpr double kFrame = 1.0 / 120;
 
@@ -226,6 +234,15 @@ private:
 	}
 
 	Session& m_session;
+};
+
+// Cómo se pasa «Los centinelas» (h05), que no se dejan esquivar: hay que hacer que lo sigan y dar la vuelta.
+inline const std::vector<Cell> kSentriesPlan = {
+	{3, 0, 4}, {5, 0, 6}, {2, 0, 4}, {2, 0, 0}, // el primer cristal, y a la esquina de enfrente
+	{7, 0, 0}, {2, 0, 0}, {2, 0, 4}, {7, 0, 4}, {7, 0, 2}, {9, 1, 2}, {7, 1, 2}, // lo ve, da la vuelta y pasa
+	{9, 1, 1}, {7, 1, 0}, {7, 1, 4}, {1, 1, 5}, {7, 1, 4}, {7, 1, 0}, // los otros dos cristales
+	{2, 1, 0}, {7, 1, 0}, {7, 1, 4}, {2, 1, 4}, {2, 1, 2}, // y con el segundo, lo mismo, hasta la llave
+	{2, 1, 0}, {7, 1, 0}, {7, 1, 4}, {4, 1, 4}, // sigue la vuelta, con él detrás, hasta la puerta
 };
 
 } // namespace meshmaze

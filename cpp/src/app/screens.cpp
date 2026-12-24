@@ -15,7 +15,8 @@ namespace {
 
 constexpr const char* kLanguageNames[] = {"English", "Español"}; // cada uno en el suyo, para encontrarlo
 static_assert(std::size(kLanguageNames) == kLanguageCount);
-constexpr int kLevelColumns = 5;
+constexpr int kLevelColumns = 6;
+constexpr int kOwnColumns = 5;
 constexpr int kOwnPerPage = 17; // además, tres casillas para crear uno, abrir la carpeta y pasar de página
 
 std::string yesOrNo(bool value) {
@@ -343,7 +344,7 @@ void App::buildOwnLevelsMenu() {
 							 openScreen(Screen::OwnLevels);
 						 }});
 	}
-	m_menu.setItems(items, kLevelColumns);
+	m_menu.setItems(items, kOwnColumns);
 }
 
 void App::openOwnLevel(const std::string& path) {
@@ -496,7 +497,7 @@ void App::drawTitle() {
 void App::drawLevels() {
 	const float middle = m_canvas.width() / 2;
 	m_canvas.drawText(tr("Choose level"), 44, middle, 40, palette::kText, Align::Center);
-	m_menu.placeCards(middle, 122, 178, 112);
+	m_menu.placeCards(middle, 112, 146, 92);
 	for (int i = 0; i < static_cast<int>(m_menu.items().size()); ++i) {
 		const MenuItem& item = m_menu.items()[i];
 		const Rect& rect = item.rect;
@@ -504,14 +505,14 @@ void App::drawLevels() {
 		const float cardMiddle = rect.x + rect.w / 2;
 		m_canvas.fillRect(rect, i == m_menu.selected() ? palette::kButtonSelected : palette::kButton, 12);
 		const Rgba& color = item.enabled ? palette::kText : palette::kTextOff;
-		m_canvas.drawText(std::to_string(i + 1), 24, cardMiddle, rect.y + 3, color, Align::Center);
-		m_canvas.drawText(item.label, 18, cardMiddle, rect.y + 34, color, Align::Center);
+		m_canvas.drawText(std::to_string(i + 1), 20, cardMiddle, rect.y + 2, color, Align::Center);
+		m_canvas.drawText(item.label, 16, cardMiddle, rect.y + 26, color, Align::Center);
 		if (!item.enabled) {
-			m_canvas.drawText(tr("Locked"), 15, cardMiddle, rect.y + 70, palette::kTextOff, Align::Center);
+			m_canvas.drawText(tr("Locked"), 14, cardMiddle, rect.y + 58, palette::kTextOff, Align::Center);
 			continue;
 		}
-		drawStars(m_canvas, record.stars, 20, cardMiddle, rect.y + 56);
-		m_canvas.drawText(describeRecord(record), 14, cardMiddle, rect.y + 86, palette::kTextDim, Align::Center);
+		drawStars(m_canvas, record.stars, 18, cardMiddle, rect.y + 45);
+		m_canvas.drawText(describeRecord(record), 13, cardMiddle, rect.y + 70, palette::kTextDim, Align::Center);
 	}
 	const char* footer = m_usesGamepad ? tr("{select}: play · {back}: back") : tr("Arrows and Enter, or mouse · {back}: back");
 	m_canvas.drawText(nameControls(footer), 17, middle, 630, palette::kTextDim, Align::Center);

@@ -51,6 +51,17 @@ bool hasWall(const Maze& maze, int axis, int plane, Cell cell) {
 	return !maze.hasLink(maze.indexOf(cell), axis * 2);
 }
 
+// ¿Tiene algún paso una de las dos celdas que separa ese panel? En el borde solo hay una.
+bool isInUse(const Maze& maze, int axis, int plane, Cell cell) {
+	for (const int side : {plane - 1, plane}) {
+		cell[axis] = side;
+		if (side >= 0 && side < maze.size[axis] && maze.links[maze.indexOf(cell)] != 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
 } // namespace
 
 int Maze::indexAt(const Vec3& position) const {
@@ -196,7 +207,7 @@ std::vector<Panel> listWalls(const Maze& maze) {
 					Cell cell = {0, 0, 0};
 					cell[u] = i;
 					cell[v] = j;
-					if (hasWall(maze, axis, plane, cell)) {
+					if (hasWall(maze, axis, plane, cell) && isInUse(maze, axis, plane, cell)) {
 						cell[axis] = plane;
 						walls.push_back({axis, cell});
 					}

@@ -1,5 +1,6 @@
 #include "core/blueprint.h"
 
+#include "core/blueprint_text.h"
 #include "core/decor.h"
 #include "core/lock.h"
 #include "core/random.h"
@@ -75,8 +76,16 @@ bool isValidSize(const Cell& size) {
 
 Blueprint createBlueprint(const Level& level) {
 	Blueprint blueprint;
+	if (level.drawing) {
+		std::string error;
+		blueprint = readBlueprint(level.drawing, error).value(); // las pruebas los leen todos
+	}
 	blueprint.name = level.name;
 	blueprint.tip = level.tip;
+	if (level.drawing) {
+		blueprint.seed = level.id;
+		return blueprint;
+	}
 	blueprint.seed = level.seed;
 	blueprint.gravity = level.gravity;
 

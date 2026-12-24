@@ -71,6 +71,14 @@ TEST_CASE("Hay una pared por cada par de celdas sin paso") {
 	const int planes = 3 * 6 * 25;				 // tres ejes, seis planos por eje, 25 paneles por plano
 	const int passages = maze.cellCount() - 1; // los de un árbol
 	CHECK(static_cast<int>(listWalls(maze).size()) == planes - passages);
+
+	// Donde no hay ningún paso no se ponen: aquí solo quedan las de alrededor de un pasillo de dos celdas.
+	Maze corridor;
+	corridor.size = {5, 5, 5};
+	corridor.links.assign(125, 0);
+	CHECK(listWalls(corridor).empty());
+	setLink(corridor, 0, East, true);
+	CHECK(listWalls(corridor).size() == 10);
 }
 
 TEST_CASE("La caja no atraviesa paredes, por rápido que vaya") {

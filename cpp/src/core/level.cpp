@@ -1,5 +1,6 @@
 #include "core/level.h"
 
+#include "core/handmade_levels.h"
 #include "core/language.h"
 
 namespace meshmaze {
@@ -12,12 +13,15 @@ const char* nameMaterial(Material material) {
 
 const std::vector<Level>& campaignLevels() {
 	// id, nombre, consejo, tamaño, semilla, gravedad, pasillos largos, material, cristales, vigilantes,
-	// puertas. El nombre y el consejo se traducen en language.cpp.
+	// puertas. Los hechos a mano (h01...) solo llevan su dibujo. El nombre y el consejo se traducen en
+	// language.cpp.
 	static const std::vector<Level> levels = {
 		{"n01", "First steps", "You fly here. Look for the golden light: it is the exit.", 3, "n01", false, false, Material::Brick, 2},
 		{"n02", "The ladder", "You have weight here. {up} climbs the ladders; {down} goes down.", 3, "n02", true, false, Material::Brick, 2},
 		{"n03", "Three dimensions", "The keys below light up where there is a way.", 4, "n03", false, false, Material::Stone, 3},
+		{.id = "h01", .name = "Six ways", .tip = "The exit is right there, behind a wall. One of the six ways goes around it.", .drawing = kSixWaysDrawing},
 		{"n04", "Four floors", "Step on a hatch and you fall. It doesn't hurt.", 4, "n04", true, false, Material::Stone, 3},
+		{.id = "h02", .name = "The well", .tip = "Falling is the shortcut. Hold {up} in the air to grab the ladder.", .drawing = kWellDrawing},
 		{"n05", "The duct", "{map} opens the map. Each zone has its own walls and, there, its own color.", 5, "n05", false, true, Material::Mixed, 3},
 		{"n06", "The basement", "The crystals are in the dead ends.", 5, "n06", true, false, Material::Mixed, 4},
 		{"n07", "The factory", "{hint} shows the way for a moment, but adds 15 seconds.", 6, "n07", true, true, Material::Mixed, 4},
@@ -27,11 +31,17 @@ const std::vector<Level>& campaignLevels() {
 		{"n11", "The tower", "Look at the map before you climb.", 8, "n11", true, false, Material::Mixed, 5},
 		{"n12", "The cube", "The biggest one: a thousand cells.", 10, "n12", false, false, Material::Mixed, 6},
 		{"n13", "The patrol", "A red light is on patrol. If it sees you in a straight line, it follows you. Run!", 5, "n132", false, false, Material::Mixed, 3, 1},
+		{.id = "h03", .name = "The museum", .tip = "This guard always makes the same round. Wait in a corner until it passes.", .drawing = kMuseumDrawing},
 		{"n14", "The night watch", "Listen: the hum comes from the side it would reach you from.", 6, "n14f", true, false, Material::Mixed, 3, 2},
+		{.id = "h04", .name = "The avenue", .tip = "Three streets, three guards. Cross when each one is at the far end.", .drawing = kAvenueDrawing},
 		{"n15", "The escape", "In long corridors they see you from afar. Turn corners.", 8, "n15", false, true, Material::Mixed, 4, 3},
 		{"n16", "The key", "The violet door opens with the violet key. Find it.", 5, "n16e", false, false, Material::Mixed, 3, 0, 1},
+		{.id = "h05", .name = "The sentries", .tip = "They only move if they see you. Get one to chase you and run around the block.", .drawing = kSentriesDrawing},
 		{"n17", "Two locks", "Each key is before its door. {hint} leads to the next one.", 6, "n17i", true, false, Material::Mixed, 3, 0, 2},
+		{.id = "h06", .name = "The lobby", .tip = "Three doors in one room. Each floor brings you back with the next key.", .drawing = kLobbyDrawing},
 		{"n18", "The vault", "If they catch you, you keep the keys and the doors stay open.", 7, "n18b", false, false, Material::Mixed, 4, 2, 3},
+		{.id = "h07", .name = "The mirror", .tip = "Upstairs is the same as downstairs. Learn the way where nobody is watching.", .drawing = kMirrorDrawing},
+		{.id = "h08", .name = "The heist", .tip = "A bit of everything. The white door is optional: it hides a crystal.", .drawing = kHeistDrawing},
 	};
 	return levels;
 }

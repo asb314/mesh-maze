@@ -320,6 +320,23 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"Each key is before its door. {hint} leads to the next one.", "Cada llave está antes de su puerta. {hint} lleva a la que toca."},
 	{"The vault", "La cámara"},
 	{"If they catch you, you keep the keys and the doors stay open.", "Si te atrapan, conservas las llaves y las puertas siguen abiertas."},
+	// Los hechos a mano
+	{"Six ways", "Seis caminos"},
+	{"The exit is right there, behind a wall. One of the six ways goes around it.", "La salida está ahí mismo, detrás de una pared. Uno de los seis caminos la rodea."},
+	{"The well", "El pozo"},
+	{"Falling is the shortcut. Hold {up} in the air to grab the ladder.", "Caer es el atajo. Mantén {up} en el aire para agarrarte a la escalera."},
+	{"The museum", "El museo"},
+	{"This guard always makes the same round. Wait in a corner until it passes.", "Este vigilante hace siempre la misma ronda. Espera en un rincón a que pase."},
+	{"The avenue", "La avenida"},
+	{"Three streets, three guards. Cross when each one is at the far end.", "Tres calles, tres vigilantes. Cruza cuando cada uno esté en la otra punta."},
+	{"The sentries", "Los centinelas"},
+	{"They only move if they see you. Get one to chase you and run around the block.", "Solo se mueven si te ven. Haz que uno te siga y da la vuelta a la manzana."},
+	{"The lobby", "El vestíbulo"},
+	{"Three doors in one room. Each floor brings you back with the next key.", "Tres puertas en una sala. Cada planta te trae de vuelta con la llave siguiente."},
+	{"The mirror", "El espejo"},
+	{"Upstairs is the same as downstairs. Learn the way where nobody is watching.", "Arriba es igual que abajo. Aprende el camino donde nadie vigila."},
+	{"The heist", "El golpe"},
+	{"A bit of everything. The white door is optional: it hides a crystal.", "Un poco de todo. La puerta blanca no hace falta: guarda un cristal."},
 };
 
 } // namespace
