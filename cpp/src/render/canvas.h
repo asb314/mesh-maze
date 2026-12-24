@@ -48,6 +48,8 @@ public:
 	// Centrado en un rectángulo, en horizontal y en vertical.
 	void drawTextIn(const Rect& rect, const std::string& text, float size, const Rgba& color);
 	float textWidth(const std::string& text, float size);
+	// El texto, cortado con puntos suspensivos si no cabe en ese ancho.
+	std::string shorten(const std::string& text, float size, float width);
 
 private:
 	// Un texto ya convertido en imagen, en píxeles.

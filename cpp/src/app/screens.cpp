@@ -3,6 +3,7 @@
 
 #include "app/hud.h"
 #include "app/palette.h"
+#include "core/blueprint_text.h"
 
 #include <algorithm>
 #include <cmath>
@@ -24,6 +25,7 @@ constexpr std::pair<const char*, const char*> kDifficulties[] = {
 };
 static_assert(std::size(kDifficulties) == kDifficultyCount);
 constexpr int kLevelColumns = 5;
+constexpr int kOwnPerPage = 18; // además, una casilla para abrir la carpeta y otra para pasar de página
 
 std::string yesOrNo(bool value) {
 	return value ? "Sí" : "No";
@@ -35,6 +37,22 @@ Enum cycle(Enum value, int step, int count) {
 	return static_cast<Enum>((static_cast<int>(value) + step + count) % count);
 }
 
+// Qué trae un nivel propio, en una línea.
+std::string describeLevel(const Blueprint& blueprint) {
+	const Cell& size = blueprint.layout.size;
+	std::string text = std::to_string(size[0]) + " × " + std::to_string(size[2]);
+	text += size[1] == 1 ? " · 1 planta" : " · " + std::to_string(size[1]) + " plantas";
+	text += blueprint.gravity ? " · con gravedad" : " · volando";
+	if (const std::size_t guards = blueprint.guards.size(); guards > 0) {
+		text += guards == 1 ? " · 1 vigilante" : " · " + std::to_string(guards) + " vigilantes";
+	}
+	const auto doors = std::count_if(blueprint.locks.begin(), blueprint.locks.end(), [](const LockPlan& lock) { return lock.hasDoor(); });
+	if (doors > 0) {
+		text += doors == 1 ? " · 1 puerta" : " · " + std::to_string(doors) + " puertas";
+	}
+	return text;
+}
+
 } // namespace
 
 void App::openScreen(Screen screen) {
@@ -43,9 +61,11 @@ void App::openScreen(Screen screen) {
 	if (!isFromReview) {
 		m_screenTime = 0; // al volver del recorrido no se repite la animación de victoria
 	}
-	if (screen == Screen::Title) {
+	if (screen == Screen::Title || screen == Screen::OwnLevels || screen == Screen::OwnLevel) {
 		m_session.reset();
+		showBackdrop();
 	}
+	m_isRemoving = false;
 	m_menu.select(screen == Screen::Levels ? m_progress.nextLevel() : 0);
 	buildMenu();
 	m_isMouseAwake = false;
@@ -59,19 +79,21 @@ void App::buildMenu() {
 		return [this, screen] { openScreen(screen); };
 	};
 	const auto openAndReturn = [this](Screen screen) {
-		return [this, screen] {
-			m_optionsFrom = m_screen;
-			openScreen(screen);
-		};
+		return [this, screen] { openAside(screen); };
 	};
 	switch (m_screen) {
 	case Screen::Title: {
 		const int next = m_progress.nextLevel();
-		const std::string first = m_progress.levels.empty() ? "Jugar" : "Continuar: nivel " + std::to_string(next + 1);
+		const std::string first = m_progress.starTotal() == 0 ? "Jugar" : "Continuar: nivel " + std::to_string(next + 1);
 		m_menu.setItems({
 			{first, [this, next] { startLevel(next); }},
 			{"Elegir nivel", open(Screen::Levels)},
 			{"Laberinto al azar", open(Screen::FreeMaze)},
+			{"Mis niveles", [this] {
+				 m_library.refresh();
+				 m_ownPage = 0;
+				 openScreen(Screen::OwnLevels);
+			 }},
 			{"Opciones", openAndReturn(Screen::Options)},
 			{"Cómo se juega", openAndReturn(Screen::Help)},
 			{"Salir", [this] { m_isRunning = false; }},
@@ -89,13 +111,13 @@ void App::buildMenu() {
 		break;
 	}
 	case Screen::Paused:
-		m_menu.setItems({
-			{"Seguir", open(Screen::Playing)},
-			{"Empezar de nuevo", [this] { restartSession(); }},
-			{"Opciones", openAndReturn(Screen::Options)},
-			{"Cómo se juega", openAndReturn(Screen::Help)},
-			{"Menú principal", open(Screen::Title)},
-		});
+		buildPausedMenu();
+		break;
+	case Screen::OwnLevels:
+		buildOwnLevelsMenu();
+		break;
+	case Screen::OwnLevel:
+		buildOwnLevelMenu();
 		break;
 	case Screen::Help:
 		m_menu.setItems({{"Volver", [this] { goBack(); }}});
@@ -115,6 +137,26 @@ void App::buildMenu() {
 		m_menu.setItems({});
 		break;
 	}
+}
+
+// Opciones y Ayuda se abren desde dos sitios, y al cerrarlas se vuelve al que era.
+void App::openAside(Screen screen) {
+	m_optionsFrom = m_screen;
+	openScreen(screen);
+}
+
+void App::buildPausedMenu() {
+	std::vector<MenuItem> items = {
+		{"Seguir", [this] { openScreen(Screen::Playing); }},
+		{"Empezar de nuevo", [this] { restartSession(); }},
+	};
+	if (m_origin == Origin::Random) {
+		items.push_back({m_isMazeSaved ? "Guardado en «Mis niveles»" : "Guardar en «Mis niveles»", [this] { saveMaze(); }});
+	}
+	items.push_back({"Opciones", [this] { openAside(Screen::Options); }});
+	items.push_back({"Cómo se juega", [this] { openAside(Screen::Help); }});
+	items.push_back({"Menú principal", [this] { openScreen(Screen::Title); }});
+	m_menu.setItems(items);
 }
 
 void App::buildOptionsMenu() {
@@ -196,15 +238,99 @@ void App::buildFreeMazeMenu() {
 
 void App::buildWonMenu() {
 	std::vector<MenuItem> items;
-	if (m_levelIndex < 0) {
+	if (m_origin == Origin::Random) {
 		items.push_back({"Otro laberinto", [this] { startFreeMaze(); }});
-	} else if (m_levelIndex + 1 < static_cast<int>(campaignLevels().size())) {
+	} else if (m_origin == Origin::Campaign && m_levelIndex + 1 < static_cast<int>(campaignLevels().size())) {
 		items.push_back({"Siguiente nivel", [this] { startLevel(m_levelIndex + 1); }});
 	}
 	items.push_back({"Repetir", [this] { restartSession(); }});
 	items.push_back({"Ver el recorrido", [this] { openScreen(Screen::Review); }});
+	if (m_origin == Origin::Random) {
+		items.push_back({m_isMazeSaved ? "Guardado en «Mis niveles»" : "Guardar en «Mis niveles»", [this] { saveMaze(); }});
+	} else if (m_origin == Origin::Own) {
+		items.push_back({"Mis niveles", [this] { openScreen(Screen::OwnLevels); }});
+	}
 	items.push_back({"Menú principal", [this] { openScreen(Screen::Title); }});
 	m_menu.setItems(items);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Mis niveles
+// ---------------------------------------------------------------------------------------------
+
+void App::buildOwnLevelsMenu() {
+	const int count = static_cast<int>(m_library.files().size());
+	const int pages = std::max(1, (count + kOwnPerPage - 1) / kOwnPerPage);
+	m_ownPage %= pages; // de la última se vuelve a la primera
+	std::vector<MenuItem> items;
+	for (int i = m_ownPage * kOwnPerPage; i < std::min(count, (m_ownPage + 1) * kOwnPerPage); ++i) {
+		const std::string path = m_library.files()[i].path;
+		items.push_back({path, [this, path] { openOwnLevel(path); }});
+	}
+	items.push_back({"Abrir la carpeta", [this] { m_library.openFolder(); }});
+	if (pages > 1) {
+		items.push_back({"Más niveles", [this] {
+							 ++m_ownPage;
+							 openScreen(Screen::OwnLevels);
+						 }});
+	}
+	m_menu.setItems(items, kLevelColumns);
+}
+
+void App::openOwnLevel(const std::string& path) {
+	m_ownPath = path;
+	openScreen(Screen::OwnLevel);
+}
+
+void App::buildOwnLevelMenu() {
+	const LevelFile* file = m_library.find(m_ownPath);
+	std::vector<MenuItem> items;
+	if (file && file->isPlayable()) {
+		items.push_back({"Jugar", [this] { startOwnLevel(); }});
+	}
+	if (file && file->isReadable) {
+		items.push_back({"Duplicar", [this] {
+							 Blueprint copy = m_library.find(m_ownPath)->blueprint;
+							 copy.name += " (copia)";
+							 const std::string path = m_library.save(copy);
+							 openOwnLevel(path.empty() ? m_ownPath : path);
+						 }});
+	}
+	items.push_back({m_isRemoving ? "Pulsa otra vez para borrarlo" : "Borrar", [this] {
+						 if (!m_isRemoving) {
+							 m_isRemoving = true;
+							 buildMenu();
+							 return;
+						 }
+						 m_library.remove(m_ownPath);
+						 openScreen(Screen::OwnLevels);
+					 }});
+	items.push_back({"Volver", [this] { goBack(); }});
+	m_menu.setItems(items);
+}
+
+// Guarda como nivel propio el laberinto al azar que se está jugando.
+void App::saveMaze() {
+	if (m_isMazeSaved) {
+		return;
+	}
+	Blueprint blueprint = m_session->blueprint();
+	blueprint.name = "Laberinto " + blueprint.seed;
+	m_isMazeSaved = !m_library.save(blueprint).empty();
+	buildMenu();
+}
+
+// Detrás de los menús gira un laberinto: el del nivel propio que se mira o, si no, uno cualquiera.
+void App::showBackdrop() {
+	const LevelFile* file = m_screen == Screen::OwnLevel ? m_library.find(m_ownPath) : nullptr;
+	if (file && file->isReadable) {
+		m_backdrop = std::make_unique<Session>(file->blueprint);
+		return;
+	}
+	Level level;
+	level.size = 6;
+	level.seed = "portada";
+	m_backdrop = std::make_unique<Session>(level);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -230,9 +356,15 @@ void App::drawScreen() {
 	case Screen::Won:
 		drawWon();
 		break;
+	case Screen::OwnLevels:
+		drawOwnLevels();
+		break;
+	case Screen::OwnLevel:
+		drawOwnLevel();
+		break;
 	case Screen::Paused:
 		m_canvas.drawText("Pausa", 48, middle, 120, palette::kText, Align::Center);
-		m_menu.placeRows(middle, 220, 360);
+		m_menu.placeRows(middle, 210, 360);
 		m_menu.drawRows(m_canvas);
 		break;
 	case Screen::Options:
@@ -253,13 +385,13 @@ void App::drawScreen() {
 
 void App::drawTitle() {
 	const float middle = m_canvas.width() / 2;
-	m_canvas.drawText("MESH MAZE", 84, middle, 70, palette::kText, Align::Center);
-	m_canvas.drawText("Un laberinto en las tres dimensiones", 22, middle, 178, palette::kTextDim, Align::Center);
-	m_menu.placeRows(middle, 250, 360);
+	m_canvas.drawText("MESH MAZE", 84, middle, 44, palette::kText, Align::Center);
+	m_canvas.drawText("Un laberinto en las tres dimensiones", 22, middle, 152, palette::kTextDim, Align::Center);
+	m_menu.placeRows(middle, 214, 360);
 	m_menu.drawRows(m_canvas);
 	const int total = static_cast<int>(campaignLevels().size()) * 3;
 	const std::string stars = "★ " + std::to_string(m_progress.starTotal()) + " / " + std::to_string(total);
-	m_canvas.drawText(stars, 24, middle, 612, palette::kGold, Align::Center);
+	m_canvas.drawText(stars, 24, middle, 622, palette::kGold, Align::Center);
 }
 
 void App::drawLevels() {
@@ -285,6 +417,58 @@ void App::drawLevels() {
 	}
 	const char* footer = m_usesGamepad ? "{elegir}: jugar · {volver}: volver" : "Flechas e Intro, o ratón · {volver}: volver";
 	m_canvas.drawText(nameControls(footer), 17, middle, 630, palette::kTextDim, Align::Center);
+}
+
+void App::drawOwnLevels() {
+	const float middle = m_canvas.width() / 2;
+	m_canvas.drawText("Mis niveles", 44, middle, 40, palette::kText, Align::Center);
+	m_menu.placeCards(middle, 122, 178, 112);
+	for (int i = 0; i < static_cast<int>(m_menu.items().size()); ++i) {
+		const MenuItem& item = m_menu.items()[i];
+		const Rect& rect = item.rect;
+		const float cardMiddle = rect.x + rect.w / 2;
+		m_canvas.fillRect(rect, i == m_menu.selected() ? palette::kButtonSelected : palette::kButton, 12);
+		const LevelFile* file = m_library.find(item.label);
+		if (!file) {
+			m_canvas.drawTextIn(rect, item.label, 18, palette::kTextDim); // no es un nivel: es un botón
+			continue;
+		}
+		const std::string name = m_canvas.shorten(file->blueprint.name, 18, rect.w - 20);
+		m_canvas.drawText(name, 18, cardMiddle, rect.y + 10, palette::kText, Align::Center);
+		if (!file->isPlayable()) {
+			m_canvas.drawText(file->isReadable ? "Sin acabar" : "No se entiende", 15, cardMiddle, rect.y + 56, palette::kRed, Align::Center);
+			continue;
+		}
+		const LevelRecord record = m_progress.recordOf(file->id);
+		drawStars(m_canvas, record.stars, 20, cardMiddle, rect.y + 44);
+		const std::string best = record.bestSeconds > 0 ? formatTime(record.bestSeconds, true) : "Sin terminar";
+		m_canvas.drawText(best, 14, cardMiddle, rect.y + 82, palette::kTextDim, Align::Center);
+	}
+	const char* text = "Cada nivel es un fichero de texto: para compartir uno, copia su fichero a esta carpeta";
+	m_canvas.drawText(text, 17, middle, 630, palette::kTextDim, Align::Center);
+}
+
+void App::drawOwnLevel() {
+	const float middle = m_canvas.width() / 2;
+	const LevelFile* file = m_library.find(m_ownPath);
+	if (!file) {
+		return;
+	}
+	const float width = m_canvas.width() - 60;
+	m_canvas.drawText(m_canvas.shorten(file->blueprint.name, 44, width), 44, middle, 80, palette::kText, Align::Center);
+	if (file->isReadable) {
+		m_canvas.drawText(describeLevel(file->blueprint), 19, middle, 146, palette::kTextDim, Align::Center);
+	}
+	if (file->isPlayable()) {
+		const LevelRecord record = m_progress.recordOf(file->id);
+		drawStars(m_canvas, record.stars, 30, middle, 178);
+		const std::string best = record.bestSeconds > 0 ? "Mejor tiempo: " + formatTime(record.bestSeconds, true) : "Sin terminar";
+		m_canvas.drawText(best, 17, middle, 226, palette::kTextDim, Align::Center);
+	} else {
+		m_canvas.drawText(m_canvas.shorten(file->error, 19, width), 19, middle, 192, palette::kRed, Align::Center);
+	}
+	m_menu.placeRows(middle, 280, 360);
+	m_menu.drawRows(m_canvas);
 }
 
 void App::drawHelp() {
@@ -328,7 +512,7 @@ void App::drawWon() {
 	if (const int times = session.timesCaught(); times > 0) {
 		title += times == 1 ? " · te han atrapado 1 vez" : " · te han atrapado " + std::to_string(times) + " veces";
 	}
-	m_canvas.drawText(title, 18, middle, 132, palette::kTextDim, Align::Center);
+	m_canvas.drawText(m_canvas.shorten(title, 18, card.w - 40), 18, middle, 132, palette::kTextDim, Align::Center);
 
 	// Las tres estrellas, una debajo de otra con su motivo. Aparecen de una en una.
 	struct Goal {

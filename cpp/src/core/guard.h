@@ -18,8 +18,9 @@ inline constexpr double kGuardReach = 0.4;
 // no lo paran, aunque cerradas sí le tapan la vista.
 class Guard {
 public:
-	// `home` es su sitio y `zone`, las celdas entre las que patrulla. `seed` decide sus rondas.
-	Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed);
+	// `home` es su sitio y `zone`, las celdas entre las que patrulla. Con `inOrder` las recorre una detrás de
+	// otra; si no, al azar, según `seed`.
+	Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed, bool inOrder = false);
 
 	// Avanza un instante. Devuelve true si acaba de descubrir al jugador. `layout` es el laberinto con las
 	// puertas abiertas, por donde se mueve, y `maze`, tal como está ahora, lo que le deja ver.
@@ -37,6 +38,8 @@ private:
 
 	int m_home;
 	std::vector<int> m_zone;
+	bool m_inOrder;
+	std::size_t m_turn = 0; // por qué celda de la zona va, si las recorre en orden
 	Random m_random;
 
 	Vec3 m_position = {0, 0, 0};

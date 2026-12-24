@@ -1,0 +1,71 @@
+#pragma once
+
+#include "core/level.h"
+#include "core/maze.h"
+
+#include <array>
+#include <string>
+#include <vector>
+
+namespace meshmaze {
+
+// Medidas que admite un plano. Con una sola planta es un laberinto en 2D.
+inline constexpr int kMinSide = 2;	 // a lo ancho y al fondo
+inline constexpr int kMaxSide = 24;
+inline constexpr int kMaxFloors = 12;
+inline constexpr int kMaxCells = 2000; // en total
+
+// Qué hace un vigilante mientras no ve a nadie.
+enum class Patrol {
+	Random, // pasea al azar cerca de su sitio
+	Still,	// se queda quieto
+	Route,	// recorre unos puntos, en orden, y vuelve a empezar
+};
+
+struct GuardPlan {
+	int cell = 0; // su sitio: donde empieza y a donde vuelve
+	Patrol patrol = Patrol::Random;
+	std::vector<int> route = {}; // las celdas de la ronda, sin contar su sitio
+
+	bool operator==(const GuardPlan&) const = default;
+};
+
+// Una puerta y su llave. A medio hacer puede faltar una de las dos: entonces su celda es -1.
+struct LockPlan {
+	int cell = -1; // la puerta tapa el paso de esta celda a su vecina en esa dirección
+	int direction = East;
+	int keyCell = -1;
+
+	bool hasDoor() const { return cell >= 0; }
+	bool hasKey() const { return keyCell >= 0; }
+	bool operator==(const LockPlan&) const = default;
+};
+
+// El plano de un nivel: todo lo que hay y dónde está, antes de empezar a jugar. De aquí sale una partida
+// (Session), venga de una receta (Level), de un fichero (blueprint_text.h) o del editor (editor.h).
+struct Blueprint {
+	std::string name;
+	std::string tip;  // consejo que sale al empezar
+	std::string seed; // decide los detalles de las paredes y los paseos al azar
+	bool gravity = false;
+	Maze layout; // con todas las puertas abiertas; lleva también el inicio y la salida
+	std::vector<Material> materials; // de qué es cada celda
+	std::vector<int> crystals;
+	std::array<LockPlan, kMaxDoors> locks; // una por color, en el orden de palette.h
+	std::vector<GuardPlan> guards;
+
+	// ¿Hay más de un material?
+	bool hasZones() const;
+	bool operator==(const Blueprint&) const = default;
+};
+
+// Sigue la receta de un nivel: genera el laberinto y reparte todo lo demás.
+Blueprint createBlueprint(const Level& level);
+
+// Un plano vacío de esas medidas: todo paredes, con el inicio en una esquina y la salida en la contraria.
+Blueprint createEmptyBlueprint(const Cell& size);
+
+// ¿Se admiten esas medidas?
+bool isValidSize(const Cell& size);
+
+} // namespace meshmaze

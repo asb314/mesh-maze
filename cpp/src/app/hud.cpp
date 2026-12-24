@@ -79,12 +79,13 @@ void drawStars(Canvas& canvas, unsigned stars, float size, float x, float y) {
 	}
 }
 
-void drawStatus(Canvas& canvas, const Session& session, const std::string& title) {
+void drawStatus(Canvas& canvas, const Session& session, const std::string& fullTitle) {
 	const float right = canvas.width() - 20;
 	const float middle = canvas.width() / 2;
+	const std::string title = canvas.shorten(fullTitle, 20, middle - 130); // sin llegar al reloj
 
-	std::string rules = session.level().gravity ? "Con gravedad" : "Volando";
-	if (const int guards = session.level().guards; guards > 0) {
+	std::string rules = session.hasGravity() ? "Con gravedad" : "Volando";
+	if (const std::size_t guards = session.guards().size(); guards > 0) {
 		rules += guards == 1 ? " · 1 vigilante" : " · " + std::to_string(guards) + " vigilantes";
 	}
 	const float textWidth = std::max(canvas.textWidth(title, 20), canvas.textWidth(rules, 15));
@@ -114,7 +115,7 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& title
 		const float left = right - 142 - width;
 		canvas.fillRect({left, 12, width, 58}, palette::kPanel, 10);
 		for (int i = 0; i < count; ++i) {
-			Rgba color = palette::lockRgba(i);
+			Rgba color = palette::lockRgba(session.locks()[i].color);
 			color.a = session.locks()[i].hasKey ? 1 : 0.3f;
 			drawKeyIcon(canvas, left + 11 + static_cast<float>(i) * 38, 41, color);
 		}
@@ -150,7 +151,7 @@ std::array<std::string, 6> moveLabels(const Gamepad& gamepad, bool useGamepad) {
 
 void drawKeyLights(Canvas& canvas, const Session& session, const std::array<std::string, 6>& labels) {
 	// Al andar solo cuenta hacia dónde se mira en horizontal.
-	const double pitch = session.level().gravity ? 0 : session.look().pitch;
+	const double pitch = session.hasGravity() ? 0 : session.look().pitch;
 	const Basis basis = basisOf({session.look().yaw, pitch});
 	const int forward = nearestDirection(basis.forward);
 	const int right = nearestDirection(basis.right);
@@ -197,7 +198,7 @@ void drawKeyLights(Canvas& canvas, const Session& session, const std::array<std:
 			const bool isBehind = session.currentCell() == beyond && key.direction == oppositeOf(lock.direction);
 			if (!lock.isOpen && (isHere || isBehind)) {
 				door = i;
-				background = palette::lockRgba(i);
+				background = palette::lockRgba(lock.color);
 			}
 		}
 		if (key.direction == hinted) {

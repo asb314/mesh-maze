@@ -16,7 +16,7 @@ public:
 	bool goTo(int cell) {
 		const std::vector<int> path = findPath(m_session.maze(), m_session.currentCell(), cell);
 		for (std::size_t i = 1; i < path.size() && !m_session.isFinished(); ++i) {
-			if (!(m_session.level().gravity ? walkTo(path[i - 1], path[i]) : flyTo(path[i]))) {
+			if (!(m_session.hasGravity() ? walkTo(path[i - 1], path[i]) : flyTo(path[i]))) {
 				return false;
 			}
 		}
@@ -83,12 +83,17 @@ public:
 			// Si lo atrapan de camino a la puerta, vuelve a ir: la llave la conserva.
 			while (!lock.isOpen) {
 				const int caught = m_session.timesCaught();
-				const int beyond = m_session.maze().neighborOf(lock.cell, lock.direction);
-				if (!sneakTo(lock.hasKey ? lock.cell : lock.keyCell)) {
+				// Se llega por un lado de la puerta; el otro es el de detrás.
+				const Maze& maze = m_session.maze();
+				const int other = maze.neighborOf(lock.cell, lock.direction);
+				const bool isNear = !findPath(maze, m_session.currentCell(), lock.cell).empty();
+				const int side = isNear ? lock.cell : other;
+				const int beyond = isNear ? other : lock.cell;
+				if (!sneakTo(lock.hasKey ? side : lock.keyCell)) {
 					return false;
 				}
-				if (lock.hasKey && m_session.currentCell() == lock.cell) {
-					const bool isThrough = m_session.level().gravity ? walkTo(lock.cell, beyond) : flyTo(beyond);
+				if (lock.hasKey && m_session.currentCell() == side) {
+					const bool isThrough = m_session.hasGravity() ? walkTo(side, beyond) : flyTo(beyond);
 					if (!isThrough && m_session.timesCaught() == caught) {
 						return false; // atascado
 					}
@@ -104,7 +109,7 @@ private:
 	bool isSeen(int cell) const {
 		const Maze& maze = m_session.maze();
 		for (const Guard& guard : m_session.guards()) {
-			if (canSee(maze, m_session.level().gravity, maze.indexAt(guard.position()), cell)) {
+			if (canSee(maze, m_session.hasGravity(), maze.indexAt(guard.position()), cell)) {
 				return true;
 			}
 		}

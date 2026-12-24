@@ -24,7 +24,7 @@ std::uint32_t hashOf(const Maze& maze) {
 TEST_CASE("Cualquier laberinto está entero y sin bucles") {
 	for (int size = 3; size <= 12; ++size) {
 		for (const bool isLong : {false, true}) {
-			const Maze maze = generateMaze(size, "prueba", isLong);
+			const Maze maze = generateMaze({size, size, size}, "prueba", isLong);
 			int links = 0;
 			for (int cell = 0; cell < maze.cellCount(); ++cell) {
 				links += maze.linkCount(cell);
@@ -60,21 +60,21 @@ TEST_CASE("La misma semilla da el mismo laberinto que la versión web") {
 		{12, "pasillo", true, 1494131883u, 851},
 	};
 	for (const Known& known : cases) {
-		const Maze maze = generateMaze(known.size, known.seed, known.isLong);
+		const Maze maze = generateMaze({known.size, known.size, known.size}, known.seed, known.isLong);
 		CHECK(hashOf(maze) == known.hash);
 		CHECK(maze.exit == known.exit);
 	}
 }
 
 TEST_CASE("Hay una pared por cada par de celdas sin paso") {
-	const Maze maze = generateMaze(5, "malla");
+	const Maze maze = generateMaze({5, 5, 5}, "malla");
 	const int planes = 3 * 6 * 25;				 // tres ejes, seis planos por eje, 25 paneles por plano
 	const int passages = maze.cellCount() - 1; // los de un árbol
 	CHECK(static_cast<int>(listWalls(maze).size()) == planes - passages);
 }
 
 TEST_CASE("La caja no atraviesa paredes, por rápido que vaya") {
-	const Maze maze = generateMaze(4, "golpes");
+	const Maze maze = generateMaze({4, 4, 4}, "golpes");
 	const Body body = {0.18, 0.18, 0.18, false};
 	Random random("golpes");
 	Vec3 position = centerOf(maze.cellOf(maze.start));

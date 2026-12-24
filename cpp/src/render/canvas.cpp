@@ -118,6 +118,19 @@ float Canvas::textWidth(const std::string& text, float size) {
 	return static_cast<float>(imageOf(text, size).width) / m_scale;
 }
 
+std::string Canvas::shorten(const std::string& text, float size, float width) {
+	TTF_Font* font = fontOf(static_cast<int>(std::lround(size * m_scale)));
+	const int limit = static_cast<int>(width * m_scale);
+	int measured = 0;
+	std::size_t fitting = 0; // letras que caben, en bytes
+	if (!font || !TTF_MeasureString(font, text.c_str(), 0, limit, &measured, &fitting) || fitting >= text.size()) {
+		return text;
+	}
+	const int room = std::max(0, limit - static_cast<int>(textWidth("…", size) * m_scale));
+	TTF_MeasureString(font, text.c_str(), 0, room, &measured, &fitting);
+	return text.substr(0, fitting) + "…";
+}
+
 TTF_Font* Canvas::fontOf(int pixelSize) {
 	const auto found = m_fonts.find(pixelSize);
 	if (found != m_fonts.end()) {

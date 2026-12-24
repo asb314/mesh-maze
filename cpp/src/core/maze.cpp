@@ -44,8 +44,8 @@ Search searchFrom(const Maze& maze, int from) {
 // ¿Hay pared en el plano número `plane` del eje `axis`? El plano k separa las celdas k - 1 y k.
 // `cell` dice a qué altura del plano se mira; su coordenada en `axis` no cuenta.
 bool hasWall(const Maze& maze, int axis, int plane, Cell cell) {
-	if (plane <= 0 || plane >= maze.size) {
-		return true; // las paredes de fuera del cubo
+	if (plane <= 0 || plane >= maze.size[axis]) {
+		return true; // las paredes de fuera
 	}
 	cell[axis] = plane - 1;
 	return !maze.hasLink(maze.indexOf(cell), axis * 2);
@@ -56,7 +56,7 @@ bool hasWall(const Maze& maze, int axis, int plane, Cell cell) {
 int Maze::indexAt(const Vec3& position) const {
 	Cell cell;
 	for (int axis = 0; axis < 3; ++axis) {
-		cell[axis] = std::clamp(static_cast<int>(std::floor(position[axis])), 0, size - 1);
+		cell[axis] = std::clamp(static_cast<int>(std::floor(position[axis])), 0, size[axis] - 1);
 	}
 	return indexOf(cell);
 }
@@ -65,7 +65,7 @@ int Maze::neighborOf(int index, int direction) const {
 	Cell cell = cellOf(index);
 	int& coordinate = cell[axisOf(direction)];
 	coordinate += signOf(direction);
-	return coordinate < 0 || coordinate >= size ? -1 : indexOf(cell);
+	return coordinate < 0 || coordinate >= size[axisOf(direction)] ? -1 : indexOf(cell);
 }
 
 int Maze::linkCount(int index) const {
@@ -74,11 +74,16 @@ int Maze::linkCount(int index) const {
 
 // Algoritmo del «árbol creciente»: se parte de una celda y se van abriendo pasos hacia celdas sin
 // visitar, hasta visitarlas todas. Como nunca se entra en una ya visitada, no se forman bucles.
-Maze generateMaze(int size, const std::string& seed, bool longCorridors) {
-	Random random(std::to_string(size) + ":" + seed);
+Maze generateMaze(const Cell& size, const std::string& seed, bool longCorridors) {
+	// Un cubo se nombra con un solo número, como en la versión web: así sale el mismo laberinto.
+	std::string shape = std::to_string(size[0]);
+	if (size[1] != size[0] || size[2] != size[0]) {
+		shape += "x" + std::to_string(size[1]) + "x" + std::to_string(size[2]);
+	}
+	Random random(shape + ":" + seed);
 	Maze maze;
 	maze.size = size;
-	maze.links.assign(static_cast<std::size_t>(size) * size * size, 0);
+	maze.links.assign(static_cast<std::size_t>(size[0]) * size[1] * size[2], 0);
 
 	std::vector<bool> visited(maze.links.size(), false);
 	std::vector<int> arrivals(maze.links.size(), -1); // en qué dirección se entró en cada celda
@@ -138,7 +143,7 @@ void openLoops(Maze& maze, int count, const std::string& seed) {
 	// Si ya se llega al otro lado en unos pocos pasos, el atajo no aporta nada. Entre puertas los tramos
 	// son cortos, y se aceptan rodeos más pequeños.
 	const bool hasDoors = searchFrom(maze, maze.start).order.size() < maze.links.size();
-	const std::size_t tooShort = hasDoors ? 4 : maze.size;
+	const std::size_t tooShort = hasDoors ? 4 : maze.longestSide();
 	// Se prueban paredes al azar. No todas sirven, y por eso hay un tope de intentos.
 	for (int attempt = 0; attempt < count * 60 && count > 0; ++attempt) {
 		const int index = random.below(maze.cellCount());
@@ -185,9 +190,9 @@ std::vector<Panel> listWalls(const Maze& maze) {
 	for (int axis = 0; axis < 3; ++axis) {
 		const int u = (axis + 1) % 3; // los otros dos ejes, los que recorren el plano
 		const int v = (axis + 2) % 3;
-		for (int plane = 0; plane <= maze.size; ++plane) {
-			for (int i = 0; i < maze.size; ++i) {
-				for (int j = 0; j < maze.size; ++j) {
+		for (int plane = 0; plane <= maze.size[axis]; ++plane) {
+			for (int i = 0; i < maze.size[u]; ++i) {
+				for (int j = 0; j < maze.size[v]; ++j) {
 					Cell cell = {0, 0, 0};
 					cell[u] = i;
 					cell[v] = j;
@@ -223,15 +228,15 @@ std::vector<Panel> listHatchPanels(const Maze& maze) {
 bool hitsWall(const Maze& maze, const Vec3& position, const Body& body) {
 	const Vec3 low = {position[0] - body.side, position[1] - body.below, position[2] - body.side};
 	const Vec3 high = {position[0] + body.side, position[1] + body.above, position[2] + body.side};
-	const auto toCell = [&](double value) {
-		return std::clamp(static_cast<int>(std::floor(value)), 0, maze.size - 1);
+	const auto toCell = [&](double value, int axis) {
+		return std::clamp(static_cast<int>(std::floor(value)), 0, maze.size[axis] - 1);
 	};
 	for (int axis = 0; axis < 3; ++axis) {
 		const int u = (axis + 1) % 3;
 		const int v = (axis + 2) % 3;
 		for (int plane = static_cast<int>(std::floor(low[axis])) + 1; plane < high[axis]; ++plane) {
-			for (int i = toCell(low[u]); i <= toCell(high[u]); ++i) {
-				for (int j = toCell(low[v]); j <= toCell(high[v]); ++j) {
+			for (int i = toCell(low[u], u); i <= toCell(high[u], u); ++i) {
+				for (int j = toCell(low[v], v); j <= toCell(high[v], v); ++j) {
 					Cell cell = {0, 0, 0};
 					cell[u] = i;
 					cell[v] = j;

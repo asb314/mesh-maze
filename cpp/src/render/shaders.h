@@ -22,7 +22,7 @@ in vec2 layers;  // material de cada cara (la de menor coordenada y la otra), o 
 in float detail; // qué lleva encima: los valores de Detail, en decor.h
 uniform mat4 viewProjection;
 uniform vec3 eye;
-uniform float size;
+uniform vec3 size;
 out vec2 vUv;
 out vec3 vOffset;      // del ojo al punto
 flat out vec3 vColor;

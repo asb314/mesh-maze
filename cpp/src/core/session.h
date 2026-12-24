@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/decor.h"
+#include "core/blueprint.h"
 #include "core/guard.h"
 #include "core/level.h"
 #include "core/lock.h"
@@ -28,7 +28,8 @@ struct Crystal {
 // Es solo lógica: no dibuja ni lee el teclado, y por eso se puede probar sin abrir una ventana.
 class Session {
 public:
-	explicit Session(const Level& level);
+	explicit Session(const Blueprint& blueprint);
+	explicit Session(const Level& level) : Session(createBlueprint(level)) {}
 
 	// Avanza la partida un instante. Conviene que `seconds` sea siempre el mismo (ver App::run).
 	void step(const PlayerInput& input, double seconds);
@@ -38,13 +39,13 @@ public:
 	// Devuelve lo ocurrido desde la última vez que se llamó.
 	std::vector<GameEvent> takeEvents();
 
-	const Level& level() const { return m_level; }
+	// El plano del que ha salido. No cambia durante la partida.
+	const Blueprint& blueprint() const { return m_blueprint; }
+	bool hasGravity() const { return m_blueprint.gravity; }
 	// El laberinto tal como está ahora: una puerta cerrada es un paso que falta.
 	const Maze& maze() const { return m_maze; }
 	// El mismo, con todas las puertas abiertas. Sirve para dibujar las paredes, que no cambian.
-	const Maze& layout() const { return m_layout; }
-	// De qué material es cada celda.
-	const std::vector<Material>& materials() const { return m_materials; }
+	const Maze& layout() const { return m_blueprint.layout; }
 	const std::vector<Crystal>& crystals() const { return m_crystals; }
 	const std::vector<Guard>& guards() const { return m_guards; }
 	const std::vector<Lock>& locks() const { return m_locks; }
@@ -77,7 +78,6 @@ public:
 	unsigned stars() const;
 
 private:
-	void placeCrystals();
 	void placeGuards();
 	void standAtStart();
 	void lookAtOpening();
@@ -88,10 +88,8 @@ private:
 	void touchLocks(double seconds);
 	void stepGuards(double seconds);
 
-	Level m_level;
+	Blueprint m_blueprint;
 	Maze m_maze;
-	Maze m_layout;
-	std::vector<Material> m_materials;
 	std::vector<Lock> m_locks;
 	int m_blockingLock = -1;
 	std::vector<Crystal> m_crystals;

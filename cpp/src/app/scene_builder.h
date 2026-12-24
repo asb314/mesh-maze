@@ -13,4 +13,7 @@ Scene buildPlayScene(const Session& session, WallView view, double blend, double
 // El laberinto visto desde fuera. Normalmente solo enseña lo explorado; con `showAll`, todo.
 Scene buildMapScene(const Session& session, const Look& look, double distance, bool showAll, double time);
 
+// Desde dónde se ve bien un laberinto en el mapa: los de pocas plantas, casi desde arriba.
+double mapPitchFor(const Maze& maze);
+
 } // namespace meshmaze

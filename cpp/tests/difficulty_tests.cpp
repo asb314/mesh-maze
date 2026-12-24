@@ -19,7 +19,7 @@ TEST_CASE("La misma semilla da el mismo laberinto al azar, y otra da uno distint
 		const Session same(createRandomLevel(difficulty, "abcde"));
 		CHECK(one.maze().links == same.maze().links);
 		CHECK(one.guards().size() == same.guards().size());
-		CHECK(one.level().gravity == same.level().gravity);
+		CHECK(one.hasGravity() == same.hasGravity());
 		CHECK(one.maze().links != Session(createRandomLevel(difficulty, "edcba")).maze().links);
 	}
 }

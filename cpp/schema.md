@@ -28,8 +28,11 @@ cpp/
 | `maze.h` | `Maze`: crear el laberinto, buscar caminos, listar paredes y chocar con ellas |
 | `movement.h` | un instante de movimiento, volando (`stepFlight`) o andando (`stepWalk`) |
 | `guard.h` | `Guard`: un vigilante, con su ronda, lo que ve y cómo persigue |
-| `lock.h` | `Lock`: una puerta de color y su llave, y dónde se ponen |
-| `level.h` | `Level` y la lista de niveles |
+| `lock.h` | `Lock`: una puerta de color y su llave, dónde se ponen y qué hace falta abrir para salir |
+| `level.h` | `Level`, la receta de un nivel, y la lista de los del juego |
+| `blueprint.h` | `Blueprint`: el plano de un nivel, con todo en su sitio. Sale de una receta, de un fichero o del editor |
+| `blueprint_text.h` | el plano como texto dibujado: escribirlo y leerlo |
+| `blueprint_check.h` | revisa un plano: si se puede terminar y qué sobra o falta |
 | `difficulty.h` | `Difficulty` y `createRandomLevel`: inventa un laberinto al azar de una dificultad |
 | `decor.h` | de qué es cada pared: las zonas (`paintCells`) y las grietas, tuberías y lámparas (`dressPanels`) |
 | `session.h` | `Session`: una partida, con jugador, cristales, llaves, vigilantes, reloj, pista y estrellas |
@@ -51,6 +54,8 @@ cpp/
 | `app/gamepad.h` | `Gamepad`: el mando, y el nombre de cada tecla o botón para los textos |
 | `app/screens.cpp` | los menús de `App` |
 | `app/menu.h` | `Menu`: lista de opciones con teclado y ratón |
+| `app/level_library.h` | `LevelLibrary`: la carpeta de «Mis niveles» |
+| `app/text_file.h` | leer y guardar ficheros de texto |
 | `app/scene_builder.h` | convierte la partida en una `Scene`, desde dentro o como mapa |
 | `app/hud.h` | marcador, teclas encendidas y etiqueta de la salida |
 | `app/palette.h` | los colores |
@@ -65,7 +70,10 @@ cpp/
 
 ## Datos
 
-- Una celda mide 1 y la `y` es la altura. Índice de celda: `x + size * (y + size * z)`.
+- `Level` (receta) → `createBlueprint` → `Blueprint` (plano) → `Session` (partida). Un nivel propio entra
+  directamente como plano.
+- Una celda mide 1 y la `y` es la altura. `Maze::size` lleva una medida por eje; índice de celda:
+  `x + ancho * (y + plantas * z)`.
 - `Maze::links` lleva 6 bits por celda, uno por dirección (+x, -x, +y, -y, +z, -z). La contraria de `d` es
   `d ^ 1`.
 - `Session` tiene dos laberintos: `maze()`, tal como está ahora, y `layout()`, con todas las puertas abiertas.
@@ -75,7 +83,9 @@ cpp/
 - La música se calcula en el hilo de sonido de SDL, que la pide cuando le hace falta. El resto del sonido se
   prepara en cada fotograma, unas ocho centésimas de segundo por delante.
 - Las estrellas son 3 bits: salida 1, cristales 2, tiempo 4.
-- `progreso.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo).
+- `progreso.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Los niveles
+  propios van igual, con un número sacado de su contenido.
+- `niveles/*.txt`: un nivel propio por fichero. El formato está en el README.
 
 ## Dependencias
 

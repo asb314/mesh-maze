@@ -15,6 +15,9 @@ inline constexpr int kMaxGuards = 3;
 // Una por color (palette.h).
 inline constexpr int kMaxDoors = 3;
 
+// Los vigilantes que van al azar no hacen la ronda tan cerca del inicio.
+inline constexpr int kSafeSteps = 4;
+
 // Las reglas y el aspecto de un laberinto. De aquí sale todo lo demás.
 struct Level {
 	std::string id;	  // nombre interno con el que se guarda el progreso: no cambiarlo

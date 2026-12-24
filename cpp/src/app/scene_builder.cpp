@@ -73,7 +73,7 @@ void addFrame(Scene& scene, const Session& session, int cell, int direction, dou
 	// Algo menos de media celda, para que el marco no se meta en la esquina de las paredes.
 	double middle = 0;
 	double half = 0.44;
-	if (session.level().gravity && axis == 1) {
+	if (session.hasGravity() && axis == 1) {
 		middle = kHatchCenter - 0.5;
 		half = (kHatchTo - kHatchFrom) / 2;
 	}
@@ -113,27 +113,25 @@ void addKey(Scene& scene, const Vec3& center, double time, const Color3& color) 
 }
 
 void addKeys(Scene& scene, const Session& session, double time) {
-	for (std::size_t i = 0; i < session.locks().size(); ++i) {
-		const Lock& lock = session.locks()[i];
+	for (const Lock& lock : session.locks()) {
 		if (!lock.hasKey) {
-			addKey(scene, centerOf(session.maze().cellOf(lock.keyCell)), time, palette::kLocks[i].color);
+			addKey(scene, centerOf(session.maze().cellOf(lock.keyCell)), time, palette::kLocks[lock.color].color);
 		}
 	}
 }
 
 void addDoors(Scene& scene, const Session& session) {
-	for (std::size_t i = 0; i < session.locks().size(); ++i) {
-		const Lock& lock = session.locks()[i];
+	for (const Lock& lock : session.locks()) {
 		if (lock.openness >= 1) {
 			continue;
 		}
 		Panel panel{axisOf(lock.direction), session.maze().cellOf(lock.cell)};
 		panel.corner[panel.axis] += signOf(lock.direction) > 0 ? 1 : 0;
-		if (session.level().gravity && panel.axis == 1) {
+		if (session.hasGravity() && panel.axis == 1) {
 			panel.from = {kHatchFrom, kHatchFrom};
 			panel.to = {kHatchTo, kHatchTo};
 		}
-		scene.doors.push_back({panel, palette::kLocks[i].color, lock.openness});
+		scene.doors.push_back({panel, palette::kLocks[lock.color].color, lock.openness});
 	}
 }
 
@@ -180,7 +178,7 @@ Scene buildPlayScene(const Session& session, WallView view, double blend, double
 	if (view == WallView::Mesh) {
 		addOpenings(scene, session);
 	}
-	if (session.level().gravity) {
+	if (session.hasGravity()) {
 		addLadders(scene, session, view == WallView::Mesh ? kLadderRangeMesh : kLadderRange);
 	}
 	return scene;
@@ -188,23 +186,21 @@ Scene buildPlayScene(const Session& session, WallView view, double blend, double
 
 Scene buildMapScene(const Session& session, const Look& look, double distance, bool showAll, double time) {
 	const Maze& maze = session.maze();
-	const double half = maze.size / 2.0;
-	const Vec3 center = {half, half, half};
+	const Vec3 center = {maze.size[0] / 2.0, maze.size[1] / 2.0, maze.size[2] / 2.0}; // y también medio lado
 	Scene scene;
 	scene.camera = {center - basisOf(look).forward * distance, look};
 	scene.mazeSize = maze.size;
 	scene.focus = distance;
-	scene.fade = 1.6 / maze.size; // lo de atrás se apaga: sin eso, el cubo es una maraña plana
+	scene.fade = 1.6 / maze.longestSide(); // lo de atrás se apaga: sin eso, es una maraña plana
 
-	scene.addCube(center, half, 0, palette::kFrame, 1.5);
+	scene.addBox(center, center, palette::kFrame, 1.5);
 	addExitAndCrystals(scene, session, time, 3);
 	// Las llaves y, como dos cuadrados de su color, las puertas cerradas.
 	addKeys(scene, session, time);
-	for (std::size_t i = 0; i < session.locks().size(); ++i) {
-		const Lock& lock = session.locks()[i];
+	for (const Lock& lock : session.locks()) {
 		if (!lock.isOpen) {
-			addFrame(scene, session, lock.cell, lock.direction, 0.8, palette::kLocks[i].color, 5);
-			addFrame(scene, session, lock.cell, lock.direction, 0.4, palette::kLocks[i].color, 5);
+			addFrame(scene, session, lock.cell, lock.direction, 0.8, palette::kLocks[lock.color].color, 5);
+			addFrame(scene, session, lock.cell, lock.direction, 0.4, palette::kLocks[lock.color].color, 5);
 		}
 	}
 	// Los vigilantes solo salen en el mapa cuando pasan por lo ya explorado.
@@ -215,13 +211,14 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, b
 	}
 
 	const int current = session.currentCell();
+	const bool hasZones = session.blueprint().hasZones();
 	for (int index = 0; index < maze.cellCount(); ++index) {
 		if (!showAll && !session.hasVisited(index)) {
 			continue;
 		}
 		const Vec3 from = centerOf(maze.cellOf(index));
-		if (session.level().material == Material::Mixed) {
-			scene.addPoint(from, palette::kMaterials[static_cast<int>(session.materials()[index])], 0.24);
+		if (hasZones) {
+			scene.addPoint(from, palette::kMaterials[static_cast<int>(session.blueprint().materials[index])], 0.24);
 		} else {
 			scene.addPoint(from, session.hasVisited(index) ? palette::kVisited : palette::kPassage, 0.12);
 		}
@@ -245,6 +242,11 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, b
 		addHintPath(scene, session, {0, 0, 0}, 7);
 	}
 	return scene;
+}
+
+double mapPitchFor(const Maze& maze) {
+	const bool isFlat = maze.size[1] * 3 <= std::min(maze.size[0], maze.size[2]);
+	return isFlat ? -1.0 : -0.4;
 }
 
 } // namespace meshmaze

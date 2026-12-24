@@ -35,7 +35,7 @@ Walker onHatch(const Maze& maze, int cell, double height) {
 	return walker;
 }
 
-const Maze kMaze = generateMaze(8, "malla");
+const Maze kMaze = generateMaze({8, 8, 8}, "malla");
 
 } // namespace
 
@@ -110,7 +110,7 @@ TEST_CASE("Fuera de la escalera, subir es saltar") {
 
 TEST_CASE("Andando al azar no se atraviesa ninguna pared") {
 	for (const char* seed : {"a", "b", "c", "d"}) {
-		const Maze maze = generateMaze(5, seed);
+		const Maze maze = generateMaze({5, 5, 5}, seed);
 		Random random(seed);
 		Walker walker;
 		walker.position = standIn(maze, maze.start);

@@ -36,7 +36,7 @@ bool isOnLadder(const Maze& maze, const Vec3& position) {
 	const double feet = position[1] - kWalkBody.below;
 	for (const double height : {feet - kGrip, feet + kGrip}) {
 		const int level = static_cast<int>(std::floor(height));
-		if (level < 0 || level >= maze.size) {
+		if (level < 0 || level >= maze.size[1]) {
 			continue;
 		}
 		const Cell cell = {static_cast<int>(position[0]), level, static_cast<int>(position[2])};

@@ -25,7 +25,7 @@ std::vector<Level> guardLevels() {
 // Un pasillo recto de cinco celdas en x, y otra celda al final, doblando la esquina.
 Maze straightMaze() {
 	Maze maze;
-	maze.size = 5;
+	maze.size = {5, 5, 5};
 	maze.links.assign(125, 0);
 	const auto open = [&](int cell, int direction) {
 		maze.links[cell] |= static_cast<std::uint8_t>(1 << direction);
@@ -42,7 +42,7 @@ Maze straightMaze() {
 
 TEST_CASE("Con vigilantes hay caminos alternativos, y el resto del laberinto no cambia") {
 	for (const Level& level : guardLevels()) {
-		const Maze tree = generateMaze(level.size, level.seed, level.longCorridors);
+		const Maze tree = generateMaze({level.size, level.size, level.size}, level.seed, level.longCorridors);
 		const Session session(level);
 		int added = 0;
 		for (int cell = 0; cell < tree.cellCount(); ++cell) {

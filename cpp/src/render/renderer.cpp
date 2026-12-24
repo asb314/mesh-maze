@@ -74,12 +74,20 @@ void Scene::addPoint(const Vec3& position, const Color3& color, double size) {
 	points.push_back(static_cast<float>(size));
 }
 
+void Scene::addBox(const Vec3& center, const Vec3& half, const Color3& color, double width) {
+	addTurnedBox(center, half, 0, color, width);
+}
+
 void Scene::addCube(const Vec3& center, double half, double angle, const Color3& color, double width) {
+	addTurnedBox(center, {half, half, half}, angle, color, width);
+}
+
+void Scene::addTurnedBox(const Vec3& center, const Vec3& half, double angle, const Color3& color, double width) {
 	// Las esquinas van del 0 al 7: cada bit dice en qué lado está en x, en y y en z.
 	const auto corner = [&](int index) {
-		const double x = index & 1 ? half : -half;
-		const double y = index & 2 ? half : -half;
-		const double z = index & 4 ? half : -half;
+		const double x = index & 1 ? half[0] : -half[0];
+		const double y = index & 2 ? half[1] : -half[1];
+		const double z = index & 4 ? half[2] : -half[2];
 		return center + Vec3{x * std::cos(angle) - z * std::sin(angle), y, x * std::sin(angle) + z * std::cos(angle)};
 	};
 	// Dos esquinas forman arista si solo cambia un bit.
@@ -247,7 +255,7 @@ void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode) {
 	m_wallProgram.use();
 	m_wallProgram.setMatrix("viewProjection", matrix.data());
 	m_wallProgram.set("eye", toFloat(eye[0]), toFloat(eye[1]), toFloat(eye[2]));
-	m_wallProgram.set("size", toFloat(scene.mazeSize));
+	m_wallProgram.set("size", toFloat(scene.mazeSize[0]), toFloat(scene.mazeSize[1]), toFloat(scene.mazeSize[2]));
 	m_wallProgram.set("mode", mode);
 	m_wallProgram.set("exitCell", toFloat(scene.exitCell[0]), toFloat(scene.exitCell[1]), toFloat(scene.exitCell[2]));
 	m_wallProgram.set("exitLight", toFloat(scene.exitLight));

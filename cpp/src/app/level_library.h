@@ -1,0 +1,43 @@
+#pragma once
+
+#include "core/blueprint.h"
+
+#include <string>
+#include <vector>
+
+namespace meshmaze {
+
+// Un nivel propio, tal como está en su fichero.
+struct LevelFile {
+	std::string path;
+	std::string id;		// para apuntar el récord; cambia si cambia el nivel
+	Blueprint blueprint;
+	std::string error; // por qué no se puede leer o jugar; vacío si está bien
+	bool isReadable = false;
+
+	bool isPlayable() const { return error.empty(); }
+};
+
+// La carpeta de «Mis niveles»: un fichero de texto por nivel (ver blueprint_text.h).
+class LevelLibrary {
+public:
+	// Con la carpeta vacía no hay niveles ni se guarda nada. Si aún no existe, la crea con un ejemplo dentro.
+	explicit LevelLibrary(const std::string& folder);
+
+	const std::vector<LevelFile>& files() const { return m_files; }
+	// Vuelve a mirar qué hay: los ficheros se pueden copiar o cambiar desde fuera del juego.
+	void refresh();
+
+	// Guarda el nivel en ese fichero o, si no se da ninguno, en uno nuevo con su nombre. Devuelve dónde
+	// queda, o vacío si no se ha podido.
+	std::string save(const Blueprint& blueprint, const std::string& path = "");
+	bool remove(const std::string& path);
+	const LevelFile* find(const std::string& path) const;
+	void openFolder() const;
+
+private:
+	std::string m_folder; // acaba en barra
+	std::vector<LevelFile> m_files; // por orden alfabético de su nombre
+};
+
+} // namespace meshmaze

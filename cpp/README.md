@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
-El juego completo: laberintos cúbicos en 3D, con pasillos en las seis direcciones. Hay 18 niveles con
-tres estrellas cada uno, y laberintos al azar con cuatro dificultades. Sale de la
+El juego completo: laberintos en 3D, con pasillos en las seis direcciones. Hay 18 niveles con
+tres estrellas cada uno, laberintos al azar con cuatro dificultades y niveles propios. Sale de la
 [versión web](../README.md), que sigue aparte como prototipo.
 
 ## Jugar
@@ -51,6 +51,52 @@ no conoce el laberinto: lo más corto y lo más largo se alejan bastante. Con «
 mano, de tamaño 3 a 12.
 
 Las dificultades están en `src/core/difficulty.cpp`.
+
+### Mis niveles
+
+Cada nivel propio es un fichero de texto en `%APPDATA%\Mesh Maze\niveles`. La primera vez hay uno de ejemplo.
+Para compartir un nivel basta con pasar su fichero; para añadir uno, copiarlo en esa carpeta («Abrir la
+carpeta» la enseña). Un laberinto al azar que guste se guarda ahí desde la pausa o al terminarlo.
+
+El fichero está dibujado, planta a planta, y se puede cambiar con cualquier editor de texto:
+
+```
+mesh-maze 1
+nombre: Dos plantas
+gravedad: sí
+vigilante 1: ronda 3,2,1 1,2,1
+
+planta 1
++---+---+---+
+|I   a   ^  |
++   +---+---+
+|          *|
++---+---+---+
+
+planta 2
++---+---+---+
+|  1        |
++-A-+---+---+
+|          S|
++---+---+---+
+```
+
+- `I` inicio, `S` salida, `*` cristal, `1` `2` `3` vigilantes.
+- `a` `b` `c` son las llaves, y `A` `B` `C`, sus puertas: violeta, naranja y blanca. Una puerta va en el
+  hueco de una pared, o en lugar de `^` si está en una trampilla.
+- `^`: se puede subir a la planta de encima. Es lo único que se apunta en vertical, y solo en la de abajo.
+- Cada celda tiene tres letras de ancho; dentro de ella, el orden da igual.
+- Un vigilante va `al azar`, `quieto` o de `ronda` por unos puntos: columna, planta y fila, desde 1.
+- Son opcionales `consejo:`, que sale al empezar; `semilla:`, que decide las grietas y los paseos al azar; y
+  un bloque `paredes 1` por planta, con una letra por celda: `L` ladrillo, `P` piedra, `M` metal, `D` madera,
+  `Z` azulejo y `.` lisa.
+- Mide lo que mida el dibujo: de 2 a 24 celdas de ancho y de fondo y hasta 12 plantas, con 2000 celdas en
+  total. Con una sola planta es un laberinto en 2D.
+
+Si algo está mal escrito, el juego dice qué y en qué línea. También avisa si no se puede terminar.
+
+El récord de un nivel propio va con su contenido: si se cambia el nivel, empieza de cero; si solo se cambia
+el nombre, no.
 
 ### Los vigilantes
 
@@ -117,9 +163,10 @@ Para depurar, lo mismo con `debug`.
 ## Por dónde empezar a leer el código
 
 1. `src/core/level.cpp`: la lista de niveles. Añadir uno es añadir una línea.
-2. `src/core/session.cpp`: qué pasa en una partida.
-3. `src/app/app.cpp`: cómo se junta todo en cada fotograma.
-4. `src/render/shaders.h`: cómo se pintan las paredes. Es la parte más técnica.
+2. `src/core/blueprint.h`: el plano de un nivel, lo que hay antes de empezar a jugar.
+3. `src/core/session.cpp`: qué pasa en una partida.
+4. `src/app/app.cpp`: cómo se junta todo en cada fotograma.
+5. `src/render/shaders.h`: cómo se pintan las paredes. Es la parte más técnica.
 
 [schema.md](schema.md) dice qué hay en cada fichero.
 
@@ -131,7 +178,7 @@ están en `src/app/script.h`. Un guion no hace ruido ni toca el progreso guardad
 ## Detalles que no se ven a simple vista
 
 - El progreso y las opciones se guardan en `%APPDATA%\Mesh Maze\progreso.txt`, en texto. Borrarlo
-  empieza de cero.
+  empieza de cero; los niveles propios están aparte. Con `--data otra/progreso.txt`, los dos van a esa carpeta.
 - La misma semilla da el mismo laberinto que en la versión web. Una prueba lo vigila: si cambia el
   generador, cambian todos los niveles. Con vigilantes o puertas no coincide, porque se abren y se
   cierran pasos.

@@ -18,7 +18,7 @@ std::vector<Material> paintCells(const Maze& layout, Material material, const st
 	for (int i = static_cast<int>(order.size()) - 1; i > 0; --i) {
 		std::swap(order[i], order[random.below(i + 1)]);
 	}
-	order.resize(std::min(order.size(), static_cast<std::size_t>(layout.size)));
+	order.resize(std::min(order.size(), static_cast<std::size_t>(layout.longestSide())));
 
 	// Una celda de partida por zona, lejos unas de otras: la primera es el inicio, y cada una de las
 	// siguientes, la más alejada de todas las anteriores.
@@ -76,10 +76,10 @@ std::vector<PanelLook> dressPanels(
 	std::vector<PanelLook> looks;
 	looks.reserve(panels.size());
 	for (const Panel& panel : panels) {
-		// En el borde del cubo solo hay celda a un lado: la otra cara no se ve.
+		// En el borde del laberinto solo hay celda a un lado: la otra cara no se ve.
 		Cell high = panel.corner;
 		Cell low = panel.corner;
-		high[panel.axis] = std::min(high[panel.axis], layout.size - 1);
+		high[panel.axis] = std::min(high[panel.axis], layout.size[panel.axis] - 1);
 		low[panel.axis] = std::max(low[panel.axis] - 1, 0);
 		PanelLook look = {cells[layout.indexOf(low)], cells[layout.indexOf(high)]};
 

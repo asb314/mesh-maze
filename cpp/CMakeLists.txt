@@ -20,6 +20,9 @@ add_library(mesh_maze_core STATIC
 	src/core/movement.cpp
 	src/core/difficulty.cpp
 	src/core/guard.cpp
+	src/core/blueprint.cpp
+	src/core/blueprint_text.cpp
+	src/core/blueprint_check.cpp
 	src/core/lock.cpp
 	src/core/decor.cpp
 	src/core/level.cpp
@@ -40,6 +43,7 @@ add_executable(mesh_maze_tests
 	tests/guard_tests.cpp
 	tests/difficulty_tests.cpp
 	tests/lock_tests.cpp
+	tests/blueprint_tests.cpp
 	tests/decor_tests.cpp
 	tests/progress_tests.cpp
 	tests/hearing_tests.cpp
@@ -66,10 +70,12 @@ if(MESH_MAZE_BUILD_APP)
 		src/app/app.cpp
 		src/app/gamepad.cpp
 		src/app/hud.cpp
+		src/app/level_library.cpp
 		src/app/menu.cpp
 		src/app/scene_builder.cpp
 		src/app/screens.cpp
 		src/app/script.cpp
+		src/app/text_file.cpp
 		src/audio/music.cpp
 		src/audio/sound_player.cpp
 		src/render/canvas.cpp

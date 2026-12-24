@@ -2,6 +2,7 @@
 
 #include "core/vec3.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -23,24 +24,27 @@ inline int oppositeOf(int direction) {
 	return direction ^ 1;
 }
 
-// Un laberinto cúbico de size × size × size celdas.
+// Un laberinto. No tiene por qué ser un cubo: con una sola planta es uno en 2D.
 struct Maze {
-	int size = 0;
+	Cell size = {0, 0, 0}; // celdas a lo ancho (x), plantas (y) y celdas al fondo (z)
 	// Un número por celda. Si su bit d está encendido, hay paso en la dirección d.
 	std::vector<std::uint8_t> links;
 	int start = 0;
 	int exit = 0;
 
 	int cellCount() const { return static_cast<int>(links.size()); }
-	int indexOf(const Cell& cell) const { return cell[0] + size * (cell[1] + size * cell[2]); }
+	int indexOf(const Cell& cell) const { return cell[0] + size[0] * (cell[1] + size[1] * cell[2]); }
 	int indexAt(const Vec3& position) const;
-	Cell cellOf(int index) const { return {index % size, index / size % size, index / (size * size)}; }
+	Cell cellOf(int index) const { return {index % size[0], index / size[0] % size[1], index / (size[0] * size[1])}; }
+	int longestSide() const { return std::max({size[0], size[1], size[2]}); }
 
 	bool hasLink(int index, int direction) const { return (links[index] >> direction & 1) != 0; }
-	// Celda vecina en esa dirección, o -1 si se sale del cubo.
+	// Celda vecina en esa dirección, o -1 si se sale del laberinto.
 	int neighborOf(int index, int direction) const;
 	// Cuántos pasos salen de la celda. Con uno solo es un callejón sin salida.
 	int linkCount(int index) const;
+
+	bool operator==(const Maze&) const = default;
 };
 
 // Con gravedad, un paso vertical no abre todo el suelo, sino una trampilla en una esquina.
@@ -68,7 +72,7 @@ struct Body {
 
 // Crea un laberinto «perfecto»: entre dos celdas hay siempre un único camino. La salida es la celda
 // más lejana del inicio. `longCorridors` alarga los tramos rectos.
-Maze generateMaze(int size, const std::string& seed, bool longCorridors = false);
+Maze generateMaze(const Cell& size, const std::string& seed, bool longCorridors = false);
 
 // Abre hasta `count` pasos más, para que haya caminos alternativos: sin ellos, un vigilante en medio
 // del único camino no se podría rodear. Deja como están los callejones sin salida, y no

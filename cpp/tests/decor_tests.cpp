@@ -38,7 +38,7 @@ TEST_CASE("Por zonas, cada material ocupa un solo trozo seguido del laberinto") 
 	for (int size = 3; size <= 12; ++size) {
 		CAPTURE(size);
 		const Session session = makeSession(size, Material::Mixed);
-		const std::vector<Material>& cells = session.materials();
+		const std::vector<Material>& cells = session.blueprint().materials;
 		std::map<Material, int> counts;
 		for (const Material material : cells) {
 			++counts[material];
@@ -56,7 +56,7 @@ TEST_CASE("Por zonas, cada material ocupa un solo trozo seguido del laberinto") 
 
 TEST_CASE("Con un solo material, todas las celdas son iguales") {
 	const Session session = makeSession(4, Material::Wood);
-	for (const Material material : session.materials()) {
+	for (const Material material : session.blueprint().materials) {
 		CHECK(material == Material::Wood);
 	}
 }
@@ -64,7 +64,7 @@ TEST_CASE("Con un solo material, todas las celdas son iguales") {
 TEST_CASE("Cada cara de un panel es del material de la celda a la que da") {
 	const Session session = makeSession(6, Material::Mixed);
 	const Maze& maze = session.layout();
-	const std::vector<Material>& cells = session.materials();
+	const std::vector<Material>& cells = session.blueprint().materials;
 	const std::vector<Panel> panels = listWalls(maze);
 	const std::vector<PanelLook> looks = dressPanels(maze, panels, cells, "prueba");
 	REQUIRE(looks.size() == panels.size());
@@ -73,7 +73,7 @@ TEST_CASE("Cada cara de un panel es del material de la celda a la que da") {
 		const Panel& panel = panels[i];
 		Cell low = panel.corner;
 		--low[panel.axis];
-		if (panel.corner[panel.axis] < maze.size) {
+		if (panel.corner[panel.axis] < maze.size[panel.axis]) {
 			CHECK(looks[i].high == cells[maze.indexOf(panel.corner)]);
 		}
 		if (low[panel.axis] >= 0) {
@@ -94,7 +94,7 @@ TEST_CASE("Cada cara de un panel es del material de la celda a la que da") {
 TEST_CASE("El suelo de alrededor de una trampilla no lleva detalles") {
 	const Session session({"prueba", "", "", 5, "trampillas", true, false, Material::Mixed, 3});
 	const std::vector<Panel> panels = listHatchPanels(session.layout());
-	for (const PanelLook& look : dressPanels(session.layout(), panels, session.materials(), "prueba")) {
+	for (const PanelLook& look : dressPanels(session.layout(), panels, session.blueprint().materials, "prueba")) {
 		CHECK(look.detail == Detail::None);
 	}
 }

@@ -27,7 +27,7 @@ struct Camera {
 struct Scene {
 	Camera camera;
 	std::optional<WallView> walls; // vacío en el mapa, que no enseña paredes
-	int mazeSize = 1;
+	Cell mazeSize = {1, 1, 1};
 	Cell exitCell = {0, 0, 0};
 	double exitLight = 1.5;
 	// Luces rojas de los vigilantes. Alumbran las paredes de alrededor.
@@ -50,7 +50,9 @@ struct Scene {
 	};
 	std::vector<Door> doors;
 
-	// Las doce aristas de un cubo, girado `angle` radianes sobre sí mismo.
+	// Las doce aristas de una caja. `half` es la mitad de cada lado.
+	void addBox(const Vec3& center, const Vec3& half, const Color3& color, double width);
+	// Las de un cubo, girado `angle` radianes sobre sí mismo.
 	void addCube(const Vec3& center, double half, double angle, const Color3& color, double width);
 	// Un aro alrededor de `center`. `u` y `v` son dos flechas en ángulo recto, tan largas como su radio.
 	void addRing(const Vec3& center, const Vec3& u, const Vec3& v, const Color3& color, double width);
@@ -61,6 +63,9 @@ struct Scene {
 	std::vector<float> lines;	// desde(3), hasta(3), rgb(3), grosor
 	std::vector<float> points;	// posición(3), rgb(3), tamaño
 	std::vector<float> solids;	// posición(3), rgb(3); cada tres vértices, un triángulo
+
+private:
+	void addTurnedBox(const Vec3& center, const Vec3& half, double angle, const Color3& color, double width);
 };
 
 // Dibuja el mundo en 3D. Los menús y el texto van aparte, en Canvas.

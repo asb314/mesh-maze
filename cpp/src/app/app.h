@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/gamepad.h"
+#include "app/level_library.h"
 #include "app/menu.h"
 #include "audio/sound_player.h"
 #include "core/progress.h"
@@ -28,13 +29,19 @@ enum class Screen {
 	Paused,
 	Won,
 	Review, // el laberinto entero, después de ganar
+	OwnLevels, // la lista de «Mis niveles»
+	OwnLevel,  // uno de ellos: jugarlo, copiarlo o borrarlo
 };
+
+// De dónde ha salido el laberinto que se está jugando.
+enum class Origin { Campaign, Random, Own };
 
 // Junta todas las piezas: recibe el teclado, el ratón y el mando, avanza la partida y manda dibujar.
 // Está en dos ficheros: app.cpp (partida, entrada y dibujo) y screens.cpp (los menús).
 class App {
 public:
-	// `savePath` es el fichero del progreso; vacío, no se guarda nada.
+	// `savePath` es el fichero del progreso; los niveles propios van en una carpeta a su lado. Vacío, no se
+	// guarda nada.
 	App(SDL_Window* window, const std::string& savePath);
 
 	// El bucle principal (main.cpp) llama a estas tres en cada fotograma, en este orden.
@@ -60,7 +67,8 @@ private:
 	void updateAmbience();
 	void startLevel(int levelIndex);
 	void startFreeMaze();
-	void startSession(const Level& level);
+	void startOwnLevel();
+	void startSession(const Blueprint& blueprint);
 	void finishSession();
 	void restartSession();
 	void goBack();
@@ -72,15 +80,24 @@ private:
 
 	// screens.cpp
 	void openScreen(Screen screen);
+	void openAside(Screen screen);
 	void buildMenu();
 	void buildOptionsMenu();
 	void buildFreeMazeMenu();
 	void buildWonMenu();
+	void buildPausedMenu();
+	void buildOwnLevelsMenu();
+	void buildOwnLevelMenu();
+	void openOwnLevel(const std::string& path);
+	void saveMaze();
+	void showBackdrop();
 	void drawScreen();
 	void drawTitle();
 	void drawLevels();
 	void drawHelp();
 	void drawWon();
+	void drawOwnLevels();
+	void drawOwnLevel();
 
 	SDL_Window* m_window;
 	std::string m_savePath;
@@ -88,6 +105,7 @@ private:
 	Canvas m_canvas;
 	SoundPlayer m_sounds;
 	Progress m_progress;
+	LevelLibrary m_library;
 
 	Screen m_screen = Screen::Title;
 	Screen m_optionsFrom = Screen::Title; // a dónde se vuelve desde Opciones y Ayuda
@@ -98,7 +116,12 @@ private:
 
 	std::unique_ptr<Session> m_session;	 // la partida; vacía mientras no se juega
 	std::unique_ptr<Session> m_backdrop; // el laberinto que gira detrás de los menús
-	int m_levelIndex = -1;				 // -1 en un laberinto al azar
+	Origin m_origin = Origin::Campaign;
+	int m_levelIndex = -1;				 // con Origin::Campaign, qué nivel es; si no, -1
+	std::string m_ownPath;				 // el fichero del nivel propio elegido
+	int m_ownPage = 0;					 // la lista va por páginas
+	bool m_isRemoving = false;			 // se ha pulsado «Borrar» una vez: falta confirmarlo
+	bool m_isMazeSaved = false;			 // el laberinto al azar ya está en «Mis niveles»
 	bool m_isRecord = false;
 	double m_caughtLeft = 0;			 // segundos que queda en pantalla el aviso de que lo han atrapado
 	double m_sessionTime = 0;			 // segundos reales desde que empezó, para quitar el consejo

@@ -6,6 +6,7 @@
 //     mesh_maze --script guion.txt       probar el juego con un guion (ver app/script.h)
 #include "app/app.h"
 #include "app/script.h"
+#include "app/text_file.h"
 #include "render/gl.h"
 
 #include <SDL3/SDL.h>
@@ -16,6 +17,7 @@
 #include <cstdio>
 #include <exception>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -51,17 +53,6 @@ Arguments readArguments(int argc, char* argv[]) {
 
 [[noreturn]] void fail(const std::string& message) {
 	throw std::runtime_error(message + ": " + SDL_GetError());
-}
-
-std::string readFile(const std::string& path) {
-	std::size_t size = 0;
-	void* data = SDL_LoadFile(path.c_str(), &size);
-	if (!data) {
-		fail("No se puede leer " + path);
-	}
-	const std::string text(static_cast<const char*>(data), size);
-	SDL_free(data);
-	return text;
 }
 
 // Guarda lo que hay en la ventana. OpenGL da las filas de abajo arriba, y por eso se le da la vuelta.
@@ -100,8 +91,12 @@ void runGame(SDL_Window* window, const Arguments& arguments) {
 
 void runScript(SDL_Window* window, const Arguments& arguments) {
 	constexpr double kFrameSeconds = 1.0 / 60; // tiempo fijo: el guion da siempre el mismo resultado
+	const std::optional<std::string> commands = loadText(arguments.scriptPath);
+	if (!commands) {
+		fail("No se puede leer " + arguments.scriptPath);
+	}
 	App app(window, arguments.dataPath);
-	Script script(readFile(arguments.scriptPath));
+	Script script(*commands);
 	const Script::Actions actions = {
 		[&](const std::string& path) { saveShot(window, path); },
 		[&] { std::puts(app.describe().c_str()); },

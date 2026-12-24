@@ -20,46 +20,54 @@ constexpr double kHintPenalty = 15;
 // Distancia entre dos ruidos de pasos.
 constexpr double kStrideLength = 0.6;
 
-// Los vigilantes no se alejan de su sitio más de estos pasos, ni hacen la ronda tan cerca del inicio.
+// Un vigilante que va al azar no se aleja de su sitio más de estos pasos.
 constexpr int kPatrolRange = 6;
-constexpr int kSafeSteps = 4;
 
 // Lo que tarda en abrirse una puerta. Solo es dibujo: se puede pasar desde el primer momento.
 constexpr double kDoorSeconds = 0.5;
 
 // Diez segundos de margen, dos por celda del camino, quince por vigilante, que obliga a esperar o a dar
 // un rodeo, y diez por llave, que hay que encontrar. Redondeado hacia arriba a múltiplos de cinco.
-double targetFor(const Maze& layout, const std::vector<Lock>& locks, int guards) {
-	// Del inicio a la primera llave, de ahí a la segunda... y a la salida. Las puertas pillan de paso.
-	double steps = 0;
-	int from = layout.start;
-	for (const Lock& lock : locks) {
-		steps += stepsFrom(layout, from)[lock.keyCell];
-		from = lock.keyCell;
+double targetFor(Maze maze, std::vector<Lock> locks, std::size_t guards) {
+	// Lo que anda quien se sabe el camino: a por cada llave que haga falta, y a la salida.
+	std::size_t steps = 0;
+	int cell = maze.start;
+	while (cell != maze.exit) {
+		const std::vector<int> path = findNextPath(maze, locks, cell);
+		if (path.empty()) {
+			break; // no se puede terminar
+		}
+		steps += path.size() - 1;
+		cell = path.back();
+		for (Lock& lock : locks) {
+			lock.hasKey = lock.hasKey || std::find(path.begin(), path.end(), lock.keyCell) != path.end();
+			if (!lock.isOpen && lock.hasKey && (cell == lock.cell || cell == maze.neighborOf(lock.cell, lock.direction))) {
+				lock.isOpen = true;
+				setLink(maze, lock.cell, lock.direction, true);
+			}
+		}
 	}
-	steps += stepsFrom(layout, from)[layout.exit];
-	return std::ceil((10 + 2 * steps + 15 * guards + 10 * static_cast<double>(locks.size())) / 5) * 5;
+	const std::size_t total = 10 + 2 * steps + 15 * guards + 10 * locks.size();
+	return std::ceil(static_cast<double>(total) / 5) * 5;
 }
 
 } // namespace
 
-Session::Session(const Level& level) : m_level(level) {
-	m_maze = generateMaze(level.size, level.seed, level.longCorridors);
-	m_locks = placeLocks(m_maze, level.doors, level.seed);
-	if (level.guards > 0) {
-		openLoops(m_maze, level.size * level.size, level.seed);
+Session::Session(const Blueprint& blueprint) : m_blueprint(blueprint), m_maze(blueprint.layout) {
+	for (int color = 0; color < kMaxDoors; ++color) {
+		const LockPlan& lock = blueprint.locks[color];
+		if (lock.hasDoor() && lock.hasKey()) {
+			m_locks.push_back({color, lock.cell, lock.direction, lock.keyCell});
+			setLink(m_maze, lock.cell, lock.direction, false);
+		}
 	}
-	m_layout = m_maze;
-	for (const Lock& lock : m_locks) {
-		setLink(m_layout, lock.cell, lock.direction, true);
+	for (const int cell : blueprint.crystals) {
+		m_crystals.push_back({cell});
 	}
-	m_materials = paintCells(m_layout, level.material, level.seed);
-	m_targetSeconds = targetFor(m_layout, m_locks, level.guards);
-
+	m_targetSeconds = targetFor(m_maze, m_locks, blueprint.guards.size());
 	m_visited.assign(m_maze.links.size(), false);
 	m_crossed.assign(m_maze.links.size(), 0);
 	m_visited[m_maze.start] = true;
-	placeCrystals();
 	placeGuards();
 	standAtStart();
 }
@@ -69,47 +77,31 @@ void Session::standAtStart() {
 	m_current = m_maze.start;
 	m_walker = {};
 	m_walker.position = standIn(m_maze, m_current);
-	m_position = m_level.gravity ? m_walker.position : centerOf(m_maze.cellOf(m_current));
+	m_position = hasGravity() ? m_walker.position : centerOf(m_maze.cellOf(m_current));
 	m_previous = m_position;
 	lookAtOpening();
 }
 
-// Los cristales van en callejones sin salida elegidos al azar: así hay motivo para explorarlos.
-void Session::placeCrystals() {
-	std::vector<int> deadEnds;
-	for (int cell = 0; cell < m_layout.cellCount(); ++cell) {
-		const bool hasKey =
-			std::any_of(m_locks.begin(), m_locks.end(), [&](const Lock& lock) { return lock.keyCell == cell; });
-		if (m_layout.linkCount(cell) == 1 && cell != m_layout.start && cell != m_layout.exit && !hasKey) {
-			deadEnds.push_back(cell);
-		}
-	}
-	Random random("cristales:" + m_level.seed);
-	while (static_cast<int>(m_crystals.size()) < m_level.crystals && !deadEnds.empty()) {
-		const int choice = random.below(static_cast<int>(deadEnds.size()));
-		m_crystals.push_back({deadEnds[choice]});
-		deadEnds.erase(deadEnds.begin() + choice);
-	}
-}
-
-// Los vigilantes se reparten por el camino a la salida, a distancias parecidas.
 void Session::placeGuards() {
-	if (m_level.guards == 0) {
-		return;
-	}
-	const std::vector<int> path = findPath(m_layout, m_layout.start, m_layout.exit);
-	const std::vector<int> fromStart = stepsFrom(m_layout, m_layout.start);
-	const int last = static_cast<int>(path.size()) - 1;
-	for (int i = 0; i < m_level.guards; ++i) {
-		const int home = path[std::max(last * (i + 1) / (m_level.guards + 1), std::min(kSafeSteps + 1, last))];
-		const std::vector<int> fromHome = stepsFrom(m_layout, home);
-		std::vector<int> zone = {home};
-		for (int cell = 0; cell < m_maze.cellCount(); ++cell) {
-			if (cell != home && fromHome[cell] <= kPatrolRange && fromStart[cell] > kSafeSteps) {
-				zone.push_back(cell);
+	const std::vector<int> fromStart = stepsFrom(layout(), m_maze.start);
+	for (std::size_t i = 0; i < m_blueprint.guards.size(); ++i) {
+		const GuardPlan& plan = m_blueprint.guards[i];
+		const std::vector<int> fromHome = stepsFrom(layout(), plan.cell);
+		std::vector<int> zone = {plan.cell};
+		if (plan.patrol == Patrol::Random) {
+			for (int cell = 0; cell < m_maze.cellCount(); ++cell) {
+				if (cell != plan.cell && fromHome[cell] <= kPatrolRange && fromStart[cell] > kSafeSteps) {
+					zone.push_back(cell);
+				}
 			}
+		} else if (plan.patrol == Patrol::Route) {
+			// A un punto al que no se llega no se puede ir: se lo salta.
+			std::copy_if(plan.route.begin(), plan.route.end(), std::back_inserter(zone), [&](int cell) {
+				return fromHome[cell] < kUnreachable;
+			});
 		}
-		m_guards.emplace_back(m_maze, home, zone, "vigilante:" + std::to_string(i) + ":" + m_level.seed);
+		const std::string seed = "vigilante:" + std::to_string(i) + ":" + m_blueprint.seed;
+		m_guards.emplace_back(m_maze, plan.cell, zone, seed, plan.patrol == Patrol::Route);
 	}
 }
 
@@ -141,7 +133,7 @@ void Session::step(const PlayerInput& input, double seconds) {
 	if (m_finished) {
 		return;
 	}
-	if (m_level.gravity) {
+	if (hasGravity()) {
 		walk(input, seconds);
 	} else {
 		fly(input, seconds);
@@ -163,7 +155,7 @@ void Session::step(const PlayerInput& input, double seconds) {
 void Session::stepGuards(double seconds) {
 	bool isCaught = false;
 	for (Guard& guard : m_guards) {
-		if (guard.step(m_layout, m_maze, m_level.gravity, m_position, seconds)) {
+		if (guard.step(layout(), m_maze, hasGravity(), m_position, seconds)) {
 			m_events.push_back(GameEvent::GuardAlerted);
 		}
 		isCaught = isCaught || (m_current != m_maze.start && guard.touches(m_position));
@@ -263,7 +255,7 @@ void Session::touchLocks(double seconds) {
 		}
 		if (lock.isOpen) {
 			lock.openness = std::min(1.0, lock.openness + seconds / kDoorSeconds);
-		} else if (isAtDoor(m_maze, lock, m_level.gravity, m_position)) {
+		} else if (isAtDoor(m_maze, lock, hasGravity(), m_position)) {
 			if (lock.hasKey) {
 				lock.isOpen = true;
 				setLink(m_maze, lock.cell, lock.direction, true);
@@ -280,18 +272,7 @@ void Session::touchLocks(double seconds) {
 }
 
 std::vector<int> Session::hintPath() const {
-	for (const Lock& lock : m_locks) {
-		if (lock.isOpen) {
-			continue;
-		}
-		if (!lock.hasKey) {
-			return findPath(m_maze, m_current, lock.keyCell);
-		}
-		std::vector<int> path = findPath(m_maze, m_current, lock.cell);
-		path.push_back(m_maze.neighborOf(lock.cell, lock.direction)); // el otro lado de la puerta
-		return path;
-	}
-	return findPath(m_maze, m_current, m_maze.exit);
+	return findNextPath(m_maze, m_locks, m_current);
 }
 
 void Session::showHint() {

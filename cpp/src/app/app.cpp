@@ -3,6 +3,8 @@
 #include "app/hud.h"
 #include "app/palette.h"
 #include "app/scene_builder.h"
+#include "app/text_file.h"
+#include "core/blueprint_text.h"
 #include "core/hearing.h"
 
 #include <algorithm>
@@ -49,6 +51,12 @@ SDL_Scancode keyOfButton(SDL_GamepadButton button, bool isMenu) {
 	}
 }
 
+// La carpeta de un fichero, con su barra; vacía si es la actual.
+std::string folderOf(const std::string& path) {
+	const std::size_t slash = path.find_last_of("/\\");
+	return slash == std::string::npos ? "" : path.substr(0, slash + 1);
+}
+
 int countKeys(const Session& session) {
 	const std::vector<Lock>& locks = session.locks();
 	return static_cast<int>(std::count_if(locks.begin(), locks.end(), [](const Lock& lock) { return lock.hasKey; }));
@@ -56,18 +64,11 @@ int countKeys(const Session& session) {
 
 } // namespace
 
-App::App(SDL_Window* window, const std::string& savePath) : m_window(window), m_savePath(savePath) {
+App::App(SDL_Window* window, const std::string& savePath)
+	: m_window(window), m_savePath(savePath), m_library(savePath.empty() ? "" : folderOf(savePath) + "niveles/") {
 	if (!savePath.empty()) {
-		std::size_t size = 0;
-		if (void* data = SDL_LoadFile(savePath.c_str(), &size)) {
-			m_progress = Progress::fromText(std::string(static_cast<const char*>(data), size));
-			SDL_free(data);
-		}
+		m_progress = Progress::fromText(loadText(savePath).value_or(""));
 	}
-	Level backdrop;
-	backdrop.size = 6;
-	backdrop.seed = "portada";
-	m_backdrop = std::make_unique<Session>(backdrop);
 	applySettings();
 	openScreen(Screen::Title);
 }
@@ -79,17 +80,9 @@ void App::applySettings() {
 	SDL_SetWindowFullscreen(m_window, m_progress.settings.fullscreen);
 }
 
-// Se escribe en un fichero aparte y luego se cambia de nombre: si se va la luz a medias, el progreso
-// anterior sigue entero.
 void App::save() const {
-	if (m_savePath.empty()) {
-		return;
-	}
-	const std::string text = m_progress.toText();
-	const std::string temporary = m_savePath + ".tmp";
-	if (!SDL_SaveFile(temporary.c_str(), text.data(), text.size()) ||
-		!SDL_RenamePath(temporary.c_str(), m_savePath.c_str())) {
-		SDL_Log("No se ha podido guardar el progreso: %s", SDL_GetError());
+	if (!m_savePath.empty()) {
+		saveText(m_savePath, m_progress.toText());
 	}
 }
 
@@ -98,8 +91,9 @@ void App::save() const {
 // ---------------------------------------------------------------------------------------------
 
 void App::startLevel(int levelIndex) {
+	m_origin = Origin::Campaign;
 	m_levelIndex = levelIndex;
-	startSession(campaignLevels()[levelIndex]);
+	startSession(createBlueprint(campaignLevels()[levelIndex]));
 }
 
 void App::startFreeMaze() {
@@ -113,21 +107,32 @@ void App::startFreeMaze() {
 	custom.seed = seed;
 	custom.crystals = custom.size;
 	const Difficulty difficulty = m_progress.difficulty;
+	m_origin = Origin::Random;
 	m_levelIndex = -1;
+	m_isMazeSaved = false;
 	save();
-	startSession(difficulty == Difficulty::Custom ? custom : createRandomLevel(difficulty, seed));
+	startSession(createBlueprint(difficulty == Difficulty::Custom ? custom : createRandomLevel(difficulty, seed)));
 }
 
-void App::startSession(const Level& level) {
-	m_session = std::make_unique<Session>(level);
+void App::startOwnLevel() {
+	const LevelFile* file = m_library.find(m_ownPath);
+	if (file && file->isPlayable()) {
+		m_origin = Origin::Own;
+		m_levelIndex = -1;
+		startSession(file->blueprint);
+	}
+}
+
+void App::startSession(const Blueprint& blueprint) {
+	m_session = std::make_unique<Session>(blueprint);
 	std::vector<Panel> panels = listWalls(m_session->layout()); // sin las puertas: se dibujan aparte
-	if (level.gravity) {
+	if (m_session->hasGravity()) {
 		const std::vector<Panel> floors = listHatchPanels(m_session->layout());
 		panels.insert(panels.end(), floors.begin(), floors.end());
 	}
-	m_renderer.setPanels(panels, dressPanels(m_session->layout(), panels, m_session->materials(), level.seed));
-	m_mapLook = {0.55, -0.4};
-	m_mapDistance = level.size * 1.75;
+	m_renderer.setPanels(panels, dressPanels(m_session->layout(), panels, blueprint.materials, blueprint.seed));
+	m_mapLook = {0.55, mapPitchFor(m_session->maze())};
+	m_mapDistance = m_session->maze().longestSide() * 1.75;
 	m_sessionTime = 0;
 	m_caughtLeft = 0;
 	m_pending = 0;
@@ -135,22 +140,32 @@ void App::startSession(const Level& level) {
 }
 
 void App::restartSession() {
-	const Level level = m_session->level(); // copia: startSession borra la partida actual
-	startSession(level);
+	const Blueprint blueprint = m_session->blueprint(); // copia: startSession borra la partida actual
+	startSession(blueprint);
 }
 
 void App::finishSession() {
 	m_isRecord = false;
-	if (m_levelIndex >= 0) {
-		m_isRecord = m_progress.addResult(m_session->level().id, m_session->stars(), m_session->seconds());
+	if (m_origin != Origin::Random) {
+		const bool isOwn = m_origin == Origin::Own;
+		const std::string id = isOwn ? levelIdOf(m_session->blueprint()) : campaignLevels()[m_levelIndex].id;
+		m_isRecord = m_progress.addResult(id, m_session->stars(), m_session->seconds());
 		save();
 	}
 	openScreen(Screen::Won);
 }
 
 std::string App::sessionTitle() const {
-	const Level& level = m_session->level();
-	return m_levelIndex >= 0 ? std::to_string(m_levelIndex + 1) + " · " + level.name : level.name + " · " + level.seed;
+	const Blueprint& blueprint = m_session->blueprint();
+	switch (m_origin) {
+	case Origin::Campaign:
+		return std::to_string(m_levelIndex + 1) + " · " + blueprint.name;
+	case Origin::Random:
+		return blueprint.name + " · " + blueprint.seed;
+	case Origin::Own:
+		break;
+	}
+	return blueprint.name;
 }
 
 // Convierte lo que ha pasado en la partida en sonidos.
@@ -227,6 +242,13 @@ void App::handleEvent(const SDL_Event& event) {
 		m_heldKeys.clear();
 		if (m_screen == Screen::Playing || m_screen == Screen::Map) {
 			openScreen(Screen::Paused);
+		}
+		break;
+	case SDL_EVENT_WINDOW_FOCUS_GAINED:
+		// Puede volver de cambiar sus ficheros con otro programa.
+		if (m_screen == Screen::OwnLevels || m_screen == Screen::OwnLevel) {
+			m_library.refresh();
+			openScreen(m_library.find(m_ownPath) ? m_screen : Screen::OwnLevels);
 		}
 		break;
 	case SDL_EVENT_GAMEPAD_ADDED:
@@ -353,9 +375,13 @@ void App::goBack() {
 	case Screen::Help:
 		openScreen(m_optionsFrom);
 		break;
+	case Screen::OwnLevel:
+		openScreen(Screen::OwnLevels);
+		break;
 	case Screen::Won:
 	case Screen::Levels:
 	case Screen::FreeMaze:
+	case Screen::OwnLevels:
 		openScreen(Screen::Title);
 		break;
 	}
@@ -401,8 +427,8 @@ void App::look(double yaw, double pitch) {
 
 // Cada paso positivo acerca el mapa un 12 %.
 void App::zoomMap(double steps) {
-	const double size = m_session->maze().size;
-	m_mapDistance = std::clamp(m_mapDistance * std::exp(-0.12 * steps), 1.0, size * 4);
+	const double farthest = m_session->maze().longestSide() * 4.0;
+	m_mapDistance = std::clamp(m_mapDistance * std::exp(-0.12 * steps), 1.0, farthest);
 }
 
 void App::handleButton(SDL_GamepadButton button, bool isDown) {
@@ -532,7 +558,9 @@ void App::draw() {
 	const bool isMap = m_screen == Screen::Map || m_screen == Screen::Review;
 	Scene scene;
 	if (!m_session) {
-		scene = buildMapScene(*m_backdrop, {m_time * 0.12, -0.35}, 7, true, m_time);
+		const Maze& maze = m_backdrop->maze();
+		const Look view = {m_time * 0.12, mapPitchFor(maze) + 0.05};
+		scene = buildMapScene(*m_backdrop, view, maze.longestSide() * 1.17, true, m_time);
 	} else if (isMap) {
 		scene = buildMapScene(*m_session, m_mapLook, m_mapDistance, m_screen == Screen::Review, m_time);
 	} else {
@@ -564,12 +592,12 @@ void App::draw() {
 			const char* notice = "¡Te han atrapado! Vuelves al principio, con tus cristales";
 			drawNotice(m_canvas, notice, 556, static_cast<float>(std::min(1.0, m_caughtLeft)));
 		} else if (const int lock = m_session->blockingLock(); lock >= 0) {
-			drawNotice(m_canvas, std::string("Cerrada: busca la llave ") + palette::kLocks[lock].name, 556);
-		} else if (left > 0 && !m_session->level().tip.empty()) {
-			drawNotice(m_canvas, nameControls(m_session->level().tip), 556, static_cast<float>(std::min(1.0, left)));
+			drawNotice(m_canvas, std::string("Cerrada: busca la llave ") + palette::kLocks[m_session->locks()[lock].color].name, 556);
+		} else if (left > 0 && !m_session->blueprint().tip.empty()) {
+			drawNotice(m_canvas, nameControls(m_session->blueprint().tip), 556, static_cast<float>(std::min(1.0, left)));
 		}
 	} else if (m_screen == Screen::Map) {
-		const bool hasZones = m_session->level().material == Material::Mixed;
+		const bool hasZones = m_session->blueprint().hasZones();
 		const std::string legend = std::string("Dorado: salida · Verde: recorrido · ") +
 								   (hasZones ? "Puntos: zonas · " : "") +
 								   "Cabos sueltos: pasos sin cruzar · {mapa}: volver";

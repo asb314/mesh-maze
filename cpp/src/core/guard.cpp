@@ -55,8 +55,8 @@ bool canSee(const Maze& maze, bool gravity, int from, int to) {
 	return true;
 }
 
-Guard::Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed)
-	: m_home(home), m_zone(std::move(zone)), m_random(seed) {
+Guard::Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed, bool inOrder)
+	: m_home(home), m_zone(std::move(zone)), m_inOrder(inOrder), m_random(seed) {
 	reset(maze);
 }
 
@@ -64,6 +64,7 @@ void Guard::reset(const Maze& maze) {
 	m_position = centerOf(maze.cellOf(m_home));
 	m_previous = m_position;
 	m_target = m_home;
+	m_turn = 0;
 	m_pause = 0;
 	m_memory = 0;
 }
@@ -82,6 +83,7 @@ bool Guard::step(const Maze& layout, const Maze& maze, bool gravity, const Vec3&
 		if (m_memory <= 0) {
 			m_pause = kPatrolPause; // lo ha perdido: se para a mirar y vuelve a la ronda
 			m_target = m_home;
+			m_turn = 0;
 		}
 	}
 	if (isDiscovery) {
@@ -99,7 +101,8 @@ bool Guard::step(const Maze& layout, const Maze& maze, bool gravity, const Vec3&
 	const Vec3 goal = centerOf(maze.cellOf(m_target));
 	moveTo(layout, gravity, m_target, goal, kPatrolSpeed * seconds);
 	if (m_position == goal) {
-		m_target = m_zone[m_random.below(static_cast<int>(m_zone.size()))];
+		m_turn = m_inOrder ? (m_turn + 1) % m_zone.size() : m_random.below(static_cast<int>(m_zone.size()));
+		m_target = m_zone[m_turn];
 		m_pause = kPatrolPause;
 	}
 	return isDiscovery;

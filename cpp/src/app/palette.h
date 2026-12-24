@@ -22,7 +22,7 @@ inline constexpr Color3 kOpeningVisited = {0.14f, 0.68f, 0.4f};
 inline constexpr Color3 kGuard = {1.0f, 0.22f, 0.16f};
 inline constexpr Color3 kFrame = {0.16f, 0.2f, 0.32f};
 
-// Cada puerta y su llave, por su puesto en Session::locks. Son bien distintos entre sí y de los demás.
+// Cada puerta y su llave, por su Lock::color. Son bien distintos entre sí y de los demás.
 struct LockColor {
 	Color3 color;
 	const char* name;
@@ -39,9 +39,9 @@ inline constexpr Rgba lockRgba(int lock) {
 	return {color[0], color[1], color[2]};
 }
 
-// Las zonas, en el mapa: el color de cada Material. Plain y Mixed no salen nunca.
+// Las zonas, en el mapa: el color de cada Material. Mixed no sale nunca.
 inline constexpr Color3 kMaterials[] = {
-	kVisited,
+	{0.86f, 0.58f, 0.74f},
 	{0.95f, 0.42f, 0.34f},
 	{0.72f, 0.72f, 0.7f},
 	{0.4f, 0.58f, 1.0f},
