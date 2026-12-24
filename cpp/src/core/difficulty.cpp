@@ -1,6 +1,7 @@
 #include "core/difficulty.h"
 
 #include "core/random.h"
+#include "core/weapon.h"
 
 namespace meshmaze {
 
@@ -48,6 +49,9 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 		level.plainDoors = 2 * recipe.hazards + random.below(recipe.hazards + 1);
 	}
 	level.secrets = recipe.hazards;
+	if (level.guards + level.spiders > 0) {
+		level.weapons = random.below(kWeaponCount + 1); // o sin armas, a esconderse
+	}
 	return level;
 }
 

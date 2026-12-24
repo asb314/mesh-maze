@@ -23,6 +23,7 @@ namespace meshmaze {
 //     type My_level     escribe un texto
 //     button a 0.5      pulsa un botón de un mando simulado (a, b, x, y, start, leftshoulder, dpup...)
 //     stick left 0 -1   pone así una palanca (left o right), hasta nueva orden
+//     trigger right 1   aprieta así un gatillo (left o right), de 0 a 1, hasta nueva orden
 //     unplug            desenchufa el mando
 //     wait 0.5          espera
 //     shot foto.bmp     guarda lo que se ve

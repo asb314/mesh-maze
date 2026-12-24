@@ -29,7 +29,8 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& title
 // Etiqueta que señala la salida. Si queda fuera de la pantalla, se pega al borde.
 void drawExitMarker(Canvas& canvas, const Session& session, const Camera& camera);
 
-// Lo mismo para cada vigilante que persigue al jugador, en rojo: avisa de por dónde viene.
+// Lo mismo para cada vigilante que persigue al jugador, en rojo: avisa de por dónde viene. En naranja, los que han oído un
+// disparo y van a mirar.
 void drawGuardMarkers(Canvas& canvas, const Session& session, const Camera& camera);
 
 // Las teclas de moverse, encendidas las que llevan a algún sitio: en blanco si aún no se ha pasado
@@ -48,10 +49,17 @@ std::array<std::string, 6> moveLabels(const Gamepad& gamepad, bool useGamepad);
 void drawTools(Canvas& canvas, const Session& session, WallView view, const std::array<std::string, 4>& labels);
 std::array<std::string, 4> toolLabels(const Gamepad& gamepad, bool useGamepad);
 
+// Las armas que lleva y su munición, abajo a la izquierda, con la que tiene en la mano encendida. Y la mira, en medio.
+// `labels` son las teclas de disparar y de cambiar de arma.
+void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::string, 2>& labels);
+std::array<std::string, 2> weaponLabels(const Gamepad& gamepad, bool useGamepad);
+
 // Una frase en una caja, centrada. `y` es su borde de arriba y `opacity` va de 0 a 1.
 void drawNotice(Canvas& canvas, const std::string& text, float y, float opacity = 1);
 
 // Una llave tumbada, de 30 unidades de largo por `size`. `x` es su izquierda e `y`, su centro.
 void drawKeyIcon(Canvas& canvas, float x, float y, const Rgba& color, float size = 1);
+// Igual de larga, un arma o una caja de munición.
+void drawItemIcon(Canvas& canvas, float x, float y, ItemKind kind, const Rgba& color, float size = 1);
 
 } // namespace meshmaze

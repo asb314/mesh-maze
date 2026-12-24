@@ -5,6 +5,7 @@
 #include "core/light.h"
 #include "core/maze.h"
 #include "core/prop.h"
+#include "core/weapon.h"
 
 #include <array>
 #include <optional>
@@ -76,6 +77,7 @@ struct Blueprint {
 	std::array<LockPlan, kMaxDoors> locks; // una por color, en el orden de palette.h
 	std::vector<DoorPlan> doors;		   // las que no llevan llave, también las secretas
 	std::vector<GuardPlan> guards;
+	std::vector<ItemPlan> items; // las armas y la munición
 	std::optional<std::vector<CharacterPlan>> characters; // los personajes, igual que los objetos (ver charactersOf)
 
 	// ¿Hay más de un material?
@@ -87,6 +89,10 @@ struct Blueprint {
 	// La que no lleva llave y tapa ese lado de esa celda, o nullptr.
 	const DoorPlan* findDoor(int cell, int direction) const;
 	bool hasSecrets() const;
+	// ¿Se encuentra algún arma?
+	bool hasWeapons() const;
+	// ¿Hay algo en medio de esa celda? El inicio, la salida, un cristal, una llave, la linterna, un arma...
+	bool isTaken(int cell) const;
 	bool operator==(const Blueprint&) const = default;
 };
 

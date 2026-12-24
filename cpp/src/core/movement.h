@@ -10,8 +10,9 @@ struct PlayerInput {
 	double right = 0;	// 1 a la derecha, -1 a la izquierda
 	bool up = false;
 	bool down = false;
+	bool fire = false;
 
-	bool isIdle() const { return forward == 0 && right == 0 && !up && !down; }
+	bool isIdle() const { return forward == 0 && right == 0 && !up && !down && !fire; }
 };
 
 // La celda mide 1 y la trampilla deja 0,38 de suelo: el que anda tiene que caber ahí.

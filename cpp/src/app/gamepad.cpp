@@ -86,11 +86,21 @@ std::string Gamepad::nameOf(SDL_GamepadButton button) const {
 	return isPlayStation ? "Options" : "Start";
 }
 
+std::string Gamepad::nameOf(SDL_GamepadAxis trigger) const {
+	const SDL_GamepadType type = SDL_GetGamepadType(m_pad);
+	const bool isPlayStation = type == SDL_GAMEPAD_TYPE_PS3 || type == SDL_GAMEPAD_TYPE_PS4 || type == SDL_GAMEPAD_TYPE_PS5;
+	if (trigger == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) {
+		return isPlayStation ? "R2" : "RT";
+	}
+	return isPlayStation ? "L2" : "LT";
+}
+
 std::string nameControls(std::string text, const Gamepad& gamepad, bool useGamepad) {
 	struct ControlName {
 		const char* mark;
 		const char* key;
-		SDL_GamepadButton button; // INVALID es la palanca derecha
+		SDL_GamepadButton button; // INVALID es la palanca derecha o, si se dice cuál, un gatillo
+		SDL_GamepadAxis trigger = SDL_GAMEPAD_AXIS_INVALID;
 	};
 	const ControlName controls[] = {
 		{"{up}", tr("Space"), SDL_GAMEPAD_BUTTON_SOUTH},
@@ -100,6 +110,8 @@ std::string nameControls(std::string text, const Gamepad& gamepad, bool useGamep
 		{"{map}", "Tab", SDL_GAMEPAD_BUTTON_LEFT_SHOULDER},
 		{"{light}", "F", SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER},
 		{"{push}", "E", SDL_GAMEPAD_BUTTON_RIGHT_STICK},
+		{"{fire}", tr("Click"), SDL_GAMEPAD_BUTTON_INVALID, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER},
+		{"{weapon}", "Q", SDL_GAMEPAD_BUTTON_INVALID, SDL_GAMEPAD_AXIS_LEFT_TRIGGER},
 		{"{pause}", "Esc", SDL_GAMEPAD_BUTTON_START},
 		{"{select}", tr("Enter"), SDL_GAMEPAD_BUTTON_SOUTH},
 		{"{back}", "Esc", SDL_GAMEPAD_BUTTON_EAST},
@@ -112,7 +124,9 @@ std::string nameControls(std::string text, const Gamepad& gamepad, bool useGamep
 		}
 		std::string name = control.key;
 		if (useGamepad) {
-			name = control.button == SDL_GAMEPAD_BUTTON_INVALID ? tr("Right stick") : gamepad.nameOf(control.button);
+			const bool isTrigger = control.trigger != SDL_GAMEPAD_AXIS_INVALID;
+			const bool isStick = !isTrigger && control.button == SDL_GAMEPAD_BUTTON_INVALID;
+			name = isTrigger ? gamepad.nameOf(control.trigger) : isStick ? tr("Right stick") : gamepad.nameOf(control.button);
 		}
 		text.replace(place, std::string(control.mark).size(), name);
 	}

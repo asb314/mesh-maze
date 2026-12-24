@@ -34,7 +34,7 @@ ToolText textOf(Tool tool) {
 		{tr("Ways up"), tr("Click: open the way to the floor above · Right button: close it")},
 		{tr("Start"), tr("Click, or drag: the player starts here")},
 		{tr("Exit"), tr("Click, or drag: the player wins here")},
-		{tr("Crystals"), tr("Click, or drag: add · Right button: remove")},
+		{tr("Items"), tr("Click, or drag: put the one chosen on the left · Right button: remove")},
 		{tr("Characters"), tr("Click: add the one chosen on the left · Drag: move it · Right button: remove it")},
 		{tr("Doors"), tr("Click near a side of the cell, or on ▲ ▼: the door · In the middle: its key · Right button: remove")},
 		{tr("Walls"), tr("Click, or drag: what the walls of the cell are made of · Right button: plain")},
@@ -226,6 +226,14 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 			addButton({x, y, width, 27}, options[i].first, [this, option] { m_editor.light = option; }, m_editor.light == option);
 			m_buttons.back().color = options[i].second;
 			y += 27 + kGap;
+		}
+	} else if (m_editor.tool == Tool::Crystal) {
+		addSample(tr("Crystal"), palette::kCyan, !m_editor.item, [this] { m_editor.item.reset(); });
+		const char* names[] = {nameWeapon(Weapon::Pistol), nameWeapon(Weapon::Shotgun), tr("Ammunition")};
+		static_assert(std::size(names) == kItemKindCount);
+		for (int i = 0; i < kItemKindCount; ++i) {
+			const auto kind = static_cast<ItemKind>(i);
+			addSample(names[i], palette::kItems[i], m_editor.item == kind, [this, kind] { m_editor.item = kind; });
 		}
 	} else if (m_editor.tool == Tool::Lock) {
 		for (int color = 0; color < kLockOptionCount; ++color) {
@@ -734,7 +742,7 @@ void EditorScreen::drawStatus(Canvas& canvas, double time) {
 	canvas.fillRect({kMargin, m_problemRect.y + 7, 12, 12}, color, 6);
 	canvas.drawText(text, 17, kMargin + 20, m_problemRect.y, color);
 	const bool isInView = m_view.contains(m_mouseX, m_mouseY);
-	const bool hasOptions = m_editor.tool >= Tool::Guard; // las primeras no tienen
+	const bool hasOptions = m_editor.tool >= Tool::Crystal; // las primeras no tienen
 	const char* keys = isInView	   ? tr("Drag the background: turn · Wheel: zoom")
 					   : hasOptions ? tr("Same number again: next option · Wheel: floor · F6: test from here")
 									: tr("Wheel: floor · F6: test from here");
@@ -751,7 +759,7 @@ std::string EditorScreen::describe() const {
 	std::string text = " herramienta=" + std::to_string(static_cast<int>(m_editor.tool) + 1) + " planta=" + std::to_string(m_floor + 1);
 	text += " medidas=" + std::to_string(maze.size[0]) + "x" + std::to_string(maze.size[1]) + "x" + std::to_string(maze.size[2]);
 	text += " pasos=" + std::to_string(links / 2) + " cristales=" + std::to_string(plan.crystals.size()) + " vigilantes=" + std::to_string(plan.guards.size());
-	text += " personajes=" + (plan.characters ? std::to_string(plan.characters->size()) : std::string("solos"));
+	text += " armas=" + std::to_string(plan.items.size()) + " personajes=" + (plan.characters ? std::to_string(plan.characters->size()) : std::string("solos"));
 	text += " objetos=" + (plan.props ? std::to_string(plan.props->size()) : std::string("solos"));
 	text += " puertas=" + std::to_string(plan.doors.size()) + " oscuras=" + std::to_string(std::count(plan.lights.begin(), plan.lights.end(), Light::Dark)) + " linterna=" + std::to_string(plan.flashlight);
 	text += " cambios=" + std::to_string(hasChanges()) + " fallos=" + std::to_string(m_problems.size()) + " nombre=" + plan.name;

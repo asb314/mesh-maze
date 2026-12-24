@@ -11,6 +11,7 @@ KEYS
 	W A S D            move towards where you look
 	Space, Shift       up and down
 	Mouse or arrows    look around
+	Left button        shoot, once you find a weapon; Q changes it
 	F                  flashlight
 	E                  push a wall: some are secret doors
 	Tab                map
@@ -33,7 +34,7 @@ IT NEEDS
 LICENSES
 	Mesh Maze is free software under the MIT license, in LICENSE.txt.
 
-	The drawings of the creatures are from the Freedoom project, https://freedoom.github.io, under the BSD license
+	The drawings of the creatures and the weapons are from the Freedoom project, https://freedoom.github.io, under the BSD license
 	in "licenses\freedoom".
 
 	The DLL files are free libraries, unmodified, as built by the MSYS2 project. Their licenses are in the

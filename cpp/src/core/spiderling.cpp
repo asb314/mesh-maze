@@ -32,6 +32,9 @@ Spiderling::Spiderling(const Maze& layout, int home, int number) : m_home(home),
 }
 
 void Spiderling::reset(const Maze& layout) {
+	if (!m_isAlive) {
+		return;
+	}
 	m_traveler.placeIn(layout, m_home);
 	m_age = m_number; // cada una empieza en un punto distinto de su vuelta
 	m_clingLeft = 0;
@@ -40,8 +43,18 @@ void Spiderling::reset(const Maze& layout) {
 	m_refuge = -1;
 }
 
+void Spiderling::die() {
+	m_isAlive = false;
+	m_clingLeft = 0;
+}
+
 bool Spiderling::step(const Surroundings& around, double seconds) {
 	m_traveler.begin();
+	if (!m_isAlive) {
+		m_dead += seconds;
+		m_traveler.finish(seconds);
+		return false;
+	}
 	m_age += seconds;
 	m_wary = std::max(0.0, m_wary - seconds);
 	m_memory = std::max(0.0, m_memory - seconds);

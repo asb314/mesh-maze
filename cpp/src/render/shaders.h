@@ -16,6 +16,7 @@ inline constexpr const char* kLights = R"(
 uniform int mode;           // cómo se dibuja: los de WallMode, en renderer.cpp
 uniform vec3 eye;
 uniform vec4 flashlightAim; // hacia dónde alumbra la linterna del jugador, y con qué fuerza (0, apagada)
+uniform float flash;        // el fogonazo de un disparo, de 0 a 1
 uniform vec4 guards[3];     // vigilantes: posición y fuerza de su luz; con fuerza 0, no hay (ver kMaxGuards)
 
 const int XRAY = 0;
@@ -33,9 +34,9 @@ float flashlightAt(vec3 offset) {
 	return flashlightAim.w * smoothstep(0.8, 0.96, dot(offset / range, flashlightAim.xyz)) / (1.0 + 0.05 * range * range);
 }
 
-// La luz de la celda. A oscuras queda un poco justo al lado, para no perderse del todo.
+// La luz de la celda. A oscuras queda un poco justo al lado, para no perderse del todo. Un disparo la sube de golpe.
 float roomLight(float light, float range) {
-	return max(light, 0.3 * exp(-1.2 * range));
+	return max(light, 0.3 * exp(-1.2 * range)) + 0.6 * flash;
 }
 
 // Las dos juntas: la de la celda se apaga con la distancia; la de la linterna ya viene apagada.

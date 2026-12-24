@@ -71,6 +71,7 @@ private:
 	void handleKey(SDL_Scancode key, bool isRepeat);
 	void typeCode(SDL_Keycode key);
 	void toggleFlashlight();
+	void changeWeapon();
 	void changeView(int step);
 	void handleMouseMove(const SDL_MouseMotionEvent& motion);
 	SDL_FPoint toCanvas(float x, float y) const;
@@ -168,6 +169,9 @@ private:
 	float m_restY = -1;
 
 	bool m_usesGamepad = false;							// lo último que se ha tocado es el mando
+	bool m_isFireHeld = false;							// el botón izquierdo del ratón, pulsado durante la partida
+	bool m_isFirePending = false;						// un clic tan corto que aún no ha llegado a la partida
+	bool m_isTriggerHeld = false;						// el gatillo izquierdo del mando
 	SDL_Scancode m_stickKey = SDL_SCANCODE_UNKNOWN; // flecha hacia la que apunta la palanca izquierda
 
 	Look m_mapLook;

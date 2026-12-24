@@ -30,6 +30,10 @@ public:
 	bool step(const Surroundings& around, double seconds);
 	// Vuelve al nido.
 	void reset(const Maze& layout);
+	// Aguanta un solo tiro. Muerta, se queda donde estaba.
+	void die();
+	bool isAlive() const { return m_isAlive; }
+	double secondsDead() const { return m_dead; }
 
 	// ¿Va encima del jugador?
 	bool isClinging() const { return m_clingLeft > 0; }
@@ -50,6 +54,8 @@ private:
 	double m_wary = 0;		// los que aún le dura el susto: no se acerca
 	double m_memory = 0;	// los que seguirá al jugador aunque no lo vea
 	int m_refuge = -1;		// celda a la que huye, o -1
+	bool m_isAlive = true;
+	double m_dead = 0; // segundos que lleva muerta
 };
 
 } // namespace meshmaze

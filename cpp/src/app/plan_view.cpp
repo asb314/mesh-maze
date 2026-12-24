@@ -283,6 +283,12 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor) cons
 			canvas.drawTextIn(middleOf(crystal, 1), "◆", m_side * 0.5f, palette::kCyan);
 		}
 	}
+	for (const ItemPlan& item : plan.items) {
+		if (isHere(item.cell)) {
+			const Rect box = middleOf(item.cell, 0.6f);
+			drawItemIcon(canvas, box.x, box.y + box.h / 2, item.kind, palette::kItems[static_cast<int>(item.kind)], box.w / 30);
+		}
+	}
 	if (isHere(plan.flashlight)) {
 		const Rect box = middleOf(plan.flashlight, 0.6f);
 		const float unit = box.w / 30;

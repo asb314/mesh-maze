@@ -4,6 +4,7 @@
 #include <cmath>
 #include <iterator>
 #include <numbers>
+#include <span>
 
 namespace meshmaze {
 
@@ -22,6 +23,24 @@ constexpr double kSmallSize = 0.36;	  // una araña pequeña, respecto a su madr
 constexpr double kFaceDistance = 0.25;
 constexpr double kFaceHalf = 0.19;
 constexpr double kFaceHeight = 0.09;
+constexpr double kDeathFrame = 0.12; // segundos que dura cada dibujo al caer
+constexpr double kPuffFrame = 0.07;	 // y los de una chispa
+constexpr int kPuffFrames = 4;		 // los de la sangre van detrás, en la misma hoja
+constexpr double kItemHeight = 0.16; // a lo que flota sobre el suelo un arma sin dueño
+
+// Lo que hace el arma al disparar: qué dibujo toca hasta que han pasado esos segundos. Después, el primero.
+struct HeldFrame {
+	int column;
+	double until;
+};
+constexpr HeldFrame kPistolFrames[] = {{1, 0.08}, {2, 0.15}, {3, 0.23}, {4, 0.3}};
+constexpr HeldFrame kShotgunFrames[] = {{1, 0.05}, {2, 0.11}, {0, 0.24}, {3, 0.34}, {4, 0.44}, {5, 0.64}, {4, 0.74}, {3, 0.84}};
+
+int heldColumnAt(Sheet sheet, double age) {
+	const std::span<const HeldFrame> frames = sheet == Sheet::Pistol ? std::span<const HeldFrame>(kPistolFrames) : kShotgunFrames;
+	const auto current = std::find_if(frames.begin(), frames.end(), [&](const HeldFrame& frame) { return age < frame.until; });
+	return current == frames.end() ? 0 : current->column;
+}
 
 // Una lámina de ese ancho y ese alto que se apoya en `base`.
 std::array<Vec3, 4> cornersOf(const Vec3& base, const Vec3& right, const Vec3& up, double width, double height) {
@@ -33,17 +52,33 @@ std::array<Vec3, 4> cornersOf(const Vec3& base, const Vec3& right, const Vec3& u
 
 const SheetPlan& planOf(Sheet sheet) {
 	static constexpr SheetPlan kPlans[] = {
-		{"serpent", 4, 0.8}, {"worm", 4, 0.73}, {"brute", 4, 0.88}, {"marine", 4, 0.7}, {"walker", 6, 0.34}, {"orb", 2, 0.32}, {"spider", 6, 0.57},
+		{"serpent", 5, 6, 4, 0.8},
+		{"worm", 5, 6, 4, 0.73},
+		{"brute", 5, 6, 4, 0.88},
+		{"marine", 5, 5, 4, 0.7},
+		{"walker", 5, 7, 6, 0.34},
+		{"orb", 5, 3, 2, 0.32},
+		{"spider", 5, 8, 6, 0.57},
+		{"serpent_death", 5, 1, 0, 0.79},
+		{"worm_death", 6, 1, 0, 0.73},
+		{"brute_death", 7, 1, 0, 0.87},
+		{"spider_death", 9, 1, 0, 0.59},
+		{"items", 3, 1, 0, 0.24},
+		{"impacts", 7, 1, 0, 0.19},
+		{"pistol", 5, 1, 0, 1.07},
+		{"shotgun", 6, 1, 0, 1.69},
 	};
 	static_assert(std::size(kPlans) == kSheetCount);
 	return kPlans[static_cast<int>(sheet)];
 }
 
 Sheet sheetOf(const Figure& figure) {
+	const bool isDead = figure.age >= 0;
 	switch (figure.kind) {
 	case FigureKind::Guard: {
 		constexpr Sheet kGuards[kFigureVariants] = {Sheet::Serpent, Sheet::Worm, Sheet::Brute};
-		return kGuards[figure.variant % kFigureVariants];
+		constexpr Sheet kDeaths[kFigureVariants] = {Sheet::SerpentDeath, Sheet::WormDeath, Sheet::BruteDeath};
+		return (isDead ? kDeaths : kGuards)[figure.variant % kFigureVariants];
 	}
 	case FigureKind::Explorer:
 		return Sheet::Marine;
@@ -51,29 +86,55 @@ Sheet sheetOf(const Figure& figure) {
 		return Sheet::Walker;
 	case FigureKind::Critter:
 		return Sheet::Orb;
+	case FigureKind::Item:
+		return Sheet::Items;
+	case FigureKind::Impact:
+		return Sheet::Impacts;
+	case FigureKind::Held:
+		return figure.variant == 0 ? Sheet::Pistol : Sheet::Shotgun;
 	case FigureKind::Spider:
 	case FigureKind::Spiderling:
 		break;
 	}
-	return Sheet::Spider;
+	return isDead ? Sheet::SpiderDeath : Sheet::Spider;
 }
 
 Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Look& look, double time) {
-	const SheetPlan& plan = planOf(sheetOf(figure));
+	const Sheet sheet = sheetOf(figure);
+	const SheetPlan& plan = planOf(sheet);
 	const Stance& stance = figure.stance;
+	const bool isCreature = plan.steps > 0;
 	Board board;
 
-	// Qué paso toca. Los bichos vuelan: baten sin parar.
-	const double steps = figure.kind == FigureKind::Critter ? time * 7 : stance.walked / kStepLength;
-	const bool isMoving = figure.kind == FigureKind::Critter || stance.stride > 0.05;
-	board.row = figure.isGesturing ? plan.steps : isMoving ? static_cast<int>(steps) % plan.steps : 0;
+	if (figure.kind == FigureKind::Item) {
+		board.column = figure.variant;
+	} else if (figure.kind == FigureKind::Held) {
+		board.column = heldColumnAt(sheet, figure.age);
+	} else if (figure.kind == FigureKind::Impact) {
+		const int first = figure.variant == 0 ? 0 : kPuffFrames;
+		const int last = (figure.variant == 0 ? kPuffFrames : plan.columns) - 1;
+		board.column = std::min(first + static_cast<int>(figure.age / kPuffFrame), last);
+	} else if (!isCreature) {
+		board.column = std::min(static_cast<int>(figure.age / kDeathFrame), plan.columns - 1); // el último se queda en el suelo
+	} else {
+		// Qué paso toca. Los bichos vuelan: baten sin parar.
+		const double steps = figure.kind == FigureKind::Critter ? time * 7 : stance.walked / kStepLength;
+		const bool isMoving = figure.kind == FigureKind::Critter || stance.stride > 0.05;
+		const bool isHurting = figure.isInPain && plan.rows > plan.steps + 1;
+		board.row = isHurting ? plan.steps + 1 : figure.isGesturing ? plan.steps : isMoving ? static_cast<int>(steps) % plan.steps : 0;
+	}
 
 	if (figure.isOnFace) {
 		const Basis basis = basisOf(look);
 		const Vec3 center = eye + basis.forward * kFaceDistance + (basis.right * stance.position[0] + basis.up * stance.position[1]) * kFaceHalf;
 		const Vec3 right = basis.right * std::cos(stance.yaw) + basis.up * std::sin(stance.yaw);
 		const Vec3 up = basis.up * std::cos(stance.yaw) - basis.right * std::sin(stance.yaw);
-		board.corners = cornersOf(center - up * (kFaceHeight / 2), right, up, kFaceHeight * aspect, kFaceHeight);
+		if (figure.kind == FigureKind::Held) {
+			const double height = plan.height * kFaceHalf;
+			board.corners = cornersOf(center - basis.up * kFaceHalf, right, up, height * aspect, height); // desde el borde de abajo
+		} else {
+			board.corners = cornersOf(center - up * (kFaceHeight / 2), right, up, kFaceHeight * aspect, kFaceHeight);
+		}
 		return board;
 	}
 
@@ -81,8 +142,10 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 	const Vec3 way = stance.position - eye;
 	const double sight = std::atan2(way[0], -way[2]);
 	const int side = static_cast<int>(std::lround((stance.yaw - sight - kPi) / (kPi / 4))) & 7;
-	board.isMirrored = side > 4;
-	board.column = board.isMirrored ? 8 - side : side;
+	if (isCreature) {
+		board.isMirrored = side > 4;
+		board.column = board.isMirrored ? 8 - side : side;
+	}
 
 	const Vec3 right = {std::cos(sight), 0, std::sin(sight)};
 	const Vec3 ahead = {std::sin(sight), 0, -std::cos(sight)};
@@ -94,9 +157,10 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 
 	const double height = plan.height * (figure.kind == FigureKind::Spiderling ? kSmallSize : 1);
 	// Con gravedad la celda se pisa por abajo; sin ella, la figura flota en medio.
-	const bool isFlying = figure.kind == FigureKind::Critter;
-	const double bob = figure.isFloating || isFlying ? 0.025 * std::sin(time * 2.2 + 5 * stance.position[0] + 3 * stance.position[2]) : 0;
-	const double lift = bob + (figure.isFloating ? 0 : (isFlying ? kHoverHeight : 0) - 0.5);
+	const double hover = figure.kind == FigureKind::Critter ? kHoverHeight : figure.kind == FigureKind::Item ? kItemHeight : 0;
+	const bool isStill = figure.kind == FigureKind::Impact || (!figure.isFloating && hover == 0);
+	const double bob = isStill ? 0 : 0.025 * std::sin(time * 2.2 + 5 * stance.position[0] + 3 * stance.position[2]);
+	const double lift = bob + (figure.isFloating ? 0 : hover - 0.5);
 	const Vec3 base = stance.position + Vec3{0, lift, 0} - up * (figure.isFloating ? height / 2 : 0);
 	board.corners = cornersOf(base, right, up, height * aspect, height);
 	for (Vec3& corner : board.corners) {

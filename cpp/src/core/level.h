@@ -41,6 +41,7 @@ struct Level {
 	int spiders = 0; // arañas grandes; con los vigilantes, no más de kMaxGuards
 	int plainDoors = 0; // puertas sin llave, repartidas por todo el laberinto
 	int secrets = 0;	// puertas secretas: atajos que hay que descubrir
+	int weapons = 0;	// armas que se encuentran: 1, una pistola; 2, también una escopeta; y con ellas, munición
 	// Si está hecho a mano, su dibujo (handmade_levels.h). Entonces solo cuentan el nombre y el consejo.
 	const char* drawing = nullptr;
 };

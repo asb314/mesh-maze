@@ -50,6 +50,9 @@ bool isSound(const Blueprint& plan) {
 	if (plan.flashlight >= 0) {
 		things.push_back(plan.flashlight);
 	}
+	for (const ItemPlan& item : plan.items) {
+		things.push_back(item.cell);
+	}
 	bool isRight = isValidSize(maze.size) && static_cast<int>(plan.materials.size()) == count &&
 				   static_cast<int>(plan.lights.size()) == count &&
 				   static_cast<int>(maze.links.size()) == count && maze.start != maze.exit;
@@ -162,6 +165,28 @@ TEST_CASE("Subidas, cristales y paredes se ponen arrastrando y se quitan igual")
 	CHECK(desk.plan().materials[desk.at(0, 1, 1)] == Material::Wood);
 	desk.click(Tool::Material, {desk.at(0, 1, 1), -1}, true);
 	CHECK(desk.plan().materials[desk.at(0, 1, 1)] == Material::Plain);
+}
+
+TEST_CASE("Armas y munición: van con los cristales, y en una celda solo cabe una cosa") {
+	Desk desk({5, 1, 2});
+	desk.editor.item = ItemKind::Pistol;
+	desk.click(Tool::Crystal, {desk.at(1, 0, 0), -1});
+	desk.editor.item = ItemKind::Ammo;
+	desk.draw(Tool::Crystal, {desk.at(1, 0, 0), desk.at(2, 0, 0), desk.at(3, 0, 0)}); // la primera cambia lo que había
+	CHECK(desk.plan().items == std::vector<ItemPlan>{{ItemKind::Ammo, 1}, {ItemKind::Ammo, 2}, {ItemKind::Ammo, 3}});
+	desk.editor.item.reset();
+	desk.click(Tool::Crystal, {desk.at(2, 0, 0), -1});
+	CHECK(desk.plan().items.size() == 2);
+	CHECK(desk.plan().crystals == std::vector<int>{2});
+	desk.click(Tool::Crystal, {desk.at(3, 0, 0), -1}, true); // el botón derecho quita lo que haya
+	desk.click(Tool::Crystal, {desk.at(2, 0, 0), -1}, true);
+	CHECK(desk.plan().items == std::vector<ItemPlan>{{ItemKind::Ammo, 1}});
+	CHECK(desk.plan().crystals.empty());
+	desk.editor.undo();
+	CHECK(desk.plan().crystals == std::vector<int>{2});
+	desk.editor.resize({2, 1, 2});
+	CHECK(desk.plan().items == std::vector<ItemPlan>{{ItemKind::Ammo, 1}});
+	CHECK(desk.plan().crystals.empty());
 }
 
 TEST_CASE("El inicio se arrastra sin borrar lo que hay por el camino, y encima de la salida se cambian") {
@@ -371,9 +396,9 @@ TEST_CASE("Puertas sin llave: tantas como se quiera, en cualquier lado, y ocupan
 TEST_CASE("Repetir el número de una herramienta recorre sus opciones y vuelve a la primera") {
 	Desk desk({3, 1, 3});
 	const std::pair<Tool, int> tools[] = {
-		{Tool::Lock, kLockOptionCount}, {Tool::Material, kMaterialCount - 1}, {Tool::Prop, kPropKindCount - kLampKindCount}, {Tool::Light, kLightOptionCount},
+		{Tool::Lock, kLockOptionCount}, {Tool::Material, kMaterialCount - 1}, {Tool::Prop, kPropKindCount - kLampKindCount}, {Tool::Light, kLightOptionCount}, {Tool::Crystal, 1 + kItemKindCount},
 	};
-	const auto options = [&] { return std::tuple(desk.editor.lock, desk.editor.material, desk.editor.prop, desk.editor.light); };
+	const auto options = [&] { return std::tuple(desk.editor.lock, desk.editor.material, desk.editor.prop, desk.editor.light, desk.editor.item); };
 	for (const auto& [tool, count] : tools) {
 		desk.editor.tool = tool;
 		desk.editor.light = LightOption::Lit;
@@ -545,6 +570,10 @@ TEST_CASE("Miles de órdenes al azar nunca dejan un plano imposible") {
 				editor.material = static_cast<Material>(random.below(kMaterialCount - 1));
 				editor.prop = static_cast<PropKind>(random.below(kPropKindCount));
 				editor.light = static_cast<LightOption>(random.below(kLightOptionCount));
+				editor.item.reset();
+				if (random.below(3) > 0) {
+					editor.item = static_cast<ItemKind>(random.below(kItemKindCount));
+				}
 				editor.selectGuard(random.below(kMaxGuards + 1));
 				editor.character.reset();
 				if (random.below(2) == 0) {

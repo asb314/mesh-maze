@@ -21,6 +21,12 @@ constexpr double kClingDrag = 0.08;
 constexpr int kBeamCells = 4;
 constexpr double kBeamCosine = 0.88;
 constexpr double kHintPenalty = 15;
+// Lo que abultan los que se pueden matar.
+constexpr double kGuardRadius = 0.3;
+constexpr double kSpiderRadius = 0.42;
+constexpr double kSpiderlingRadius = 0.17;
+// Lo que pasa entre dos chasquidos cuando no queda munición.
+constexpr double kEmptySeconds = 0.4;
 // Distancia entre dos ruidos de pasos.
 constexpr double kStrideLength = 0.6;
 
@@ -69,6 +75,9 @@ Session::Session(const Blueprint& blueprint)
 	for (const int cell : blueprint.crystals) {
 		m_crystals.push_back({cell});
 	}
+	for (const ItemPlan& item : blueprint.items) {
+		m_items.push_back({item.kind, item.cell});
+	}
 	m_hasFlashlight = blueprint.flashlight < 0;
 	m_targetSeconds = targetFor(m_maze, m_locks, blueprint.guards.size());
 	m_visited.assign(m_maze.links.size(), false);
@@ -108,7 +117,7 @@ void Session::placeGuards() {
 			});
 		}
 		const std::string seed = "vigilante:" + std::to_string(i) + ":" + m_blueprint.seed;
-		m_guards.emplace_back(m_maze, plan.cell, zone, seed, plan.patrol == Patrol::Route);
+		m_guards.emplace_back(m_maze, plan.cell, zone, seed, plan.patrol == Patrol::Route, plan.isSpider ? kSpiderHealth : kGuardHealth);
 		for (int number = 0; number < kBroodSize && plan.isSpider; ++number) {
 			m_spiderlings.emplace_back(layout(), plan.cell, number);
 		}
@@ -170,6 +179,7 @@ void Session::step(const PlayerInput& input, double seconds) {
 	} else {
 		fly(input, seconds);
 	}
+	m_walked += length(m_position - m_previous);
 	// El reloj arranca con el primer movimiento, no mientras se lee el consejo.
 	m_started = m_started || !input.isIdle();
 	if (m_started) {
@@ -182,6 +192,16 @@ void Session::step(const PlayerInput& input, double seconds) {
 	touchDoors(seconds);
 	raiseSecrets(seconds);
 	stepCharacters(seconds);
+	m_shotAge += seconds;
+	m_drawAge += seconds;
+	m_reload = std::max(0.0, m_reload - seconds);
+	for (Impact& impact : m_impacts) {
+		impact.age += seconds;
+	}
+	std::erase_if(m_impacts, [](const Impact& impact) { return impact.age > kImpactSeconds; });
+	if (input.fire && !m_finished) {
+		shoot();
+	}
 	if (m_started && !m_finished) {
 		stepGuards(seconds);
 		stepSpiderlings(seconds);
@@ -192,7 +212,7 @@ void Session::stepGuards(double seconds) {
 	bool isCaught = false;
 	const bool isSafe = m_current == m_maze.start;
 	m_hearts = isSafe ? kHearts : m_hearts;
-	const int sight = sightAt(lightHere(), m_isFlashlightOn);
+	const int sight = sightHere();
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
 		Guard& guard = m_guards[i];
 		if (guard.step(layout(), m_walls, hasGravity(), m_position, seconds, sight)) {
@@ -230,7 +250,7 @@ void Session::sendToStart() {
 }
 
 void Session::stepSpiderlings(double seconds) {
-	const int sight = sightAt(lightHere(), m_isFlashlightOn);
+	const int sight = sightHere();
 	const Vec3 aim = basisOf({m_look.yaw, hasGravity() ? 0 : m_look.pitch}).forward; // al andar, se mire al suelo o al frente
 	std::size_t next = 0;
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
@@ -245,6 +265,112 @@ void Session::stepSpiderlings(double seconds) {
 			}
 		}
 	}
+}
+
+// A cuántas celdas lo ven donde está. Un fogonazo lo descubre igual que la linterna.
+int Session::sightHere() const {
+	return sightAt(lightHere(), m_isFlashlightOn || isFlashing());
+}
+
+std::optional<Weapon> Session::weapon() const {
+	for (const Weapon weapon : {m_weapon, Weapon::Pistol, Weapon::Shotgun}) {
+		if (hasWeapon(weapon)) {
+			return weapon;
+		}
+	}
+	return std::nullopt;
+}
+
+void Session::changeWeapon() {
+	const std::optional<Weapon> held = weapon();
+	const Weapon other = held == Weapon::Pistol ? Weapon::Shotgun : Weapon::Pistol;
+	if (held && hasWeapon(other) && !m_finished) {
+		m_weapon = other;
+		m_drawAge = 0;
+		m_reload = std::max(m_reload, kDrawSeconds); // cambiar no sirve para disparar antes
+		m_events.push_back(GameEvent::WeaponChanged);
+	}
+}
+
+void Session::shoot() {
+	const std::optional<Weapon> held = weapon();
+	if (!held || m_reload > 0) {
+		return;
+	}
+	const WeaponTraits& traits = traitsOf(*held);
+	int& ammo = m_ammo[static_cast<int>(*held)];
+	if (ammo == 0 && !hasEndlessAmmo()) {
+		// Sin munición saca la otra, si a esa le queda.
+		const Weapon other = held == Weapon::Pistol ? Weapon::Shotgun : Weapon::Pistol;
+		if (hasWeapon(other) && ammoOf(other) > 0) {
+			changeWeapon();
+		} else {
+			m_reload = kEmptySeconds;
+			m_events.push_back(GameEvent::GunEmpty);
+		}
+		return;
+	}
+	ammo -= hasEndlessAmmo() ? 0 : 1;
+	m_reload = traits.seconds;
+	m_shotAge = 0;
+	m_events.push_back(held == Weapon::Pistol ? GameEvent::PistolFired : GameEvent::ShotgunFired);
+
+	// A quién se le puede dar: primero los vigilantes y detrás, las arañas pequeñas. Con las que lleva encima no puede.
+	std::vector<Target> targets;
+	std::vector<Guard*> guards;
+	std::vector<Spiderling*> spiderlings;
+	for (std::size_t i = 0; i < m_guards.size(); ++i) {
+		if (m_guards[i].isAlive()) {
+			targets.push_back({m_guards[i].position(), isSpider(i) ? kSpiderRadius : kGuardRadius});
+			guards.push_back(&m_guards[i]);
+		}
+	}
+	for (Spiderling& spiderling : m_spiderlings) {
+		if (spiderling.isAlive() && !spiderling.isClinging()) {
+			targets.push_back({spiderling.position(), kSpiderlingRadius});
+			spiderlings.push_back(&spiderling);
+		}
+	}
+	bool isWound = false;
+	bool isKill = false;
+	for (int pellet = 0; pellet < traits.pellets; ++pellet) {
+		// En abanico, siempre el mismo: a los lados y, un poco, arriba y abajo.
+		const double side = pellet - (traits.pellets - 1) / 2.0;
+		const double rise = traits.pellets > 1 ? 0.25 * (pellet * 5 % traits.pellets - traits.pellets / 2) : 0;
+		const Vec3 aim = basisOf({m_look.yaw + side * traits.spread, m_look.pitch + rise * traits.spread}).forward;
+		Hit hit = traceShot(m_walls, hasGravity(), m_position, aim, targets, traits.help);
+		const auto number = static_cast<std::size_t>(std::max(hit.target, 0));
+		if (hit.target >= 0 && number < guards.size()) {
+			const bool wasAlive = guards[number]->isAlive();
+			guards[number]->hurt(1);
+			isKill = isKill || (wasAlive && !guards[number]->isAlive());
+			isWound = true;
+		} else if (hit.target >= 0) {
+			Spiderling& spiderling = *spiderlings[number - guards.size()];
+			isKill = isKill || spiderling.isAlive();
+			spiderling.die();
+			hit.position = spiderling.position() - Vec3{0, hasGravity() ? 0.4 : 0, 0}; // anda por el suelo
+		}
+		m_impacts.push_back({hit.position, hit.target >= 0});
+	}
+	if (isKill || isWound) {
+		m_events.push_back(isKill ? GameEvent::EnemyKilled : GameEvent::EnemyHurt);
+	}
+	makeNoise(traits.noise);
+}
+
+// Van a mirar los vigilantes que estén a esos pasos, o menos. Las puertas no paran el ruido.
+void Session::makeNoise(int reach) {
+	const std::vector<int> steps = stepsFrom(layout(), m_current);
+	for (Guard& guard : m_guards) {
+		if (steps[layout().indexAt(guard.position())] <= reach) {
+			guard.hear(layout(), m_current);
+		}
+	}
+}
+
+int Session::killCount() const {
+	return static_cast<int>(std::count_if(m_guards.begin(), m_guards.end(), [](const Guard& guard) { return !guard.isAlive(); }));
 }
 
 int Session::clingingCount() const {
@@ -345,6 +471,28 @@ void Session::touchThings() {
 		m_isFlashlightOn = true; // se estrena encendida: así se ve para qué sirve
 		m_events.push_back(GameEvent::FlashlightTaken);
 	}
+	for (Item& item : m_items) {
+		if (item.taken || length(m_position - centerOf(m_maze.cellOf(item.cell))) >= kReach) {
+			continue;
+		}
+		item.taken = true;
+		if (item.kind == ItemKind::Ammo) {
+			for (int weapon = 0; weapon < kWeaponCount; ++weapon) {
+				m_ammo[weapon] += traitsOf(static_cast<Weapon>(weapon)).box;
+			}
+			m_events.push_back(GameEvent::AmmoTaken);
+		} else {
+			// La que se encuentra por primera vez se saca enseguida. Una repetida solo es munición.
+			const auto weapon = static_cast<Weapon>(item.kind);
+			const int index = static_cast<int>(weapon);
+			const bool isNew = !m_hasWeapon[index];
+			m_weapon = isNew ? weapon : m_weapon;
+			m_drawAge = isNew ? 0 : m_drawAge;
+			m_hasWeapon[index] = true;
+			m_ammo[index] += traitsOf(weapon).loaded;
+			m_events.push_back(isNew ? GameEvent::WeaponTaken : GameEvent::AmmoTaken);
+		}
+	}
 	if (m_current == m_maze.exit) {
 		m_finished = true;
 		m_events.push_back(GameEvent::ExitReached);
@@ -387,8 +535,9 @@ void Session::touchDoors(double seconds) {
 		const auto isNear = [&](const auto& someone) {
 			return isAtDoor(m_maze, door.cell, door.direction, hasGravity(), someone.position(), kPlainDoorReach);
 		};
-		const bool isPushed = isNear(*this) || std::any_of(m_guards.begin(), m_guards.end(), isNear) ||
-							  std::any_of(m_spiderlings.begin(), m_spiderlings.end(), isNear) || std::any_of(m_characters.begin(), m_characters.end(), isNear);
+		const auto isAliveNear = [&](const auto& someone) { return someone.isAlive() && isNear(someone); };
+		const bool isPushed = isNear(*this) || std::any_of(m_guards.begin(), m_guards.end(), isAliveNear) ||
+							  std::any_of(m_spiderlings.begin(), m_spiderlings.end(), isAliveNear) || std::any_of(m_characters.begin(), m_characters.end(), isNear);
 		door.wait = isPushed ? kDoorWait : door.wait - seconds;
 		if (door.isOpen != (door.wait > 0)) {
 			door.isOpen = !door.isOpen;
@@ -476,7 +625,7 @@ bool Session::needsFlashlight() const {
 }
 
 bool Session::isHidden() const {
-	return !m_guards.empty() && !m_isFlashlightOn && lightHere() == Light::Dark;
+	return killCount() < static_cast<int>(m_guards.size()) && !m_isFlashlightOn && !isFlashing() && lightHere() == Light::Dark;
 }
 
 void Session::setCheats(const Cheats& cheats) {

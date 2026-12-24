@@ -40,6 +40,7 @@ struct Scene {
 	};
 	std::vector<GuardLight> guardLights;
 	double flashlight = 0; // fuerza de la linterna del jugador, que alumbra hacia donde mira; 0, apagada
+	double flash = 0;	   // la del fogonazo de un disparo, que alumbra todo alrededor
 
 	double focus = 1;	// distancia a la que las líneas miden justo su grosor
 	double fade = 0.12; // cuánto se apagan las líneas y los puntos con la distancia
@@ -58,7 +59,7 @@ struct Scene {
 	std::vector<Door> doors;
 	// Cuánto ha subido cada puerta secreta, de 0 a 1, en el orden en que se dieron a setPanels.
 	std::vector<double> secrets;
-	std::vector<Figure> figures; // los vigilantes y los personajes
+	std::vector<Figure> figures; // los vigilantes, los personajes, las armas y las chispas
 	double time = 0;			 // segundos: mueve lo que flota
 
 	// Las doce aristas de una caja. `half` es la mitad de cada lado.

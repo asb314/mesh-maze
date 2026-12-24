@@ -39,6 +39,9 @@ Hearing hearFrom(const Session& session, const Maze& maze, const Vec3& point, do
 Hearing hearGuards(const Session& session) {
 	Hearing total;
 	for (const Guard& guard : session.guards()) {
+		if (!guard.isAlive()) {
+			continue;
+		}
 		// Las puertas no paran ni a los vigilantes ni a su zumbido: por eso, layout().
 		const Hearing one = hearFrom(session, session.layout(), guard.position(), kGuardRange);
 		total.left += one.left;

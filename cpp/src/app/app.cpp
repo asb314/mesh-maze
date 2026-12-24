@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <utility>
 
 namespace meshmaze {
 
@@ -282,6 +283,32 @@ void App::playEvents() {
 		case GameEvent::WallPushed:
 			m_sounds.play(Sound::Push);
 			break;
+		case GameEvent::WeaponTaken:
+			m_sounds.play(Sound::Weapon);
+			m_notices.showWeapon(*m_session->weapon());
+			break;
+		case GameEvent::AmmoTaken:
+			m_sounds.play(Sound::Ammo);
+			break;
+		case GameEvent::WeaponChanged:
+			m_sounds.play(Sound::Draw);
+			break;
+		case GameEvent::PistolFired:
+			m_sounds.play(Sound::Shot);
+			break;
+		case GameEvent::ShotgunFired:
+			m_sounds.play(Sound::Blast);
+			break;
+		case GameEvent::GunEmpty:
+			m_sounds.play(Sound::Empty);
+			m_notices.showEmpty();
+			break;
+		case GameEvent::EnemyHurt:
+			m_sounds.play(Sound::Hurt);
+			break;
+		case GameEvent::EnemyKilled:
+			m_sounds.play(Sound::Death);
+			break;
 		case GameEvent::GuardAlerted:
 			m_sounds.play(Sound::Alert);
 			break;
@@ -347,6 +374,7 @@ void App::handleEvent(const SDL_Event& event) {
 	case SDL_EVENT_WINDOW_FOCUS_LOST:
 		// Al cambiar de ventana se pausa, y se sueltan las teclas: su «soltar» ya no llegaría.
 		m_heldKeys.clear();
+		m_isFireHeld = false;
 		if (m_editor) {
 			m_editor->releaseMouse();
 		}
@@ -395,11 +423,19 @@ void App::handleEvent(const SDL_Event& event) {
 			if (m_menu.click(point.x, point.y)) {
 				m_sounds.play(Sound::MenuPick);
 			}
+		} else if (m_screen == Screen::Playing && event.button.button == SDL_BUTTON_LEFT) {
+			m_isFireHeld = true;
+			m_isFirePending = true;
 		}
+		break;
+	case SDL_EVENT_MOUSE_BUTTON_UP:
+		m_isFireHeld = m_isFireHeld && event.button.button != SDL_BUTTON_LEFT;
 		break;
 	case SDL_EVENT_MOUSE_WHEEL:
 		if (m_screen == Screen::Map || m_screen == Screen::Review) {
 			zoomMap(event.wheel.y);
+		} else if (m_screen == Screen::Playing && m_session->secondsSinceDraw() > kDrawSeconds) {
+			changeWeapon(); // de una en una: algunas ruedas avisan muchas veces en cada vuelta
 		}
 		break;
 	default:
@@ -511,6 +547,9 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 			m_session->push();
 		}
 		break;
+	case SDL_SCANCODE_Q:
+		changeWeapon();
+		break;
 	default:
 		break;
 	}
@@ -520,6 +559,12 @@ void App::toggleFlashlight() {
 	if (m_session->hasFlashlight()) {
 		m_session->toggleFlashlight();
 		m_sounds.play(Sound::Switch);
+	}
+}
+
+void App::changeWeapon() {
+	if (m_screen == Screen::Playing) {
+		m_session->changeWeapon();
 	}
 }
 
@@ -544,6 +589,8 @@ void App::typeCode(SDL_Keycode key) {
 			m_session->toggleFlashlight();
 		} else if (letter == 'v') {
 			changeView(-1);
+		} else if (letter == 'q') {
+			changeWeapon();
 		}
 	}
 	m_sounds.play(Sound::Hint);
@@ -680,8 +727,13 @@ void App::readSticks(double seconds) {
 			handleKey(key, false);
 		}
 	}
+	const bool wasTriggerHeld = std::exchange(m_isTriggerHeld, m_gamepad.isTriggerHeld(SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
 	if (isMenuScreen()) {
 		return;
+	}
+	if (m_isTriggerHeld && !wasTriggerHeld) {
+		m_usesGamepad = true;
+		changeWeapon();
 	}
 
 	// La derecha mira. Al cuadrado: cerca del centro es más precisa y a tope sigue siendo rápida.
@@ -705,8 +757,8 @@ PlayerInput App::readInput() const {
 	const Stick stick = m_gamepad.leftStick();
 	input.forward = std::clamp(input.forward - stick.y, -1.0, 1.0);
 	input.right = std::clamp(input.right + stick.x, -1.0, 1.0);
-	input.up = input.up || m_gamepad.isTriggerHeld(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
-	input.down = input.down || m_gamepad.isTriggerHeld(SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
+	// Control es la tecla de DOOM.
+	input.fire = m_isFireHeld || m_isFirePending || isHeld(SDL_SCANCODE_LCTRL) || isHeld(SDL_SCANCODE_RCTRL) || m_gamepad.isTriggerHeld(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
 	return input;
 }
 
@@ -739,6 +791,7 @@ void App::update(double seconds) {
 	while (m_pending >= kStepSeconds) {
 		m_session->step(input, kStepSeconds);
 		m_pending -= kStepSeconds;
+		m_isFirePending = false;
 	}
 	playEvents();
 	if (m_session->isFinished()) {
@@ -842,6 +895,7 @@ void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 		drawKeyLights(m_canvas, *m_session, hint, moveLabels(m_gamepad, m_usesGamepad));
 		drawTools(m_canvas, *m_session, m_progress.settings.view, toolLabels(m_gamepad, m_usesGamepad));
 	}
+	drawWeapons(m_canvas, *m_session, weaponLabels(m_gamepad, m_usesGamepad));
 	const std::string& tip = m_session->blueprint().tip;
 	const bool isOurs = m_origin == Origin::Campaign; // los de los niveles propios, tal como estén escritos
 	m_notices.draw(m_canvas, *m_session, isOurs ? tr(tip) : tip, m_gamepad, m_usesGamepad);
@@ -860,6 +914,7 @@ std::string App::describe() const {
 				" llaves=" + std::to_string(countKeys(*m_session)) + " atrapado=" + std::to_string(m_session->timesCaught()) + " estrellas=" + std::to_string(m_session->stars()) +
 				(m_session->hasCheated() ? " trucos" : "") + (m_session->isFlashlightOn() ? " linterna" : "") + (m_session->isHidden() ? " escondido" : "") +
 				(m_session->hasSpiders() ? " corazones=" + std::to_string(m_session->hearts()) + " encima=" + std::to_string(m_session->clingingCount()) : "") +
+				(m_session->weapon() ? " arma=" + std::to_string(static_cast<int>(*m_session->weapon()) + 1) + " balas=" + std::to_string(m_session->ammoOf(Weapon::Pistol)) + "/" + std::to_string(m_session->ammoOf(Weapon::Shotgun)) + " caidos=" + std::to_string(m_session->killCount()) : "") +
 				" giro=" + std::to_string(std::lround(m_session->look().yaw * 180 / std::numbers::pi));
 	}
 	return text;

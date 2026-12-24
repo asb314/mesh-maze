@@ -44,6 +44,7 @@ public:
 	Material material = Material::Stone;
 	PropKind prop = PropKind::Barrel;
 	LightOption light = LightOption::Dark;
+	std::optional<ItemKind> item; // con Tool::Crystal, pone un arma o munición en vez de un cristal
 	// ¿Lo que pone la herramienta va en un lado de la celda? Si no, da igual a qué lado se señale.
 	bool usesSides() const;
 	int guard() const { return m_guard; } // vigilante elegido; si es igual a los que hay, uno nuevo

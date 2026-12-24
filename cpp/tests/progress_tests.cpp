@@ -17,6 +17,7 @@ TEST_CASE("Lo guardado se lee igual") {
 	progress.freeMaze.doors = 1;
 	progress.freeMaze.lighting = Lighting::Zones;
 	progress.freeMaze.plainDoors = 7;
+	progress.freeMaze.weapons = 2;
 
 	const Progress loaded = Progress::fromText(progress.toText());
 	CHECK(loaded.toText() == progress.toText());
@@ -29,6 +30,7 @@ TEST_CASE("Lo guardado se lee igual") {
 	CHECK(loaded.freeMaze.doors == 1);
 	CHECK(loaded.freeMaze.lighting == Lighting::Zones);
 	CHECK(loaded.freeMaze.plainDoors == 7);
+	CHECK(loaded.freeMaze.weapons == 2);
 	// Ficheros de versiones anteriores, sin luces, sin puertas o sin vigilantes.
 	CHECK(Progress::fromText("free 7 1 0 2 3 1\n").freeMaze.lighting == Lighting::Everywhere);
 	CHECK(Progress::fromText("free 7 1 0 2 3\n").freeMaze.guards == 3);
@@ -41,6 +43,8 @@ TEST_CASE("Lo guardado se lee igual") {
 	CHECK(Progress::fromText("free 7 1 0 2 1 0 0 3\n").freeMaze.spiders == 2); // con el vigilante, tres
 	CHECK(Progress::fromText("free 7 1 0 2 1 0 0 3\n").freeMaze.plainDoors == 0);
 	CHECK(Progress::fromText("free 7 1 0 2 1 0 0 3 99\n").freeMaze.plainDoors == kMaxPlainDoors);
+	CHECK(Progress::fromText("free 7 1 0 2 1 0 0 3 9 1\n").freeMaze.weapons == 0);
+	CHECK(Progress::fromText("free 7 1 0 2 1 0 0 3 9 1 5\n").freeMaze.weapons == kWeaponCount);
 }
 
 TEST_CASE("Un fichero estropeado no rompe nada") {

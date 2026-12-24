@@ -1,5 +1,6 @@
 The drawings in this folder come from Freedoom (https://freedoom.github.io), commit cf61a52. They have been cut and
-arranged in sheets by tools/make_sprites.py, with nothing redrawn. The people who made them are listed in
+arranged in sheets by tools/make_sprites.py, with nothing redrawn: only the flash of a shot has been joined to its weapon,
+and the widest drawings of a fall, made smaller. The people who made them are listed in
 https://github.com/freedoom/freedoom/blob/master/CREDITS. This is their license:
 
 Copyright © 2001-2024

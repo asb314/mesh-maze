@@ -15,6 +15,12 @@ constexpr double kAlertPause = 0.6;
 constexpr double kMemorySeconds = 2.5;
 constexpr double kPatrolPause = 0.8;
 constexpr double kRestSeconds = 2.5;
+constexpr double kPainSeconds = 0.25;
+// Al oír un disparo se vuelve un momento a escuchar y luego va, más despacio que persiguiendo.
+constexpr double kHearingPause = 0.5;
+constexpr double kSearchSpeed = 1.2;
+constexpr double kSearchPause = 1.6; // y al llegar, busca un poco
+constexpr double kFallSpeed = 1.5;
 
 } // namespace
 
@@ -39,18 +45,22 @@ bool canSee(const Maze& maze, bool gravity, int from, int to, int sight) {
 	return true;
 }
 
-Guard::Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed, bool inOrder)
-	: m_home(home), m_zone(std::move(zone)), m_inOrder(inOrder), m_random(seed) {
+Guard::Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed, bool inOrder, int health)
+	: m_home(home), m_zone(std::move(zone)), m_inOrder(inOrder), m_random(seed), m_health(health) {
 	reset(maze);
 }
 
 void Guard::reset(const Maze& maze) {
+	if (!isAlive()) {
+		return;
+	}
 	m_traveler.placeIn(maze, m_home);
 	m_target = m_home;
 	m_turn = 0;
 	m_pause = 0;
 	m_memory = 0;
 	m_rest = 0;
+	m_isSearching = false;
 }
 
 void Guard::rest() {
@@ -58,10 +68,44 @@ void Guard::rest() {
 	m_rest = kRestSeconds;
 	m_target = m_home;
 	m_turn = 0;
+	m_isSearching = false;
+}
+
+void Guard::hear(const Maze& layout, int cell) {
+	const std::vector<int> path = findPath(layout, layout.indexAt(position()), cell);
+	if (!isAlive() || isChasing() || m_rest > 0 || path.empty()) {
+		return;
+	}
+	m_isSearching = true;
+	m_pause = kHearingPause;
+	// Al inicio no entra: es un refugio. Se queda a la puerta.
+	m_target = cell == layout.start && path.size() > 1 ? path[path.size() - 2] : cell;
+}
+
+void Guard::hurt(int damage) {
+	if (!isAlive()) {
+		return;
+	}
+	m_health -= damage;
+	m_memory = isAlive() ? kMemorySeconds : 0;
+	m_pain = isAlive() ? kPainSeconds : 0;
+	m_pause = 0;
+	m_rest = 0;
+	m_isSearching = false;
 }
 
 bool Guard::step(const Maze& layout, const Maze& maze, bool gravity, const Vec3& player, double seconds, int sight) {
 	m_traveler.begin();
+	if (!isAlive()) {
+		fall(layout, gravity, seconds);
+		m_traveler.finish(seconds);
+		return false;
+	}
+	if (m_pain > 0) {
+		m_pain -= seconds;
+		m_traveler.finish(seconds, player);
+		return false;
+	}
 	if (m_rest > 0) {
 		m_rest -= seconds;
 		m_traveler.finish(seconds);
@@ -86,6 +130,7 @@ bool Guard::look(const Maze& maze, bool gravity, const Vec3& player, double seco
 		const bool isDiscovery = m_memory <= 0;
 		m_memory = kMemorySeconds;
 		m_pause = isDiscovery ? kAlertPause : m_pause;
+		m_isSearching = false;
 		return isDiscovery;
 	}
 	if (m_memory > 0) {
@@ -106,12 +151,28 @@ void Guard::move(const Maze& layout, bool gravity, const Vec3& player, double se
 		return;
 	}
 	const Vec3 goal = centerOf(layout.cellOf(m_target));
-	m_traveler.moveTo(layout, gravity, m_target, goal, kPatrolSpeed * seconds);
-	if (position() == goal) {
+	m_traveler.moveTo(layout, gravity, m_target, goal, (m_isSearching ? kSearchSpeed : kPatrolSpeed) * seconds);
+	if (position() == goal && m_isSearching) {
+		m_isSearching = false;
+		m_target = m_home;
+		m_turn = 0;
+		m_pause = kSearchPause;
+	} else if (position() == goal) {
 		m_turn = m_inOrder ? (m_turn + 1) % m_zone.size() : m_random.below(static_cast<int>(m_zone.size()));
 		m_target = m_zone[m_turn];
 		m_pause = kPatrolPause;
 	}
+}
+
+// Con gravedad cae hasta el suelo de su celda. Si en medio hay una trampilla, a su lado.
+void Guard::fall(const Maze& layout, bool gravity, double seconds) {
+	m_dead += seconds;
+	const int cell = layout.indexAt(position());
+	Vec3 place = gravity ? centerOf(layout.cellOf(cell)) : position();
+	if (gravity && layout.hasLink(cell, Down)) {
+		place = place + Vec3{-0.2, 0, -0.2};
+	}
+	m_traveler.moveTo(layout, gravity, cell, place, kFallSpeed * seconds);
 }
 
 } // namespace meshmaze

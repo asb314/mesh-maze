@@ -45,6 +45,47 @@ std::vector<int> placeCrystals(const Blueprint& blueprint, int count) {
 	return crystals;
 }
 
+// La primera arma está cerca del inicio y la segunda, más adentro. La munición, por ahí, mejor en callejones.
+std::vector<ItemPlan> placeItems(Blueprint blueprint, int weapons) {
+	Maze maze = layoutWithoutSecrets(blueprint);
+	for (const LockPlan& lock : blueprint.locks) {
+		if (lock.hasDoor()) {
+			setLink(maze, lock.cell, lock.direction, false);
+		}
+	}
+	const std::vector<int> steps = stepsFrom(maze, maze.start);
+	Random random("armas:" + blueprint.seed);
+	// En una celda libre a esos pasos del inicio, si la hay; si no, no se pone y devuelve false.
+	const auto place = [&](ItemKind kind, int nearest, int farthest, bool prefersDeadEnds) {
+		std::vector<int> cells;
+		std::vector<int> deadEnds;
+		for (int cell = 0; cell < maze.cellCount(); ++cell) {
+			if (steps[cell] >= nearest && steps[cell] <= farthest && !blueprint.isTaken(cell)) {
+				cells.push_back(cell);
+				if (maze.linkCount(cell) == 1) {
+					deadEnds.push_back(cell);
+				}
+			}
+		}
+		const std::vector<int>& options = prefersDeadEnds && !deadEnds.empty() ? deadEnds : cells;
+		if (!options.empty()) {
+			blueprint.items.push_back({kind, options[random.below(static_cast<int>(options.size()))]});
+		}
+		return !options.empty();
+	};
+	if (weapons > 0) {
+		place(ItemKind::Pistol, 1, kSafeSteps, false);
+		const int boxes = static_cast<int>(blueprint.guards.size()) + weapons;
+		for (int i = 0; i < boxes; ++i) {
+			place(ItemKind::Ammo, kSafeSteps, kUnreachable - 1, true);
+		}
+	}
+	if (weapons > 1 && !place(ItemKind::Shotgun, 2 * kSafeSteps, 4 * kSafeSteps, true)) {
+		place(ItemKind::Shotgun, 1, kUnreachable - 1, true); // si hay una puerta cerca, no queda nada tan lejos
+	}
+	return blueprint.items;
+}
+
 // Los vigilantes se reparten por el camino a la salida, a distancias parecidas.
 std::vector<GuardPlan> placeGuards(const Maze& maze, int count) {
 	std::vector<GuardPlan> guards;
@@ -127,6 +168,16 @@ bool Blueprint::hasSecrets() const {
 	return std::any_of(doors.begin(), doors.end(), [](const DoorPlan& door) { return door.isSecret; });
 }
 
+bool Blueprint::hasWeapons() const {
+	return std::any_of(items.begin(), items.end(), [](const ItemPlan& item) { return item.kind != ItemKind::Ammo; });
+}
+
+bool Blueprint::isTaken(int cell) const {
+	return cell == layout.start || cell == layout.exit || cell == flashlight || std::find(crystals.begin(), crystals.end(), cell) != crystals.end() ||
+		   std::any_of(locks.begin(), locks.end(), [&](const LockPlan& lock) { return lock.keyCell == cell; }) ||
+		   std::any_of(items.begin(), items.end(), [&](const ItemPlan& item) { return item.cell == cell; });
+}
+
 Maze layoutWithoutSecrets(const Blueprint& blueprint) {
 	Maze maze = blueprint.layout;
 	for (const DoorPlan& door : blueprint.doors) {
@@ -171,13 +222,7 @@ std::vector<CharacterPlan> charactersOf(const Blueprint& blueprint) {
 }
 
 bool fitsCharacter(const Blueprint& blueprint, int cell) {
-	const Maze& maze = blueprint.layout;
-	if (cell == maze.start || cell == maze.exit || cell == blueprint.flashlight || (blueprint.gravity && maze.hasLink(cell, Down))) {
-		return false;
-	}
-	const bool hasKey = std::any_of(blueprint.locks.begin(), blueprint.locks.end(), [&](const LockPlan& lock) { return lock.keyCell == cell; });
-	const std::vector<int>& crystals = blueprint.crystals;
-	return !hasKey && std::find(crystals.begin(), crystals.end(), cell) == crystals.end();
+	return !blueprint.isTaken(cell) && !(blueprint.gravity && blueprint.layout.hasLink(cell, Down));
 }
 
 Maze groundOf(const Blueprint& blueprint, const CharacterPlan& character) {
@@ -266,6 +311,7 @@ Blueprint createBlueprint(const Level& level) {
 		blueprint.doors.push_back(secret);
 		setLink(blueprint.layout, secret.cell, secret.direction, true);
 	}
+	blueprint.items = placeItems(blueprint, level.weapons);
 	return blueprint;
 }
 

@@ -1,0 +1,52 @@
+#pragma once
+
+#include "core/maze.h"
+
+#include <vector>
+
+namespace meshmaze {
+
+// Las armas. Cuál es cada una lo dice kTraits, en weapon.cpp.
+enum class Weapon { Pistol, Shotgun };
+inline constexpr int kWeaponCount = 2;
+const char* nameWeapon(Weapon weapon); // en el idioma del jugador
+
+struct WeaponTraits {
+	int pellets;	// lo que sale en cada disparo; cada uno que da quita un punto de vida
+	double spread;	// ángulo entre uno y el siguiente, en radianes
+	double help;	// lo que perdona al apuntar: ensancha el blanco esto por cada celda de distancia
+	double seconds; // lo que tarda en poder disparar otra vez
+	int noise;		// a cuántos pasos se oye
+	int loaded;		// los disparos que trae al encontrarla...
+	int box;		// ...y los que da para ella una caja de munición
+};
+const WeaponTraits& traitsOf(Weapon weapon);
+
+// Lo que se encuentra por el laberinto. Las armas, en el orden de Weapon; una caja lleva munición para las dos.
+enum class ItemKind { Pistol, Shotgun, Ammo };
+inline constexpr int kItemKindCount = 3;
+
+struct ItemPlan {
+	ItemKind kind = ItemKind::Pistol;
+	int cell = 0;
+
+	bool operator==(const ItemPlan&) const = default;
+};
+
+// Algo a lo que se puede dar. Es un cilindro que va del suelo al techo de su celda: como en DOOM, no hace falta apuntar
+// arriba o abajo.
+struct Target {
+	Vec3 position; // a media altura de la celda
+	double radius = 0;
+};
+
+struct Hit {
+	Vec3 position;	// dónde ha dado
+	int target = -1; // a cuál de los blancos, o -1 si es una pared
+};
+
+// Sigue una bala desde un punto hasta lo primero con lo que choca. `walls` es el laberinto tal como está ahora: una puerta
+// cerrada la para. `aim` mide 1.
+Hit traceShot(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, const std::vector<Target>& targets, double help = 0);
+
+} // namespace meshmaze

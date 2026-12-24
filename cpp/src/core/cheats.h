@@ -14,8 +14,9 @@ enum class Cheat {
 	Hint,	// la pista está siempre puesta y no cuesta tiempo
 	Map,	// el mapa lo enseña todo
 	Levels, // todos los niveles abiertos
+	Ammo,	// tiene todas las armas y no gasta munición
 };
-inline constexpr int kCheatCount = 6;
+inline constexpr int kCheatCount = 7;
 
 inline constexpr int kSlowest = 50;
 inline constexpr int kFastest = 200;

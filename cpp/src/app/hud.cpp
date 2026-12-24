@@ -23,7 +23,7 @@ int nearestDirection(const Vec3& arrow) {
 }
 
 // Etiqueta sobre un punto del laberinto, con lo lejos que está. Fuera de la pantalla se pega al borde.
-void drawMarker(Canvas& canvas, const Camera& camera, const Vec3& point, const char* name, const Rgba& color) {
+void drawMarker(Canvas& canvas, const Camera& camera, const Vec3& point, const char* name, Rgba color, bool isAiming = false) {
 	const Matrix matrix = Renderer::viewProjection(camera, canvas.width() / Canvas::kHeight);
 	auto [x, y, w] = projectPoint(matrix, point); // con w negativa está detrás de la cámara
 	// Margen: a los lados, media etiqueta; en vertical más, para que no la tapen el marcador ni las teclas.
@@ -38,8 +38,12 @@ void drawMarker(Canvas& canvas, const Camera& camera, const Vec3& point, const c
 	const float centerX = static_cast<float>((x + 1) / 2) * canvas.width();
 	const float centerY = static_cast<float>((1 - y) / 2) * Canvas::kHeight;
 	const Rect box = {centerX - 52, centerY - 12, 104, 24};
+	Rgba ink = palette::kDark;
+	if (isAiming && std::hypot(centerX - canvas.width() / 2, centerY - Canvas::kHeight / 2) < 70) {
+		color.a = ink.a = 0.25f; // que no tape a lo que se apunta
+	}
 	canvas.fillRect(box, color, 12);
-	canvas.drawTextIn(box, text, 15, palette::kDark);
+	canvas.drawTextIn(box, text, 15, ink);
 }
 
 } // namespace
@@ -53,6 +57,32 @@ void drawKeyIcon(Canvas& canvas, float x, float y, const Rgba& color, float size
 	fill(13, -2, 17, 4, color, 0);
 	fill(21, 2, 3, 5, color, 0);
 	fill(27, 2, 3, 6, color, 0);
+}
+
+void drawItemIcon(Canvas& canvas, float x, float y, ItemKind kind, const Rgba& color, float size) {
+	const auto fill = [&](float left, float top, float width, float height, float radius) {
+		canvas.fillRect({x + left * size, y + top * size, width * size, height * size}, color, radius * size);
+	};
+	switch (kind) {
+	case ItemKind::Pistol:
+		fill(3, -8, 23, 7, 1.5f); // el cañón, la empuñadura y el gatillo
+		fill(4, -3, 7, 12, 1.5f);
+		fill(12, -2, 2, 4, 0);
+		fill(10, 1, 5, 1.5f, 0);
+		break;
+	case ItemKind::Shotgun:
+		fill(8, -6, 22, 3.5f, 1); // el cañón, la corredera, el cajón y la culata
+		fill(15, -1.5f, 11, 4, 1.5f);
+		fill(6, -5, 8, 6.5f, 1);
+		fill(0, -2.5f, 7, 8, 2);
+		break;
+	case ItemKind::Ammo:
+		for (const float left : {4.0f, 12.0f, 20.0f}) { // tres balas
+			fill(left, -9, 6, 8, 3);
+			fill(left, -3, 6, 11, 0.5f);
+		}
+		break;
+	}
 }
 
 std::string formatTime(double seconds, bool withTenths) {
@@ -145,13 +175,15 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 
 void drawExitMarker(Canvas& canvas, const Session& session, const Camera& camera) {
 	const Vec3 exit = centerOf(session.maze().cellOf(session.maze().exit));
-	drawMarker(canvas, camera, exit, tr("exit"), palette::kGold);
+	drawMarker(canvas, camera, exit, tr("exit"), palette::kGold, session.weapon().has_value());
 }
 
 void drawGuardMarkers(Canvas& canvas, const Session& session, const Camera& camera) {
 	for (const Guard& guard : session.guards()) {
 		if (guard.isChasing()) {
 			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("chasing"), palette::kRed); // encima
+		} else if (guard.isSearching()) {
+			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("heard you"), palette::kPlanHatch);
 		}
 	}
 }
@@ -284,10 +316,52 @@ void drawTools(Canvas& canvas, const Session& session, WallView view, const std:
 		}
 		canvas.drawTextIn({slot.x, slot.y + 29, slot.w, 18}, labels[i], 14, isOn[i] ? palette::kDark : palette::kTextDim);
 	}
-	if (session.isHidden()) {
+	if (session.isHidden() && !session.isChased()) {
 		const Rect box = {left, top - 32, 4 * kStep + 7, 26};
 		canvas.fillRect(box, palette::kPanel, 12);
 		canvas.drawTextIn(box, canvas.shorten(tr("In the dark: hidden"), 16, box.w - 16), 16, palette::kGreen);
+	}
+}
+
+std::array<std::string, 2> weaponLabels(const Gamepad& gamepad, bool useGamepad) {
+	return {nameControls("{fire}", gamepad, useGamepad), nameControls("{weapon}", gamepad, useGamepad)};
+}
+
+void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::string, 2>& labels) {
+	const std::optional<Weapon> held = session.weapon();
+	if (!held) {
+		return;
+	}
+	// La mira: cuatro rayas que dejan ver a lo que se apunta.
+	const float middleX = canvas.width() / 2;
+	const float middleY = Canvas::kHeight / 2;
+	Rgba sight = palette::kText;
+	sight.a = 0.75f;
+	for (const float side : {-1.0f, 1.0f}) {
+		canvas.fillRect({middleX + side * 9 - 4, middleY - 1, 8, 2}, sight);
+		canvas.fillRect({middleX - 1, middleY + side * 9 - 4, 2, 8}, sight);
+	}
+
+	constexpr float kSlot = 84;
+	std::vector<Weapon> weapons;
+	for (const Weapon weapon : {Weapon::Pistol, Weapon::Shotgun}) {
+		if (session.hasWeapon(weapon)) {
+			weapons.push_back(weapon);
+		}
+	}
+	const float top = Canvas::kHeight - 66;
+	canvas.fillRect({14, top, static_cast<float>(weapons.size()) * (kSlot + 5) + 7, 60}, palette::kPanel, 12);
+	for (std::size_t i = 0; i < weapons.size(); ++i) {
+		const bool isHeld = weapons[i] == *held;
+		const int ammo = session.ammoOf(weapons[i]);
+		const Rect slot = {20 + static_cast<float>(i) * (kSlot + 5), top + 6, kSlot, 48};
+		canvas.fillRect(slot, isHeld ? palette::kGold : palette::kButton, 7);
+		const Rgba& ink = isHeld ? palette::kDark : palette::kText;
+		drawItemIcon(canvas, slot.x + 8, slot.y + 17, static_cast<ItemKind>(weapons[i]), ink);
+		const bool isEmpty = ammo == 0 && !session.hasEndlessAmmo();
+		const Rgba empty = isHeld ? Rgba{0.65f, 0.05f, 0.02f} : palette::kRed;
+		canvas.drawText(session.hasEndlessAmmo() ? "∞" : std::to_string(ammo), 22, slot.x + kSlot - 9, slot.y + 2, isEmpty ? empty : ink, Align::Right);
+		canvas.drawTextIn({slot.x, slot.y + 29, slot.w, 18}, labels[isHeld ? 0 : 1], 14, isHeld ? palette::kDark : palette::kTextDim);
 	}
 }
 

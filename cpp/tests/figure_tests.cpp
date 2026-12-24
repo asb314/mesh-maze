@@ -4,6 +4,7 @@
 
 #include "doctest/doctest.h"
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <stdexcept>
@@ -17,7 +18,11 @@ constexpr FigureKind kKinds[] = {FigureKind::Guard, FigureKind::Explorer, Figure
 
 // Lo que mide un dibujo de esa hoja, en píxeles.
 std::pair<int, int> cellOf(const Picture& picture, Sheet sheet) {
-	return {picture.width / kSheetColumns, picture.height / (planOf(sheet).steps + 1)};
+	return {picture.width / planOf(sheet).columns, picture.height / planOf(sheet).rows};
+}
+
+bool isHeld(Sheet sheet) {
+	return sheet == Sheet::Pistol || sheet == Sheet::Shotgun;
 }
 
 } // namespace
@@ -27,11 +32,12 @@ TEST_CASE("Cada hoja trae todos sus dibujos, con los pies en el suelo y sin toca
 		const auto sheet = static_cast<Sheet>(i);
 		CAPTURE(planOf(sheet).file);
 		const Picture picture = readPng(findSpriteFile(planOf(sheet).file));
+		const auto [columns, rows] = std::pair{planOf(sheet).columns, planOf(sheet).rows};
 		const auto [width, height] = cellOf(picture, sheet);
-		REQUIRE(width * kSheetColumns == picture.width);
-		REQUIRE(height * (planOf(sheet).steps + 1) == picture.height);
-		for (int row = 0; row <= planOf(sheet).steps; ++row) {
-			for (int column = 0; column < kSheetColumns; ++column) {
+		REQUIRE(width * columns == picture.width);
+		REQUIRE(height * rows == picture.height);
+		for (int row = 0; row < rows; ++row) {
+			for (int column = 0; column < columns; ++column) {
 				CAPTURE(row);
 				CAPTURE(column);
 				const auto isSolid = [&, cellWidth = width, cellHeight = height](int x, int y) { return picture.at(column * cellWidth + x, row * cellHeight + y)[3] > 127; };
@@ -45,9 +51,10 @@ TEST_CASE("Cada hoja trae todos sus dibujos, con los pies en el suelo y sin toca
 						edge += (y == 0 || x == 0 || x == width - 1) && isSolid(x, y);
 					}
 				}
-				CHECK(count > width * height / 8);
-				CHECK(feet > 0);
-				CHECK(edge == 0);
+				// Una criatura llena su dibujo; un arma, una caída, un cartucho o una chispa pueden ocupar muy poco.
+				CHECK(count > (planOf(sheet).steps > 0 ? width * height / 8 : 8));
+				CHECK((feet > 0 || sheet == Sheet::Impacts)); // las chispas van por el aire
+				CHECK((edge == 0 || isHeld(sheet))); // un arma en la mano puede llegar hasta arriba en su dibujo más alto
 			}
 		}
 	}
@@ -110,7 +117,7 @@ TEST_CASE("Cada figura cabe en su pasillo, se mire desde donde se mire") {
 					const double angle = step * kPi / 32;
 					const Vec3 eye = Vec3{0.5, 0.55, 0.5} + Vec3{std::sin(angle), step % 5 * 0.5 - 1, std::cos(angle)} * (0.6 + step % 3);
 					const Board board = placeBoard(figure, aspect, eye, {}, step * 0.37);
-					CHECK((board.column >= 0 && board.column < kSheetColumns));
+					CHECK((board.column >= 0 && board.column < planOf(sheet).columns));
 					CHECK((board.row >= 0 && board.row < planOf(sheet).steps));
 					for (const Vec3& corner : board.corners) {
 						CHECK(std::hypot(corner[0] - 0.5, corner[2] - 0.5) < 0.72);
@@ -122,6 +129,78 @@ TEST_CASE("Cada figura cabe en su pasillo, se mire desde donde se mire") {
 				}
 			}
 		}
+	}
+}
+
+TEST_CASE("Una figura a la que dan enseña el dolor, y muerta cae y se queda en el suelo") {
+	for (const FigureKind kind : {FigureKind::Guard, FigureKind::Spider}) {
+		for (int variant = 0; variant < kFigureVariants; ++variant) {
+			Figure figure{.kind = kind, .variant = variant};
+			figure.stance.position = {0.5, 0.5, 0.5};
+			const Vec3 eye = {0.5, 0.5, 2.5};
+			CAPTURE(planOf(sheetOf(figure)).file);
+			figure.isGesturing = true;
+			figure.isInPain = true; // manda sobre el gesto
+			CHECK(placeBoard(figure, 1, eye, {}, 0).row == planOf(sheetOf(figure)).steps + 1);
+
+			figure.age = 0;
+			const SheetPlan& fall = planOf(sheetOf(figure));
+			CHECK(fall.steps == 0);
+			CHECK(placeBoard(figure, 1, eye, {}, 0).column == 0);
+			int previous = 0;
+			for (; figure.age < 5; figure.age += 0.05) {
+				const Board board = placeBoard(figure, 1, eye, {}, 0);
+				CHECK((board.column == previous || board.column == previous + 1)); // sin saltarse ninguno
+				CHECK_FALSE(board.isMirrored);
+				previous = board.column;
+			}
+			CHECK(previous == fall.columns - 1);
+		}
+	}
+	// Los inofensivos no se quejan: no tienen ese dibujo.
+	Figure explorer{.kind = FigureKind::Explorer, .isInPain = true};
+	CHECK(placeBoard(explorer, 1, {0, 0, 3}, {}, 0).row == 0);
+}
+
+TEST_CASE("El arma en la mano sale del borde de abajo, y al disparar pasa sus dibujos y vuelve al primero") {
+	const Vec3 eye = {2.5, 0.5, 4.5};
+	for (const int weapon : {0, 1}) {
+		Figure figure{.kind = FigureKind::Held, .variant = weapon, .isOnFace = true, .age = 0};
+		const SheetPlan& plan = planOf(sheetOf(figure));
+		CAPTURE(plan.file);
+		CHECK(placeBoard(figure, 1, eye, {}, 0).column == 1); // el fogonazo, enseguida
+		std::vector<bool> seen(plan.columns);
+		for (; figure.age < 1; figure.age += 0.01) {
+			seen[placeBoard(figure, 1, eye, {}, 0).column] = true;
+		}
+		CHECK(std::count(seen.begin(), seen.end(), true) == plan.columns); // no sobra ningún dibujo
+		CHECK(placeBoard(figure, 1, eye, {}, 0).column == 0);
+
+		const Look look{1.2, -0.3};
+		const Basis basis = basisOf(look);
+		const Board board = placeBoard(figure, 1, eye, look, 0);
+		const Vec3 bottom = (board.corners[0] + board.corners[1]) * 0.5 - eye;
+		CHECK(dot(bottom, basis.forward) > 0.1);
+		CHECK(dot(bottom, basis.right) == doctest::Approx(0).epsilon(1e-9));
+		const double top = dot(board.corners[2] - eye, basis.up);
+		CHECK(dot(bottom, basis.up) < 0);
+		CHECK(top > dot(bottom, basis.up));
+	}
+}
+
+TEST_CASE("Una chispa y una gota de sangre usan cada una sus dibujos") {
+	Figure figure{.kind = FigureKind::Impact, .isFloating = true, .age = 0};
+	const auto lastColumn = [&](int variant) {
+		figure.variant = variant;
+		figure.age = 0;
+		const int first = placeBoard(figure, 1, {0, 0, 3}, {}, 0).column;
+		figure.age = 3;
+		return std::pair{first, placeBoard(figure, 1, {0, 0, 3}, {}, 0).column};
+	};
+	CHECK(lastColumn(0) == std::pair{0, 3});
+	CHECK(lastColumn(1) == std::pair{4, 6});
+	for (int kind = 0; kind < 3; ++kind) {
+		CHECK(placeBoard({.kind = FigureKind::Item, .variant = kind, .age = 0}, 1, {0, 0, 3}, {}, 0).column == kind);
 	}
 }
 

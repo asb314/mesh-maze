@@ -30,6 +30,7 @@ public:
 
 	// Lo que pone en el botón: «A» en un mando de Xbox, «✕» en uno de PlayStation...
 	std::string nameOf(SDL_GamepadButton button) const;
+	std::string nameOf(SDL_GamepadAxis trigger) const; // «RT», «R2»...
 
 private:
 	double readAxis(SDL_GamepadAxis axis) const;

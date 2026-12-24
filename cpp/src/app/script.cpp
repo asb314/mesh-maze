@@ -103,6 +103,10 @@ bool Script::advance(const Actions& actions, double frameSeconds) {
 		const double down = std::atof(command[3].c_str());
 		SDL_SetJoystickVirtualAxis(m_joystick, axis, static_cast<Sint16>(y * SDL_JOYSTICK_AXIS_MAX));
 		SDL_SetJoystickVirtualAxis(m_joystick, axis + 1, static_cast<Sint16>(down * SDL_JOYSTICK_AXIS_MAX));
+	} else if (name == "trigger") {
+		connectGamepad();
+		const int axis = command[1] == "left" ? SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
+		SDL_SetJoystickVirtualAxis(m_joystick, axis, static_cast<Sint16>(SDL_JOYSTICK_AXIS_MIN + y * (SDL_JOYSTICK_AXIS_MAX - SDL_JOYSTICK_AXIS_MIN)));
 	} else if (name == "unplug" && m_joystick) {
 		const SDL_JoystickID id = SDL_GetJoystickID(m_joystick);
 		SDL_CloseJoystick(m_joystick);

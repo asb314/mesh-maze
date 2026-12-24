@@ -31,17 +31,46 @@ void addNote(std::vector<float>& samples, double start, double frequency, double
 	}
 }
 
-// Suma un golpe sordo: ruido suavizado que se apaga deprisa. Sirve para los pasos.
-void addThud(std::vector<float>& samples, double seconds, double loudness) {
+// Suma un golpe: ruido que empieza en `start` y se apaga deprisa. `sharpness`, de 0 a 1, es cuántos agudos lleva.
+void addNoise(std::vector<float>& samples, double start, double seconds, double sharpness, double loudness) {
+	const auto first = static_cast<std::size_t>(start * kRate);
 	const auto count = static_cast<std::size_t>(seconds * kRate);
-	samples.resize(std::max(samples.size(), count), 0.0f);
+	samples.resize(std::max(samples.size(), first + count), 0.0f);
 	Random random("golpe");
 	double smoothed = 0;
 	for (std::size_t i = 0; i < count; ++i) {
 		// Quedarse cerca del valor anterior quita los agudos.
-		smoothed += (random.next() * 2 - 1 - smoothed) * 0.04;
+		smoothed += (random.next() * 2 - 1 - smoothed) * sharpness;
 		const double fall = 1 - static_cast<double>(i) / static_cast<double>(count);
-		samples[i] += static_cast<float>(smoothed * fall * fall * loudness);
+		samples[first + i] += static_cast<float>(smoothed * fall * fall * loudness);
+	}
+}
+
+// Un golpe sordo, como el de los pasos.
+void addThud(std::vector<float>& samples, double seconds, double loudness) {
+	addNoise(samples, 0, seconds, 0.04, loudness);
+}
+
+// Aplasta los picos para que ninguno pase de `peak`. Un disparo así suena seco, y no satura al mezclarse con lo demás.
+void limitPeaks(std::vector<float>& samples, float peak) {
+	for (float& sample : samples) {
+		sample = peak * std::tanh(sample / peak);
+	}
+}
+
+// Suma un gruñido: un tono áspero que baja de una frecuencia a otra y tiembla.
+void addGrowl(std::vector<float>& samples, double from, double to, double seconds, double loudness) {
+	const auto count = static_cast<std::size_t>(seconds * kRate);
+	samples.resize(std::max(samples.size(), count), 0.0f);
+	double phase = 0;
+	double smoothed = 0;
+	for (std::size_t i = 0; i < count; ++i) {
+		const double part = static_cast<double>(i) / static_cast<double>(count);
+		const double time = static_cast<double>(i) / kRate;
+		phase = std::fmod(phase + (from + (to - from) * part) * (1 + 0.12 * std::sin(kTurn * 27 * time)) / kRate, 1.0);
+		smoothed += (2 * phase - 1 - smoothed) * 0.25; // un diente de sierra, algo limado
+		const double envelope = std::min(1.0, time / 0.015) * (1 - part) * (0.7 + 0.3 * std::sin(kTurn * 38 * time));
+		samples[i] += static_cast<float>(smoothed * envelope * loudness);
 	}
 }
 
@@ -131,6 +160,54 @@ std::vector<float> makeSamples(Sound sound) {
 	case Sound::Switch:
 		addThud(samples, 0.03, 1.2);
 		addNote(samples, 0.01, 2100, 0.03, 0.07);
+		break;
+	case Sound::Shot: // un chasquido, el cuerpo del disparo y su cola
+		addNoise(samples, 0, 0.03, 0.9, 0.5);
+		addNoise(samples, 0, 0.16, 0.25, 0.9);
+		addNoise(samples, 0, 0.35, 0.05, 1.6);
+		addNote(samples, 0, 130, 0.09, 0.3);
+		limitPeaks(samples, 0.7f);
+		break;
+	case Sound::Blast: // más grave y más largo; y luego carga: atrás y adelante
+		addNoise(samples, 0, 0.05, 0.8, 0.5);
+		addNoise(samples, 0, 0.35, 0.16, 1.5);
+		addNoise(samples, 0, 0.8, 0.035, 3.2);
+		addNote(samples, 0, 72, 0.22, 0.45);
+		addNoise(samples, 0.36, 0.06, 0.5, 0.3);
+		addNote(samples, 0.36, 900, 0.03, 0.08);
+		addNoise(samples, 0.62, 0.07, 0.4, 0.35);
+		addNote(samples, 0.63, 640, 0.04, 0.09);
+		limitPeaks(samples, 0.8f);
+		break;
+	case Sound::Empty:
+		addNoise(samples, 0, 0.02, 0.8, 0.25);
+		addNote(samples, 0, 1500, 0.025, 0.08);
+		break;
+	case Sound::Draw:
+		addNoise(samples, 0, 0.05, 0.4, 0.25);
+		addNote(samples, 0.05, 1100, 0.03, 0.06);
+		break;
+	case Sound::Weapon: // la carga: dos chasquidos y una nota
+		addNoise(samples, 0, 0.07, 0.4, 0.45);
+		addNote(samples, 0, 700, 0.04, 0.1);
+		addNoise(samples, 0.16, 0.08, 0.35, 0.5);
+		addNote(samples, 0.16, 520, 0.05, 0.12);
+		addNote(samples, 0.24, 784, 0.35, 0.12);
+		break;
+	case Sound::Ammo: // balas que se cuentan
+		for (int bullet = 0; bullet < 4; ++bullet) {
+			addNoise(samples, 0.055 * bullet, 0.03, 0.6, 0.22);
+			addNote(samples, 0.055 * bullet, 1250 + 180 * (bullet % 2), 0.05, 0.08);
+		}
+		break;
+	case Sound::Hurt:
+		addNoise(samples, 0, 0.08, 0.15, 0.7);
+		addGrowl(samples, 190, 120, 0.32, 0.5);
+		break;
+	case Sound::Death:
+		addNoise(samples, 0, 0.12, 0.12, 1);
+		addGrowl(samples, 210, 45, 0.95, 0.6);
+		addNoise(samples, 0.62, 0.3, 0.05, 1.6); // cae al suelo
 		break;
 	case Sound::Win:
 		addNote(samples, 0, 523, 0.3, 0.16);

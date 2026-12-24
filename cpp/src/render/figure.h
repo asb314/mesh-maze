@@ -8,34 +8,44 @@
 
 namespace meshmaze {
 
-enum class FigureKind { Guard, Explorer, Robot, Critter, Spider, Spiderling };
-inline constexpr int kFigureVariants = 3; // aspectos distintos de cada uno
+enum class FigureKind {
+	Guard, Explorer, Robot, Critter, Spider, Spiderling,
+	Item,	// un arma o munición que nadie ha cogido; `variant` es su ItemKind (core/weapon.h)
+	Impact, // donde ha dado una bala; con `variant` 1, sangre
+	Held,	// el arma que lleva el jugador; `variant` es su Weapon
+};
+inline constexpr int kFigureVariants = 3; // aspectos distintos de cada criatura
 
-// Un personaje o un vigilante en un instante: lo que hace falta para dibujarlo.
+// Un personaje, un vigilante o cualquier otra cosa pintada en una lámina: lo que hace falta para dibujarla.
 struct Figure {
 	FigureKind kind = FigureKind::Guard;
 	int variant = 0;
 	bool isFloating = false; // sin gravedad
 	Stance stance = {};
 	bool isGesturing = false; // un vigilante que acaba de ver al jugador, un explorador que señala...
+	bool isInPain = false;	  // le acaban de dar
 	double light = 1;		  // la que hay donde está
-	// Va subida a la cara del jugador. Entonces `stance` cuenta por dónde de la pantalla anda: x e y, de -1 (abajo) a 1
+	// Va pegada a la cara del jugador. Entonces `stance` cuenta por dónde de la pantalla anda: x e y, de -1 (abajo) a 1
 	// (arriba), y `yaw`, lo inclinada que va.
 	bool isOnFace = false;
+	// Segundos que lleva muerta, desde que saltó la chispa o desde el último disparo. Una criatura viva, menos de 0.
+	double age = -1;
 };
 
 // Las figuras se dibujan como en DOOM: son láminas planas que siempre dan la cara al jugador, con la criatura pintada
 // desde varios lados. Según hacia dónde va ella y desde dónde se la mira, toca un dibujo u otro.
 //
-// Cada hoja de assets/sprites es una rejilla de esos dibujos: una columna por lado y una fila por paso (ver
-// tools/make_sprites.py, que las hace).
-enum class Sheet { Serpent, Worm, Brute, Marine, Walker, Orb, Spider };
-inline constexpr int kSheetCount = 7;
-inline constexpr int kSheetColumns = 5; // de frente, girada 45°, de lado, casi de espaldas y de espaldas
+// Cada hoja de assets/sprites es una rejilla de esos dibujos (ver tools/make_sprites.py, que las hace). Las de las
+// criaturas tienen una columna por lado (de frente, girada 45°, de lado, casi de espaldas y de espaldas) y una fila por
+// paso; detrás van el gesto y, en las que se pueden matar, el dolor. Las demás son una fila de dibujos sueltos.
+enum class Sheet { Serpent, Worm, Brute, Marine, Walker, Orb, Spider, SerpentDeath, WormDeath, BruteDeath, SpiderDeath, Items, Impacts, Pistol, Shotgun };
+inline constexpr int kSheetCount = 15;
 struct SheetPlan {
 	const char* file;
-	int steps;	   // filas con los pasos al andar; la siguiente, la última, es el gesto
-	double height; // lo que mide un dibujo, en celdas del laberinto
+	int columns;
+	int rows;
+	int steps;	   // las filas con los pasos al andar; 0 si es una fila de dibujos sueltos
+	double height; // lo que mide un dibujo, en celdas del laberinto; un arma en la mano, en medias pantallas
 };
 const SheetPlan& planOf(Sheet sheet);
 

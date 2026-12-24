@@ -14,6 +14,7 @@ constexpr double kTipSeconds = 7;
 constexpr double kCaughtSeconds = 3;
 constexpr double kBiteSeconds = 2;
 constexpr double kSecretSeconds = 4;
+constexpr double kEmptySeconds = 1.5;
 constexpr double kCodeSeconds = 2.5;
 constexpr float kTop = 556;
 constexpr float kCodeTop = 84;
@@ -49,6 +50,15 @@ void NoticeBoard::showSecret() {
 	m_secretLeft = kSecretSeconds;
 }
 
+void NoticeBoard::showWeapon(Weapon weapon) {
+	m_weapon = weapon;
+	m_weaponLeft = kTipSeconds;
+}
+
+void NoticeBoard::showEmpty() {
+	m_emptyLeft = kEmptySeconds;
+}
+
 void NoticeBoard::showCode(const std::string& text) {
 	m_code = text;
 	m_codeLeft = kCodeSeconds;
@@ -69,6 +79,8 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	m_biteLeft -= seconds;
 	m_flashlightLeft -= seconds;
 	m_secretLeft -= seconds;
+	m_weaponLeft -= seconds;
+	m_emptyLeft -= seconds;
 	m_codeLeft -= seconds;
 }
 
@@ -91,6 +103,10 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("A secret is revealed! {} of {}", session.foundSecrets(), session.secrets().size()), m_secretLeft);
 	} else if (const int lock = session.blockingLock(); lock >= 0) {
 		show(tr("Locked: find the {} key", nameLock(session.locks()[lock].color)), 1);
+	} else if (m_emptyLeft > 0) {
+		show(tr("No ammunition left"), m_emptyLeft);
+	} else if (m_weaponLeft > 0) {
+		show(m_weapon == Weapon::Pistol ? tr("A pistol · {fire}: shoot · The guards who hear it will come") : tr("A shotgun · {fire}: shoot · Deadly up close, and very loud"), m_weaponLeft);
 	} else if (m_flashlightLeft > 0) {
 		show(tr("You have the flashlight · {light}: turn it on and off"), m_flashlightLeft);
 	} else if (m_tipLeft > 0 && !tip.empty()) {

@@ -41,6 +41,53 @@ void addExitAndCrystals(Scene& scene, const Session& session, double time, doubl
 	}
 }
 
+// Un arma o una caja de munición, hecha con líneas: para el mapa y para verla a través de las paredes de la malla.
+void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time) {
+	const Rgba& paint = palette::kItems[static_cast<int>(kind)];
+	const Color3 color = {paint.r, paint.g, paint.b};
+	const Vec3 base = center + Vec3{0, 0.03 * std::sin(time * 2), 0};
+	if (kind == ItemKind::Ammo) {
+		scene.addCube(base, 0.09, time, color, 4);
+		scene.addCube(base, 0.045, time, color, 3);
+		return;
+	}
+	const Vec3 side = {std::cos(time), 0, std::sin(time)};
+	const auto at = [&](double x, double y) { return base + side * x + Vec3{0, y, 0}; };
+	const bool isLong = kind == ItemKind::Shotgun;
+	const double tip = isLong ? 0.28 : 0.15;
+	const double back = isLong ? -0.12 : -0.1;
+	scene.addLine(at(back, 0.05), at(tip, 0.05), color, 7); // el cañón
+	if (isLong) {
+		scene.addLine(at(0.02, 0.01), at(0.2, 0.01), color, 6);
+		scene.addLine(at(back, 0.04), at(-0.28, -0.05), color, 9); // la culata
+	} else {
+		scene.addLine(at(-0.07, 0.04), at(-0.1, -0.11), color, 9); // la empuñadura
+		scene.addLine(at(-0.03, -0.01), at(0.01, 0.04), color, 4);
+	}
+}
+
+// Por el suelo, las que nadie ha cogido.
+void addItems(Scene& scene, const Session& session, WallView view, double time) {
+	for (const Item& item : session.items()) {
+		if (item.taken) {
+			continue;
+		}
+		const Vec3 center = centerOf(session.maze().cellOf(item.cell));
+		if (view == WallView::Mesh) {
+			addItemMark(scene, center, item.kind, time);
+		} else {
+			scene.figures.push_back({
+				.kind = FigureKind::Item,
+				.variant = static_cast<int>(item.kind),
+				.isFloating = !session.hasGravity(),
+				.stance = {.position = center},
+				.light = std::max(brightnessOf(session.lights()[item.cell]), 0.25), // a oscuras se adivina
+				.age = 0,
+			});
+		}
+	}
+}
+
 // La luz roja de un vigilante. Cuando persigue, late más deprisa.
 void addGuardLight(Scene& scene, const Guard& guard, const Vec3& position, double time) {
 	const double beat = 0.5 + 0.5 * std::sin(time * (guard.isChasing() ? 14 : 3));
@@ -135,6 +182,7 @@ void addSpiderlings(Scene& scene, const Session& session, double blend, double t
 			.stance = stance,
 			.light = std::max(roomLightAt(session, spiderling.position()), spiderling.isClinging() ? 0.35 : 0.0),
 			.isOnFace = spiderling.isClinging(),
+			.age = spiderling.isAlive() ? -1 : spiderling.secondsDead(),
 		});
 	}
 }
@@ -149,15 +197,44 @@ void addThreads(Scene& scene, const Session& session, double blend) {
 		}
 	};
 	for (std::size_t i = 0; i < session.guards().size(); ++i) {
-		if (session.isSpider(i)) {
+		if (session.isSpider(i) && session.guards()[i].isAlive()) {
 			addThread(session.guards()[i].stanceAt(blend).position);
 		}
 	}
 	for (const Spiderling& spiderling : session.spiderlings()) {
-		if (!spiderling.isClinging()) {
+		if (spiderling.isAlive() && !spiderling.isClinging()) {
 			addThread(spiderling.stanceAt(blend).position);
 		}
 	}
+}
+
+// Donde han dado las balas y el arma que lleva en la mano, que se mece al andar y sube al sacarla.
+void addShooting(Scene& scene, const Session& session) {
+	for (const Impact& impact : session.impacts()) {
+		scene.figures.push_back({
+			.kind = FigureKind::Impact,
+			.variant = impact.isBlood ? 1 : 0,
+			.isFloating = true,
+			.stance = {.position = impact.position},
+			.light = 1,
+			.age = impact.age,
+		});
+	}
+	const std::optional<Weapon> weapon = session.weapon();
+	if (!weapon) {
+		return;
+	}
+	scene.flash = std::max(0.0, 1 - session.secondsSinceShot() / kFlashSeconds);
+	const double sway = 5 * session.walked();
+	const double lower = std::max(0.0, 1 - session.secondsSinceDraw() / kDrawSeconds);
+	scene.figures.push_back({
+		.kind = FigureKind::Held,
+		.variant = static_cast<int>(*weapon),
+		.stance = {.position = {0.035 * std::sin(sway), -0.03 * std::abs(std::cos(sway)) - 0.8 * lower, 0}},
+		.light = session.isFlashing() ? 1 : std::max(roomLightAt(session, session.position()), 0.12), // el fogonazo se ve igual a oscuras
+		.isOnFace = true,
+		.age = session.secondsSinceShot(),
+	});
 }
 
 void addFigures(Scene& scene, const Session& session, double blend, double time) {
@@ -170,9 +247,13 @@ void addFigures(Scene& scene, const Session& session, double blend, double time)
 			.isFloating = !session.hasGravity(),
 			.stance = stance,
 			.isGesturing = guard.isChasing() && stance.stride < 0.5, // se queda un momento quieto al ver al jugador
+			.isInPain = guard.isInPain(),
 			.light = roomLightAt(session, stance.position),
+			.age = guard.isAlive() ? -1 : guard.secondsDead(),
 		});
-		addGuardLight(scene, guard, stance.position, time);
+		if (guard.isAlive()) {
+			addGuardLight(scene, guard, stance.position, time);
+		}
 	}
 	constexpr FigureKind kKinds[] = {FigureKind::Explorer, FigureKind::Robot, FigureKind::Critter}; // en el orden de CharacterKind
 	static_assert(std::size(kKinds) == kCharacterKindCount);
@@ -370,8 +451,10 @@ Scene buildPlayScene(const Session& session, const std::vector<int>& hint, WallV
 	if (!session.hasFlashlight()) {
 		addFlashlight(scene, centerOf(maze.cellOf(session.blueprint().flashlight)), time);
 	}
+	addItems(scene, session, view, time);
 	scene.time = time;
 	addFigures(scene, session, blend, time);
+	addShooting(scene, session);
 	addSpiderlings(scene, session, blend, time);
 	if (!session.hasGravity()) {
 		addThreads(scene, session, blend);
@@ -394,7 +477,9 @@ Scene buildPlayScene(const Session& session, const std::vector<int>& hint, WallV
 	addHintPath(scene, maze, hint, kGuideOffset, 4);
 	if (view == WallView::Mesh) {
 		for (const Guard& guard : session.guards()) {
-			addGuardMark(scene, guard, guard.stanceAt(blend).position, time); // aquí se ven a través de las paredes
+			if (guard.isAlive()) {
+				addGuardMark(scene, guard, guard.stanceAt(blend).position, time); // aquí se ven a través de las paredes
+			}
 		}
 		addOpenings(scene, session);
 	}
@@ -418,6 +503,11 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, b
 	if (!session.hasFlashlight()) {
 		addFlashlight(scene, centerOf(maze.cellOf(session.blueprint().flashlight)), time);
 	}
+	for (const Item& item : session.items()) {
+		if (!item.taken) {
+			addItemMark(scene, centerOf(maze.cellOf(item.cell)), item.kind, time);
+		}
+	}
 	// Las llaves y, como dos cuadrados de su color, las puertas cerradas.
 	addKeys(scene, session, time);
 	for (const Lock& lock : session.locks()) {
@@ -440,7 +530,7 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, b
 	}
 	// Los vigilantes solo salen en el mapa cuando pasan por lo ya explorado.
 	for (const Guard& guard : session.guards()) {
-		if (showAll || session.hasVisited(maze.indexAt(guard.position()))) {
+		if (guard.isAlive() && (showAll || session.hasVisited(maze.indexAt(guard.position())))) {
 			addGuardMark(scene, guard, guard.position(), time);
 		}
 	}

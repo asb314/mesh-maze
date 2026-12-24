@@ -1081,4 +1081,48 @@ lights 1
 .........
 )";
 
+// El cuartel. Los tres duermen en las esquinas de un dormitorio a oscuras, y la llave está en medio: se llega sin que se
+// enteren pasando a dos celdas de cada uno. O se los hace salir con un tiro en la otra punta.
+const char* const kBarracksDrawing = R"(mesh-maze 1
+gravity: yes
+guard 1: still
+guard 2: still
+guard 3: still
+
+floor 1
++---+---+---+---+---+---+---+---+---+---+---+
+|                                           |
++   +   +---+-D-+---+---+---+---+---+-D-+   +
+|   |     * |                   |       |   |
++   +   +   +---+---+-D-+---+---+   +   +   +
+|   |       |  1               2| G   ! |   |
++   +---+---+   +   +   +   +   +---+---+ A +
+| S       P |         a         | E         |
++   +---+---+   +   +   +   +   +---+---+---+
+|   | !     |         *        3| *   ! |   |
++   +   +   +---+-D-+---+---+---+   +   +   +
+|   |       |                   |       |   |
++   +---+   +---+---+---+---+-D-+---+   +   +
+|                                           |
++---+---+---+---+---+---+---+---+---+---+---+
+
+walls 1
+MMMMMMMMMMM
+MSSTTTTTBBM
+MSSWWWWWBBM
+MBBWWWWWBBM
+MSSWWWWWSSM
+MSSTTTTTSSM
+MMMMMMMMMMM
+
+lights 1
+...........
+...-----...
+...xxxxx...
+...xxxxx...
+...xxxxx...
+...-----...
+...........
+)";
+
 } // namespace meshmaze

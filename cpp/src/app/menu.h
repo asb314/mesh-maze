@@ -36,7 +36,7 @@ public:
 	bool click(float x, float y);
 
 	// Reparten las opciones por la pantalla, centradas en `centerX`.
-	void placeRows(float centerX, float top, float width);
+	void placeRows(float centerX, float top, float width, float bottom = Canvas::kHeight - 8);
 	void placeCards(float centerX, float top, float cardWidth, float cardHeight);
 	void drawRows(Canvas& canvas) const;
 

@@ -71,7 +71,16 @@ std::string describeLevel(const Blueprint& blueprint) {
 	if (doors > 0) {
 		text += " · " + trCount(doors, "1 door", "{} doors");
 	}
+	if (blueprint.hasWeapons()) {
+		text += std::string(" · ") + tr("weapons");
+	}
 	return text;
+}
+
+std::string describeWeapons(int weapons) {
+	const char* names[] = {tr("No weapons"), tr("Pistol"), tr("Pistol and shotgun")};
+	static_assert(std::size(names) == kWeaponCount + 1);
+	return names[weapons];
 }
 
 } // namespace
@@ -91,6 +100,7 @@ void App::openScreen(Screen screen) {
 		showBackdrop();
 	}
 	m_isRemoving = false;
+	m_isFirePending = false; // un clic de antes no dispara al volver
 	m_menu.select(screen == Screen::Levels ? m_progress.nextLevel() : 0);
 	buildMenu();
 	m_isMouseAwake = false;
@@ -305,6 +315,9 @@ void App::buildFreeMazeMenu() {
 		 })},
 		{tr("Light"), {}, nameLighting(level.lighting), apply([](Level& l, int step) {
 			 l.lighting = cycle(l.lighting, step, kLightingCount);
+		 })},
+		{tr("Weapons"), {}, describeWeapons(level.weapons), apply([](Level& l, int step) {
+			 l.weapons = cycle(l.weapons, step, kWeaponCount + 1);
 		 })},
 	};
 	if (m_progress.difficulty == Difficulty::Custom) {
@@ -591,6 +604,7 @@ void App::drawHelp() {
 		{m_usesGamepad ? tr("Right stick") : tr("Mouse or arrows"), tr("Look around")},
 		{"{light}", tr("Flashlight. In the dark, with it off, guards only see you up close")},
 		{"{push}", tr("Push the wall in front of you: some are secret doors")},
+		{"{fire} · {weapon}", tr("With a weapon: shoot, and change it. The noise attracts guards")},
 		{"{map}", tr("Map of what you have explored. The clock keeps running")},
 		{"{hint}", tr("Hint: shows the way for 8 seconds and adds 15 to the clock")},
 		{"{view}", tr("See the walls as a mesh, solid or DOOM style")},
@@ -601,7 +615,7 @@ void App::drawHelp() {
 	for (const auto& [key, meaning] : lines) {
 		m_canvas.drawText(nameControls(key), 20, middle - 190, y, palette::kGold, Align::Right);
 		m_canvas.drawText(meaning, 20, middle - 160, y, palette::kText);
-		y += 32.5f;
+		y += 29.5f;
 	}
 	m_canvas.drawText(tr("The keys below light up where there is a way: white if you have not crossed it, green if you have."), 18, middle, y + 6, palette::kTextDim, Align::Center);
 	m_canvas.drawText(tr("With gravity, stepping on a hatch drops you to the floor below. It doesn't hurt."), 18, middle, y + 33, palette::kTextDim, Align::Center);
@@ -627,7 +641,7 @@ void App::drawCheats() {
 		text = tr("Slower gives you more time to react");
 	}
 	m_canvas.drawText(text, 19, middle, 116, palette::kTextDim, Align::Center);
-	m_menu.placeRows(middle, 162, 560);
+	m_menu.placeRows(middle, 162, 560, 622);
 	m_menu.drawRows(m_canvas);
 	m_canvas.drawText(tr("You can also type the codes while you play, as in DOOM."), 17, middle, 628, palette::kTextDim, Align::Center);
 	m_canvas.drawText(tr("With cheats the level counts as finished, but crystals and time don't."), 17, middle, 654, palette::kTextDim, Align::Center);
@@ -672,10 +686,21 @@ void App::drawWon() {
 		y += 50;
 		delay += 0.25f;
 	}
-	// Los secretos no dan estrella: se cuentan, como al acabar un nivel de DOOM.
+	// Los secretos y los vigilantes caídos no dan estrella: se cuentan, como al acabar un nivel de DOOM.
+	std::string count;
+	bool isAll = true;
+	const auto addCount = [&](const std::string& text, int done, std::size_t total) {
+		count += (count.empty() ? "" : " · ") + text;
+		isAll = isAll && done == static_cast<int>(total);
+	};
 	if (const std::size_t secrets = session.secrets().size(); secrets > 0) {
-		const bool isAll = session.foundSecrets() == static_cast<int>(secrets);
-		m_canvas.drawText(tr("Secrets: {} of {}", session.foundSecrets(), secrets), 19, middle, y - 4, isAll ? palette::kGold : palette::kTextDim, Align::Center);
+		addCount(tr("Secrets: {} of {}", session.foundSecrets(), secrets), session.foundSecrets(), secrets);
+	}
+	if (const std::size_t guards = session.guards().size(); guards > 0 && (session.blueprint().hasWeapons() || session.killCount() > 0)) {
+		addCount(tr("Guards down: {} of {}", session.killCount(), guards), session.killCount(), guards);
+	}
+	if (!count.empty()) {
+		m_canvas.drawText(count, 19, middle, y - 4, isAll ? palette::kGold : palette::kTextDim, Align::Center);
 		y += 24;
 	}
 	if (m_isRecord) {

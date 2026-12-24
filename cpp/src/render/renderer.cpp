@@ -54,6 +54,7 @@ constexpr double kFigureRange = 16;
 constexpr float kFigureMelt = 0.22f;
 // Los píxeles de alto que debe tener cada dibujo, como poco.
 constexpr int kSharpHeight = 160;
+constexpr int kSharpHeldHeight = 500; // el arma en la mano se ve mucho más de cerca
 // De qué color se tiñe lo verde de cada una, para que no salgan todas iguales. Es el truco de DOOM para distinguir a los
 // jugadores.
 constexpr Color3 kDyes[kFigureVariants] = {{0, 1, 0}, {0.2f, 0.45f, 1.1f}, {1, 0.6f, 0.1f}};
@@ -197,10 +198,11 @@ void Renderer::createTextures() {
 // Las hojas con los dibujos de las figuras.
 void Renderer::createSheets() {
 	const auto load = [](Sheet sheet) {
-		// Son dibujos de los años noventa: se agrandan hasta cuatro veces, redondeando, para que de cerca no se noten los
+		// Son dibujos de los años noventa: se agrandan unas cuantas veces, redondeando, para que de cerca no se noten los
 		// píxeles.
 		Picture picture = readPng(findSpriteFile(planOf(sheet).file));
-		while (picture.height < kSharpHeight * (planOf(sheet).steps + 1)) {
+		const bool isHeld = sheet == Sheet::Pistol || sheet == Sheet::Shotgun;
+		while (picture.height < (isHeld ? kSharpHeldHeight : kSharpHeight) * planOf(sheet).rows) {
 			picture = enlarge(picture);
 		}
 		return soften(picture);
@@ -212,8 +214,8 @@ void Renderer::createSheets() {
 	for (int i = 0; i < kSheetCount; ++i) {
 		const Picture picture = pictures[i].get();
 		SheetTexture& sheet = m_sheets[i];
-		const int rows = planOf(static_cast<Sheet>(i)).steps + 1;
-		sheet.aspect = static_cast<double>(picture.width) / kSheetColumns / (static_cast<double>(picture.height) / rows);
+		const SheetPlan& plan = planOf(static_cast<Sheet>(i));
+		sheet.aspect = static_cast<double>(picture.width) / plan.columns / (static_cast<double>(picture.height) / plan.rows);
 		glGenTextures(1, &sheet.texture);
 		glBindTexture(GL_TEXTURE_2D, sheet.texture);
 		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, picture.width, picture.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, picture.pixels.data());
@@ -344,6 +346,7 @@ void Renderer::setLights(const ShaderProgram& program, const Scene& scene) const
 	program.set("eye", toFloat(eye[0]), toFloat(eye[1]), toFloat(eye[2]));
 	const Vec3 aim = basisOf(scene.camera.look).forward;
 	program.set("flashlightAim", toFloat(aim[0]), toFloat(aim[1]), toFloat(aim[2]), toFloat(scene.flashlight));
+	program.set("flash", toFloat(scene.flash));
 	std::vector<float> guards;
 	for (const auto& [position, strength] : scene.guardLights) {
 		append(guards, position);
@@ -370,19 +373,22 @@ void Renderer::drawFigures(const Scene& scene, const Matrix& matrix) {
 			figures.push_back(&figure);
 		}
 	}
-	// De la más lejana a la más cercana: sus bordes, medio transparentes, se mezclan con lo que ya haya detrás.
-	std::sort(figures.begin(), figures.end(), [&](const Figure* a, const Figure* b) { return distanceTo(a) > distanceTo(b); });
+	// De la más lejana a la más cercana: sus bordes, medio transparentes, se mezclan con lo que ya haya detrás. Las que
+	// están a la misma distancia, en el orden en que vienen.
+	std::stable_sort(figures.begin(), figures.end(), [&](const Figure* a, const Figure* b) { return distanceTo(a) > distanceTo(b); });
 
 	std::vector<float> values;
 	for (const Figure* figure : figures) {
 		const Sheet sheet = sheetOf(*figure);
 		const Board board = placeBoard(*figure, m_sheets[static_cast<int>(sheet)].aspect, scene.camera.eye, scene.camera.look, scene.time);
-		const Color3 dye = figure->kind == FigureKind::Guard ? kDyes[0] : kDyes[figure->variant % kFigureVariants];
-		const auto rows = static_cast<float>(planOf(sheet).steps + 1);
+		const bool isDyed = figure->kind != FigureKind::Guard && figure->kind < FigureKind::Item;
+		const Color3 dye = isDyed ? kDyes[figure->variant % kFigureVariants] : kDyes[0];
+		const auto rows = static_cast<float>(planOf(sheet).rows);
+		const auto columns = static_cast<float>(planOf(sheet).columns);
 		for (const int corner : {0, 1, 2, 0, 2, 3}) {
 			const bool isRight = (corner == 1 || corner == 2) != board.isMirrored;
 			append(values, board.corners[corner]);
-			values.push_back(static_cast<float>(board.column + isRight) / kSheetColumns);
+			values.push_back(static_cast<float>(board.column + isRight) / columns);
 			values.push_back(static_cast<float>(board.row + (corner < 2)) / rows); // las filas se cuentan desde arriba
 			values.push_back(static_cast<float>(figure->light));
 			append(values, dye);

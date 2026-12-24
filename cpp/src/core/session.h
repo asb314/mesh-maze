@@ -12,7 +12,10 @@
 #include "core/movement.h"
 #include "core/secret.h"
 #include "core/spiderling.h"
+#include "core/weapon.h"
 
+#include <array>
+#include <optional>
 #include <vector>
 
 namespace meshmaze {
@@ -21,7 +24,10 @@ namespace meshmaze {
 enum Star : unsigned { StarExit = 1, StarCrystals = 2, StarTime = 4 };
 
 // Cosas que acaban de pasar. La partida no sabe de sonidos: solo avisa, y la app decide qué suena.
-enum class GameEvent { Step, Landed, CrystalTaken, ExitReached, GuardAlerted, Caught, KeyTaken, DoorOpened, DoorBlocked, FlashlightTaken, Bitten, SpiderlingLanded, DoorMoved, SecretFound, WallPushed };
+enum class GameEvent {
+	Step, Landed, CrystalTaken, ExitReached, GuardAlerted, Caught, KeyTaken, DoorOpened, DoorBlocked, FlashlightTaken, Bitten, SpiderlingLanded,
+	DoorMoved, SecretFound, WallPushed, WeaponTaken, AmmoTaken, WeaponChanged, PistolFired, ShotgunFired, GunEmpty, EnemyHurt, EnemyKilled,
+};
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. En el inicio se cura.
 inline constexpr int kHearts = 3;
@@ -30,6 +36,23 @@ struct Crystal {
 	int cell = 0;
 	bool taken = false;
 };
+
+// Un arma o una caja de munición, por el suelo.
+struct Item {
+	ItemKind kind = ItemKind::Pistol;
+	int cell = 0;
+	bool taken = false;
+};
+
+// Donde acaba de dar una bala: una chispa o, si ha dado a alguien, sangre.
+struct Impact {
+	Vec3 position;
+	bool isBlood = false;
+	double age = 0; // en segundos
+};
+inline constexpr double kImpactSeconds = 0.35;
+inline constexpr double kFlashSeconds = 0.1; // lo que dura el fogonazo de un disparo
+inline constexpr double kDrawSeconds = 0.3;	 // lo que se tarda en sacar otra arma
 
 // Una partida en marcha: el laberinto, el jugador, los cristales, los vigilantes, las arañas, los personajes, las
 // puertas y el reloj.
@@ -48,6 +71,8 @@ public:
 	void push();
 	// Enciende o apaga la linterna, si la tiene.
 	void toggleFlashlight();
+	// Coge la otra arma, si la tiene. Para disparar, PlayerInput::fire.
+	void changeWeapon();
 	// Se pueden poner y quitar a media partida.
 	void setCheats(const Cheats& cheats);
 	// Devuelve lo ocurrido desde la última vez que se llamó.
@@ -90,6 +115,20 @@ public:
 	bool needsFlashlight() const;
 	// Está a oscuras y sin linterna: los vigilantes solo lo descubren si pasan a su lado.
 	bool isHidden() const;
+	const std::vector<Item>& items() const { return m_items; }
+	// La que lleva en la mano; vacío si aún no ha encontrado ninguna.
+	std::optional<Weapon> weapon() const;
+	bool hasWeapon(Weapon weapon) const { return m_hasWeapon[static_cast<int>(weapon)] || hasEndlessAmmo(); }
+	int ammoOf(Weapon weapon) const { return m_ammo[static_cast<int>(weapon)]; }
+	bool hasEndlessAmmo() const { return m_cheats.has(Cheat::Ammo); }
+	// Segundos desde el último disparo y desde que ha sacado el arma: con ellos se dibuja lo que hace.
+	double secondsSinceShot() const { return m_shotAge; }
+	double secondsSinceDraw() const { return m_drawAge; }
+	bool isFlashing() const { return m_shotAge < kFlashSeconds; }
+	const std::vector<Impact>& impacts() const { return m_impacts; }
+	// Vigilantes y arañas grandes que ha matado.
+	int killCount() const;
+
 	// Camino que enseña la pista: a la próxima llave, a su puerta o a la salida.
 	std::vector<int> hintPath() const;
 
@@ -109,6 +148,7 @@ public:
 	// ¿Ha pasado ya el jugador de esa celda a la vecina, o al revés?
 	bool hasCrossed(int cell, int direction) const { return (m_crossed[cell] >> direction & 1) != 0; }
 
+	double walked() const { return m_walked; } // celdas recorridas: mueve el arma al andar
 	double seconds() const { return m_seconds; }
 	// Por debajo de este tiempo se gana la estrella del reloj.
 	double targetSeconds() const { return m_targetSeconds; }
@@ -135,6 +175,9 @@ private:
 	void stepGuards(double seconds);
 	void stepSpiderlings(double seconds);
 	void sendToStart();
+	void shoot();
+	void makeNoise(int reach);
+	int sightHere() const;
 	double pace() const;
 	void stepCharacters(double seconds);
 	Light lightHere() const { return m_lights[m_current]; }
@@ -157,6 +200,16 @@ private:
 	bool m_hasFlashlight = true;
 	bool m_isFlashlightOn = false;
 	bool m_hasUsedFlashlight = false;
+
+	std::vector<Item> m_items;
+	std::array<bool, kWeaponCount> m_hasWeapon = {};
+	std::array<int, kWeaponCount> m_ammo = {};
+	Weapon m_weapon = Weapon::Pistol; // la última que eligió
+	double m_reload = 0;			  // segundos hasta que pueda volver a disparar
+	double m_shotAge = 1e6;
+	double m_drawAge = 1e6;
+	std::vector<Impact> m_impacts;
+
 	Cheats m_cheats;
 	bool m_hasCheated = false;
 	std::vector<GameEvent> m_events;
@@ -166,6 +219,7 @@ private:
 	Vec3 m_previous = {0, 0, 0};
 	Walker m_walker; // solo se usa con gravedad
 	double m_stepDistance = 0;
+	double m_walked = 0;
 
 	int m_current = 0;
 	std::vector<bool> m_visited;

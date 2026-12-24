@@ -33,6 +33,13 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 			}
 		}
 	}
+	for (const auto& [one, other] : {std::pair{&after.items, &before.items}, {&before.items, &after.items}}) {
+		for (const ItemPlan& item : *one) {
+			if (std::find(other->begin(), other->end(), item) == other->end()) {
+				return item.cell;
+			}
+		}
+	}
 	if (before.flashlight != after.flashlight) {
 		return after.flashlight >= 0 ? after.flashlight : before.flashlight;
 	}
@@ -241,10 +248,16 @@ void Editor::apply(const Spot& spot) {
 		break;
 	}
 	case Tool::Crystal:
+		// Se quita lo que haya, sea lo que sea lo elegido.
 		if (m_isErasing) {
 			std::erase(plan.crystals, cell);
+			std::erase_if(plan.items, [&](const ItemPlan& other) { return other.cell == cell; });
 		} else if (makeRoom(cell)) {
-			plan.crystals.push_back(cell);
+			if (item) {
+				plan.items.push_back({*item, cell});
+			} else {
+				plan.crystals.push_back(cell);
+			}
 		}
 		break;
 	case Tool::Guard:
@@ -494,6 +507,7 @@ bool Editor::makeRoom(int cell) {
 // En una celda cabe una sola cosa: lo que se pone quita lo que hubiera. Los vigilantes van aparte.
 void Editor::removeThings(int cell) {
 	std::erase(m_blueprint.crystals, cell);
+	std::erase_if(m_blueprint.items, [&](const ItemPlan& other) { return other.cell == cell; });
 	m_blueprint.flashlight = m_blueprint.flashlight == cell ? -1 : m_blueprint.flashlight;
 	for (LockPlan& other : m_blueprint.locks) {
 		other.keyCell = other.keyCell == cell ? -1 : other.keyCell;
@@ -533,6 +547,12 @@ void Editor::setGravity(bool gravity) {
 void Editor::chooseNextOption() {
 	const auto next = [](auto value, int count) { return static_cast<decltype(value)>((static_cast<int>(value) + 1) % count); };
 	switch (tool) {
+	case Tool::Crystal: {
+		// El cristal y cada arma.
+		const int chosen = next(item ? 1 + static_cast<int>(*item) : 0, 1 + kItemKindCount);
+		item = chosen > 0 ? std::optional(static_cast<ItemKind>(chosen - 1)) : std::nullopt;
+		break;
+	}
 	case Tool::Guard: {
 		// Los vigilantes que haya, uno nuevo y cada clase de personaje.
 		const int guards = std::min(static_cast<int>(m_blueprint.guards.size()) + 1, kMaxGuards);
@@ -642,6 +662,10 @@ void Editor::resize(const Cell& size) {
 		to.exit = to.start == to.cellCount() - 1 ? 0 : to.cellCount() - 1;
 	}
 	moveAll(plan.crystals);
+	for (ItemPlan& other : plan.items) {
+		other.cell = move(other.cell);
+	}
+	std::erase_if(plan.items, [](const ItemPlan& other) { return other.cell < 0; });
 	plan.flashlight = move(plan.flashlight);
 	if (plan.props) {
 		for (Prop& other : *plan.props) {

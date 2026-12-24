@@ -1,11 +1,13 @@
 """Prepara las láminas de assets/sprites a partir de los dibujos de Freedoom (https://freedoom.github.io).
 
 Uso: python make_sprites.py <copia del repositorio de Freedoom> <carpeta de salida>
-Necesita Pillow. Solo hace falta para cambiar de criaturas: las láminas ya hechas van en el repositorio.
+Necesita Pillow. Solo hace falta para cambiar de criaturas o de armas: las láminas ya hechas van en el repositorio.
 
-Cada lámina es una rejilla de celdas iguales. A lo ancho, la criatura vista desde cinco lados: de frente, girada 45°,
-de lado (mirando a la izquierda), casi de espaldas y de espaldas; los otros tres lados son los mismos, en espejo. De
-arriba abajo, los pasos al andar y, en la última fila, el gesto. Sus pies están en medio del borde de abajo.
+Cada lámina es una rejilla de celdas iguales.
+- Las de las criaturas: a lo ancho, vistas desde cinco lados: de frente, giradas 45°, de lado (mirando a la izquierda),
+  casi de espaldas y de espaldas; los otros tres lados son los mismos, en espejo. De arriba abajo, los pasos al andar, el
+  gesto y, en las que se pueden matar, el dolor. Sus pies están en medio del borde de abajo.
+- Las demás son una sola fila: cómo cae una criatura, lo que hay por el suelo, las chispas o un arma en la mano.
 """
 
 import re
@@ -14,17 +16,37 @@ from pathlib import Path
 
 from PIL import Image
 
-# Nombre de la lámina: criatura de Freedoom, fotogramas al andar y fotograma del gesto.
+# Nombre de la lámina: criatura de Freedoom y sus fotogramas: al andar, del gesto y del dolor.
 CAST = {
-	"serpent": ("troo", "abcd", "e"),
-	"worm": ("sarg", "abcd", "f"),
-	"brute": ("boss", "abcd", "e"),
-	"marine": ("play", "abcd", "e"),
-	"walker": ("bspi", "abcdef", "a"),
-	"orb": ("skul", "ab", "c"),
-	"spider": ("spid", "abcdef", "h"),
+	"serpent": ("troo", "abcd" "e" "h"),
+	"worm": ("sarg", "abcd" "f" "h"),
+	"brute": ("boss", "abcd" "e" "h"),
+	"marine": ("play", "abcd" "e"),
+	"walker": ("bspi", "abcdef" "a"),
+	"orb": ("skul", "ab" "c"),
+	"spider": ("spid", "abcdef" "h" "i"),
 }
 SIDES = "12345"
+# Cómo caen las que se pueden matar: los fotogramas y lo más ancho que puede ser uno, para que quepa en el pasillo.
+DEATHS = {
+	"serpent_death": ("troo", "ijklm", 80),
+	"worm_death": ("sarg", "ijklmn", 80),
+	"brute_death": ("boss", "ijklmno", 78),
+	"spider_death": ("spid", "jklmnopqr", 235),
+}
+# Dibujos sueltos, en el orden de ItemKind (core/weapon.h). Y los de una chispa y los de la sangre.
+THINGS = {
+	"items": ["pista0", "shota0", "ammoa0"],
+	"impacts": ["puffa0", "puffb0", "puffc0", "puffd0", "bludc0", "bludb0", "bluda0"],
+}
+# El arma en la mano. Cada fotograma puede llevar otro encima: el fogonazo.
+HELD = {
+	"pistol": ["pisga0", "pisgb0+pisfa0", "pisgd0", "pisgc0", "pisgb0"],
+	"shotgun": ["shtga0", "shtga0+shtfa0", "shtga0+shtfb0", "shtgb0", "shtgc0", "shtgd0"],
+}
+# En la pantalla de DOOM, de 320 de ancho, las armas van en medio y las tapa por debajo la barra de estado.
+SCREEN_MIDDLE = 160
+SCREEN_BOTTOM = 168
 
 
 def read_anchors(path):
@@ -59,16 +81,35 @@ def cut(path, is_mirrored, anchors):
 	return image.crop(box), left + box[0]
 
 
-def make_sheet(folder, anchors, creature, walk, gesture):
-	rows = [[cut(*find_sprite(folder, creature, frame, side), anchors) for side in SIDES] for frame in walk + gesture]
+def cut_held(folder, anchors, names):
+	"""Un arma, con su fogonazo si lo lleva, tal como sale en la pantalla de DOOM."""
+	screen = Image.new("RGBA", (2 * SCREEN_MIDDLE, SCREEN_BOTTOM))
+	for name in names.split("+"):
+		left, top = anchors[name]
+		image = Image.open(folder / f"{name}.png").convert("RGBA")
+		screen.alpha_composite(image.crop((0, 0, image.width, min(image.height, SCREEN_BOTTOM + top))), (-left, -top))
+	box = screen.getchannel("A").getbbox()
+	return screen.crop(box), box[0] - SCREEN_MIDDLE
+
+
+def shrink(cell, widest):
+	image, left = cell
+	if image.width <= widest:
+		return cell
+	scale = widest / image.width
+	return image.resize((widest, round(image.height * scale)), Image.Resampling.NEAREST), round(left * scale)
+
+
+def make_sheet(rows):
 	images = [cell for row in rows for cell in row]
+	columns = len(rows[0])
 	half = max(max(-left, left + image.width) for image, left in images) + 1
 	height = max(image.height for image, _ in images) + 1
-	sheet = Image.new("RGBA", (2 * half * len(SIDES), height * len(rows)))
+	sheet = Image.new("RGBA", (2 * half * columns, height * len(rows)))
 	for y, row in enumerate(rows):
 		for x, (image, left) in enumerate(row):
 			sheet.paste(image, ((2 * x + 1) * half + left, (y + 1) * height - image.height))
-	return reduce(sheet)
+	return reduce(sheet), columns
 
 
 def reduce(sheet):
@@ -83,11 +124,21 @@ def reduce(sheet):
 
 def main():
 	freedoom, output = map(Path, sys.argv[1:3])
+	folder = freedoom / "sprites"
 	anchors = read_anchors(freedoom / "buildcfg.txt")
-	for name, cast in CAST.items():
-		sheet = make_sheet(freedoom / "sprites", anchors, *cast)
+	sheets = {}
+	for name, (creature, frames) in CAST.items():
+		sheets[name] = [[cut(*find_sprite(folder, creature, frame, side), anchors) for side in SIDES] for frame in frames]
+	for name, (creature, frames, widest) in DEATHS.items():
+		sheets[name] = [[shrink(cut(*find_sprite(folder, creature, frame, "0"), anchors), widest) for frame in frames]]
+	for name, files in THINGS.items():
+		sheets[name] = [[cut(folder / f"{file}.png", False, {}) for file in files]]
+	for name, files in HELD.items():
+		sheets[name] = [[cut_held(folder, anchors, file) for file in files]]
+	for name, rows in sheets.items():
+		sheet, columns = make_sheet(rows)
 		sheet.save(output / f"{name}.png", optimize=True)
-		print(f"{name}: {sheet.width // len(SIDES)} × {sheet.height // (len(cast[1]) + 1)} por celda")
+		print(f"{name}: {columns} × {len(rows)} celdas de {sheet.width // columns} × {sheet.height // len(rows)}")
 
 
 if __name__ == "__main__":

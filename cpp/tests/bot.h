@@ -29,6 +29,9 @@ public:
 		const Maze& maze = m_session.maze();
 		const double limit = m_session.seconds() + 400;
 		double waited = 0;
+		// Si ninguno está de ronda, esperar no sirve de nada.
+		const std::vector<GuardPlan>& plans = m_session.blueprint().guards;
+		const bool isQuiet = std::all_of(plans.begin(), plans.end(), [](const GuardPlan& plan) { return plan.patrol == Patrol::Still; });
 		while (m_session.currentCell() != goal && !m_session.isFinished()) {
 			if (m_session.seconds() > limit) {
 				return false;
@@ -36,6 +39,9 @@ public:
 			// A cuántos pasos está cada celda del vigilante más cercano.
 			std::vector<int> gap(maze.links.size(), 99);
 			for (const Guard& guard : m_session.guards()) {
+				if (!guard.isAlive()) {
+					continue;
+				}
 				const std::vector<int> steps = stepsFrom(m_session.layout(), maze.indexAt(guard.position()));
 				for (std::size_t i = 0; i < gap.size(); ++i) {
 					gap[i] = std::min(gap[i], steps[i]);
@@ -47,7 +53,7 @@ public:
 			const int here = m_session.currentCell();
 			// Si lleva mucho esperando se arriesga más: mira solo los próximos pasos y se conforma con que no
 			// lo vean, aunque pase cerca.
-			const bool isBold = waited > 8;
+			const bool isBold = waited > 8 || (isQuiet && !m_session.isChased());
 			if (isBold) {
 				for (std::size_t i = 0; i < gap.size(); ++i) {
 					gap[i] = gap[i] <= 1 || isSeen(static_cast<int>(i)) ? std::min(gap[i], 2) : std::max(gap[i], 3);
@@ -151,7 +157,7 @@ private:
 		const Maze& maze = m_session.maze();
 		const int sight = sightAt(m_session.blueprint().lights[cell], m_session.isFlashlightOn());
 		for (const Guard& guard : m_session.guards()) {
-			if (canSee(maze, m_session.hasGravity(), maze.indexAt(guard.position()), cell, sight)) {
+			if (guard.isAlive() && canSee(maze, m_session.hasGravity(), maze.indexAt(guard.position()), cell, sight)) {
 				return true;
 			}
 		}

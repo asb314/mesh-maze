@@ -99,6 +99,16 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		minor.push_back({false, tr("The flashlight can't be reached"), blueprint.flashlight});
 	}
 
+	for (const ItemPlan& item : blueprint.items) {
+		if (withLuck[item.cell] == kUnreachable) {
+			minor.push_back({false, tr("There is a weapon or a box of ammunition that can't be reached"), item.cell});
+			break; // con una basta: al arreglarla se verá la siguiente
+		}
+	}
+	if (!blueprint.items.empty() && !blueprint.hasWeapons()) {
+		minor.push_back({false, tr("There is ammunition, but no weapon"), blueprint.items[0].cell});
+	}
+
 	for (std::size_t i = 0; i < blueprint.guards.size(); ++i) {
 		const GuardPlan& guard = blueprint.guards[i];
 		const std::size_t number = i + 1;
