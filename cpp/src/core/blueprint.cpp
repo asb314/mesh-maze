@@ -41,8 +41,13 @@ std::vector<GuardPlan> placeGuards(const Maze& maze, int count) {
 	std::vector<GuardPlan> guards;
 	const std::vector<int> path = findPath(maze, maze.start, maze.exit);
 	const int last = static_cast<int>(path.size()) - 1;
-	for (int i = 0; i < count; ++i) {
-		guards.push_back({path[std::max(last * (i + 1) / (count + 1), std::min(kSafeSteps + 1, last))]});
+	int step = std::min(kSafeSteps + 1, last);
+	for (int i = 0; i < count; ++i, ++step) {
+		step = std::max(step, last * (i + 1) / (count + 1));
+		if (step > last) {
+			break; // un camino tan corto que no caben todos: dos en la misma celda no se pueden guardar
+		}
+		guards.push_back({path[step]});
 	}
 	return guards;
 }

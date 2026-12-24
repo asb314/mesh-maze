@@ -72,12 +72,12 @@ TEST_CASE("Hay una pared por cada par de celdas sin paso") {
 	const int passages = maze.cellCount() - 1; // los de un árbol
 	CHECK(static_cast<int>(listWalls(maze).size()) == planes - passages);
 
-	// Donde no hay ningún paso no se ponen: aquí solo quedan las de alrededor de un pasillo de dos celdas.
+	// Donde no hay ningún paso no se ponen, salvo en el inicio: probando un nivel a medias se puede empezar ahí.
 	Maze corridor;
 	corridor.size = {5, 5, 5};
 	corridor.links.assign(125, 0);
-	CHECK(listWalls(corridor).empty());
-	setLink(corridor, 0, East, true);
+	CHECK(listWalls(corridor).size() == 6);
+	setLink(corridor, 0, East, true); // un pasillo de dos celdas
 	CHECK(listWalls(corridor).size() == 10);
 }
 

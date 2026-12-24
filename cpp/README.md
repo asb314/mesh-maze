@@ -53,6 +53,8 @@ one is built around one idea:
 | 25 · The mirror | both floors are the same: you learn the way downstairs, with no guards |
 | 26 · The heist | a bit of everything, with an optional door |
 
+You can leave them for later: finishing the generated ones is enough to go on.
+
 ### Random mazes
 
 You get a different one each time. You choose the difficulty:
@@ -287,3 +289,7 @@ commands are in `src/app/script.h`. A script makes no noise and does not touch t
 - There are no image or sound files: textures and sounds are computed by the code at startup.
 - The text uses the Windows fonts (Segoe UI).
 - It has only been tested on Windows. It needs a graphics card with OpenGL 3.3.
+
+## License
+
+[MIT](../LICENSE). `third_party/doctest` has its own, also MIT, next to it.

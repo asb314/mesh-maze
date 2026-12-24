@@ -90,8 +90,8 @@ std::vector<int> stepsFrom(const Maze& maze, int from);
 // Camino más corto de una celda a otra, con las dos incluidas. Vacío si no se puede llegar.
 std::vector<int> findPath(const Maze& maze, int from, int to);
 
-// Todas las paredes, menos las que hay entre celdas sin ningún paso: ahí no entra nadie, y en la malla solo
-// estorbarían.
+// Todas las paredes, menos las que hay entre celdas sin ningún paso: ahí no se entra, y en la malla solo
+// estorbarían. Las del inicio están siempre.
 std::vector<Panel> listWalls(const Maze& maze);
 std::vector<Panel> listHatchPanels(const Maze& maze);
 

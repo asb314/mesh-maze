@@ -7,6 +7,7 @@
 #include "doctest/doctest.h"
 
 #include <algorithm>
+#include <functional>
 
 using namespace meshmaze;
 
@@ -343,5 +344,31 @@ TEST_CASE("Miles de órdenes al azar nunca dejan un plano imposible") {
 			editor.undo();
 			REQUIRE(isSound(editor.blueprint()));
 		}
+	}
+}
+
+TEST_CASE("Pulsar un botón a mitad de un trazo lo termina, y se puede deshacer todo") {
+	const std::function<void(Editor&)> actions[] = {
+		[](Editor& editor) { editor.clear(); },
+		[](Editor& editor) { editor.shufflePassages("trazo"); },
+		[](Editor& editor) { editor.setGravity(!editor.blueprint().gravity); },
+		[](Editor& editor) { editor.setPatrol(Patrol::Still); },
+		[](Editor& editor) { editor.setTexts("Otro", ""); },
+	};
+	for (const auto& act : actions) {
+		Desk desk({4, 2, 4});
+		desk.click(Tool::Guard, {desk.at(2, 0, 2), -1});
+		const Blueprint before = desk.plan();
+		desk.editor.tool = Tool::Passage;
+		desk.editor.press({desk.at(0, 0, 0), -1}, false);
+		desk.editor.drag({desk.at(2, 0, 0), -1});
+		act(desk.editor);
+		CHECK_FALSE(desk.editor.isDrawing());
+		desk.editor.release(); // el ratón se suelta después
+		desk.editor.undo();
+		REQUIRE(isSound(desk.plan()));
+		CHECK(desk.maze().hasLink(0, East)); // primero se deshace el botón y luego el trazo
+		desk.editor.undo();
+		CHECK(desk.plan() == before);
 	}
 }

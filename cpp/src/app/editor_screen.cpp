@@ -502,6 +502,11 @@ void EditorScreen::releaseMouse() {
 	m_editor.release();
 }
 
+void EditorScreen::finishInput() {
+	releaseMouse();
+	finishTyping(true);
+}
+
 // La rueda acerca el 3D y, en el plano, cambia de planta.
 void EditorScreen::turnWheel(double steps) {
 	if (m_view.contains(m_mouseX, m_mouseY)) {

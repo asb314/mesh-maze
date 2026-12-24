@@ -244,8 +244,8 @@ void Session::touchLocks(double seconds) {
 				lock.isOpen = true;
 				setLink(m_maze, lock.cell, lock.direction, true);
 				m_events.push_back(GameEvent::DoorOpened);
-			} else if (!m_cheats.has(Cheat::Walls)) {
-				blocking = static_cast<int>(i);
+			} else if (m_started && blocking < 0 && !m_cheats.has(Cheat::Walls)) {
+				blocking = static_cast<int>(i); // si hay varias, la primera: su llave es la que toca
 			}
 		}
 	}
@@ -276,9 +276,14 @@ void Session::setCheats(const Cheats& cheats) {
 	}
 }
 
-// Al dejar de atravesar paredes puede estar dentro de una: se le pone donde quepa, en la misma celda.
+// Al dejar de atravesar paredes puede estar dentro de una: se le pone donde quepa, en la misma celda. Si es una
+// celda sin pasos, no podría salir: vuelve al inicio.
 void Session::leaveWalls() {
-	if (hitsWall(m_maze, m_position, hasGravity() ? kWalkBody : kFlyBody)) {
+	const bool isShutIn = m_maze.links[m_current] == 0;
+	if (isShutIn) {
+		m_current = m_maze.start;
+	}
+	if (isShutIn || hitsWall(m_maze, m_position, hasGravity() ? kWalkBody : kFlyBody)) {
 		m_position = hasGravity() ? standIn(m_maze, m_current) : centerOf(m_maze.cellOf(m_current));
 		m_previous = m_position;
 	}

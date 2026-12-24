@@ -63,3 +63,17 @@ TEST_CASE("Terminar un nivel abre el siguiente") {
 	CHECK_FALSE(progress.isUnlocked(2));
 	CHECK(progress.nextLevel() == 1);
 }
+
+TEST_CASE("Los niveles hechos a mano no cierran el paso a los que van detrás") {
+	const std::vector<Level>& levels = campaignLevels();
+	Progress progress;
+	for (int i = 0; i < static_cast<int>(levels.size()); ++i) {
+		CAPTURE(levels[i].id);
+		if (!levels[i].drawing) {
+			CHECK(progress.isUnlocked(i)); // terminando solo los generados se llega a todos
+			progress.addResult(levels[i].id, StarExit, 40);
+		}
+	}
+	// Los dos del final, uno detrás del otro, se abren a la vez.
+	CHECK(progress.isUnlocked(static_cast<int>(levels.size()) - 1));
+}

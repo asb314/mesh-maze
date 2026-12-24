@@ -33,6 +33,8 @@ public:
 	void pressMouse(float x, float y, bool isRight);
 	void moveMouse(float x, float y);
 	void releaseMouse();
+	// Termina el trazo y da por bueno el texto a medias. Antes de guardar, de probar o de salir.
+	void finishInput();
 	void turnWheel(double steps);
 
 	// Lo que ha pedido el último clic o la última tecla. Al leerlo se borra.

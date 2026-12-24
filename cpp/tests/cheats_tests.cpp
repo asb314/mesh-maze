@@ -111,6 +111,27 @@ TEST_CASE("Atravesar paredes: llega a la salida sin pasillos y no se sale del la
 	}
 }
 
+TEST_CASE("Al dejar de atravesar paredes donde no hay pasos, vuelve al inicio") {
+	for (const bool gravity : {false, true}) {
+		Blueprint blueprint = createEmptyBlueprint({4, 1, 3}); // un pasillo por arriba; lo demás, macizo
+		blueprint.gravity = gravity;
+		for (int cell = 0; cell < 3; ++cell) {
+			setLink(blueprint.layout, cell, East, true);
+		}
+		blueprint.layout.exit = 3;
+		Session session(blueprint);
+		session.setCheats(with({Cheat::Walls}));
+		face(session, 2 * kEast); // hacia el sur
+		push(session, kForward, 1);
+		REQUIRE(session.maze().linkCount(session.currentCell()) == 0);
+		session.setCheats({});
+		CHECK(session.currentCell() == 0);
+		CHECK(session.maze().indexAt(session.position()) == 0);
+		push(session, kForward, 0.5);
+		CHECK(session.currentCell() == 0);
+	}
+}
+
 TEST_CASE("Al dejar de atravesar paredes, nunca se queda dentro de una") {
 	for (const bool gravity : {false, true}) {
 		CAPTURE(gravity);

@@ -130,6 +130,7 @@ if(MESH_MAZE_BUILD_APP)
 		)
 		configure_file(package/README.txt.in package/README.txt @ONLY NEWLINE_STYLE CRLF)
 		install(FILES "${CMAKE_BINARY_DIR}/package/README.txt" DESTINATION .)
+		install(FILES ../LICENSE DESTINATION . RENAME LICENSE.txt)
 		# Las licencias de esas DLL, que piden ir con ellas. Si cambia alguna DLL, revisar la lista.
 		foreach(name IN ITEMS
 			SDL3 SDL3_ttf brotli bzip2 freetype gcc-libs gettext-runtime glib2 graphite2 harfbuzz libiconv libpng pcre2

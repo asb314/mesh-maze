@@ -2,6 +2,7 @@
 
 #include "doctest/doctest.h"
 
+#include <algorithm>
 #include <iterator>
 #include <set>
 
@@ -149,4 +150,15 @@ TEST_CASE("Una puerta cerrada tapa la vista de los vigilantes, pero no les corta
 	}
 	CHECK(std::any_of(std::begin(sides), std::end(sides), [](const std::set<bool>& both) { return both.size() == 2; }));
 	CHECK_FALSE(lock.isOpen);
+}
+
+TEST_CASE("Si empieza junto a dos puertas, no avisa hasta que se mueve, y pide la primera llave") {
+	const std::vector<Level>& levels = campaignLevels();
+	Session session(*std::find_if(levels.begin(), levels.end(), [](const Level& level) { return level.id == "h06"; }));
+	session.step({}, 1.0 / 120);
+	CHECK(session.blockingLock() == -1);
+	CHECK(session.takeEvents().empty());
+	session.step({0.001, 0, false, false}, 1.0 / 120);
+	CHECK(session.blockingLock() == 0); // la violeta: la naranja está detrás de ella
+	CHECK(session.takeEvents() == std::vector<GameEvent>{GameEvent::DoorBlocked});
 }

@@ -45,7 +45,8 @@ struct Progress {
 	bool addResult(const std::string& levelId, unsigned stars, double seconds);
 	// Apunta una partida terminada con trucos: abre el nivel siguiente, pero el tiempo no cuenta.
 	void markFinished(const std::string& levelId);
-	// El primer nivel está siempre abierto; los demás, al terminar el anterior o uno posterior.
+	// El primer nivel está siempre abierto; los demás, al terminar el anterior o uno posterior. Los hechos a
+	// mano no cierran el paso: con terminar el generado de antes, basta.
 	bool isUnlocked(int levelIndex) const;
 	// Primer nivel sin terminar, o el último si están todos.
 	int nextLevel() const;

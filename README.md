@@ -66,3 +66,7 @@ ladder; there is always floor around them to walk past.
 - Changing `CORRIDOR_BIAS`, `STRAIGHT_BIAS` or the generator changes the maze of every seed. A test guards
   against it.
 - The game and the READMEs are in English; the code comments and [schema.md](schema.md) are in Spanish.
+
+## License
+
+[MIT](LICENSE)

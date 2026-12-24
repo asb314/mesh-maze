@@ -30,7 +30,11 @@ void Progress::markFinished(const std::string& levelId) {
 
 bool Progress::isUnlocked(int levelIndex) const {
 	const std::vector<Level>& all = campaignLevels();
-	return levelIndex == 0 || std::any_of(all.begin() + levelIndex - 1, all.end(), [this](const Level& level) {
+	int previous = levelIndex - 1;
+	while (previous >= 0 && all[previous].drawing) {
+		--previous;
+	}
+	return previous < 0 || std::any_of(all.begin() + previous, all.end(), [this](const Level& level) {
 		return (recordOf(level.id).stars & StarExit) != 0;
 	});
 }

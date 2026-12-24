@@ -51,12 +51,15 @@ bool hasWall(const Maze& maze, int axis, int plane, Cell cell) {
 	return !maze.hasLink(maze.indexOf(cell), axis * 2);
 }
 
-// ¿Tiene algún paso una de las dos celdas que separa ese panel? En el borde solo hay una.
+// ¿Se puede estar en alguna de las dos celdas que separa ese panel? En el borde solo hay una.
 bool isInUse(const Maze& maze, int axis, int plane, Cell cell) {
 	for (const int side : {plane - 1, plane}) {
 		cell[axis] = side;
-		if (side >= 0 && side < maze.size[axis] && maze.links[maze.indexOf(cell)] != 0) {
-			return true;
+		if (side >= 0 && side < maze.size[axis]) {
+			const int index = maze.indexOf(cell);
+			if (maze.links[index] != 0 || index == maze.start) {
+				return true;
+			}
 		}
 	}
 	return false;

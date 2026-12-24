@@ -117,6 +117,20 @@ TEST_CASE("Escribir y volver a leer un nivel no cambia nada") {
 	}
 }
 
+TEST_CASE("Los vigilantes van en sitios distintos, aunque el laberinto sea pequeño") {
+	for (int size = 3; size <= 5; ++size) {
+		for (int seed = 0; seed < 60; ++seed) {
+			const Blueprint blueprint = createBlueprint({"x", "", "", size, "p" + std::to_string(seed), false, false, Material::Brick, 2, kMaxGuards});
+			std::set<int> cells;
+			for (const GuardPlan& guard : blueprint.guards) {
+				CHECK(cells.insert(guard.cell).second);
+			}
+			CHECK(!cells.empty());
+			CHECK(read(writeBlueprint(blueprint)).guards == blueprint.guards);
+		}
+	}
+}
+
 TEST_CASE("Los niveles hechos a mano están bien, y conservan su idea") {
 	int count = 0;
 	for (const Level& level : campaignLevels()) {

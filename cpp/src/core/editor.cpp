@@ -58,6 +58,7 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 // ---------------------------------------------------------------------------------------------
 
 void Editor::begin() {
+	release(); // con un botón de la pantalla, a mitad de un trazo: van por separado
 	m_before = m_blueprint;
 }
 

@@ -150,7 +150,11 @@ void App::closeEditor() {
 
 // Hace lo que haya pedido el editor con la última tecla o el último clic.
 void App::answerEditor() {
-	switch (m_editor->takeRequest()) {
+	const EditorScreen::Request request = m_editor->takeRequest();
+	if (request != EditorScreen::Request::None) {
+		m_editor->finishInput();
+	}
+	switch (request) {
 	case EditorScreen::Request::None:
 		break;
 	case EditorScreen::Request::Save:
@@ -298,6 +302,9 @@ void App::handleEvent(const SDL_Event& event) {
 	}
 	switch (event.type) {
 	case SDL_EVENT_QUIT:
+		if (m_editor) {
+			m_editor->finishInput();
+		}
 		if (m_editor && m_editor->hasChanges() && !m_isQuitting) {
 			m_isQuitting = true; // antes pregunta qué hacer con los cambios
 			openScreen(Screen::EditorExit);
@@ -753,15 +760,13 @@ void App::draw() {
 			drawKeyLights(m_canvas, *m_session, moveLabels(m_gamepad, m_usesGamepad));
 		}
 		const double left = kTipSeconds - m_sessionTime;
-		// Hay niveles que empiezan junto a una puerta: hasta que se mueve, lo primero es el consejo.
-		const int lock = m_session->seconds() > 0 ? m_session->blockingLock() : -1;
 		if (m_caughtLeft > 0) {
 			// La pantalla se tiñe de rojo, se aclara en menos de un segundo y queda el aviso.
 			const auto flash = static_cast<float>(std::max(0.0, m_caughtLeft - kCaughtSeconds + 0.8) * 0.6);
 			m_canvas.fillRect({0, 0, m_canvas.width(), Canvas::kHeight}, {0.8f, 0.05f, 0.03f, flash});
 			const char* notice = tr("You've been caught! Back to the start, with your crystals");
 			drawNotice(m_canvas, notice, 556, static_cast<float>(std::min(1.0, m_caughtLeft)));
-		} else if (lock >= 0) {
+		} else if (const int lock = m_session->blockingLock(); lock >= 0) {
 			drawNotice(m_canvas, tr("Locked: find the {} key", nameLock(m_session->locks()[lock].color)), 556);
 		} else if (left > 0 && !m_session->blueprint().tip.empty()) {
 			const std::string& tip = m_session->blueprint().tip;
