@@ -42,11 +42,18 @@ struct Target {
 
 struct Hit {
 	Vec3 position;	// dónde ha dado
-	int target = -1; // a cuál de los blancos, o -1 si es una pared
+	int target = -1; // a cuál de los blancos, o -1 si a ninguno
+	bool isOutside = false; // ha salido por una ventana: no ha dado en nada
+	// Las ventanas que ha cruzado: de qué celda salía y hacia dónde.
+	struct Crossing {
+		int cell;
+		int direction;
+	};
+	std::vector<Crossing> windows = {};
 };
 
 // Sigue una bala desde un punto hasta lo primero con lo que choca. `walls` es el laberinto tal como está ahora: una puerta
-// cerrada la para. `aim` mide 1.
+// cerrada la para, y una ventana no. `aim` mide 1.
 Hit traceShot(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, const std::vector<Target>& targets, double help = 0);
 
 } // namespace meshmaze

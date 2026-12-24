@@ -36,7 +36,7 @@ ToolText textOf(Tool tool) {
 		{tr("Exit"), tr("Click, or drag: the player wins here")},
 		{tr("Items"), tr("Click, or drag: put the one chosen on the left · Right button: remove")},
 		{tr("Characters"), tr("Click: add the one chosen on the left · Drag: move it · Right button: remove it")},
-		{tr("Doors"), tr("Click near a side of the cell, or on ▲ ▼: the door · In the middle: its key · Right button: remove")},
+		{tr("Doors, windows"), tr("Click near a side of the cell, or on ▲ ▼: the door · In the middle: its key · Right button: remove")},
 		{tr("Walls"), tr("Click, or drag: what the walls of the cell are made of · Right button: plain")},
 		{tr("Objects"), tr("Click near a wall: put it there; on one already there, the next model · Drag: one per cell · Right button: remove")},
 		{tr("Light"), tr("Click, or drag: how much light there is · Right button: lit")},
@@ -145,7 +145,7 @@ void EditorScreen::place(float width) {
 	m_nameRect = {kMargin, 10, std::min(right - kMargin - 8, 460.0f), 34};
 
 	// A la izquierda: las herramientas y, debajo, las opciones de la elegida.
-	const float leftWidth = 150;
+	const float leftWidth = 172;
 	float y = kTop;
 	for (int tool = 0; tool < kToolCount; ++tool) {
 		const std::string label = std::to_string((tool + 1) % 10) + "  " + textOf(static_cast<Tool>(tool)).name;
@@ -237,7 +237,9 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		}
 	} else if (m_editor.tool == Tool::Lock) {
 		for (int color = 0; color < kLockOptionCount; ++color) {
-			const char* name = color == kNoColor ? tr("no key") : color == kSecretColor ? tr("secret") : nameLock(color);
+			const char* others[] = {tr("no key"), tr("secret"), tr("window"), tr("no glass")};
+			static_assert(kMaxDoors + std::size(others) == kLockOptionCount);
+			const char* name = color < kMaxDoors ? nameLock(color) : others[color - kMaxDoors];
 			addSample(name, palette::lockRgba(color), m_editor.lock == color, [this, color] { m_editor.lock = color; });
 		}
 	} else if (m_editor.tool == Tool::Guard) {
@@ -723,6 +725,9 @@ std::string EditorScreen::helpText() const {
 	}
 	if (m_editor.tool == Tool::Lock && m_editor.lock == kSecretColor) {
 		return tr("Click near a side of the cell: it looks like a wall until someone pushes it · Right button: remove");
+	}
+	if (m_editor.tool == Tool::Lock && m_editor.lock > kSecretColor) {
+		return tr("Click near a side of the cell: a window. In an outer wall it shows the landscape · Right button: remove");
 	}
 	return textOf(m_editor.tool).help;
 }

@@ -72,6 +72,11 @@ Session::Session(const Blueprint& blueprint)
 			setLink(m_walls, door.cell, door.direction, false);
 		}
 	}
+	openWindows(m_walls, blueprint);
+	for (const WindowPlan& window : blueprint.windows) {
+		const bool isOutside = m_walls.beyondWindow(window.cell, window.direction) < 0;
+		m_windows.push_back({window.cell, window.direction, window.hasGlass ? Window::Glass::Whole : Window::Glass::None, isOutside});
+	}
 	for (const int cell : blueprint.crystals) {
 		m_crystals.push_back({cell});
 	}
@@ -332,12 +337,27 @@ void Session::shoot() {
 			spiderling.die();
 			hit.position = spiderling.position() - Vec3{0, hasGravity() ? 0.4 : 0, 0}; // anda por el suelo
 		}
-		m_impacts.push_back({hit.position, hit.target >= 0});
+		for (const Hit::Crossing& crossing : hit.windows) {
+			breakGlass(crossing.cell, crossing.direction);
+		}
+		if (!hit.isOutside) {
+			m_impacts.push_back({hit.position, hit.target >= 0});
+		}
 	}
 	if (isKill || isWound) {
 		m_events.push_back(isKill ? GameEvent::EnemyKilled : GameEvent::EnemyHurt);
 	}
 	makeNoise(traits.noise);
+}
+
+void Session::breakGlass(int cell, int direction) {
+	const WindowPlan place = windowAt(m_layout, cell, direction);
+	for (Window& window : m_windows) {
+		if (window.cell == place.cell && window.direction == place.direction && window.glass == Window::Glass::Whole) {
+			window.glass = Window::Glass::Broken;
+			m_events.push_back(GameEvent::GlassBroken);
+		}
+	}
 }
 
 // Dónde daría cada bala si disparase ahora. Los blancos son primero los vigilantes y detrás, las arañas pequeñas.

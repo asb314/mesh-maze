@@ -194,7 +194,8 @@ void App::answerEditor() {
 void App::startSession(const Blueprint& blueprint) {
 	m_session = std::make_unique<Session>(blueprint);
 	m_session->setCheats(m_cheats);
-	const Maze& layout = blueprint.layout;
+	Maze layout = blueprint.layout;
+	openWindows(layout, blueprint);
 	std::vector<Panel> panels = listWalls(layout); // sin las puertas: se dibujan aparte
 	if (m_session->hasGravity()) {
 		const std::vector<Panel> floors = listHatchPanels(layout);
@@ -311,6 +312,9 @@ void App::playEvents() {
 		case GameEvent::GunEmpty:
 			m_sounds.play(Sound::Empty);
 			m_notices.showEmpty();
+			break;
+		case GameEvent::GlassBroken:
+			m_sounds.play(Sound::Glass);
 			break;
 		case GameEvent::EnemyHurt:
 			m_sounds.play(Sound::Hurt);

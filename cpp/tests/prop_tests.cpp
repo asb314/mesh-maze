@@ -137,7 +137,7 @@ TEST_CASE("Lámparas, apliques, alcantarillas y desagües salen solos, cada uno 
 	int off = 0;
 	std::vector<Blueprint> plans = samplePlans();
 	plans.push_back(createBlueprint({"x", "", "", 8, "apagon", true, false, Material::Mixed, 3, 0, 0, Lighting::Zones}));
-	for (const Blueprint& plan : plans) {
+	for (Blueprint& plan : plans) {
 		CAPTURE(plan.name);
 		std::set<std::pair<int, int>> walls;
 		for (const Prop& prop : propsOf(plan)) {
@@ -152,6 +152,7 @@ TEST_CASE("Lámparas, apliques, alcantarillas y desagües salen solos, cada uno 
 			}
 		}
 		if (!plan.props) {
+			plan.windows.clear(); // por ellas entra la luz de fuera
 			CHECK(lightsOf(plan) == plan.lights); // las que salen solas no cambian el nivel
 		}
 	}

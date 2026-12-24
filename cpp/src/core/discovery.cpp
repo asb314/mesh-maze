@@ -69,10 +69,14 @@ void Discovery::look(const Maze& walls, bool gravity, const Vec3& eye, const Loo
 			if (isVisible(cell, distance)) {
 				m_sides[cell] |= static_cast<std::uint8_t>(1 << direction);
 			}
-			if (!walls.hasLink(cell, direction) || (gravity && axis == 1 && !isInHatch(eye + aim * distance))) {
+			const Vec3 point = eye + aim * distance;
+			if (walls.hasLink(cell, direction) && !(gravity && axis == 1 && !isInHatch(point))) {
+				cell = walls.neighborOf(cell, direction);
+			} else if (const int beyond = walls.beyondWindow(cell, direction); beyond >= 0 && isInWindow(point, axis)) {
+				cell = beyond;
+			} else {
 				break;
 			}
-			cell = walls.neighborOf(cell, direction);
 			m_insides[cell] = true;
 			if (isVisible(cell, distance)) {
 				m_sides[cell] |= static_cast<std::uint8_t>(1 << oppositeOf(direction));

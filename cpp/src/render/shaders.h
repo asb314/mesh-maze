@@ -457,6 +457,209 @@ void main() {
 )";
 
 // ---------------------------------------------------------------------------------------------
+// Las ventanas: el paisaje y el vidrio
+// ---------------------------------------------------------------------------------------------
+
+// Lo que hay fuera. No es una imagen: se calcula el color de cada punto según hacia dónde se mira. Así se ve igual de
+// nítido de cerca que de lejos, y al moverse, lo cercano se desplaza más que lo lejano, como tras una ventana de verdad.
+inline constexpr const char* kLandscape = R"(
+uniform int sky; // los valores de Sky, en window.h
+uniform float time;
+
+const int SUNSET = 1;
+const int NIGHT = 2;
+const float GROUND = -3.0; // a qué altura está el suelo de fuera; el del laberinto es 0
+
+float getNoise(vec2 cell) {
+	cell = fract(cell * vec2(0.1031, 0.1137));
+	cell += dot(cell, cell.yx + 33.33);
+	return fract((cell.x + cell.y) * cell.x);
+}
+
+// Manchas suaves, de 0 a 1.
+float getBlur(vec2 point) {
+	vec2 cell = floor(point);
+	vec2 part = fract(point);
+	part *= part * (3.0 - 2.0 * part);
+	float low = mix(getNoise(cell), getNoise(cell + vec2(1.0, 0.0)), part.x);
+	float high = mix(getNoise(cell + vec2(0.0, 1.0)), getNoise(cell + vec2(1.0, 1.0)), part.x);
+	return mix(low, high, part.y);
+}
+
+// Las mismas, con detalles cada vez más pequeños.
+float getCloud(vec2 point) {
+	float total = 0.0;
+	float weight = 0.5;
+	for (int i = 0; i < 5; ++i) {
+		total += weight * getBlur(point);
+		point = mat2(1.6, 1.2, -1.2, 1.6) * point + 11.3;
+		weight *= 0.5;
+	}
+	return total;
+}
+
+// Lo alta que es una cordillera hacia ese lado. `turn` es la dirección, en horizontal.
+float getRidge(vec2 turn, float detail) {
+	return 1.0 - abs(2.0 * getCloud(turn * detail) - 0.95) * 1.6;
+}
+
+// Va por partes, de lo más cercano a lo más lejano, y cada punto calcula solo la que se ve en él: es lo que más cuesta de
+// dibujar en todo el juego.
+vec3 getLandscape(vec3 way) {
+	bool isNight = sky == NIGHT;
+	bool isSunset = sky == SUNSET;
+	vec3 zenith = isNight ? vec3(0.015, 0.03, 0.09) : isSunset ? vec3(0.2, 0.24, 0.5) : vec3(0.16, 0.42, 0.86);
+	vec3 horizon = isNight ? vec3(0.07, 0.11, 0.2) : isSunset ? vec3(1.0, 0.55, 0.28) : vec3(0.72, 0.87, 0.98);
+	vec3 sunColor = isNight ? vec3(0.85, 0.9, 1.0) : isSunset ? vec3(1.0, 0.62, 0.3) : vec3(1.0, 0.96, 0.85);
+	vec3 sun = normalize(isSunset ? vec3(0.78, 0.13, 0.6) : vec3(0.72, 0.36, 0.55)); // al sureste: se ve desde dos lados
+	vec3 daylight = sunColor * (isNight ? 0.3 : isSunset ? 0.7 : 1.0);
+
+	float level = max(length(way.xz), 1e-4);
+	vec2 turn = way.xz / level;
+	float height = way.y / level; // 0 en el horizonte
+	float soft = fwidth(height) + 1e-4;
+
+	// El suelo: prados, bosquecillos y lagos, cada uno en su sitio.
+	if (height < 0.0) {
+		float range = (eye.y - GROUND) / -way.y;
+		vec2 place = eye.xz + way.xz * range;
+		float detail = exp(-0.012 * range); // de lejos se pierde
+		float shore = getCloud(place * 0.045 + 3.0);
+		vec3 land;
+		if (shore < 0.385) {
+			float ripple = 0.24 * detail * (getBlur(vec2(place.x * 1.5, place.y * 5.0 + 0.6 * time)) - 0.5);
+			land = mix(horizon, zenith, 0.55 + ripple) * 0.85 + daylight * 0.5 * pow(max(dot(vec3(way.x, -way.y, way.z), sun), 0.0), 40.0);
+		} else {
+			vec3 meadow = mix(vec3(0.33, 0.5, 0.18), vec3(0.62, 0.62, 0.26), smoothstep(0.35, 0.65, getCloud(place * 0.09)));
+			meadow *= 0.86 + 0.28 * mix(0.5, getBlur(place * 3.0), detail);
+			vec3 trees = vec3(0.1, 0.25, 0.11) * (0.7 + 0.7 * mix(0.5, getBlur(place * 1.7), detail));
+			meadow = mix(meadow, trees, smoothstep(0.55, 0.62, getCloud(place * 0.16 + 31.0)));
+			land = mix(meadow, vec3(0.72, 0.65, 0.45), smoothstep(0.405, 0.395, shore)) * daylight; // con su orilla de arena
+		}
+		return mix(mix(vec3(0.15, 0.3, 0.15) * daylight, horizon, 0.3), land, exp(-0.018 * range));
+	}
+
+	// Dos cordilleras. La de delante es un bosque, con las copas de los árboles.
+	float near = height < 0.15 ? smoothstep(-soft, soft, 0.02 + 0.1 * getCloud(turn * 4.0 + 7.0) + 0.012 * getBlur(turn * 90.0) - height) : 0.0;
+	vec3 forest = vec3(0.0);
+	if (near > 0.0) {
+		forest = mix(vec3(0.1, 0.24, 0.13), vec3(0.2, 0.36, 0.16), getCloud(turn * 24.0 + height * 40.0)) * daylight;
+		forest = mix(forest, horizon, 0.22);
+		if (near == 1.0) {
+			return forest;
+		}
+	}
+	// La de atrás tiene nieve y es más azul, porque hay más aire en medio.
+	float far = height < 0.3 ? smoothstep(-soft, soft, 0.05 + 0.24 * max(getRidge(turn, 2.3), 0.0) - height) : 0.0;
+	vec3 rock = vec3(0.0);
+	if (far > 0.0) {
+		vec2 crag = turn * 7.0 + height * vec2(6.0, -9.0); // sus paredes, unas al sol y otras a la sombra
+		float lit = clamp(0.62 + 6.0 * (getCloud(crag) - getCloud(crag + 0.12)), 0.3, 1.0);
+		float snow = smoothstep(0.13, 0.17, height + 0.05 * (getBlur(turn * 40.0 + height * 60.0) - 0.5));
+		rock = mix(vec3(0.33, 0.36, 0.45), vec3(0.93, 0.95, 1.0), snow) * lit * daylight;
+		rock = mix(rock, horizon, 0.45);
+		if (far == 1.0) {
+			return mix(rock, forest, near);
+		}
+	}
+
+	// Y el cielo, con el sol o la luna.
+	vec3 color = mix(horizon, zenith, smoothstep(0.0, 0.75, height));
+	float aim = max(dot(way, sun), 0.0);
+	color += sunColor * (isNight ? 0.1 : 0.35) * pow(aim, 12.0);
+	if (isNight) {
+		// Las estrellas: un punto en algunos cuadros de una cuadrícula.
+		vec2 place = vec2(atan(way.z, way.x) * 22.0, height * 22.0);
+		float gap = length(fract(place) - 0.5);
+		float size = 0.05 + 0.09 * getNoise(floor(place) + 5.0);
+		color += step(0.8, getNoise(floor(place))) * smoothstep(size, 0.0, gap) * smoothstep(0.1, 0.3, height);
+	}
+	float disc = isNight ? 0.9988 : 0.9982;
+	color = mix(color, sunColor * 1.1, smoothstep(disc, disc + 0.0004, aim));
+	vec2 drift = way.xz / (way.y + 0.18) * 0.9 + time * vec2(0.012, 0.004);
+	float cover = smoothstep(0.46, 0.74, getCloud(drift)) * smoothstep(0.02, 0.2, height);
+	vec3 cloud = isNight ? vec3(0.1, 0.13, 0.2) : isSunset ? vec3(1.0, 0.7, 0.55) : vec3(1.0);
+	color = mix(color, cloud, 0.85 * cover);
+	return mix(mix(color, rock, far), forest, near);
+}
+)";
+
+inline constexpr const char* kPaneVertex = R"(
+in vec3 position;
+in vec2 place;  // punto del hueco, en celdas, contado desde su centro
+in vec2 kind;   // si da afuera, y qué vidrio lleva: los valores de Window::Glass
+in float light; // la que hay delante
+uniform mat4 viewProjection;
+uniform vec3 eye;
+out vec3 vOffset;
+out vec2 vPlace;
+flat out vec2 vKind;
+flat out float vLight;
+
+void main() {
+	vOffset = position - eye;
+	vPlace = place;
+	vKind = kind;
+	vLight = light;
+	gl_Position = viewProjection * vec4(position, 1.0);
+}
+)";
+
+// Se dibuja dos veces: con `isGlass` a 0, solo el paisaje, y con 1, solo el vidrio.
+inline constexpr const char* kPaneFragment = R"(
+in vec3 vOffset;
+in vec2 vPlace;
+flat in vec2 vKind;
+flat in float vLight;
+uniform int isGlass;
+out vec4 fragment;
+
+const float BROKEN = 2.0;
+
+// En un vidrio roto, a qué distancia del centro llega cada pico, y entre uno y otro, hasta dónde se ha caído.
+float getTip(float number) {
+	float roll = getNoise(vec2(number, 7.0));
+	return mod(number, 2.0) < 0.5 ? 0.13 + 0.14 * roll : 0.25 + 0.1 * roll;
+}
+
+void main() {
+	float range = length(vOffset);
+	if (isGlass == 0) {
+		if (vKind.x < 0.5) {
+			discard;
+		}
+		fragment = vec4(getLandscape(vOffset / max(range, 1e-4)), 1.0);
+		return;
+	}
+	if (vKind.y < 0.5) {
+		discard;
+	}
+	// Una luz que resbala por el vidrio en diagonal y algo de reflejo al mirarlo de lado.
+	float stripe = vPlace.x + vPlace.y + 0.12 * dot(normalize(vOffset), vec3(1.0, 1.0, 1.0));
+	float shine = 0.5 * smoothstep(0.03, 0.05, abs(fract(stripe * 1.7) - 0.5)) + 0.5 * smoothstep(0.1, 0.12, abs(fract(stripe * 1.7 + 0.2) - 0.5));
+	vec3 way = vOffset / max(range, 1e-4);
+	vec3 across = normalize(cross(dFdx(vOffset), dFdy(vOffset)));
+	float slant = pow(1.0 - abs(dot(way, across)), 3.0);
+	float lamp = flashlightAt(vOffset) * pow(max(abs(dot(way, across)), 0.0), 60.0); // la linterna, de frente, deslumbra
+	float room = min(roomLight(vLight, range) + flashlightAt(vOffset), 1.0);
+	float opacity = 0.06 + 0.16 * (1.0 - shine) + 0.35 * slant;
+	vec3 color = vec3(0.75, 0.88, 1.0) * (0.25 + 0.75 * room) * opacity + 0.35 * lamp;
+	if (vKind.y == BROKEN) {
+		// Un agujero en forma de estrella: alrededor quedan los picos, pegados al marco.
+		float turn = atan(vPlace.y, vPlace.x) / 6.2832 + 0.5;
+		turn = fract(turn + 0.03 * sin(18.85 * turn) + 0.012 * sin(43.98 * turn));
+		float edge = length(vPlace) - mix(getTip(floor(turn * 22.0)), getTip(mod(floor(turn * 22.0) + 1.0, 22.0)), fract(turn * 22.0));
+		if (edge < 0.0) {
+			discard;
+		}
+		color += 0.4 * room * (1.0 - smoothstep(0.001, 0.004, edge)) + 0.06 * room; // el corte brilla
+		opacity += 0.1;
+	}
+	fragment = vec4(color, opacity);
+}
+)";
+
+// ---------------------------------------------------------------------------------------------
 // Los vigilantes y los personajes: láminas planas con un dibujo
 // ---------------------------------------------------------------------------------------------
 

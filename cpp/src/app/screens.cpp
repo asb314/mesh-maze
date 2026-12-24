@@ -313,6 +313,7 @@ void App::buildFreeMazeMenu() {
 		{tr("Secret doors"), {}, std::to_string(level.secrets), apply([](Level& l, int step) {
 			 l.secrets = std::clamp(l.secrets + step, 0, kMaxSecrets);
 		 })},
+		{tr("Windows"), {}, yesOrNo(level.hasWindows), apply([](Level& l, int) { l.hasWindows = !l.hasWindows; })},
 		{tr("Light"), {}, nameLighting(level.lighting), apply([](Level& l, int step) {
 			 l.lighting = cycle(l.lighting, step, kLightingCount);
 		 })},

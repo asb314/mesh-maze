@@ -13,8 +13,8 @@ const char* nameMaterial(Material material) {
 
 const std::vector<Level>& campaignLevels() {
 	// id, nombre, consejo, tamaño, semilla, gravedad, pasillos largos, material, cristales, vigilantes,
-	// puertas, luz, arañas, puertas sin llave, secretas y armas. Los hechos a mano (h01...) solo llevan su dibujo. El nombre y el consejo se traducen en
-	// language.cpp.
+	// puertas, luz, arañas, puertas sin llave, secretas y armas. Los hechos a mano (h01...) solo llevan su dibujo. El
+	// nombre y el consejo se traducen en language.cpp.
 	static const std::vector<Level> levels = {
 		{"n01", "First steps", "You fly here. Look for the golden light: it is the exit.", 3, "n01", false, false, Material::Brick, 2},
 		{"n02", "The ladder", "You have weight here. {up} climbs the ladders; {down} goes down.", 3, "n02", true, false, Material::Brick, 2},
@@ -42,6 +42,7 @@ const std::vector<Level>& campaignLevels() {
 		{.id = "h12", .name = "The sewers", .tip = "The street is cut: go underneath. They see you from afar under a lit lamp.", .drawing = kSewersDrawing},
 		{.id = "h13", .name = "The manor", .tip = "Some walls don't quite fit. Push them with {push}.", .drawing = kManorDrawing},
 		{"n21", "Self-defense", "A pistol at last: {fire}. Four hits bring a guard down, but every shot calls the others.", 6, "n21", true, false, Material::Mixed, 3, 2, 0, Lighting::Everywhere, 0, 0, 0, 1},
+		{.id = "h15", .name = "The lookout", .tip = "The exit is behind two windows. Look through them: the guard does too.", .drawing = kLookoutDrawing},
 		{"n15", "The escape", "In long corridors they see you from afar. Turn corners.", 8, "n15", false, true, Material::Mixed, 4, 3, 0, Lighting::Everywhere, 0, 0, 2},
 		{.id = "h14", .name = "The barracks", .tip = "They sleep in the dark. One shot wakes up the whole barracks.", .drawing = kBarracksDrawing},
 		{"n16", "The key", "The violet door opens with the violet key. Find it.", 5, "n16e", false, false, Material::Mixed, 3, 0, 1, Lighting::Everywhere, 0, 0, 1},

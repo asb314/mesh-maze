@@ -6,6 +6,7 @@
 #include "core/look.h"
 #include "core/maze.h"
 #include "core/progress.h"
+#include "core/window.h"
 #include "render/figure.h"
 #include "render/gl.h"
 #include "render/texture_maker.h"
@@ -59,6 +60,15 @@ struct Scene {
 	std::vector<Door> doors;
 	// Cuánto ha subido cada puerta secreta, de 0 a 1, en el orden en que se dieron a setPanels.
 	std::vector<double> secrets;
+	// Lo que tapa el hueco de cada ventana: el paisaje, si da afuera, y el vidrio.
+	struct Pane {
+		Panel hole;
+		bool isOutside = false;
+		Window::Glass glass = Window::Glass::Whole;
+		double light = 1; // la que hay delante
+	};
+	std::vector<Pane> panes;
+	Sky sky = Sky::Day;
 	std::vector<Figure> figures; // los vigilantes, los personajes, las armas y las chispas
 	double time = 0;			 // segundos: mueve lo que flota
 
@@ -103,7 +113,7 @@ public:
 
 	// Al empezar un laberinto: sube sus paredes a la tarjeta gráfica. `looks` lleva el aspecto de cada una, `lights`, la
 	// luz que le llega, y `glows`, las lámparas que tiene. Las puertas secretas son paredes como las demás, pero van al
-	// final: se dibujan aparte, porque se mueven (ver Scene::secrets).
+	// final: se dibujan aparte, porque se mueven (ver Scene::secrets). Las que tienen ventana llevan su hueco.
 	void setPanels(
 		const std::vector<Panel>& panels,
 		const std::vector<PanelLook>& looks,
@@ -121,10 +131,12 @@ private:
 	void createTextures();
 	void createSheets();
 	void setDoors(const std::vector<Scene::Door>& doors);
+	void setPanes(const std::vector<Scene::Pane>& panes);
 	void setLights(const ShaderProgram& program, const Scene& scene) const;
 	void drawWalls(const Scene& scene, const Matrix& matrix, int mode);
 	void drawProps(const Scene& scene, const Matrix& matrix);
-	void drawFigures(const Scene& scene, const Matrix& matrix);
+	void drawPanes(const Scene& scene, const Matrix& matrix, bool isGlass);
+	void drawFigures(const Scene& scene, const Matrix& matrix, bool isOnFace);
 	void drawGuides(const Scene& scene, const Matrix& matrix, int width, int height, float lineScale);
 
 	ShaderProgram m_wallProgram;
@@ -133,12 +145,14 @@ private:
 	ShaderProgram m_solidProgram;
 	ShaderProgram m_propProgram;
 	ShaderProgram m_figureProgram;
+	ShaderProgram m_paneProgram;
 	VertexList m_walls;
 	VertexList m_doors; // doce vértices por puerta: dos hojas de dos triángulos
 	VertexList m_lines;
 	VertexList m_points;
 	VertexList m_solids;
 	VertexList m_props;
+	VertexList m_panes; // dos triángulos por ventana
 	VertexList m_boards; // las láminas de las figuras: seis vértices cada una
 	struct SheetTexture {
 		GLuint texture = 0;

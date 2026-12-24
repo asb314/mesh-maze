@@ -161,12 +161,14 @@ Renderer::Renderer()
 	  m_solidProgram(std::string(shaders::kVersion) + shaders::kSolidVertex, std::string(shaders::kVersion) + shaders::kColorFragment),
 	  m_propProgram(std::string(shaders::kVersion) + shaders::kPropVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kPropFragment),
 	  m_figureProgram(std::string(shaders::kVersion) + shaders::kFigureVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kFigureFragment),
+	  m_paneProgram(std::string(shaders::kVersion) + shaders::kPaneVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kLandscape + shaders::kPaneFragment),
 	  m_walls(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}, {"layers", 2}, {"detail", 1}, {"glows", 2}, {"lightLow", 4}, {"lightHigh", 4}}),
 	  m_doors(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}}),
 	  m_lines(m_lineProgram, {{"from", 3}, {"to", 3}, {"color", 4}}, true),
 	  m_points(m_pointProgram, {{"position", 3}, {"color", 4}}),
 	  m_solids(m_solidProgram, {{"position", 3}, {"color", 3}}),
 	  m_props(m_propProgram, {{"position", 3}, {"normal", 3}, {"color", 3}, {"light", 1}}),
+	  m_panes(m_paneProgram, {{"position", 3}, {"place", 2}, {"kind", 2}, {"light", 1}}),
 	  m_boards(m_figureProgram, {{"position", 3}, {"uv", 2}, {"light", 1}, {"dye", 3}}) {
 	glEnable(GL_PROGRAM_POINT_SIZE); // deja que el sombreador elija el tamaño de cada punto
 	createTextures();
@@ -233,8 +235,7 @@ void Renderer::setPanels(
 ) {
 	std::vector<float> values;
 	values.reserve(panels.size() * 6 * 19);
-	for (std::size_t i = 0; i < panels.size(); ++i) {
-		const Panel& panel = panels[i];
+	const auto add = [&](const Panel& panel, std::size_t i) {
 		const double u0 = panel.from[0];
 		const double v0 = panel.from[1];
 		const double u1 = panel.to[0];
@@ -259,6 +260,11 @@ void Renderer::setPanels(
 			values.push_back(static_cast<float>(glows[i].high));
 			values.insert(values.end(), lights[i].low.begin(), lights[i].low.end());
 			values.insert(values.end(), lights[i].high.begin(), lights[i].high.end());
+		}
+	};
+	for (std::size_t i = 0; i < panels.size(); ++i) {
+		for (const Panel& part : panels[i].hasWindow ? cutPanel(panels[i], windowIn(panels[i])) : std::vector{panels[i]}) {
+			add(part, i);
 		}
 	}
 	m_walls.setData(values.data(), values.size());
@@ -338,6 +344,27 @@ void Renderer::setDoors(const std::vector<Scene::Door>& doors) {
 	m_doors.setData(values.data(), values.size());
 }
 
+// Lo mismo con las ventanas: el vidrio puede romperse. `place` es el punto del hueco, en celdas y contado desde su centro:
+// a lo largo de la pared y hacia arriba.
+void Renderer::setPanes(const std::vector<Scene::Pane>& panes) {
+	std::vector<float> values;
+	for (const auto& [hole, isOutside, glass, light] : panes) {
+		for (const auto& [right, top] : {std::pair{0, 0}, {1, 0}, {1, 1}, {0, 0}, {1, 1}, {0, 1}}) {
+			const double along = right ? kWindowTo : kWindowFrom;
+			const double height = top ? kWindowHigh : kWindowLow;
+			Vec3 position = {static_cast<double>(hole.corner[0]), hole.corner[1] + height, static_cast<double>(hole.corner[2])};
+			position[2 - hole.axis] += along;
+			append(values, position);
+			values.push_back(static_cast<float>(along - (kWindowTo + kWindowFrom) / 2));
+			values.push_back(static_cast<float>(height - (kWindowHigh + kWindowLow) / 2));
+			values.push_back(isOutside ? 1.0f : 0.0f);
+			values.push_back(static_cast<float>(glass));
+			values.push_back(static_cast<float>(light));
+		}
+	}
+	m_panes.setData(values.data(), values.size());
+}
+
 // Lo que comparten paredes y objetos: dónde están los ojos, hacia dónde va la linterna y las luces de los vigilantes.
 void Renderer::setLights(const ShaderProgram& program, const Scene& scene) const {
 	const auto toFloat = [](double value) { return static_cast<float>(value); };
@@ -364,11 +391,32 @@ void Renderer::drawProps(const Scene& scene, const Matrix& matrix) {
 	glDrawArrays(GL_TRIANGLES, 0, m_props.count());
 }
 
-void Renderer::drawFigures(const Scene& scene, const Matrix& matrix) {
+// Primero, el paisaje, que está detrás de todo; después de las figuras, los vidrios.
+void Renderer::drawPanes(const Scene& scene, const Matrix& matrix, bool isGlass) {
+	m_paneProgram.use();
+	m_paneProgram.setMatrix("viewProjection", matrix.data());
+	m_paneProgram.set("mode", wallModeOf(scene));
+	m_paneProgram.set("isGlass", isGlass ? 1 : 0);
+	m_paneProgram.set("sky", static_cast<int>(scene.sky));
+	m_paneProgram.set("time", static_cast<float>(scene.time));
+	setLights(m_paneProgram, scene);
+	m_panes.bind();
+	if (isGlass) {
+		glEnable(GL_BLEND);
+		glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+		glDepthMask(GL_FALSE);
+	}
+	glDrawArrays(GL_TRIANGLES, 0, m_panes.count());
+	glDepthMask(GL_TRUE);
+	glDisable(GL_BLEND);
+}
+
+// Con `isOnFace`, las que van pegadas a la pantalla: el arma y las arañas que lleva encima. Ninguna pared las tapa.
+void Renderer::drawFigures(const Scene& scene, const Matrix& matrix, bool isOnFace) {
 	std::vector<const Figure*> figures;
-	const auto distanceTo = [&](const Figure* figure) { return figure->isOnFace ? 0 : length(figure->stance.position - scene.camera.eye); };
+	const auto distanceTo = [&](const Figure* figure) { return isOnFace ? 0 : length(figure->stance.position - scene.camera.eye); };
 	for (const Figure& figure : scene.figures) {
-		if (distanceTo(&figure) < kFigureRange) {
+		if (figure.isOnFace == isOnFace && distanceTo(&figure) < kFigureRange) {
 			figures.push_back(&figure);
 		}
 	}
@@ -405,11 +453,11 @@ void Renderer::drawFigures(const Scene& scene, const Matrix& matrix) {
 	glActiveTexture(GL_TEXTURE0);
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+	if (isOnFace) {
+		glDisable(GL_DEPTH_TEST);
+	}
 	for (std::size_t i = 0; i < figures.size(); ++i) {
 		glBindTexture(GL_TEXTURE_2D, m_sheets[static_cast<int>(sheetOf(*figures[i]))].texture);
-		if (figures[i]->isOnFace) {
-			glDisable(GL_DEPTH_TEST); // van las últimas, y ninguna pared las tapa
-		}
 		glDrawArrays(GL_TRIANGLES, static_cast<GLint>(6 * i), 6);
 	}
 	glEnable(GL_DEPTH_TEST);
@@ -486,6 +534,7 @@ void Renderer::draw(const Scene& scene, const Viewport& view, float lineScale) {
 	m_points.setData(scene.points.data(), scene.points.size());
 	m_solids.setData(scene.solids.data(), scene.solids.size());
 	setDoors(scene.doors);
+	setPanes(scene.panes);
 
 	glViewport(left, bottom, width, height);
 	glClearColor(0.02f, 0.025f, 0.045f, 1);
@@ -522,7 +571,10 @@ void Renderer::draw(const Scene& scene, const Viewport& view, float lineScale) {
 	if (scene.walls) {
 		// En la malla, solo los que se ven de verdad: a través de las paredes serían un lío.
 		drawProps(scene, matrix);
-		drawFigures(scene, matrix);
+		drawPanes(scene, matrix, false);
+		drawFigures(scene, matrix, false);
+		drawPanes(scene, matrix, true);
+		drawFigures(scene, matrix, true);
 	}
 	drawGuides(scene, matrix, width, height, lineScale);
 	glDisable(GL_SCISSOR_TEST);

@@ -36,6 +36,7 @@ cpp/
 | `character.h` | `Character`: un explorador, un robot o un bicho: por dónde pasea, cómo se aparta y, si es un bicho, a dónde huye |
 | `door.h` | `Door`: una puerta sin llave o la tapa de una trampilla, y cómo se reparten solas (`placeDoors`) |
 | `secret.h` | `Secret`: una puerta secreta durante la partida, y cómo se reparten solas (`placeSecrets`) |
+| `window.h` | `Window`: una ventana durante la partida, qué cielo se ve por ella (`skyOf`), dónde caben y cómo se reparten solas (`placeWindows`) |
 | `lock.h` | `Lock`: una puerta de color y su llave, dónde se ponen, qué hace falta abrir y el camino entero a la salida |
 | `cheats.h` | `Cheats`: qué trucos están puestos, y los códigos que los ponen |
 | `language.h` | `tr`: los textos del juego en el idioma elegido, y sus traducciones |
@@ -50,7 +51,7 @@ cpp/
 | `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), dónde caben (`fitsProp`) y cómo se reparten solos: los sueltos (`placeProps`) y lámparas, apliques, alcantarillas y desagües (`placeFixtures`) |
 | `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`) y desde dónde se ve al jugador (`sightAt`) |
 | `discovery.h` | `Discovery`: lo que el jugador ha descubierto, pisándolo o viéndolo; es lo que sale en el mapa |
-| `session.h` | `Session`: una partida, con jugador, cristales, llaves, puertas, secretos, vigilantes, arañas y corazones, personajes, linterna, armas, reloj, pista y estrellas |
+| `session.h` | `Session`: una partida, con jugador, cristales, llaves, puertas, secretos, ventanas, vigilantes, arañas y corazones, personajes, linterna, armas, reloj, pista y estrellas |
 | `hearing.h` | con qué fuerza llegan a cada oído los vigilantes y la salida, y cuánto eco hay |
 | `progress.h` | `Progress`: lo que se guarda entre partidas |
 
@@ -62,7 +63,7 @@ cpp/
 | `render/shaders.h` | los programas de la tarjeta gráfica (GLSL) |
 | `render/renderer.h` | `Scene`, lo que hay que dibujar, y `Renderer`, que lo dibuja en 3D |
 | `render/texture_maker.h` | ladrillo, piedra, metal, madera y azulejo, pintados con código |
-| `render/prop_maker.h` | la forma de cada objeto, construida con triángulos (`buildProps`) |
+| `render/prop_maker.h` | la forma de cada objeto y el marco de cada ventana, con triángulos (`buildProps`) |
 | `render/figure.h` | los vigilantes, las arañas, los personajes, las armas y las chispas: qué hoja de dibujos usa cada uno, y qué dibujo toca y dónde se pone (`placeBoard`) |
 | `render/picture.h` | `Picture`: leer un PNG y agrandarlo sin que se noten los píxeles |
 | `render/sprite_files.h` | los PNG de `assets/sprites`, que van dentro del programa |
@@ -133,6 +134,12 @@ cpp/
   `layoutWithoutSecrets` da el laberinto como se ve al empezar, y con él se reparte y se comprueba todo lo que no debe
   depender de ellas. `Session::push` la abre y `raiseSecrets` la sube: con tres cuartos de su altura ya se pasa, y
   entonces se abre en los tres laberintos.
+- Las ventanas van en `Blueprint::windows`, dichas siempre desde el mismo lado (`windowAt`), como las puertas. `openWindows`
+  las apunta en `Maze::windows`, que solo se rellena en `walls()` y al dibujar: así, quien busca caminos no se entera de
+  que existen, y la vista (`canSee`, `Discovery::look`) y las balas (`traceShot`) sí. Si al otro lado no se puede estar,
+  dan afuera (`beyondWindow` da -1).
+- La pared de una ventana se dibuja en cuatro trozos alrededor del hueco (`cutPanel`). El hueco se dibuja aparte y dos
+  veces: antes de las figuras, el paisaje, y después, el vidrio, que deja ver lo de detrás.
 - El mapa se descubre con la vista: en cada instante, `Discovery::look` sigue cuatro miradas repartidas por la pantalla,
   de celda en celda, hasta la primera pared o puerta cerrada, y apunta los lados que tocan. Con eso, `FloorMap` recorta
   el plano y se lo da a `PlanView`, y `buildMapScene` dibuja el mapa en 3D.
@@ -154,7 +161,7 @@ cpp/
 - `App` tiene los trucos (`Cheats`) y se los pasa a `Session`, que aplica los de la partida. La velocidad y el mapa
   entero los aplica `App`.
 - `progress.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Van por nombre
-  interno (`n01` a `n21`, generados; `h01` a `h14`, hechos a mano), así que se puede cambiar el orden. Los niveles
+  interno (`n01` a `n21`, generados; `h01` a `h15`, hechos a mano), así que se puede cambiar el orden. Los niveles
   propios van igual, con un número sacado de su contenido.
 - `levels/*.txt`: un nivel propio por fichero, siempre en inglés. El formato está en el README.
 

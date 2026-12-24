@@ -12,7 +12,7 @@ namespace meshmaze {
 
 enum class Sound {
 	MenuMove, MenuPick, Step, Landing, Crystal, Hint, Win, Alert, Caught, Key, Door, Locked, Bite, Skitter, Creak, Switch, Secret, Push,
-	Shot, Blast, Empty, Draw, Weapon, Ammo, Hurt, Death,
+	Shot, Blast, Empty, Draw, Weapon, Ammo, Hurt, Glass, Death,
 };
 inline constexpr int kSoundCount = static_cast<int>(Sound::Death) + 1; // Death tiene que seguir siendo el último
 

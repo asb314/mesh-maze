@@ -6,6 +6,7 @@
 #include "core/lock.h"
 #include "core/random.h"
 #include "core/secret.h"
+#include "core/window.h"
 
 #include <algorithm>
 
@@ -142,6 +143,11 @@ DoorPlan doorAt(const Maze& maze, int cell, int direction, bool isSecret) {
 	return signOf(direction) > 0 ? DoorPlan{cell, direction, isSecret} : DoorPlan{maze.neighborOf(cell, direction), oppositeOf(direction), isSecret};
 }
 
+WindowPlan windowAt(const Maze& maze, int cell, int direction, bool hasGlass) {
+	const int beyond = maze.neighborOf(cell, direction);
+	return signOf(direction) > 0 || beyond < 0 ? WindowPlan{cell, direction, hasGlass} : WindowPlan{beyond, oppositeOf(direction), hasGlass};
+}
+
 bool LockPlan::isAt(const Maze& maze, int fromCell, int fromDirection) const {
 	return hasDoor() && maze.joins(cell, direction, fromCell, maze.neighborOf(fromCell, fromDirection));
 }
@@ -166,6 +172,12 @@ const DoorPlan* Blueprint::findDoor(int cell, int direction) const {
 
 bool Blueprint::hasSecrets() const {
 	return std::any_of(doors.begin(), doors.end(), [](const DoorPlan& door) { return door.isSecret; });
+}
+
+const WindowPlan* Blueprint::findWindow(int cell, int direction) const {
+	const WindowPlan place = windowAt(layout, cell, direction);
+	const auto found = std::find_if(windows.begin(), windows.end(), [&](const WindowPlan& window) { return window.cell == place.cell && window.direction == place.direction; });
+	return found == windows.end() ? nullptr : &*found;
 }
 
 bool Blueprint::hasWeapons() const {
@@ -194,12 +206,21 @@ std::vector<Prop> propsOf(const Blueprint& blueprint) {
 	}
 	std::vector<Prop> props = placeProps(blueprint.layout, blueprint.materials, blueprint.seed);
 	placeFixtures(props, blueprint.layout, blueprint.materials, blueprint.lights, blueprint.seed);
+	std::erase_if(props, [&](const Prop& prop) { return blueprint.findWindow(prop.cell, prop.wall) != nullptr; });
 	return props;
 }
 
 std::vector<Light> lightsOf(const Blueprint& blueprint) {
 	const Maze& maze = blueprint.layout;
 	std::vector<Light> lights = blueprint.lights;
+	Maze open = maze; // con sus ventanas
+	openWindows(open, blueprint);
+	for (int cell = 0; cell < maze.cellCount(); ++cell) {
+		for (const int direction : {East, West, South, North}) {
+			const bool isOutside = open.hasWindow(cell, direction) && open.beyondWindow(cell, direction) < 0;
+			lights[cell] = isOutside && lights[cell] == Light::Dark ? Light::Dim : lights[cell];
+		}
+	}
 	for (const Prop& prop : propsOf(blueprint)) {
 		if (!isLit(prop) || blueprint.lights[prop.cell] == Light::Lit) {
 			continue;
@@ -208,7 +229,7 @@ std::vector<Light> lightsOf(const Blueprint& blueprint) {
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
 			// Por una trampilla no pasa bastante luz, y una puerta la tapa.
 			const bool isWay = maze.hasLink(prop.cell, direction) && !(blueprint.gravity && axisOf(direction) == 1) && !blueprint.hasDoor(prop.cell, direction);
-			const int beyond = isWay ? maze.neighborOf(prop.cell, direction) : -1;
+			const int beyond = isWay ? maze.neighborOf(prop.cell, direction) : open.beyondWindow(prop.cell, direction);
 			if (beyond >= 0 && lights[beyond] == Light::Dark) {
 				lights[beyond] = Light::Dim;
 			}
@@ -312,6 +333,9 @@ Blueprint createBlueprint(const Level& level) {
 		setLink(blueprint.layout, secret.cell, secret.direction, true);
 	}
 	blueprint.items = placeItems(blueprint, level.weapons);
+	if (level.hasWindows) {
+		blueprint.windows = placeWindows(blueprint);
+	}
 	return blueprint;
 }
 

@@ -50,18 +50,25 @@ bool hasWall(const Maze& maze, int axis, int plane, Cell cell) {
 	return !maze.hasLink(maze.indexOf(cell), axis * 2);
 }
 
-// ¿Se puede estar en alguna de las dos celdas que separa ese panel? En el borde solo hay una.
-bool isInUse(const Maze& maze, int axis, int plane, Cell cell) {
+// ¿Cumple algo alguna de las dos celdas que separa ese panel? En el borde solo hay una. `condition` recibe la celda y hacia
+// dónde le queda el panel.
+template <typename Condition>
+bool isAnySide(const Maze& maze, int axis, int plane, Cell cell, Condition condition) {
 	for (const int side : {plane - 1, plane}) {
 		cell[axis] = side;
-		if (side >= 0 && side < maze.size[axis]) {
-			const int index = maze.indexOf(cell);
-			if (maze.links[index] != 0 || index == maze.start) {
-				return true;
-			}
+		if (side >= 0 && side < maze.size[axis] && condition(maze.indexOf(cell), axis * 2 + (side < plane ? 0 : 1))) {
+			return true;
 		}
 	}
 	return false;
+}
+
+bool isInUse(const Maze& maze, int axis, int plane, const Cell& cell) {
+	return isAnySide(maze, axis, plane, cell, [&](int index, int) { return maze.isInUse(index); });
+}
+
+bool hasWindow(const Maze& maze, int axis, int plane, const Cell& cell) {
+	return isAnySide(maze, axis, plane, cell, [&](int index, int direction) { return maze.hasWindow(index, direction); });
 }
 
 } // namespace
@@ -84,6 +91,11 @@ int Maze::neighborOf(int index, int direction) const {
 bool Maze::joins(int index, int direction, int one, int other) const {
 	const int neighbor = neighborOf(index, direction);
 	return (one == index && other == neighbor) || (one == neighbor && other == index);
+}
+
+int Maze::beyondWindow(int index, int direction) const {
+	const int beyond = neighborOf(index, direction);
+	return beyond >= 0 && hasWindow(index, direction) && hasWindow(beyond, oppositeOf(direction)) ? beyond : -1;
 }
 
 int Maze::linkCount(int index) const {
@@ -209,6 +221,26 @@ Panel panelAt(const Maze& maze, int cell, int direction) {
 	return panel;
 }
 
+std::vector<Panel> cutPanel(const Panel& panel, const Panel& hole) {
+	const auto& [u0, v0] = hole.from;
+	const auto& [u1, v1] = hole.to;
+	return {
+		{panel.axis, panel.corner, {0, 0}, {1, v0}},
+		{panel.axis, panel.corner, {0, v1}, {1, 1}},
+		{panel.axis, panel.corner, {0, v0}, {u0, v1}},
+		{panel.axis, panel.corner, {u1, v0}, {1, v1}},
+	};
+}
+
+Panel windowIn(const Panel& panel) {
+	// En las paredes de eje x, la primera medida es la altura; en las de eje z, la segunda.
+	const bool isHeightFirst = panel.axis == 0;
+	Panel hole = panel;
+	hole.from = isHeightFirst ? std::array{kWindowLow, kWindowFrom} : std::array{kWindowFrom, kWindowLow};
+	hole.to = isHeightFirst ? std::array{kWindowHigh, kWindowTo} : std::array{kWindowTo, kWindowHigh};
+	return hole;
+}
+
 std::vector<Panel> listWalls(const Maze& maze) {
 	std::vector<Panel> walls;
 	for (int axis = 0; axis < 3; ++axis) {
@@ -221,8 +253,9 @@ std::vector<Panel> listWalls(const Maze& maze) {
 					cell[u] = i;
 					cell[v] = j;
 					if (hasWall(maze, axis, plane, cell) && isInUse(maze, axis, plane, cell)) {
+						const bool isPierced = hasWindow(maze, axis, plane, cell);
 						cell[axis] = plane;
-						walls.push_back({axis, cell});
+						walls.push_back({axis, cell, {0, 0}, {1, 1}, isPierced});
 					}
 				}
 			}
@@ -240,10 +273,8 @@ std::vector<Panel> listHatchPanels(const Maze& maze) {
 		}
 		Cell corner = maze.cellOf(index);
 		corner[1] += 1;
-		panels.push_back({1, corner, {0, 0}, {1, kHatchFrom}});
-		panels.push_back({1, corner, {0, kHatchTo}, {1, 1}});
-		panels.push_back({1, corner, {0, kHatchFrom}, {kHatchFrom, kHatchTo}});
-		panels.push_back({1, corner, {kHatchTo, kHatchFrom}, {1, kHatchTo}});
+		const std::vector<Panel> parts = cutPanel({1, corner}, {1, corner, {kHatchFrom, kHatchFrom}, {kHatchTo, kHatchTo}});
+		panels.insert(panels.end(), parts.begin(), parts.end());
 	}
 	return panels;
 }

@@ -14,6 +14,7 @@
 #include "core/secret.h"
 #include "core/spiderling.h"
 #include "core/weapon.h"
+#include "core/window.h"
 
 #include <array>
 #include <optional>
@@ -28,6 +29,7 @@ enum Star : unsigned { StarExit = 1, StarCrystals = 2, StarTime = 4 };
 enum class GameEvent {
 	Step, Landed, CrystalTaken, ExitReached, GuardAlerted, Caught, KeyTaken, DoorOpened, DoorBlocked, FlashlightTaken, Bitten, SpiderlingLanded,
 	DoorMoved, SecretFound, WallPushed, WeaponTaken, AmmoTaken, WeaponChanged, PistolFired, ShotgunFired, GunEmpty, EnemyHurt, EnemyKilled,
+	GlassBroken,
 };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. En el inicio se cura.
@@ -84,7 +86,8 @@ public:
 	bool hasGravity() const { return m_blueprint.gravity; }
 	// El laberinto por el que se puede ir ahora: una puerta que pide su llave es un paso que falta.
 	const Maze& maze() const { return m_maze; }
-	// Contra lo que se choca y lo que tapa la vista: aquí también faltan las puertas sin llave que están cerradas.
+	// Contra lo que se choca y lo que tapa la vista: aquí también faltan las puertas sin llave que están cerradas, y están
+	// las ventanas.
 	const Maze& walls() const { return m_walls; }
 	// El mismo, con todas las puertas abiertas menos las secretas que nadie ha empujado aún.
 	const Maze& layout() const { return m_layout; }
@@ -108,6 +111,7 @@ public:
 	const std::vector<Door>& doors() const { return m_doors; }
 	const std::vector<Secret>& secrets() const { return m_secrets; }
 	int foundSecrets() const;
+	const std::vector<Window>& windows() const { return m_windows; }
 	// Puerta cerrada que el jugador tiene delante sin su llave, o -1.
 	int blockingLock() const { return m_blockingLock; }
 	bool hasFlashlight() const { return m_hasFlashlight; }
@@ -182,6 +186,7 @@ private:
 	void sendToStart();
 	void shoot();
 	std::vector<Hit> traceWeapon(Weapon weapon) const;
+	void breakGlass(int cell, int direction);
 	void makeNoise(int reach);
 	int sightHere() const;
 	double pace() const;
@@ -196,6 +201,7 @@ private:
 	std::vector<Lock> m_locks;
 	std::vector<Door> m_doors;
 	std::vector<Secret> m_secrets;
+	std::vector<Window> m_windows;
 	int m_blockingLock = -1;
 	std::vector<Crystal> m_crystals;
 	std::vector<Guard> m_guards;

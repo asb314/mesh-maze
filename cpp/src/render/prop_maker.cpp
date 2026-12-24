@@ -1,6 +1,7 @@
 #include "render/prop_maker.h"
 
 #include "core/random.h"
+#include "core/window.h"
 #include "render/shape.h"
 
 #include <algorithm>
@@ -529,6 +530,44 @@ void addSconce(Shape& body, Shape& glass, int model, bool isOn) {
 	}
 }
 
+// La mitad de un marco: la que asoma por una de las caras de la pared. Con vidrio lleva también travesaños, arriba, para que
+// no tapen lo que se mira de frente.
+void addWindow(Shape& shape, Material material, bool hasGlass) {
+	const auto colorOf = [&]() -> Color {
+		switch (material) {
+		case Material::Brick:
+			return {0.78, 0.74, 0.66};
+		case Material::Stone:
+			return {0.5, 0.5, 0.52};
+		case Material::Metal:
+			return {0.4, 0.45, 0.52};
+		case Material::Wood:
+			return {0.46, 0.29, 0.15};
+		case Material::Tile:
+			return {0.86, 0.88, 0.86};
+		default:
+			return {0.8, 0.82, 0.88};
+		}
+	};
+	constexpr double kDepth = 0.045;
+	constexpr double kHalfWidth = (kWindowTo - kWindowFrom) / 2;
+	constexpr double kHalfHeight = (kWindowHigh - kWindowLow) / 2;
+	constexpr double kMiddle = (kWindowHigh + kWindowLow) / 2;
+	const Color color = colorOf();
+	const double wide = hasGlass ? 0.016 : 0.028; // la mitad de lo ancho que es el marco; sin vidrio, más recio
+	for (const int side : {-1, 1}) {
+		shape.box({side * (kHalfWidth + wide), kMiddle, kDepth / 2}, {wide, kHalfHeight, kDepth / 2}, 0, color);
+	}
+	shape.box({0, kWindowHigh + wide, kDepth / 2}, {kHalfWidth + 2 * wide, wide, kDepth / 2}, 0, shade(color, 0.92));
+	// El alféizar sobresale.
+	shape.box({0, kWindowLow - 0.018, 0.04}, {kHalfWidth + 2 * wide + 0.02, 0.018, 0.04}, 0, shade(color, 1.08));
+	if (hasGlass) {
+		constexpr double kBar = kWindowHigh - 0.14;
+		shape.box({0, (kBar + kWindowHigh) / 2, 0.005}, {0.008, (kWindowHigh - kBar) / 2, 0.005}, 0, shade(color, 0.9));
+		shape.box({0, kBar, 0.005}, {kHalfWidth, 0.008, 0.005}, 0, shade(color, 0.9));
+	}
+}
+
 } // namespace
 
 std::vector<float> buildProps(const Blueprint& plan) {
@@ -574,6 +613,23 @@ std::vector<float> buildProps(const Blueprint& plan) {
 		case PropKind::Sconce:
 			addSconce(shape, glass, prop.variant % kLampModels, isLit(prop));
 			break;
+		}
+	}
+	const Maze& maze = plan.layout;
+	for (const WindowPlan& window : plan.windows) {
+		const int beyond = maze.neighborOf(window.cell, window.direction);
+		if (!maze.isInUse(window.cell) && (beyond < 0 || !maze.isInUse(beyond))) {
+			continue; // ahí no hay ni pared
+		}
+		// Medio marco por cada cara, con la luz de su celda. Por la de fuera, la misma que por dentro.
+		for (const bool isBeyond : {false, true}) {
+			const int cell = isBeyond && beyond >= 0 ? beyond : window.cell;
+			Frame frame = frameOf(maze, {PropKind::Picture, window.cell, window.direction});
+			frame.origin[axisOf(window.direction)] = panelAt(maze, window.cell, window.direction).corner[axisOf(window.direction)];
+			frame.origin[1] = maze.cellOf(window.cell)[1];
+			frame.out = isBeyond ? frame.out * -1 : frame.out;
+			Shape shape(values, frame, {static_cast<float>(brightnessOf(lights[cell]))});
+			addWindow(shape, plan.materials[cell], window.hasGlass);
 		}
 	}
 	return values;

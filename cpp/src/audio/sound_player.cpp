@@ -200,6 +200,14 @@ std::vector<float> makeSamples(Sound sound) {
 			addNote(samples, 0.055 * bullet, 1250 + 180 * (bullet % 2), 0.05, 0.08);
 		}
 		break;
+	case Sound::Glass: // el golpe y los trozos, que caen tintineando
+		addNoise(samples, 0, 0.12, 0.95, 0.4);
+		for (int shard = 0; shard < 14; ++shard) {
+			const double start = 0.02 + 0.045 * shard + 0.02 * (shard * 5 % 3);
+			addNote(samples, start, 2300 + 370 * (shard * 7 % 11), 0.09, 0.06);
+			addNoise(samples, start, 0.03, 0.95, 0.1);
+		}
+		break;
 	case Sound::Hurt:
 		addNoise(samples, 0, 0.08, 0.15, 0.7);
 		addGrowl(samples, 190, 120, 0.32, 0.5);

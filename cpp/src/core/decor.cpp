@@ -86,7 +86,7 @@ std::vector<PanelLook> dressPanels(
 		// Una de cada cuatro paredes lleva algo: una grieta (en metal, no) o una tubería. En el suelo y el techo, solo
 		// grietas, y los trozos de alrededor de una trampilla se quedan como están.
 		const double roll = random.next();
-		const bool isWhole = panel.from == Panel{}.from && panel.to == Panel{}.to;
+		const bool isWhole = panel.from == Panel{}.from && panel.to == Panel{}.to && !panel.hasWindow;
 		const bool isMetal = look.low == Material::Metal || look.high == Material::Metal;
 		if (isWhole && roll < 0.12) {
 			look.detail = panel.axis == 1 ? Detail::None : Detail::Pipe;

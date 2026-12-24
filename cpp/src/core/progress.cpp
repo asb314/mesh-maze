@@ -75,7 +75,7 @@ std::string Progress::toText() const {
 	text << "difficulty " << static_cast<int>(difficulty) << '\n';
 	text << "free " << freeMaze.size << ' ' << freeMaze.gravity << ' ' << freeMaze.longCorridors << ' '
 		 << static_cast<int>(freeMaze.material) << ' ' << freeMaze.guards << ' '
-		 << freeMaze.doors << ' ' << static_cast<int>(freeMaze.lighting) << ' ' << freeMaze.spiders << ' ' << freeMaze.plainDoors << ' ' << freeMaze.secrets << ' ' << freeMaze.weapons << '\n';
+		 << freeMaze.doors << ' ' << static_cast<int>(freeMaze.lighting) << ' ' << freeMaze.spiders << ' ' << freeMaze.plainDoors << ' ' << freeMaze.secrets << ' ' << freeMaze.weapons << ' ' << freeMaze.hasWindows << '\n';
 	return text.str();
 }
 
@@ -139,6 +139,7 @@ Progress Progress::fromText(const std::string& text) {
 			progress.freeMaze.plainDoors = values.size() > 8 ? std::clamp(values[8], 0, kMaxPlainDoors) : 0;
 			progress.freeMaze.secrets = values.size() > 9 ? std::clamp(values[9], 0, kMaxSecrets) : 0;
 			progress.freeMaze.weapons = values.size() > 10 ? std::clamp(values[10], 0, kWeaponCount) : 0;
+			progress.freeMaze.hasWindows = values.size() <= 11 || values[11] != 0;
 		}
 	}
 	return progress;

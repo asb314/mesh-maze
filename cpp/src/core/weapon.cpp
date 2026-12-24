@@ -35,6 +35,7 @@ const WeaponTraits& traitsOf(Weapon weapon) {
 }
 
 Hit traceShot(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, const std::vector<Target>& targets, double help) {
+	Hit hit;
 	Vec3 point = from;
 	int cell = walls.indexAt(from);
 	for (double range = 0;; range += kStep) {
@@ -42,10 +43,12 @@ Hit traceShot(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim
 			const Vec3 way = targets[i].position - point;
 			const double radius = std::min(kWidest, targets[i].radius + help * range);
 			if (targets[i].radius > 0 && way[0] * way[0] + way[2] * way[2] < radius * radius && std::abs(way[1]) < kHalfHeight) {
-				return {point, static_cast<int>(i)};
+				hit.position = point;
+				hit.target = static_cast<int>(i);
+				return hit;
 			}
 		}
-		// Al salir de una celda tiene que haber paso. Por las esquinas se cruzan dos a la vez: se miran de uno en uno.
+		// Al salir de una celda tiene que haber paso o ventana. Por las esquinas se cruzan dos a la vez: se miran de uno en uno.
 		const Vec3 next = point + aim * kStep;
 		for (int axis = 0; axis < 3; ++axis) {
 			const int change = static_cast<int>(std::floor(next[axis])) - walls.cellOf(cell)[axis];
@@ -53,10 +56,21 @@ Hit traceShot(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim
 				continue;
 			}
 			const int direction = axis * 2 + (change > 0 ? 0 : 1);
-			if (!walls.hasLink(cell, direction) || (gravity && axis == 1 && !isInHatch(next))) {
-				return {point - aim * (2 * kStep), -1}; // un poco antes, para que la chispa no quede dentro
+			if (walls.hasLink(cell, direction) && !(gravity && axis == 1 && !isInHatch(next))) {
+				cell = walls.neighborOf(cell, direction);
+				continue;
 			}
-			cell = walls.neighborOf(cell, direction);
+			if (!walls.hasWindow(cell, direction) || !isInWindow(next, axis)) {
+				hit.position = point - aim * (2 * kStep); // un poco antes, para que la chispa no quede dentro
+				return hit;
+			}
+			hit.windows.push_back({cell, direction});
+			cell = walls.beyondWindow(cell, direction);
+			if (cell < 0) {
+				hit.position = next;
+				hit.isOutside = true;
+				return hit;
+			}
 		}
 		point = next;
 	}

@@ -37,12 +37,11 @@ bool canSee(const Maze& maze, bool gravity, int from, int to, int sight) {
 		}
 		direction = axis * 2 + (b[axis] < a[axis] ? 1 : 0);
 	}
-	for (int cell = from; cell != to; cell = maze.neighborOf(cell, direction)) {
-		if (!maze.hasLink(cell, direction)) {
-			return false;
-		}
+	int cell = from;
+	while (cell != to && cell >= 0) {
+		cell = maze.hasLink(cell, direction) ? maze.neighborOf(cell, direction) : maze.beyondWindow(cell, direction);
 	}
-	return true;
+	return cell >= 0;
 }
 
 Guard::Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed, bool inOrder, int health)

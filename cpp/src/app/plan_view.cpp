@@ -127,6 +127,7 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 	drawTrail(canvas, maze, floor, marks.wayOut, marks.wayColor);
 	drawPatrol(canvas, plan, floor, marks);
 	drawWalls(canvas, maze, floor, marks);
+	drawWindows(canvas, plan, floor);
 	drawProps(canvas, maze, floor, marks);
 	drawCharacters(canvas, maze, floor, marks);
 	drawThings(canvas, plan, floor, marks);
@@ -304,6 +305,19 @@ void PlanView::drawDoor(Canvas& canvas, const Maze& maze, int floor, int cell, i
 			canvas.fillRect(rect, color, 3);
 			canvas.drawTextIn(rect, way == Up ? "▲" : "▼", rect.w * 0.8f, palette::kDark);
 		}
+	}
+}
+
+// Una ventana: una barra clara en su pared. Sin vidrio, solo los dos bordes del hueco.
+void PlanView::drawWindows(Canvas& canvas, const Blueprint& plan, int floor) const {
+	const float thickness = std::clamp(m_side * 0.14f, 3.0f, 8.0f);
+	for (const WindowPlan& window : plan.windows) {
+		const Cell cell = plan.layout.cellOf(window.cell);
+		if (cell[1] != floor) {
+			continue;
+		}
+		canvas.fillRect(sideOf(cell, window.direction, 0.62f, thickness), palette::lockRgba(window.hasGlass ? kGlassColor : kOpeningColor), 1);
+		canvas.fillRect(sideOf(cell, window.direction, window.hasGlass ? 0.5f : 0.46f, thickness * (window.hasGlass ? 0.3f : 1)), palette::kDark);
 	}
 }
 

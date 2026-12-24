@@ -1125,4 +1125,37 @@ lights 1
 ...........
 )";
 
+// El mirador. Desde el principio se ve la salida, detrás de dos ventanas, pero se entra por el otro lado. La galería tiene
+// ventanas a los dos lados: por las de dentro se vigila la ronda, y también es por donde él descubre al jugador.
+const char* const kLookoutDrawing = R"(mesh-maze 1
+gravity: yes
+guard 1: route 3,1,3 7,1,3 7,1,5 3,1,5
+
+floor 1
++---+-=-+---+-=-+---+-=-+---+-=-+---+
+|                 S                 |
++   +---+-:-+---+-:-+---+-:-+---+   +
+=   | *                         |   =
++   +   +   +---+   +---+   +   +   +
+|   :     1                     :   |
++   +   +   +   +-:-+   +   +   +   +
+=   |           | E |           | P =
++   +   +   +   +   +   +   +   +   +
+|   :                           :   |
++   +   +   +---+   +---+   +   +   +
+=   |                         * |   =
++   +---+-:-+---+   +---+-:-+---+   +
+| *                                 |
++---+-=-+---+-=-+---+-=-+---+-=-+---+
+
+walls 1
+WWWWWWWWW
+WSSSSSSSW
+WSSSSSSSW
+WSSSTSSSW
+WSSSSSSSW
+WSSSSSSSW
+WWWWWWWWW
+)";
+
 } // namespace meshmaze

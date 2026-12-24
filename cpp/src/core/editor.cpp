@@ -1,5 +1,7 @@
 #include "core/editor.h"
 
+#include "core/window.h"
+
 #include <algorithm>
 #include <utility>
 
@@ -68,6 +70,13 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 			}
 		}
 	}
+	for (const auto& [one, other] : {std::pair{&after.windows, &before.windows}, {&before.windows, &after.windows}}) {
+		for (const WindowPlan& window : *one) {
+			if (std::find(other->begin(), other->end(), window) == other->end()) {
+				return window.cell;
+			}
+		}
+	}
 	for (int color = 0; color < kMaxDoors; ++color) {
 		const LockPlan& one = after.locks[color];
 		const LockPlan& other = before.locks[color];
@@ -98,9 +107,10 @@ void Editor::begin() {
 }
 
 void Editor::commit() {
+	std::erase_if(m_blueprint.windows, [&](const WindowPlan& other) { return !fitsWindow(m_blueprint, other.cell, other.direction); });
 	if (m_blueprint.props) {
 		// Los objetos que se han quedado sin pared, sin suelo o sin techo desaparecen.
-		std::erase_if(*m_blueprint.props, [&](const Prop& other) { return !fitsProp(m_blueprint.layout, other); });
+		std::erase_if(*m_blueprint.props, [&](const Prop& other) { return !fitsHere(other); });
 	}
 	if (m_blueprint.characters) {
 		// Y los personajes que se han quedado sin suelo, o a los que se les ha puesto algo encima.
@@ -380,6 +390,10 @@ void Editor::applyLock(const Spot& spot) {
 		}
 		return;
 	}
+	if (m_isErasing ? plan.findWindow(spot.cell, spot.direction) != nullptr : lock >= kGlassColor) {
+		applyWindow(spot);
+		return;
+	}
 	const int beyond = plan.layout.neighborOf(spot.cell, spot.direction);
 	if (beyond < 0 || (lock == kSecretColor && axisOf(spot.direction) == 1 && !m_isErasing)) {
 		return; // en un suelo no hay secretos: con gravedad, no se podrían empujar
@@ -400,6 +414,31 @@ void Editor::applyLock(const Spot& spot) {
 		plan.locks[lock].cell = spot.cell;
 		plan.locks[lock].direction = spot.direction;
 	}
+}
+
+// Una ventana, en una pared o donde había un paso o una puerta. Donde hay otra, la cambia.
+void Editor::applyWindow(const Spot& spot) {
+	Blueprint& plan = m_blueprint;
+	const WindowPlan window = windowAt(plan.layout, spot.cell, spot.direction, lock == kGlassColor);
+	const auto isHere = [&](const WindowPlan& other) { return other.cell == window.cell && other.direction == window.direction; };
+	if (m_isErasing) {
+		std::erase_if(plan.windows, isHere);
+		return;
+	}
+	Blueprint walled = plan; // para saber si cabe cuando ya no haya paso
+	if (plan.layout.hasLink(spot.cell, spot.direction)) {
+		setLink(walled.layout, spot.cell, spot.direction, false);
+	}
+	if (fitsWindow(walled, spot.cell, spot.direction)) {
+		std::erase_if(plan.windows, isHere);
+		setPassage(spot.cell, spot.direction, false);
+		plan.windows.push_back(window);
+	}
+}
+
+// ¿Cabe ese objeto, contando con las ventanas?
+bool Editor::fitsHere(const Prop& other) const {
+	return fitsProp(m_blueprint.layout, other) && !m_blueprint.findWindow(other.cell, other.wall);
 }
 
 // El objeto que toca poner, sin decidir aún dónde.
@@ -451,7 +490,7 @@ void Editor::applyProp(const Spot& spot) {
 			}
 			mine.variant = nextVariantOf(*found);
 		}
-		if (fitsProp(m_blueprint.layout, mine)) {
+		if (fitsHere(mine)) {
 			*found = mine;
 			m_blueprint.props = props;
 		}
@@ -459,7 +498,7 @@ void Editor::applyProp(const Spot& spot) {
 	}
 	for (const int wall : {North, West, South, East, Up, Down}) {
 		mine.wall = wall;
-		if ((isAnyWall || side == wall) && fitsProp(m_blueprint.layout, mine)) {
+		if ((isAnyWall || side == wall) && fitsHere(mine)) {
 			// Uno distinto del último de su clase, para que no salgan todos iguales.
 			const auto last = std::find_if(props.rbegin(), props.rend(), [&](const Prop& other) {
 				return other.kind == mine.kind && isLit(other) == isLit(mine);
@@ -684,6 +723,10 @@ void Editor::resize(const Cell& size) {
 		other.cell = beyond < 0 ? -1 : move(other.cell);
 	}
 	std::erase_if(plan.doors, [](const DoorPlan& other) { return other.cell < 0; });
+	for (WindowPlan& other : plan.windows) {
+		other.cell = move(other.cell); // si al otro lado ya no hay nada, da afuera
+	}
+	std::erase_if(plan.windows, [](const WindowPlan& other) { return other.cell < 0; });
 	for (LockPlan& other : plan.locks) {
 		const int beyond = other.hasDoor() ? move(from.neighborOf(other.cell, other.direction)) : -1;
 		other.cell = beyond < 0 ? -1 : move(other.cell);

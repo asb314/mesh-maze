@@ -58,6 +58,12 @@ Blueprint describeKnown(const Session& session, bool showAll) {
 			plan.doors.push_back({secret.cell, secret.direction, true});
 		}
 	}
+	plan.windows.clear();
+	for (const Window& window : session.windows()) {
+		if (isSideKnown(window.cell, window.direction)) {
+			plan.windows.push_back({window.cell, window.direction, window.glass == Window::Glass::Whole});
+		}
+	}
 	return plan;
 }
 

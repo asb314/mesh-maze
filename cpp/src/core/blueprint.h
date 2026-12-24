@@ -61,6 +61,18 @@ struct DoorPlan {
 // La que tapa ese paso, dicha siempre igual: se vea desde el lado que se vea.
 DoorPlan doorAt(const Maze& maze, int cell, int direction, bool isSecret = false);
 
+// Una ventana en esa pared (window.h). Nunca en un suelo o un techo.
+struct WindowPlan {
+	int cell = 0;
+	int direction = East;
+	bool hasGlass = true; // si no, es solo el hueco
+
+	bool operator==(const WindowPlan&) const = default;
+};
+
+// Como doorAt. En las paredes de fuera no hay otro lado desde el que decirla: ahí vale cualquier dirección.
+WindowPlan windowAt(const Maze& maze, int cell, int direction, bool hasGlass = true);
+
 // El plano de un nivel: todo lo que hay y dónde está, antes de empezar a jugar. De aquí sale una partida
 // (Session), venga de una receta (Level), de un fichero (blueprint_text.h) o del editor (editor.h).
 struct Blueprint {
@@ -76,6 +88,7 @@ struct Blueprint {
 	std::vector<int> crystals;
 	std::array<LockPlan, kMaxDoors> locks; // una por color, en el orden de palette.h
 	std::vector<DoorPlan> doors;		   // las que no llevan llave, también las secretas
+	std::vector<WindowPlan> windows;
 	std::vector<GuardPlan> guards;
 	std::vector<ItemPlan> items; // las armas y la munición
 	std::optional<std::vector<CharacterPlan>> characters; // los personajes, igual que los objetos (ver charactersOf)
@@ -89,6 +102,8 @@ struct Blueprint {
 	// La que no lleva llave y tapa ese lado de esa celda, o nullptr.
 	const DoorPlan* findDoor(int cell, int direction) const;
 	bool hasSecrets() const;
+	// La ventana de ese lado de esa celda, o nullptr.
+	const WindowPlan* findWindow(int cell, int direction) const;
 	// ¿Se encuentra algún arma?
 	bool hasWeapons() const;
 	// ¿Hay algo en medio de esa celda? El inicio, la salida, un cristal, una llave, la linterna, un arma...
@@ -110,7 +125,7 @@ Maze layoutWithoutSecrets(const Blueprint& blueprint);
 std::vector<Prop> propsOf(const Blueprint& blueprint);
 
 // La luz que hay de verdad en cada celda. En un sitio sin luz, una lámpara encendida la da en su celda y deja en
-// penumbra las de al lado. Donde ya la había, no cambia nada.
+// penumbra las de al lado, y por una ventana que da afuera entra la de la luna. Donde ya la había, no cambia nada.
 std::vector<Light> lightsOf(const Blueprint& blueprint);
 
 // Los personajes del nivel: los puestos a mano o, si no, unos cuantos repartidos según la semilla.

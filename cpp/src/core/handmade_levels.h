@@ -19,5 +19,6 @@ extern const char* const kWebDrawing;
 extern const char* const kSewersDrawing;
 extern const char* const kManorDrawing;
 extern const char* const kBarracksDrawing;
+extern const char* const kLookoutDrawing;
 
 } // namespace meshmaze

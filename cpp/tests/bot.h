@@ -157,7 +157,8 @@ private:
 		const Maze& maze = m_session.maze();
 		const int sight = sightAt(m_session.blueprint().lights[cell], m_session.isFlashlightOn());
 		for (const Guard& guard : m_session.guards()) {
-			if (guard.isAlive() && canSee(maze, m_session.hasGravity(), maze.indexAt(guard.position()), cell, sight)) {
+			if (guard.isAlive() && (canSee(maze, m_session.hasGravity(), maze.indexAt(guard.position()), cell, sight) ||
+									canSee(m_session.walls(), m_session.hasGravity(), maze.indexAt(guard.position()), cell, sight))) { // por una ventana
 				return true;
 			}
 		}

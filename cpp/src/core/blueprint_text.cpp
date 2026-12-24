@@ -1,6 +1,7 @@
 #include "core/blueprint_text.h"
 
 #include "core/language.h"
+#include "core/window.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -23,6 +24,7 @@ constexpr const char* kLegend =
 // su récord (ver levelIdOf).
 constexpr const char* kDoorLegend = "# D a door without a key, or a lid in the way up: it opens by itself when anyone gets close.\n";
 constexpr const char* kSecretLegend = "# ? a secret door: it looks like a wall until someone pushes it.\n";
+constexpr const char* kWindowLegend = "# = a window, : a window without glass. They also go in the outer walls, to look at the landscape.\n";
 constexpr const char* kFlashlightLegend = "# F the flashlight; if it is not in the drawing, you carry it from the start.\n";
 constexpr const char* kItemLegend = "# P a pistol, G a shotgun, ! a box of ammunition for both.\n";
 constexpr const char* kSpiderLegend = "# spider 1: like guard 1, but the one drawn as 1 is a spider, with its little ones.\n";
@@ -45,6 +47,8 @@ constexpr const char* kWallNames[] = {"east", "west", "up", "down", "south", "no
 constexpr char kPlainDoor = 'D'; // una puerta sin llave; las de color son A, B y C
 static_assert(kPlainDoor >= 'A' + kMaxDoors);
 constexpr char kSecretDoor = '?';
+constexpr char kGlassWindow = '=';
+constexpr char kOpenWindow = ':';
 
 constexpr char kMaterialLetters[] = {'.', 'B', 'S', 'M', 'W', 'T'}; // en el orden de Material, sin Mixed
 static_assert(std::size(kMaterialLetters) == kMaterialCount - 1);
@@ -63,6 +67,12 @@ char doorLetter(const Blueprint& blueprint, int cell, int direction) {
 	}
 	const DoorPlan* door = blueprint.findDoor(cell, direction);
 	return !door ? '\0' : door->isSecret ? kSecretDoor : kPlainDoor;
+}
+
+// Lo que hay en un lado de una celda: una puerta, una ventana o '\0'.
+char sideLetter(const Blueprint& blueprint, int cell, int direction) {
+	const WindowPlan* window = blueprint.findWindow(cell, direction);
+	return window ? window->hasGlass ? kGlassWindow : kOpenWindow : doorLetter(blueprint, cell, direction);
 }
 
 char thingLetter(const Blueprint& blueprint, int cell) {
@@ -102,13 +112,15 @@ void writeFloor(std::ostream& text, const Blueprint& blueprint, int floor) {
 	const Maze& maze = blueprint.layout;
 	const int width = maze.size[0];
 	const int depth = maze.size[2];
+	const auto wallWith = [](char letter) { return std::string("-") + (letter ? letter : '-') + "-"; };
 	std::string border = "+";
 	for (int x = 0; x < width; ++x) {
-		border += "---+";
+		border += wallWith(sideLetter(blueprint, maze.indexOf({x, floor, 0}), North)) + "+";
 	}
 	text << border << '\n';
 	for (int z = 0; z < depth; ++z) {
-		std::string cells = "|";
+		const char left = sideLetter(blueprint, maze.indexOf({0, floor, z}), West);
+		std::string cells(1, left ? left : '|');
 		std::string walls = "+"; // las de debajo de la fila
 		for (int x = 0; x < width; ++x) {
 			const int cell = maze.indexOf({x, floor, z});
@@ -116,10 +128,10 @@ void writeFloor(std::ostream& text, const Blueprint& blueprint, int floor) {
 			cells += thingLetter(blueprint, cell);
 			cells += guardLetter(blueprint, cell);
 			cells += hatch ? hatch : maze.hasLink(cell, Up) ? '^' : ' ';
-			const char right = doorLetter(blueprint, cell, East);
+			const char right = sideLetter(blueprint, cell, East);
 			cells += right ? right : maze.hasLink(cell, East) ? ' ' : '|';
-			const char below = doorLetter(blueprint, cell, South);
-			walls += below ? std::string("-") + below + "-" : maze.hasLink(cell, South) ? "   " : "---";
+			const char below = sideLetter(blueprint, cell, South);
+			walls += !below && maze.hasLink(cell, South) ? "   " : wallWith(below);
 			walls += '+';
 		}
 		text << cells << '\n' << walls << '\n';
@@ -205,6 +217,7 @@ struct Reader {
 	void readCharacters(const Block& block);
 	void readGuards();
 	void putDoor(char letter, int cell, int direction, int line);
+	void readSide(char letter, int cell, int direction, int line);
 	void putThing(char letter, int cell, int line);
 	void putHatch(char letter, int cell, int line);
 };
@@ -342,6 +355,25 @@ void Reader::putDoor(char letter, int cell, int direction, int line) {
 	lock.direction = direction;
 }
 
+bool isDoor(char letter) {
+	return (letter >= 'A' && letter < 'A' + kMaxDoors) || letter == kPlainDoor || letter == kSecretDoor;
+}
+
+// Lo que separa una celda de otra o, en el borde, de fuera: una puerta, un paso, una ventana o, con lo demás, una pared.
+void Reader::readSide(char letter, int cell, int direction, int line) {
+	const bool isBorder = blueprint.layout.neighborOf(cell, direction) < 0;
+	if (letter == kGlassWindow || letter == kOpenWindow) {
+		if (!fitsWindow(blueprint, cell, direction)) {
+			fail(line, tr("a window doesn't fit there: the ladder is against that wall"));
+		}
+		blueprint.windows.push_back(windowAt(blueprint.layout, cell, direction, letter == kGlassWindow));
+	} else if (!isBorder && isDoor(letter)) {
+		putDoor(letter, cell, direction, line);
+	} else if (!isBorder && letter == ' ') {
+		setLink(blueprint.layout, cell, direction, true);
+	}
+}
+
 void Reader::putThing(char letter, int cell, int line) {
 	const auto item = std::find(std::begin(kItemLetters), std::end(kItemLetters), letter);
 	if (item != std::end(kItemLetters)) {
@@ -389,8 +421,7 @@ void Reader::putHatch(char letter, int cell, int line) {
 }
 
 void Reader::readFloor(int floor, const Block& block) {
-	const auto isDoor = [](char letter) { return (letter >= 'A' && letter < 'A' + kMaxDoors) || letter == kPlainDoor || letter == kSecretDoor; };
-	Maze& maze = blueprint.layout;
+	const Maze& maze = blueprint.layout;
 	for (int z = 0; z < maze.size[2]; ++z) {
 		const Line& cells = block.lines[2 * z + 1];
 		const Line& walls = block.lines[2 * z + 2]; // las de debajo de la fila
@@ -411,23 +442,14 @@ void Reader::readFloor(int floor, const Block& block) {
 				fail(cells.number, tr("there are two things in the same cell"));
 			}
 
-			// Las paredes de fuera no se miran: siempre están.
-			if (x + 1 < maze.size[0]) {
-				const char right = letterAt(cells.text, column + 3);
-				if (isDoor(right)) {
-					putDoor(right, cell, East, cells.number);
-				} else if (right == ' ') {
-					setLink(maze, cell, East, true);
-				}
+			if (x == 0) {
+				readSide(letterAt(cells.text, 0), cell, West, cells.number);
 			}
-			if (z + 1 < maze.size[2]) {
-				const char below = letterAt(walls.text, column + 1);
-				if (isDoor(below)) {
-					putDoor(below, cell, South, walls.number);
-				} else if (below == ' ') {
-					setLink(maze, cell, South, true);
-				}
+			if (z == 0) {
+				readSide(letterAt(block.lines[0].text, column + 1), cell, North, block.lines[0].number);
 			}
+			readSide(letterAt(cells.text, column + 3), cell, East, cells.number);
+			readSide(letterAt(walls.text, column + 1), cell, South, walls.number);
 		}
 	}
 }
@@ -504,6 +526,9 @@ void Reader::readProps(const Block& block) {
 		}
 		if (!fitsProp(maze, prop)) {
 			fail(number, tr("that object doesn't fit there: it needs a wall, and a floor or ceiling without a way"));
+		}
+		if (blueprint.findWindow(prop.cell, prop.wall)) {
+			fail(number, tr("there is a window in that wall"));
 		}
 		const bool isTaken = std::any_of(props.begin(), props.end(), [&](const Prop& other) {
 			return other.cell == prop.cell && other.wall == prop.wall;
@@ -693,7 +718,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	const bool hasSpiders = std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [](const GuardPlan& guard) { return guard.isSpider; });
 	const bool hasFixtures = blueprint.props && std::any_of(blueprint.props->begin(), blueprint.props->end(), [](const Prop& prop) { return prop.kind >= PropKind::Drain; });
 	const bool hasPlainDoors = std::any_of(blueprint.doors.begin(), blueprint.doors.end(), [](const DoorPlan& door) { return !door.isSecret; });
-	text << (hasPlainDoors ? kDoorLegend : "") << (blueprint.hasSecrets() ? kSecretLegend : "") << (hasSpiders ? kSpiderLegend : "") << (blueprint.flashlight >= 0 ? kFlashlightLegend : "") << (blueprint.items.empty() ? "" : kItemLegend) << (isAllLit ? "" : kLightLegend) << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (blueprint.characters ? kCharacterLegend : "");
+	text << (hasPlainDoors ? kDoorLegend : "") << (blueprint.hasSecrets() ? kSecretLegend : "") << (blueprint.windows.empty() ? "" : kWindowLegend) << (hasSpiders ? kSpiderLegend : "") << (blueprint.flashlight >= 0 ? kFlashlightLegend : "") << (blueprint.items.empty() ? "" : kItemLegend) << (isAllLit ? "" : kLightLegend) << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (blueprint.characters ? kCharacterLegend : "");
 	text << "name: " << blueprint.name << '\n';
 	if (!blueprint.tip.empty()) {
 		text << "tip: " << blueprint.tip << '\n';

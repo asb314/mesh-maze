@@ -29,6 +29,10 @@ struct Maze {
 	Cell size = {0, 0, 0}; // celdas a lo ancho (x), plantas (y) y celdas al fondo (z)
 	// Un número por celda. Si su bit d está encendido, hay paso en la dirección d.
 	std::vector<std::uint8_t> links;
+	// Lo mismo con las ventanas: por ahí se ve y se dispara, pero no se pasa. Casi siempre está vacío: solo hacen falta
+	// al jugar y al dibujar (ver openWindows, en window.h). Una que da a otra celda está en las dos; una que da afuera,
+	// solo en la suya.
+	std::vector<std::uint8_t> windows;
 	int start = 0;
 	int exit = 0;
 
@@ -41,6 +45,11 @@ struct Maze {
 	bool hasLink(int index, int direction) const { return (links[index] >> direction & 1) != 0; }
 	// Celda vecina en esa dirección, o -1 si se sale del laberinto.
 	int neighborOf(int index, int direction) const;
+	bool hasWindow(int index, int direction) const { return !windows.empty() && (windows[index] >> direction & 1) != 0; }
+	// La celda que se ve por la ventana de ese lado, o -1 si no hay ventana o da afuera.
+	int beyondWindow(int index, int direction) const;
+	// ¿Se puede estar en la celda? A una sin ningún paso no se llega: es como si fuera de piedra.
+	bool isInUse(int index) const { return links[index] != 0 || index == start; }
 	// ¿Une esas dos celdas el paso que sale de `index` en esa dirección? Da igual en qué orden se den.
 	bool joins(int index, int direction, int one, int other) const;
 	// Cuántos pasos salen de la celda. Con uno solo es un callejón sin salida.
@@ -60,17 +69,34 @@ inline bool isInHatch(const Vec3& point) {
 	return isInside(point[0]) && isInside(point[2]);
 }
 
+// El hueco de una ventana: de dónde a dónde va a lo largo de la pared y desde el suelo. Queda a la altura de los ojos.
+inline constexpr double kWindowFrom = 0.24;
+inline constexpr double kWindowTo = 0.76;
+inline constexpr double kWindowLow = 0.36;
+inline constexpr double kWindowHigh = 0.84;
+// ¿Está ese punto de una pared, que mira al eje `axis`, en el hueco?
+inline bool isInWindow(const Vec3& point, int axis) {
+	const double along = point[2 - axis] - std::floor(point[2 - axis]);
+	const double height = point[1] - std::floor(point[1]);
+	return along > kWindowFrom && along < kWindowTo && height > kWindowLow && height < kWindowHigh;
+}
+
 // Trozo de pared, suelo o techo. `axis` es el eje al que mira y `corner`, su esquina de menor
-// coordenada. `from` y `to` (de 0 a 1) lo recortan; los usa el suelo que rodea una trampilla.
+// coordenada. `from` y `to` (de 0 a 1) lo recortan: así se hace el suelo que rodea una trampilla.
 struct Panel {
 	int axis = 0;
 	Cell corner = {0, 0, 0};
 	std::array<double, 2> from = {0, 0};
 	std::array<double, 2> to = {1, 1};
+	bool hasWindow = false; // entonces se dibuja lo que hay alrededor del hueco: cutPanel(panel, windowIn(panel))
 };
 
 // El panel de ese lado de la celda.
 Panel panelAt(const Maze& maze, int cell, int direction);
+// Lo que queda de un panel al quitarle un trozo de en medio: cuatro tiras.
+std::vector<Panel> cutPanel(const Panel& panel, const Panel& hole);
+// El hueco de una ventana en esa pared.
+Panel windowIn(const Panel& panel);
 
 // Caja que ocupa el jugador, medida desde sus ojos.
 struct Body {

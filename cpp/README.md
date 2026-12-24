@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
-The full game: 3D mazes with corridors in all six directions. It has 35 levels with three stars each,
-fourteen of them drawn by hand, random mazes in four difficulties and a level editor. It grew out of the
+The full game: 3D mazes with corridors in all six directions. It has 36 levels with three stars each,
+fifteen of them drawn by hand, random mazes in four difficulties and a level editor. It grew out of the
 [web version](../README.md), which stays separate as a prototype.
 
 The game starts in English. For Spanish: "Options" → "Language".
@@ -74,7 +74,7 @@ What you have seen is worked out in `src/core/discovery.cpp`, and the floors are
 
 ### The levels drawn by hand
 
-A generator makes 21 of the levels, and they introduce the rules. The other fourteen are drawn by hand, and each
+A generator makes 21 of the levels, and they introduce the rules. The other fifteen are drawn by hand, and each
 one is built around one idea:
 
 | Level | The idea |
@@ -88,11 +88,12 @@ one is built around one idea:
 | 22 · The web | the maze is a spider web, with the spider in the middle; there is always another way around it |
 | 24 · The sewers | three manholes in a dark street lead to the sewers; behind each door, the guard loses sight of you |
 | 25 · The manor | the guard walks around the rooms, and you walk inside the walls |
-| 28 · The barracks | three guards sleep in the dark around the key: pass between them, or draw them out with a shot |
-| 30 · The sentries | they do not move and they block the way: you have to lure them |
-| 32 · The lobby | three doors in the first room; each floor brings you back to it with the next key |
-| 34 · The mirror | both floors are the same: you learn the way downstairs, with no guards |
-| 35 · The heist | a bit of everything, with an optional door |
+| 27 · The lookout | from the start you see the exit through two windows, but the way in is on the other side; the guard sees you through them too |
+| 29 · The barracks | three guards sleep in the dark around the key: pass between them, or draw them out with a shot |
+| 31 · The sentries | they do not move and they block the way: you have to lure them |
+| 33 · The lobby | three doors in the first room; each floor brings you back to it with the next key |
+| 35 · The mirror | both floors are the same: you learn the way downstairs, with no guards |
+| 36 · The heist | a bit of everything, with an optional door |
 
 You can leave them for later: finishing the generated ones is enough to go on.
 
@@ -131,7 +132,7 @@ the maze is 2D.
 | `3` `4` | Start and exit | places or drags them | |
 | `5` | Items | a crystal, a pistol, a shotgun or a box of ammunition: the one chosen on the left; also by dragging | removes it |
 | `6` | Characters | guards: adds, selects or drags one; explorers, robots and critters: adds or drags one | removes it |
-| `7` | Doors | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key. With "no key" and "secret", as many doors as you like | removes it; where there was a secret one, it leaves the wall |
+| `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key. With "no key" and "secret", as many doors as you like. "Window" and "no glass" put a window, also in the outer walls | removes it; where there was a secret one, it leaves the wall |
 | `8` | Walls | what the walls of that cell are made of | makes them plain |
 | `9` | Objects | puts one against the wall you click next to; on one already there, changes the model | removes it |
 | `0` | Light | lit, dim or dark; also by dragging. With "Flashlight", the cell where the player finds it. With the lamps and sconces, as with the objects | lit; removes the flashlight or the lamp |
@@ -199,6 +200,8 @@ floor 2
   a wall, or in place of `^` if it is in a hatch.
 - `D`: a door without a key, in the same places as the others.
 - `?`: a secret door, in the gap of a wall. The exit and the keys must be reachable without it.
+- `=`: a window, and `:`, one without glass, in place of a wall: `+-=-+`, or `=` instead of `|`. In the outer walls they show
+  the landscape.
 - `^`: there is a way to the floor above. It is the only vertical mark, and it goes only on the lower floor.
 - Each cell is three letters wide; the order inside it does not matter.
 - A guard is `random`, `still` or on a `route` through some stops: column, floor and row, counting from 1. For a big
@@ -227,7 +230,7 @@ only change its name, it does not.
 ### Darkness and the flashlight
 
 Some corridors are dim, and others have no light at all: you only see what is right next to you and what shines
-by itself, like the exit, the crystals, the keys and the guards. They are in levels 9, 12, 18, 20, 22, 24, 25 and 28,
+by itself, like the exit, the crystals, the keys and the guards. They are in levels 9, 12, 18, 20, 22, 24, 25 and 29,
 and in some random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
 
 - The flashlight (`F`) lights where you look. It has no battery: use it as much as you like.
@@ -243,7 +246,7 @@ How bright each kind of cell is, and how far guards see in it, is in `src/core/l
 ### Guards
 
 They are monsters with a red light that patrol the corridors: a serpent, a worm and an armored brute. They all do the
-same. They appear from level 16 on, except in 21, 22, 29 and 31, and in random mazes (from 0 to 3).
+same. They appear from level 16 on, except in 21, 22, 30 and 32, and in random mazes (from 0 to 3).
 
 - They see in a straight line, up to 5 cells; less if you are in the dark. When they spot you they stop for a
   moment and then follow you, a little slower than you; on ladders, at half speed. If they lose sight of you for
@@ -279,8 +282,8 @@ The bites are in `src/core/session.cpp`, and how the little ones move, in `src/c
 
 ### Weapons
 
-There is a pistol in level 26, a pistol and a shotgun in level 28, and one or both in some random mazes. You pick them up,
-and the boxes of ammunition, by passing over them. You never need to shoot to finish a level.
+There is a pistol in levels 26 and 27, a pistol and a shotgun in level 29, and one or both in some random mazes. You pick
+them up, and the boxes of ammunition, by passing over them. You never need to shoot to finish a level.
 
 | | Each shot | Ready again in | Heard from | It comes with | Each box adds |
 |---|---|---|---|---|---|
@@ -331,13 +334,13 @@ sheets from a copy of Freedoom. Which one each creature uses, and its size, is i
 ### Keys and doors
 
 There are violet, orange and white doors, and each one opens with the key of its color. They appear from
-level 28 on, except in 34, and in random mazes (from 0 to 3).
+level 29 on, except in 35, and in random mazes (from 0 to 3).
 
 - You pick up keys by passing over them. If you have its key, a door opens by itself when you get close, and
   it never closes again.
 - The key of a door is always before it, so you cannot get locked in.
 - The only doors with a key are the ones on the way to the exit: you have to open them all. The exception is the
-  white door in level 35, which only hides a crystal.
+  white door in level 36, which only hides a crystal.
 - The top of the screen shows which keys you have. The key light that leads to a closed door is hollow, with a
   border of the door's color, and the map shows the keys and the doors you have seen.
 - The hint leads to the next thing you need: the key, its door or the exit.
@@ -349,7 +352,7 @@ always a way around.
 ### Doors without a key
 
 They are made of wood or metal, like the walls around them. In a hatch they are a lid: a manhole cover or some
-planks. They are in levels 23, 24, 25 and 28, and in random mazes (up to 12).
+planks. They are in levels 23, 24, 25 and 29, and in random mazes (up to 12).
 
 - They open by themselves when anyone gets close, and close behind them. Stepping on a lid makes you fall.
 - Closed, they block the view: go through one, and the guard loses sight of you.
@@ -360,7 +363,7 @@ How they open is in `touchDoors` (`src/core/session.cpp`); where they go, in `sr
 ### Secret doors
 
 As in DOOM, some walls are doors. Stand in front of one and push it with `E`: it goes up into the ceiling and stays
-open. They are in levels 25, 27, 29, 31 and 33, and in random mazes (up to 5).
+open. They are in levels 25, 28, 30, 32 and 34, and in random mazes (up to 5).
 
 - **How to spot one**: it does not quite fit, and leaves a thin slit all around, just inside its edges. In the solid
   and DOOM views the slit is dark; in the mesh view, a brighter line. It also has no cracks, pipes or objects.
@@ -371,6 +374,21 @@ open. They are in levels 25, 27, 29, 31 and 33, and in random mazes (up to 5).
 - The map shows the ones you have found, in pink. The end of the level says how many there were; they give no star.
 
 How they open is in `push` (`src/core/session.cpp`); where they go in random mazes, in `src/core/secret.cpp`.
+
+### Windows
+
+Some walls have a window. The ones in the outer walls show a landscape: mountains, woods and lakes. The others show another
+part of the maze, one that takes a while to reach. Some have no glass: they are just an opening. They are in every level
+made by the generator, in level 27 and in random mazes; "Custom" can turn them off.
+
+- Nobody goes through a window, with or without glass.
+- **You see through them, and so do the guards**: one that spots you through a window comes for you the long way around.
+  What you see through one also goes on the map, where windows are pale blue and openings, darker blue.
+- Shots go through them. The first one breaks the glass.
+- Outside it is day or sunset, always the same in each level; where there are dark areas, it is night. Then the moon
+  lights a little the cells with a window to the outside: there the guards see you from further away.
+
+Where they go in random mazes is in `src/core/window.cpp`; the landscape, in `kLandscape` (`src/render/shaders.h`).
 
 ### Cheats
 
@@ -469,8 +487,8 @@ commands are in `src/app/script.h`. A script makes no noise and does not touch t
 - The same seed gives the same maze as in the web version. A test guards this: if the generator changes, all
   the levels change. With guards or doors they do not match, because passages are opened and closed.
 - The game advances in fixed steps of 1/120 s, so it runs the same on any screen.
-- The textures of the walls, the objects and the sounds have no files: the code computes them at startup. The only
-  images are the ones of the creatures and the weapons.
+- The textures of the walls, the objects and the sounds have no files: the code computes them at startup. The landscape is
+  computed too, as it is drawn. The only images are the ones of the creatures and the weapons.
 - The text uses the Windows fonts (Segoe UI).
 - It has only been tested on Windows. It needs a graphics card with OpenGL 3.3.
 

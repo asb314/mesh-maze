@@ -435,6 +435,18 @@ void addDoors(Scene& scene, const Session& session) {
 	}
 }
 
+void addWindows(Scene& scene, const Session& session) {
+	scene.sky = skyOf(session.blueprint());
+	for (const Window& window : session.windows()) {
+		const Panel wall = panelAt(session.layout(), window.cell, window.direction);
+		// La luz del vidrio, la del lado desde el que se mira.
+		const bool isHigher = scene.camera.eye[wall.axis] > wall.corner[wall.axis];
+		const bool isHere = isHigher != (signOf(window.direction) > 0);
+		const int side = isHere || window.isOutside ? window.cell : session.layout().neighborOf(window.cell, window.direction);
+		scene.panes.push_back({windowIn(wall), window.isOutside, window.glass, brightnessOf(session.lights()[side])});
+	}
+}
+
 void addHintPath(Scene& scene, const Maze& maze, const std::vector<int>& path, const Vec3& offset, double lineWidth) {
 	for (std::size_t i = 1; i < path.size(); ++i) {
 		const Vec3 from = centerOf(maze.cellOf(path[i - 1])) + offset;
@@ -458,6 +470,7 @@ Scene buildPlayScene(const Session& session, const std::vector<int>& hint, WallV
 	addExit(scene, maze, time);
 	addCrystals(scene, session, time, showEveryCell);
 	addDoors(scene, session);
+	addWindows(scene, session);
 	addKeys(scene, session, time, showEveryCell);
 	if (!session.hasFlashlight()) {
 		addFlashlight(scene, centerOf(maze.cellOf(session.blueprint().flashlight)), time);
@@ -543,6 +556,12 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 	for (const Secret& secret : session.secrets()) {
 		if (showAll || secret.isFound) {
 			addFrame(scene, session, secret.cell, secret.direction, 0.55, palette::kSecret, 2.5);
+		}
+	}
+	// Las ventanas, pequeñas y de su color: con vidrio y sin él.
+	for (const Window& window : session.windows()) {
+		if (isSideShown(window.cell, window.direction)) {
+			addFrame(scene, session, window.cell, window.direction, 0.4, window.glass == Window::Glass::Whole ? palette::kGlass : palette::kOpenWindow, 2);
 		}
 	}
 	// Los vigilantes solo salen en el mapa cuando pasan por lo ya explorado.
