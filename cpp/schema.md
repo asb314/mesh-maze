@@ -74,7 +74,10 @@ cpp/
 | `render/shape.h` | `Shape`: cajas, bolas y figuras de torno con triángulos, para los objetos |
 | `render/canvas.h` | `Canvas`: rectángulos y texto en 2D, para menús y marcador |
 | `audio/sound_player.h` | `SoundPlayer`: calcula los sonidos y los toca, con su eco, y el ambiente en estéreo |
-| `audio/music.h` | `Music`: inventa la música de fondo sobre la marcha |
+| `audio/music.h` | `Music`: la música de fondo del estilo elegido, su volumen y el paso de una canción a otra |
+| `audio/metal_tune.h` | `MetalTune`: una canción cañera, con sus guitarras, bajo y batería; los riffs están escritos en el `.cpp` |
+| `audio/calm_tune.h` | `CalmTune`: la música tranquila, de acordes largos |
+| `audio/synth.h` | lo que usan las dos: notas, cuerdas pulsadas (`PluckedString`) y filtros |
 | `app/app.h` | `App`: pantalla actual, entrada, partida y ajustes |
 | `app/gamepad.h` | `Gamepad`: el mando, y el nombre de cada tecla o botón para los textos |
 | `app/screens.cpp` | los menús de `App` |
@@ -172,7 +175,8 @@ cpp/
 - La luz de cada cara va en sus cuatro esquinas y el sombreador la mezcla. Cada esquina es la media de las celdas que
   se comunican ahí, así que no pasa a través de las paredes. La linterna es un foco que sale de los ojos: su cuenta
   está en `shaders.h` y, para lo que se dibuja con líneas, repetida en `renderer.cpp` (`flashlightAt`).
-- La música se calcula en el hilo de sonido de SDL, que la pide cuando le hace falta. El resto del sonido se
+- La música se calcula en el hilo de sonido de SDL, que la pide cuando le hace falta. La canción sale de la semilla del nivel;
+  `SoundPlayer::setMusic` la cambia, con ese hilo parado un momento. El resto del sonido se
   prepara en cada fotograma, unas ocho centésimas de segundo por delante.
 - Las estrellas son 3 bits: salida 1, cristales 2, tiempo 4. Con trucos solo se gana la primera, y el tiempo no
   se guarda.

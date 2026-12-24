@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 
 #include <array>
+#include <string>
 #include <vector>
 
 namespace meshmaze {
@@ -36,6 +37,8 @@ public:
 	void play(Sound sound);
 	void setVolume(int volume); // de todo, de 0 a 10
 	void setMusicVolume(int volume);
+	// La música que suena: un estilo y, con la semilla, una de sus canciones (ver Music::choose).
+	void setMusic(MusicStyle style, const std::string& seed);
 	// Hay que llamarla en cada fotograma.
 	void updateAmbience(const Ambience& ambience);
 

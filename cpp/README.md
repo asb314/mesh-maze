@@ -504,6 +504,12 @@ Headphones are recommended: the sound helps you find your way.
 - Long, straight corridors have an echo and a light breeze. Bends do not.
 - The music is separate: you can turn it down or off in "Options". While you are being chased it gets quieter
   by itself, so that you can hear the guard's hum.
+- "Options" → "Music style" changes the kind of music: heavy metal, which is the one it starts with, thrash metal (faster),
+  doom metal (slow and heavy) or calm, long chords in the background. In the first three each level has its own song,
+  always the same.
+
+No music is recorded. The game plays the strings, the amplifiers and the drums itself. The riffs are ours, written as text at
+the top of `src/audio/metal_tune.cpp`: adding one takes one line, and the comment there explains the letters.
 
 ## Build
 

@@ -8,7 +8,7 @@ using namespace meshmaze;
 TEST_CASE("Lo guardado se lee igual") {
 	Progress progress;
 	progress.addResult("n01", StarExit | StarTime, 23.45);
-	progress.settings = {3, 0, 8, true, true, false, WallView::Doom};
+	progress.settings = {3, 0, MusicStyle::Thrash, 8, true, true, false, WallView::Doom};
 	progress.settings.is3dMap = true;
 	progress.difficulty = Difficulty::Hard;
 	progress.freeMaze.size = 9;
@@ -24,6 +24,8 @@ TEST_CASE("Lo guardado se lee igual") {
 	CHECK(loaded.toText() == progress.toText());
 	CHECK(loaded.recordOf("n01").bestSeconds == doctest::Approx(23.45));
 	CHECK(loaded.settings.music == 0);
+	CHECK(loaded.settings.musicStyle == MusicStyle::Thrash);
+	CHECK(Progress::fromText("music 5\n").settings.musicStyle == MusicStyle::Heavy); // los ficheros de antes de que hubiera estilos
 	CHECK(loaded.settings.view == WallView::Doom);
 	CHECK(loaded.settings.is3dMap);
 	CHECK(loaded.difficulty == Difficulty::Hard);

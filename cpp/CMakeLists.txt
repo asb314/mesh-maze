@@ -82,7 +82,10 @@ add_executable(mesh_maze_tests
 	tests/light_tests.cpp
 	tests/hearing_tests.cpp
 	tests/music_tests.cpp
+	src/audio/calm_tune.cpp
+	src/audio/metal_tune.cpp
 	src/audio/music.cpp
+	src/audio/synth.cpp
 	src/render/prop_maker.cpp
 	src/render/shape.cpp
 )
@@ -138,8 +141,11 @@ if(MESH_MAZE_BUILD_APP)
 		src/app/screens.cpp
 		src/app/script.cpp
 		src/app/text_file.cpp
+		src/audio/calm_tune.cpp
+		src/audio/metal_tune.cpp
 		src/audio/music.cpp
 		src/audio/sound_player.cpp
+		src/audio/synth.cpp
 		src/render/canvas.cpp
 		src/render/gl.cpp
 		src/render/figure.cpp

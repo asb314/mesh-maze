@@ -13,9 +13,14 @@ namespace meshmaze {
 enum class WallView { Mesh, Solid, Doom };
 inline constexpr int kWallViewCount = 3;
 
+// Los estilos de la música de fondo.
+enum class MusicStyle { Heavy, Thrash, Doom, Calm };
+inline constexpr int kMusicStyleCount = 4;
+
 struct Settings {
 	int volume = 7;		  // de todo el sonido, de 0 a 10
 	int music = 5;		  // de 0 a 10; 0, sin música
+	MusicStyle musicStyle = MusicStyle::Heavy;
 	int mouseSpeed = 5;	  // de 1 a 10
 	bool invertMouse = false;
 	bool fullscreen = false;

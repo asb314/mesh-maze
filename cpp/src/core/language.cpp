@@ -41,6 +41,8 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"Language", "Idioma"},
 	{"Volume", "Volumen"},
 	{"Music", "Música"},
+	{"Music style", "Estilo de la música"},
+	{"Calm", "Tranquila"},
 	{"Look speed", "Velocidad al mirar"},
 	{"Invert up and down", "Arriba y abajo al revés"},
 	{"View", "Vista"},

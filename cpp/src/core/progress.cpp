@@ -66,6 +66,7 @@ std::string Progress::toText() const {
 	text << "language " << static_cast<int>(settings.language) << '\n';
 	text << "volume " << settings.volume << '\n';
 	text << "music " << settings.music << '\n';
+	text << "musicstyle " << static_cast<int>(settings.musicStyle) << '\n';
 	text << "mouse " << settings.mouseSpeed << '\n';
 	text << "invert " << settings.invertMouse << '\n';
 	text << "fullscreen " << settings.fullscreen << '\n';
@@ -112,6 +113,8 @@ Progress Progress::fromText(const std::string& text) {
 			settings.volume = std::clamp(value, 0, 10);
 		} else if (name == "music") {
 			settings.music = std::clamp(value, 0, 10);
+		} else if (name == "musicstyle") {
+			settings.musicStyle = static_cast<MusicStyle>(std::clamp(value, 0, kMusicStyleCount - 1));
 		} else if (name == "mouse") {
 			settings.mouseSpeed = std::clamp(value, 1, 10);
 		} else if (name == "invert") {

@@ -93,6 +93,7 @@ void App::applySettings() {
 	setLanguage(m_progress.settings.language);
 	m_sounds.setVolume(m_progress.settings.volume);
 	m_sounds.setMusicVolume(m_progress.settings.music);
+	m_sounds.setMusic(m_progress.settings.musicStyle, m_song);
 	SDL_SetWindowFullscreen(m_window, m_progress.settings.fullscreen);
 }
 
@@ -193,6 +194,8 @@ void App::answerEditor() {
 
 void App::startSession(const Blueprint& blueprint) {
 	m_session = std::make_unique<Session>(blueprint);
+	m_song = blueprint.seed;
+	m_sounds.setMusic(m_progress.settings.musicStyle, m_song);
 	m_session->setCheats(m_cheats);
 	Maze layout = blueprint.layout;
 	openWindows(layout, blueprint);

@@ -63,7 +63,7 @@ TEST_CASE("Todos los textos del juego están traducidos y con los mismos huecos"
 		texts.insert(level.tip);
 	}
 	// Los que se escriben igual en los dos idiomas.
-	const std::set<std::string> same = {"No", "DOOM", "Metal", "Robot"};
+	const std::set<std::string> same = {"No", "DOOM", "Metal", "Robot", "Heavy metal", "Thrash metal", "Doom metal"};
 	const InSpanish spanish;
 	for (const std::string& text : texts) {
 		CAPTURE(text);

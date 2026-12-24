@@ -289,7 +289,8 @@ SoundPlayer::SoundPlayer() : m_airRandom("aire") {
 	m_ambience = SDL_CreateAudioStream(&stereo, nullptr);
 	SDL_BindAudioStream(m_device, m_ambience);
 	// La música la pide SDL cuando le hace falta, desde su propio hilo: así no se corta aunque el juego se
-	// pare un momento. Desde aquí, a m_music solo se le puede cambiar el volumen.
+	// pare un momento. Desde aquí, a m_music solo se le puede cambiar el volumen;
+	// para lo demás, antes hay que parar ese hilo con SDL_LockAudioStream.
 	m_musicStream = SDL_CreateAudioStream(&stereo, nullptr);
 	SDL_SetAudioStreamGetCallback(m_musicStream, feedMusic, &m_music);
 	SDL_BindAudioStream(m_device, m_musicStream);
@@ -419,6 +420,14 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 
 void SoundPlayer::setMusicVolume(int volume) {
 	m_musicVolume = volume / 10.0; // se aplica en updateAmbience
+}
+
+void SoundPlayer::setMusic(MusicStyle style, const std::string& seed) {
+	if (m_musicStream) {
+		SDL_LockAudioStream(m_musicStream);
+		m_music.choose(style, seed);
+		SDL_UnlockAudioStream(m_musicStream);
+	}
 }
 
 void SoundPlayer::setVolume(int volume) {

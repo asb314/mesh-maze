@@ -27,6 +27,12 @@ const char* nameView(WallView view) {
 	return names[static_cast<int>(view)];
 }
 
+const char* nameStyle(MusicStyle style) {
+	const char* names[] = {tr("Heavy metal"), tr("Thrash metal"), tr("Doom metal"), tr("Calm")};
+	static_assert(std::size(names) == kMusicStyleCount);
+	return names[static_cast<int>(style)];
+}
+
 const char* nameDifficulty(Difficulty difficulty) {
 	const char* names[] = {tr("Custom"), tr("Easy"), tr("Medium"), tr("Hard"), tr("Extreme")};
 	static_assert(std::size(names) == kDifficultyCount);
@@ -226,6 +232,9 @@ void App::buildOptionsMenu() {
 		 })},
 		{tr("Music"), {}, settings.music == 0 ? tr("Off") : std::to_string(settings.music), apply([](Settings& s, int step) {
 			 s.music = std::clamp(s.music + step, 0, 10);
+		 })},
+		{tr("Music style"), {}, nameStyle(settings.musicStyle), apply([](Settings& s, int step) {
+			 s.musicStyle = cycle(s.musicStyle, step, kMusicStyleCount);
 		 })},
 		{tr("Look speed"), {}, std::to_string(settings.mouseSpeed), apply([](Settings& s, int step) {
 			 s.mouseSpeed = std::clamp(s.mouseSpeed + step, 1, 10);

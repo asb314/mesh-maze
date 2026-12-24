@@ -147,6 +147,7 @@ private:
 	double m_time = 0;		 // segundos desde que se abrió el juego
 	double m_screenTime = 0; // segundos en la pantalla actual
 
+	std::string m_song; // la semilla de la música: la del último nivel jugado
 	std::unique_ptr<Session> m_session;	 // la partida; vacía mientras no se juega
 	std::unique_ptr<Session> m_backdrop; // el laberinto que gira detrás de los menús
 	Origin m_origin = Origin::Campaign;
