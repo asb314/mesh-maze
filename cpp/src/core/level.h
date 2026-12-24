@@ -48,6 +48,8 @@ struct Level {
 	int teleports = 0; // parejas de teletransportes: atajos entre dos callejones
 	int fires = 0; // celdas en las que quema el suelo
 	int lifts = 0; // ascensores, en lugar de escaleras; solo con gravedad
+	bool hasIdol = false; // hay que coger el ídolo y salir corriendo (escape.h)
+	int powers = 0;		  // los que hay por el suelo (power.h)
 	// Si está hecho a mano, su dibujo (handmade_levels.h). Entonces solo cuentan el nombre y el consejo.
 	const char* drawing = nullptr;
 };

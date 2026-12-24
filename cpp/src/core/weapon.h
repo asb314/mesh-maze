@@ -23,9 +23,16 @@ struct WeaponTraits {
 const WeaponTraits& traitsOf(Weapon weapon);
 
 // Lo que hay por el suelo. Las armas, en el orden de Weapon; una caja lleva munición para las dos; y los barriles no se
-// cogen: explotan (barrel.h).
-enum class ItemKind { Pistol, Shotgun, Ammo, Barrel };
-inline constexpr int kItemKindCount = 4;
+// cogen: explotan (barrel.h). Después, el ídolo que abre la salida (escape.h), dos poderes que duran un rato (power.h) y el
+// plano, que enseña el mapa entero.
+enum class ItemKind { Pistol, Shotgun, Ammo, Barrel, Idol, Invisibility, NightVision, Plan };
+inline constexpr int kItemKindCount = 8;
+inline bool isWeapon(ItemKind kind) {
+	return kind == ItemKind::Pistol || kind == ItemKind::Shotgun;
+}
+inline bool isPower(ItemKind kind) {
+	return kind >= ItemKind::Invisibility;
+}
 
 struct ItemPlan {
 	ItemKind kind = ItemKind::Pistol;

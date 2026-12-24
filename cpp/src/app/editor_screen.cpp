@@ -16,6 +16,8 @@ namespace {
 constexpr float kMargin = 12;
 constexpr float kGap = 4;
 constexpr float kRow = 30;
+constexpr float kSmallRow = 23; // en las listas más largas
+constexpr float kSmallGap = 2;
 constexpr float kTop = 54;		// donde acaba la barra de arriba
 constexpr float kBottom = 664; // y donde empieza la de abajo
 constexpr double kNoticeSeconds = 4;
@@ -73,7 +75,7 @@ void EditorScreen::refresh() {
 		m_problems = checkBlueprint(plan);
 		m_problem = 0;
 		const bool isPlayable = m_problems.empty() || !m_problems[0].isSerious;
-		m_wayOut = isPlayable ? findWayOut(m_preview->maze(), m_preview->locks()) : std::vector<int>{};
+		m_wayOut = isPlayable ? findWayOut(m_preview->maze(), m_preview->locks(), plan.idolCell()) : std::vector<int>{};
 		m_floor = std::clamp(m_floor, 0, plan.layout.size[1] - 1);
 		if (m_marks.hover.cell >= plan.layout.cellCount()) {
 			m_marks.hover = {};
@@ -240,12 +242,24 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 			y += 27 + kGap;
 		}
 	} else if (m_editor.tool == Tool::Crystal) {
+		// Más apretada que las demás, para que quepa.
+		const auto addSample = [&](const char* label, const Rgba& color, bool isOn, std::function<void()> press) {
+			addButton({x, y, width, kSmallRow}, label, std::move(press), isOn);
+			m_buttons.back().color = color;
+			y += kSmallRow + kSmallGap;
+		};
 		addSample(tr("Crystal"), palette::kCyan, !m_editor.item, [this] { m_editor.item.reset(); });
-		const char* names[] = {nameWeapon(Weapon::Pistol), nameWeapon(Weapon::Shotgun), tr("Ammunition"), tr("Explosive barrel")};
+		const char* names[] = {
+			nameWeapon(Weapon::Pistol), nameWeapon(Weapon::Shotgun), tr("Ammunition"), tr("Explosive barrel"), tr("Idol: final escape"), tr("Invisibility"), tr("Night vision"), tr("Floor plan"),
+		};
 		static_assert(std::size(names) == kItemKindCount);
 		for (int i = 0; i < kItemKindCount; ++i) {
 			const auto kind = static_cast<ItemKind>(i);
 			addSample(names[i], palette::kItems[i], m_editor.item == kind, [this, kind] { m_editor.item = kind; });
+		}
+		if (plan.idolCell() >= 0) {
+			const std::string time = plan.escapeSeconds == 0 ? tr("automatic") : tr("{} s", plan.escapeSeconds);
+			addButton({x, y + 4, width, kSmallRow}, tr("Escape") + (": " + time), [this] { m_editor.changeEscape(); }, false);
 		}
 	} else if (m_editor.tool == Tool::Lock) {
 		for (int color = 0; color < kLockOptionCount; ++color) {
@@ -256,8 +270,6 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		}
 	} else if (m_editor.tool == Tool::Guard) {
 		// Dos listas en una: los vigilantes, con la ronda del elegido, y los inofensivos. Va más apretada, para que quepa.
-		constexpr float kSmallRow = 23;
-		constexpr float kSmallGap = 2;
 		const auto addTitle = [&](const char* title) {
 			m_labels.push_back({{x, y, width, 22}, title});
 			y += 23;
@@ -761,6 +773,9 @@ std::string EditorScreen::helpText() const {
 	}
 	if (m_editor.tool == Tool::Crystal && m_editor.item == ItemKind::Barrel) {
 		return tr("Click: a barrel that explodes when shot. It hurts anyone nearby and opens cracked walls · Right button: remove");
+	}
+	if (m_editor.tool == Tool::Crystal && m_editor.item == ItemKind::Idol) {
+		return tr("Click: the exit stays closed until someone takes it, and then the clock runs down. There is only one · Right button: remove");
 	}
 	if (m_editor.tool == Tool::Lock && m_editor.lock > kCrackColor) {
 		return tr("Click near a side of the cell: a window. In an outer wall it shows the landscape · Right button: remove");

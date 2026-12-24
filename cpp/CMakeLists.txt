@@ -34,8 +34,10 @@ add_library(mesh_maze_core STATIC
 	src/core/door.cpp
 	src/core/secret.cpp
 	src/core/window.cpp
+	src/core/escape.cpp
 	src/core/fire.cpp
 	src/core/lift.cpp
+	src/core/power.cpp
 	src/core/teleport.cpp
 	src/core/decor.cpp
 	src/core/prop.cpp
@@ -68,8 +70,10 @@ add_executable(mesh_maze_tests
 	tests/door_tests.cpp
 	tests/secret_tests.cpp
 	tests/window_tests.cpp
+	tests/escape_tests.cpp
 	tests/fire_tests.cpp
 	tests/lift_tests.cpp
+	tests/power_tests.cpp
 	tests/teleport_tests.cpp
 	tests/barrel_tests.cpp
 	tests/blueprint_tests.cpp

@@ -1,5 +1,6 @@
 #include "core/blueprint_text.h"
 
+#include "core/escape.h"
 #include "core/fire.h"
 #include "core/language.h"
 #include "core/lift.h"
@@ -44,7 +45,10 @@ constexpr const char* kPropLegend =
 constexpr const char* kFixtureLegend =
 	"# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not.\n";
 constexpr const char* kCharacterLegend = "# characters: explorer, robot or critter; and its cell (column, floor, row).\n";
-constexpr char kItemLetters[] = {'P', 'G', '!', 'O'}; // en el orden de ItemKind
+constexpr const char* kIdolLegend = "# R the idol: the exit opens when someone takes it, and then the clock runs down.\n";
+constexpr const char* kEscapeLegend = "# escape: the seconds to get out with it; without this line, the game works them out.\n";
+constexpr const char* kPowerLegend = "# I invisibility and N night vision, for a while; M the map of the whole level.\n";
+constexpr char kItemLetters[] = {'P', 'G', '!', 'O', 'R', 'I', 'N', 'M'}; // en el orden de ItemKind
 static_assert(std::size(kItemLetters) == kItemKindCount);
 constexpr char kLightLetters[] = {'.', '-', 'x'}; // en el orden de Light
 static_assert(std::size(kLightLetters) == kLightCount);
@@ -324,6 +328,11 @@ void Reader::readValue(const std::string& name, const std::string& value, int li
 		spiders.insert(number);
 	} else if (name == "levers") {
 		levers = {line, value};
+	} else if (name == "escape") {
+		blueprint.escapeSeconds = readNumber(value, line);
+		if (blueprint.escapeSeconds < kMinEscape || blueprint.escapeSeconds > kMaxEscape) {
+			fail(line, tr("escape goes from {} to {} seconds", kMinEscape, kMaxEscape));
+		}
 	} else {
 		fail(line, tr("'{}' is not understood", name));
 	}
@@ -405,6 +414,9 @@ void Reader::readSide(char letter, int cell, int direction, int line) {
 void Reader::putThing(char letter, int cell, int line) {
 	const auto item = std::find(std::begin(kItemLetters), std::end(kItemLetters), letter);
 	if (item != std::end(kItemLetters)) {
+		if (*item == 'R' && blueprint.idolCell() >= 0) {
+			fail(line, tr("the idol is there twice"));
+		}
 		blueprint.items.push_back({static_cast<ItemKind>(item - std::begin(kItemLetters)), cell});
 	} else if (letter >= '1' && letter < '1' + kMaxGuards) {
 		if (!guardCells.emplace(letter - '0', cell).second) {
@@ -803,6 +815,8 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	const bool hasTeleports = std::any_of(blueprint.teleports.begin(), blueprint.teleports.end(), [](const TeleportPlan& pair) { return pair != TeleportPlan{}; });
 	text << (levers.empty() ? "" : kLeverLegend) << (hasTeleports ? kTeleportLegend : "") << (blueprint.lifts.empty() ? "" : kLiftLegend) << (blueprint.hasFires() ? kGroundLegend : "");
 	text << (blueprint.hasWeapons() || blueprint.hasItem(ItemKind::Ammo) ? kItemLegend : "") << (blueprint.hasItem(ItemKind::Barrel) ? kBarrelLegend : "");
+	const bool hasPowers = std::any_of(blueprint.items.begin(), blueprint.items.end(), [](const ItemPlan& item) { return isPower(item.kind); });
+	text << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasPowers ? kPowerLegend : "");
 	text << (isAllLit ? "" : kLightLegend) << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (blueprint.characters ? kCharacterLegend : "");
 	text << "name: " << blueprint.name << '\n';
 	if (!blueprint.tip.empty()) {
@@ -814,6 +828,9 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	text << "gravity: " << (blueprint.gravity ? "yes" : "no") << '\n';
 	if (!levers.empty()) {
 		text << "levers:" << levers << '\n';
+	}
+	if (blueprint.escapeSeconds > 0) {
+		text << "escape: " << blueprint.escapeSeconds << '\n';
 	}
 	for (std::size_t i = 0; i < blueprint.guards.size(); ++i) {
 		const GuardPlan& guard = blueprint.guards[i];

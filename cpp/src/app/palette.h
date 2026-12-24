@@ -98,14 +98,21 @@ inline constexpr Rgba kProps[] = {
 static_assert(std::size(kProps) == kPropKindCount);
 inline constexpr Rgba kLampOff = {0.42f, 0.45f, 0.52f}; // las lámparas apagadas
 
-// Las armas, la munición y los barriles, por su ItemKind.
+// Lo que hay por el suelo, por su ItemKind.
 inline constexpr Rgba kItems[] = {
 	{0.68f, 0.78f, 0.95f},
 	{0.95f, 0.66f, 0.42f},
 	{0.74f, 0.82f, 0.36f},
 	{1.0f, 0.36f, 0.16f},
+	{1.0f, 0.82f, 0.25f},
+	{0.72f, 0.6f, 1.0f},
+	{0.4f, 1.0f, 0.5f},
+	{0.92f, 0.88f, 0.72f},
 };
 static_assert(std::size(kItems) == kItemKindCount);
+inline constexpr Color3 kIdol = {1.0f, 0.74f, 0.2f};
+inline constexpr Color3 kIdolEyes = {0.45f, 0.03f, 0.03f};
+inline constexpr Color3 kPedestal = {0.42f, 0.4f, 0.46f};
 
 // Y cada clase de personaje, por su CharacterKind.
 inline constexpr Rgba kCharacters[] = {

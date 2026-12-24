@@ -14,6 +14,7 @@
 #include "core/look.h"
 #include "core/maze.h"
 #include "core/movement.h"
+#include "core/power.h"
 #include "core/secret.h"
 #include "core/spiderling.h"
 #include "core/teleport.h"
@@ -34,6 +35,7 @@ enum class GameEvent {
 	Step, Landed, CrystalTaken, ExitReached, GuardAlerted, Caught, KeyTaken, DoorOpened, DoorBlocked, FlashlightTaken, Bitten, SpiderlingLanded,
 	DoorMoved, SecretFound, WallPushed, WeaponTaken, AmmoTaken, WeaponChanged, PistolFired, ShotgunFired, GunEmpty, EnemyHurt, EnemyKilled,
 	GlassBroken, CrackPushed, Exploded, Blasted, BlownUp, LeverPulled, Teleported, Burned, BurnedUp, LiftMoved,
+	IdolTaken, ExitBlocked, EscapeTick, TimeOut, InvisibilityTaken, NightVisionTaken, PlanTaken, PowerEnded,
 };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita
@@ -45,7 +47,7 @@ struct Crystal {
 	bool taken = false;
 };
 
-// Un arma o una caja de munición, por el suelo.
+// Algo que se coge del suelo: un arma, munición, el ídolo, un poder...
 struct Item {
 	ItemKind kind = ItemKind::Pistol;
 	int cell = 0;
@@ -112,6 +114,16 @@ public:
 	// Lo que se ha calentado, de 0 a 1, por estar donde quema el suelo. Al llegar a 1 pierde un corazón.
 	double heat() const { return m_heat; }
 	const std::vector<Lift>& lifts() const { return m_lifts; }
+	// ¿Falta por coger el ídolo? Mientras, la salida está cerrada.
+	bool needsIdol() const { return m_idol >= 0 && !m_hasIdol; }
+	// Lo lleva: corre la cuenta atrás.
+	bool isEscaping() const { return m_hasIdol && !m_finished; }
+	double escapeLeft() const { return m_escapeLeft; }
+	// A dónde hay que ir: al ídolo, mientras falte, o a la salida.
+	int goal() const { return needsIdol() ? m_idol : m_maze.exit; }
+	// Los segundos que le quedan de un poder, o 0.
+	double powerLeft(Power power) const { return m_powerLeft[static_cast<int>(power)]; }
+	bool hasPower(Power power) const { return powerLeft(power) > 0; }
 	const std::vector<Character>& characters() const { return m_characters; }
 	// ¿Hay algún explorador señalándole el camino?
 	bool isGuided() const;
@@ -199,6 +211,10 @@ private:
 	void enterCell(int cell);
 	void touchTeleports();
 	void touchFire(double seconds);
+	void take(Item& item);
+	void takeIdol();
+	void stepEscape(double seconds);
+	void stepPowers(double seconds);
 	void loseHearts(int count, GameEvent reason, GameEvent lastReason);
 	void touchThings();
 	void touchLocks(double seconds);
@@ -240,6 +256,11 @@ private:
 	int m_callCell = -1;
 	bool m_hasFires = false;
 	double m_heat = 0;
+	int m_idol = -1; // la celda en la que está, o -1 si no lo hay
+	bool m_hasIdol = false;
+	double m_escapeLeft = 0;
+	bool m_isAtClosedExit = false;
+	std::array<double, kPowerCount> m_powerLeft = {};
 	std::vector<Crystal> m_crystals;
 	std::vector<Guard> m_guards;
 	std::vector<Spiderling> m_spiderlings; // seguidas las de cada madre, en el orden de m_guards

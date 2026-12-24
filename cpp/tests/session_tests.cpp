@@ -2,11 +2,17 @@
 
 #include "doctest/doctest.h"
 
+#include <algorithm>
 #include <set>
 
 using namespace meshmaze;
 
 namespace {
+
+int findItem(const Session& session, ItemKind kind) {
+	const auto isIt = [&](const Item& item) { return item.kind == kind && !item.taken; };
+	return std::find_if(session.items().begin(), session.items().end(), isIt)->cell;
+}
 
 // Juega hasta la celda de antes de la salida.
 bool reachDoorstep(Session& session, const Level& level) {
@@ -14,11 +20,19 @@ bool reachDoorstep(Session& session, const Level& level) {
 	if (level.id == "h05") {
 		return bot.follow(kSentriesPlan) && bot.openDoors();
 	}
+	if (level.id == "h21" && !bot.goTo(findItem(session, ItemKind::Invisibility))) {
+		return false; // sin ella no se pasa por delante de los centinelas
+	}
 	if (!bot.openDoors()) {
 		return false;
 	}
 	const std::vector<int> path = findPath(session.maze(), session.maze().start, session.maze().exit);
-	return bot.sneakTo(path[path.size() - 2]);
+	do { // si lo atrapan con el ídolo, vuelve a por él
+		if ((session.needsIdol() && !bot.sneakTo(session.goal())) || !bot.sneakTo(path[path.size() - 2])) {
+			return false;
+		}
+	} while (session.needsIdol());
+	return true;
 }
 
 } // namespace
@@ -35,6 +49,9 @@ TEST_CASE("Todos los niveles se pueden terminar con las tres estrellas") {
 		Bot fullBot(full);
 		if (level.id == "h05") {
 			REQUIRE(reachDoorstep(full, level)); // de paso, los coge todos
+		}
+		if (level.id == "h21") {
+			REQUIRE(fullBot.goTo(findItem(full, ItemKind::Invisibility)));
 		}
 		REQUIRE(fullBot.openDoors());
 		REQUIRE(fullBot.openSecrets());

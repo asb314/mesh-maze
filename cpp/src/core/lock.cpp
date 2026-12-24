@@ -49,14 +49,14 @@ std::vector<LockPlan> placeLocks(Maze& maze, int count, const std::string& seed)
 	return locks;
 }
 
-std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, int from) {
-	// 1. Se abren puertas, una a una, hasta poder salir. Solo valen las que se pueden abrir de verdad: con la
+std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, int from, int goal) {
+	// 1. Se abren puertas, una a una, hasta poder llegar. Solo valen las que se pueden abrir de verdad: con la
 	//    llave en la mano o con una a la que se llegue con las anteriores abiertas.
 	std::vector<Maze> stages = {maze}; // stages[i]: con las i primeras puertas de `opened` abiertas
 	std::vector<const Lock*> opened;
 	while (true) {
 		const std::vector<int> steps = stepsFrom(stages.back(), from);
-		if (steps[maze.exit] < kUnreachable) {
+		if (steps[goal] < kUnreachable) {
 			break;
 		}
 		const auto next = std::find_if(locks.begin(), locks.end(), [&](const Lock& lock) {
@@ -70,9 +70,8 @@ std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, 
 		setLink(stages.back(), next->cell, next->direction, true);
 		opened.push_back(&*next);
 	}
-	// 2. Se va hacia la salida. Si por medio hay una puerta sin llave, primero la llave; y si para llegar a
+	// 2. Se va hacia allí. Si por medio hay una puerta sin llave, primero la llave; y si para llegar a
 	//    esa llave hay que pasar por otra puerta, antes la suya.
-	int goal = maze.exit;
 	std::size_t stage = opened.size();
 	while (true) {
 		std::vector<int> path = findPath(stages[stage], from, goal);
@@ -97,10 +96,11 @@ std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, 
 	}
 }
 
-std::vector<int> findWayOut(Maze maze, std::vector<Lock> locks) {
+std::vector<int> findWayOut(Maze maze, std::vector<Lock> locks, int idol) {
 	std::vector<int> way = {maze.start};
-	while (way.back() != maze.exit) {
-		const std::vector<int> path = findNextPath(maze, locks, way.back());
+	int goal = idol >= 0 ? idol : maze.exit;
+	while (way.back() != goal) {
+		const std::vector<int> path = findNextPath(maze, locks, way.back(), goal);
 		if (path.empty()) {
 			return {};
 		}
@@ -113,6 +113,7 @@ std::vector<int> findWayOut(Maze maze, std::vector<Lock> locks) {
 				setLink(maze, lock.cell, lock.direction, true);
 			}
 		}
+		goal = cell == goal ? maze.exit : goal;
 	}
 	return way;
 }

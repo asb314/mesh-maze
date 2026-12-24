@@ -377,6 +377,37 @@ void App::playEvents() {
 		case GameEvent::LiftMoved:
 			m_sounds.play(Sound::Lift);
 			break;
+		case GameEvent::IdolTaken:
+			m_sounds.play(Sound::Idol);
+			m_notices.showItem(ItemKind::Idol);
+			break;
+		case GameEvent::ExitBlocked:
+			m_sounds.play(Sound::Locked);
+			m_notices.showClosedExit();
+			break;
+		case GameEvent::EscapeTick:
+			m_sounds.play(Sound::Tick);
+			break;
+		case GameEvent::TimeOut:
+			m_sounds.play(Sound::Caught);
+			m_notices.showCaught(Harm::Clock);
+			openScreen(Screen::Playing);
+			break;
+		case GameEvent::InvisibilityTaken:
+			m_sounds.play(Sound::Power);
+			m_notices.showItem(ItemKind::Invisibility);
+			break;
+		case GameEvent::NightVisionTaken:
+			m_sounds.play(Sound::Power);
+			m_notices.showItem(ItemKind::NightVision);
+			break;
+		case GameEvent::PlanTaken:
+			m_sounds.play(Sound::Power);
+			m_notices.showItem(ItemKind::Plan);
+			break;
+		case GameEvent::PowerEnded:
+			m_sounds.play(Sound::PowerEnd);
+			break;
 		}
 	}
 }
@@ -962,8 +993,10 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 	drawJumpFlash(m_canvas, *m_session);
 	drawHeat(m_canvas, *m_session);
+	drawPowers(m_canvas, *m_session);
+	drawEscapeAlarm(m_canvas, *m_session);
 	drawStatus(m_canvas, *m_session, sessionTitle());
-	drawExitMarker(m_canvas, *m_session, camera);
+	drawGoalMarker(m_canvas, *m_session, camera);
 	drawGuardMarkers(m_canvas, *m_session, camera);
 	if (m_progress.settings.keyLights) {
 		drawKeyLights(m_canvas, *m_session, hint, moveLabels(m_gamepad, m_usesGamepad));

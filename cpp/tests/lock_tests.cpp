@@ -115,7 +115,7 @@ TEST_CASE("La pista lleva a la llave, luego a la puerta y al final a la salida")
 
 TEST_CASE("El camino a la salida pasa por todas las llaves, celda a celda") {
 	const Session session(freeLevel(6, "camino", false, 0, 3));
-	const std::vector<int> way = findWayOut(session.maze(), session.locks());
+	const std::vector<int> way = findWayOut(session.maze(), session.locks(), -1);
 	REQUIRE(way.size() > 1);
 	CHECK(way.front() == session.maze().start);
 	CHECK(way.back() == session.maze().exit);
@@ -130,7 +130,7 @@ TEST_CASE("El camino a la salida pasa por todas las llaves, celda a celda") {
 		CHECK(key < door); // primero la llave
 		CHECK(door != way.end());
 	}
-	CHECK(findWayOut(createEmptyBlueprint({3, 1, 3}).layout, {}).empty()); // todo son paredes
+	CHECK(findWayOut(createEmptyBlueprint({3, 1, 3}).layout, {}, -1).empty()); // todo son paredes
 }
 
 TEST_CASE("Una puerta cerrada tapa la vista de los vigilantes, pero no les corta el paso") {
@@ -161,7 +161,7 @@ TEST_CASE("Una palanca abre su puerta desde lejos, y solo si se tira de ella") {
 	REQUIRE(lock.isLever);
 	CHECK(session.leverHere() == -1);
 	CHECK(session.hintPath().back() == lock.keyCell);
-	const std::vector<int> way = findWayOut(session.maze(), session.locks());
+	const std::vector<int> way = findWayOut(session.maze(), session.locks(), -1);
 	REQUIRE_FALSE(way.empty());
 	CHECK(std::find(way.begin(), way.end(), lock.keyCell) != way.end());
 

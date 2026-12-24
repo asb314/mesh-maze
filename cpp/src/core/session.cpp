@@ -1,5 +1,7 @@
 #include "core/session.h"
 
+#include "core/escape.h"
+
 #include <algorithm>
 #include <limits>
 #include <numbers>
@@ -52,11 +54,11 @@ constexpr double kSecretSeconds = 1.3;
 constexpr double kSecretGap = 0.75;
 
 // Diez segundos de margen, dos por celda del camino, quince por vigilante, que obliga a esperar o a dar
-// un rodeo, y diez por llave, que hay que encontrar. Redondeado hacia arriba a múltiplos de cinco.
-double targetFor(const Maze& maze, const std::vector<Lock>& locks, std::size_t guards) {
-	const std::size_t cells = findWayOut(maze, locks).size();
+// un rodeo, y diez por llave, o por el ídolo, que hay que encontrar. Redondeado hacia arriba a múltiplos de cinco.
+double targetFor(const Maze& maze, const std::vector<Lock>& locks, std::size_t guards, int idol) {
+	const std::size_t cells = findWayOut(maze, locks, idol).size();
 	const std::size_t steps = cells > 0 ? cells - 1 : 0;
-	const std::size_t total = 10 + 2 * steps + 15 * guards + 10 * locks.size();
+	const std::size_t total = 10 + 2 * steps + 15 * guards + 10 * locks.size() + (idol >= 0 ? 10 : 0);
 	return std::ceil(static_cast<double>(total) / 5) * 5;
 }
 
@@ -99,7 +101,8 @@ Session::Session(const Blueprint& blueprint)
 		m_crystals.push_back({cell});
 	}
 	m_hasFlashlight = blueprint.flashlight < 0;
-	m_targetSeconds = targetFor(m_maze, m_locks, blueprint.guards.size());
+	m_idol = blueprint.idolCell();
+	m_targetSeconds = targetFor(m_maze, m_locks, blueprint.guards.size(), m_idol);
 	m_visited.assign(m_maze.links.size(), false);
 	m_crossed.assign(m_maze.links.size(), 0);
 	m_visited[m_maze.start] = true;
@@ -213,10 +216,12 @@ void Session::step(const PlayerInput& input, double seconds) {
 	touchTeleports();
 	touchFire(seconds);
 	touchThings();
+	stepEscape(seconds);
+	stepPowers(seconds);
 	touchLocks(seconds);
 	touchDoors(seconds);
 	raiseSecrets(seconds);
-	m_discovery.look(m_walls, hasGravity(), m_position, m_look, m_lights, m_isFlashlightOn || isFlashing());
+	m_discovery.look(m_walls, hasGravity(), m_position, m_look, m_lights, m_isFlashlightOn || isFlashing() || hasPower(Power::NightVision));
 	stepCharacters(seconds);
 	m_shotAge += seconds;
 	m_drawAge += seconds;
@@ -267,6 +272,10 @@ void Session::sendToStart(GameEvent reason) {
 	m_events.push_back(reason);
 	m_hearts = kHearts;
 	m_heat = 0;
+	m_hasIdol = false; // vuelve a su sitio
+	for (Item& item : m_items) {
+		item.taken = item.taken && item.kind != ItemKind::Idol;
+	}
 	standAtStart();
 	for (Guard& guard : m_guards) {
 		guard.reset(m_maze);
@@ -296,6 +305,9 @@ void Session::stepSpiderlings(double seconds) {
 
 // A cuántas celdas lo ven donde está. Un fogonazo lo descubre igual que la linterna.
 int Session::sightHere() const {
+	if (hasPower(Power::Invisibility) && !isFlashing()) {
+		return 0;
+	}
 	return sightAt(lightHere(), m_isFlashlightOn || isFlashing());
 }
 
@@ -543,7 +555,7 @@ void Session::stepCharacters(double seconds) {
 		character.step(m_walls, m_position, seconds);
 		if (character.isMeeting() && character.kind() == CharacterKind::Explorer) {
 			// Señala lo mismo que la pista, pero solo el primer paso. Se mira cada vez, porque cambia al coger una llave.
-			const std::vector<int> path = findNextPath(m_maze, m_locks, character.cell());
+			const std::vector<int> path = findNextPath(m_maze, m_locks, character.cell(), goal());
 			if (path.size() > 1) {
 				character.pointAt(centerOf(m_maze.cellOf(path[1])) - centerOf(m_maze.cellOf(path[0])));
 			}
@@ -703,27 +715,93 @@ void Session::touchThings() {
 		if (item.taken || length(m_position - centerOf(m_maze.cellOf(item.cell))) >= kReach) {
 			continue;
 		}
-		item.taken = true;
-		if (item.kind == ItemKind::Ammo) {
-			for (int weapon = 0; weapon < kWeaponCount; ++weapon) {
-				m_ammo[weapon] += traitsOf(static_cast<Weapon>(weapon)).box;
-			}
-			m_events.push_back(GameEvent::AmmoTaken);
-		} else {
-			// La que se encuentra por primera vez se saca enseguida. Una repetida solo es munición.
-			const auto weapon = static_cast<Weapon>(item.kind);
-			const int index = static_cast<int>(weapon);
-			const bool isNew = !m_hasWeapon[index];
-			m_weapon = isNew ? weapon : m_weapon;
-			m_drawAge = isNew ? 0 : m_drawAge;
-			m_hasWeapon[index] = true;
-			m_ammo[index] += traitsOf(weapon).loaded;
-			m_events.push_back(isNew ? GameEvent::WeaponTaken : GameEvent::AmmoTaken);
-		}
+		take(item);
 	}
-	if (m_current == m_maze.exit) {
+	const bool isAtExit = m_current == m_maze.exit;
+	if (isAtExit && !needsIdol()) {
 		m_finished = true;
 		m_events.push_back(GameEvent::ExitReached);
+	} else if (isAtExit && !m_isAtClosedExit) {
+		m_events.push_back(GameEvent::ExitBlocked); // solo al llegar
+	}
+	m_isAtClosedExit = isAtExit;
+}
+
+void Session::take(Item& item) {
+	item.taken = true;
+	const auto start = [&](Power power, GameEvent event) {
+		m_powerLeft[static_cast<int>(power)] = kPowerSeconds[static_cast<int>(power)];
+		m_events.push_back(event);
+	};
+	switch (item.kind) {
+	case ItemKind::Pistol:
+	case ItemKind::Shotgun: {
+		// La que se encuentra por primera vez se saca enseguida. Una repetida solo es munición.
+		const auto weapon = static_cast<Weapon>(item.kind);
+		const int index = static_cast<int>(weapon);
+		const bool isNew = !m_hasWeapon[index];
+		m_weapon = isNew ? weapon : m_weapon;
+		m_drawAge = isNew ? 0 : m_drawAge;
+		m_hasWeapon[index] = true;
+		m_ammo[index] += traitsOf(weapon).loaded;
+		m_events.push_back(isNew ? GameEvent::WeaponTaken : GameEvent::AmmoTaken);
+		break;
+	}
+	case ItemKind::Ammo:
+		for (int weapon = 0; weapon < kWeaponCount; ++weapon) {
+			m_ammo[weapon] += traitsOf(static_cast<Weapon>(weapon)).box;
+		}
+		m_events.push_back(GameEvent::AmmoTaken);
+		break;
+	case ItemKind::Barrel: // van aparte, en m_barrels
+		break;
+	case ItemKind::Idol:
+		takeIdol();
+		break;
+	case ItemKind::Invisibility:
+		start(Power::Invisibility, GameEvent::InvisibilityTaken);
+		break;
+	case ItemKind::NightVision:
+		start(Power::NightVision, GameEvent::NightVisionTaken);
+		break;
+	case ItemKind::Plan:
+		m_discovery.learn(m_layout);
+		m_events.push_back(GameEvent::PlanTaken);
+		break;
+	}
+}
+
+void Session::takeIdol() {
+	m_hasIdol = true;
+	Maze fromHere = m_maze;
+	fromHere.start = m_idol;
+	const int cells = static_cast<int>(findWayOut(fromHere, m_locks, -1).size());
+	m_escapeLeft = m_blueprint.escapeSeconds > 0 ? m_blueprint.escapeSeconds : secondsToEscape(cells);
+	m_events.push_back(GameEvent::IdolTaken);
+}
+
+// La cuenta atrás. Los últimos diez segundos suenan uno a uno.
+void Session::stepEscape(double seconds) {
+	if (!isEscaping() || m_cheats.has(Cheat::God)) {
+		return;
+	}
+	const double before = m_escapeLeft;
+	m_escapeLeft -= seconds;
+	if (m_escapeLeft <= 0) {
+		sendToStart(GameEvent::TimeOut);
+	} else if (m_escapeLeft < 10 && std::ceil(m_escapeLeft) < std::ceil(before)) {
+		m_events.push_back(GameEvent::EscapeTick);
+	}
+}
+
+void Session::stepPowers(double seconds) {
+	for (double& left : m_powerLeft) {
+		if (left > 0) {
+			left = std::max(0.0, left - seconds);
+			if (left == 0) {
+				m_events.push_back(GameEvent::PowerEnded);
+			}
+		}
 	}
 }
 
@@ -845,7 +923,7 @@ int Session::foundSecrets() const {
 }
 
 std::vector<int> Session::hintPath() const {
-	return findNextPath(m_maze, m_locks, m_current);
+	return findNextPath(m_maze, m_locks, m_current, goal());
 }
 
 void Session::showHint() {

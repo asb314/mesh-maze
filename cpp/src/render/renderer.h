@@ -42,6 +42,7 @@ struct Scene {
 	std::vector<GuardLight> guardLights;
 	double flashlight = 0; // fuerza de la linterna del jugador, que alumbra hacia donde mira; 0, apagada
 	double flash = 0;	   // la del fogonazo de un disparo, que alumbra todo alrededor
+	double nightVision = 0; // la luz que hay, como poco, en todas partes
 
 	double focus = 1;	// distancia a la que las líneas miden justo su grosor
 	double fade = 0.12; // cuánto se apagan las líneas y los puntos con la distancia

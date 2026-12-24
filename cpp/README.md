@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
-The full game: 3D mazes with corridors in all six directions. It has 40 levels with three stars each,
-nineteen of them drawn by hand, random mazes in four difficulties and a level editor. It grew out of the
+The full game: 3D mazes with corridors in all six directions. It has 42 levels with three stars each,
+twenty-one of them drawn by hand, random mazes in four difficulties and a level editor. It grew out of the
 [web version](../README.md), which stays separate as a prototype.
 
 The game starts in English. For Spanish: "Options" → "Language".
@@ -74,7 +74,7 @@ What you have seen is worked out in `src/core/discovery.cpp`, and the floors are
 
 ### The levels drawn by hand
 
-A generator makes 21 of the levels, and they introduce the rules. The other nineteen are drawn by hand, and each
+A generator makes 21 of the levels, and they introduce the rules. The other twenty-one are drawn by hand, and each
 one is built around one idea:
 
 | Level | The idea |
@@ -96,8 +96,10 @@ one is built around one idea:
 | 35 · The control room | three levers open doors from afar, and you watch them open through the windows |
 | 36 · The islands | four places that only the teleporters join; you see the exit from the start, and it is the last one you reach |
 | 37 · The forge | the floor burns: straight on over the hot cells, jumping, or the long way around; two lifts go up and down |
-| 39 · The mirror | both floors are the same: you learn the way downstairs, with no guards |
-| 40 · The heist | a bit of everything, with an optional door |
+| 38 · The temple | the exit is shut next to the start, and the idol that opens it is at the far end: you learn the way there, and run it back |
+| 39 · The archive | a power for each place: the sphere, for the hall with two still guards, and the goggles, for the dark floor |
+| 41 · The mirror | both floors are the same: you learn the way downstairs, with no guards |
+| 42 · The heist | a bit of everything, with an optional door |
 
 You can leave them for later: finishing the generated ones is enough to go on.
 
@@ -119,7 +121,8 @@ weapons, only a pistol, or a shotgun too; with weapons come [barrels that explod
 of the secret doors is a cracked wall. The times are the median of a simulated player who does not know the maze: the
 shortest and the longest runs are quite far from it. Chance also decides how many of the locked doors open with a
 [lever](#levers) instead of a key and, except in the easy ones, how many pairs of [teleporters](#teleporters),
-how many cells with a [burning floor](#burning-floor) and how many [lifts](#lifts) there are. With "Custom" you choose
+how many cells with a [burning floor](#burning-floor) and how many [lifts](#lifts) there are,
+and whether you have to escape with the [idol](#the-idol-and-the-escape) or find some [powers](#powers). With "Custom" you choose
 everything by hand, from size 3 to 12.
 
 The difficulties are in `src/core/difficulty.cpp`.
@@ -137,7 +140,7 @@ the maze is 2D.
 | `1` | Passages | dragging opens a corridor; a click next to a wall removes it or puts it back | dragging closes it |
 | `2` | Ways up, floor | opens the way to the floor above, with a ladder or a lift; or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn | closes the way; removes the teleporter or the fire |
 | `3` `4` | Start and exit | places or drags them | |
-| `5` | Items, barrels | a crystal, a pistol, a shotgun, a box of ammunition or a barrel that explodes: the one chosen on the left; also by dragging | removes it |
+| `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol or a power: the one chosen on the left; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one; explorers, robots and critters: adds or drags one | removes it |
 | `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, and back. With "no key", "secret" and "cracked", as many as you like. "Window" and "no glass" put a window, also in the outer walls | removes it; where there was a secret or a cracked one, it leaves the wall |
 | `8` | Walls | what the walls of that cell are made of | makes them plain |
@@ -203,6 +206,9 @@ floor 2
 
 - `S` start, `E` exit, `*` crystal, `1` `2` `3` guards, `F` flashlight (without it, you carry one from the start).
 - `P` a pistol, `G` a shotgun, `!` a box of ammunition for both and `O` a barrel that explodes.
+- `R` the [idol](#the-idol-and-the-escape), only one, and `escape: 40`, a line above the drawing: the seconds to get out with it. Without that
+  line, the game works them out from the distance.
+- `I` invisibility, `N` night vision and `M` a map of the level: the [powers](#powers).
 - `a` `b` `c` are the keys, and `A` `B` `C`, their doors: violet, orange and white. A door goes in the gap of
   a wall, or in place of `^` if it is in a hatch.
 - `levers: a c`, a line above the drawing: those keys are [levers](#levers).
@@ -243,7 +249,7 @@ only change its name, it does not.
 
 Some corridors are dim, and others have no light at all: you only see what is right next to you and what shines
 by itself, like the exit, the crystals, the keys and the guards. They are in levels 9, 12, 18, 20, 22, 24, 25, 29,
-30 and 37, and in some random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
+30 and from 37 to 39, and in some random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
 
 - The flashlight (`F`) lights where you look. It has no battery: use it as much as you like.
 - In level 9 you have to find it first. In the rest you always carry it.
@@ -365,13 +371,13 @@ its size, is in `src/render/figure.cpp`.
 ### Keys and doors
 
 There are violet, orange and white doors, and each one opens with the key of its color. They appear from
-level 29 on, except in 30, 37 and 39, and in random mazes (from 0 to 3).
+level 29 on, except in 30, 37, 38, 39 and 41, and in random mazes (from 0 to 3).
 
 - You pick up keys by passing over them. If you have its key, a door opens by itself when you get close, and
   it never closes again.
 - The key of a door is always before it, so you cannot get locked in.
 - The only doors with a key are the ones on the way to the exit: you have to open them all. The exception is the
-  white door in level 40, which only hides a crystal.
+  white door in level 42, which only hides a crystal.
 - The top of the screen shows which keys you have. The key light that leads to a closed door is hollow, with a
   border of the door's color, and the map shows the keys and the doors you have seen.
 - The hint leads to the next thing you need: the key, its door or the exit.
@@ -428,6 +434,31 @@ A platform with a yellow edge, instead of a ladder. They are in level 37 and in 
 
 How they move is in `src/core/lift.cpp`.
 
+### The idol and the escape
+
+In level 38, and in some random mazes, the exit is shut: dark and still. You need the golden idol, which stands on a pedestal
+somewhere else.
+
+- The label that shows where the exit is points to the idol first, and so do the hint and the explorers.
+- Taking it opens the exit and starts a countdown, in place of the clock. In the last ten seconds it beeps.
+- When the time is up, or if anything else sends you back to the start, the idol goes back to its pedestal. The keys, the
+  crystals and the open doors are still yours.
+
+The countdown is in `stepEscape` (`src/core/session.cpp`); where the idol goes in random mazes, in `src/core/escape.cpp`.
+
+### Powers
+
+They are on the floor, like the weapons, and you pick them up by passing over them. They are in level 39 and in random mazes
+(up to 3).
+
+- **The dark sphere** makes you invisible for 20 seconds. Guards still hear your shots, see their flash, and catch you if you
+  bump into them.
+- **The goggles** show the dark areas as if they were lit for 40 seconds, and nobody sees you because of them.
+- **The map** draws the whole maze on yours, except the secret doors. It does not wear off.
+- The bars under the level name show how much is left. In the last seconds the screen blinks.
+
+How long they last, and where they go in random mazes, is in `src/core/power.h` and `power.cpp`.
+
 ### Doors without a key
 
 They are made of wood or metal, like the walls around them. In a hatch they are a lid: a manhole cover or some
@@ -442,7 +473,7 @@ How they open is in `touchDoors` (`src/core/session.cpp`); where they go, in `sr
 ### Secret doors
 
 As in DOOM, some walls are doors. Stand in front of one and push it with `E`: it goes up into the ceiling and stays
-open. They are in levels 25, 28, 31, 33 and 38, and in random mazes (up to 5).
+open. They are in levels 25, 28, 31, 33 and 40, and in random mazes (up to 5).
 
 - **How to spot one**: it does not quite fit, and leaves a thin slit all around, just inside its edges. In the solid
   and DOOM views the slit is dark; in the mesh view, a brighter line. It also has no cracks, pipes or objects.
@@ -458,7 +489,7 @@ How they open is in `push` (`src/core/session.cpp`); where they go in random maz
 
 Some walls have a window. The ones in the outer walls show a landscape: mountains, woods and lakes. The others show another
 part of the maze, one that takes a while to reach. Some have no glass: they are just an opening. They are in every level
-made by the generator, in levels 27, 35, 36 and 37 and in random mazes; "Custom" can turn them off.
+made by the generator, in level 27, from 35 to 39 and in random mazes; "Custom" can turn them off.
 
 - Nobody goes through a window, with or without glass.
 - **You see through them, and so do the guards**: one that spots you through a window comes for you the long way around.

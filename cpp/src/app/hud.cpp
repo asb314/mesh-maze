@@ -141,6 +141,32 @@ void drawItemIcon(Canvas& canvas, float x, float y, ItemKind kind, const Rgba& c
 		fill(5, 2, 20, 9, 1.5f);
 		fill(7, 12, 16, 3, 1.5f);
 		break;
+	case ItemKind::Idol: // la cabeza con su corona, los brazos, el cuerpo y la peana
+		fill(10, -13, 10, 9, 2);
+		fill(7, -15, 16, 3, 1);
+		fill(6, -3, 18, 4, 1.5f);
+		fill(11, -4, 8, 11, 1);
+		fill(5, 8, 20, 5, 1);
+		break;
+	case ItemKind::Invisibility: // un aro con un punto
+		canvas.fillRect({x + 4 * size, y - 11 * size, 22 * size, 22 * size}, color, 11 * size);
+		canvas.fillRect({x + 7 * size, y - 8 * size, 16 * size, 16 * size}, palette::kDark, 8 * size);
+		fill(11, -4, 8, 8, 4);
+		break;
+	case ItemKind::NightVision: // unas gafas
+		for (const float left : {2.0f, 16.0f}) {
+			fill(left, -6, 12, 12, 6);
+			canvas.fillRect({x + (left + 3) * size, y - 3 * size, 6 * size, 6 * size}, palette::kDark, 3 * size);
+		}
+		fill(12, -2, 6, 3, 0);
+		break;
+	case ItemKind::Plan: // una hoja con un camino
+		fill(3, -10, 24, 20, 2);
+		canvas.fillRect({x + 7 * size, y - 5 * size, 3 * size, 11 * size}, palette::kDark);
+		canvas.fillRect({x + 7 * size, y - 5 * size, 12 * size, 3 * size}, palette::kDark);
+		canvas.fillRect({x + 17 * size, y - 5 * size, 3 * size, 8 * size}, palette::kDark);
+		canvas.fillRect({x + 17 * size, y + 1 * size, 6 * size, 3 * size}, palette::kDark);
+		break;
 	}
 }
 
@@ -193,13 +219,21 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 	canvas.drawText(title, 20, 28, 15, palette::kText);
 	canvas.drawText(rules, 15, 28, 43, palette::kTextDim);
 
-	// El reloj deja de estar en blanco cuando se pierde la estrella del tiempo.
+	// El reloj deja de estar en blanco cuando se pierde la estrella del tiempo. Con el ídolo, su sitio es para la cuenta atrás.
 	const bool isLate = session.seconds() > session.targetSeconds();
-	canvas.fillRect({middle - 75, 12, 150, 58}, palette::kPanel, 10);
+	const Rect clock = {middle - 75, 12, 150, 58};
+	canvas.fillRect(clock, palette::kPanel, 10);
 	const Rgba& timeColor = isLate ? palette::kTextDim : palette::kText;
-	canvas.drawText(formatTime(session.seconds()), 26, middle, 9, timeColor, Align::Center);
 	const std::string target = (isLate ? "☆ " : "★ ") + formatTime(session.targetSeconds());
-	canvas.drawText(target, 15, middle, 43, isLate ? palette::kTextOff : palette::kGold, Align::Center);
+	const Rgba& targetColor = isLate ? palette::kTextOff : palette::kGold;
+	if (session.isEscaping()) {
+		canvas.fillRect(clock, {0.75f, 0.06f, 0.04f, 0.9f}, 10);
+		canvas.drawText(formatTime(session.escapeLeft(), true), 30, middle, 7, palette::kText, Align::Center);
+		canvas.drawText(formatTime(session.seconds()) + "  " + target, 15, middle, 45, palette::kText, Align::Center);
+	} else {
+		canvas.drawText(formatTime(session.seconds()), 26, middle, 9, timeColor, Align::Center);
+		canvas.drawText(target, 15, middle, 43, targetColor, Align::Center);
+	}
 
 	const int total = static_cast<int>(session.crystals().size());
 	const std::string crystals = std::to_string(session.takenCount()) + " / " + std::to_string(total);
@@ -249,9 +283,52 @@ void drawHeat(Canvas& canvas, const Session& session) {
 	}
 }
 
-void drawExitMarker(Canvas& canvas, const Session& session, const Camera& camera) {
-	const Vec3 exit = centerOf(session.maze().cellOf(session.maze().exit));
-	drawMarker(canvas, camera, exit, tr("exit"), palette::kGold, session.weapon().has_value());
+void drawEscapeAlarm(Canvas& canvas, const Session& session) {
+	if (!session.isEscaping() || session.escapeLeft() > 10) {
+		return;
+	}
+	// Late una vez por segundo, al compás de la cuenta.
+	const double beat = session.escapeLeft() - std::floor(session.escapeLeft());
+	constexpr int kStrips = 12;
+	constexpr float kStrip = 7;
+	for (int strip = 0; strip < kStrips; ++strip) {
+		const float part = 1 - static_cast<float>(strip) / kStrips;
+		const Rgba color = {0.9f, 0.05f, 0.03f, 0.5f * static_cast<float>(beat) * part * part};
+		const float edge = kStrip * static_cast<float>(strip);
+		const float inner = Canvas::kHeight - 2 * edge;
+		canvas.fillRect({edge, edge, canvas.width() - 2 * edge, kStrip}, color);
+		canvas.fillRect({edge, Canvas::kHeight - edge - kStrip, canvas.width() - 2 * edge, kStrip}, color);
+		canvas.fillRect({edge, edge + kStrip, kStrip, inner - 2 * kStrip}, color);
+		canvas.fillRect({canvas.width() - edge - kStrip, edge + kStrip, kStrip, inner - 2 * kStrip}, color);
+	}
+}
+
+void drawPowers(Canvas& canvas, const Session& session) {
+	const Rgba veils[] = {{0.55f, 0.65f, 1.0f, 0.13f}, {0.05f, 0.8f, 0.2f, 0.16f}}; // en el orden de Power
+	const ItemKind kinds[] = {ItemKind::Invisibility, ItemKind::NightVision};
+	static_assert(std::size(veils) == kPowerCount && std::size(kinds) == kPowerCount);
+	float top = 78;
+	for (int i = 0; i < kPowerCount; ++i) {
+		const double left = session.powerLeft(static_cast<Power>(i));
+		if (left <= 0) {
+			continue;
+		}
+		// En los últimos segundos parpadea, para avisar.
+		if (left > 4 || std::fmod(left, 0.5) > 0.2) {
+			canvas.fillRect({0, 0, canvas.width(), Canvas::kHeight}, veils[i]);
+		}
+		const Rgba& color = palette::kItems[static_cast<int>(kinds[i])];
+		canvas.fillRect({14, top, 150, 34}, palette::kPanel, 10);
+		drawItemIcon(canvas, 22, top + 17, kinds[i], color, 0.9f);
+		canvas.fillRect({58, top + 13, 94, 8}, palette::kButton, 4);
+		canvas.fillRect({58, top + 13, 94 * static_cast<float>(left / kPowerSeconds[i]), 8}, color, 4);
+		top += 40;
+	}
+}
+
+void drawGoalMarker(Canvas& canvas, const Session& session, const Camera& camera) {
+	const Vec3 goal = centerOf(session.maze().cellOf(session.goal()));
+	drawMarker(canvas, camera, goal, session.needsIdol() ? tr("idol") : tr("exit"), palette::kGold, session.weapon().has_value());
 }
 
 void drawGuardMarkers(Canvas& canvas, const Session& session, const Camera& camera) {

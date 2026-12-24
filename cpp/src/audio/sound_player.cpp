@@ -250,6 +250,32 @@ std::vector<float> makeSamples(Sound sound) {
 		}
 		addNoise(samples, 0, 0.9, 0.06, 0.35);
 		break;
+	case Sound::Idol: // un gong, y la piedra que se abre a lo lejos
+		for (int part = 0; part < 5; ++part) {
+			addNote(samples, 0, 82.4 * (1 + 1.37 * part), 2.4 - 0.35 * part, 0.24 / (1 + part));
+		}
+		addNoise(samples, 0, 0.08, 0.3, 0.4);
+		for (int push = 0; push < 8; ++push) {
+			addNote(samples, 0.5 + 0.13 * push, 46 + 5 * (push * 4 % 3), 0.2, 0.2);
+		}
+		addNoise(samples, 0.5, 1.2, 0.03, 2.2);
+		limitPeaks(samples, 0.7f);
+		break;
+	case Sound::Tick:
+		addNote(samples, 0, 880, 0.07, 0.2);
+		addNote(samples, 0, 440, 0.1, 0.12);
+		break;
+	case Sound::Power: // un acorde que se abre
+		for (int note = 0; note < 5; ++note) {
+			constexpr double kNotes[] = {294, 440, 587, 880, 1109};
+			addNote(samples, 0.05 * note, kNotes[note], 1.0 - 0.1 * note, 0.09);
+		}
+		break;
+	case Sound::PowerEnd:
+		addNote(samples, 0, 880, 0.2, 0.1);
+		addNote(samples, 0.12, 587, 0.25, 0.1);
+		addNote(samples, 0.24, 392, 0.5, 0.11);
+		break;
 	case Sound::Hurt:
 		addNoise(samples, 0, 0.08, 0.15, 0.7);
 		addGrowl(samples, 190, 120, 0.32, 0.5);

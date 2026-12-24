@@ -53,6 +53,8 @@ const std::vector<Level>& campaignLevels() {
 		{.id = "h17", .name = "The control room", .tip = "Three levers open doors from afar. Watch through the windows: {push} pulls them.", .drawing = kControlDrawing},
 		{.id = "h18", .name = "The islands", .tip = "Nothing joins the four islands but the teleporters. Each one leads to the other of its color.", .drawing = kIslandsDrawing},
 		{.id = "h19", .name = "The forge", .tip = "The floor burns: keep moving, or jump. The lifts come to your floor on their own.", .drawing = kForgeDrawing},
+		{.id = "h20", .name = "The temple", .tip = "The exit is closed. The idol opens it, but then you have to run: learn the way there.", .drawing = kTempleDrawing},
+		{.id = "h21", .name = "The archive", .tip = "The sphere hides you for a while, and the goggles see in the dark. Don't waste them.", .drawing = kArchiveDrawing},
 		{"n18", "The vault", "If they catch you, you keep the keys and the doors stay open.", 7, "n18b", false, false, Material::Mixed, 4, 2, 3, Lighting::Everywhere, 0, 0, 3},
 		{.id = "h07", .name = "The mirror", .tip = "Upstairs is the same as downstairs. Learn the way where nobody is watching.", .drawing = kMirrorDrawing},
 		{.id = "h08", .name = "The heist", .tip = "A bit of everything. The white door is optional: it hides a crystal.", .drawing = kHeistDrawing},

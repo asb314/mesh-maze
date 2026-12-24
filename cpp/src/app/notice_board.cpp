@@ -17,7 +17,7 @@ constexpr double kSecretSeconds = 4;
 constexpr double kEmptySeconds = 1.5;
 constexpr double kCodeSeconds = 2.5;
 constexpr float kTop = 556;
-constexpr float kCodeTop = 84;
+constexpr float kCodeTop = 124; // debajo del marcador y de los poderes
 
 // Un aviso se va apagando en su último segundo.
 float fade(double left) {
@@ -30,6 +30,8 @@ std::string describeEnd(Harm harm) {
 		return tr("Too close to the blast! Back to the start, with your crystals");
 	case Harm::Fire:
 		return tr("The floor has burned you! Back to the start, with your crystals");
+	case Harm::Clock:
+		return tr("Time is up! The idol is back in its place, and you at the start");
 	default:
 		return tr("You've been caught! Back to the start, with your crystals");
 	}
@@ -43,6 +45,19 @@ std::string describeHurt(Harm harm, int hearts) {
 		return trCount(hearts, "You are burning! You have 1 heart left", "You are burning! You have {} hearts left");
 	default:
 		return trCount(hearts, "A bite! You have 1 heart left", "A bite! You have {} hearts left");
+	}
+}
+
+std::string describeItem(ItemKind kind) {
+	switch (kind) {
+	case ItemKind::Idol:
+		return tr("The exit has opened! Run, before the time is up");
+	case ItemKind::Invisibility:
+		return tr("Nobody can see you for a while. Don't shoot, and don't bump into them");
+	case ItemKind::NightVision:
+		return tr("You can see in the dark for a while");
+	default:
+		return tr("A map of the whole maze · {map}: look at it");
 	}
 }
 
@@ -93,6 +108,15 @@ void NoticeBoard::showLever(int color) {
 	m_leverLeft = kSecretSeconds;
 }
 
+void NoticeBoard::showItem(ItemKind kind) {
+	m_item = kind;
+	m_itemLeft = kSecretSeconds;
+}
+
+void NoticeBoard::showClosedExit() {
+	m_closedLeft = kSecretSeconds;
+}
+
 void NoticeBoard::showTeleport() {
 	m_teleportLeft = m_hasTeleported ? m_teleportLeft : kSecretSeconds;
 	m_hasTeleported = true;
@@ -130,6 +154,8 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	m_weaponLeft -= seconds;
 	m_emptyLeft -= seconds;
 	m_leverLeft -= seconds;
+	m_itemLeft -= seconds;
+	m_closedLeft -= seconds;
 	m_teleportLeft -= seconds;
 	m_codeLeft -= seconds;
 }
@@ -151,6 +177,10 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(describeHurt(m_harm, session.hearts()), m_hurtLeft);
 	} else if (m_secretLeft > 0) {
 		show(tr("A secret is revealed! {} of {}", session.foundSecrets(), session.secrets().size()), m_secretLeft);
+	} else if (m_itemLeft > 0) {
+		show(describeItem(m_item), m_itemLeft);
+	} else if (m_closedLeft > 0 && session.needsIdol()) {
+		show(tr("The exit is closed: bring the idol"), m_closedLeft);
 	} else if (m_leverLeft > 0) {
 		show(tr("The {} door has opened", nameLock(m_leverColor)), m_leverLeft);
 	} else if (const int lever = session.leverHere(); lever >= 0 && !session.locks()[lever].isOpen) {

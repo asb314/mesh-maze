@@ -17,6 +17,7 @@ uniform int mode;           // cómo se dibuja: los de WallMode, en renderer.cpp
 uniform vec3 eye;
 uniform vec4 flashlightAim; // hacia dónde alumbra la linterna del jugador, y con qué fuerza (0, apagada)
 uniform float flash;        // el fogonazo de un disparo, de 0 a 1
+uniform float nightVision;  // con la visión nocturna, la luz que hay como poco en todas partes
 uniform vec4 guards[3];     // vigilantes: posición y fuerza de su luz; con fuerza 0, no hay (ver kMaxGuards)
 
 const int XRAY = 0;
@@ -36,7 +37,7 @@ float flashlightAt(vec3 offset) {
 
 // La luz de la celda. A oscuras queda un poco justo al lado, para no perderse del todo. Un disparo la sube de golpe.
 float roomLight(float light, float range) {
-	return max(light, 0.3 * exp(-1.2 * range)) + 0.6 * flash;
+	return max(max(light, nightVision), 0.3 * exp(-1.2 * range)) + 0.6 * flash;
 }
 
 // Las dos juntas: la de la celda se apaga con la distancia; la de la linterna ya viene apagada.
@@ -746,13 +747,13 @@ void main() {
 inline constexpr const char* kFigureVertex = R"(
 in vec3 position;
 in vec2 uv;           // qué trozo de la hoja
-in float light;       // la que hay donde está la figura
+in vec2 light;        // la que hay donde está la figura, y lo opaca que es
 in vec3 dye;          // el color que sustituye a lo verde
 uniform mat4 viewProjection;
 uniform vec3 eye;
 out vec3 vOffset;
 out vec2 vUv;
-out float vLight;
+out vec2 vLight;
 out vec3 vDye;
 
 void main() {
@@ -767,7 +768,7 @@ void main() {
 inline constexpr const char* kFigureFragment = R"(
 in vec3 vOffset;
 in vec2 vUv;
-in float vLight;
+in vec2 vLight;
 in vec3 vDye;
 uniform sampler2D sheet;
 uniform float melt;   // más cerca del ojo que esto, se deshace en puntos
@@ -789,10 +790,10 @@ void main() {
 	for (int i = 0; i < 3; ++i) {
 		glow += GUARD_COLOR * guardLight(guards[i], length(guards[i].xyz - vOffset - eye));
 	}
-	float room = roomLight(vLight, range);
+	float room = roomLight(vLight.x, range);
 	float flashlight = flashlightAt(vOffset);
 	float light = mode == DOOM ? fadeDoomLight(room, flashlight) : 1.2 * fadeLight(room, flashlight, range);
-	fragment = vec4(color * (light + 0.5 * glow), 1.0) * opacity;
+	fragment = vec4(color * (light + 0.5 * glow), 1.0) * opacity * vLight.y;
 }
 )";
 

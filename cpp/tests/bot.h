@@ -12,10 +12,11 @@ class Bot {
 public:
 	explicit Bot(Session& session) : m_session(session) {}
 
-	// Va hasta la celda por el camino más corto. Devuelve false si se atasca o lo atrapan.
+	// Va hasta la celda por el camino más corto; si es la salida y está cerrada, antes a por el ídolo. Devuelve false si se
+	// atasca o lo atrapan.
 	bool goTo(int cell) {
-		while (m_session.currentCell() != cell && !m_session.isFinished()) {
-			const std::vector<int> path = findPath(m_session.maze(), m_session.currentCell(), cell);
+		while (m_session.currentCell() != aimOf(cell) && !m_session.isFinished()) {
+			const std::vector<int> path = findPath(m_session.maze(), m_session.currentCell(), aimOf(cell));
 			if (path.empty()) {
 				return true; // no se llega: que lo note quien lo ha pedido
 			}
@@ -39,17 +40,18 @@ public:
 
 	// Como goTo, pero esquivando a los vigilantes como quien los ve venir en la malla: da un rodeo si
 	// lo hay y, si no, se aparta o espera. Si lo atrapan, vuelve a intentarlo. False si no llega nunca.
-	bool sneakTo(int goal) {
+	bool sneakTo(int target) {
 		const Maze& maze = m_session.maze();
 		const double limit = m_session.seconds() + 400;
 		double waited = 0;
 		// Si ninguno está de ronda, esperar no sirve de nada.
 		const std::vector<GuardPlan>& plans = m_session.blueprint().guards;
 		const bool isQuiet = std::all_of(plans.begin(), plans.end(), [](const GuardPlan& plan) { return plan.patrol == Patrol::Still; });
-		while (m_session.currentCell() != goal && !m_session.isFinished()) {
+		while (m_session.currentCell() != aimOf(target) && !m_session.isFinished()) {
 			if (m_session.seconds() > limit) {
 				return false;
 			}
+			const int goal = aimOf(target);
 			// A cuántos pasos está cada celda del vigilante más cercano.
 			std::vector<int> gap(maze.links.size(), 99);
 			for (const Guard& guard : m_session.guards()) {
@@ -61,16 +63,17 @@ public:
 					gap[i] = std::min(gap[i], steps[i]);
 				}
 			}
-			if (goal != maze.exit) {
+			if (goal != maze.exit && !m_session.needsIdol()) {
 				gap[maze.exit] = 0; // ni huyendo: ahí se acaba la partida
 			}
 			const int here = m_session.currentCell();
 			// Si lleva mucho esperando se arriesga más: mira solo los próximos pasos y se conforma con que no
-			// lo vean, aunque pase cerca.
-			const bool isBold = waited > 8 || (isQuiet && !m_session.isChased());
+			// lo vean, aunque pase cerca. Invisible, solo cuida de no chocarse.
+			const bool isUnseen = m_session.hasPower(Power::Invisibility);
+			const bool isBold = waited > 8 || isUnseen || (isQuiet && !m_session.isChased());
 			if (isBold) {
 				for (std::size_t i = 0; i < gap.size(); ++i) {
-					gap[i] = gap[i] <= 1 || isSeen(static_cast<int>(i)) ? std::min(gap[i], 2) : std::max(gap[i], 3);
+					gap[i] = gap[i] <= (isUnseen ? 0 : 1) || isSeen(static_cast<int>(i)) ? std::min(gap[i], 2) : std::max(gap[i], 3);
 				}
 			}
 			int next = stepAvoiding(here, goal, gap, isBold ? 3 : 6);
@@ -173,7 +176,7 @@ public:
 				continue;
 			}
 			for (const Item& item : m_session.items()) {
-				if (!m_session.weapon() && item.kind != ItemKind::Ammo && !sneakTo(item.cell)) {
+				if (!m_session.weapon() && isWeapon(item.kind) && !sneakTo(item.cell)) {
 					return false;
 				}
 			}
@@ -229,7 +232,12 @@ public:
 private:
 	static constexpr double kFrame = 1.0 / 120;
 
+	int aimOf(int cell) const { return cell == m_session.maze().exit ? m_session.goal() : cell; }
+
 	bool isSeen(int cell) const {
+		if (m_session.hasPower(Power::Invisibility)) {
+			return false;
+		}
 		const Maze& maze = m_session.maze();
 		const int sight = sightAt(m_session.blueprint().lights[cell], m_session.isFlashlightOn());
 		for (const Guard& guard : m_session.guards()) {
@@ -254,7 +262,7 @@ private:
 				if (!maze.hasLink(queue[i], direction) || next == from || first[next] >= 0) {
 					continue;
 				}
-				if (next == maze.exit && goal != maze.exit) {
+				if (next == maze.exit && goal != maze.exit && !m_session.needsIdol()) {
 					continue; // por ahí no se pasa: se acabaría la partida
 				}
 				steps[next] = steps[queue[i]] + 1;

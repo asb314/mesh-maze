@@ -10,7 +10,7 @@ namespace meshmaze {
 
 enum class FigureKind {
 	Guard, Explorer, Robot, Critter, Spider, Spiderling,
-	Item,	// un arma o munición que nadie ha cogido; `variant` es su ItemKind (core/weapon.h)
+	Item,	// un arma, munición o un poder que nadie ha cogido; `variant` es su ItemKind (core/weapon.h)
 	Barrel, // uno de los que explotan; con `isInPain`, está ardiendo
 	Impact, // donde ha dado una bala; con `variant` 1, sangre
 	Held,	// el arma que lleva el jugador; `variant` es su Weapon
@@ -26,6 +26,7 @@ struct Figure {
 	bool isGesturing = false; // un vigilante que acaba de ver al jugador, un explorador que señala...
 	bool isInPain = false;	  // le acaban de dar
 	double light = 1;		  // la que hay donde está
+	double opacity = 1;		  // menos de 1, se ve a través
 	// Va pegada a la cara del jugador. Entonces `stance` cuenta por dónde de la pantalla anda: x e y, de -1 (abajo) a 1
 	// (arriba), y `yaw`, lo inclinada que va.
 	bool isOnFace = false;

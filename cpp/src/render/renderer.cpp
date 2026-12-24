@@ -187,7 +187,7 @@ Renderer::Renderer()
 	  m_solids(m_solidProgram, {{"position", 3}, {"color", 3}}),
 	  m_props(m_propProgram, {{"position", 3}, {"normal", 3}, {"color", 3}, {"light", 1}}),
 	  m_panes(m_paneProgram, {{"position", 3}, {"place", 2}, {"kind", 2}, {"light", 1}}),
-	  m_boards(m_figureProgram, {{"position", 3}, {"uv", 2}, {"light", 1}, {"dye", 3}}) {
+	  m_boards(m_figureProgram, {{"position", 3}, {"uv", 2}, {"light", 2}, {"dye", 3}}) {
 	glEnable(GL_PROGRAM_POINT_SIZE); // deja que el sombreador elija el tamaño de cada punto
 	createTextures();
 	createSheets();
@@ -391,6 +391,7 @@ void Renderer::setLights(const ShaderProgram& program, const Scene& scene) const
 	const Vec3 aim = basisOf(scene.camera.look).forward;
 	program.set("flashlightAim", toFloat(aim[0]), toFloat(aim[1]), toFloat(aim[2]), toFloat(scene.flashlight));
 	program.set("flash", toFloat(scene.flash));
+	program.set("nightVision", toFloat(scene.nightVision));
 	std::vector<float> guards;
 	for (const auto& [position, strength] : scene.guardLights) {
 		append(guards, position);
@@ -456,6 +457,7 @@ void Renderer::drawFigures(const Scene& scene, const Matrix& matrix, bool isOnFa
 			values.push_back(static_cast<float>(board.column + isRight) / columns);
 			values.push_back(static_cast<float>(board.row + (corner < 2)) / rows); // las filas se cuentan desde arriba
 			values.push_back(static_cast<float>(figure->light));
+			values.push_back(static_cast<float>(figure->opacity));
 			append(values, dye);
 		}
 	}

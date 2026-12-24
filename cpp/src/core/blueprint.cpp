@@ -4,9 +4,11 @@
 #include "core/blueprint_text.h"
 #include "core/decor.h"
 #include "core/door.h"
+#include "core/escape.h"
 #include "core/fire.h"
 #include "core/lift.h"
 #include "core/lock.h"
+#include "core/power.h"
 #include "core/random.h"
 #include "core/secret.h"
 #include "core/teleport.h"
@@ -201,6 +203,11 @@ bool Blueprint::hasWeapons() const {
 
 bool Blueprint::hasItem(ItemKind kind) const {
 	return std::any_of(items.begin(), items.end(), [&](const ItemPlan& item) { return item.kind == kind; });
+}
+
+int Blueprint::idolCell() const {
+	const auto found = std::find_if(items.begin(), items.end(), [](const ItemPlan& item) { return item.kind == ItemKind::Idol; });
+	return found == items.end() ? -1 : found->cell;
 }
 
 bool Blueprint::hasTeleport(int cell) const {
@@ -401,6 +408,10 @@ Blueprint createBlueprint(const Level& level) {
 	if (level.gravity) {
 		placeLifts(blueprint, level.lifts);
 	}
+	if (level.hasIdol) {
+		placeIdol(blueprint);
+	}
+	placePowers(blueprint, level.powers);
 	return blueprint;
 }
 

@@ -28,12 +28,13 @@ const char* nameLock(int color); // «violeta», «naranja»... en el idioma del
 // Hay que llamarla antes que a openLoops, cuando el camino a la salida todavía es único.
 std::vector<LockPlan> placeLocks(Maze& maze, int count, const std::string& seed);
 
-// El camino de `from` a lo próximo que hace falta para salir: una llave, el otro lado de una puerta que ya
-// se puede abrir o la salida. `maze` es el laberinto como está ahora. Vacío si no hay forma de salir.
-std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, int from);
+// El camino de `from` a lo próximo que hace falta para llegar a `goal`, que es la salida o el ídolo que la abre: una llave,
+// el otro lado de una puerta que ya se puede abrir o el propio `goal`. `maze` es el laberinto como está ahora. Vacío si no
+// hay forma de llegar.
+std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, int from, int goal);
 
-// Todo el camino de quien ya se sabe el laberinto: del inicio a por cada llave que haga falta, y a la salida.
-// Vacío si no hay forma de salir.
-std::vector<int> findWayOut(Maze maze, std::vector<Lock> locks);
+// Todo el camino de quien ya se sabe el laberinto: del inicio a por cada llave que haga falta, a por el
+// ídolo, si lo hay (`idol`, o -1), y a la salida. Vacío si no hay forma de salir.
+std::vector<int> findWayOut(Maze maze, std::vector<Lock> locks, int idol);
 
 } // namespace meshmaze

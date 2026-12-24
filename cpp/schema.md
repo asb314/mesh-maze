@@ -40,6 +40,8 @@ cpp/
 | `window.h` | `Window`: una ventana durante la partida, qué cielo se ve por ella (`skyOf`), dónde caben y cómo se reparten solas (`placeWindows`) |
 | `teleport.h` | los teletransportes: cómo unen dos celdas de un laberinto (`openTeleports`), dónde caben y cómo se reparten solos (`placeTeleports`) |
 | `lift.h` | `Lift`: un ascensor durante la partida, cómo lleva a quien va encima (`stepLift`), dónde caben y cómo se reparten solos (`placeLifts`) |
+| `escape.h` | la huida con el ídolo: cuánto tiempo se da y dónde se pone (`placeIdol`). La cuenta atrás la lleva `Session::stepEscape` |
+| `power.h` | `Power`: los poderes que duran un rato, cuánto duran y cómo se reparten solos (`placePowers`) |
 | `fire.h` | el suelo que quema: cuánto se aguanta, dónde cabe y cómo se reparte solo (`placeFires`) |
 | `lock.h` | `Lock`: una puerta de color y su llave o su palanca, dónde se ponen, qué hace falta abrir y el camino entero a la salida |
 | `cheats.h` | `Cheats`: qué trucos están puestos, y los códigos que los ponen |
@@ -152,6 +154,8 @@ cpp/
 - Los ascensores van en `Blueprint::lifts`: cada uno, la celda de abajo de su trampilla, que en el laberinto está abierta
   como las demás. `markLifts` los apunta en `Maze::lifts` cuando hay gravedad, para que ahí no se trepe. La plataforma no
   es una pared: `Session` le dice a `stepWalk` a qué altura está la que haya debajo del jugador.
+- El ídolo, los poderes y el plano son cosas del suelo (`ItemKind`), como las armas. Mientras falta el ídolo, `Session::goal()` es
+  su celda; después, la salida. La pista, la etiqueta, los exploradores y el canto de la salida van a donde diga.
 - `Blueprint::burning` dice en qué celdas quema el suelo. El calor lo lleva `Session::touchFire`, y el dibujo del suelo
   sale del mismo sitio que el resplandor de las lámparas (`findGlows`).
 - Las ventanas van en `Blueprint::windows`, dichas siempre desde el mismo lado (`windowAt`), como las puertas. `openWindows`
@@ -183,7 +187,7 @@ cpp/
 - `App` tiene los trucos (`Cheats`) y se los pasa a `Session`, que aplica los de la partida. La velocidad y el mapa
   entero los aplica `App`.
 - `progress.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Van por nombre
-  interno (`n01` a `n21`, generados; `h01` a `h19`, hechos a mano), así que se puede cambiar el orden. Los niveles
+  interno (`n01` a `n21`, generados; `h01` a `h21`, hechos a mano), así que se puede cambiar el orden. Los niveles
   propios van igual, con un número sacado de su contenido.
 - `levels/*.txt`: un nivel propio por fichero, siempre en inglés. El formato está en el README.
 

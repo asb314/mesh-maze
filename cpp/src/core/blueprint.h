@@ -106,7 +106,8 @@ struct Blueprint {
 	std::vector<WindowPlan> windows;
 	std::array<TeleportPlan, kMaxTeleports> teleports; // uno por color, como las puertas (teleport.h)
 	std::vector<GuardPlan> guards;
-	std::vector<ItemPlan> items; // las armas, la munición y los barriles que explotan
+	std::vector<ItemPlan> items; // lo que hay por el suelo: armas, munición, barriles que explotan, poderes...
+	int escapeSeconds = 0;		 // los que hay para salir después de coger el ídolo; 0, según lo lejos que esté (escape.h)
 	std::optional<std::vector<CharacterPlan>> characters; // los personajes, igual que los objetos (ver charactersOf)
 
 	// ¿Hay más de un material?
@@ -123,6 +124,7 @@ struct Blueprint {
 	// ¿Se encuentra algún arma?
 	bool hasWeapons() const;
 	bool hasItem(ItemKind kind) const;
+	int idolCell() const; // dónde está el ídolo, o -1 si no lo hay
 	bool hasTeleport(int cell) const;
 	bool hasLift(int cell) const;
 	bool hasFires() const;

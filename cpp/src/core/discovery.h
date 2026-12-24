@@ -21,6 +21,9 @@ public:
 	// Al pisar una celda se conocen todos sus lados, aunque esté a oscuras.
 	void enter(int cell);
 
+	// Al encontrar el plano se conoce todo lo que se puede recorrer.
+	void learn(const Maze& layout);
+
 	// ¿Ha visto ese lado de la celda, desde dentro de ella? Puede ser una pared, un paso o una puerta.
 	bool hasSeen(int cell, int direction) const { return (m_sides[cell] >> direction & 1) != 0; }
 	// Lo mismo, pero desde cualquiera de las dos celdas.

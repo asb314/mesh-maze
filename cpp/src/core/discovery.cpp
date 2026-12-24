@@ -29,6 +29,14 @@ void Discovery::enter(int cell) {
 	m_insides[cell] = true;
 }
 
+void Discovery::learn(const Maze& layout) {
+	for (int cell = 0; cell < layout.cellCount(); ++cell) {
+		if (layout.links[cell] != 0) {
+			enter(cell);
+		}
+	}
+}
+
 bool Discovery::knowsSide(const Maze& maze, int cell, int direction) const {
 	const int neighbor = maze.neighborOf(cell, direction);
 	return hasSeen(cell, direction) || (neighbor >= 0 && hasSeen(neighbor, oppositeOf(direction)));

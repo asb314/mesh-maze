@@ -13,6 +13,7 @@ namespace meshmaze {
 namespace {
 
 constexpr std::size_t kUndoSteps = 200;
+constexpr int kEscapeTimes[] = {0, 20, 30, 45, 60, 90, 120}; // los que ofrece changeEscape
 
 // Una celda en la que dos planos no coinciden, o -1 si la diferencia no está en ningún sitio concreto.
 int findChange(const Blueprint& before, const Blueprint& after) {
@@ -128,6 +129,7 @@ void Editor::commit() {
 		}
 	}
 	std::erase_if(m_blueprint.lifts, [&](int cell) { return !fitsLift(m_blueprint, cell); });
+	m_blueprint.escapeSeconds = m_blueprint.idolCell() < 0 ? 0 : m_blueprint.escapeSeconds;
 	for (int cell = 0; cell < m_blueprint.layout.cellCount(); ++cell) {
 		m_blueprint.burning[cell] = m_blueprint.burning[cell] && fitsFire(m_blueprint, cell);
 	}
@@ -286,6 +288,7 @@ void Editor::apply(const Spot& spot) {
 			std::erase_if(plan.items, [&](const ItemPlan& other) { return other.cell == cell; });
 		} else if (makeRoom(cell)) {
 			if (item) {
+				std::erase_if(plan.items, [&](const ItemPlan& other) { return *item == ItemKind::Idol && other.kind == *item; }); // solo hay uno
 				plan.items.push_back({*item, cell});
 			} else {
 				plan.crystals.push_back(cell);
@@ -647,6 +650,13 @@ void Editor::setSpider(bool isSpider) {
 void Editor::setGravity(bool gravity) {
 	begin();
 	m_blueprint.gravity = gravity;
+	commit();
+}
+
+void Editor::changeEscape() {
+	begin();
+	const auto next = std::upper_bound(std::begin(kEscapeTimes), std::end(kEscapeTimes), m_blueprint.escapeSeconds);
+	m_blueprint.escapeSeconds = next == std::end(kEscapeTimes) ? 0 : *next;
 	commit();
 }
 

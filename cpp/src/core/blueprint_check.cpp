@@ -37,6 +37,9 @@ std::vector<int> stepsWithKeys(const Blueprint& blueprint, Maze& maze) {
 	}
 }
 
+// Lo que se tarda en cruzar una celda, como poco.
+constexpr double kCellSeconds = 0.6;
+
 // ¿Se llega a la salida sin pasar por esa celda?
 bool canAvoid(Maze maze, int cell) {
 	for (int direction = 0; direction < kDirectionCount; ++direction) {
@@ -112,14 +115,23 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		minor.push_back({false, tr("The flashlight can't be reached"), blueprint.flashlight});
 	}
 
+	if (const int idol = blueprint.idolCell(); idol >= 0) {
+		const std::vector<int> fromIdol = stepsFrom(layout, idol);
+		if (reachable[idol] == kUnreachable) {
+			serious.push_back({true, withLuck[idol] < kUnreachable ? tr("The idol is behind a secret door, and the exit is closed without it") : tr("The idol can't be reached, and the exit is closed without it"), idol});
+		} else if (blueprint.escapeSeconds > 0 && fromIdol[layout.exit] < kUnreachable && blueprint.escapeSeconds < kCellSeconds * fromIdol[layout.exit]) {
+			minor.push_back({false, tr("There is no time to get out with the idol: {} seconds are not enough", blueprint.escapeSeconds), idol});
+		}
+	}
+
 	for (const ItemPlan& item : blueprint.items) {
-		if (item.kind != ItemKind::Barrel && withLuck[item.cell] == kUnreachable) {
-			minor.push_back({false, tr("There is a weapon or a box of ammunition that can't be reached"), item.cell});
+		if (item.kind != ItemKind::Barrel && item.kind != ItemKind::Idol && withLuck[item.cell] == kUnreachable) {
+			minor.push_back({false, isPower(item.kind) ? tr("There is a power that can't be reached") : tr("There is a weapon or a box of ammunition that can't be reached"), item.cell});
 			break; // con una basta: al arreglarla se verá la siguiente
 		}
 	}
 	for (const ItemPlan& item : blueprint.items) {
-		if (!blueprint.hasWeapons()) {
+		if (!blueprint.hasWeapons() && (item.kind == ItemKind::Barrel || item.kind == ItemKind::Ammo)) {
 			minor.push_back({false, item.kind == ItemKind::Barrel ? tr("There are barrels, but no weapon to shoot them") : tr("There is ammunition, but no weapon"), item.cell});
 			break;
 		}

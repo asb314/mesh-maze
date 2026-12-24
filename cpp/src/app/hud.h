@@ -33,7 +33,12 @@ void drawJumpFlash(Canvas& canvas, const Session& session);
 // Lo que se está calentando: un resplandor que sube desde abajo.
 void drawHeat(Canvas& canvas, const Session& session);
 
-void drawExitMarker(Canvas& canvas, const Session& session, const Camera& camera);
+// Dónde está la salida o, mientras falte, el ídolo.
+void drawGoalMarker(Canvas& canvas, const Session& session, const Camera& camera);
+// Cómo cambian la vista los poderes, y cuánto les queda.
+void drawPowers(Canvas& canvas, const Session& session);
+// En los últimos segundos de la cuenta atrás, los bordes de la pantalla laten en rojo.
+void drawEscapeAlarm(Canvas& canvas, const Session& session);
 
 // Lo mismo para cada vigilante que persigue al jugador, en rojo: avisa de por dónde viene. En naranja, los que han oído un
 // disparo y van a mirar.

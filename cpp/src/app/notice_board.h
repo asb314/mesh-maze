@@ -9,7 +9,7 @@
 namespace meshmaze {
 
 // Lo que le ha hecho daño.
-enum class Harm { Guard, Spider, Blast, Fire };
+enum class Harm { Guard, Spider, Blast, Fire, Clock }; // Clock: se le ha acabado el tiempo con el ídolo
 
 // Los avisos que salen durante la partida: el consejo del nivel, una puerta cerrada, la linterna, un truco...
 // Lleva la cuenta de cuánto le queda a cada uno y enseña solo el más urgente.
@@ -25,6 +25,8 @@ public:
 	void showWeapon(Weapon weapon); // un arma nueva
 	void showEmpty();				// ha apretado el gatillo sin munición
 	void showLever(int color);		// ha tirado de la palanca que abre la puerta de ese color
+	void showItem(ItemKind kind);	// ha cogido el ídolo, un poder o el plano
+	void showClosedExit();			// ha llegado a la salida sin el ídolo
 	void showTeleport();			// acaba de aparecer en otro sitio
 	void showCode(const std::string& text); // lo que ha hecho el código que ha escrito
 	void update(double seconds, const Session& session);
@@ -47,6 +49,9 @@ private:
 	double m_secretLeft = 0;
 	double m_weaponLeft = 0;
 	Weapon m_weapon = Weapon::Pistol;
+	double m_itemLeft = 0;
+	ItemKind m_item = ItemKind::Idol;
+	double m_closedLeft = 0;
 	double m_emptyLeft = 0;
 	double m_leverLeft = 0;
 	int m_leverColor = 0;

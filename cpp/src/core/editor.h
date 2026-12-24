@@ -77,6 +77,8 @@ public:
 	// Pasa a la siguiente opción de la herramienta: otra pared, otro objeto, más o menos luz...
 	void chooseNextOption();
 	void setGravity(bool gravity);
+	// Pasa al siguiente tiempo para salir con el ídolo, de unos cuantos; el primero, 0, es el automático.
+	void changeEscape();
 	// Objetos puestos a mano o repartidos solos. Al pasar a mano se empieza con los que hubiera.
 	void setOwnProps(bool isOwn);
 	void setOwnCharacters(bool isOwn); // lo mismo con los personajes

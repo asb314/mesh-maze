@@ -17,9 +17,14 @@ Color3 scale(const Color3& color, double factor) {
 }
 
 // Cuánta luz le llega a algo que no brilla solo. A oscuras y sin linterna, lo de al lado aún se ve un poco.
+// La luz de una celda, de 0 a 1. Con la visión nocturna, no hay sitios a oscuras.
+double brightnessAt(const Session& session, int cell) {
+	return session.hasPower(Power::NightVision) ? 1 : brightnessOf(session.lights()[cell]);
+}
+
 double lightAt(const Scene& scene, const Session& session, int cell, const Vec3& point) {
 	const double nearby = 0.5 * std::exp(-1.2 * length(point - scene.camera.eye));
-	return std::min(1.0, std::max(brightnessOf(session.lights()[cell]), nearby) + flashlightAt(scene, point));
+	return std::min(1.0, std::max(brightnessAt(session, cell), nearby) + flashlightAt(scene, point));
 }
 
 // Las líneas del camino van algo por debajo de los ojos, para no taparlos.
@@ -39,10 +44,37 @@ bool showEveryCell(int) {
 	return true;
 }
 
-void addExit(Scene& scene, const Maze& maze, double time) {
-	const Vec3 exit = centerOf(maze.cellOf(maze.exit));
+// La salida. Mientras falta el ídolo está cerrada: apagada, quieta y sin la gema de dentro.
+void addExit(Scene& scene, const Session& session, double time) {
+	const Vec3 exit = centerOf(session.maze().cellOf(session.maze().exit));
+	if (session.needsIdol()) {
+		scene.addCube(exit, 0.22, 0, scale(palette::kExit, 0.4), 3);
+		return;
+	}
 	scene.addCube(exit, 0.22, time, palette::kExit, 3);
 	scene.addGem(exit, 0.15, -time, palette::kExit);
+}
+
+// El ídolo: una figura de oro, a bloques, sobre un pedestal de piedra. Brilla algo aunque esté a oscuras.
+void addIdol(Scene& scene, const Vec3& center, double light) {
+	const Color3 gold = scale(palette::kIdol, std::max(light, 0.55));
+	const Color3 stone = scale(palette::kPedestal, std::max(light, 0.3));
+	const auto add = [&](const Vec3& place, const Vec3& half, const Color3& color) { scene.addBlock(center + place, half, color); };
+	add({0, -0.44, 0}, {0.17, 0.06, 0.17}, stone);
+	add({0, -0.29, 0}, {0.11, 0.09, 0.11}, scale(stone, 0.8));
+	add({0, -0.18, 0}, {0.15, 0.025, 0.15}, stone);
+	add({0, -0.125, 0}, {0.085, 0.03, 0.085}, gold); // las piernas, el cuerpo, los brazos y la cabeza
+	add({0, -0.03, 0}, {0.055, 0.075, 0.045}, gold);
+	add({0, 0.0, 0}, {0.095, 0.022, 0.03}, gold);
+	add({0, 0.095, 0}, {0.06, 0.05, 0.055}, gold);
+	add({0, 0.165, 0}, {0.085, 0.02, 0.02}, gold); // la corona
+	add({0, 0.195, 0}, {0.02, 0.03, 0.02}, gold);
+	for (const double front : {-0.058, 0.058}) { // los ojos, por los cuatro lados: siempre mira a quien lo mira
+		for (const double aside : {-0.028, 0.028}) {
+			add({aside, 0.1, front}, {0.013, 0.013, 0.004}, palette::kIdolEyes);
+			add({front * 1.07, 0.1, aside}, {0.004, 0.013, 0.013}, palette::kIdolEyes);
+		}
+	}
 }
 
 void addCrystals(Scene& scene, const Session& session, double time, const CellFilter& isShown) {
@@ -55,7 +87,7 @@ void addCrystals(Scene& scene, const Session& session, double time, const CellFi
 	}
 }
 
-// Un arma o una caja de munición, hecha con líneas: para el mapa y para verla a través de las paredes de la malla.
+// Algo que se coge, hecho con líneas: para el mapa y para verla a través de las paredes de la malla.
 void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time) {
 	const Rgba& paint = palette::kItems[static_cast<int>(kind)];
 	const Color3 color = {paint.r, paint.g, paint.b};
@@ -75,7 +107,38 @@ void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time) {
 		}
 		return;
 	}
+	if (kind == ItemKind::Idol) {
+		scene.addRing(base + Vec3{0, 0.12, 0}, {0.07, 0, 0}, {0, 0.07, 0}, color, 4);
+		scene.addRing(base + Vec3{0, 0.12, 0}, {0, 0, 0.07}, {0, 0.07, 0}, color, 4);
+		scene.addCube(base + Vec3{0, -0.06, 0}, 0.08, time, color, 4);
+		return;
+	}
 	const Vec3 side = {std::cos(time), 0, std::sin(time)};
+	const Vec3 up = {0, 1, 0};
+	if (kind == ItemKind::Invisibility) { // una esfera: tres aros
+		const Vec3 across = {-side[2], 0, side[0]};
+		scene.addRing(base, side * 0.13, up * 0.13, color, 3);
+		scene.addRing(base, across * 0.13, up * 0.13, color, 3);
+		scene.addRing(base, side * 0.13, across * 0.13, color, 3);
+		return;
+	}
+	if (kind == ItemKind::NightVision) { // unas gafas
+		for (const double x : {-0.09, 0.09}) {
+			scene.addRing(base + side * x, side * 0.07, up * 0.07, color, 4);
+		}
+		scene.addLine(base - side * 0.02, base + side * 0.02, color, 4);
+		return;
+	}
+	if (kind == ItemKind::Plan) { // una hoja con un camino pintado
+		const Vec3 corners[] = {{-0.13, -0.1, 0}, {0.13, -0.1, 0}, {0.13, 0.1, 0}, {-0.13, 0.1, 0}, {-0.13, -0.1, 0}};
+		const Vec3 way[] = {{-0.08, -0.05, 0}, {-0.08, 0.03, 0}, {0.02, 0.03, 0}, {0.02, -0.04, 0}, {0.08, -0.04, 0}};
+		const auto onSheet = [&](const Vec3& point) { return base + side * point[0] + up * point[1]; };
+		for (int i = 1; i < 5; ++i) {
+			scene.addLine(onSheet(corners[i - 1]), onSheet(corners[i]), color, 3);
+			scene.addLine(onSheet(way[i - 1]), onSheet(way[i]), palette::kHint, 3);
+		}
+		return;
+	}
 	const auto at = [&](double x, double y) { return base + side * x + Vec3{0, y, 0}; };
 	const bool isLong = kind == ItemKind::Shotgun;
 	const double tip = isLong ? 0.28 : 0.15;
@@ -97,7 +160,9 @@ void addItems(Scene& scene, const Session& session, WallView view, double time) 
 			continue;
 		}
 		const Vec3 center = centerOf(session.maze().cellOf(item.cell));
-		if (view == WallView::Mesh) {
+		if (item.kind == ItemKind::Idol) {
+			addIdol(scene, center, lightAt(scene, session, item.cell, center));
+		} else if (view == WallView::Mesh) {
 			addItemMark(scene, center, item.kind, time);
 		} else {
 			scene.figures.push_back({
@@ -105,7 +170,7 @@ void addItems(Scene& scene, const Session& session, WallView view, double time) 
 				.variant = static_cast<int>(item.kind),
 				.isFloating = !session.hasGravity(),
 				.stance = {.position = center},
-				.light = std::max(brightnessOf(session.lights()[item.cell]), 0.25), // a oscuras se adivina
+				.light = std::max(brightnessAt(session, item.cell), isPower(item.kind) ? 1 : 0.25), // a oscuras se adivina; un poder brilla
 				.age = 0,
 			});
 		}
@@ -125,7 +190,7 @@ void addBarrels(Scene& scene, const Session& session) {
 			.isFloating = !session.hasGravity(),
 			.stance = {.position = isGone ? center : barrel.position}, // la explosión llena el pasillo: en la esquina, la cortaría la pared
 			.isInPain = barrel.state == Barrel::State::Burning,
-			.light = isGone ? 1 : std::max(brightnessOf(session.lights()[barrel.cell]), 0.25),
+			.light = isGone ? 1 : std::max(brightnessAt(session, barrel.cell), 0.25),
 			.age = isGone ? barrel.seconds : -1,
 		});
 		if (isGone) {
@@ -158,7 +223,6 @@ void addGuardMark(Scene& scene, const Guard& guard, const Vec3& position, double
 // La luz que hay en un punto: entre dos celdas que se comunican cambia poco a poco, como en las paredes.
 double roomLightAt(const Session& session, const Vec3& point) {
 	const Maze& maze = session.layout();
-	const std::vector<Light>& lights = session.lights();
 	const int cell = maze.indexAt(point);
 	const Vec3 aside = point - centerOf(maze.cellOf(cell));
 	int direction = East;
@@ -167,12 +231,12 @@ double roomLightAt(const Session& session, const Vec3& point) {
 			direction = other; // el lado del que está más cerca
 		}
 	}
-	const double here = brightnessOf(lights[cell]);
+	const double here = brightnessAt(session, cell);
 	if (!maze.hasLink(cell, direction)) {
 		return here;
 	}
 	const double share = std::clamp(aside[axisOf(direction)] * signOf(direction), 0.0, 0.5);
-	return here + (brightnessOf(lights[maze.neighborOf(cell, direction)]) - here) * share;
+	return here + (brightnessAt(session, maze.neighborOf(cell, direction)) - here) * share;
 }
 
 // Una flecha en el suelo, junto a un explorador que señala. Es del color de la pista, porque dice lo mismo.
@@ -282,6 +346,7 @@ void addShooting(Scene& scene, const Session& session) {
 		.variant = static_cast<int>(*weapon),
 		.stance = {.position = {0.035 * std::sin(sway), -0.03 * std::abs(std::cos(sway)) - 0.8 * lower, 0}},
 		.light = session.isFlashing() ? 1 : std::max(roomLightAt(session, session.position()), 0.12), // el fogonazo se ve igual a oscuras
+		.opacity = session.hasPower(Power::Invisibility) ? 0.35 : 1,
 		.isOnFace = true,
 		.age = session.secondsSinceShot(),
 	});
@@ -476,7 +541,7 @@ void addKey(Scene& scene, const Vec3& center, double time, const Color3& color) 
 void addLever(Scene& scene, const Session& session, const Lock& lock, int number, double time) {
 	const Color3& color = palette::kLocks[lock.color];
 	const Vec3 base = session.leverPosition(number) - Vec3{0, session.hasGravity() ? 0.45 : 0.2, 0};
-	const double light = std::max(brightnessOf(session.lights()[lock.keyCell]), 0.3); // a oscuras se adivina
+	const double light = std::max(brightnessAt(session, lock.keyCell), 0.3); // a oscuras se adivina
 	const Color3 metal = scale(palette::kLeverBox, light);
 	scene.addBlock(base, {0.13, 0.05, 0.07}, metal);
 	scene.addBlock(base + Vec3{0, 0.05, 0}, {0.09, 0.004, 0.02}, scale(metal, 0.15));
@@ -560,7 +625,7 @@ void addDoors(Scene& scene, const Session& session) {
 			isWood ? palette::kWoodDoor : isLid ? palette::kLid : palette::kMetalDoor,
 			door.openness,
 			isWood ? Scene::DoorStyle::Wood : Scene::DoorStyle::Metal,
-			brightnessOf(session.lights()[side]),
+			brightnessAt(session, side),
 		});
 	}
 	for (const Secret& secret : session.secrets()) {
@@ -576,7 +641,7 @@ void addWindows(Scene& scene, const Session& session) {
 		const bool isHigher = scene.camera.eye[wall.axis] > wall.corner[wall.axis];
 		const bool isHere = isHigher != (signOf(window.direction) > 0);
 		const int side = isHere || window.isOutside ? window.cell : session.layout().neighborOf(window.cell, window.direction);
-		scene.panes.push_back({windowIn(wall), window.isOutside, window.glass, brightnessOf(session.lights()[side])});
+		scene.panes.push_back({windowIn(wall), window.isOutside, window.glass, brightnessAt(session, side)});
 	}
 }
 
@@ -601,9 +666,10 @@ Scene buildPlayScene(const Session& session, const std::vector<int>& hint, WallV
 	scene.mazeSize = maze.size;
 	scene.exitCell = maze.cellOf(maze.exit);
 	scene.flashlight = session.isFlashlightOn() ? 1 : 0;
-	scene.exitLight = 1.5 + 0.25 * std::sin(time * 3); // late despacio, para llamar la atención
+	scene.nightVision = session.hasPower(Power::NightVision) ? 0.9 : 0;
+	scene.exitLight = session.needsIdol() ? 0.25 : 1.5 + 0.25 * std::sin(time * 3); // late despacio, para llamar la atención
 
-	addExit(scene, maze, time);
+	addExit(scene, session, time);
 	addCrystals(scene, session, time, showEveryCell);
 	addDoors(scene, session);
 	addWindows(scene, session);
@@ -669,7 +735,7 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 	const auto isSideShown = [&](int cell, int direction) { return showAll || discovery.knowsSide(maze, cell, direction); };
 
 	scene.addBox(center, center, palette::kFrame, 1.5);
-	addExit(scene, maze, time); // siempre: durante la partida, su etiqueta ya dice dónde está
+	addExit(scene, session, time); // siempre: durante la partida, su etiqueta ya dice dónde está
 	addCrystals(scene, session, time, isShown);
 	if (!session.hasFlashlight() && isShown(session.blueprint().flashlight)) {
 		addFlashlight(scene, centerOf(maze.cellOf(session.blueprint().flashlight)), time);

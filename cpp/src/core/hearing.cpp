@@ -52,7 +52,7 @@ Hearing hearGuards(const Session& session) {
 
 Hearing hearExit(const Session& session) {
 	const Maze& maze = session.maze();
-	return hearFrom(session, maze, centerOf(maze.cellOf(maze.exit)), kExitRange);
+	return hearFrom(session, maze, centerOf(maze.cellOf(session.goal())), kExitRange);
 }
 
 double measureEcho(const Session& session) {

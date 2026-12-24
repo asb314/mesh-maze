@@ -56,6 +56,8 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 	level.teleports = random.below(recipe.hazards + 1);
 	level.fires = random.below(2 * recipe.hazards + 1);
 	level.lifts = level.gravity ? random.below(recipe.hazards + 1) : 0;
+	level.hasIdol = difficulty != Difficulty::Easy && random.next() < 0.3;
+	level.powers = random.below(recipe.hazards + 1);
 	return level;
 }
 

@@ -34,10 +34,10 @@ DEATHS = {
 	"brute_death": ("boss", "ijklmno", 78),
 	"spider_death": ("spid", "jklmnopqr", 235),
 }
-# Dibujos sueltos: lo que se coge, en el orden de ItemKind (core/weapon.h); los de una chispa y los de la sangre; y un
+# Dibujos sueltos: lo que se coge, en el orden de ItemKind (core/weapon.h) y sin lo que se dibuja aparte; los de una chispa y los de la sangre; y un
 # barril, con sus luces encendidas y apagadas, y cómo explota.
 THINGS = {
-	"items": ["pista0", "shota0", "ammoa0"],
+	"items": ["pista0", "shota0", "ammoa0", "pinsa0", "pvisa0", "pmapa0"],
 	"impacts": ["puffa0", "puffb0", "puffc0", "puffd0", "bludc0", "bludb0", "bluda0"],
 	"barrel": ["bar1a0", "bar1b0", "bexpc0", "mislb0", "mislc0", "misld0"],
 }

@@ -1,5 +1,7 @@
 #include "render/figure.h"
 
+#include "core/weapon.h"
+
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -19,6 +21,7 @@ constexpr double kMostTilt = 0.45;
 constexpr double kPull = 0.14;
 constexpr double kHoverHeight = 0.28; // a lo que vuela un bicho sobre el suelo
 constexpr double kSmallSize = 0.36;	  // una araña pequeña, respecto a su madre
+constexpr double kPowerSize = 0.65;	  // un poder, respecto a las armas: en la hoja van muy grandes
 // Las que van en la cara del jugador: a qué distancia del ojo, lo que mide ahí media pantalla de alto y lo que ellas.
 constexpr double kFaceDistance = 0.25;
 constexpr double kFaceHalf = 0.19;
@@ -71,7 +74,7 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"worm_death", 6, 1, 0, 0.73},
 		{"brute_death", 7, 1, 0, 0.87},
 		{"spider_death", 9, 1, 0, 0.59},
-		{"items", 3, 1, 0, 0.24},
+		{"items", 6, 1, 0, 0.44},
 		{"impacts", 7, 1, 0, 0.19},
 		{"barrel", 6, 1, 0, 0.79},
 		{"pistol", 5, 1, 0, 1.07},
@@ -117,7 +120,8 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 	Board board;
 
 	if (figure.kind == FigureKind::Item) {
-		board.column = figure.variant;
+		// Están en el orden de ItemKind, pero sin el barril y el ídolo, que se dibujan de otra forma.
+		board.column = figure.variant - (figure.variant > static_cast<int>(ItemKind::Idol) ? 2 : 0);
 	} else if (figure.kind == FigureKind::Barrel) {
 		// Sus luces parpadean: despacio y, cuando arde, muy deprisa.
 		const int blink = static_cast<int>(time * (figure.isInPain ? 24 : 1.5)) % kBarrelFrames;
@@ -170,7 +174,8 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 	}
 	const Vec3 up = Vec3{0, std::cos(tilt), 0} + ahead * std::sin(tilt);
 
-	const double height = plan.height * (figure.kind == FigureKind::Spiderling ? kSmallSize : 1);
+	const bool isLargeItem = figure.kind == FigureKind::Item && isPower(static_cast<ItemKind>(figure.variant));
+	const double height = plan.height * (figure.kind == FigureKind::Spiderling ? kSmallSize : isLargeItem ? kPowerSize : 1);
 	// Con gravedad la celda se pisa por abajo; sin ella, la figura flota en medio.
 	const double hover = figure.kind == FigureKind::Critter ? kHoverHeight : figure.kind == FigureKind::Item ? kItemHeight : 0;
 	const bool isStill = figure.kind == FigureKind::Impact || (!figure.isFloating && hover == 0);

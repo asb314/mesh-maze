@@ -1330,4 +1330,143 @@ ground 2
 .........
 )";
 
+// El templo. La salida, cerrada, está al lado del inicio, y el ídolo que la abre, justo debajo, al otro extremo del
+// recorrido. A la ida se aprende el camino; a la vuelta hay que hacerlo corriendo, con un vigilante de ronda en medio.
+const char* const kTempleDrawing = R"(mesh-maze 1
+gravity: yes
+escape: 40
+guard 1: route 7,1,1 7,1,5
+
+floor 1
++---+---+---+---+---+---+---+---+---+
+|   |   |   |     1         |   | * |
++---+---+---+   +---+---+   +---+   +
+|   |   |   |   |   |   |          ^|
++---+---+---+   +---+---+   +---+---+
+| R                         |   |   |
++---+   +---+   +---+---+   +---+---+
+|   |   |   |   |   |   |          L|
++---+   +---+   +---+---+   +---+---+
+|   | * |   |               |   |   |
++---+---+---+---+---+---+---+---+---+
+
+floor 2
++---+---+---+---+---+---+-=-+---+---+
+| * |   |   |   |                   |
++   +---+---+---+   +---+---+---+   +
+|       |   |   |   |   |   |   |   |
++---+   +---+---+   +---+---+---+---+
+= S                 |   |   |   |   |
++-=-+---+   +---+   +---+---+---+---+
+| E         |   |   |   |   |   |   |
++---+---+---+---+   +---+---+---+   +
+|   |   |   |   |                   =
++---+---+---+---+---+---+-=-+---+---+
+
+walls 1
+TTTSSSSSS
+TTTSSSSSS
+TTTSSSSSS
+TTTSSSSSS
+TTTSSSSSS
+
+walls 2
+BBBSSSSSS
+BBBSSSSSS
+BBBSSSSSS
+BBBSSSSSS
+BBBSSSSSS
+
+lights 1
+...------
+...------
+...------
+...------
+...------
+
+lights 2
+.........
+.........
+.........
+.........
+.........
+
+ground 1
+.........
+.........
+..~..~...
+.........
+.........
+
+ground 2
+......~..
+.........
+.........
+.........
+......~..
+)";
+
+// El archivo. Un poder para cada sitio: la esfera, para la sala de los dos centinelas, y las gafas, para la planta a
+// oscuras. Al subir hay también un plano.
+const char* const kArchiveDrawing = R"(mesh-maze 1
+gravity: yes
+guard 1: still
+guard 2: still
+guard 3: route 5,2,5 7,2,5 7,2,1
+
+floor 1
++---+---+---+---+---+---+---+---+---+
+= S |   | * |   |   |   |   |   |   |
++   +---+   +---+---+---+---+---+---+
+|     I |   | 1 |   |   |   |   |   |
++   +---+   +   +---+---+---+---+---+
+|                                  ^|
++   +---+---+---+---+   +---+---+   +
+|   |   |   |   |   | 2 |   |   |   |
++   +---+---+---+---+---+---+---+   +
+| I |   |   |   |   |   |   | *     |
++---+---+---+---+---+---+---+---+---+
+
+floor 2
++---+---+---+---+---+---+---+---+---+
+|           |   | 3         |   |   |
++   +---+   +---+   +---+   +---+---+
+| * |   |   | N |   |   |   |   | M |
++---+---+   +   +   +---+   +---+   +
+|   |   |                     N     =
++---+---+   +---+   +---+   +---+---+
+|   |   |   |   |   |   |   |   |   |
++---+---+   +---+   +---+   +---+---+
+| E         |   |           |   |   |
++---+---+---+---+---+---+---+---+---+
+
+walls 1
+WWWWWWWWW
+WWWWWWWWW
+WWWWWWWWW
+WWWWWWWWW
+WWWWWWWWW
+
+walls 2
+MMMMMMMMM
+MMMMMMMMM
+MMMMMMMMM
+MMMMMMMMM
+MMMMMMMMM
+
+lights 1
+.........
+.........
+.........
+.........
+.........
+
+lights 2
+xxxxxxxx.
+xxxxxxxx.
+xxxxxxxx.
+xxxxxxxx.
+xxxxxxxx.
+)";
+
 } // namespace meshmaze
