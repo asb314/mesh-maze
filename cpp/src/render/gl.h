@@ -79,7 +79,8 @@ public:
 	void set(std::string_view name, float x, float y) const { glUniform2f(find(name), x, y); }
 	void set(std::string_view name, float x, float y, float z) const { glUniform3f(find(name), x, y, z); }
 	void set(std::string_view name, float x, float y, float z, float w) const { glUniform4f(find(name), x, y, z, w); }
-	void setMatrix(std::string_view name, const float* matrix) const { glUniformMatrix4fv(find(name), 1, GL_FALSE, matrix); }
+	// Una matriz de 4 × 4, o una lista de ellas.
+	void setMatrix(std::string_view name, const float* values, int count = 1) const { glUniformMatrix4fv(find(name), count, GL_FALSE, values); }
 	// Una lista de vec4: `values` lleva cuatro números por cada uno.
 	void setList(std::string_view name, const float* values, int count) const { glUniform4fv(find(name), count, values); }
 

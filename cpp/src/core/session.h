@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/blueprint.h"
+#include "core/character.h"
 #include "core/cheats.h"
 #include "core/guard.h"
 #include "core/level.h"
@@ -24,7 +25,7 @@ struct Crystal {
 	bool taken = false;
 };
 
-// Una partida en marcha: el laberinto, el jugador, los cristales, los vigilantes, las puertas
+// Una partida en marcha: el laberinto, el jugador, los cristales, los vigilantes, los personajes, las puertas
 // y el reloj.
 // Es solo lógica: no dibuja ni lee el teclado, y por eso se puede probar sin abrir una ventana.
 class Session {
@@ -53,6 +54,9 @@ public:
 	const Maze& layout() const { return m_blueprint.layout; }
 	const std::vector<Crystal>& crystals() const { return m_crystals; }
 	const std::vector<Guard>& guards() const { return m_guards; }
+	const std::vector<Character>& characters() const { return m_characters; }
+	// ¿Hay algún explorador señalándole el camino?
+	bool isGuided() const;
 	const std::vector<Lock>& locks() const { return m_locks; }
 	// Puerta cerrada que el jugador tiene delante sin su llave, o -1.
 	int blockingLock() const { return m_blockingLock; }
@@ -93,6 +97,7 @@ public:
 
 private:
 	void placeGuards();
+	void placeCharacters();
 	void standAtStart();
 	void leaveWalls();
 	void lookAtOpening();
@@ -102,6 +107,7 @@ private:
 	void touchThings();
 	void touchLocks(double seconds);
 	void stepGuards(double seconds);
+	void stepCharacters(double seconds);
 	Light lightHere() const { return m_blueprint.lights[m_current]; }
 
 	Blueprint m_blueprint;
@@ -110,6 +116,7 @@ private:
 	int m_blockingLock = -1;
 	std::vector<Crystal> m_crystals;
 	std::vector<Guard> m_guards;
+	std::vector<Character> m_characters;
 	int m_timesCaught = 0;
 	bool m_hasFlashlight = true;
 	bool m_isFlashlightOn = false;

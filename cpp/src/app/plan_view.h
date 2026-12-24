@@ -21,6 +21,8 @@ public:
 		std::vector<int> wayOut;	  // el camino a la salida; vacío si no se enseña
 		std::vector<Prop> props;	  // los objetos, puestos a mano o no
 		bool arePropsBright = false;  // si no, medio apagados
+		std::vector<CharacterPlan> characters; // los personajes, igual que los objetos
+		bool areCharactersBright = false;
 	};
 
 	// Encaja el plano en ese rectángulo, con las celdas cuadradas.
@@ -40,6 +42,7 @@ private:
 	void drawTrail(Canvas& canvas, const Maze& maze, int floor, const std::vector<int>& cells, Rgba color) const;
 	void drawPatrol(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
 	void drawProps(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;
+	void drawCharacters(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;
 	void drawThings(Canvas& canvas, const Blueprint& plan, int floor) const;
 	void drawHover(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;
 

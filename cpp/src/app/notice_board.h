@@ -29,7 +29,8 @@ private:
 	double m_tipLeft = 0;
 	double m_caughtLeft = 0;
 	double m_flashlightLeft = 0;
-	double m_darkLeft = 0; // cómo se enciende la linterna: solo se gasta estando a oscuras
+	double m_darkLeft = 0;	// cómo se enciende la linterna: solo se gasta estando a oscuras
+	double m_guideLeft = 0; // qué señala un explorador: solo se gasta mientras lo hace
 	double m_codeLeft = 0;
 	std::string m_code;
 };

@@ -1,0 +1,45 @@
+#pragma once
+
+#include "core/maze.h"
+
+#include <optional>
+
+namespace meshmaze {
+
+// Dónde está alguien y en qué postura: lo que hace falta para dibujarlo.
+struct Stance {
+	Vec3 position = {0, 0, 0}; // siempre a media altura de la celda, también con gravedad
+	double yaw = 0;			   // hacia dónde mira, como Look::yaw
+	double walked = 0;		   // lo que lleva recorrido: marca el paso de las piernas
+	double stride = 0;		   // de 0, parado, a 1, andando
+};
+
+// Quien se mueve solo por el laberinto, de celda en celda. Lo usan los vigilantes y los personajes: cada uno decide a
+// dónde va, y esto lo lleva.
+class Traveler {
+public:
+	// En medio de esa celda, mirando a su pasillo más largo.
+	void placeIn(const Maze& maze, int cell);
+
+	// Cada instante: begin, moveTo si se mueve, y finish. Se vuelve poco a poco hacia donde anda o, si se da
+	// `gaze`, hacia ese punto.
+	void begin() { m_previous = m_now; }
+	// Da un paso hacia un punto de esa celda. Mientras no esté en ella, va hacia la siguiente puerta.
+	void moveTo(const Maze& layout, bool gravity, int cell, const Vec3& point, double distance);
+	void finish(double seconds, const std::optional<Vec3>& gaze = std::nullopt);
+
+	const Vec3& position() const { return m_now.position; }
+	// Entre el instante anterior (0) y el actual (1), para dibujar sin tirones.
+	Stance stanceAt(double blend) const;
+
+private:
+	Stance m_now;
+	Stance m_previous;
+
+	// La próxima celda del camino. Se guarda para no buscar el camino en cada instante.
+	int m_routeFrom = -1;
+	int m_routeTo = -1;
+	int m_routeNext = -1;
+};
+
+} // namespace meshmaze

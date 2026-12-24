@@ -122,7 +122,7 @@ TEST_CASE("Escribir y volver a leer un nivel no cambia nada") {
 
 TEST_CASE("Luces, linterna y objetos se leen como están escritos, y si no se usan no salen en el fichero") {
 	const std::string plain = writeBlueprint(read(kSample));
-	for (const char* word : {"lights", "flashlight", "objects"}) {
+	for (const char* word : {"lights", "flashlight", "objects", "characters"}) {
 		CHECK(plain.find(word) == std::string::npos); // así los ficheros de siempre siguen iguales, y conservan su récord
 	}
 	const std::string extra = "\nlights 2\nx-.\n...\n\nobjects\npicture 1,1,1 north 9\nshelf 3,2,2 east\n";
@@ -153,6 +153,29 @@ TEST_CASE("Luces, linterna y objetos se leen como están escritos, y si no se us
 	CHECK(errorOf(sample + "vase 1,1,1 north\nplant 1,1,1 north").find("already") != std::string::npos);
 	CHECK(errorOf(std::string(kSample) + "\nlights 1\n..?\n...\n").find("'?'") != std::string::npos);
 	CHECK(errorOf(replaced(kSample, "|           |", "|F   F      |")).find("twice") != std::string::npos);
+}
+
+TEST_CASE("Los personajes se leen como están escritos, y los que no caben se explican") {
+	const std::string sample = std::string(kSample) + "\ncharacters\n";
+	const Blueprint plan = read(sample + "cat 2,1,2\nexplorer 1,2,2\n");
+	const Maze& maze = plan.layout;
+	REQUIRE(plan.characters);
+	CHECK(*plan.characters == std::vector<CharacterPlan>{{CharacterKind::Cat, maze.indexOf({1, 0, 1})}, {CharacterKind::Explorer, maze.indexOf({0, 1, 1})}});
+	CHECK(charactersOf(plan) == *plan.characters);
+	CHECK(read(writeBlueprint(plan)) == plan);
+	// Sin ninguno, que es distinto de repartirlos solos.
+	const Blueprint bare = read(sample);
+	REQUIRE(bare.characters);
+	CHECK(charactersOf(bare).empty());
+	CHECK(read(writeBlueprint(bare)) == bare);
+
+	CHECK(errorOf(sample + "dog 2,1,2").find("'dog'") != std::string::npos);
+	CHECK(errorOf(sample + "cat 2,1,2 black").find("'black'") != std::string::npos);
+	CHECK(errorOf(sample + "cat 2,3,2").find("outside") != std::string::npos);
+	CHECK(errorOf(sample + "cat 1,1,1").find("already something") != std::string::npos); // el inicio
+	CHECK(errorOf(sample + "cat 2,2,1").find("no floor") != std::string::npos); // la trampilla de bajar
+	CHECK(errorOf(sample + "cat 2,1,2\nrobot 2,1,2").find("already a character") != std::string::npos);
+	CHECK(errorOf(sample + "\ncharacters\n").find("not understood") != std::string::npos);
 }
 
 TEST_CASE("Los vigilantes van en sitios distintos, aunque el laberinto sea pequeño") {

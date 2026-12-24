@@ -326,6 +326,7 @@ uniform mat4 viewProjection;
 uniform vec3 eye;
 out vec3 vOffset;     // del ojo al punto
 out float vLight;
+out float vGlow;
 out vec3 vNormal;
 out vec3 vColor;
 
@@ -333,8 +334,39 @@ void main() {
 	vOffset = position - eye;
 	vNormal = normal;
 	vLight = light;
+	vGlow = 0.0;
 	vColor = color;
 	gl_Position = viewProjection * vec4(position, 1.0);
+}
+)";
+
+// Los personajes y los vigilantes. Cada vértice es de una pieza y se mueve con ella: es la forma más simple de animar
+// un muñeco. Usan el mismo sombreador de fragmentos que los objetos.
+inline constexpr const char* kFigureVertex = R"(
+in vec3 position;     // en los ejes de su pieza
+in vec3 normal;
+in vec3 color;
+in float part;        // cuál es: los de FigurePart, en figure_maker.h
+in float glow;        // 1, si brilla solo
+uniform mat4 parts[10]; // dónde está cada una (ver kFigurePartCount)
+uniform float light;  // la que hay donde está la figura
+uniform mat4 viewProjection;
+uniform vec3 eye;
+out vec3 vOffset;
+out float vLight;
+out float vGlow;
+out vec3 vNormal;
+out vec3 vColor;
+
+void main() {
+	mat4 place = parts[int(part)];
+	vec4 point = place * vec4(position, 1.0);
+	vOffset = point.xyz - eye;
+	vNormal = mat3(place) * normal;
+	vLight = light;
+	vGlow = glow;
+	vColor = color;
+	gl_Position = viewProjection * point;
 }
 )";
 
@@ -343,10 +375,13 @@ in vec3 vOffset;
 in vec3 vNormal;
 in vec3 vColor;
 in float vLight;
+in float vGlow;       // 1, si brilla solo: se ve igual a oscuras
+uniform float melt;   // más cerca del ojo que esto, se deshace en puntos; 0, nunca
 out vec4 fragment;
 
 void main() {
 	float range = length(vOffset);
+	if (range < melt && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) > range / melt) discard;
 	vec3 toEye = -vOffset / max(range, 1e-4);
 	vec3 normal = normalize(vNormal);
 	normal *= dot(normal, toEye) < 0.0 ? -1.0 : 1.0; // las hojas se ven por las dos caras
@@ -371,7 +406,7 @@ void main() {
 		vec3 lamp = normalize(LAMP_OFFSET - vOffset);
 		color = vColor * 1.2 * (0.25 + 0.95 * max(dot(normal, lamp), 0.0)) * light;
 	}
-	fragment = vec4(color + (0.25 + vColor) * glow, 1.0);
+	fragment = vec4(mix(color + (0.25 + vColor) * glow, 1.3 * vColor, vGlow), 1.0);
 }
 )";
 

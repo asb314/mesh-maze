@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/character.h"
 #include "core/level.h"
 #include "core/light.h"
 #include "core/maze.h"
@@ -61,6 +62,7 @@ struct Blueprint {
 	std::vector<int> crystals;
 	std::array<LockPlan, kMaxDoors> locks; // una por color, en el orden de palette.h
 	std::vector<GuardPlan> guards;
+	std::optional<std::vector<CharacterPlan>> characters; // los personajes, igual que los objetos (ver charactersOf)
 
 	// ¿Hay más de un material?
 	bool hasZones() const;
@@ -77,6 +79,17 @@ Blueprint createEmptyBlueprint(const Cell& size);
 
 // Los objetos del nivel: los puestos a mano o, si no, los que reparte placeProps.
 std::vector<Prop> propsOf(const Blueprint& blueprint);
+
+// Los personajes del nivel: los puestos a mano o, si no, unos cuantos repartidos según la semilla.
+std::vector<CharacterPlan> charactersOf(const Blueprint& blueprint);
+
+// ¿Puede haber un personaje en esa celda? Le estorba lo que va en medio (el inicio, la salida, un cristal...) y, con
+// gravedad, la trampilla de bajar: se quedaría sin suelo.
+bool fitsCharacter(const Blueprint& blueprint, int cell);
+
+// El laberinto, solo con los pasos por los que se mueve un personaje: cerca de su sitio, sin cruzar puertas y, con
+// gravedad, sin cambiar de planta.
+Maze groundOf(const Blueprint& blueprint, const CharacterPlan& character);
 
 // Entre qué celdas pasea un vigilante que va al azar: las cercanas a su sitio, pero no tanto al inicio.
 std::vector<bool> patrolZone(const Blueprint& blueprint, const GuardPlan& guard);

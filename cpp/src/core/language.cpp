@@ -125,6 +125,14 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"Picture", "Cuadro"},
 	{"Automatic", "Automáticos"},
 
+	// Los personajes
+	{"Characters", "Personajes"},
+	{"Harmless", "Inofensivos"},
+	{"Explorer", "Explorador"},
+	{"Robot", "Robot"},
+	{"Cat", "Gato"},
+	{"The explorer points to where you have to go next", "El explorador señala por dónde tienes que seguir"},
+
 	// Mis niveles
 	{"New level", "Nuevo nivel"},
 	{"Open the folder", "Abrir la carpeta"},
@@ -183,6 +191,7 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"With gravity, stepping on a hatch drops you to the floor below. It doesn't hurt.", "Con gravedad, si pisas una trampilla te caes a la planta de abajo. No duele."},
 	{"Guards follow you if they see you in a straight line. If they touch you, you go back to the start.", "Los vigilantes te siguen si te ven en línea recta. Si te tocan, vuelves al principio."},
 	{"Each door opens with the key of its color, which is always before it.", "Cada puerta se abre con la llave de su color, que está siempre antes de ella."},
+	{"Explorers, robots and cats do no harm, and explorers point to where you have to go next.", "Exploradores, robots y gatos no hacen nada, y los exploradores señalan por dónde seguir."},
 
 	// Teclas
 	{"Space", "Espacio"},
@@ -222,7 +231,7 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"Click, or drag: the player starts here", "Clic, o arrastrar: aquí empieza el jugador"},
 	{"Click, or drag: the player wins here", "Clic, o arrastrar: aquí se gana"},
 	{"Click, or drag: add · Right button: remove", "Clic, o arrastrar: poner · Botón derecho: quitar"},
-	{"Click: add a guard · Drag: move it · Right button: remove it", "Clic: poner un vigilante · Arrastrar: moverlo · Botón derecho: quitarlo"},
+	{"Click: add the one chosen on the left · Drag: move it · Right button: remove it", "Clic: poner el que está elegido a la izquierda · Arrastrar: moverlo · Botón derecho: quitarlo"},
 	{"Click near a side of the cell, or on ▲ ▼: the door · In the middle: its key · Right button: remove", "Clic junto a un lado de la celda, o en ▲ ▼: la puerta · En el medio: su llave · Botón derecho: quitar"},
 	{"Click, or drag: what the walls of the cell are made of · Right button: plain", "Clic, o arrastrar: de qué son las paredes de la celda · Botón derecho: lisas"},
 	{"Click near a wall: put it there; on one already there, the next model · Drag: one per cell · Right button: remove", "Clic junto a una pared: ponerlo ahí; sobre uno ya puesto, el siguiente modelo · Arrastrar: uno por celda · Botón derecho: quitar"},
@@ -312,6 +321,10 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"of those there are only {}", "de esos solo hay {}"},
 	{"that object doesn't fit there: it needs a wall, and a floor or ceiling without a way", "ese objeto no cabe ahí: necesita una pared, y suelo o techo sin paso"},
 	{"there is already an object against that wall", "ya hay un objeto contra esa pared"},
+	{"that character is outside the maze", "ese personaje se sale del laberinto"},
+	{"a character can't be there: there is already something, or no floor", "ahí no puede haber un personaje: ya hay algo, o no hay suelo"},
+	{"there is already a character in that cell", "ya hay un personaje en esa celda"},
+	{"there can be up to {} characters", "puede haber hasta {} personajes"},
 	{"a guard is 'random', 'still' or on a 'route'", "un vigilante va al azar («random»), quieto («still») o de ronda («route»)"},
 	{"that guard is not in the drawing", "ese vigilante no está en el dibujo"},
 	{"there has to be one start (S), and only one", "tiene que haber un inicio (S), y solo uno"},

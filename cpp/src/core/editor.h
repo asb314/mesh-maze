@@ -2,6 +2,7 @@
 
 #include "core/blueprint.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -36,6 +37,7 @@ public:
 	Light light = Light::Dark;
 	bool isFlashlight = false;			  // con Tool::Light, pone la linterna en vez de cambiar la luz
 	int guard() const { return m_guard; } // vigilante elegido; si es igual a los que hay, uno nuevo
+	std::optional<CharacterKind> character; // con Tool::Guard, pone uno de estos en vez de un vigilante
 	void selectGuard(int guard);
 
 	// Un trazo: pulsar, arrastrar y soltar. Con `isErasing` (el botón derecho) quita en vez de poner. Todo
@@ -52,6 +54,7 @@ public:
 	void setGravity(bool gravity);
 	// Objetos puestos a mano o repartidos solos. Al pasar a mano se empieza con los que hubiera.
 	void setOwnProps(bool isOwn);
+	void setOwnCharacters(bool isOwn); // lo mismo con los personajes
 	void setTexts(const std::string& name, const std::string& tip);
 	// Lo que queda fuera se pierde; el inicio y la salida se meten dentro.
 	void resize(const Cell& size);
@@ -76,6 +79,8 @@ private:
 	void apply(const Spot& spot);
 	int findGuard(int cell) const;
 	void applyGuard(int cell);
+	int findCharacter(int cell) const;
+	void applyCharacter(int cell);
 	void applyLock(const Spot& spot);
 	void applyProp(const Spot& spot);
 	void setPassage(int cell, int direction, bool isOpen);
@@ -98,6 +103,7 @@ private:
 	bool m_isMovingDoor = false;  // mueve una puerta, y no su llave
 	Spot m_spot;				  // por dónde va el trazo
 	int m_guard = 0;
+	int m_movingCharacter = -1; // el personaje que mueve el trazo, o -1 si pone uno
 };
 
 } // namespace meshmaze

@@ -40,8 +40,14 @@ void addExitAndCrystals(Scene& scene, const Session& session, double time, doubl
 	}
 }
 
-// Un vigilante: un núcleo rojo con dos aros que giran. Cuando persigue, gira y late más deprisa.
-void addGuard(Scene& scene, const Guard& guard, const Vec3& position, double time) {
+// La luz roja de un vigilante. Cuando persigue, late más deprisa.
+void addGuardLight(Scene& scene, const Guard& guard, const Vec3& position, double time) {
+	const double beat = 0.5 + 0.5 * std::sin(time * (guard.isChasing() ? 14 : 3));
+	scene.guardLights.push_back({position, guard.isChasing() ? 1.3 + 0.5 * beat : 0.8 + 0.2 * beat});
+}
+
+// Un vigilante de lejos, en el mapa o a través de las paredes de la malla: un núcleo rojo con dos aros que giran.
+void addGuardMark(Scene& scene, const Guard& guard, const Vec3& position, double time) {
 	const bool isChasing = guard.isChasing();
 	const double angle = time * (isChasing ? 7 : 1.6);
 	const double beat = 0.5 + 0.5 * std::sin(time * (isChasing ? 14 : 3));
@@ -52,7 +58,67 @@ void addGuard(Scene& scene, const Guard& guard, const Vec3& position, double tim
 	const Vec3 up = {0, radius, 0};
 	scene.addRing(position, side, up, palette::kGuard, 3);
 	scene.addRing(position, across, (side + up) * std::sqrt(0.5), palette::kGuard, 2);
-	scene.guardLights.push_back({position, isChasing ? 1.3 + 0.5 * beat : 0.8 + 0.2 * beat});
+}
+
+// La luz que hay en un punto: entre dos celdas que se comunican cambia poco a poco, como en las paredes.
+double roomLightAt(const Session& session, const Vec3& point) {
+	const Maze& maze = session.layout();
+	const std::vector<Light>& lights = session.blueprint().lights;
+	const int cell = maze.indexAt(point);
+	const Vec3 aside = point - centerOf(maze.cellOf(cell));
+	int direction = East;
+	for (int other = 0; other < kDirectionCount; ++other) {
+		if (aside[axisOf(other)] * signOf(other) > aside[axisOf(direction)] * signOf(direction)) {
+			direction = other; // el lado del que está más cerca
+		}
+	}
+	const double here = brightnessOf(lights[cell]);
+	if (!maze.hasLink(cell, direction)) {
+		return here;
+	}
+	const double share = std::clamp(aside[axisOf(direction)] * signOf(direction), 0.0, 0.5);
+	return here + (brightnessOf(lights[maze.neighborOf(cell, direction)]) - here) * share;
+}
+
+// Una flecha en el suelo, junto a un explorador que señala. Es del color de la pista, porque dice lo mismo.
+void addPointer(Scene& scene, const Vec3& from, const Vec3& way, double time) {
+	// Si apunta hacia arriba o hacia abajo, la punta se abre hacia los lados de quien mira.
+	const Vec3 sight = way[1] == 0 ? way : Vec3{from[0] - scene.camera.eye[0], 0, from[2] - scene.camera.eye[2]};
+	const Vec3 side = Vec3{sight[2], 0, -sight[0]} * (1 / std::max(length(sight), 0.001));
+	const Vec3 base = from + way * (0.04 * std::sin(time * 4));
+	const Vec3 tip = base + way * 0.5;
+	scene.addLine(base + way * 0.1, tip, palette::kHint, 5);
+	for (const double wing : {-0.13, 0.13}) {
+		scene.addLine(tip, tip - way * 0.17 + side * wing, palette::kHint, 5);
+	}
+}
+
+void addFigures(Scene& scene, const Session& session, double blend, double time) {
+	for (const Guard& guard : session.guards()) {
+		const Stance stance = guard.stanceAt(blend);
+		scene.figures.push_back({.kind = FigureKind::Guard, .stance = stance, .isAlert = guard.isChasing(), .light = roomLightAt(session, stance.position)});
+		addGuardLight(scene, guard, stance.position, time);
+	}
+	constexpr FigureKind kKinds[] = {FigureKind::Explorer, FigureKind::Robot, FigureKind::Cat}; // en el orden de CharacterKind
+	static_assert(std::size(kKinds) == kCharacterKindCount);
+	for (std::size_t i = 0; i < session.characters().size(); ++i) {
+		const Character& character = session.characters()[i];
+		const Stance stance = character.stanceAt(blend);
+		scene.figures.push_back({
+			.kind = kKinds[static_cast<int>(character.kind())],
+			.variant = static_cast<int>(i / kCharacterKindCount) % kFigureVariants, // los de una clase, de colores distintos
+			.isFloating = !session.hasGravity(),
+			.stance = stance,
+			.isAlert = character.isMeeting(),
+			.pointing = character.pointing(),
+			// El explorador lleva un farol: a oscuras se le ve algo.
+			.light = std::max(roomLightAt(session, stance.position), character.kind() == CharacterKind::Explorer ? 0.3 : 0.0),
+		});
+		if (character.pointing()) {
+			const Vec3 offset = {0, (*character.pointing())[1] == 0 ? kGuideOffset[1] : 0, 0};
+			addPointer(scene, centerOf(session.maze().cellOf(character.cell())) + offset, *character.pointing(), time);
+		}
+	}
 }
 
 // La linterna, mientras nadie la ha cogido: un tubo que gira, con su haz.
@@ -200,9 +266,8 @@ Scene buildPlayScene(const Session& session, const std::vector<int>& hint, WallV
 	if (!session.hasFlashlight()) {
 		addFlashlight(scene, centerOf(maze.cellOf(session.blueprint().flashlight)), time);
 	}
-	for (const Guard& guard : session.guards()) {
-		addGuard(scene, guard, guard.positionAt(blend), time);
-	}
+	scene.time = time;
+	addFigures(scene, session, blend, time);
 	// La estela: por dónde se ha pasado ya.
 	for (int index = 0; index < maze.cellCount(); ++index) {
 		for (const int direction : {East, Up, South}) { // las otras tres son las mismas, vistas al revés
@@ -215,6 +280,9 @@ Scene buildPlayScene(const Session& session, const std::vector<int>& hint, WallV
 	}
 	addHintPath(scene, maze, hint, kGuideOffset, 4);
 	if (view == WallView::Mesh) {
+		for (const Guard& guard : session.guards()) {
+			addGuardMark(scene, guard, guard.stanceAt(blend).position, time); // aquí se ven a través de las paredes
+		}
 		addOpenings(scene, session);
 	}
 	if (session.hasGravity()) {
@@ -248,7 +316,7 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, b
 	// Los vigilantes solo salen en el mapa cuando pasan por lo ya explorado.
 	for (const Guard& guard : session.guards()) {
 		if (showAll || session.hasVisited(maze.indexAt(guard.position()))) {
-			addGuard(scene, guard, guard.position(), time);
+			addGuardMark(scene, guard, guard.position(), time);
 		}
 	}
 

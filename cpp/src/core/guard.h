@@ -2,6 +2,7 @@
 
 #include "core/maze.h"
 #include "core/random.h"
+#include "core/traveler.h"
 
 #include <string>
 #include <vector>
@@ -13,7 +14,7 @@ inline constexpr int kGuardSight = 5;
 // A esta distancia de los ojos del jugador, lo atrapa. Con una pared en medio no se llega a tanto.
 inline constexpr double kGuardReach = 0.4;
 
-// Un vigilante: una luz roja que patrulla cerca de su sitio y persigue al jugador si lo ve.
+// Un vigilante: un centinela de luz roja que patrulla cerca de su sitio y persigue al jugador si lo ve.
 // Va por los mismos pasos que el jugador, trampillas incluidas, pero flota: ni cae ni choca. Las puertas
 // no lo paran, aunque cerradas sí le tapan la vista.
 class Guard {
@@ -29,13 +30,14 @@ public:
 	// Vuelve a su sitio y se olvida del jugador.
 	void reset(const Maze& maze);
 
-	bool touches(const Vec3& player) const { return length(player - m_position) < kGuardReach; }
+	bool touches(const Vec3& player) const { return length(player - position()) < kGuardReach; }
 	bool isChasing() const { return m_memory > 0; }
-	const Vec3& position() const { return m_position; }
-	Vec3 positionAt(double blend) const { return m_previous + (m_position - m_previous) * blend; }
+	const Vec3& position() const { return m_traveler.position(); }
+	Stance stanceAt(double blend) const { return m_traveler.stanceAt(blend); }
 
 private:
-	void moveTo(const Maze& layout, bool gravity, int cell, const Vec3& point, double distance);
+	bool look(const Maze& maze, bool gravity, const Vec3& player, double seconds, int sight);
+	void move(const Maze& layout, bool gravity, const Vec3& player, double seconds);
 
 	int m_home;
 	std::vector<int> m_zone;
@@ -43,16 +45,10 @@ private:
 	std::size_t m_turn = 0; // por qué celda de la zona va, si las recorre en orden
 	Random m_random;
 
-	Vec3 m_position = {0, 0, 0};
-	Vec3 m_previous = {0, 0, 0};
+	Traveler m_traveler;
 	int m_target = 0;	 // celda a la que va de ronda
 	double m_pause = 0;	 // segundos que le quedan quieto
 	double m_memory = 0; // segundos que seguirá al jugador aunque no lo vea; 0 si está de ronda
-
-	// La próxima celda del camino. Se guarda para no buscar el camino en cada instante.
-	int m_routeFrom = -1;
-	int m_routeTo = -1;
-	int m_routeNext = -1;
 };
 
 // ¿Se ve una celda desde la otra? Solo por un pasillo recto, sin paredes en medio. Con gravedad,

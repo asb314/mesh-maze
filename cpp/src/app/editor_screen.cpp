@@ -35,7 +35,7 @@ ToolText textOf(Tool tool) {
 		{tr("Start"), tr("Click, or drag: the player starts here")},
 		{tr("Exit"), tr("Click, or drag: the player wins here")},
 		{tr("Crystals"), tr("Click, or drag: add · Right button: remove")},
-		{tr("Guards"), tr("Click: add a guard · Drag: move it · Right button: remove it")},
+		{tr("Characters"), tr("Click: add the one chosen on the left · Drag: move it · Right button: remove it")},
 		{tr("Doors"), tr("Click near a side of the cell, or on ▲ ▼: the door · In the middle: its key · Right button: remove")},
 		{tr("Walls"), tr("Click, or drag: what the walls of the cell are made of · Right button: plain")},
 		{tr("Objects"), tr("Click near a wall: put it there; on one already there, the next model · Drag: one per cell · Right button: remove")},
@@ -79,6 +79,7 @@ void EditorScreen::refresh() {
 		}
 		const std::vector<int> steps = stepsFrom(plan.layout, plan.layout.start);
 		m_marks.props = propsOf(plan);
+		m_marks.characters = charactersOf(plan);
 		m_marks.reachable.resize(steps.size());
 		std::transform(steps.begin(), steps.end(), m_marks.reachable.begin(), [](int count) { return count < kUnreachable; });
 	}
@@ -86,9 +87,10 @@ void EditorScreen::refresh() {
 	m_marks.wayOut = m_isWayShown ? m_wayOut : std::vector<int>{};
 	m_marks.hoverColor = m_editor.tool == Tool::Lock ? palette::lockRgba(m_editor.lock) : palette::kText;
 	m_marks.arePropsBright = m_editor.tool == Tool::Prop;
+	m_marks.areCharactersBright = m_editor.tool == Tool::Guard;
 
 	// Por dónde anda el vigilante elegido, solo con su herramienta.
-	const bool isGuardShown = m_editor.tool == Tool::Guard && m_editor.guard() < static_cast<int>(plan.guards.size());
+	const bool isGuardShown = m_editor.tool == Tool::Guard && !m_editor.character && m_editor.guard() < static_cast<int>(plan.guards.size());
 	m_marks.guard = isGuardShown ? m_editor.guard() : -1;
 	m_marks.route.clear();
 	m_marks.zone.clear();
@@ -213,20 +215,43 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 			addSample(nameLock(color), palette::lockRgba(color), m_editor.lock == color, [this, color] { m_editor.lock = color; });
 		}
 	} else if (m_editor.tool == Tool::Guard) {
+		// Dos listas en una: los vigilantes, con la ronda del elegido, y los inofensivos. Va más apretada, para que quepa.
+		constexpr float kSmallRow = 25;
+		constexpr float kSmallGap = 3;
+		const auto addTitle = [&](const char* title) {
+			m_labels.push_back({{x, y, width, 22}, title});
+			y += 23;
+		};
+		const auto addRow = [&](const char* label, bool isOn, std::function<void()> press) {
+			addButton({x, y, width, kSmallRow}, label, std::move(press), isOn);
+			y += kSmallRow + kSmallGap;
+		};
 		const int count = static_cast<int>(plan.guards.size());
 		const float size = (width - 2 * kGap) / 3;
+		addTitle(tr("Guards"));
 		for (int i = 0; i < std::min(count + 1, kMaxGuards); ++i) {
-			const Rect rect = {x + static_cast<float>(i) * (size + kGap), y, size, kRow};
-			addButton(rect, i < count ? std::to_string(i + 1) : "+", [this, i] { m_editor.selectGuard(i); }, m_editor.guard() == i);
+			const Rect rect = {x + static_cast<float>(i) * (size + kGap), y, size, kSmallRow};
+			const auto choose = [this, i] {
+				m_editor.character.reset();
+				m_editor.selectGuard(i);
+			};
+			addButton(rect, i < count ? std::to_string(i + 1) : "+", choose, !m_editor.character && m_editor.guard() == i);
 		}
-		y += kRow + kGap + 6;
-		if (m_editor.guard() < count) {
+		y += kSmallRow + kSmallGap;
+		if (!m_editor.character && m_editor.guard() < count) {
 			const char* names[] = {tr("Random"), tr("Still"), tr("Route")};
 			for (int i = 0; i < 3; ++i) {
 				const auto patrol = static_cast<Patrol>(i);
-				addButton({x, y, width, kRow}, names[i], [this, patrol] { m_editor.setPatrol(patrol); }, plan.guards[m_editor.guard()].patrol == patrol);
-				y += kRow + kGap;
+				addRow(names[i], plan.guards[m_editor.guard()].patrol == patrol, [this, patrol] { m_editor.setPatrol(patrol); });
 			}
+		}
+		addTitle(tr("Harmless"));
+		const bool isAutomatic = !plan.characters;
+		addRow(tr("Automatic"), isAutomatic, [this, isAutomatic] { m_editor.setOwnCharacters(isAutomatic); });
+		for (int i = 0; i < kCharacterKindCount; ++i) {
+			const auto kind = static_cast<CharacterKind>(i);
+			addRow(nameCharacter(kind), m_editor.character == kind, [this, kind] { m_editor.character = kind; });
+			m_buttons.back().color = palette::kCharacters[i];
 		}
 	}
 }
@@ -582,6 +607,12 @@ Scene EditorScreen::buildScene(double time) const {
 			scene.addPoint(at, {color.r, color.g, color.b}, 0.16);
 		}
 	}
+	if (m_editor.tool == Tool::Guard) {
+		for (const CharacterPlan& character : m_marks.characters) {
+			const Rgba& color = palette::kCharacters[static_cast<int>(character.kind)];
+			scene.addPoint(centerOf(maze.cellOf(character.cell)), {color.r, color.g, color.b}, 0.3);
+		}
+	}
 	addTrail(m_marks.route, palette::kGuard);
 	// Dónde acaba cada planta; la del plano, enmarcada, y la celda que se señala.
 	for (int floor = 1; floor < maze.size[1]; ++floor) {
@@ -687,6 +718,7 @@ std::string EditorScreen::describe() const {
 	std::string text = " herramienta=" + std::to_string(static_cast<int>(m_editor.tool) + 1) + " planta=" + std::to_string(m_floor + 1);
 	text += " medidas=" + std::to_string(maze.size[0]) + "x" + std::to_string(maze.size[1]) + "x" + std::to_string(maze.size[2]);
 	text += " pasos=" + std::to_string(links / 2) + " cristales=" + std::to_string(plan.crystals.size()) + " vigilantes=" + std::to_string(plan.guards.size());
+	text += " personajes=" + (plan.characters ? std::to_string(plan.characters->size()) : std::string("solos"));
 	text += " objetos=" + (plan.props ? std::to_string(plan.props->size()) : std::string("solos"));
 	text += " oscuras=" + std::to_string(std::count(plan.lights.begin(), plan.lights.end(), Light::Dark)) + " linterna=" + std::to_string(plan.flashlight);
 	text += " cambios=" + std::to_string(hasChanges()) + " fallos=" + std::to_string(m_problems.size()) + " nombre=" + plan.name;

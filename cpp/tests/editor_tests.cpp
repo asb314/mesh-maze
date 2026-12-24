@@ -80,6 +80,15 @@ bool isSound(const Blueprint& plan) {
 	}
 	std::sort(walls.begin(), walls.end());
 	isRight = isRight && std::adjacent_find(walls.begin(), walls.end()) == walls.end();
+	// Y los personajes, en celdas distintas en las que quepan.
+	const std::vector<CharacterPlan> characters = charactersOf(plan);
+	std::vector<int> spots;
+	for (const CharacterPlan& character : characters) {
+		spots.push_back(character.cell);
+		isRight = isRight && isInside(character.cell) && fitsCharacter(plan, character.cell);
+	}
+	std::sort(spots.begin(), spots.end());
+	isRight = isRight && static_cast<int>(spots.size()) <= kMaxCharacters && std::adjacent_find(spots.begin(), spots.end()) == spots.end();
 	for (int cell = 0; cell < count && isRight; ++cell) {
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
 			const int beyond = maze.neighborOf(cell, direction);
@@ -380,6 +389,65 @@ TEST_CASE("Los pasillos al azar respetan lo que ya hay puesto, y vaciar solo dej
 	CHECK(desk.maze().size == Cell{7, 3, 5});
 }
 
+TEST_CASE("Personajes: se ponen, se cambian, se arrastran y se quitan") {
+	Desk desk({6, 2, 3});
+	desk.draw(Tool::Passage, {desk.at(0, 0, 0), desk.at(5, 0, 0), desk.at(5, 0, 2), desk.at(0, 0, 2)});
+	desk.editor.setGravity(true);
+	// Empiezan repartidos solos. Al pasar a mano se quedan los mismos.
+	const std::vector<CharacterPlan> spread = charactersOf(desk.plan());
+	REQUIRE(!spread.empty());
+	desk.editor.setOwnCharacters(true);
+	REQUIRE(desk.plan().characters);
+	CHECK(*desk.plan().characters == spread);
+	desk.editor.character = spread[0].kind;
+	desk.click(Tool::Guard, {spread[0].cell, -1}, true);
+	CHECK(desk.plan().characters->empty());
+
+	const auto at = [&](int x, int z) { return Spot{desk.at(x, 0, z), -1}; };
+	desk.editor.character = CharacterKind::Cat;
+	desk.click(Tool::Guard, at(2, 0));
+	desk.click(Tool::Guard, at(4, 0));
+	CHECK(*desk.plan().characters == std::vector<CharacterPlan>{{CharacterKind::Cat, desk.at(2, 0, 0)}, {CharacterKind::Cat, desk.at(4, 0, 0)}});
+	CHECK(desk.plan().guards.empty());
+	// Encima de otro de otra clase, lo cambia.
+	desk.editor.character = CharacterKind::Robot;
+	desk.click(Tool::Guard, at(2, 0));
+	CHECK(desk.plan().characters->front() == CharacterPlan{CharacterKind::Robot, desk.at(2, 0, 0)});
+	// Arrastrarlo lo lleva, sin estropear a los que haya por el camino.
+	desk.draw(Tool::Guard, {desk.at(2, 0, 0), desk.at(3, 0, 0), desk.at(4, 0, 0), desk.at(5, 0, 1)});
+	CHECK(*desk.plan().characters == std::vector<CharacterPlan>{{CharacterKind::Robot, desk.at(5, 0, 1)}, {CharacterKind::Cat, desk.at(4, 0, 0)}});
+	// En el inicio y la salida no caben, y si se les pone algo encima o se les quita el suelo, desaparecen.
+	desk.click(Tool::Guard, {desk.maze().start, -1});
+	CHECK(desk.plan().characters->size() == 2);
+	desk.click(Tool::Crystal, at(5, 1));
+	CHECK(*desk.plan().characters == std::vector<CharacterPlan>{{CharacterKind::Cat, desk.at(4, 0, 0)}});
+	desk.editor.character = CharacterKind::Explorer;
+	desk.click(Tool::Guard, {desk.at(3, 1, 0), -1});
+	CHECK(desk.plan().characters->size() == 2);
+	desk.click(Tool::Hatch, at(3, 0));
+	CHECK(desk.plan().characters->size() == 1);
+	desk.editor.undo();
+	CHECK(desk.plan().characters->size() == 2);
+	// Al encoger, los que quedan fuera se pierden.
+	desk.editor.resize({4, 1, 3});
+	CHECK(desk.plan().characters->empty());
+	desk.editor.undo();
+	desk.editor.setOwnCharacters(false);
+	CHECK_FALSE(desk.plan().characters);
+	CHECK(isSound(desk.plan()));
+
+	// Repetir la tecla pasa por los vigilantes y por cada clase, y vuelve a empezar.
+	desk.editor.character.reset();
+	desk.editor.tool = Tool::Guard;
+	std::vector<int> options;
+	for (int i = 0; i < 4; ++i) {
+		options.push_back(desk.editor.character ? static_cast<int>(*desk.editor.character) : -1);
+		desk.editor.chooseNextOption();
+	}
+	CHECK(options == std::vector<int>{-1, 0, 1, 2});
+	CHECK_FALSE(desk.editor.character);
+}
+
 TEST_CASE("Miles de órdenes al azar nunca dejan un plano imposible") {
 	for (const char* seed : {"uno", "dos", "tres"}) {
 		Random random(seed);
@@ -387,7 +455,7 @@ TEST_CASE("Miles de órdenes al azar nunca dejan un plano imposible") {
 		for (int step = 0; step < 3000; ++step) {
 			const int count = editor.blueprint().layout.cellCount();
 			const auto anySpot = [&] { return Spot{random.below(count), random.below(kDirectionCount + 1) - 1}; };
-			const int choice = random.below(26);
+			const int choice = random.below(27);
 			if (choice == 0) {
 				editor.resize({2 + random.below(6), 1 + random.below(3), 2 + random.below(6)});
 			} else if (choice == 1) {
@@ -398,6 +466,8 @@ TEST_CASE("Miles de órdenes al azar nunca dejan un plano imposible") {
 				editor.setOwnProps(random.below(2) == 0);
 			} else if (choice == 25) {
 				editor.chooseNextOption();
+			} else if (choice == 26) {
+				editor.setOwnCharacters(random.below(2) == 0);
 			} else if (choice < 5) {
 				editor.undo();
 			} else if (choice < 7) {
@@ -410,6 +480,10 @@ TEST_CASE("Miles de órdenes al azar nunca dejan un plano imposible") {
 				editor.light = static_cast<Light>(random.below(kLightCount));
 				editor.isFlashlight = random.below(3) == 0;
 				editor.selectGuard(random.below(kMaxGuards + 1));
+				editor.character.reset();
+				if (random.below(2) == 0) {
+					editor.character = static_cast<CharacterKind>(random.below(kCharacterKindCount));
+				}
 				editor.press(anySpot(), random.below(4) == 0);
 				for (int i = random.below(5); i > 0; --i) {
 					editor.drag(anySpot());

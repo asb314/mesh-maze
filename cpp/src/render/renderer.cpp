@@ -46,6 +46,15 @@ void append(std::vector<float>& values, const Color3& color) {
 	values.insert(values.end(), color.begin(), color.end());
 }
 
+// Los que están más lejos no se dibujan: no se distinguen.
+constexpr double kFigureRange = 16;
+// Y al meterse en uno se va deshaciendo, para que no tape la vista.
+constexpr float kFigureMelt = 0.22f;
+
+int wallModeOf(const Scene& scene) {
+	return scene.walls == WallView::Mesh ? PanelOnly : scene.walls == WallView::Doom ? Doom : Solid;
+}
+
 // Crea una pila de imágenes del mismo tamaño y la deja elegida.
 GLuint createTextureStack(int size, int layers) {
 	GLuint texture = 0;
@@ -144,6 +153,7 @@ Renderer::Renderer()
 	  m_pointProgram(std::string(shaders::kVersion) + shaders::kPointVertex, std::string(shaders::kVersion) + shaders::kColorFragment),
 	  m_solidProgram(std::string(shaders::kVersion) + shaders::kSolidVertex, std::string(shaders::kVersion) + shaders::kColorFragment),
 	  m_propProgram(std::string(shaders::kVersion) + shaders::kPropVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kPropFragment),
+	  m_figureProgram(std::string(shaders::kVersion) + shaders::kFigureVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kPropFragment),
 	  m_walls(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}, {"layers", 2}, {"detail", 1}, {"lightLow", 4}, {"lightHigh", 4}}),
 	  m_doors(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}}),
 	  m_lines(m_lineProgram, {{"from", 3}, {"to", 3}, {"color", 4}}, true),
@@ -300,10 +310,34 @@ void Renderer::setLights(const ShaderProgram& program, const Scene& scene) const
 void Renderer::drawProps(const Scene& scene, const Matrix& matrix) {
 	m_propProgram.use();
 	m_propProgram.setMatrix("viewProjection", matrix.data());
-	m_propProgram.set("mode", scene.walls == WallView::Mesh ? PanelOnly : scene.walls == WallView::Doom ? Doom : Solid);
+	m_propProgram.set("mode", wallModeOf(scene));
 	setLights(m_propProgram, scene);
 	m_props.bind();
 	glDrawArrays(GL_TRIANGLES, 0, m_props.count());
+}
+
+void Renderer::drawFigures(const Scene& scene, const Matrix& matrix) {
+	m_figureProgram.use();
+	m_figureProgram.setMatrix("viewProjection", matrix.data());
+	m_figureProgram.set("mode", wallModeOf(scene));
+	m_figureProgram.set("melt", kFigureMelt);
+	setLights(m_figureProgram, scene);
+	for (const Figure& figure : scene.figures) {
+		if (length(figure.stance.position - scene.camera.eye) > kFigureRange) {
+			continue;
+		}
+		std::unique_ptr<VertexList>& shape = m_figures[{figure.kind, figure.variant, figure.isFloating}];
+		if (!shape) {
+			const std::vector<float> values = buildFigure(figure.kind, figure.variant, figure.isFloating);
+			const std::initializer_list<VertexField> fields = {{"position", 3}, {"normal", 3}, {"color", 3}, {"part", 1}, {"glow", 1}};
+			shape = std::make_unique<VertexList>(m_figureProgram, fields);
+			shape->setData(values.data(), values.size());
+		}
+		m_figureProgram.setMatrix("parts", poseFigure(figure, scene.time).data(), kFigurePartCount);
+		m_figureProgram.set("light", static_cast<float>(figure.light));
+		shape->bind();
+		glDrawArrays(GL_TRIANGLES, 0, shape->count());
+	}
 }
 
 void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode) {
@@ -400,7 +434,9 @@ void Renderer::draw(const Scene& scene, const Viewport& view, float lineScale) {
 		drawWalls(scene, matrix, scene.walls == WallView::Doom ? Doom : Solid);
 	}
 	if (scene.walls) {
-		drawProps(scene, matrix); // en la malla, solo los que se ven de verdad: a través de las paredes serían un lío
+		// En la malla, solo los que se ven de verdad: a través de las paredes serían un lío.
+		drawProps(scene, matrix);
+		drawFigures(scene, matrix);
 	}
 	drawGuides(scene, matrix, width, height, lineScale);
 	glDisable(GL_SCISSOR_TEST);

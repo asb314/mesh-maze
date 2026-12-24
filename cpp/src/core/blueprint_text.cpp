@@ -24,10 +24,13 @@ constexpr const char* kFlashlightLegend = "# F the flashlight; if it is not in t
 constexpr const char* kLightLegend = "# lights: . lit, - dim, x dark.\n";
 constexpr const char* kPropLegend =
 	"# objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.\n";
+constexpr const char* kCharacterLegend = "# characters: explorer, robot or cat; and its cell (column, floor, row).\n";
 constexpr char kLightLetters[] = {'.', '-', 'x'}; // en el orden de Light
 static_assert(std::size(kLightLetters) == kLightCount);
 constexpr const char* kPropNames[] = {"barrel", "crate", "plant", "vine", "vase", "shelf", "picture"}; // en el de PropKind
 static_assert(std::size(kPropNames) == kPropKindCount);
+constexpr const char* kCharacterNames[] = {"explorer", "robot", "cat"}; // en el de CharacterKind
+static_assert(std::size(kCharacterNames) == kCharacterKindCount);
 constexpr const char* kWallNames[] = {"east", "west", "up", "down", "south", "north"}; // en el de Direction
 
 constexpr char kMaterialLetters[] = {'.', 'B', 'S', 'M', 'W', 'T'}; // en el orden de Material, sin Mixed
@@ -165,6 +168,7 @@ struct Reader {
 	std::map<int, Block> materials; // lo mismo, las letras de las paredes
 	std::map<int, Block> lights;	// y las de las luces
 	std::optional<Block> props;
+	std::optional<Block> characters;
 	std::map<int, Line> patrols;	// la ronda de cada vigilante, sin interpretar aún
 	std::map<int, int> guardCells;	// en qué celda está dibujado cada uno
 	int starts = 0;
@@ -178,6 +182,7 @@ struct Reader {
 	void readLetters(int floor, const Block& block, const char (&letters)[count], std::vector<Value>& values);
 	Cell readCell(std::string text, int line, const char* problem) const;
 	void readProps(const Block& block);
+	void readCharacters(const Block& block);
 	void readGuards();
 	void putDoor(char letter, int cell, int direction, int line);
 	void putThing(char letter, int cell, int line);
@@ -222,9 +227,10 @@ void Reader::readLines(const std::string& text) {
 		std::string name;
 		std::string floor;
 		words >> name >> floor;
-		if (line == "objects" && !props) {
-			props = Block{number, {}};
-			block = &*props;
+		if ((line == "objects" && !props) || (line == "characters" && !characters)) {
+			std::optional<Block>& list = line == "objects" ? props : characters;
+			list = Block{number, {}};
+			block = &*list;
 			continue;
 		}
 		if (name != "floor" && name != "walls" && name != "lights") {
@@ -476,6 +482,37 @@ void Reader::readProps(const Block& block) {
 	blueprint.props = props;
 }
 
+void Reader::readCharacters(const Block& block) {
+	std::vector<CharacterPlan> characters;
+	for (const auto& [number, line] : block.lines) {
+		std::istringstream words(line);
+		std::string kind;
+		std::string cell;
+		words >> kind >> cell;
+		if (std::string rest; words >> rest) {
+			fail(number, tr("'{}' is not understood", rest));
+		}
+		const auto found = std::find(std::begin(kCharacterNames), std::end(kCharacterNames), kind);
+		if (found == std::end(kCharacterNames)) {
+			fail(number, tr("'{}' is not understood", kind));
+		}
+		const auto name = static_cast<CharacterKind>(found - std::begin(kCharacterNames));
+		const CharacterPlan character{name, blueprint.layout.indexOf(readCell(cell, number, tr("that character is outside the maze")))};
+		if (!fitsCharacter(blueprint, character.cell)) {
+			fail(number, tr("a character can't be there: there is already something, or no floor"));
+		}
+		const bool isTaken = std::any_of(characters.begin(), characters.end(), [&](const CharacterPlan& other) { return other.cell == character.cell; });
+		if (isTaken) {
+			fail(number, tr("there is already a character in that cell"));
+		}
+		if (static_cast<int>(characters.size()) == kMaxCharacters) {
+			fail(number, tr("there can be up to {} characters", kMaxCharacters));
+		}
+		characters.push_back(character);
+	}
+	blueprint.characters = characters;
+}
+
 void Reader::readGuards() {
 	const Maze& maze = blueprint.layout;
 	for (const auto& [number, cell] : guardCells) {
@@ -618,7 +655,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	std::ostringstream text;
 	text << kHeader << '\n' << kLegend;
 	const bool isAllLit = std::all_of(blueprint.lights.begin(), blueprint.lights.end(), [](Light light) { return light == Light::Lit; });
-	text << (blueprint.flashlight >= 0 ? kFlashlightLegend : "") << (isAllLit ? "" : kLightLegend) << (blueprint.props ? kPropLegend : "");
+	text << (blueprint.flashlight >= 0 ? kFlashlightLegend : "") << (isAllLit ? "" : kLightLegend) << (blueprint.props ? kPropLegend : "") << (blueprint.characters ? kCharacterLegend : "");
 	text << "name: " << blueprint.name << '\n';
 	if (!blueprint.tip.empty()) {
 		text << "tip: " << blueprint.tip << '\n';
@@ -656,6 +693,12 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 			text << kPropNames[static_cast<int>(prop.kind)] << ' ' << nameCell(maze, prop.cell) << ' ' << kWallNames[prop.wall] << ' ' << prop.variant + 1 << '\n';
 		}
 	}
+	if (blueprint.characters) {
+		text << "\ncharacters\n";
+		for (const CharacterPlan& character : *blueprint.characters) {
+			text << kCharacterNames[static_cast<int>(character.kind)] << ' ' << nameCell(maze, character.cell) << '\n';
+		}
+	}
 	return text.str();
 }
 
@@ -675,6 +718,9 @@ std::optional<Blueprint> readBlueprint(const std::string& text, std::string& err
 		}
 		if (reader.props) {
 			reader.readProps(*reader.props);
+		}
+		if (reader.characters) {
+			reader.readCharacters(*reader.characters); // después del dibujo: hay que saber qué hay en cada celda
 		}
 		reader.readGuards();
 		const int drawing = reader.floors.begin()->second.number;

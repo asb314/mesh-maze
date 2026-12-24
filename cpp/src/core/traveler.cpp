@@ -1,0 +1,99 @@
+#include "core/traveler.h"
+
+#include <algorithm>
+#include <numbers>
+
+namespace meshmaze {
+
+namespace {
+
+constexpr double kPi = std::numbers::pi;
+// Con gravedad, por las trampillas va a la mitad: el jugador trepa a 1,3 y tiene que poder escapar de un vigilante
+// también por las escaleras.
+constexpr double kHatchShare = 0.5;
+constexpr double kTurnSpeed = 7;   // radianes por segundo
+constexpr double kStrideSpeed = 6; // lo deprisa que echa a andar y se para
+
+// Punto al que ir para pasar de una celda a la vecina: el centro de la puerta, o un poco más allá
+// para que cambie de celda.
+Vec3 gateOf(const Maze& maze, bool gravity, int cell, int next, const Vec3& position) {
+	const Vec3 center = centerOf(maze.cellOf(cell));
+	const Vec3 step = centerOf(maze.cellOf(next)) - center;
+	if (!gravity || step[1] == 0) {
+		return center + step * 0.55;
+	}
+	// Por una trampilla: primero se pone debajo (o encima) y luego sube o baja.
+	const Vec3 hatch = {center[0] - 0.5 + kHatchCenter, position[1], center[2] - 0.5 + kHatchCenter};
+	return length(hatch - position) > 0.01 ? hatch : hatch + Vec3{0, center[1] + step[1] * 0.55 - position[1], 0};
+}
+
+} // namespace
+
+void Traveler::placeIn(const Maze& maze, int cell) {
+	m_now.position = centerOf(maze.cellOf(cell));
+	m_now.stride = 0;
+	int longest = 0;
+	for (const int direction : {North, East, South, West}) {
+		int steps = 0;
+		for (int next = cell; maze.hasLink(next, direction); next = maze.neighborOf(next, direction)) {
+			++steps;
+		}
+		if (steps > longest) {
+			longest = steps;
+			m_now.yaw = direction == North ? 0 : direction == East ? kPi / 2 : direction == South ? kPi : -kPi / 2;
+		}
+	}
+	m_previous = m_now;
+}
+
+void Traveler::moveTo(const Maze& layout, bool gravity, int cell, const Vec3& point, double distance) {
+	Vec3& position = m_now.position;
+	Vec3 goal = point;
+	const int current = layout.indexAt(position);
+	if (current != cell) {
+		if (m_routeFrom != current || m_routeTo != cell) {
+			const std::vector<int> path = findPath(layout, current, cell);
+			if (path.empty()) {
+				return; // el jugador, con el truco de las paredes, se ha metido donde no se llega
+			}
+			m_routeFrom = current;
+			m_routeTo = cell;
+			m_routeNext = path[1];
+		}
+		goal = gateOf(layout, gravity, current, m_routeNext, position);
+	}
+	const Vec3 way = goal - position;
+	const double left = length(way);
+	if (gravity && std::abs(way[1]) > 0.9 * left) {
+		distance *= kHatchShare; // va casi en vertical: está en una trampilla
+	}
+	position = left <= distance ? goal : position + way * (distance / left);
+}
+
+void Traveler::finish(double seconds, const std::optional<Vec3>& gaze) {
+	const Vec3 step = m_now.position - m_previous.position;
+	const double distance = length(step);
+	m_now.walked += distance;
+	const double change = distance > 1e-9 ? kStrideSpeed * seconds : -kStrideSpeed * seconds;
+	m_now.stride = std::clamp(m_now.stride + change, 0.0, 1.0);
+
+	const Vec3 way = gaze ? *gaze - m_now.position : step;
+	if (std::hypot(way[0], way[2]) < 1e-6) {
+		return; // quieto, o subiendo recto: sigue mirando a donde miraba
+	}
+	// Por el lado más corto. El ángulo no se recorta a una vuelta: así stanceAt puede mezclar dos seguidos.
+	const double turn = std::remainder(std::atan2(way[0], -way[2]) - m_now.yaw, 2 * kPi);
+	m_now.yaw += std::clamp(turn, -kTurnSpeed * seconds, kTurnSpeed * seconds);
+}
+
+Stance Traveler::stanceAt(double blend) const {
+	const auto mix = [&](double before, double after) { return before + (after - before) * blend; };
+	return {
+		m_previous.position + (m_now.position - m_previous.position) * blend,
+		mix(m_previous.yaw, m_now.yaw),
+		mix(m_previous.walked, m_now.walked),
+		mix(m_previous.stride, m_now.stride),
+	};
+}
+
+} // namespace meshmaze

@@ -19,7 +19,9 @@ add_library(mesh_maze_core STATIC
 	src/core/maze.cpp
 	src/core/movement.cpp
 	src/core/difficulty.cpp
+	src/core/traveler.cpp
 	src/core/guard.cpp
+	src/core/character.cpp
 	src/core/blueprint.cpp
 	src/core/blueprint_text.cpp
 	src/core/blueprint_check.cpp
@@ -47,6 +49,7 @@ add_executable(mesh_maze_tests
 	tests/movement_tests.cpp
 	tests/session_tests.cpp
 	tests/guard_tests.cpp
+	tests/character_tests.cpp
 	tests/difficulty_tests.cpp
 	tests/cheats_tests.cpp
 	tests/lock_tests.cpp
@@ -60,7 +63,9 @@ add_executable(mesh_maze_tests
 	tests/hearing_tests.cpp
 	tests/music_tests.cpp
 	src/audio/music.cpp
+	src/render/figure_maker.cpp
 	src/render/prop_maker.cpp
+	src/render/shape.cpp
 )
 target_link_libraries(mesh_maze_tests PRIVATE mesh_maze_core)
 target_include_directories(mesh_maze_tests PRIVATE third_party tests)
@@ -97,8 +102,10 @@ if(MESH_MAZE_BUILD_APP)
 		src/audio/sound_player.cpp
 		src/render/canvas.cpp
 		src/render/gl.cpp
+		src/render/figure_maker.cpp
 		src/render/prop_maker.cpp
 		src/render/renderer.cpp
+		src/render/shape.cpp
 		src/render/texture_maker.cpp
 	)
 	target_link_libraries(mesh_maze PRIVATE mesh_maze_core SDL3_ttf::SDL3_ttf SDL3::SDL3 OpenGL::GL)

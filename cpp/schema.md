@@ -13,7 +13,7 @@ cpp/
 │   ├── render/         dibujo con OpenGL
 │   ├── audio/          sonidos
 │   └── app/            menús, marcador, teclado, ratón y mando
-├── tests/              pruebas de core/ y de los objetos, con un jugador automático (`bot.h`)
+├── tests/              pruebas de core/, de los objetos y de las figuras, con un jugador automático (`bot.h`)
 └── third_party/        doctest (pruebas)
 ```
 
@@ -28,7 +28,9 @@ cpp/
 | `random.h` | `Random`: números al azar a partir de una semilla |
 | `maze.h` | `Maze`: crear el laberinto, buscar caminos, listar paredes y chocar con ellas |
 | `movement.h` | un instante de movimiento, volando (`stepFlight`) o andando (`stepWalk`) |
+| `traveler.h` | `Traveler`: quien se mueve solo de celda en celda, y en qué postura va; lo usan vigilantes y personajes |
 | `guard.h` | `Guard`: un vigilante, con su ronda, lo que ve y cómo persigue |
+| `character.h` | `Character`: un explorador, un robot o un gato: por dónde pasea, cómo se aparta y, si es un gato, a dónde huye |
 | `lock.h` | `Lock`: una puerta de color y su llave, dónde se ponen, qué hace falta abrir y el camino entero a la salida |
 | `cheats.h` | `Cheats`: qué trucos están puestos, y los códigos que los ponen |
 | `language.h` | `tr`: los textos del juego en el idioma elegido, y sus traducciones |
@@ -42,7 +44,7 @@ cpp/
 | `decor.h` | de qué es cada pared: las zonas (`paintCells`) y las grietas, tuberías y lámparas (`dressPanels`) |
 | `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), dónde caben (`fitsProp`) y cómo se reparten solos (`placeProps`) |
 | `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`) y desde dónde se ve al jugador (`sightAt`) |
-| `session.h` | `Session`: una partida, con jugador, cristales, llaves, vigilantes, linterna, reloj, pista y estrellas |
+| `session.h` | `Session`: una partida, con jugador, cristales, llaves, vigilantes, personajes, linterna, reloj, pista y estrellas |
 | `hearing.h` | con qué fuerza llegan a cada oído los vigilantes y la salida, y cuánto eco hay |
 | `progress.h` | `Progress`: lo que se guarda entre partidas |
 
@@ -55,6 +57,8 @@ cpp/
 | `render/renderer.h` | `Scene`, lo que hay que dibujar, y `Renderer`, que lo dibuja en 3D |
 | `render/texture_maker.h` | ladrillo, piedra, metal, madera y azulejo, pintados con código |
 | `render/prop_maker.h` | la forma de cada objeto, construida con triángulos (`buildProps`) |
+| `render/figure_maker.h` | los vigilantes y los personajes: su forma por piezas (`buildFigure`) y cómo se mueve cada una (`poseFigure`) |
+| `render/shape.h` | `Shape`: cajas, bolas y figuras de torno con triángulos, para objetos y figuras |
 | `render/canvas.h` | `Canvas`: rectángulos y texto en 2D, para menús y marcador |
 | `audio/sound_player.h` | `SoundPlayer`: calcula los sonidos y los toca, con su eco, y el ambiente en estéreo |
 | `audio/music.h` | `Music`: inventa la música de fondo sobre la marcha |
@@ -96,6 +100,10 @@ cpp/
 - `Blueprint::props` está vacío mientras los objetos se reparten solos; `propsOf` da los que haya. En el fichero, los
   objetos, las luces y la linterna solo se escriben si se usan: así los niveles de antes conservan su récord, que va
   con su contenido.
+- `Blueprint::characters` va igual, con `charactersOf`. Cada personaje lleva su trozo de laberinto (`groundOf`), solo con
+  los pasos por los que puede ir: así no hay que comprobar nada mientras anda.
+- Una figura es un muñeco de piezas rígidas. Su forma se sube una vez a la tarjeta gráfica y en cada fotograma solo se
+  mandan diez matrices, una por pieza. El paso sale de lo que lleva andado: por eso va a la par de su velocidad.
 - `Maze::links` lleva 6 bits por celda, uno por dirección (+x, -x, +y, -y, +z, -z). La contraria de `d` es
   `d ^ 1`.
 - `Session` tiene dos laberintos: `maze()`, tal como está ahora, y `layout()`, con todas las puertas abiertas.

@@ -13,6 +13,13 @@ namespace {
 
 // Un vigilante que va al azar no se aleja de su sitio más de estos pasos.
 constexpr int kPatrolRange = 6;
+// Ni un personaje del suyo, más de estos.
+constexpr int kStrollRange = 5;
+
+// Al repartir los personajes: uno por cada tantas celdas, a algunos pasos del inicio y con sitio para andar.
+constexpr int kCellsPerCharacter = 30;
+constexpr int kCharacterSteps = 2;
+constexpr int kStrollCells = 3;
 
 // Los cristales van en callejones sin salida elegidos al azar: así hay motivo para explorarlos.
 std::vector<int> placeCrystals(const Blueprint& blueprint, int count) {
@@ -52,6 +59,40 @@ std::vector<GuardPlan> placeGuards(const Maze& maze, int count) {
 	return guards;
 }
 
+int countReachable(const Maze& maze, int from) {
+	const std::vector<int> steps = stepsFrom(maze, from);
+	return static_cast<int>(std::count_if(steps.begin(), steps.end(), [](int count) { return count < kUnreachable; }));
+}
+
+// Una misma semilla los pone siempre en los mismos sitios. Las clases se van turnando.
+std::vector<CharacterPlan> placeCharacters(const Blueprint& blueprint) {
+	const Maze& maze = blueprint.layout;
+	const std::vector<int> fromStart = stepsFrom(maze, maze.start);
+	std::vector<int> places;
+	int open = 0;
+	for (int cell = 0; cell < maze.cellCount(); ++cell) {
+		open += maze.links[cell] != 0;
+		const bool hasGuard = std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [&](const GuardPlan& guard) { return guard.cell == cell; });
+		if (maze.links[cell] != 0 && fromStart[cell] >= kCharacterSteps && !hasGuard && fitsCharacter(blueprint, cell)) {
+			places.push_back(cell);
+		}
+	}
+	Random random("gente:" + blueprint.seed);
+	const std::size_t count = std::clamp(open / kCellsPerCharacter, 1, kMaxCharacters);
+	const int first = random.below(kCharacterKindCount);
+	std::vector<CharacterPlan> characters;
+	while (characters.size() < count && !places.empty()) {
+		const int choice = random.below(static_cast<int>(places.size()));
+		const int turn = first + static_cast<int>(characters.size());
+		const CharacterPlan character{static_cast<CharacterKind>(turn % kCharacterKindCount), places[choice]};
+		places.erase(places.begin() + choice);
+		if (countReachable(groundOf(blueprint, character), character.cell) >= kStrollCells) {
+			characters.push_back(character);
+		}
+	}
+	return characters;
+}
+
 } // namespace
 
 bool LockPlan::isAt(const Maze& maze, int fromCell, int fromDirection) const {
@@ -68,6 +109,50 @@ bool Blueprint::hasDark() const {
 
 std::vector<Prop> propsOf(const Blueprint& blueprint) {
 	return blueprint.props ? *blueprint.props : placeProps(blueprint.layout, blueprint.materials, blueprint.seed);
+}
+
+std::vector<CharacterPlan> charactersOf(const Blueprint& blueprint) {
+	return blueprint.characters ? *blueprint.characters : placeCharacters(blueprint);
+}
+
+bool fitsCharacter(const Blueprint& blueprint, int cell) {
+	const Maze& maze = blueprint.layout;
+	if (cell == maze.start || cell == maze.exit || cell == blueprint.flashlight || (blueprint.gravity && maze.hasLink(cell, Down))) {
+		return false;
+	}
+	const bool hasKey = std::any_of(blueprint.locks.begin(), blueprint.locks.end(), [&](const LockPlan& lock) { return lock.keyCell == cell; });
+	const std::vector<int>& crystals = blueprint.crystals;
+	return !hasKey && std::find(crystals.begin(), crystals.end(), cell) == crystals.end();
+}
+
+Maze groundOf(const Blueprint& blueprint, const CharacterPlan& character) {
+	Maze ground = blueprint.layout;
+	for (const LockPlan& lock : blueprint.locks) {
+		if (lock.hasDoor()) {
+			setLink(ground, lock.cell, lock.direction, false);
+		}
+	}
+	const auto closeCell = [&](int cell, std::initializer_list<int> directions) {
+		for (const int direction : directions) {
+			if (ground.hasLink(cell, direction)) {
+				setLink(ground, cell, direction, false);
+			}
+		}
+	};
+	for (int cell = 0; cell < ground.cellCount(); ++cell) {
+		if (!fitsCharacter(blueprint, cell)) {
+			closeCell(cell, {East, West, Up, Down, South, North});
+		} else if (blueprint.gravity) {
+			closeCell(cell, {Up, Down});
+		}
+	}
+	const std::vector<int> steps = stepsFrom(ground, character.cell);
+	for (int cell = 0; cell < ground.cellCount(); ++cell) {
+		if (steps[cell] > kStrollRange) {
+			closeCell(cell, {East, West, Up, Down, South, North});
+		}
+	}
+	return ground;
 }
 
 std::vector<bool> patrolZone(const Blueprint& blueprint, const GuardPlan& guard) {

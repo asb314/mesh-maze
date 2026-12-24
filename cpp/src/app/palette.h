@@ -66,6 +66,14 @@ inline constexpr Rgba kProps[] = {
 };
 static_assert(std::size(kProps) == kPropKindCount);
 
+// Y cada clase de personaje, por su CharacterKind.
+inline constexpr Rgba kCharacters[] = {
+	{0.35f, 0.62f, 1.0f},
+	{0.85f, 0.88f, 0.92f},
+	{1.0f, 0.62f, 0.25f},
+};
+static_assert(std::size(kCharacters) == kCharacterKindCount);
+
 // En los menús y el marcador.
 inline constexpr Rgba kText = {0.9f, 0.93f, 1.0f};
 inline constexpr Rgba kTextDim = {0.58f, 0.64f, 0.78f};

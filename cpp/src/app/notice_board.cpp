@@ -27,6 +27,7 @@ void NoticeBoard::start() {
 	*this = {};
 	m_tipLeft = kTipSeconds;
 	m_darkLeft = kTipSeconds;
+	m_guideLeft = kTipSeconds;
 }
 
 void NoticeBoard::showCaught() {
@@ -45,6 +46,9 @@ void NoticeBoard::showCode(const std::string& text) {
 void NoticeBoard::update(double seconds, const Session& session) {
 	if (m_tipLeft <= 0 && session.needsFlashlight()) {
 		m_darkLeft -= seconds;
+	}
+	if (m_tipLeft <= 0 && session.isGuided()) {
+		m_guideLeft -= seconds;
 	}
 	m_tipLeft -= seconds;
 	m_caughtLeft -= seconds;
@@ -70,6 +74,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tip, m_tipLeft);
 	} else if (m_darkLeft > 0 && session.needsFlashlight()) {
 		show(tr("It is dark here · {light}: flashlight"), m_darkLeft);
+	} else if (m_guideLeft > 0 && session.isGuided()) {
+		show(tr("The explorer points to where you have to go next"), m_guideLeft);
 	}
 }
 

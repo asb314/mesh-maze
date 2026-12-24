@@ -49,6 +49,7 @@ Session::Session(const Blueprint& blueprint) : m_blueprint(blueprint), m_maze(bl
 	m_crossed.assign(m_maze.links.size(), 0);
 	m_visited[m_maze.start] = true;
 	placeGuards();
+	placeCharacters();
 	standAtStart();
 }
 
@@ -82,6 +83,27 @@ void Session::placeGuards() {
 		}
 		const std::string seed = "vigilante:" + std::to_string(i) + ":" + m_blueprint.seed;
 		m_guards.emplace_back(m_maze, plan.cell, zone, seed, plan.patrol == Patrol::Route);
+	}
+}
+
+void Session::placeCharacters() {
+	const Maze& maze = layout();
+	// Las esquinas en las que ya hay un objeto o una escalera.
+	CornerList corners(maze.links.size(), 0);
+	for (const Prop& prop : propsOf(m_blueprint)) {
+		const double along = placeAlong(maze, prop);
+		if (along != 0) { // los del centro de la pared no estorban
+			const bool isOnX = axisOf(prop.wall) == 0;
+			const bool isWallHigh = signOf(prop.wall) > 0;
+			corners[prop.cell] |= static_cast<std::uint8_t>(cornerBit(isOnX ? isWallHigh : along > 0, isOnX ? along > 0 : isWallHigh));
+		}
+	}
+	for (int cell = 0; cell < maze.cellCount() && hasGravity(); ++cell) {
+		corners[cell] |= static_cast<std::uint8_t>(maze.hasLink(cell, Up) ? cornerBit(true, true) : 0);
+	}
+	for (const CharacterPlan& plan : charactersOf(m_blueprint)) {
+		const std::string seed = "paseo:" + std::to_string(m_characters.size()) + ":" + m_blueprint.seed;
+		m_characters.emplace_back(plan, groundOf(m_blueprint, plan), corners, hasGravity(), seed);
 	}
 }
 
@@ -128,6 +150,7 @@ void Session::step(const PlayerInput& input, double seconds) {
 	enterCell(m_maze.indexAt(m_position));
 	touchThings();
 	touchLocks(seconds);
+	stepCharacters(seconds);
 	if (m_started && !m_finished) {
 		stepGuards(seconds);
 	}
@@ -152,6 +175,23 @@ void Session::stepGuards(double seconds) {
 	for (Guard& guard : m_guards) {
 		guard.reset(m_maze);
 	}
+}
+
+void Session::stepCharacters(double seconds) {
+	for (Character& character : m_characters) {
+		character.step(m_maze, m_position, seconds);
+		if (character.isMeeting() && character.kind() == CharacterKind::Explorer) {
+			// Señala lo mismo que la pista, pero solo el primer paso. Se mira cada vez, porque cambia al coger una llave.
+			const std::vector<int> path = findNextPath(m_maze, m_locks, character.cell());
+			if (path.size() > 1) {
+				character.pointAt(centerOf(m_maze.cellOf(path[1])) - centerOf(m_maze.cellOf(path[0])));
+			}
+		}
+	}
+}
+
+bool Session::isGuided() const {
+	return std::any_of(m_characters.begin(), m_characters.end(), [](const Character& character) { return character.pointing().has_value(); });
 }
 
 bool Session::isChased() const {

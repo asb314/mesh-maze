@@ -104,6 +104,7 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 	drawPatrol(canvas, plan, floor, marks);
 	drawWalls(canvas, maze, floor);
 	drawProps(canvas, maze, floor, marks);
+	drawCharacters(canvas, maze, floor, marks);
 	drawThings(canvas, plan, floor);
 	drawHover(canvas, maze, floor, marks);
 }
@@ -191,6 +192,24 @@ void PlanView::drawProps(Canvas& canvas, const Maze& maze, int floor, const Mark
 		const float away = signOf(prop.wall) > 0 ? m_side - deep - gap : gap;
 		const Rect box = axisOf(prop.wall) == 0 ? Rect{rect.x + away, rect.y + along, deep, wide} : Rect{rect.x + along, rect.y + away, wide, deep};
 		canvas.fillRect(box, color, isFlat || prop.kind == PropKind::Crate ? 1 : deep / 2);
+	}
+}
+
+// Los personajes: una cabeza y unos hombros, del color de su clase. Abajo a la izquierda, por si hay un vigilante.
+void PlanView::drawCharacters(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const {
+	for (const CharacterPlan& character : marks.characters) {
+		const Cell cell = maze.cellOf(character.cell);
+		if (cell[1] != floor) {
+			continue;
+		}
+		Rgba color = palette::kCharacters[static_cast<int>(character.kind)];
+		color.a = marks.areCharactersBright ? 1 : 0.6f;
+		const Rect rect = rectOf(cell);
+		const float head = m_side * 0.17f;
+		const float middle = rect.x + m_side * 0.32f;
+		const float top = rect.y + m_side * 0.47f;
+		canvas.fillRect({middle - head / 2, top, head, head}, color, head / 2);
+		canvas.fillRect({middle - m_side * 0.14f, top + head * 1.15f, m_side * 0.28f, m_side * 0.2f}, color, m_side * 0.09f);
 	}
 }
 

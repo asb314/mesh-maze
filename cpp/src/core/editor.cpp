@@ -45,6 +45,15 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 			}
 		}
 	}
+	if (before.characters && after.characters) {
+		for (const auto& [one, other] : {std::pair{&*after.characters, &*before.characters}, {&*before.characters, &*after.characters}}) {
+			for (const CharacterPlan& character : *one) {
+				if (std::find(other->begin(), other->end(), character) == other->end()) {
+					return character.cell;
+				}
+			}
+		}
+	}
 	for (int color = 0; color < kMaxDoors; ++color) {
 		const LockPlan& one = after.locks[color];
 		const LockPlan& other = before.locks[color];
@@ -78,6 +87,10 @@ void Editor::commit() {
 	if (m_blueprint.props) {
 		// Los objetos que se han quedado sin pared, sin suelo o sin techo desaparecen.
 		std::erase_if(*m_blueprint.props, [&](const Prop& other) { return !fitsProp(m_blueprint.layout, other); });
+	}
+	if (m_blueprint.characters) {
+		// Y los personajes que se han quedado sin suelo, o a los que se les ha puesto algo encima.
+		std::erase_if(*m_blueprint.characters, [&](const CharacterPlan& other) { return !fitsCharacter(m_blueprint, other.cell); });
 	}
 	if (m_blueprint == m_before) {
 		return;
@@ -122,7 +135,8 @@ void Editor::press(const Spot& spot, bool isErasing) {
 	m_isErasing = isErasing;
 	m_hasMoved = false;
 	m_isMovingGuard = false;
-	if (tool == Tool::Guard && !isErasing) {
+	m_movingCharacter = tool == Tool::Guard && character ? findCharacter(spot.cell) : -1;
+	if (tool == Tool::Guard && !character && !isErasing) {
 		// Pulsar encima de un vigilante lo elige. Con uno de ronda elegido, pulsar en otro sitio añade un punto.
 		const std::vector<GuardPlan>& guards = m_blueprint.guards;
 		const int found = findGuard(spot.cell);
@@ -227,7 +241,11 @@ void Editor::apply(const Spot& spot) {
 		}
 		break;
 	case Tool::Guard:
-		applyGuard(cell);
+		if (character) {
+			applyCharacter(cell);
+		} else {
+			applyGuard(cell);
+		}
 		break;
 	case Tool::Lock:
 		applyLock(spot);
@@ -280,6 +298,40 @@ void Editor::applyGuard(int cell) {
 	} else {
 		guards[m_guard].route.push_back(cell); // el siguiente punto de su ronda
 	}
+}
+
+int Editor::findCharacter(int cell) const {
+	const std::vector<CharacterPlan> characters = charactersOf(m_blueprint);
+	const auto found = std::find_if(characters.begin(), characters.end(), [&](const CharacterPlan& other) { return other.cell == cell; });
+	return found == characters.end() ? -1 : static_cast<int>(found - characters.begin());
+}
+
+// Pone un personaje. Encima de otro, lo cambia por el elegido; arrastrándolo, lo lleva a otro sitio.
+void Editor::applyCharacter(int cell) {
+	std::vector<CharacterPlan> characters = charactersOf(m_blueprint);
+	const int found = findCharacter(cell);
+	if (m_isErasing) {
+		if (found >= 0) {
+			characters.erase(characters.begin() + found);
+			m_blueprint.characters = characters;
+		}
+		return;
+	}
+	if (found >= 0) {
+		if (m_movingCharacter >= 0 && characters[found].kind == *character) {
+			return; // es el que se arrastra, o se ha llevado encima de otro
+		}
+		characters[found].kind = *character;
+	} else if (!fitsCharacter(m_blueprint, cell)) {
+		return;
+	} else if (m_movingCharacter >= 0) {
+		characters[m_movingCharacter].cell = cell;
+	} else if (static_cast<int>(characters.size()) < kMaxCharacters) {
+		characters.push_back({*character, cell});
+	} else {
+		return;
+	}
+	m_blueprint.characters = characters;
 }
 
 void Editor::applyLock(const Spot& spot) {
@@ -411,9 +463,19 @@ void Editor::setGravity(bool gravity) {
 void Editor::chooseNextOption() {
 	const auto next = [](auto value, int count) { return static_cast<decltype(value)>((static_cast<int>(value) + 1) % count); };
 	switch (tool) {
-	case Tool::Guard:
-		selectGuard(next(m_guard, std::min(static_cast<int>(m_blueprint.guards.size()) + 1, kMaxGuards)));
+	case Tool::Guard: {
+		// Los vigilantes que haya, uno nuevo y cada clase de personaje.
+		const int guards = std::min(static_cast<int>(m_blueprint.guards.size()) + 1, kMaxGuards);
+		const int current = character ? guards + static_cast<int>(*character) : m_guard;
+		const int chosen = next(current, guards + kCharacterKindCount);
+		if (chosen < guards) {
+			character.reset();
+			selectGuard(chosen);
+		} else {
+			character = static_cast<CharacterKind>(chosen - guards);
+		}
 		break;
+	}
 	case Tool::Lock:
 		lock = next(lock, kMaxDoors);
 		break;
@@ -443,6 +505,16 @@ void Editor::setOwnProps(bool isOwn) {
 		m_blueprint.props = propsOf(m_blueprint);
 	} else {
 		m_blueprint.props.reset();
+	}
+	commit();
+}
+
+void Editor::setOwnCharacters(bool isOwn) {
+	begin();
+	if (isOwn) {
+		m_blueprint.characters = charactersOf(m_blueprint);
+	} else {
+		m_blueprint.characters.reset();
 	}
 	commit();
 }
@@ -512,6 +584,12 @@ void Editor::resize(const Cell& size) {
 			other.cell = move(other.cell);
 		}
 		std::erase_if(*plan.props, [](const Prop& other) { return other.cell < 0; });
+	}
+	if (plan.characters) {
+		for (CharacterPlan& other : *plan.characters) {
+			other.cell = move(other.cell);
+		}
+		std::erase_if(*plan.characters, [](const CharacterPlan& other) { return other.cell < 0; });
 	}
 	for (LockPlan& other : plan.locks) {
 		const int beyond = other.hasDoor() ? move(from.neighborOf(other.cell, other.direction)) : -1;

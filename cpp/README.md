@@ -98,7 +98,7 @@ the maze is 2D.
 | `2` | Ways up | opens the way to the floor above | closes it |
 | `3` `4` | Start and exit | places or drags them | |
 | `5` | Crystals | adds them; also by dragging | removes them |
-| `6` | Guards | adds, selects or drags one | removes it |
+| `6` | Characters | guards: adds, selects or drags one; explorers, robots and cats: adds or drags one | removes it |
 | `7` | Doors | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key | removes it |
 | `8` | Walls | what the walls of that cell are made of | makes them plain |
 | `9` | Objects | puts one against the wall you click next to; on one already there, changes the model | removes it |
@@ -108,6 +108,8 @@ Pressing the number of the current tool again goes to its next option: the next 
 
 - **Guards**: selecting one shows where it walks, and lets you choose whether it moves at random, stands
   still or follows a route. With "Route", each click adds a stop; at the end it starts again.
+- **Harmless characters**: like the objects, they are placed by themselves until you touch them; "Automatic" goes
+  back. A click on one with another kind chosen changes it. There can be up to 12.
 - **Objects**: until you touch them, they are placed by themselves, and follow the walls you choose. The first
   change makes them yours; "Automatic" goes back. An object that loses its wall, its floor or its ceiling
   disappears.
@@ -162,15 +164,17 @@ floor 2
 - `^`: there is a way to the floor above. It is the only vertical mark, and it goes only on the lower floor.
 - Each cell is three letters wide; the order inside it does not matter.
 - A guard is `random`, `still` or on a `route` through some stops: column, floor and row, counting from 1.
-- Optional lines: `tip:`, the tip shown at the start; `seed:`, which decides the cracks, the objects and
-  the random walks; and one `walls 1` block per floor, with one letter per cell: `B` brick, `S` stone, `M`
-  metal, `W` wood, `T` tile and `.` plain.
+- Optional lines: `tip:`, the tip shown at the start; `seed:`, which decides the cracks, the objects, the harmless
+  characters and the random walks; and one `walls 1` block per floor, with one letter per cell: `B` brick, `S`
+  stone, `M` metal, `W` wood, `T` tile and `.` plain.
 - For the dark, a `lights 1` block per floor, also with one letter per cell: `.` lit, `-` dim and `x` dark. The
   floors without it are lit.
 - To place the objects yourself, an `objects` block with one per line: `picture 3,1,2 north 5` is the kind, the
   cell (column, floor and row), the wall and, if you want, the model. The kinds are `barrel`, `crate`, `plant`,
   `vine`, `vase`, `shelf` and `picture`. An empty block means no objects; without the block, they are placed by
   themselves.
+- To place the harmless characters yourself, a `characters` block with one per line: `cat 3,1,2` is the kind and the
+  cell. The kinds are `explorer`, `robot` and `cat`. As with the objects, an empty block means none.
 - The drawing sets the size: from 2 to 24 cells wide and deep and up to 12 floors, with 2000 cells in all.
   With a single floor it is a 2D maze.
 
@@ -197,12 +201,12 @@ How bright each kind of cell is, and how far guards see in it, is in `src/core/l
 
 ### Guards
 
-They are red lights that patrol the corridors. They appear from level 16 on, except in 22 and
+They are armored sentinels with a red light that patrol the corridors. They appear from level 16 on, except in 22 and
 24, and in random mazes (from 0 to 3).
 
-- They see in a straight line, up to 5 cells; less if you are in the dark. When they spot you they stop for a moment and then follow you,
-  a little slower than you; on ladders, at half speed. If they lose sight of you for two and a half seconds,
-  they go back to their round.
+- They see in a straight line, up to 5 cells; less if you are in the dark. When they spot you they stop for a
+  moment and then follow you, a little slower than you; on ladders, at half speed. If they lose sight of you for
+  two and a half seconds, they go back to their round.
 - If they touch you, you go back to the start. You keep the crystals and what you have explored; the clock
   does not stop. The starting cell is a refuge: there they neither see you nor catch you.
 - In the mesh view you see them through the walls. In the other two you have to go by their light and their
@@ -213,6 +217,23 @@ They are red lights that patrol the corridors. They appear from level 16 on, exc
 - The colored doors do not stop them, but closed ones block their view.
 
 To change their speed or their memory, see the top of `src/core/guard.cpp`.
+
+### Explorers, robots and cats
+
+They wander around every level and do no harm. With gravity they walk; without it, they float with a jetpack or a
+propeller.
+
+- **Explorers** stop when they see you and point to where you have to go next, with a yellow arrow beside them: to
+  the key, its door or the exit. It is the same as the hint, but only one step, and it costs no time. In the dark
+  you can see their lantern.
+- **Robots** sweep the floor.
+- **Cats** run away when you get close. If they have nowhere to go, they sit in a corner.
+- They never block the way: they stand in a corner to let you pass. They change nothing in the rules, the clock or
+  the records.
+- They stay near their place, do not go through doors and, with gravity, do not change floor.
+
+How many there are is in `src/core/blueprint.cpp`; how they behave, in `src/core/character.cpp`; and what they look
+like, in `src/render/figure_maker.cpp`.
 
 ### Keys and doors
 
