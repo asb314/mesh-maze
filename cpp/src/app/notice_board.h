@@ -1,0 +1,37 @@
+#pragma once
+
+#include "app/gamepad.h"
+#include "core/session.h"
+#include "render/canvas.h"
+
+#include <string>
+
+namespace meshmaze {
+
+// Los avisos que salen durante la partida: el consejo del nivel, una puerta cerrada, la linterna, un truco...
+// Lleva la cuenta de cuánto le queda a cada uno y enseña solo el más urgente.
+class NoticeBoard {
+public:
+	// Al empezar un nivel: quita lo que hubiera y enseña su consejo.
+	void start();
+	void showCaught(); // lo acaban de atrapar
+	void showFlashlight(); // acaba de coger la linterna
+	void showCode(const std::string& text); // lo que ha hecho el código que ha escrito
+	void update(double seconds, const Session& session);
+
+	// `tip` es el consejo del nivel, ya en el idioma del jugador; vacío, si no tiene.
+	void draw(Canvas& canvas, const Session& session, const std::string& tip, const Gamepad& gamepad, bool useGamepad) const;
+	// Va aparte, arriba, porque también sale en el mapa.
+	void drawCode(Canvas& canvas) const;
+
+private:
+	// Segundos que le quedan a cada uno en pantalla.
+	double m_tipLeft = 0;
+	double m_caughtLeft = 0;
+	double m_flashlightLeft = 0;
+	double m_darkLeft = 0; // cómo se enciende la linterna: solo se gasta estando a oscuras
+	double m_codeLeft = 0;
+	std::string m_code;
+};
+
+} // namespace meshmaze

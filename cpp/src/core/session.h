@@ -32,7 +32,7 @@ public:
 	explicit Session(const Blueprint& blueprint);
 	explicit Session(const Level& level) : Session(createBlueprint(level)) {}
 
-	// Avanza la partida un instante. Conviene que `seconds` sea siempre el mismo (ver App::run).
+	// Avanza la partida un instante. Conviene que `seconds` sea siempre el mismo (ver App::update).
 	void step(const PlayerInput& input, double seconds);
 	void turn(double yaw, double pitch);
 	// Enseña el camino a la salida unos segundos, a cambio de sumar tiempo.

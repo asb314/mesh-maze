@@ -48,10 +48,10 @@ public:
 	// Avisa de cómo ha ido el guardado: dónde ha quedado, o vacío si no se ha podido.
 	void finishSave(const std::string& path);
 
-	// Primero se colocan las piezas; luego se dibuja el 3D en viewRect() y, encima, lo demás.
+	// Primero se colocan las piezas, con todo ya al día; luego se dibuja el 3D en viewRect() y, encima, lo demás.
 	void place(float width);
 	const Rect& viewRect() const { return m_view; }
-	Scene buildScene(double time);
+	Scene buildScene(double time) const;
 	void draw(Canvas& canvas, double time);
 
 	std::string describe() const;

@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <bit>
-#include <utility>
 
 namespace meshmaze {
 
@@ -80,6 +79,11 @@ int Maze::neighborOf(int index, int direction) const {
 	int& coordinate = cell[axisOf(direction)];
 	coordinate += signOf(direction);
 	return coordinate < 0 || coordinate >= size[axisOf(direction)] ? -1 : indexOf(cell);
+}
+
+bool Maze::joins(int index, int direction, int one, int other) const {
+	const int neighbor = neighborOf(index, direction);
+	return (one == index && other == neighbor) || (one == neighbor && other == index);
 }
 
 int Maze::linkCount(int index) const {

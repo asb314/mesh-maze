@@ -3,11 +3,9 @@
 
 #include "app/hud.h"
 #include "app/palette.h"
-#include "core/blueprint_text.h"
 #include "core/language.h"
 
 #include <algorithm>
-#include <cmath>
 
 namespace meshmaze {
 

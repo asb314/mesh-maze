@@ -41,6 +41,8 @@ struct Maze {
 	bool hasLink(int index, int direction) const { return (links[index] >> direction & 1) != 0; }
 	// Celda vecina en esa dirección, o -1 si se sale del laberinto.
 	int neighborOf(int index, int direction) const;
+	// ¿Une esas dos celdas el paso que sale de `index` en esa dirección? Da igual en qué orden se den.
+	bool joins(int index, int direction, int one, int other) const;
 	// Cuántos pasos salen de la celda. Con uno solo es un callejón sin salida.
 	int linkCount(int index) const;
 

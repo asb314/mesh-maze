@@ -8,6 +8,7 @@
 
 #include <array>
 #include <string>
+#include <vector>
 
 namespace meshmaze {
 
@@ -31,8 +32,8 @@ void drawGuardMarkers(Canvas& canvas, const Session& session, const Camera& came
 // Las teclas de moverse, encendidas las que llevan a algún sitio: en blanco si aún no se ha pasado
 // por ahí y en verde si ya sí. La que da a una puerta cerrada va hueca, con el borde de su color. Durante una pista, la del
 // camino bueno se enciende en dorado.
-// `labels` es lo que pone en cada una (ver moveLabels).
-void drawKeyLights(Canvas& canvas, const Session& session, const std::array<std::string, 6>& labels);
+// `hint` es el camino de la pista, vacío si no se enseña; `labels`, lo que pone en cada tecla (ver moveLabels).
+void drawKeyLights(Canvas& canvas, const Session& session, const std::vector<int>& hint, const std::array<std::string, 6>& labels);
 
 // Nombres de las seis teclas de moverse, o sus equivalentes en el mando: adelante, izquierda, atrás,
 // derecha, subir y bajar.

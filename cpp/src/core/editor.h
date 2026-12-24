@@ -79,8 +79,9 @@ private:
 	void applyLock(const Spot& spot);
 	void applyProp(const Spot& spot);
 	void setPassage(int cell, int direction, bool isOpen);
-	bool hasFixedThing(int cell) const;
+	bool makeRoom(int cell);
 	void removeThings(int cell);
+	void removeDoor(int cell, int direction);
 
 	Blueprint m_blueprint;
 	Blueprint m_saved; // como está en el fichero

@@ -4,6 +4,7 @@
 #include "app/gamepad.h"
 #include "app/level_library.h"
 #include "app/menu.h"
+#include "app/notice_board.h"
 #include "audio/sound_player.h"
 #include "core/cheats.h"
 #include "core/progress.h"
@@ -16,6 +17,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <vector>
 
 namespace meshmaze {
 
@@ -96,6 +98,9 @@ private:
 	bool isMenuScreen() const;
 	std::string sessionTitle() const;
 	std::string nameControls(const std::string& text) const;
+	void drawEditor(int width, int height);
+	Camera drawWorld(int width, int height, const std::vector<int>& hint);
+	void drawPlaying(const Camera& camera, const std::vector<int>& hint);
 
 	// screens.cpp
 	void openScreen(Screen screen);
@@ -151,13 +156,7 @@ private:
 	// Los trucos valen hasta que se quitan o se cierra el juego: no se guardan.
 	Cheats m_cheats;
 	CheatCodeReader m_codeReader;
-	std::string m_codeNotice;			 // lo que ha hecho el último código escrito
-	double m_codeNoticeLeft = 0;		 // segundos que le quedan en pantalla
-	double m_flashlightNoticeLeft = 0; // lo que queda del aviso de que ha encontrado la linterna
-	double m_caughtLeft = 0;			 // segundos que queda en pantalla el aviso de que lo han atrapado
-	double m_foundLeft = 0;			 // y el de que ha encontrado la linterna
-	double m_darkLeft = 0;			 // y el de cómo se enciende, a oscuras
-	double m_sessionTime = 0;			 // segundos reales desde que empezó, para quitar el consejo
+	NoticeBoard m_notices;
 	int m_band = 0;						 // alto de las bandas de arriba y abajo, en píxeles (ver draw)
 	double m_pending = 0;				 // tiempo que aún no se ha simulado (ver update)
 	std::set<SDL_Scancode> m_heldKeys;

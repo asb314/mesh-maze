@@ -4,6 +4,8 @@
 
 #include <initializer_list>
 #include <string>
+#include <string_view>
+#include <vector>
 
 // Lo mínimo para hablar con OpenGL 3.3, la biblioteca con la que se dibuja en la tarjeta gráfica.
 //
@@ -43,6 +45,7 @@
 	X(PFNGLUNIFORM2FPROC, glUniform2f)                     \
 	X(PFNGLUNIFORM3FPROC, glUniform3f)                     \
 	X(PFNGLUNIFORM4FPROC, glUniform4f)                     \
+	X(PFNGLUNIFORM4FVPROC, glUniform4fv)                   \
 	X(PFNGLUNIFORMMATRIX4FVPROC, glUniformMatrix4fv)       \
 	X(PFNGLUSEPROGRAMPROC, glUseProgram)                   \
 	X(PFNGLVERTEXATTRIBDIVISORPROC, glVertexAttribDivisor) \
@@ -71,17 +74,26 @@ public:
 	GLuint id() const { return m_id; }
 
 	// Los «uniform» son las variables del sombreador que se fijan desde C++ antes de dibujar.
-	void set(const char* name, int value) const { glUniform1i(find(name), value); }
-	void set(const char* name, float value) const { glUniform1f(find(name), value); }
-	void set(const char* name, float x, float y) const { glUniform2f(find(name), x, y); }
-	void set(const char* name, float x, float y, float z) const { glUniform3f(find(name), x, y, z); }
-	void set(const char* name, float x, float y, float z, float w) const { glUniform4f(find(name), x, y, z, w); }
-	void setMatrix(const char* name, const float* matrix) const { glUniformMatrix4fv(find(name), 1, GL_FALSE, matrix); }
+	void set(std::string_view name, int value) const { glUniform1i(find(name), value); }
+	void set(std::string_view name, float value) const { glUniform1f(find(name), value); }
+	void set(std::string_view name, float x, float y) const { glUniform2f(find(name), x, y); }
+	void set(std::string_view name, float x, float y, float z) const { glUniform3f(find(name), x, y, z); }
+	void set(std::string_view name, float x, float y, float z, float w) const { glUniform4f(find(name), x, y, z, w); }
+	void setMatrix(std::string_view name, const float* matrix) const { glUniformMatrix4fv(find(name), 1, GL_FALSE, matrix); }
+	// Una lista de vec4: `values` lleva cuatro números por cada uno.
+	void setList(std::string_view name, const float* values, int count) const { glUniform4fv(find(name), count, values); }
 
 private:
-	GLint find(const char* name) const { return glGetUniformLocation(m_id, name); }
+	GLint find(std::string_view name) const;
 
 	GLuint m_id = 0;
+	// Dónde está cada variable, apuntado la primera vez que se usa. Preguntárselo al controlador en cada rectángulo
+	// era casi todo el trabajo del procesador al dibujar los menús.
+	struct Place {
+		std::string name;
+		GLint number;
+	};
+	mutable std::vector<Place> m_places;
 };
 
 // Un dato de cada vértice: cómo se llama en el sombreador y cuántos números ocupa.

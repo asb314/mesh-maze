@@ -55,9 +55,7 @@ std::vector<GuardPlan> placeGuards(const Maze& maze, int count) {
 } // namespace
 
 bool LockPlan::isAt(const Maze& maze, int fromCell, int fromDirection) const {
-	const bool isHere = cell == fromCell && direction == fromDirection;
-	const bool isBehind = cell == maze.neighborOf(fromCell, fromDirection) && direction == oppositeOf(fromDirection);
-	return hasDoor() && (isHere || isBehind);
+	return hasDoor() && maze.joins(cell, direction, fromCell, maze.neighborOf(fromCell, fromDirection));
 }
 
 bool Blueprint::hasZones() const {

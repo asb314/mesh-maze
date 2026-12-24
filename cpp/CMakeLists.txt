@@ -87,6 +87,7 @@ if(MESH_MAZE_BUILD_APP)
 		src/app/hud.cpp
 		src/app/level_library.cpp
 		src/app/menu.cpp
+		src/app/notice_board.cpp
 		src/app/plan_view.cpp
 		src/app/scene_builder.cpp
 		src/app/screens.cpp

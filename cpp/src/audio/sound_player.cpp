@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
-#include <utility>
 
 namespace meshmaze {
 
@@ -123,23 +122,10 @@ SoundPlayer::SoundPlayer() : m_airRandom("aire") {
 		SDL_Log("No sound: %s", SDL_GetError());
 		return;
 	}
-	for (const Sound sound : {
-			 Sound::MenuMove,
-			 Sound::MenuPick,
-			 Sound::Step,
-			 Sound::Landing,
-			 Sound::Crystal,
-			 Sound::Hint,
-			 Sound::Win,
-			 Sound::Alert,
-			 Sound::Caught,
-			 Sound::Key,
-			 Sound::Door,
-			 Sound::Locked,
-		 }) {
-		Channel channel{SDL_CreateAudioStream(&format, nullptr), makeSamples(sound)};
+	for (int sound = 0; sound < kSoundCount; ++sound) {
+		Channel& channel = m_channels[sound];
+		channel = {SDL_CreateAudioStream(&format, nullptr), makeSamples(static_cast<Sound>(sound))};
 		SDL_BindAudioStream(m_device, channel.stream);
-		m_channels[sound] = std::move(channel);
 	}
 	m_echo.fill(std::vector<float>(static_cast<std::size_t>(4 * kRate), 0.0f)); // cuatro segundos
 	m_ambience = SDL_CreateAudioStream(&stereo, nullptr);
@@ -152,7 +138,7 @@ SoundPlayer::SoundPlayer() : m_airRandom("aire") {
 }
 
 SoundPlayer::~SoundPlayer() {
-	for (const auto& [sound, channel] : m_channels) {
+	for (const Channel& channel : m_channels) {
 		SDL_DestroyAudioStream(channel.stream);
 	}
 	SDL_DestroyAudioStream(m_ambience);
@@ -161,11 +147,10 @@ SoundPlayer::~SoundPlayer() {
 }
 
 void SoundPlayer::play(Sound sound) {
-	const auto found = m_channels.find(sound);
-	if (found == m_channels.end()) {
-		return;
+	const Channel& channel = m_channels[static_cast<int>(sound)];
+	if (!channel.stream) {
+		return; // el equipo no tiene sonido
 	}
-	const Channel& channel = found->second;
 	SDL_ClearAudioStream(channel.stream); // si aún sonaba, vuelve a empezar
 	SDL_PutAudioStreamData(channel.stream, channel.samples.data(), static_cast<int>(channel.samples.size() * sizeof(float)));
 	SDL_FlushAudioStream(channel.stream);

@@ -65,6 +65,17 @@ ShaderProgram::~ShaderProgram() {
 	glDeleteProgram(m_id);
 }
 
+GLint ShaderProgram::find(std::string_view name) const {
+	for (const Place& place : m_places) { // son pocas: mirarlas una a una es lo más rápido
+		if (place.name == name) {
+			return place.number;
+		}
+	}
+	const std::string text(name);
+	m_places.push_back({text, glGetUniformLocation(m_id, text.c_str())});
+	return m_places.back().number;
+}
+
 VertexList::VertexList(const ShaderProgram& program, std::initializer_list<VertexField> fields, bool isInstanced) {
 	glGenVertexArrays(1, &m_array);
 	glGenBuffers(1, &m_buffer);

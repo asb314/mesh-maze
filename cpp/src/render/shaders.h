@@ -10,19 +10,50 @@ namespace meshmaze::shaders {
 // Primera línea de todos: la versión de GLSL.
 inline constexpr const char* kVersion = "#version 330 core\n";
 
-// Las luces, iguales para paredes y objetos. Va delante de sus sombreadores de fragmentos.
+// Las luces, iguales para paredes y objetos: si no, los objetos parecerían pegados encima. Va delante de sus
+// sombreadores de fragmentos. `range` es la distancia del ojo al punto, menos en guardLight.
 inline constexpr const char* kLights = R"(
-uniform vec4 torch; // hacia dónde alumbra la linterna del jugador, y con qué fuerza (0, apagada)
+uniform int mode;           // cómo se dibuja: los de WallMode, en renderer.cpp
+uniform vec3 eye;
+uniform vec4 flashlightAim; // hacia dónde alumbra la linterna del jugador, y con qué fuerza (0, apagada)
+uniform vec4 guards[3];     // vigilantes: posición y fuerza de su luz; con fuerza 0, no hay (ver kMaxGuards)
+
+const int XRAY = 0;
+const int PANEL = 1;
+const int SOLID = 2;
+const int DOOM = 3;
+const vec3 GUARD_COLOR = vec3(1.0, 0.13, 0.08);
+// De dónde sale la luz del jugador, contado desde el ojo. Justo en él, el relieve no haría sombra.
+const vec3 LAMP_OFFSET = vec3(0.1, 0.15, 0.07);
 
 // Cuánto alumbra la linterna un punto, dado lo que lo separa del ojo: un foco de borde suave que llega lejos.
-float torchAt(vec3 offset) {
+float flashlightAt(vec3 offset) {
 	float range = max(length(offset), 1e-4);
-	return torch.w * smoothstep(0.8, 0.96, dot(offset / range, torch.xyz)) / (1.0 + 0.05 * range * range);
+	return flashlightAim.w * smoothstep(0.8, 0.96, dot(offset / range, flashlightAim.xyz)) / (1.0 + 0.05 * range * range);
 }
 
 // La luz de la celda. A oscuras queda un poco justo al lado, para no perderse del todo.
 float roomLight(float light, float range) {
 	return max(light, 0.3 * exp(-1.2 * range));
+}
+
+// Las dos juntas: la de la celda se apaga con la distancia; la de la linterna ya viene apagada.
+float fadeLight(float room, float flashlight, float range) {
+	return room / (1.0 + 0.12 * range * range) + flashlight;
+}
+
+// Lo mismo, como en DOOM: solo depende de la profundidad, no del ángulo, y baja en 16 escalones. La linterna, que no
+// es de DOOM, va suave.
+float fadeDoomLight(float room, float flashlight) {
+	float depth = 1.0 / gl_FragCoord.w;
+	float light = room * min(1.25 / (1.0 + 0.03 * depth * depth), 1.0);
+	return min(ceil(light * 16.0) / 16.0 + flashlight, 1.0);
+}
+
+// La luz de un vigilante a `range` celdas de él. Llega poco más allá de la suya.
+float guardLight(vec4 guard, float range) {
+	float reach = max(1.0 - range / 1.7, 0.0);
+	return guard.w * reach * reach;
 }
 )";
 
@@ -81,21 +112,14 @@ flat in vec2 vShift;
 flat in int vLayer;     // capa del material en colorMap y normalMap, o -1 si la pared es lisa
 flat in int vDetail;
 flat in vec4 vLight;
-uniform int mode;
-uniform vec3 eye;
 uniform vec3 exitCell;
 uniform float exitLight;
-uniform vec4 guards[3]; // vigilantes: posición y fuerza de su luz; con fuerza 0, no hay (ver kMaxGuards)
 uniform vec4 door;      // color de la puerta que se dibuja; con el cuarto número a 0, es una pared
 uniform sampler2DArray colorMap;  // color y brillo
 uniform sampler2DArray normalMap; // relieve y distancia a la junta más cercana
 uniform float jointReach;         // la distancia que en normalMap vale 1
 out vec4 fragment;
 
-const int XRAY = 0;
-const int PANEL = 1;
-const int SOLID = 2;
-const int DOOM = 3;
 const int CRACK = 1;
 const int PIPE = 2;
 const int LAMP = 3;
@@ -125,18 +149,16 @@ vec3 lightExit(vec3 color, vec3 lit) {
 	return isExit(0.0) ? color * GOLD * exitLight : lit;
 }
 
-// La luz roja de los vigilantes. Llega poco más allá de su celda, y no a las caras que le dan la
-// espalda: así no se cuela por detrás de una pared.
+// La luz roja de los vigilantes. No llega a las caras que le dan la espalda: así no se cuela por detrás de una pared.
 vec3 lightGuards() {
 	float total = 0.0;
 	for (int i = 0; i < 3; ++i) {
 		vec3 way = guards[i].xyz - vOffset - eye;
-		float reach = max(1.0 - length(way) / 1.7, 0.0);
 		// El panel mira hacia el jugador; si el vigilante está al otro lado, no lo alumbra.
 		bool isFacing = way[vAxis] * vOffset[vAxis] < 0.0;
-		total += isFacing ? guards[i].w * reach * reach : 0.0;
+		total += isFacing ? guardLight(guards[i], length(way)) : 0.0;
 	}
-	return vec3(1.0, 0.13, 0.08) * total;
+	return GUARD_COLOR * total;
 }
 
 // Pasa una dirección a los ejes de la textura: horizontal, vertical y hacia el jugador.
@@ -203,8 +225,7 @@ Skin getSkin() {
 // Material iluminado por la linterna del jugador. El relieve dice hacia dónde mira cada punto de la
 // superficie, y con eso se calculan la sombra y el brillo.
 vec3 getTextured(Skin skin, float range) {
-	// La luz va algo separada de los ojos: justo en ellos, el relieve no haría sombra.
-	vec3 light = normalize(toPanel(vec3(0.1, 0.15, 0.07) - vOffset));
+	vec3 light = normalize(toPanel(LAMP_OFFSET - vOffset));
 	vec3 halfway = normalize(light + toPanel(-vOffset / max(range, 1e-4)));
 	float diffuse = max(dot(skin.relief, light), 0.0);
 	float shine = skin.gloss * pow(max(dot(skin.relief, halfway), 0.0), 40.0);
@@ -219,13 +240,10 @@ vec3 getPainted(Skin skin) {
 	return skin.color * tint * (0.85 + dot(skin.relief.xy, vec2(-0.6, 0.8)));
 }
 
-// Luz de DOOM: solo depende de la profundidad, no del ángulo, y baja en 16 escalones. Unas
-// orientaciones van más oscuras que otras, para que se lean las esquinas. La linterna, que no es de DOOM, va suave.
+// Luz de DOOM. Unas orientaciones van más oscuras que otras, para que se lean las esquinas.
 float getDoomLight(float room, float flashlight) {
-	float depth = 1.0 / gl_FragCoord.w;
-	float light = room * min(1.25 / (1.0 + 0.03 * depth * depth), 1.0);
 	float contrast = vAxis == 0 ? 1.0 : vAxis == 1 ? 0.7 : 0.82;
-	return contrast * min(ceil(light * 16.0) / 16.0 + flashlight, 1.0);
+	return contrast * fadeDoomLight(room, flashlight);
 }
 
 // Una puerta: plancha de color con marco, nervios y una cerradura en medio, partida en dos hojas.
@@ -256,7 +274,7 @@ void main() {
 		return;
 	}
 	float room = roomLight(mix(mix(vLight.x, vLight.y, vUv.x), mix(vLight.z, vLight.w, vUv.x), vUv.y), range);
-	float flashlight = torchAt(vOffset);
+	float flashlight = flashlightAt(vOffset);
 	if (mode == XRAY) {
 		float strength = 0.6 * grid(4.0) + 1.3 * grid(1.0);
 		vec3 color = isExit(0.02) ? GOLD * exp(-0.12 * range) : vColor * exp(-0.4 * range) * min(room + flashlight, 1.3);
@@ -266,14 +284,14 @@ void main() {
 
 	// Alumbra más lo que está cerca y de frente.
 	float facing = abs(vOffset[vAxis]) / max(range, 1e-4);
-	float fall = room / (1.0 + 0.12 * range * range) + flashlight;
-	float headlamp = (0.3 + 0.7 * facing) * fall;
+	float light = fadeLight(room, flashlight, range);
+	float frontLight = (0.3 + 0.7 * facing) * light;
 	// Marco oscuro en el borde de cada panel, como una viga: separa una celda de la siguiente.
 	vec2 margin = min(vUv, 1.0 - vUv);
 	float beam = smoothstep(0.02, 0.05, min(margin.x, margin.y));
 
 	if (mode == PANEL) {
-		vec3 color = lightExit(vec3(0.8), vColor * headlamp) + lightGuards();
+		vec3 color = lightExit(vec3(0.8), vColor * frontLight) + lightGuards();
 		float lines = vLayer < 0 ? grid(4.0) : max(joints(), grid(1.0));
 		fragment = vec4(color * (0.35 * PANEL_OPACITY + 0.7 * lines) * (0.2 + 0.8 * beam), PANEL_OPACITY);
 		return;
@@ -288,7 +306,7 @@ void main() {
 		lit = color * getDoomLight(room, flashlight);
 	} else {
 		color = isPlain ? vColor * (0.8 - 0.3 * grid(4.0)) : getTextured(skin, range);
-		lit = color * (isPlain ? headlamp : fall);
+		lit = color * (isPlain ? frontLight : light);
 	}
 	lit = lightExit(color, lit) + (0.25 + color) * lightGuards() + skin.glow * room; // a oscuras, las lámparas están apagadas
 	fragment = vec4(lit * (0.15 + 0.85 * beam), 1.0);
@@ -320,15 +338,11 @@ void main() {
 }
 )";
 
-// Las mismas luces que en las paredes, para que no parezcan pegados encima.
 inline constexpr const char* kPropFragment = R"(
 in vec3 vOffset;
 in vec3 vNormal;
 in vec3 vColor;
 in float vLight;
-uniform int mode;       // los de WallMode, en renderer.cpp
-uniform vec3 eye;
-uniform vec4 guards[3]; // posición y fuerza de la luz de cada vigilante
 out vec4 fragment;
 
 void main() {
@@ -340,26 +354,22 @@ void main() {
 	vec3 glow = vec3(0.0);
 	for (int i = 0; i < 3; ++i) {
 		vec3 way = guards[i].xyz - vOffset - eye;
-		float reach = max(1.0 - length(way) / 1.7, 0.0);
-		glow += vec3(1.0, 0.13, 0.08) * guards[i].w * reach * reach * max(dot(normal, normalize(way)), 0.0);
+		glow += GUARD_COLOR * guardLight(guards[i], length(way)) * max(dot(normal, normalize(way)), 0.0);
 	}
 	float room = roomLight(vLight, range);
-	float flashlight = torchAt(vOffset);
-	float fall = room / (1.0 + 0.12 * range * range) + flashlight;
+	float flashlight = flashlightAt(vOffset);
+	float light = fadeLight(room, flashlight, range);
 	vec3 color;
-	if (mode == 1) {
+	if (mode == PANEL) {
 		// En la malla, un holograma: apagado por dentro y con el contorno encendido.
 		float rim = 1.0 - abs(dot(normal, toEye));
-		color = vColor * (0.6 + 1.1 * rim * rim) * fall;
-	} else if (mode == 3) {
-		// Como en DOOM: la luz baja a escalones con la profundidad, y viene de arriba a la izquierda.
-		float depth = 1.0 / gl_FragCoord.w;
-		float light = room * min(1.25 / (1.0 + 0.03 * depth * depth), 1.0);
-		light = min(ceil(light * 16.0) / 16.0 + flashlight, 1.0);
-		color = vColor * light * (0.75 + 0.25 * dot(normal, normalize(vec3(-0.5, 0.8, 0.3))));
+		color = vColor * (0.6 + 1.1 * rim * rim) * light;
+	} else if (mode == DOOM) {
+		// Como en DOOM, viene de arriba a la izquierda.
+		color = vColor * fadeDoomLight(room, flashlight) * (0.75 + 0.25 * dot(normal, normalize(vec3(-0.5, 0.8, 0.3))));
 	} else {
-		vec3 lamp = normalize(vec3(0.1, 0.15, 0.07) - vOffset);
-		color = vColor * 1.2 * (0.25 + 0.95 * max(dot(normal, lamp), 0.0)) * fall;
+		vec3 lamp = normalize(LAMP_OFFSET - vOffset);
+		color = vColor * 1.2 * (0.25 + 0.95 * max(dot(normal, lamp), 0.0)) * light;
 	}
 	fragment = vec4(color + (0.25 + vColor) * glow, 1.0);
 }

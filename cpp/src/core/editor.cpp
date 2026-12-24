@@ -222,8 +222,7 @@ void Editor::apply(const Spot& spot) {
 	case Tool::Crystal:
 		if (m_isErasing) {
 			std::erase(plan.crystals, cell);
-		} else if (!hasFixedThing(cell)) {
-			removeThings(cell);
+		} else if (makeRoom(cell)) {
 			plan.crystals.push_back(cell);
 		}
 		break;
@@ -244,8 +243,7 @@ void Editor::apply(const Spot& spot) {
 			plan.lights[cell] = m_isErasing ? Light::Lit : light;
 		} else if (m_isErasing) {
 			plan.flashlight = plan.flashlight == cell ? -1 : plan.flashlight;
-		} else if (!hasFixedThing(cell)) {
-			removeThings(cell);
+		} else if (makeRoom(cell)) {
 			plan.flashlight = cell;
 		}
 		break;
@@ -292,8 +290,7 @@ void Editor::applyLock(const Spot& spot) {
 			for (LockPlan& other : plan.locks) {
 				other.keyCell = other.keyCell == spot.cell ? -1 : other.keyCell;
 			}
-		} else if (!hasFixedThing(spot.cell)) {
-			removeThings(spot.cell);
+		} else if (makeRoom(spot.cell)) {
 			mine.keyCell = spot.cell;
 		}
 		return;
@@ -302,11 +299,7 @@ void Editor::applyLock(const Spot& spot) {
 	if (beyond < 0) {
 		return;
 	}
-	for (LockPlan& other : plan.locks) {
-		if (other.isAt(plan.layout, spot.cell, spot.direction)) {
-			other.cell = -1; // donde había otra, se cambia
-		}
-	}
+	removeDoor(spot.cell, spot.direction); // donde había otra, se cambia
 	if (!m_isErasing) {
 		mine.cell = spot.cell;
 		mine.direction = spot.direction;
@@ -362,15 +355,26 @@ void Editor::setPassage(int cell, int direction, bool isOpen) {
 		return;
 	}
 	setLink(maze, cell, direction, isOpen);
+	if (!isOpen) {
+		removeDoor(cell, direction);
+	}
+}
+
+void Editor::removeDoor(int cell, int direction) {
 	for (LockPlan& other : m_blueprint.locks) {
-		if (!isOpen && other.isAt(maze, cell, direction)) {
+		if (other.isAt(m_blueprint.layout, cell, direction)) {
 			other.cell = -1;
 		}
 	}
 }
 
-bool Editor::hasFixedThing(int cell) const {
-	return cell == m_blueprint.layout.start || cell == m_blueprint.layout.exit;
+// Deja sitio para poner algo en la celda. Devuelve false si no puede ser: el inicio y la salida no se quitan.
+bool Editor::makeRoom(int cell) {
+	if (cell == m_blueprint.layout.start || cell == m_blueprint.layout.exit) {
+		return false;
+	}
+	removeThings(cell);
+	return true;
 }
 
 // En una celda cabe una sola cosa: lo que se pone quita lo que hubiera. Los vigilantes van aparte.

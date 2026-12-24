@@ -18,7 +18,7 @@ Color3 scale(const Color3& color, double factor) {
 // Cuánta luz le llega a algo que no brilla solo. A oscuras y sin linterna, lo de al lado aún se ve un poco.
 double lightAt(const Scene& scene, const Session& session, int cell, const Vec3& point) {
 	const double nearby = 0.5 * std::exp(-1.2 * length(point - scene.camera.eye));
-	return std::min(1.0, std::max(brightnessOf(session.blueprint().lights[cell]), nearby) + torchAt(scene, point));
+	return std::min(1.0, std::max(brightnessOf(session.blueprint().lights[cell]), nearby) + flashlightAt(scene, point));
 }
 
 // Las líneas del camino van algo por debajo de los ojos, para no taparlos.
@@ -174,9 +174,7 @@ void addDoors(Scene& scene, const Session& session) {
 	}
 }
 
-void addHintPath(Scene& scene, const Session& session, const Vec3& offset, double lineWidth) {
-	const Maze& maze = session.maze();
-	const std::vector<int> path = session.hintPath();
+void addHintPath(Scene& scene, const Maze& maze, const std::vector<int>& path, const Vec3& offset, double lineWidth) {
 	for (std::size_t i = 1; i < path.size(); ++i) {
 		const Vec3 from = centerOf(maze.cellOf(path[i - 1])) + offset;
 		const Vec3 to = centerOf(maze.cellOf(path[i])) + offset;
@@ -186,7 +184,7 @@ void addHintPath(Scene& scene, const Session& session, const Vec3& offset, doubl
 
 } // namespace
 
-Scene buildPlayScene(const Session& session, WallView view, double blend, double time) {
+Scene buildPlayScene(const Session& session, const std::vector<int>& hint, WallView view, double blend, double time) {
 	const Maze& maze = session.maze();
 	Scene scene;
 	scene.camera = {session.positionAt(blend), session.look()};
@@ -215,9 +213,7 @@ Scene buildPlayScene(const Session& session, WallView view, double blend, double
 			}
 		}
 	}
-	if (session.isHintVisible()) {
-		addHintPath(scene, session, kGuideOffset, 4);
-	}
+	addHintPath(scene, maze, hint, kGuideOffset, 4);
 	if (view == WallView::Mesh) {
 		addOpenings(scene, session);
 	}
@@ -291,7 +287,7 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, b
 		}
 	}
 	if (session.isHintVisible()) {
-		addHintPath(scene, session, {0, 0, 0}, 7);
+		addHintPath(scene, maze, session.hintPath(), {0, 0, 0}, 7);
 	}
 	return scene;
 }

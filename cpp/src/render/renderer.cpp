@@ -239,7 +239,7 @@ Vec3 projectPoint(const Matrix& viewProjection, const Vec3& point) {
 	return {project(0) / away, project(1) / away, w};
 }
 
-double torchAt(const Scene& scene, const Vec3& point) {
+double flashlightAt(const Scene& scene, const Vec3& point) {
 	const Vec3 way = point - scene.camera.eye;
 	const double range = std::max(length(way), 1e-4);
 	const double aim = std::clamp((dot(way, basisOf(scene.camera.look).forward) / range - 0.8) / 0.16, 0.0, 1.0);
@@ -287,14 +287,14 @@ void Renderer::setLights(const ShaderProgram& program, const Scene& scene) const
 	const Vec3& eye = scene.camera.eye;
 	program.set("eye", toFloat(eye[0]), toFloat(eye[1]), toFloat(eye[2]));
 	const Vec3 aim = basisOf(scene.camera.look).forward;
-	program.set("torch", toFloat(aim[0]), toFloat(aim[1]), toFloat(aim[2]), toFloat(scene.flashlight));
-	for (int i = 0; i < kMaxGuards; ++i) {
-		const bool isThere = i < static_cast<int>(scene.guardLights.size());
-		const Scene::GuardLight light = isThere ? scene.guardLights[i] : Scene::GuardLight{{0, 0, 0}, 0};
-		const std::string name = "guards[" + std::to_string(i) + "]";
-		const Vec3& at = light.position;
-		program.set(name.c_str(), toFloat(at[0]), toFloat(at[1]), toFloat(at[2]), toFloat(light.strength));
+	program.set("flashlightAim", toFloat(aim[0]), toFloat(aim[1]), toFloat(aim[2]), toFloat(scene.flashlight));
+	std::vector<float> guards;
+	for (const auto& [position, strength] : scene.guardLights) {
+		append(guards, position);
+		guards.push_back(toFloat(strength));
 	}
+	guards.resize(4 * kMaxGuards, 0.0f); // los que faltan, con fuerza 0
+	program.setList("guards", guards.data(), kMaxGuards);
 }
 
 void Renderer::drawProps(const Scene& scene, const Matrix& matrix) {

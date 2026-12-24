@@ -83,8 +83,9 @@ struct Viewport {
 	int height = 1;
 };
 
-// Cuánto alumbra la linterna un punto, de 0 a 1. La misma cuenta que en los sombreadores (torchAt, en shaders.h).
-double torchAt(const Scene& scene, const Vec3& point);
+// Cuánto alumbra la linterna un punto, de 0 a 1. La misma cuenta que en los sombreadores (flashlightAt, en
+// shaders.h).
+double flashlightAt(const Scene& scene, const Vec3& point);
 
 // Dibuja el mundo en 3D. Los menús y el texto van aparte, en Canvas.
 class Renderer {

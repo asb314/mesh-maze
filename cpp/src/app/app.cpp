@@ -7,7 +7,6 @@
 #include "core/blueprint_text.h"
 #include "core/hearing.h"
 #include "core/language.h"
-#include "core/lock.h"
 
 #include <algorithm>
 #include <cmath>
@@ -23,9 +22,6 @@ constexpr double kStepSeconds = 1.0 / 120;
 constexpr double kMouseTurn = 0.0024; // radianes por punto de ratón, con la velocidad en 5
 constexpr double kKeyTurn = 2;		  // radianes por segundo con las flechas
 constexpr double kStickTurn = 2.8;	  // y con la palanca a tope, con la velocidad en 5
-constexpr double kTipSeconds = 7;
-constexpr double kCaughtSeconds = 3;
-constexpr double kCodeSeconds = 2.5;
 
 // El mando no tiene órdenes propias: cada botón hace de una tecla, distinta en los menús y en la partida.
 SDL_Scancode keyOfButton(SDL_GamepadButton button, bool isMenu) {
@@ -196,11 +192,7 @@ void App::startSession(const Blueprint& blueprint) {
 	m_renderer.setProps(blueprint);
 	m_mapLook = {0.55, mapPitchFor(m_session->maze())};
 	m_mapDistance = m_session->maze().longestSide() * 1.75;
-	m_sessionTime = 0;
-	m_caughtLeft = 0;
-	m_foundLeft = 0;
-	m_darkLeft = kTipSeconds;
-	m_codeNoticeLeft = 0;
+	m_notices.start();
 	m_pending = 0;
 	openScreen(Screen::Playing);
 }
@@ -257,7 +249,7 @@ void App::playEvents() {
 			m_sounds.play(Sound::Win);
 			break;
 		case GameEvent::FlashlightTaken:
-			m_foundLeft = kTipSeconds;
+			m_notices.showFlashlight();
 			m_sounds.play(Sound::Key);
 			break;
 		case GameEvent::KeyTaken:
@@ -274,7 +266,7 @@ void App::playEvents() {
 			break;
 		case GameEvent::Caught:
 			m_sounds.play(Sound::Caught);
-			m_caughtLeft = kCaughtSeconds;
+			m_notices.showCaught();
 			openScreen(Screen::Playing); // por si estaba mirando el mapa
 			break;
 		}
@@ -529,8 +521,7 @@ void App::typeCode(SDL_Keycode key) {
 	}
 	m_cheats.set(*cheat, !m_cheats.has(*cheat));
 	m_session->setCheats(m_cheats);
-	m_codeNotice = m_cheats.has(*cheat) ? tr("{}: on", nameCheat(*cheat)) : tr("{}: off", nameCheat(*cheat));
-	m_codeNoticeLeft = kCodeSeconds;
+	m_notices.showCode(m_cheats.has(*cheat) ? tr("{}: on", nameCheat(*cheat)) : tr("{}: off", nameCheat(*cheat)));
 }
 
 // Esc: pausa la partida o vuelve a la pantalla anterior.
@@ -707,13 +698,7 @@ void App::update(double seconds) {
 	if (m_screen == Screen::Review) {
 		return; // la partida ya ha terminado
 	}
-	m_sessionTime += seconds;
-	m_caughtLeft = std::max(0.0, m_caughtLeft - seconds);
-	m_foundLeft = std::max(0.0, m_foundLeft - seconds);
-	if (m_sessionTime > kTipSeconds && m_session->needsFlashlight()) {
-		m_darkLeft = std::max(0.0, m_darkLeft - seconds);
-	}
-	m_codeNoticeLeft = std::max(0.0, m_codeNoticeLeft - seconds);
+	m_notices.update(seconds, *m_session);
 
 	// Se dan todos los pasos de 1/120 s que caben en el tiempo pasado; el resto queda para luego.
 	const PlayerInput input = m_screen == Screen::Playing ? readInput() : PlayerInput{};
@@ -741,23 +726,52 @@ void App::draw() {
 	height = std::min(height, width * 3 / 4);
 	m_band = (fullHeight - height) / 2;
 
-	const float scale = static_cast<float>(height) / Canvas::kHeight;
 	if (m_editor && !m_session) {
-		m_editor->place(static_cast<float>(width) / scale);
-		const Rect& rect = m_editor->viewRect();
-		const auto toPixels = [&](float units) { return static_cast<int>(std::lround(units * scale)); };
-		const Viewport view = {toPixels(rect.x), m_band + height - toPixels(rect.y + rect.h), toPixels(rect.w), toPixels(rect.h)};
-		m_renderer.draw(m_editor->buildScene(m_time), view, scale);
-		glViewport(0, m_band, width, height);
-		m_canvas.begin(width, height);
-		m_editor->draw(m_canvas, m_time);
-		if (m_screen != Screen::Editor) {
-			drawScreen(); // la pregunta de si guardar, encima
-		}
+		drawEditor(width, height);
 		return;
 	}
+	// El camino de la pista sale en el suelo y en las teclas encendidas. Buscarlo cuesta: se hace una vez para los dos.
+	const bool hasHint = m_screen == Screen::Playing && m_session->isHintVisible();
+	const std::vector<int> hint = hasHint ? m_session->hintPath() : std::vector<int>{};
 
-	// 1. El mundo en 3D.
+	// Primero el mundo en 3D y, encima, el marcador y los menús.
+	const Camera camera = drawWorld(width, height, hint);
+	glViewport(0, m_band, width, height);
+	m_canvas.begin(width, height);
+	if (m_screen == Screen::Playing) {
+		drawPlaying(camera, hint);
+	} else if (m_screen == Screen::Map) {
+		drawStatus(m_canvas, *m_session, sessionTitle());
+		const bool hasZones = m_session->blueprint().hasZones();
+		const char* legend = hasZones ? tr("Gold: exit · Green: your route · Dots: zones · Loose ends: ways not taken · {map}: back")
+									  : tr("Gold: exit · Green: your route · Loose ends: ways not taken · {map}: back");
+		drawNotice(m_canvas, nameControls(legend), 660);
+		m_notices.drawCode(m_canvas);
+	} else if (m_screen == Screen::Review) {
+		const char* legend = tr("The whole maze; your route, in green · {look}: turn · {select}: back");
+		drawNotice(m_canvas, nameControls(legend), 660);
+	} else {
+		drawScreen();
+	}
+}
+
+void App::drawEditor(int width, int height) {
+	const float scale = static_cast<float>(height) / Canvas::kHeight;
+	m_editor->place(static_cast<float>(width) / scale);
+	const Rect& rect = m_editor->viewRect();
+	const auto toPixels = [&](float units) { return static_cast<int>(std::lround(units * scale)); };
+	const Viewport view = {toPixels(rect.x), m_band + height - toPixels(rect.y + rect.h), toPixels(rect.w), toPixels(rect.h)};
+	m_renderer.draw(m_editor->buildScene(m_time), view, scale);
+	glViewport(0, m_band, width, height);
+	m_canvas.begin(width, height);
+	m_editor->draw(m_canvas, m_time);
+	if (m_screen != Screen::Editor) {
+		drawScreen(); // la pregunta de si guardar, encima
+	}
+}
+
+// El laberinto: por dentro, como mapa o, sin partida, el que gira detrás de los menús. Devuelve desde dónde se ve.
+Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 	const bool isMap = m_screen == Screen::Map || m_screen == Screen::Review;
 	Scene scene;
 	Viewport view = {0, m_band, width, height};
@@ -775,60 +789,30 @@ void App::draw() {
 		const bool showAll = m_screen == Screen::Review || m_cheats.has(Cheat::Map);
 		scene = buildMapScene(*m_session, m_mapLook, m_mapDistance, showAll, m_time);
 	} else {
-		scene = buildPlayScene(*m_session, m_progress.settings.view, m_pending / kStepSeconds, m_time);
+		scene = buildPlayScene(*m_session, hint, m_progress.settings.view, m_pending / kStepSeconds, m_time);
 	}
 	if (isMap) {
 		// Dónde está el jugador.
 		scene.addCube(m_session->position(), 0.26, 0, palette::kPlayer, 2);
 		scene.addPoint(m_session->position(), palette::kPlayer, 0.3);
 	}
-	m_renderer.draw(scene, view, scale);
-	glViewport(0, m_band, width, height);
+	m_renderer.draw(scene, view, static_cast<float>(height) / Canvas::kHeight);
+	return scene.camera;
+}
 
-	// 2. Encima, el marcador y los menús.
-	m_canvas.begin(width, height);
-	if (m_screen == Screen::Playing || m_screen == Screen::Map) {
-		drawStatus(m_canvas, *m_session, sessionTitle());
+// Lo que se ve encima del laberinto mientras se juega.
+void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
+	drawStatus(m_canvas, *m_session, sessionTitle());
+	drawExitMarker(m_canvas, *m_session, camera);
+	drawGuardMarkers(m_canvas, *m_session, camera);
+	if (m_progress.settings.keyLights) {
+		drawKeyLights(m_canvas, *m_session, hint, moveLabels(m_gamepad, m_usesGamepad));
+		drawTools(m_canvas, *m_session, m_progress.settings.view, toolLabels(m_gamepad, m_usesGamepad));
 	}
-	if (m_screen == Screen::Playing) {
-		drawExitMarker(m_canvas, *m_session, scene.camera);
-		drawGuardMarkers(m_canvas, *m_session, scene.camera);
-		if (m_progress.settings.keyLights) {
-			drawKeyLights(m_canvas, *m_session, moveLabels(m_gamepad, m_usesGamepad));
-			drawTools(m_canvas, *m_session, m_progress.settings.view, toolLabels(m_gamepad, m_usesGamepad));
-		}
-		const double left = kTipSeconds - m_sessionTime;
-		if (m_caughtLeft > 0) {
-			// La pantalla se tiñe de rojo, se aclara en menos de un segundo y queda el aviso.
-			const auto flash = static_cast<float>(std::max(0.0, m_caughtLeft - kCaughtSeconds + 0.8) * 0.6);
-			m_canvas.fillRect({0, 0, m_canvas.width(), Canvas::kHeight}, {0.8f, 0.05f, 0.03f, flash});
-			const char* notice = tr("You've been caught! Back to the start, with your crystals");
-			drawNotice(m_canvas, notice, 556, static_cast<float>(std::min(1.0, m_caughtLeft)));
-		} else if (const int lock = m_session->blockingLock(); lock >= 0) {
-			drawNotice(m_canvas, tr("Locked: find the {} key", nameLock(m_session->locks()[lock].color)), 556);
-		} else if (m_foundLeft > 0) {
-			drawNotice(m_canvas, nameControls(tr("You have the flashlight · {light}: turn it on and off")), 556, static_cast<float>(std::min(1.0, m_foundLeft)));
-		} else if (left > 0 && !m_session->blueprint().tip.empty()) {
-			const std::string& tip = m_session->blueprint().tip;
-			const bool isOurs = m_origin == Origin::Campaign; // los de los niveles propios, tal como estén escritos
-			drawNotice(m_canvas, nameControls(isOurs ? tr(tip) : tip), 556, static_cast<float>(std::min(1.0, left)));
-		} else if (m_session->needsFlashlight() && m_darkLeft > 0) {
-			drawNotice(m_canvas, nameControls(tr("It is dark here · {light}: flashlight")), 556, static_cast<float>(std::min(1.0, m_darkLeft)));
-		}
-	} else if (m_screen == Screen::Map) {
-		const bool hasZones = m_session->blueprint().hasZones();
-		const char* legend = hasZones ? tr("Gold: exit · Green: your route · Dots: zones · Loose ends: ways not taken · {map}: back")
-									  : tr("Gold: exit · Green: your route · Loose ends: ways not taken · {map}: back");
-		drawNotice(m_canvas, nameControls(legend), 660);
-	} else if (m_screen == Screen::Review) {
-		const char* legend = tr("The whole maze; your route, in green · {look}: turn · {select}: back");
-		drawNotice(m_canvas, nameControls(legend), 660);
-	} else {
-		drawScreen();
-	}
-	if (m_codeNoticeLeft > 0 && (m_screen == Screen::Playing || m_screen == Screen::Map)) {
-		drawNotice(m_canvas, m_codeNotice, 84, static_cast<float>(std::min(1.0, m_codeNoticeLeft)));
-	}
+	const std::string& tip = m_session->blueprint().tip;
+	const bool isOurs = m_origin == Origin::Campaign; // los de los niveles propios, tal como estén escritos
+	m_notices.draw(m_canvas, *m_session, isOurs ? tr(tip) : tip, m_gamepad, m_usesGamepad);
+	m_notices.drawCode(m_canvas);
 }
 
 std::string App::describe() const {

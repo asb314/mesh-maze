@@ -102,10 +102,7 @@ std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, 
 		std::size_t place = 1;
 		for (; place < path.size() && door == stage; ++place) {
 			for (std::size_t i = 0; i < stage; ++i) {
-				const int beyond = maze.neighborOf(opened[i]->cell, opened[i]->direction);
-				const bool isForward = path[place - 1] == opened[i]->cell && path[place] == beyond;
-				const bool isBackward = path[place - 1] == beyond && path[place] == opened[i]->cell;
-				if (isForward || isBackward) {
+				if (maze.joins(opened[i]->cell, opened[i]->direction, path[place - 1], path[place])) {
 					door = i;
 				}
 			}

@@ -550,8 +550,7 @@ void EditorScreen::turnWheel(double steps) {
 // Dibujo
 // ---------------------------------------------------------------------------------------------
 
-Scene EditorScreen::buildScene(double time) {
-	refresh();
+Scene EditorScreen::buildScene(double time) const {
 	const Blueprint& plan = blueprint();
 	const Maze& maze = plan.layout;
 	const Camera camera = viewCamera();

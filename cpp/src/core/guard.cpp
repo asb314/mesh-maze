@@ -1,6 +1,5 @@
 #include "core/guard.h"
 
-#include <algorithm>
 #include <utility>
 
 namespace meshmaze {

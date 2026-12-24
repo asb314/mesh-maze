@@ -68,6 +68,7 @@ cpp/
 | `app/text_file.h` | leer y guardar ficheros de texto |
 | `app/scene_builder.h` | convierte la partida en una `Scene`, desde dentro o como mapa |
 | `app/hud.h` | marcador, teclas encendidas, barra de herramientas y etiqueta de la salida |
+| `app/notice_board.h` | `NoticeBoard`: los avisos de la partida (consejo, puerta cerrada, linterna, trucos), cuánto duran y cuál va primero |
 | `app/palette.h` | los colores |
 | `app/script.h` | `Script`: jugar con un guion, para probar |
 
@@ -76,7 +77,7 @@ cpp/
 1. `main.cpp` pasa los eventos a `App::handleEvent`.
 2. `App::update` da a `Session::step` los pasos de 1/120 s que toquen, y convierte sus avisos en sonidos.
 3. `App::draw` pide la `Scene` a `scene_builder`, la dibuja con `Renderer` y pone encima el marcador o el
-   menú con `Canvas`.
+   menú con `Canvas`. El editor va aparte: `EditorScreen` prepara su `Scene` y dibuja sus botones.
 
 ## El editor
 
@@ -103,7 +104,7 @@ cpp/
   junta. Cada panel dice qué capa toca en cada cara. Las grietas, tuberías y lámparas las dibuja el sombreador.
 - La luz de cada cara va en sus cuatro esquinas y el sombreador la mezcla. Cada esquina es la media de las celdas que
   se comunican ahí, así que no pasa a través de las paredes. La linterna es un foco que sale de los ojos: su cuenta
-  está en `shaders.h` y, para lo que se dibuja con líneas, repetida en `Scene` (`torchAt`).
+  está en `shaders.h` y, para lo que se dibuja con líneas, repetida en `renderer.cpp` (`flashlightAt`).
 - La música se calcula en el hilo de sonido de SDL, que la pide cuando le hace falta. El resto del sonido se
   prepara en cada fotograma, unas ocho centésimas de segundo por delante.
 - Las estrellas son 3 bits: salida 1, cristales 2, tiempo 4. Con trucos solo se gana la primera, y el tiempo no

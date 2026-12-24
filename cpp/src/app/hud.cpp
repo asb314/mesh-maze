@@ -136,36 +136,23 @@ void drawGuardMarkers(Canvas& canvas, const Session& session, const Camera& came
 }
 
 std::array<std::string, 6> moveLabels(const Gamepad& gamepad, bool useGamepad) {
+	const std::string up = nameControls("{up}", gamepad, useGamepad);
+	const std::string down = nameControls("{down}", gamepad, useGamepad);
 	if (!useGamepad) {
-		return {"W", "A", "S", "D", tr("Space") + std::string(" ↑"), tr("Shift") + std::string(" ↓")};
+		return {"W", "A", "S", "D", up + " ↑", down + " ↓"};
 	}
-	return {
-		"↑",
-		"←",
-		"↓",
-		"→",
-		gamepad.nameOf(SDL_GAMEPAD_BUTTON_SOUTH) + " " + tr("up"),
-		gamepad.nameOf(SDL_GAMEPAD_BUTTON_EAST) + " " + tr("down"),
-	};
+	return {"↑", "←", "↓", "→", up + " " + tr("up"), down + " " + tr("down")};
 }
 
-void drawKeyLights(Canvas& canvas, const Session& session, const std::array<std::string, 6>& labels) {
+void drawKeyLights(Canvas& canvas, const Session& session, const std::vector<int>& hint, const std::array<std::string, 6>& labels) {
 	// Al andar solo cuenta hacia dónde se mira en horizontal.
 	const double pitch = session.hasGravity() ? 0 : session.look().pitch;
 	const Basis basis = basisOf({session.look().yaw, pitch});
 	const int forward = nearestDirection(basis.forward);
 	const int right = nearestDirection(basis.right);
-	// Hacia dónde sigue el camino bueno, si hay una pista en marcha.
-	int hinted = -1;
-	if (session.isHintVisible()) {
-		const std::vector<int> path = session.hintPath();
-		for (int direction = 0; direction < kDirectionCount; ++direction) {
-			// path[0] es la celda actual. Si ya se está en la meta, no hay más.
-			if (path.size() > 1 && session.maze().neighborOf(session.currentCell(), direction) == path[1]) {
-				hinted = direction;
-			}
-		}
-	}
+	const Maze& maze = session.maze();
+	const int current = session.currentCell();
+	const int next = hint.size() > 1 ? hint[1] : -1; // por dónde sigue la pista: hint[0] es la celda actual
 	struct Key {
 		const std::string& label;
 		int direction;
@@ -187,21 +174,19 @@ void drawKeyLights(Canvas& canvas, const Session& session, const std::array<std:
 	const float y = Canvas::kHeight - 54;
 	canvas.fillRect({x - 12, y - 8, total + 16, 52}, palette::kPanel, 12);
 	for (const Key& key : keys) {
-		const bool isOpen = session.maze().hasLink(session.currentCell(), key.direction);
-		const bool isCrossed = session.hasCrossed(session.currentCell(), key.direction);
+		const int neighbor = maze.neighborOf(current, key.direction); // -1 si ahí se acaba el laberinto
+		const bool isOpen = maze.hasLink(current, key.direction);
+		const bool isCrossed = session.hasCrossed(current, key.direction);
 		Rgba background = isCrossed ? palette::kGreen : isOpen ? palette::kText : palette::kButton;
 		int door = -1; // la puerta cerrada que hay en esa dirección
 		for (int i = 0; i < static_cast<int>(session.locks().size()); ++i) {
 			const Lock& lock = session.locks()[i];
-			const int beyond = session.maze().neighborOf(lock.cell, lock.direction);
-			const bool isHere = session.currentCell() == lock.cell && key.direction == lock.direction;
-			const bool isBehind = session.currentCell() == beyond && key.direction == oppositeOf(lock.direction);
-			if (!lock.isOpen && (isHere || isBehind)) {
+			if (!lock.isOpen && maze.joins(lock.cell, lock.direction, current, neighbor)) {
 				door = i;
 				background = palette::lockRgba(lock.color);
 			}
 		}
-		if (key.direction == hinted) {
+		if (next >= 0 && neighbor == next) {
 			background = palette::kGold;
 		}
 		const Rect box = {x, y, key.width, 36};
@@ -218,15 +203,8 @@ void drawKeyLights(Canvas& canvas, const Session& session, const std::array<std:
 }
 
 std::array<std::string, 4> toolLabels(const Gamepad& gamepad, bool useGamepad) {
-	if (!useGamepad) {
-		return {"F", "Tab", "H", "V"};
-	}
-	return {
-		gamepad.nameOf(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER),
-		gamepad.nameOf(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER),
-		gamepad.nameOf(SDL_GAMEPAD_BUTTON_NORTH),
-		gamepad.nameOf(SDL_GAMEPAD_BUTTON_WEST),
-	};
+	const auto name = [&](const char* mark) { return nameControls(mark, gamepad, useGamepad); };
+	return {name("{light}"), name("{map}"), name("{hint}"), name("{view}")};
 }
 
 void drawTools(Canvas& canvas, const Session& session, WallView view, const std::array<std::string, 4>& labels) {

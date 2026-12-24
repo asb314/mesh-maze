@@ -4,7 +4,6 @@
 #include "doctest/doctest.h"
 
 #include <cstdint>
-#include <set>
 
 using namespace meshmaze;
 
@@ -63,6 +62,19 @@ TEST_CASE("La misma semilla da el mismo laberinto que la versión web") {
 		const Maze maze = generateMaze({known.size, known.size, known.size}, known.seed, known.isLong);
 		CHECK(hashOf(maze) == known.hash);
 		CHECK(maze.exit == known.exit);
+	}
+}
+
+TEST_CASE("Un paso une sus dos celdas, se mire desde la que se mire") {
+	const Maze maze = generateMaze({3, 3, 3}, "prueba");
+	const int cell = maze.indexOf({1, 1, 1});
+	for (int direction = 0; direction < kDirectionCount; ++direction) {
+		const int neighbor = maze.neighborOf(cell, direction);
+		CHECK(maze.joins(cell, direction, cell, neighbor));
+		CHECK(maze.joins(cell, direction, neighbor, cell));
+		CHECK(maze.joins(neighbor, oppositeOf(direction), cell, neighbor));
+		CHECK_FALSE(maze.joins(cell, oppositeOf(direction), cell, neighbor));
+		CHECK_FALSE(maze.joins(cell, direction, cell, cell));
 	}
 }
 
