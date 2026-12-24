@@ -43,7 +43,9 @@ struct Progress {
 	// Apunta una partida terminada: suma las estrellas y se queda con el mejor tiempo.
 	// Devuelve true si es un récord.
 	bool addResult(const std::string& levelId, unsigned stars, double seconds);
-	// El primer nivel está siempre abierto; los demás, al terminar el anterior.
+	// Apunta una partida terminada con trucos: abre el nivel siguiente, pero el tiempo no cuenta.
+	void markFinished(const std::string& levelId);
+	// El primer nivel está siempre abierto; los demás, al terminar el anterior o uno posterior.
 	bool isUnlocked(int levelIndex) const;
 	// Primer nivel sin terminar, o el último si están todos.
 	int nextLevel() const;

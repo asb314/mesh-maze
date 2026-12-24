@@ -35,7 +35,7 @@ bool isOnLadder(const Maze& maze, const Vec3& position);
 Walker stepWalk(const Maze& maze, const Walker& walker, double walkX, double walkZ, bool up, bool down, double seconds);
 
 // Avanza un instante volando. De `direction` solo importa hacia dónde va; lo rápido que se vuela lo
-// dice `strength`, de 0 a 1.
-Vec3 stepFlight(const Maze& maze, const Vec3& position, const Vec3& direction, double strength, double seconds);
+// dice `strength`, de 0 a 1. Con `throughWalls` no choca, pero tampoco se sale del laberinto.
+Vec3 stepFlight(const Maze& maze, const Vec3& position, const Vec3& direction, double strength, double seconds, bool throughWalls = false);
 
 } // namespace meshmaze

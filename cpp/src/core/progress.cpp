@@ -24,8 +24,15 @@ bool Progress::addResult(const std::string& levelId, unsigned stars, double seco
 	return isBest;
 }
 
+void Progress::markFinished(const std::string& levelId) {
+	levels[levelId].stars |= StarExit;
+}
+
 bool Progress::isUnlocked(int levelIndex) const {
-	return levelIndex == 0 || (recordOf(campaignLevels()[levelIndex - 1].id).stars & StarExit) != 0;
+	const std::vector<Level>& all = campaignLevels();
+	return levelIndex == 0 || std::any_of(all.begin() + levelIndex - 1, all.end(), [this](const Level& level) {
+		return (recordOf(level.id).stars & StarExit) != 0;
+	});
 }
 
 int Progress::nextLevel() const {

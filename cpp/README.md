@@ -169,6 +169,31 @@ There are violet, orange and white doors, and each one opens with the key of its
 Many doors and guards in a small maze sometimes make it very hard: the corridors are narrow and there is not
 always a way around.
 
+### Cheats
+
+They are in "Options" → "Cheats", from the main menu or in the middle of a run. You can also type their codes
+while you play, without opening anything, as in DOOM. Typing a code again turns the cheat off.
+
+| Cheat | Code | What it does |
+|---|---|---|
+| God mode | `IDDQD` | guards see you and follow you, but cannot catch you |
+| Walk through walls | `IDCLIP` | you fly through walls and closed doors, even in levels with gravity |
+| All the keys | `IDKFA` | every door opens when you get close |
+| Endless hint | `IDFA` | the way is always shown, and costs no time |
+| Whole map | `IDDT` | the map shows the whole maze, guards included |
+| All levels open | `IDCLEV` | opens every level; the code also takes you to the list |
+| Game speed | | from 50 % to 200 % |
+
+There is no ammunition in this game, so `IDFA`, the ammo code, goes to the thing you do spend: the hint.
+
+- A level finished with cheats counts as finished and opens the next one, but the crystal and time stars and the
+  record do not count. "All levels open" is the exception: it changes nothing in a run.
+- If you use a cheat at any moment, it counts for that whole run; the top of the screen says so. Turn the cheats
+  off and restart the level for a clean run.
+- They stay on until you turn them off or close the game. They are not saved.
+
+To add one, start with `src/core/cheats.h`.
+
 ### Sound
 
 Headphones are recommended: the sound helps you find your way.

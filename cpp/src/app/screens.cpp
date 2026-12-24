@@ -47,7 +47,10 @@ const char* describeDifficulty(Difficulty difficulty) {
 }
 
 std::string describeRecord(const LevelRecord& record) {
-	return record.bestSeconds > 0 ? formatTime(record.bestSeconds, true) : tr("Not finished yet");
+	if (record.bestSeconds > 0) {
+		return formatTime(record.bestSeconds, true);
+	}
+	return record.stars != 0 ? tr("Finished with cheats") : tr("Not finished yet");
 }
 
 // Pasa al valor siguiente o al anterior, y del último vuelve al primero.
@@ -127,7 +130,7 @@ void App::buildMenu() {
 		std::vector<MenuItem> items;
 		for (int i = 0; i < static_cast<int>(campaignLevels().size()); ++i) {
 			MenuItem item{tr(campaignLevels()[i].name), [this, i] { startLevel(i); }};
-			item.enabled = m_progress.isUnlocked(i);
+			item.enabled = m_progress.isUnlocked(i) || m_cheats.has(Cheat::Levels);
 			items.push_back(item);
 		}
 		m_menu.setItems(items, kLevelColumns);
@@ -150,6 +153,9 @@ void App::buildMenu() {
 		break;
 	case Screen::Options:
 		buildOptionsMenu();
+		break;
+	case Screen::Cheats:
+		buildCheatsMenu();
 		break;
 	case Screen::Won:
 		buildWonMenu();
@@ -227,8 +233,32 @@ void App::buildOptionsMenu() {
 		{tr("Full screen"), {}, yesOrNo(settings.fullscreen), apply([](Settings& s, int) {
 			 s.fullscreen = !s.fullscreen;
 		 })},
+		{tr("Cheats"), [this] { openScreen(Screen::Cheats); }},
 		{tr("Back"), [this] { goBack(); }},
 	});
+}
+
+void App::buildCheatsMenu() {
+	const auto apply = [this] {
+		if (m_session) {
+			m_session->setCheats(m_cheats);
+		}
+		buildMenu();
+	};
+	std::vector<MenuItem> items;
+	for (int i = 0; i < kCheatCount; ++i) {
+		const auto cheat = static_cast<Cheat>(i);
+		items.push_back({nameCheat(cheat), {}, yesOrNo(m_cheats.has(cheat)), [this, cheat, apply](int) {
+							 m_cheats.set(cheat, !m_cheats.has(cheat));
+							 apply();
+						 }});
+	}
+	items.push_back({tr("Game speed"), {}, std::to_string(m_cheats.speed) + " %", [this, apply](int step) {
+						 m_cheats.speed = std::clamp(m_cheats.speed + step * 25, kSlowest, kFastest);
+						 apply();
+					 }});
+	items.push_back({tr("Back"), [this] { goBack(); }});
+	m_menu.setItems(items);
 }
 
 void App::buildFreeMazeMenu() {
@@ -434,9 +464,12 @@ void App::drawScreen() {
 		m_menu.drawRows(m_canvas);
 		break;
 	case Screen::Options:
-		m_canvas.drawText(tr("Options"), 44, middle, 80, palette::kText, Align::Center);
-		m_menu.placeRows(middle, 170, 560);
+		m_canvas.drawText(tr("Options"), 44, middle, 44, palette::kText, Align::Center);
+		m_menu.placeRows(middle, 124, 560);
 		m_menu.drawRows(m_canvas);
+		break;
+	case Screen::Cheats:
+		drawCheats();
 		break;
 	case Screen::FreeMaze:
 		m_canvas.drawText(tr("Random maze"), 44, middle, 70, palette::kText, Align::Center);
@@ -526,7 +559,7 @@ void App::drawOwnLevel() {
 	if (file->isPlayable()) {
 		const LevelRecord record = m_progress.recordOf(file->id);
 		drawStars(m_canvas, record.stars, 30, middle, 178);
-		const std::string best = record.bestSeconds > 0 ? tr("Best time: {}", formatTime(record.bestSeconds, true)) : tr("Not finished yet");
+		const std::string best = record.bestSeconds > 0 ? tr("Best time: {}", describeRecord(record)) : describeRecord(record);
 		m_canvas.drawText(best, 17, middle, 226, palette::kTextDim, Align::Center);
 	} else {
 		m_canvas.drawText(m_canvas.shorten(file->error, 19, width), 19, middle, 192, palette::kRed, Align::Center);
@@ -561,6 +594,26 @@ void App::drawHelp() {
 	m_canvas.drawText(tr("Each door opens with the key of its color, which is always before it."), 18, middle, y + 104, palette::kTextDim, Align::Center);
 	m_menu.placeRows(middle, 620, 240);
 	m_menu.drawRows(m_canvas);
+}
+
+void App::drawCheats() {
+	const float middle = m_canvas.width() / 2;
+	m_canvas.drawText(tr("Cheats"), 44, middle, 54, palette::kText, Align::Center);
+	// Qué hace el elegido y cómo ponerlo sin salir de la partida.
+	std::string text;
+	if (const int selected = m_menu.selected(); selected < kCheatCount) {
+		const auto cheat = static_cast<Cheat>(selected);
+		std::string code = codeOf(cheat);
+		std::transform(code.begin(), code.end(), code.begin(), [](char letter) { return static_cast<char>(letter - 'a' + 'A'); });
+		text = std::string(describeCheat(cheat)) + " · " + tr("Code: {}", code);
+	} else if (selected == kCheatCount) {
+		text = tr("Slower gives you more time to react");
+	}
+	m_canvas.drawText(text, 19, middle, 116, palette::kTextDim, Align::Center);
+	m_menu.placeRows(middle, 162, 560);
+	m_menu.drawRows(m_canvas);
+	m_canvas.drawText(tr("You can also type the codes while you play, as in DOOM."), 17, middle, 628, palette::kTextDim, Align::Center);
+	m_canvas.drawText(tr("With cheats the level counts as finished, but crystals and time don't."), 17, middle, 654, palette::kTextDim, Align::Center);
 }
 
 void App::drawWon() {
@@ -604,6 +657,8 @@ void App::drawWon() {
 	}
 	if (m_isRecord) {
 		m_canvas.drawText(tr("Your best time!"), 21, middle, y + 4, palette::kGreen, Align::Center);
+	} else if (session.hasCheated()) {
+		m_canvas.drawText(tr("With cheats, only the exit star counts"), 19, middle, y + 6, palette::kTextDim, Align::Center);
 	}
 
 	m_menu.placeRows(middle, 384, 360);

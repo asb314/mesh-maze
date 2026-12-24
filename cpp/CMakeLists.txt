@@ -24,6 +24,7 @@ add_library(mesh_maze_core STATIC
 	src/core/blueprint_text.cpp
 	src/core/blueprint_check.cpp
 	src/core/editor.cpp
+	src/core/cheats.cpp
 	src/core/lock.cpp
 	src/core/decor.cpp
 	src/core/language.cpp
@@ -44,6 +45,7 @@ add_executable(mesh_maze_tests
 	tests/session_tests.cpp
 	tests/guard_tests.cpp
 	tests/difficulty_tests.cpp
+	tests/cheats_tests.cpp
 	tests/lock_tests.cpp
 	tests/blueprint_tests.cpp
 	tests/editor_tests.cpp

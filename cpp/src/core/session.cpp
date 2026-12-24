@@ -114,7 +114,8 @@ void Session::step(const PlayerInput& input, double seconds) {
 	if (m_finished) {
 		return;
 	}
-	if (hasGravity()) {
+	m_hasCheated = m_hasCheated || m_cheats.changeGame();
+	if (hasGravity() && !m_cheats.has(Cheat::Walls)) {
 		walk(input, seconds);
 	} else {
 		fly(input, seconds);
@@ -141,7 +142,7 @@ void Session::stepGuards(double seconds) {
 		}
 		isCaught = isCaught || (m_current != m_maze.start && guard.touches(m_position));
 	}
-	if (!isCaught) {
+	if (!isCaught || m_cheats.has(Cheat::God)) {
 		return;
 	}
 	// De vuelta al principio. Los cristales, lo explorado y el reloj se quedan como estaban.
@@ -190,7 +191,7 @@ void Session::fly(const PlayerInput& input, double seconds) {
 	const Vec3 direction = basis.forward * input.forward + basis.right * input.right + vertical;
 	const double push = std::min(1.0, std::hypot(input.forward, input.right));
 	const double strength = input.up || input.down ? 1 : push;
-	m_position = stepFlight(m_maze, m_position, direction, strength, seconds);
+	m_position = stepFlight(m_maze, m_position, direction, strength, seconds, m_cheats.has(Cheat::Walls));
 }
 
 // Apunta por dónde se ha pasado; lo usan el mapa y las teclas encendidas.
@@ -199,10 +200,11 @@ void Session::enterCell(int cell) {
 		return;
 	}
 	// Casi siempre son dos celdas vecinas, pero por una esquina se pueden cruzar dos pasos a la vez.
-	const std::vector<int> path = findPath(m_maze, m_current, cell);
+	// Atravesando paredes no hay camino que buscar: se va derecho.
+	const std::vector<int> path = m_cheats.has(Cheat::Walls) ? std::vector<int>{m_current, cell} : findPath(m_maze, m_current, cell);
 	for (std::size_t i = 1; i < path.size(); ++i) {
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
-			if (m_maze.neighborOf(path[i - 1], direction) == path[i]) {
+			if (m_maze.hasLink(path[i - 1], direction) && m_maze.neighborOf(path[i - 1], direction) == path[i]) {
 				m_crossed[path[i - 1]] |= static_cast<std::uint8_t>(1 << direction);
 				m_crossed[path[i]] |= static_cast<std::uint8_t>(1 << oppositeOf(direction));
 			}
@@ -230,7 +232,8 @@ void Session::touchLocks(double seconds) {
 	int blocking = -1;
 	for (std::size_t i = 0; i < m_locks.size(); ++i) {
 		Lock& lock = m_locks[i];
-		if (!lock.hasKey && length(m_position - centerOf(m_maze.cellOf(lock.keyCell))) < kReach) {
+		const bool isAtKey = length(m_position - centerOf(m_maze.cellOf(lock.keyCell))) < kReach;
+		if (!lock.hasKey && (isAtKey || m_cheats.has(Cheat::Keys))) {
 			lock.hasKey = true;
 			m_events.push_back(GameEvent::KeyTaken);
 		}
@@ -241,7 +244,7 @@ void Session::touchLocks(double seconds) {
 				lock.isOpen = true;
 				setLink(m_maze, lock.cell, lock.direction, true);
 				m_events.push_back(GameEvent::DoorOpened);
-			} else {
+			} else if (!m_cheats.has(Cheat::Walls)) {
 				blocking = static_cast<int>(i);
 			}
 		}
@@ -265,6 +268,24 @@ void Session::showHint() {
 	m_started = true;
 }
 
+void Session::setCheats(const Cheats& cheats) {
+	const bool isLeavingWalls = m_cheats.has(Cheat::Walls) && !cheats.has(Cheat::Walls);
+	m_cheats = cheats;
+	if (isLeavingWalls) {
+		leaveWalls();
+	}
+}
+
+// Al dejar de atravesar paredes puede estar dentro de una: se le pone donde quepa, en la misma celda.
+void Session::leaveWalls() {
+	if (hitsWall(m_maze, m_position, hasGravity() ? kWalkBody : kFlyBody)) {
+		m_position = hasGravity() ? standIn(m_maze, m_current) : centerOf(m_maze.cellOf(m_current));
+		m_previous = m_position;
+	}
+	m_walker = {};
+	m_walker.position = m_position;
+}
+
 std::vector<GameEvent> Session::takeEvents() {
 	return std::exchange(m_events, {});
 }
@@ -280,6 +301,9 @@ unsigned Session::stars() const {
 		return 0;
 	}
 	unsigned stars = StarExit;
+	if (m_hasCheated) {
+		return stars;
+	}
 	if (takenCount() == static_cast<int>(m_crystals.size())) {
 		stars |= StarCrystals;
 	}

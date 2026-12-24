@@ -5,6 +5,7 @@
 #include "app/level_library.h"
 #include "app/menu.h"
 #include "audio/sound_player.h"
+#include "core/cheats.h"
 #include "core/progress.h"
 #include "core/session.h"
 #include "render/canvas.h"
@@ -34,6 +35,7 @@ enum class Screen {
 	OwnLevel,  // uno de ellos: jugarlo, cambiarlo, copiarlo o borrarlo
 	Editor,
 	EditorExit, // salir del editor con cambios sin guardar
+	Cheats,
 };
 
 // De dónde ha salido el laberinto que se está jugando.
@@ -65,6 +67,7 @@ public:
 private:
 	// app.cpp
 	void handleKey(SDL_Scancode key, bool isRepeat);
+	void typeCode(SDL_Keycode key);
 	void handleMouseMove(const SDL_MouseMotionEvent& motion);
 	SDL_FPoint toCanvas(float x, float y) const;
 	void handleButton(SDL_GamepadButton button, bool isDown);
@@ -97,6 +100,7 @@ private:
 	void openAside(Screen screen);
 	void buildMenu();
 	void buildOptionsMenu();
+	void buildCheatsMenu();
 	void buildFreeMazeMenu();
 	void buildWonMenu();
 	void buildPausedMenu();
@@ -111,6 +115,7 @@ private:
 	void drawTitle();
 	void drawLevels();
 	void drawHelp();
+	void drawCheats();
 	void drawWon();
 	void drawOwnLevels();
 	void drawOwnLevel();
@@ -141,6 +146,11 @@ private:
 	bool m_isRemoving = false;			 // se ha pulsado «Borrar» una vez: falta confirmarlo
 	bool m_isMazeSaved = false;			 // el laberinto al azar ya está en «Mis niveles»
 	bool m_isRecord = false;
+	// Los trucos valen hasta que se quitan o se cierra el juego: no se guardan.
+	Cheats m_cheats;
+	CheatCodeReader m_codeReader;
+	std::string m_codeNotice;			 // lo que ha hecho el último código escrito
+	double m_codeNoticeLeft = 0;		 // segundos que le quedan en pantalla
 	double m_caughtLeft = 0;			 // segundos que queda en pantalla el aviso de que lo han atrapado
 	double m_sessionTime = 0;			 // segundos reales desde que empezó, para quitar el consejo
 	int m_band = 0;						 // alto de las bandas de arriba y abajo, en píxeles (ver draw)

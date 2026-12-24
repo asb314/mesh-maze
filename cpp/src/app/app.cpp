@@ -25,6 +25,7 @@ constexpr double kKeyTurn = 2;		  // radianes por segundo con las flechas
 constexpr double kStickTurn = 2.8;	  // y con la palanca a tope, con la velocidad en 5
 constexpr double kTipSeconds = 7;
 constexpr double kCaughtSeconds = 3;
+constexpr double kCodeSeconds = 2.5;
 
 // El mando no tiene órdenes propias: cada botón hace de una tecla, distinta en los menús y en la partida.
 SDL_Scancode keyOfButton(SDL_GamepadButton button, bool isMenu) {
@@ -176,6 +177,7 @@ void App::answerEditor() {
 
 void App::startSession(const Blueprint& blueprint) {
 	m_session = std::make_unique<Session>(blueprint);
+	m_session->setCheats(m_cheats);
 	std::vector<Panel> panels = listWalls(m_session->layout()); // sin las puertas: se dibujan aparte
 	if (m_session->hasGravity()) {
 		const std::vector<Panel> floors = listHatchPanels(m_session->layout());
@@ -186,6 +188,7 @@ void App::startSession(const Blueprint& blueprint) {
 	m_mapDistance = m_session->maze().longestSide() * 1.75;
 	m_sessionTime = 0;
 	m_caughtLeft = 0;
+	m_codeNoticeLeft = 0;
 	m_pending = 0;
 	openScreen(Screen::Playing);
 }
@@ -200,7 +203,11 @@ void App::finishSession() {
 	if (m_origin == Origin::Campaign || m_origin == Origin::Own) {
 		const bool isOwn = m_origin == Origin::Own;
 		const std::string id = isOwn ? levelIdOf(m_session->blueprint()) : campaignLevels()[m_levelIndex].id;
-		m_isRecord = m_progress.addResult(id, m_session->stars(), m_session->seconds());
+		if (m_session->hasCheated()) {
+			m_progress.markFinished(id);
+		} else {
+			m_isRecord = m_progress.addResult(id, m_session->stars(), m_session->seconds());
+		}
 		save();
 	}
 	openScreen(Screen::Won);
@@ -333,6 +340,9 @@ void App::handleEvent(const SDL_Event& event) {
 	case SDL_EVENT_KEY_DOWN:
 		m_heldKeys.insert(event.key.scancode);
 		handleKey(event.key.scancode, event.key.repeat);
+		if ((m_screen == Screen::Playing || m_screen == Screen::Map) && !event.key.repeat) {
+			typeCode(event.key.key);
+		}
 		break;
 	case SDL_EVENT_KEY_UP:
 		m_heldKeys.erase(event.key.scancode);
@@ -457,6 +467,27 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 	}
 }
 
+// Los códigos se escriben durante la partida, sin abrir nada, como en DOOM.
+void App::typeCode(SDL_Keycode key) {
+	if (key < SDLK_A || key > SDLK_Z) {
+		return;
+	}
+	const std::optional<Cheat> cheat = m_codeReader.type(static_cast<char>(key));
+	if (!cheat) {
+		return;
+	}
+	m_sounds.play(Sound::Hint);
+	if (*cheat == Cheat::Levels && m_origin != Origin::Test) { // desde el editor no se sale así: hay cambios sin guardar
+		m_cheats.set(Cheat::Levels, true);
+		openScreen(Screen::Levels);
+		return;
+	}
+	m_cheats.set(*cheat, !m_cheats.has(*cheat));
+	m_session->setCheats(m_cheats);
+	m_codeNotice = m_cheats.has(*cheat) ? tr("{}: on", nameCheat(*cheat)) : tr("{}: off", nameCheat(*cheat));
+	m_codeNoticeLeft = kCodeSeconds;
+}
+
 // Esc: pausa la partida o vuelve a la pantalla anterior.
 void App::goBack() {
 	switch (m_screen) {
@@ -475,6 +506,9 @@ void App::goBack() {
 	case Screen::Options:
 	case Screen::Help:
 		openScreen(m_optionsFrom);
+		break;
+	case Screen::Cheats:
+		openScreen(Screen::Options);
 		break;
 	case Screen::OwnLevel:
 		openScreen(Screen::OwnLevels);
@@ -635,10 +669,11 @@ void App::update(double seconds) {
 	}
 	m_sessionTime += seconds;
 	m_caughtLeft = std::max(0.0, m_caughtLeft - seconds);
+	m_codeNoticeLeft = std::max(0.0, m_codeNoticeLeft - seconds);
 
 	// Se dan todos los pasos de 1/120 s que caben en el tiempo pasado; el resto queda para luego.
 	const PlayerInput input = m_screen == Screen::Playing ? readInput() : PlayerInput{};
-	m_pending += seconds;
+	m_pending += seconds * m_cheats.speed / 100;
 	while (m_pending >= kStepSeconds) {
 		m_session->step(input, kStepSeconds);
 		m_pending -= kStepSeconds;
@@ -693,7 +728,8 @@ void App::draw() {
 			view.height = height * 2 / 3;
 		}
 	} else if (isMap) {
-		scene = buildMapScene(*m_session, m_mapLook, m_mapDistance, m_screen == Screen::Review, m_time);
+		const bool showAll = m_screen == Screen::Review || m_cheats.has(Cheat::Map);
+		scene = buildMapScene(*m_session, m_mapLook, m_mapDistance, showAll, m_time);
 	} else {
 		scene = buildPlayScene(*m_session, m_progress.settings.view, m_pending / kStepSeconds, m_time);
 	}
@@ -741,6 +777,9 @@ void App::draw() {
 	} else {
 		drawScreen();
 	}
+	if (m_codeNoticeLeft > 0 && (m_screen == Screen::Playing || m_screen == Screen::Map)) {
+		drawNotice(m_canvas, m_codeNotice, 84, static_cast<float>(std::min(1.0, m_codeNoticeLeft)));
+	}
 }
 
 std::string App::describe() const {
@@ -753,6 +792,7 @@ std::string App::describe() const {
 		text += " nivel=" + std::to_string(m_levelIndex + 1) + " celda=" + std::to_string(m_session->currentCell()) +
 				" cristales=" + std::to_string(m_session->takenCount()) + " tiempo=" + formatTime(m_session->seconds(), true) +
 				" llaves=" + std::to_string(countKeys(*m_session)) + " atrapado=" + std::to_string(m_session->timesCaught()) + " estrellas=" + std::to_string(m_session->stars()) +
+				(m_session->hasCheated() ? " trucos" : "") +
 				" giro=" + std::to_string(std::lround(m_session->look().yaw * 180 / std::numbers::pi));
 	}
 	return text;

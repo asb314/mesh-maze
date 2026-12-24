@@ -114,9 +114,13 @@ void Guard::moveTo(const Maze& layout, bool gravity, int cell, const Vec3& point
 	const int current = layout.indexAt(m_position);
 	if (current != cell) {
 		if (m_routeFrom != current || m_routeTo != cell) {
+			const std::vector<int> path = findPath(layout, current, cell);
+			if (path.empty()) {
+				return; // el jugador, con el truco de las paredes, se ha metido donde no se llega
+			}
 			m_routeFrom = current;
 			m_routeTo = cell;
-			m_routeNext = findPath(layout, current, cell)[1];
+			m_routeNext = path[1];
 		}
 		goal = gateOf(layout, gravity, current, m_routeNext, m_position);
 	}

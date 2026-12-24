@@ -85,6 +85,9 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 	if (const std::size_t guards = session.guards().size(); guards > 0) {
 		rules += " · " + trCount(static_cast<int>(guards), "1 guard", "{} guards");
 	}
+	if (session.hasCheated()) {
+		rules += std::string(" · ") + tr("cheats");
+	}
 	const float textWidth = std::max(canvas.textWidth(title, 20), canvas.textWidth(rules, 15));
 	canvas.fillRect({14, 12, std::max(150.0f, textWidth + 28), 58}, palette::kPanel, 10);
 	canvas.drawText(title, 20, 28, 15, palette::kText);

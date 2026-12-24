@@ -29,6 +29,7 @@ cpp/
 | `movement.h` | un instante de movimiento, volando (`stepFlight`) o andando (`stepWalk`) |
 | `guard.h` | `Guard`: un vigilante, con su ronda, lo que ve y cómo persigue |
 | `lock.h` | `Lock`: una puerta de color y su llave, dónde se ponen, qué hace falta abrir y el camino entero a la salida |
+| `cheats.h` | `Cheats`: qué trucos están puestos, y los códigos que los ponen |
 | `language.h` | `tr`: los textos del juego en el idioma elegido, y sus traducciones |
 | `level.h` | `Level`, la receta de un nivel, y la lista de los del juego |
 | `blueprint.h` | `Blueprint`: el plano de un nivel, con todo en su sitio. Sale de una receta, de un fichero o del editor |
@@ -94,7 +95,10 @@ cpp/
   junta. Cada panel dice qué capa toca en cada cara. Las grietas, tuberías y lámparas las dibuja el sombreador.
 - La música se calcula en el hilo de sonido de SDL, que la pide cuando le hace falta. El resto del sonido se
   prepara en cada fotograma, unas ocho centésimas de segundo por delante.
-- Las estrellas son 3 bits: salida 1, cristales 2, tiempo 4.
+- Las estrellas son 3 bits: salida 1, cristales 2, tiempo 4. Con trucos solo se gana la primera, y el tiempo no
+  se guarda.
+- `App` tiene los trucos (`Cheats`) y se los pasa a `Session`, que aplica los de la partida. La velocidad y el mapa
+  entero los aplica `App`.
 - `progress.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Los niveles
   propios van igual, con un número sacado de su contenido.
 - `levels/*.txt`: un nivel propio por fichero, siempre en inglés. El formato está en el README.

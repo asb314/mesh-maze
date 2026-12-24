@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/blueprint.h"
+#include "core/cheats.h"
 #include "core/guard.h"
 #include "core/level.h"
 #include "core/lock.h"
@@ -36,6 +37,8 @@ public:
 	void turn(double yaw, double pitch);
 	// Enseña el camino a la salida unos segundos, a cambio de sumar tiempo.
 	void showHint();
+	// Se pueden poner y quitar a media partida.
+	void setCheats(const Cheats& cheats);
 	// Devuelve lo ocurrido desde la última vez que se llamó.
 	std::vector<GameEvent> takeEvents();
 
@@ -57,6 +60,8 @@ public:
 	// ¿Lo persigue algún vigilante?
 	bool isChased() const;
 	int timesCaught() const { return m_timesCaught; }
+	// ¿Se ha jugado algún momento con trucos? Aunque se quiten, cuenta para toda la partida.
+	bool hasCheated() const { return m_hasCheated; }
 
 	const Look& look() const { return m_look; }
 	const Vec3& position() const { return m_position; }
@@ -72,14 +77,16 @@ public:
 	// Por debajo de este tiempo se gana la estrella del reloj.
 	double targetSeconds() const { return m_targetSeconds; }
 	int takenCount() const;
-	bool isHintVisible() const { return m_hintLeft > 0; }
+	bool isHintVisible() const { return m_hintLeft > 0 || m_cheats.has(Cheat::Hint); }
 	bool isFinished() const { return m_finished; }
-	// Estrellas ganadas: suma de Star. Es 0 hasta que se llega a la salida.
+	// Estrellas ganadas: suma de Star. Es 0 hasta que se llega a la salida. Con trucos solo
+	// se gana esa: los cristales y el tiempo ya no tendrían mérito.
 	unsigned stars() const;
 
 private:
 	void placeGuards();
 	void standAtStart();
+	void leaveWalls();
 	void lookAtOpening();
 	void walk(const PlayerInput& input, double seconds);
 	void fly(const PlayerInput& input, double seconds);
@@ -95,6 +102,8 @@ private:
 	std::vector<Crystal> m_crystals;
 	std::vector<Guard> m_guards;
 	int m_timesCaught = 0;
+	Cheats m_cheats;
+	bool m_hasCheated = false;
 	std::vector<GameEvent> m_events;
 
 	Look m_look;

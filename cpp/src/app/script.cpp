@@ -13,6 +13,7 @@ void pushKey(SDL_Scancode key, bool isDown) {
 	SDL_Event event{};
 	event.type = isDown ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
 	event.key.scancode = key;
+	event.key.key = SDL_GetKeyFromScancode(key, SDL_KMOD_NONE, false);
 	event.key.down = isDown;
 	SDL_PushEvent(&event);
 }

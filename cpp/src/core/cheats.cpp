@@ -1,0 +1,68 @@
+#include "core/cheats.h"
+
+#include "core/language.h"
+
+#include <iterator>
+
+namespace meshmaze {
+
+namespace {
+
+// Los de DOOM, para lo más parecido que hay aquí. No hay munición: lo que se gasta es la pista.
+constexpr const char* kCodes[] = {"iddqd", "idclip", "idkfa", "idfa", "iddt", "idclev"};
+static_assert(std::size(kCodes) == kCheatCount);
+constexpr const char* kOldWallsCode = "idspispopd"; // en el primer DOOM, «idclip» era este
+constexpr std::size_t kLongestCode = 10;
+
+} // namespace
+
+bool Cheats::changeGame() const {
+	for (int i = 0; i < kCheatCount; ++i) {
+		if (active[i] && static_cast<Cheat>(i) != Cheat::Levels) {
+			return true;
+		}
+	}
+	return speed != 100;
+}
+
+const char* nameCheat(Cheat cheat) {
+	const char* names[] = {
+		tr("God mode"), tr("Walk through walls"), tr("All the keys"), tr("Endless hint"), tr("Whole map"), tr("All levels open"),
+	};
+	static_assert(std::size(names) == kCheatCount);
+	return names[static_cast<int>(cheat)];
+}
+
+const char* describeCheat(Cheat cheat) {
+	const char* texts[] = {
+		tr("Guards see you and follow you, but can't catch you"),
+		tr("You fly through walls and closed doors"),
+		tr("Every door opens when you get close"),
+		tr("The way is always shown, and costs no time"),
+		tr("The map shows the whole maze, guards included"),
+		tr("Play any level, in any order"),
+	};
+	static_assert(std::size(texts) == kCheatCount);
+	return texts[static_cast<int>(cheat)];
+}
+
+const char* codeOf(Cheat cheat) {
+	return kCodes[static_cast<int>(cheat)];
+}
+
+std::optional<Cheat> CheatCodeReader::type(char letter) {
+	m_typed += letter;
+	if (m_typed.size() > kLongestCode) {
+		m_typed.erase(0, 1);
+	}
+	for (int i = 0; i < kCheatCount; ++i) {
+		const auto cheat = static_cast<Cheat>(i);
+		if (m_typed.ends_with(kCodes[i]) || (cheat == Cheat::Walls && m_typed.ends_with(kOldWallsCode))) {
+			m_typed.clear();
+			return cheat;
+		}
+	}
+	return std::nullopt;
+}
+
+} // namespace meshmaze
