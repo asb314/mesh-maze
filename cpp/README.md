@@ -1,100 +1,100 @@
 # Mesh Maze (C++)
 
-El juego completo: laberintos en 3D, con pasillos en las seis direcciones. Hay 18 niveles con
-tres estrellas cada uno, laberintos al azar con cuatro dificultades y un editor de niveles. Sale de la
-[versión web](../README.md), que sigue aparte como prototipo.
+The full game: 3D mazes with corridors in all six directions. It has 18 levels with three stars each,
+random mazes in four difficulties and a level editor. It grew out of the [web version](../README.md), which
+stays separate as a prototype.
 
-Sale en inglés. Para ponerlo en español: «Options» → «Language». Aquí las opciones se nombran en español.
+The game starts in English. For Spanish: "Options" → "Language".
 
-## Jugar
+## Play
 
-Abrir `build/release/mesh_maze.exe`. La carpeta `release` lleva todas las DLL que necesita.
+Open `build/release/mesh_maze.exe`. The `release` folder contains all the DLLs it needs.
 
-Hay que llegar a la celda dorada. Cada nivel da tres estrellas: llegar, coger todos los cristales y
-tardar menos del tiempo marcado. Se pueden ganar en partidas distintas.
+You have to reach the golden cell. Each level gives three stars: reaching the exit, collecting all the
+crystals and beating the target time. They can be won in different runs.
 
-| Teclado | Mando | Qué hace |
+| Keyboard | Gamepad | What it does |
 |---|---|---|
-| `W` `A` `S` `D` | palanca izquierda | moverse hacia donde miras |
-| `Espacio` `Mayús` | `A` `B`, o los gatillos | subir y bajar; con gravedad, por las escaleras (fuera de ellas, subir es saltar) |
-| Ratón o flechas | palanca derecha | mirar |
-| `1` `2` `3` | `X` | paredes en malla, sólidas o al estilo DOOM |
-| `Tab` | `LB` | mapa de lo explorado; el tiempo sigue corriendo |
-| `H` | `Y` | pista: enseña por dónde seguir 8 segundos y suma 15 al reloj |
-| `Esc` | `Start` | pausa |
-| `F11` | | pantalla completa |
+| `W` `A` `S` `D` | left stick | move towards where you look |
+| `Space` `Shift` | `A` `B`, or the triggers | up and down; with gravity, on the ladders (away from them, up is a jump) |
+| Mouse or arrows | right stick | look around |
+| `1` `2` `3` | `X` | walls as a mesh, solid or DOOM style |
+| `Tab` | `LB` | map of what you have explored; the clock keeps running |
+| `H` | `Y` | hint: shows the way for 8 seconds and adds 15 to the clock |
+| `Esc` | `Start` | pause |
+| `F11` | | full screen |
 
-Las letras del mando son las de Xbox. Vale cualquiera que reconozca SDL; se puede enchufar con el juego
-abierto, y si se desenchufa a media partida, se pone en pausa. Los textos del juego dicen teclas o
-botones según lo último que se haya tocado.
+The gamepad letters are the Xbox ones. Any gamepad that SDL recognizes will do; you can plug it in with the
+game open, and if it is unplugged in the middle of a run, the game pauses. The texts in the game name keys
+or buttons depending on which you touched last.
 
-Desde el nivel 5, el laberinto está partido en zonas, cada una con su pared: ladrillo, piedra, metal, madera
-o azulejo. Una zona es un trozo seguido, así que si cambia la pared, has pasado a otra parte. En la malla se
-distinguen por el dibujo de las líneas, y en el mapa, por el color de los puntos. Las grietas, las tuberías y
-las lámparas, que solo salen en las otras dos vistas, están siempre en los mismos sitios de cada nivel y
-sirven de referencia. En los laberintos al azar a tu gusto, la opción es «Pared: Por zonas».
+From level 5 on, the maze is split into zones, each with its own walls: brick, stone, metal, wood or tile.
+A zone is one connected piece, so if the walls change, you have moved to another part. In the mesh view you
+tell them apart by the pattern of the lines, and on the map, by the color of the dots. The cracks, pipes and
+lamps, which only appear in the other two views, are always in the same places in each level and serve as
+landmarks. In custom random mazes, the option is "Wall: By zones".
 
-En unos niveles se vuela en todas las direcciones. En otros hay gravedad: se anda, los pasos verticales
-son trampillas con escalera y pisar una te hace caer, sin daño.
+In some levels you fly in all directions. In others there is gravity: you walk, the vertical passages are
+hatches with a ladder, and stepping on one makes you fall, without damage.
 
-### Los laberintos al azar
+### Random mazes
 
-Cada vez sale uno distinto. Se elige la dificultad:
+You get a different one each time. You choose the difficulty:
 
-| Dificultad | Tamaño | Qué trae | Lo que se tarda, más o menos |
+| Difficulty | Size | What it adds | How long it takes, roughly |
 |---|---|---|---|
-| Fácil | 4 o 5 | nada | 1 minuto |
-| Media | 5 o 6 | un vigilante o una puerta | 3 minutos |
-| Difícil | 7 | dos vigilantes o dos puertas | 7 minutos |
-| Extrema | 8 o 9 | tres vigilantes o tres puertas | 11 minutos |
+| Easy | 4 or 5 | nothing | 1 minute |
+| Medium | 5 or 6 | one guard or one door | 3 minutes |
+| Hard | 7 | two guards or two doors | 7 minutes |
+| Extreme | 8 or 9 | three guards or three doors | 11 minutes |
 
-La gravedad y los pasillos largos se echan a suertes. Los tiempos son la mediana de un jugador simulado que
-no conoce el laberinto: lo más corto y lo más largo se alejan bastante. Con «A mi gusto» se elige todo a
-mano, de tamaño 3 a 12.
+Gravity and long corridors are left to chance. The times are the median of a simulated player who does not
+know the maze: the shortest and the longest runs are quite far from it. With "Custom" you choose everything
+by hand, from size 3 to 12.
 
-Las dificultades están en `src/core/difficulty.cpp`.
+The difficulties are in `src/core/difficulty.cpp`.
 
-### El editor de niveles
+### The level editor
 
-«Mis niveles» («My levels») → «Nuevo nivel», o «Editar» en uno que ya exista. Se maneja con ratón y teclado.
+"My levels" → "New level", or "Edit" on an existing one. You use it with mouse and keyboard.
 
-En medio está el plano de una planta y, a la derecha, el nivel entero en 3D; `Tab` los cambia de sitio. Se
-edita igual en los dos: en el 3D se pincha en el punto de cada celda. Un nivel nuevo tiene tres plantas; con una
-sola, el laberinto es 2D.
+In the middle is the plan of one floor and, on the right, the whole level in 3D; `Tab` swaps them. Editing
+works the same in both: in 3D you click on the dot of each cell. A new level has three floors; with only one,
+the maze is 2D.
 
-| Tecla | Herramienta | Botón izquierdo | Botón derecho |
+| Key | Tool | Left button | Right button |
 |---|---|---|---|
-| `1` | Pasos | arrastrar abre un pasillo; un clic junto a una pared la quita o la pone | arrastrar lo cierra |
-| `2` | Subidas | abre el paso a la planta de encima | lo cierra |
-| `3` `4` | Inicio y salida | los pone o los arrastra | |
-| `5` | Cristales | pone; también arrastrando | quita |
-| `6` | Vigilantes | pone, elige o arrastra uno | quita |
-| `7` | Puertas | junto a un lado de la celda, o en `▲` `▼`, la puerta; en el medio, su llave | quita |
-| `8` | Paredes | de qué son las de esa celda | las deja lisas |
+| `1` | Passages | dragging opens a corridor; a click next to a wall removes it or puts it back | dragging closes it |
+| `2` | Ways up | opens the way to the floor above | closes it |
+| `3` `4` | Start and exit | places or drags them | |
+| `5` | Crystals | adds them; also by dragging | removes them |
+| `6` | Guards | adds, selects or drags one | removes it |
+| `7` | Doors | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key | removes it |
+| `8` | Walls | what the walls of that cell are made of | makes them plain |
 
-- **Vigilantes**: al elegir uno se ve por dónde anda, y se decide si va al azar, está quieto o hace una ronda.
-  Con «De ronda», cada clic añade un punto; vuelve a empezar al acabar.
-- **Plantas**: la rueda, `RePág` y `AvPág` o los números de la izquierda. Si se cambia de planta a medio
-  arrastrar un pasillo, el pasillo sube o baja.
-- **3D**: arrastrar el fondo lo gira y la rueda lo acerca. La planta del plano sale encendida y las demás,
-  apagadas.
-- **Camino a la salida**: el botón «Salida · a 32 pasos» lo dibuja, pasando por las llaves que hagan falta. Se ve
-  de un vistazo si los cristales quedan fuera de él y los vigilantes, en medio.
-- **Probar**: `F5` juega el nivel desde el principio y `F6`, desde la celda que señala el ratón. `F5` o `Esc`
-  vuelven al editor, que está como se dejó.
-- **Fallos**: abajo dice si el nivel se puede terminar y qué sobra o falta. Un clic ahí enseña dónde. Un
-  nivel a medias se puede guardar, pero no jugar.
-- `Ctrl+Z` y `Ctrl+Y` deshacen y rehacen hasta 200 pasos; `Ctrl+S` guarda.
-- «Pasillos al azar» hace un laberinto nuevo sin tocar lo demás: es buen punto de partida.
+- **Guards**: selecting one shows where it walks, and lets you choose whether it moves at random, stands
+  still or follows a route. With "Route", each click adds a stop; at the end it starts again.
+- **Floors**: the wheel, `Page Up` and `Page Down`, or the numbers on the left. If you change floor while
+  dragging a corridor, the corridor goes up or down.
+- **3D**: dragging the background turns it and the wheel zooms. The floor shown on the plan is bright and
+  the others are dimmed.
+- **Way out**: the "Way out · 32 steps" button draws it, passing by any keys it needs. You can see at a
+  glance whether the crystals are off the path and the guards are on it.
+- **Test**: `F5` plays the level from the start and `F6`, from the cell under the mouse. `F5` or `Esc` go
+  back to the editor, just as you left it.
+- **Problems**: the bottom line says whether the level can be finished and what is missing or left over.
+  Click on it to see where. An unfinished level can be saved, but not played.
+- `Ctrl+Z` and `Ctrl+Y` undo and redo up to 200 steps; `Ctrl+S` saves.
+- "Random passages" makes a new maze without touching the rest: a good starting point.
 
-### Mis niveles
+### My levels
 
-Cada nivel propio es un fichero de texto en `%APPDATA%\Mesh Maze\levels`. La primera vez hay uno de ejemplo.
-Para compartir un nivel basta con pasar su fichero; para añadir uno, copiarlo en esa carpeta («Abrir la
-carpeta» la enseña). Un laberinto al azar que guste se guarda ahí desde la pausa o al terminarlo.
+Each level of your own is a text file in `%APPDATA%\Mesh Maze\levels`. The first time, there is an example.
+To share a level, just send its file; to add one, copy it into that folder ("Open the folder" shows it). If
+you like a random maze, you can save it there from the pause menu or when you finish it.
 
-El fichero está dibujado, planta a planta, y también se puede cambiar con cualquier editor de texto. Va siempre
-en inglés, sea cual sea el idioma del juego, para poder compartirlo:
+The file is a drawing, floor by floor, and you can also change it with any text editor. It is always in
+English, whatever the language of the game, so that it can be shared:
 
 ```
 mesh-maze 1
@@ -117,77 +117,78 @@ floor 2
 +---+---+---+
 ```
 
-- `S` inicio (*start*), `E` salida (*exit*), `*` cristal, `1` `2` `3` vigilantes.
-- `a` `b` `c` son las llaves, y `A` `B` `C`, sus puertas: violeta, naranja y blanca. Una puerta va en el
-  hueco de una pared, o en lugar de `^` si está en una trampilla.
-- `^`: se puede subir a la planta de encima. Es lo único que se apunta en vertical, y solo en la de abajo.
-- Cada celda tiene tres letras de ancho; dentro de ella, el orden da igual.
-- Un vigilante va al azar (`random`), quieto (`still`) o de ronda (`route`) por unos puntos: columna, planta y
-  fila, desde 1.
-- Son opcionales `tip:`, el consejo que sale al empezar; `seed:`, que decide las grietas y los paseos al azar; y
-  un bloque `walls 1` por planta, con una letra por celda: `B` ladrillo, `S` piedra, `M` metal, `W` madera,
-  `T` azulejo y `.` lisa.
-- Mide lo que mida el dibujo: de 2 a 24 celdas de ancho y de fondo y hasta 12 plantas, con 2000 celdas en
-  total. Con una sola planta es un laberinto en 2D.
+- `S` start, `E` exit, `*` crystal, `1` `2` `3` guards.
+- `a` `b` `c` are the keys, and `A` `B` `C`, their doors: violet, orange and white. A door goes in the gap of
+  a wall, or in place of `^` if it is in a hatch.
+- `^`: there is a way to the floor above. It is the only vertical mark, and it goes only on the lower floor.
+- Each cell is three letters wide; the order inside it does not matter.
+- A guard is `random`, `still` or on a `route` through some stops: column, floor and row, counting from 1.
+- Optional lines: `tip:`, the tip shown at the start; `seed:`, which decides the cracks and the random
+  walks; and one `walls 1` block per floor, with one letter per cell: `B` brick, `S` stone, `M` metal, `W`
+  wood, `T` tile and `.` plain.
+- The drawing sets the size: from 2 to 24 cells wide and deep and up to 12 floors, with 2000 cells in all.
+  With a single floor it is a 2D maze.
 
-Si algo está mal escrito, el juego dice qué y en qué línea. También avisa si no se puede terminar.
+If something is written wrong, the game says what and on which line. It also warns you if the level cannot be
+finished.
 
-El récord de un nivel propio va con su contenido: si se cambia el nivel, empieza de cero; si solo se cambia
-el nombre, no.
+The record of a level of your own goes with its content: if you change the level, it starts from zero; if you
+only change its name, it does not.
 
-### Los vigilantes
+### Guards
 
-Son luces rojas que patrullan los pasillos. Salen en los niveles 13, 14, 15 y 18, y en los
-laberintos al azar (de 0 a 3).
+They are red lights that patrol the corridors. They appear in levels 13, 14, 15 and 18, and in random mazes
+(from 0 to 3).
 
-- Ven en línea recta, hasta 5 celdas. Al descubrirte se paran un momento y luego te siguen, algo más
-  despacio que tú; por las escaleras, a la mitad. Si te pierden de vista dos segundos y medio, vuelven a su
-  ronda.
-- Si te tocan, vuelves al principio. Conservas los cristales y lo explorado; el reloj no se para. La celda
-  de inicio es un refugio: ahí ni te ven ni te atrapan.
-- En la vista de malla se ven a través de las paredes. En las otras dos hay que guiarse por su luz y por su
-  zumbido, que suena por el lado por el que llegarían.
-- Donde hay vigilantes, el laberinto tiene más pasos abiertos, para poder rodearlos.
-- Las puertas de color no los paran, pero cerradas les tapan la vista.
+- They see in a straight line, up to 5 cells. When they spot you they stop for a moment and then follow you,
+  a little slower than you; on ladders, at half speed. If they lose sight of you for two and a half seconds,
+  they go back to their round.
+- If they touch you, you go back to the start. You keep the crystals and what you have explored; the clock
+  does not stop. The starting cell is a refuge: there they neither see you nor catch you.
+- In the mesh view you see them through the walls. In the other two you have to go by their light and their
+  hum, which comes from the side they would reach you from.
+- Where there are guards, the maze has more open passages, so that you can go around them.
+- The colored doors do not stop them, but closed ones block their view.
 
-Para cambiar su velocidad o su memoria, están al principio de `src/core/guard.cpp`.
+To change their speed or their memory, see the top of `src/core/guard.cpp`.
 
-### Las llaves y las puertas
+### Keys and doors
 
-Hay puertas violetas, naranjas y blancas, y cada una se abre con la llave de su color. Salen en los niveles
-16, 17 y 18, y en los laberintos al azar (de 0 a 3).
+There are violet, orange and white doors, and each one opens with the key of its color. They appear in levels
+16, 17 and 18, and in random mazes (from 0 to 3).
 
-- Las llaves se cogen al pasar. Si se tiene la suya, la puerta se abre sola al acercarse y ya no se cierra.
-- La llave de una puerta está siempre antes de ella, así que no hay forma de quedarse encerrado.
-- Las puertas que hay son justo las del camino a la salida: hay que abrirlas todas.
-- Arriba se ve qué llaves se tienen. La tecla que lleva a una puerta cerrada se ve hueca, con el borde de su
-  color, y el mapa enseña las llaves y las puertas desde el principio.
-- La pista lleva a lo siguiente que hace falta: la llave, su puerta o la salida.
-- Si un vigilante te atrapa, conservas las llaves y las puertas siguen abiertas.
+- You pick up keys by passing over them. If you have its key, a door opens by itself when you get close, and
+  it never closes again.
+- The key of a door is always before it, so you cannot get locked in.
+- The only doors are the ones on the way to the exit: you have to open them all.
+- The top of the screen shows which keys you have. The key light that leads to a closed door is hollow, with a
+  border of the door's color, and the map shows the keys and the doors from the start.
+- The hint leads to the next thing you need: the key, its door or the exit.
+- If a guard catches you, you keep the keys and the doors stay open.
 
-Muchas puertas y vigilantes en un laberinto pequeño salen a veces muy difíciles: los pasillos son
-estrechos y no siempre hay por dónde rodear.
+Many doors and guards in a small maze sometimes make it very hard: the corridors are narrow and there is not
+always a way around.
 
-### El sonido
+### Sound
 
-Conviene jugar con auriculares: el sonido ayuda a orientarse.
+Headphones are recommended: the sound helps you find your way.
 
-- La salida canta. Se oye a unas diez celdas de camino y suena por el lado por el que se llega. Si hay una
-  puerta cerrada en medio, calla.
-- En los pasillos largos y rectos hay eco y corre algo de aire. En los recodos, no.
-- La música va aparte: en Opciones se baja o se quita. Mientras te persiguen baja sola, para que se oiga el
-  zumbido del vigilante.
+- The exit sings. You hear it from about ten cells away along the path, from the side you would reach it by.
+  If there is a closed door in between, it is silent.
+- Long, straight corridors have an echo and a light breeze. Bends do not.
+- The music is separate: you can turn it down or off in "Options". While you are being chased it gets quieter
+  by itself, so that you can hear the guard's hum.
 
-## Compilar
+## Build
 
-Hace falta [CMake](https://cmake.org) 3.21 o posterior y [MSYS2](https://www.msys2.org) en `C:\msys64`,
-con estos paquetes (en su terminal UCRT64):
+You need [CMake](https://cmake.org) 3.21 or later and [MSYS2](https://www.msys2.org) in `C:\msys64`, with
+these packages (from its UCRT64 terminal):
 
 ```
 pacman -S mingw-w64-ucrt-x86_64-{gcc,make,sdl3,sdl3-ttf}
 ```
 
-Desde esta carpeta, en cualquier terminal:
+From this folder, in any terminal:
 
 ```
 cmake --preset release
@@ -195,39 +196,38 @@ cmake --build --preset release
 ctest --preset release
 ```
 
-Para depurar, lo mismo con `debug`.
+To debug, the same with `debug`.
 
-## Por dónde empezar a leer el código
+## Where to start reading the code
 
-1. `src/core/level.cpp`: la lista de niveles. Añadir uno es añadir una línea, y su traducción en `language.cpp`.
-2. `src/core/blueprint.h`: el plano de un nivel, lo que hay antes de empezar a jugar.
-3. `src/core/session.cpp`: qué pasa en una partida.
-4. `src/app/app.cpp`: cómo se junta todo en cada fotograma.
-5. `src/core/editor.cpp`: qué hace cada herramienta del editor.
-6. `src/render/shaders.h`: cómo se pintan las paredes. Es la parte más técnica.
+1. `src/core/level.cpp`: the list of levels. Adding one takes one line, plus its translation in `language.cpp`.
+2. `src/core/blueprint.h`: the plan of a level, everything that exists before you start playing.
+3. `src/core/session.cpp`: what happens during a run.
+4. `src/app/app.cpp`: how it all comes together in each frame.
+5. `src/core/editor.cpp`: what each editor tool does.
+6. `src/render/shaders.h`: how the walls are painted. It is the most technical part.
 
-[schema.md](schema.md) dice qué hay en cada fichero.
+[schema.md](schema.md) says what is in each file. It is in Spanish, like the code comments.
 
-### Los idiomas
+### Languages
 
-En el código, los textos que ve el jugador se escriben en inglés y dentro de `tr`: `tr("Play")`. La traducción se
-añade en `src/core/language.cpp`. Una prueba busca en el código los textos sin traducir y avisa si falta alguno.
-Para otro idioma hacen falta otra tabla en ese fichero y su nombre en `kLanguageNames` (`src/app/screens.cpp`).
+In the code, the texts the player sees are written in English and inside `tr`: `tr("Play")`. The translation
+goes in `src/core/language.cpp`. A test searches the code for untranslated texts and fails if any is missing.
+Another language needs its own table in that file and its name in `kLanguageNames` (`src/app/screens.cpp`).
 
-## Probar el juego sin tocarlo
+## Test the game without touching it
 
-`mesh_maze.exe --script script.txt` juega solo, sin enseñar la ventana, y guarda capturas. Las órdenes
-están en `src/app/script.h`. Un guion no hace ruido ni toca el progreso guardado.
+`mesh_maze.exe --script script.txt` plays by itself, without showing the window, and saves screenshots. The
+commands are in `src/app/script.h`. A script makes no noise and does not touch the saved progress.
 
-## Detalles que no se ven a simple vista
+## Things you might not expect
 
-- El progreso y las opciones se guardan en `%APPDATA%\Mesh Maze\progress.txt`, en texto. Borrarlo
-  empieza de cero; los niveles propios están aparte. Con `--data otra/progress.txt`, los dos van a esa carpeta.
-  Antes se llamaba `progreso.txt`: al abrir el juego se le cambia el nombre solo.
-- La misma semilla da el mismo laberinto que en la versión web. Una prueba lo vigila: si cambia el
-  generador, cambian todos los niveles. Con vigilantes o puertas no coincide, porque se abren y se
-  cierran pasos.
-- La partida avanza a pasos fijos de 1/120 s, así que va igual en cualquier pantalla.
-- No hay ficheros de imagen ni de sonido: las texturas y los sonidos se calculan con código al arrancar.
-- El texto usa las fuentes de Windows (Segoe UI).
-- Solo se ha probado en Windows. Necesita una tarjeta gráfica con OpenGL 3.3.
+- Progress and options are saved in `%APPDATA%\Mesh Maze\progress.txt`, as text. Deleting it starts from
+  zero; your own levels are separate. With `--data other/progress.txt`, both go to that folder. The file used
+  to be called `progreso.txt`: the game renames it by itself when it opens.
+- The same seed gives the same maze as in the web version. A test guards this: if the generator changes, all
+  the levels change. With guards or doors they do not match, because passages are opened and closed.
+- The game advances in fixed steps of 1/120 s, so it runs the same on any screen.
+- There are no image or sound files: textures and sounds are computed by the code at startup.
+- The text uses the Windows fonts (Segoe UI).
+- It has only been tested on Windows. It needs a graphics card with OpenGL 3.3.

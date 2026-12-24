@@ -1,66 +1,68 @@
 # Mesh Maze
 
-Laberinto cúbico en 3D de verdad: los pasillos van en las seis direcciones y hay que llegar a la
-salida, la celda con luz dorada. Se juega desde dentro, con las paredes en malla, sólidas o al
-estilo DOOM, o desde fuera, viendo todo el laberinto como una red de nodos y pasillos.
+A truly 3D cubic maze: corridors run in all six directions and you have to reach the exit, the cell with
+the golden light. You play it from the inside, with the walls as a mesh, solid or DOOM style, or from the
+outside, seeing the whole maze as a network of nodes and corridors.
 
-Este es el prototipo web. El juego completo, con niveles, está en [cpp/](cpp/README.md). La idea parte de [3D Maze](https://github.com/chrisraff/3d-maze), de Chris Raff; el
-código es propio, no lleva nada suyo.
+This is the web prototype. The full game, with levels, is in [cpp/](cpp/README.md). The idea comes from
+[3D Maze](https://github.com/chrisraff/3d-maze), by Chris Raff; the code is original and contains none of his.
 
-## Ejecutar
+## Run it
 
-Abrir `index.html` con doble clic. No hay que instalar ni compilar nada, ni hace falta servidor.
+Double-click `index.html`. There is nothing to install or build, and no server is needed.
 
-Pruebas (Node.js ≥ 20; se han pasado con Node 24), desde esta carpeta:
+Tests (Node.js ≥ 20; last run with Node 24), from this folder:
 
 ```
 node --test
 ```
 
-## Cómo se juega
+## How to play
 
-| Tecla | Dentro (malla, sólido, DOOM) | Exterior |
+| Key | Inside (mesh, solid, DOOM) | Outside |
 |---|---|---|
-| `W` `S` | adelante y atrás, hacia donde miras | alejarse y acercarse, celda a celda |
-| `A` `D` | a los lados | izquierda y derecha |
-| `Espacio` `Mayús` | subir y bajar | subir y bajar |
-| Ratón | clic para capturarlo y mirar; `Esc` lo suelta | arrastrar para girar, rueda para el zoom |
-| Flechas | mirar | girar |
+| `W` `S` | forwards and backwards, towards where you look | away and closer, cell by cell |
+| `A` `D` | sideways | left and right |
+| `Space` `Shift` | up and down | up and down |
+| Mouse | click to capture it and look around; `Esc` releases it | drag to turn, wheel to zoom |
+| Arrows | look | turn |
 
-- `1` malla · `2` sólido · `3` exterior · `4` DOOM · `Tab` pasa a la siguiente vista.
-- La vista DOOM es la sólida con la luz de aquel juego: solo depende de la profundidad y baja a
-  escalones. Llega más lejos que en la sólida, para ver cómo se estrecha el pasillo.
-- `L` pasillos largos: tramos rectos de más celdas, para que se note la profundidad. Cambia la forma
-  del laberinto, así que empieza otro. Se recuerda.
-- `G` pone o quita la gravedad (ver abajo). Se recuerda.
-- `T` cambia la textura de las vistas sólida y DOOM: ladrillo, piedra, metal o lisa. Se recuerda la elegida.
-- Al llegar a la salida, un aviso a pantalla completa da el tiempo y las celdas pisadas. `Intro`
-  empieza otro laberinto; «Ver el recorrido» lo enseña desde fuera.
-- `H` pista: pinta en amarillo el camino a la salida. `N` laberinto nuevo.
-- **Por dónde se puede ir:** en la barra de abajo se encienden las teclas que llevan a algún sitio,
-  en blanco si no has cruzado ese paso y en verde si sí. Avisan también de los pasos que quedan
-  encima, debajo o detrás. En la malla, además, los pasos de tu celda llevan un marco fino con los
-  mismos colores: lo que no tiene marco es pared.
-- En el exterior, en blanco, los pasillos que salen de tu celda y, en verde, los recorridos.
-- Tamaño de 3 a 12 celdas de lado.
-- La dirección guarda tamaño, semilla y pasillos largos (`#size=5&seed=malla&long=1`): copiarla
-  repite el laberinto.
+- `1` mesh · `2` solid · `3` outside · `4` DOOM · `Tab` goes to the next view.
+- The DOOM view is the solid one with the lighting of that game: it depends only on depth and fades in
+  steps. It reaches further than the solid view, so you can see the corridor narrow.
+- `L` long corridors: straight stretches of more cells, to make the depth show. It changes the shape of
+  the maze, so it starts another one. The choice is remembered.
+- `G` turns gravity on or off (see below). The choice is remembered.
+- `T` changes the texture of the solid and DOOM views: brick, stone, metal or plain. The choice is remembered.
+- When you reach the exit, a full-screen notice shows the time and the cells visited. `Enter` starts
+  another maze; "See your route" shows your route from the outside.
+- `H` hint: paints the way to the exit in yellow. `N` new maze.
+- **Where you can go:** in the bar at the bottom, the keys that lead somewhere light up, in white if you
+  have not crossed that passage and in green if you have. They also tell you about passages above, below or
+  behind you. In the mesh view, the passages of your cell also have a thin frame in the same colors:
+  anything without a frame is a wall.
+- In the outside view, the corridors that leave your cell are white and the ones you have taken, green.
+- Size from 3 to 12 cells per side.
+- The address holds the size, the seed and long corridors (`#size=5&seed=mesh&long=1`): copy it to get the
+  same maze again.
 
-## Con gravedad
+## With gravity
 
-Se anda por el suelo en vez de volar. Los pasos verticales son trampillas en una esquina de la celda,
-con una escalera; alrededor siempre queda suelo para rodearlas.
+You walk on the floor instead of flying. Vertical passages are hatches in a corner of the cell, with a
+ladder; there is always floor around them to walk past.
 
-- `Espacio` sube por la escalera si estás en ella; en otro sitio, salta. `Mayús` baja agarrado.
-- Al soltar las teclas te quedas agarrado. Echa a andar para bajarte; si aún estás a media
-  trampilla, terminas de subir.
-- Si pisas una trampilla sin agarrarte, te caes. No hay daño.
-- La vista exterior no cambia: ahí te mueves de celda en celda, sin gravedad.
+- `Space` climbs the ladder if you are on it; anywhere else, it jumps. `Shift` goes down holding on.
+- When you release the keys you stay on the ladder. Start walking to get off; if you are still halfway
+  through the hatch, you finish climbing.
+- If you step on a hatch without holding on, you fall. It does no damage.
+- The outside view does not change: there you move from cell to cell, without gravity.
 
-## Detalles que no se ven a simple vista
+## Things you might not expect
 
-- Los `.js` son scripts clásicos, no módulos ES: los módulos no cargan desde `file://`.
-- Las texturas las genera `src/textures.js`: desde `file://`, el navegador no deja usar imágenes
-  sueltas en WebGL. La primera vez que se usa cada una hay una pausa de medio segundo a un segundo.
-- Necesita WebGL2, teclado y ratón. No hay controles táctiles.
-- Cambiar `CORRIDOR_BIAS`, `STRAIGHT_BIAS` o el generador cambia el laberinto de cada semilla. Una prueba lo vigila.
+- The `.js` files are classic scripts, not ES modules: modules do not load from `file://`.
+- The textures are generated by `src/textures.js`: from `file://`, the browser does not allow separate image
+  files in WebGL. The first time each one is used there is a pause of half a second to a second.
+- It needs WebGL2, a keyboard and a mouse. There are no touch controls.
+- Changing `CORRIDOR_BIAS`, `STRAIGHT_BIAS` or the generator changes the maze of every seed. A test guards
+  against it.
+- The game and the READMEs are in English; the code comments and [schema.md](schema.md) are in Spanish.

@@ -249,11 +249,11 @@ const game = (() => {
 		document.exitPointerLock?.();
 		const shortest = Maze.findPath(state.maze, state.maze.start, state.maze.exit).length;
 		const lines = [
-			`Tiempo: ${formatTime(state.elapsed)}`,
-			`Celdas pisadas: ${state.visitedCells.size} (el camino directo son ${shortest})`,
+			`Time: ${formatTime(state.elapsed)}`,
+			`Cells visited: ${state.visitedCells.size} (the direct way is ${shortest})`,
 		];
 		if (state.hintUsed) {
-			lines.push("Con pista");
+			lines.push("With a hint");
 		}
 		find("win-text").textContent = lines.join("\n");
 		find("win").hidden = false;
@@ -535,7 +535,7 @@ const game = (() => {
 		}
 		const distance = Math.hypot(...[x, y, z].map((v, axis) => v - state.position[axis]));
 		const marker = find("marker");
-		marker.textContent = `salida · ${distance.toFixed(1)}`;
+		marker.textContent = `exit · ${distance.toFixed(1)}`;
 		marker.style.left = `${(px + 1) * 50}%`;
 		marker.style.top = `${(1 - py) * 50}%`;
 	}

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -11,14 +11,14 @@
 		<div id="marker"></div>
 
 		<header class="bar">
-			<div class="group" role="group" aria-label="Vista">
-				<button type="button" data-view="mesh">1 Malla</button>
-				<button type="button" data-view="solid">2 Sólido</button>
-				<button type="button" data-view="outside">3 Exterior</button>
+			<div class="group" role="group" aria-label="View">
+				<button type="button" data-view="mesh">1 Mesh</button>
+				<button type="button" data-view="solid">2 Solid</button>
+				<button type="button" data-view="outside">3 Outside</button>
 				<button type="button" data-view="depth">4 DOOM</button>
 			</div>
 			<label>
-				Tamaño
+				Size
 				<select id="size">
 					<option>3</option>
 					<option>4</option>
@@ -33,19 +33,19 @@
 				</select>
 			</label>
 			<label>
-				Textura (T)
+				Texture (T)
 				<select id="texture">
-					<option value="brick">Ladrillo</option>
-					<option value="stone">Piedra</option>
+					<option value="brick">Brick</option>
+					<option value="stone">Stone</option>
 					<option value="metal">Metal</option>
-					<option value="plain">Lisa</option>
+					<option value="plain">Plain</option>
 				</select>
 			</label>
-			<button type="button" id="long" aria-pressed="false">Pasillos largos (L)</button>
-			<button type="button" id="gravity" aria-pressed="false">Gravedad (G)</button>
-			<button type="button" id="new">Nuevo (N)</button>
-			<button type="button" id="hint">Pista (H)</button>
-			<span class="status"><span id="time">0:00</span> · semilla <span id="seed"></span></span>
+			<button type="button" id="long" aria-pressed="false">Long corridors (L)</button>
+			<button type="button" id="gravity" aria-pressed="false">Gravity (G)</button>
+			<button type="button" id="new">New (N)</button>
+			<button type="button" id="hint">Hint (H)</button>
+			<span class="status"><span id="time">0:00</span> · seed <span id="seed"></span></span>
 		</header>
 
 		<footer class="bar keys">
@@ -54,21 +54,21 @@
 				<kbd data-code="KeyA">A ←</kbd>
 				<kbd data-code="KeyS">S ↓</kbd>
 				<kbd data-code="KeyD">D →</kbd>
-				<kbd data-code="Space">Espacio: subir</kbd>
-				<kbd data-code="ShiftLeft">Mayús: bajar</kbd>
+				<kbd data-code="Space">Space: up</kbd>
+				<kbd data-code="ShiftLeft">Shift: down</kbd>
 			</span>
-			<span>tecla encendida = hay paso · en verde = ya pisado</span>
-			<span>clic y ratón, o flechas: mirar / girar</span>
-			<span>rueda: zoom exterior</span>
-			<span><kbd>Tab</kbd> cambiar vista</span>
+			<span>key lit = there is a way · green = already taken</span>
+			<span>click and mouse, or arrows: look / turn</span>
+			<span>wheel: zoom outside</span>
+			<span><kbd>Tab</kbd> change view</span>
 		</footer>
 
 		<section id="win" role="alertdialog" aria-labelledby="win-title" hidden>
 			<div class="card">
-				<h1 id="win-title">¡Has llegado a la salida!</h1>
+				<h1 id="win-title">You reached the exit!</h1>
 				<p id="win-text"></p>
-				<button type="button" id="again">Otro laberinto (Intro)</button>
-				<button type="button" id="review">Ver el recorrido</button>
+				<button type="button" id="again">Another maze (Enter)</button>
+				<button type="button" id="review">See your route</button>
 			</div>
 		</section>
 

@@ -256,7 +256,7 @@ const Renderer = (() => {
 	function create(canvas) {
 		const gl = canvas.getContext("webgl2", { antialias: true });
 		if (!gl) {
-			throw new Error("Este navegador no tiene WebGL2.");
+			throw new Error("This browser does not support WebGL2.");
 		}
 		const wallProgram = createProgram(gl, WALL_VERTEX, WALL_FRAGMENT);
 		const lineProgram = createProgram(gl, LINE_VERTEX, COLOR_FRAGMENT);
