@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 namespace meshmaze {
 
@@ -28,13 +29,22 @@ constexpr double kLadderRange = 9;
 constexpr double kLadderRangeMesh = 2.5;
 constexpr double kWebRange = 6;
 
-void addExitAndCrystals(Scene& scene, const Session& session, double time, double lineWidth) {
-	const Maze& maze = session.maze();
+// Qué celdas se enseñan. En la partida, todas; en el mapa, las que se han visto.
+using CellFilter = std::function<bool(int cell)>;
+bool showEveryCell(int) {
+	return true;
+}
+
+void addExit(Scene& scene, const Maze& maze, double time) {
 	const Vec3 exit = centerOf(maze.cellOf(maze.exit));
-	scene.addCube(exit, 0.22, time, palette::kExit, lineWidth);
+	scene.addCube(exit, 0.22, time, palette::kExit, 3);
 	scene.addGem(exit, 0.15, -time, palette::kExit);
+}
+
+void addCrystals(Scene& scene, const Session& session, double time, const CellFilter& isShown) {
+	const Maze& maze = session.maze();
 	for (const Crystal& crystal : session.crystals()) {
-		if (!crystal.taken) {
+		if (!crystal.taken && isShown(crystal.cell)) {
 			const double bob = 0.03 * std::sin(time * 2 + crystal.cell); // sube y baja un poco
 			scene.addGem(centerOf(maze.cellOf(crystal.cell)) + Vec3{0, bob, 0}, 0.14, time, palette::kCrystal);
 		}
@@ -376,9 +386,9 @@ void addKey(Scene& scene, const Vec3& center, double time, const Color3& color) 
 	scene.addLine(at(0, -0.1), at(0.055, -0.1), color, 7);
 }
 
-void addKeys(Scene& scene, const Session& session, double time) {
+void addKeys(Scene& scene, const Session& session, double time, const CellFilter& isShown) {
 	for (const Lock& lock : session.locks()) {
-		if (!lock.hasKey) {
+		if (!lock.hasKey && isShown(lock.keyCell)) {
 			addKey(scene, centerOf(session.maze().cellOf(lock.keyCell)), time, palette::kLocks[lock.color]);
 		}
 	}
@@ -445,9 +455,10 @@ Scene buildPlayScene(const Session& session, const std::vector<int>& hint, WallV
 	scene.flashlight = session.isFlashlightOn() ? 1 : 0;
 	scene.exitLight = 1.5 + 0.25 * std::sin(time * 3); // late despacio, para llamar la atención
 
-	addExitAndCrystals(scene, session, time, 3);
+	addExit(scene, maze, time);
+	addCrystals(scene, session, time, showEveryCell);
 	addDoors(scene, session);
-	addKeys(scene, session, time);
+	addKeys(scene, session, time, showEveryCell);
 	if (!session.hasFlashlight()) {
 		addFlashlight(scene, centerOf(maze.cellOf(session.blueprint().flashlight)), time);
 	}
@@ -489,7 +500,7 @@ Scene buildPlayScene(const Session& session, const std::vector<int>& hint, WallV
 	return scene;
 }
 
-Scene buildMapScene(const Session& session, const Look& look, double distance, bool showAll, double time, int brightFloor) {
+Scene buildMapScene(const Session& session, const Look& look, double distance, MapScope scope, double time, int brightFloor) {
 	const Maze& maze = session.maze();
 	const Vec3 center = {maze.size[0] / 2.0, maze.size[1] / 2.0, maze.size[2] / 2.0}; // y también medio lado
 	Scene scene;
@@ -498,27 +509,33 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, b
 	scene.focus = distance;
 	scene.fade = 1.6 / maze.longestSide(); // lo de atrás se apaga: sin eso, es una maraña plana
 
+	const Discovery& discovery = session.discovery();
+	const bool showAll = scope != MapScope::Discovered;
+	const auto isShown = [&](int cell) { return showAll || discovery.hasSeenInside(cell); };
+	const auto isSideShown = [&](int cell, int direction) { return showAll || discovery.knowsSide(maze, cell, direction); };
+
 	scene.addBox(center, center, palette::kFrame, 1.5);
-	addExitAndCrystals(scene, session, time, 3);
-	if (!session.hasFlashlight()) {
+	addExit(scene, maze, time); // siempre: durante la partida, su etiqueta ya dice dónde está
+	addCrystals(scene, session, time, isShown);
+	if (!session.hasFlashlight() && isShown(session.blueprint().flashlight)) {
 		addFlashlight(scene, centerOf(maze.cellOf(session.blueprint().flashlight)), time);
 	}
 	for (const Item& item : session.items()) {
-		if (!item.taken) {
+		if (!item.taken && isShown(item.cell)) {
 			addItemMark(scene, centerOf(maze.cellOf(item.cell)), item.kind, time);
 		}
 	}
 	// Las llaves y, como dos cuadrados de su color, las puertas cerradas.
-	addKeys(scene, session, time);
+	addKeys(scene, session, time, isShown);
 	for (const Lock& lock : session.locks()) {
-		if (!lock.isOpen) {
+		if (!lock.isOpen && isSideShown(lock.cell, lock.direction)) {
 			addFrame(scene, session, lock.cell, lock.direction, 0.8, palette::kLocks[lock.color], 5);
 			addFrame(scene, session, lock.cell, lock.direction, 0.4, palette::kLocks[lock.color], 5);
 		}
 	}
-	// Las que no llevan llave, un cuadrado más pequeño y solo donde ya se ha estado.
+	// Las que no llevan llave, un cuadrado más pequeño.
 	for (const Door& door : session.doors()) {
-		if (showAll || session.hasVisited(door.cell) || session.hasVisited(maze.neighborOf(door.cell, door.direction))) {
+		if (isSideShown(door.cell, door.direction)) {
 			addFrame(scene, session, door.cell, door.direction, 0.55, palette::kPlainDoor, 2.5);
 		}
 	}
@@ -538,7 +555,7 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, b
 	const int current = session.currentCell();
 	const bool hasZones = session.blueprint().hasZones();
 	for (int index = 0; index < maze.cellCount(); ++index) {
-		if (!showAll && !session.hasVisited(index)) {
+		if (!showAll && !discovery.knows(index)) {
 			continue;
 		}
 		const Vec3 from = centerOf(maze.cellOf(index));
@@ -546,6 +563,16 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, b
 		const Light lit = session.lights()[index]; // lo que está a oscuras, también en el mapa
 		const double light = lit == Light::Lit ? 1 : lit == Light::Dim ? 0.7 : 0.4;
 		const auto shade = [&](const Color3& color) { return scale(color, (isBright ? 1 : 0.42) * light); };
+		if (scope == MapScope::WithRest && !discovery.knows(index)) {
+			// Lo que no ha visto, en gris.
+			scene.addPoint(from, palette::kUnseen, 0.08);
+			for (int direction = 0; direction < kDirectionCount; ++direction) {
+				if (maze.hasLink(index, direction)) {
+					scene.addLine(from, (from + centerOf(maze.cellOf(maze.neighborOf(index, direction)))) * 0.5, palette::kUnseen, 2);
+				}
+			}
+			continue;
+		}
 		if (maze.linkCount(index) == 0) {
 			scene.addPoint(from, shade(palette::kPassage), 0.07); // en el editor: aún no lleva a ningún sitio
 		} else if (hasZones) {
@@ -554,15 +581,15 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, b
 			scene.addPoint(from, shade(session.hasVisited(index) ? palette::kVisited : palette::kPassage), 0.12);
 		}
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
-			if (!maze.hasLink(index, direction)) {
+			if (!maze.hasLink(index, direction) || !(showAll || discovery.hasSeen(index, direction))) {
 				continue;
 			}
 			const Vec3 to = centerOf(maze.cellOf(maze.neighborOf(index, direction)));
-			// Cada celda pinta su mitad del pasillo. Así, un paso sin cruzar queda como un cabo suelto.
+			// Cada celda pinta su mitad del pasillo. Así, un paso por el que no se ha mirado queda como un cabo suelto.
 			const Vec3 middle = (from + to) * 0.5;
 			if (session.hasCrossed(index, direction)) {
 				scene.addLine(from, middle, shade(palette::kVisited), 5);
-			} else if (index == current && !showAll) {
+			} else if (index == current && scope != MapScope::Everything) {
 				scene.addLine(from, middle, palette::kNearby, 4);
 			} else {
 				scene.addLine(from, middle, shade(palette::kPassage), 3);

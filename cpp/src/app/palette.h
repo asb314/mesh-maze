@@ -18,6 +18,7 @@ inline constexpr Color3 kLadder = {0.9f, 0.62f, 0.28f};
 inline constexpr Color3 kPlayer = {0.3f, 1.0f, 0.65f};
 inline constexpr Color3 kPassage = {0.33f, 0.42f, 0.62f};
 inline constexpr Color3 kNearby = {1.0f, 1.0f, 1.0f};
+inline constexpr Color3 kUnseen = {0.22f, 0.24f, 0.29f}; // en el mapa, con el truco, lo que aún no ha visto
 inline constexpr Color3 kOpening = {0.66f, 0.7f, 0.8f}; // marco de un paso
 inline constexpr Color3 kOpeningVisited = {0.14f, 0.68f, 0.4f};
 inline constexpr Color3 kGuard = {1.0f, 0.22f, 0.16f};

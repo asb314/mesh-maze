@@ -17,7 +17,6 @@ namespace meshmaze {
 
 namespace {
 
-constexpr double kFieldOfView = 75 * std::numbers::pi / 180; // ángulo de visión vertical
 // Solo se dibuja lo que está entre estas dos distancias.
 constexpr double kNear = 0.02;
 constexpr double kFar = 200;

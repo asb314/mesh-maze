@@ -68,6 +68,15 @@ int countKeys(const Session& session) {
 	return static_cast<int>(std::count_if(locks.begin(), locks.end(), [](const Lock& lock) { return lock.hasKey; }));
 }
 
+// Las celdas que salen en el mapa.
+int countKnown(const Session& session) {
+	int count = 0;
+	for (int cell = 0; cell < session.maze().cellCount(); ++cell) {
+		count += session.discovery().knows(cell);
+	}
+	return count;
+}
+
 } // namespace
 
 App::App(SDL_Window* window, const std::string& savePath)
@@ -348,6 +357,11 @@ bool App::isMenuScreen() const {
 	return m_screen != Screen::Playing && m_screen != Screen::Map && m_screen != Screen::Review;
 }
 
+// ¿Maneja al jugador? También con el mapa por plantas abierto, como en DOOM. El mapa en 3D, en cambio, se gira.
+bool App::isInControl() const {
+	return m_screen == Screen::Playing || (m_screen == Screen::Map && !m_progress.settings.is3dMap);
+}
+
 std::string App::nameControls(const std::string& text) const {
 	return meshmaze::nameControls(text, m_gamepad, m_usesGamepad);
 }
@@ -423,7 +437,7 @@ void App::handleEvent(const SDL_Event& event) {
 			if (m_menu.click(point.x, point.y)) {
 				m_sounds.play(Sound::MenuPick);
 			}
-		} else if (m_screen == Screen::Playing && event.button.button == SDL_BUTTON_LEFT) {
+		} else if (isInControl() && event.button.button == SDL_BUTTON_LEFT) {
 			m_isFireHeld = true;
 			m_isFirePending = true;
 		}
@@ -432,7 +446,9 @@ void App::handleEvent(const SDL_Event& event) {
 		m_isFireHeld = m_isFireHeld && event.button.button != SDL_BUTTON_LEFT;
 		break;
 	case SDL_EVENT_MOUSE_WHEEL:
-		if (m_screen == Screen::Map || m_screen == Screen::Review) {
+		if (m_screen == Screen::Map && isInControl()) {
+			m_floorMap.changeFloor(*m_session, (event.wheel.y > 0) - (event.wheel.y < 0)); // con 0 es que la ha movido hacia un lado
+		} else if (m_screen == Screen::Map || m_screen == Screen::Review) {
 			zoomMap(event.wheel.y);
 		} else if (m_screen == Screen::Playing && m_session->secondsSinceDraw() > kDrawSeconds) {
 			changeWeapon(); // de una en una: algunas ruedas avisan muchas veces en cada vuelta
@@ -529,6 +545,7 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 		break;
 	case SDL_SCANCODE_TAB:
 	case SDL_SCANCODE_2:
+		m_floorMap.open(*m_session);
 		openScreen(m_screen == Screen::Map ? Screen::Playing : Screen::Map);
 		break;
 	case SDL_SCANCODE_H:
@@ -543,8 +560,14 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 		changeView(1);
 		break;
 	case SDL_SCANCODE_E: // la de «usar», que en DOOM era el espacio
-		if (m_screen == Screen::Playing) {
+		if (isInControl()) {
 			m_session->push();
+		}
+		break;
+	case SDL_SCANCODE_PAGEUP:
+	case SDL_SCANCODE_PAGEDOWN:
+		if (m_screen == Screen::Map && isInControl()) {
+			m_floorMap.changeFloor(*m_session, key == SDL_SCANCODE_PAGEUP ? 1 : -1);
 		}
 		break;
 	case SDL_SCANCODE_Q:
@@ -563,12 +586,18 @@ void App::toggleFlashlight() {
 }
 
 void App::changeWeapon() {
-	if (m_screen == Screen::Playing) {
+	if (isInControl()) {
 		m_session->changeWeapon();
 	}
 }
 
+// Cómo se ven las paredes o, con el mapa abierto, el mapa.
 void App::changeView(int step) {
+	if (m_screen == Screen::Map) {
+		m_progress.settings.is3dMap = !m_progress.settings.is3dMap;
+		save();
+		return;
+	}
 	WallView& view = m_progress.settings.view;
 	view = static_cast<WallView>((static_cast<int>(view) + step + kWallViewCount) % kWallViewCount);
 	save();
@@ -669,13 +698,13 @@ void App::handleMouseMove(const SDL_MouseMotionEvent& motion) {
 	const double speed = kMouseTurn * m_progress.settings.mouseSpeed / 5;
 	const double yaw = motion.xrel * speed;
 	const double pitch = motion.yrel * speed * (m_progress.settings.invertMouse ? 1 : -1);
-	const double boost = m_screen == Screen::Playing ? 1 : 2; // el mapa se gira más deprisa
+	const double boost = isInControl() ? 1 : 2; // el mapa se gira más deprisa
 	look(yaw * boost, pitch * boost);
 }
 
-// Gira la cabeza o, en el mapa, el laberinto entero.
+// Gira la cabeza o, en el mapa en 3D, el laberinto entero.
 void App::look(double yaw, double pitch) {
-	if (m_screen == Screen::Playing) {
+	if (isInControl()) {
 		m_session->turn(yaw, pitch);
 	} else {
 		m_mapLook.yaw += yaw;
@@ -698,6 +727,10 @@ void App::handleButton(SDL_GamepadButton button, bool isDown) {
 		return;
 	}
 	m_usesGamepad = true;
+	if (m_screen == Screen::Map && isInControl() && (button == SDL_GAMEPAD_BUTTON_DPAD_UP || button == SDL_GAMEPAD_BUTTON_DPAD_DOWN)) {
+		m_floorMap.changeFloor(*m_session, button == SDL_GAMEPAD_BUTTON_DPAD_UP ? 1 : -1);
+		return;
+	}
 	const SDL_Scancode key = keyOfButton(button, isMenu);
 	m_heldKeys.insert(key);
 	handleKey(key, false);
@@ -741,7 +774,7 @@ void App::readSticks(double seconds) {
 	const double speed = kStickTurn * settings.mouseSpeed / 5 * seconds;
 	const double pitch = right.y * std::abs(right.y) * (settings.invertMouse ? 1 : -1);
 	look(right.x * std::abs(right.x) * speed, pitch * speed);
-	if (m_screen != Screen::Playing) {
+	if (!isInControl()) {
 		zoomMap(-left.y * 10 * seconds);
 	}
 }
@@ -786,7 +819,7 @@ void App::update(double seconds) {
 	m_notices.update(seconds, *m_session);
 
 	// Se dan todos los pasos de 1/120 s que caben en el tiempo pasado; el resto queda para luego.
-	const PlayerInput input = m_screen == Screen::Playing ? readInput() : PlayerInput{};
+	const PlayerInput input = isInControl() ? readInput() : PlayerInput{};
 	m_pending += seconds * m_cheats.speed / 100;
 	while (m_pending >= kStepSeconds) {
 		m_session->step(input, kStepSeconds);
@@ -817,7 +850,7 @@ void App::draw() {
 		return;
 	}
 	// El camino de la pista sale en el suelo y en las teclas encendidas. Buscarlo cuesta: se hace una vez para los dos.
-	const bool hasHint = m_screen == Screen::Playing && m_session->isHintVisible();
+	const bool hasHint = isInControl() && m_session->isHintVisible();
 	const std::vector<int> hint = hasHint ? m_session->hintPath() : std::vector<int>{};
 
 	// Primero el mundo en 3D y, encima, el marcador y los menús.
@@ -827,12 +860,7 @@ void App::draw() {
 	if (m_screen == Screen::Playing) {
 		drawPlaying(camera, hint);
 	} else if (m_screen == Screen::Map) {
-		drawStatus(m_canvas, *m_session, sessionTitle());
-		const bool hasZones = m_session->blueprint().hasZones();
-		const char* legend = hasZones ? tr("Gold: exit · Green: your route · Dots: zones · Loose ends: ways not taken · {map}: back")
-									  : tr("Gold: exit · Green: your route · Loose ends: ways not taken · {map}: back");
-		drawNotice(m_canvas, nameControls(legend), 660);
-		m_notices.drawCode(m_canvas);
+		drawMap(hint);
 	} else if (m_screen == Screen::Review) {
 		const char* legend = tr("The whole maze; your route, in green · {look}: turn · {select}: back");
 		drawNotice(m_canvas, nameControls(legend), 660);
@@ -858,14 +886,14 @@ void App::drawEditor(int width, int height) {
 
 // El laberinto: por dentro, como mapa o, sin partida, el que gira detrás de los menús. Devuelve desde dónde se ve.
 Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
-	const bool isMap = m_screen == Screen::Map || m_screen == Screen::Review;
+	const bool isMap = m_session && !isInControl() && (m_screen == Screen::Map || m_screen == Screen::Review);
 	Scene scene;
 	Viewport view = {0, m_band, width, height};
 	if (!m_session) {
 		const Maze& maze = m_backdrop->maze();
 		const Look look = {m_time * 0.12, mapPitchFor(maze) + 0.05};
 		const bool isAside = m_screen == Screen::OwnLevel;
-		scene = buildMapScene(*m_backdrop, look, maze.longestSide() * (isAside ? 1.5 : 1.17), true, m_time);
+		scene = buildMapScene(*m_backdrop, look, maze.longestSide() * (isAside ? 1.5 : 1.17), MapScope::Everything, m_time);
 		if (isAside) {
 			view.left = width / 2; // al lado del menú, para que se vea bien
 			view.width = width / 2;
@@ -873,7 +901,7 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 		}
 	} else if (isMap) {
 		const bool showAll = m_screen == Screen::Review || m_cheats.has(Cheat::Map);
-		scene = buildMapScene(*m_session, m_mapLook, m_mapDistance, showAll, m_time);
+		scene = buildMapScene(*m_session, m_mapLook, m_mapDistance, showAll ? MapScope::WithRest : MapScope::Discovered, m_time);
 	} else {
 		scene = buildPlayScene(*m_session, hint, m_progress.settings.view, m_pending / kStepSeconds, m_time);
 	}
@@ -896,6 +924,28 @@ void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 		drawTools(m_canvas, *m_session, m_progress.settings.view, toolLabels(m_gamepad, m_usesGamepad));
 	}
 	drawWeapons(m_canvas, *m_session, weaponLabels(m_gamepad, m_usesGamepad));
+	drawNotices();
+}
+
+// El mapa: por plantas, encima de lo que se ve, o en 3D, que ya está dibujado.
+void App::drawMap(const std::vector<int>& hint) {
+	std::string legend = tr("Green: your route · Blue: ways not taken · {view}: floor by floor · {map}: back");
+	if (isInControl()) {
+		m_floorMap.draw(m_canvas, *m_session, hint, m_cheats.has(Cheat::Map));
+		legend = m_session->maze().size[1] == 1 ? tr("Green: your route · {view}: in 3D · {map}: back")
+				 : m_usesGamepad				? tr("Green: your route · D-pad: floor · {view}: in 3D · {map}: back")
+												: tr("Green: your route · Wheel: floor · {view}: in 3D · {map}: back");
+	}
+	drawStatus(m_canvas, *m_session, sessionTitle());
+	drawNotice(m_canvas, nameControls(legend), 660);
+	if (isInControl()) {
+		drawNotices();
+	} else {
+		m_notices.drawCode(m_canvas);
+	}
+}
+
+void App::drawNotices() {
 	const std::string& tip = m_session->blueprint().tip;
 	const bool isOurs = m_origin == Origin::Campaign; // los de los niveles propios, tal como estén escritos
 	m_notices.draw(m_canvas, *m_session, isOurs ? tr(tip) : tip, m_gamepad, m_usesGamepad);
@@ -915,7 +965,7 @@ std::string App::describe() const {
 				(m_session->hasCheated() ? " trucos" : "") + (m_session->isFlashlightOn() ? " linterna" : "") + (m_session->isHidden() ? " escondido" : "") +
 				(m_session->hasSpiders() ? " corazones=" + std::to_string(m_session->hearts()) + " encima=" + std::to_string(m_session->clingingCount()) : "") +
 				(m_session->weapon() ? " arma=" + std::to_string(static_cast<int>(*m_session->weapon()) + 1) + " balas=" + std::to_string(m_session->ammoOf(Weapon::Pistol)) + "/" + std::to_string(m_session->ammoOf(Weapon::Shotgun)) + " caidos=" + std::to_string(m_session->killCount()) : "") +
-				" giro=" + std::to_string(std::lround(m_session->look().yaw * 180 / std::numbers::pi));
+				" giro=" + std::to_string(std::lround(m_session->look().yaw * 180 / std::numbers::pi)) + " visto=" + std::to_string(countKnown(*m_session)) + "/" + std::to_string(m_session->maze().cellCount());
 	}
 	return text;
 }

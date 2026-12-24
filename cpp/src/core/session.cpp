@@ -55,7 +55,7 @@ double targetFor(const Maze& maze, const std::vector<Lock>& locks, std::size_t g
 } // namespace
 
 Session::Session(const Blueprint& blueprint)
-	: m_blueprint(blueprint), m_layout(layoutWithoutSecrets(blueprint)), m_maze(m_layout), m_lights(lightsOf(blueprint)) {
+	: m_blueprint(blueprint), m_layout(layoutWithoutSecrets(blueprint)), m_maze(m_layout), m_lights(lightsOf(blueprint)), m_discovery(m_layout.cellCount()) {
 	for (int color = 0; color < kMaxDoors; ++color) {
 		const LockPlan& lock = blueprint.locks[color];
 		if (lock.hasDoor() && lock.hasKey()) {
@@ -83,6 +83,7 @@ Session::Session(const Blueprint& blueprint)
 	m_visited.assign(m_maze.links.size(), false);
 	m_crossed.assign(m_maze.links.size(), 0);
 	m_visited[m_maze.start] = true;
+	m_discovery.enter(m_maze.start);
 	placeGuards();
 	placeCharacters();
 	standAtStart();
@@ -191,6 +192,7 @@ void Session::step(const PlayerInput& input, double seconds) {
 	touchLocks(seconds);
 	touchDoors(seconds);
 	raiseSecrets(seconds);
+	m_discovery.look(m_walls, hasGravity(), m_position, m_look, m_lights, m_isFlashlightOn || isFlashing());
 	stepCharacters(seconds);
 	m_shotAge += seconds;
 	m_drawAge += seconds;
@@ -455,6 +457,7 @@ void Session::enterCell(int cell) {
 			}
 		}
 		m_visited[path[i]] = true;
+		m_discovery.enter(path[i]);
 	}
 	m_current = cell;
 }

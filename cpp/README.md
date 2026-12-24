@@ -22,7 +22,7 @@ crystals and beating the target time. They can be won in different runs.
 | Left button or `Ctrl` | `RT` | shoot, once you find a [weapon](#weapons) |
 | `Q` or the wheel | `LT` | change weapon |
 | `F` or `1` | `RB` | flashlight, on and off |
-| `Tab` or `2` | `LB` | map of what you have explored; the clock keeps running |
+| `Tab` or `2` | `LB` | [map](#the-map) of what you have seen; you can keep walking with it open |
 | `H` or `3` | `Y` | hint: shows the way for 8 seconds and adds 15 to the clock |
 | `V` or `4` | `X` | change how you see the walls: as a mesh, solid or DOOM style |
 | `Esc` | `Start` | pause |
@@ -37,7 +37,7 @@ or buttons depending on which you touched last.
 
 From level 6 on, the maze is split into zones, each with its own walls: brick, stone, metal, wood or tile.
 A zone is one connected piece, so if the walls change, you have moved to another part. In the mesh view you
-tell them apart by the pattern of the lines, and on the map, by the color of the dots. The cracks and
+tell them apart by the pattern of the lines, and on the map, by the color of the floor. The cracks and
 pipes, which only appear in the other two views, are always in the same places in each level and serve as
 landmarks. In custom random mazes, the option is "Wall: By zones".
 
@@ -51,6 +51,26 @@ areas are off. Sewer covers in the floor and drainpipes in the walls, dry or dri
 
 In some levels you fly in all directions. In others there is gravity: you walk, the vertical passages are
 hatches with a ladder, and stepping on one makes you fall, without damage.
+
+### The map
+
+As in DOOM, `Tab` shows the floor you are on from above, and it draws itself with what you see: looking down a corridor is
+enough, you do not have to walk it. It covers the screen but does not stop the game: you walk, look and shoot as usual,
+and the white arrow is you.
+
+- Closed doors hide what is behind them, and what is in the dark only shows up close, or with the flashlight on it.
+- Crystals, keys, doors and weapons appear once you have seen them. The exit is always there, because its label already
+  says where it is.
+- Your route is green. The `▲` `▼` arrows are the ways to other floors, and turn green when you take them.
+- The wheel, `Page Up` and `Page Down`, or the D-pad, show the other floors. On the left, the white dot is your floor and
+  the golden one, the floor of the exit.
+- Guards appear, in red, when they pass where you have already been.
+- `V` (`X` on the gamepad) changes to the whole maze in 3D, which you turn with the mouse; there you do not walk. The
+  choice is remembered.
+- To see everything, type `IDDT`, one of the [cheats](#cheats): what you have not discovered comes out in gray, with every
+  guard.
+
+What you have seen is worked out in `src/core/discovery.cpp`, and the floors are drawn in `src/app/floor_map.cpp`.
 
 ### The levels drawn by hand
 
@@ -317,7 +337,7 @@ level 28 on, except in 34, and in random mazes (from 0 to 3).
 - The only doors with a key are the ones on the way to the exit: you have to open them all. The exception is the
   white door in level 35, which only hides a crystal.
 - The top of the screen shows which keys you have. The key light that leads to a closed door is hollow, with a
-  border of the door's color, and the map shows the keys and the doors from the start.
+  border of the door's color, and the map shows the keys and the doors you have seen.
 - The hint leads to the next thing you need: the key, its door or the exit.
 - If a guard catches you, you keep the keys and the doors stay open.
 
@@ -361,7 +381,7 @@ while you play, without opening anything, as in DOOM. Typing a code again turns 
 | Walk through walls | `IDCLIP` | you fly through walls and closed doors, even in levels with gravity |
 | All the keys | `IDKFA` | every door opens when you get close |
 | Endless hint | `IDMYPOS` | the way is always shown, and costs no time |
-| Whole map | `IDDT` | the map shows the whole maze, guards and secret doors included |
+| Whole map | `IDDT` | the [map](#the-map) shows the whole maze, guards and secret doors included; what you have not seen, in gray |
 | All levels open | `IDCLEV` | opens every level; the code also takes you to the list |
 | Endless ammo | `IDFA` | both weapons, in any level, and they never run out |
 | Game speed | | from 50 % to 200 % |

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/editor_screen.h"
+#include "app/floor_map.h"
 #include "app/gamepad.h"
 #include "app/level_library.h"
 #include "app/menu.h"
@@ -97,11 +98,14 @@ private:
 	void save() const;
 	void applySettings();
 	bool isMenuScreen() const;
+	bool isInControl() const;
 	std::string sessionTitle() const;
 	std::string nameControls(const std::string& text) const;
 	void drawEditor(int width, int height);
 	Camera drawWorld(int width, int height, const std::vector<int>& hint);
 	void drawPlaying(const Camera& camera, const std::vector<int>& hint);
+	void drawMap(const std::vector<int>& hint);
+	void drawNotices();
 
 	// screens.cpp
 	void openScreen(Screen screen);
@@ -174,7 +178,8 @@ private:
 	bool m_isTriggerHeld = false;						// el gatillo izquierdo del mando
 	SDL_Scancode m_stickKey = SDL_SCANCODE_UNKNOWN; // flecha hacia la que apunta la palanca izquierda
 
-	Look m_mapLook;
+	FloorMap m_floorMap; // el mapa por plantas
+	Look m_mapLook;		 // desde dónde se mira el mapa en 3D
 	double m_mapDistance = 10;
 };
 

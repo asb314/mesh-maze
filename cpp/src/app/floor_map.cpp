@@ -1,0 +1,132 @@
+#include "app/floor_map.h"
+
+#include "app/palette.h"
+
+#include <algorithm>
+
+namespace meshmaze {
+
+namespace {
+
+constexpr float kTop = 82;
+constexpr float kBottom = 648;
+constexpr float kMargin = 18;
+constexpr float kFloorWidth = 40;
+constexpr Rgba kVeil = {0.008f, 0.012f, 0.028f, 0.88f}; // deja adivinar el laberinto por detrás
+
+int floorOf(const Session& session, int cell) {
+	return session.maze().cellOf(cell)[1];
+}
+
+// El plano, solo con lo que el jugador sabe: lo que ya ha cogido o abierto tampoco sale.
+Blueprint describeKnown(const Session& session, bool showAll) {
+	const Discovery& discovery = session.discovery();
+	const auto isKnown = [&](int cell) { return showAll || discovery.hasSeenInside(cell); };
+	const auto isSideKnown = [&](int cell, int direction) { return showAll || discovery.knowsSide(session.layout(), cell, direction); };
+
+	Blueprint plan = session.blueprint();
+	plan.layout = showAll ? plan.layout : session.layout(); // sin las puertas secretas que no ha encontrado
+	plan.guards.clear();									// van aparte, donde estén ahora
+	plan.crystals.clear();
+	for (const Crystal& crystal : session.crystals()) {
+		if (!crystal.taken && isKnown(crystal.cell)) {
+			plan.crystals.push_back(crystal.cell);
+		}
+	}
+	plan.items.clear();
+	for (const Item& item : session.items()) {
+		if (!item.taken && isKnown(item.cell)) {
+			plan.items.push_back({item.kind, item.cell});
+		}
+	}
+	if (session.hasFlashlight() || !isKnown(plan.flashlight)) {
+		plan.flashlight = -1;
+	}
+	for (const Lock& lock : session.locks()) {
+		LockPlan& known = plan.locks[lock.color];
+		known.keyCell = !lock.hasKey && isKnown(lock.keyCell) ? lock.keyCell : -1;
+		known.cell = !lock.isOpen && isSideKnown(lock.cell, lock.direction) ? lock.cell : -1;
+	}
+	plan.doors.clear();
+	for (const Door& door : session.doors()) {
+		if (isSideKnown(door.cell, door.direction)) {
+			plan.doors.push_back({door.cell, door.direction});
+		}
+	}
+	for (const Secret& secret : session.secrets()) {
+		if (showAll || secret.isFound) {
+			plan.doors.push_back({secret.cell, secret.direction, true});
+		}
+	}
+	return plan;
+}
+
+} // namespace
+
+void FloorMap::open(const Session& session) {
+	m_playerFloor = floorOf(session, session.currentCell());
+	m_floor = m_playerFloor;
+}
+
+void FloorMap::changeFloor(const Session& session, int steps) {
+	m_floor = std::clamp(m_floor + steps, 0, session.maze().size[1] - 1);
+}
+
+void FloorMap::draw(Canvas& canvas, const Session& session, const std::vector<int>& hint, bool showAll) {
+	if (floorOf(session, session.currentCell()) != m_playerFloor) {
+		open(session);
+	}
+	const Maze& maze = session.maze();
+	canvas.fillRect({0, 0, canvas.width(), Canvas::kHeight}, kVeil);
+	const float side = maze.size[1] > 1 ? kMargin + kFloorWidth + 10 : kMargin; // a los dos lados, para que quede centrado
+	m_plan.place({side, kTop, canvas.width() - 2 * side, kBottom - kTop}, maze);
+
+	PlanView::Marks marks;
+	marks.session = &session;
+	marks.isRestShown = showAll;
+	marks.lights = session.lights();
+	marks.reachable.assign(maze.links.size(), true);
+	marks.wayOut = hint;
+	marks.wayColor = palette::kGold;
+	// Los vigilantes, solo cuando pasan por donde ya ha estado. El jugador, el último, para que nada lo tape.
+	for (const Guard& guard : session.guards()) {
+		if (guard.isAlive() && (showAll || session.hasVisited(maze.indexAt(guard.position())))) {
+			marks.arrows.push_back({guard.position(), guard.stanceAt(1).yaw, palette::kRed});
+		}
+	}
+	marks.arrows.push_back({session.position(), session.look().yaw, {1, 1, 1}});
+	m_plan.draw(canvas, describeKnown(session, showAll), m_floor, marks);
+	if (maze.size[1] > 1) {
+		drawFloors(canvas, session, showAll);
+	}
+}
+
+// Las plantas, como los botones de un ascensor. Un punto blanco dice en cuál está el jugador, y uno dorado, la salida.
+void FloorMap::drawFloors(Canvas& canvas, const Session& session, bool showAll) const {
+	const Maze& maze = session.maze();
+	std::vector<bool> isKnown(maze.size[1], showAll);
+	for (int cell = 0; cell < maze.cellCount(); ++cell) {
+		if (session.discovery().knows(cell)) {
+			isKnown[floorOf(session, cell)] = true;
+		}
+	}
+	constexpr float kGap = 5;
+	const auto count = static_cast<float>(maze.size[1]);
+	const float height = std::min(36.0f, (kBottom - kTop) / count - kGap);
+	float y = (kTop + kBottom - count * (height + kGap) + kGap) / 2;
+	for (int floor = maze.size[1] - 1; floor >= 0; --floor) {
+		const Rect rect = {kMargin, y, kFloorWidth, height};
+		canvas.fillRect(rect, floor == m_floor ? palette::kButtonSelected : palette::kButton, 7);
+		canvas.drawTextIn(rect, std::to_string(floor + 1), std::min(18.0f, height * 0.7f), isKnown[floor] ? palette::kText : palette::kTextOff);
+		constexpr float kDot = 7;
+		if (floor == m_playerFloor) {
+			canvas.fillRect({rect.x + 3, y + (height - kDot) / 2, kDot, kDot}, {1, 1, 1}, kDot / 2);
+		}
+		if (floor == floorOf(session, maze.exit)) {
+			canvas.fillRect({rect.x + rect.w - kDot - 3, y + (height - kDot) / 2, kDot, kDot}, palette::kGold, kDot / 2);
+		}
+		y += height + kGap;
+	}
+}
+
+} // namespace meshmaze

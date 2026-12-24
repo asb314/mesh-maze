@@ -595,7 +595,7 @@ void EditorScreen::turnWheel(double steps) {
 	if (m_view.contains(m_mouseX, m_mouseY)) {
 		m_zoom = std::clamp(m_zoom * std::exp(-0.12 * steps), 0.2, 2.5);
 	} else if (m_plan.area().contains(m_mouseX, m_mouseY)) {
-		selectFloor(m_floor + (steps > 0 ? 1 : -1));
+		selectFloor(m_floor + (steps > 0) - (steps < 0)); // con 0 es que la ha movido hacia un lado
 	}
 }
 
@@ -608,7 +608,7 @@ Scene EditorScreen::buildScene(double time) const {
 	const Maze& maze = plan.layout;
 	const Camera camera = viewCamera();
 	const Vec3 center = {maze.size[0] / 2.0, maze.size[1] / 2.0, maze.size[2] / 2.0};
-	Scene scene = buildMapScene(*m_preview, m_look, length(camera.eye - center), true, time, m_floor);
+	Scene scene = buildMapScene(*m_preview, m_look, length(camera.eye - center), MapScope::Everything, time, m_floor);
 
 	scene.addCube(centerOf(maze.cellOf(maze.start)), 0.26, 0, palette::kPlayer, 2);
 	// Las puertas sin llave y las llaves sin puerta no están en la partida: se marcan con un punto.

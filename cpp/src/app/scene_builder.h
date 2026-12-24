@@ -10,9 +10,12 @@ namespace meshmaze {
 // segundos que lleva abierto el juego: mueve lo que gira o late. `hint` es el camino de la pista; vacío, si no se enseña.
 Scene buildPlayScene(const Session& session, const std::vector<int>& hint, WallView view, double blend, double time);
 
-// El laberinto visto desde fuera. Normalmente solo enseña lo explorado; con `showAll`, todo. Si se da una
-// planta en `brightFloor`, los pasillos de las demás salen apagados.
-Scene buildMapScene(const Session& session, const Look& look, double distance, bool showAll, double time, int brightFloor = -1);
+// Qué enseña el mapa: solo lo que ha descubierto el jugador; también lo demás, en gris (con el truco y al acabar), o todo
+// por igual (en el editor y detrás de los menús).
+enum class MapScope { Discovered, WithRest, Everything };
+
+// El laberinto visto desde fuera. Si se da una planta en `brightFloor`, los pasillos de las demás salen apagados.
+Scene buildMapScene(const Session& session, const Look& look, double distance, MapScope scope, double time, int brightFloor = -1);
 
 // Desde dónde se ve bien un laberinto en el mapa: los de pocas plantas, casi desde arriba.
 double mapPitchFor(const Maze& maze);

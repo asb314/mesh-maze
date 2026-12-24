@@ -1,15 +1,24 @@
 #pragma once
 
 #include "core/editor.h"
+#include "core/session.h"
 #include "render/canvas.h"
 
 #include <vector>
 
 namespace meshmaze {
 
-// Una planta del nivel, dibujada desde arriba, con el norte arriba. Sabe qué celda hay en cada punto.
+// Una planta del nivel, dibujada desde arriba, con el norte arriba. Sabe qué celda hay en cada punto. La usan el editor y
+// el mapa de la partida (FloorMap).
 class PlanView {
 public:
+	// Alguien que está en un sitio y mira hacia un lado.
+	struct Arrow {
+		Vec3 position;
+		double yaw = 0; // como Look::yaw
+		Rgba color;
+	};
+
 	// Lo que se dibuja además del plano.
 	struct Marks {
 		Spot hover;					  // lo que señala el ratón
@@ -20,11 +29,16 @@ public:
 		std::vector<int> route;		  // celdas por las que pasa, en orden
 		std::vector<bool> zone;		  // o entre las que pasea al azar
 		std::vector<int> wayOut;	  // el camino a la salida; vacío si no se enseña
+		Rgba wayColor = {0.2f, 0.9f, 0.53f};
 		std::vector<Prop> props;	  // los objetos, puestos a mano o no
 		bool arePropsBright = false;  // si no, medio apagados
 		bool areLampsBright = false;
 		std::vector<CharacterPlan> characters; // los personajes, igual que los objetos
 		bool areCharactersBright = false;
+		// Solo en el mapa de una partida:
+		const Session* session = nullptr; // de aquí sale lo que ha descubierto y por dónde ha pasado; en el editor, vacío
+		bool isRestShown = false;		  // lo que no ha descubierto, en gris; si no, no sale
+		std::vector<Arrow> arrows;
 	};
 
 	// Encaja el plano en ese rectángulo, con las celdas cuadradas.
@@ -40,13 +54,15 @@ public:
 private:
 	Rect rectOf(const Cell& cell) const;
 	Rect sideOf(const Cell& cell, int direction, float length, float thickness) const;
-	void drawWalls(Canvas& canvas, const Maze& maze, int floor) const;
+	void drawWalls(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;
+	void drawRoute(Canvas& canvas, const Maze& maze, int floor, const Session& session) const;
+	void drawArrow(Canvas& canvas, const Arrow& arrow) const;
 	void drawTrail(Canvas& canvas, const Maze& maze, int floor, const std::vector<int>& cells, Rgba color) const;
 	void drawPatrol(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
 	void drawProps(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;
 	void drawCharacters(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;
 	void drawDoor(Canvas& canvas, const Maze& maze, int floor, int cell, int direction, const Rgba& color) const;
-	void drawThings(Canvas& canvas, const Blueprint& plan, int floor) const;
+	void drawThings(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
 	void drawHover(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;
 
 	Rect m_area;

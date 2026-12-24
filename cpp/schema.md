@@ -49,6 +49,7 @@ cpp/
 | `decor.h` | de qué es cada pared: las zonas (`paintCells`) y las grietas y tuberías (`dressPanels`) |
 | `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), dónde caben (`fitsProp`) y cómo se reparten solos: los sueltos (`placeProps`) y lámparas, apliques, alcantarillas y desagües (`placeFixtures`) |
 | `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`) y desde dónde se ve al jugador (`sightAt`) |
+| `discovery.h` | `Discovery`: lo que el jugador ha descubierto, pisándolo o viéndolo; es lo que sale en el mapa |
 | `session.h` | `Session`: una partida, con jugador, cristales, llaves, puertas, secretos, vigilantes, arañas y corazones, personajes, linterna, armas, reloj, pista y estrellas |
 | `hearing.h` | con qué fuerza llegan a cada oído los vigilantes y la salida, y cuánto eco hay |
 | `progress.h` | `Progress`: lo que se guarda entre partidas |
@@ -74,7 +75,8 @@ cpp/
 | `app/screens.cpp` | los menús de `App` |
 | `app/menu.h` | `Menu`: lista de opciones con teclado y ratón |
 | `app/editor_screen.h` | `EditorScreen`: la pantalla del editor, con sus botones, el ratón y el teclado |
-| `app/plan_view.h` | `PlanView`: el plano de una planta, y qué celda hay bajo el ratón |
+| `app/plan_view.h` | `PlanView`: el plano de una planta, y qué celda hay bajo el ratón; lo usan el editor y el mapa |
+| `app/floor_map.h` | `FloorMap`: el mapa por plantas de la partida, con lo que el jugador ha descubierto |
 | `app/level_library.h` | `LevelLibrary`: la carpeta de «Mis niveles» |
 | `app/text_file.h` | leer y guardar ficheros de texto |
 | `app/scene_builder.h` | convierte la partida en una `Scene`, desde dentro o como mapa |
@@ -131,6 +133,9 @@ cpp/
   `layoutWithoutSecrets` da el laberinto como se ve al empezar, y con él se reparte y se comprueba todo lo que no debe
   depender de ellas. `Session::push` la abre y `raiseSecrets` la sube: con tres cuartos de su altura ya se pasa, y
   entonces se abre en los tres laberintos.
+- El mapa se descubre con la vista: en cada instante, `Discovery::look` sigue cuatro miradas repartidas por la pantalla,
+  de celda en celda, hasta la primera pared o puerta cerrada, y apunta los lados que tocan. Con eso, `FloorMap` recorta
+  el plano y se lo da a `PlanView`, y `buildMapScene` dibuja el mapa en 3D.
 - Las paredes se suben a la tarjeta gráfica una sola vez, con las secretas al final. Cada una de estas se dibuja aparte
   con lo que ha subido (`lift`, en `shaders.h`), que además le pinta la rendija; las normales llevan -1.
 - Las lámparas y los apliques son objetos: los modelos 1 a 3, encendidos, y los 4 a 6, los mismos apagados.

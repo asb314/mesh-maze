@@ -2,6 +2,8 @@
 
 #include "core/vec3.h"
 
+#include <numbers>
+
 namespace meshmaze {
 
 // Hacia dónde se mira, en radianes. Con los dos a cero se mira hacia -z.
@@ -9,6 +11,9 @@ struct Look {
 	double yaw = 0;	  // girar la cabeza a los lados
 	double pitch = 0; // levantarla o bajarla
 };
+
+// Lo que abarca la vista de arriba abajo.
+inline constexpr double kFieldOfView = 75 * std::numbers::pi / 180;
 
 // Las tres flechas de quien mira: hacia delante, a su derecha y hacia arriba.
 struct Basis {

@@ -605,7 +605,7 @@ void App::drawHelp() {
 		{"{light}", tr("Flashlight. In the dark, with it off, guards only see you up close")},
 		{"{push}", tr("Push the wall in front of you: some are secret doors")},
 		{"{fire} · {weapon}", tr("With a weapon: shoot, and change it. The noise attracts guards")},
-		{"{map}", tr("Map of what you have explored. The clock keeps running")},
+		{"{map}", tr("Map of what you have seen. You can walk with it open")},
 		{"{hint}", tr("Hint: shows the way for 8 seconds and adds 15 to the clock")},
 		{"{view}", tr("See the walls as a mesh, solid or DOOM style")},
 		{"{pause}", tr("Pause")},

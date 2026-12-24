@@ -25,6 +25,15 @@ Rect hatchRect(const Rect& cell, int direction) {
 	return {cell.x + cell.w - size - margin, direction == Up ? cell.y + margin : cell.y + cell.h - size - margin, size, size};
 }
 
+// En el editor se sabe todo; en la partida, lo que el jugador haya visto.
+bool knowsCell(const PlanView::Marks& marks, int cell) {
+	return !marks.session || marks.session->discovery().knows(cell);
+}
+
+bool knowsSide(const PlanView::Marks& marks, const Maze& maze, int cell, int direction) {
+	return !marks.session || marks.session->discovery().knowsSide(maze, cell, direction);
+}
+
 } // namespace
 
 void PlanView::place(const Rect& area, const Maze& maze) {
@@ -86,9 +95,21 @@ Spot PlanView::spotAt(float x, float y, const Maze& maze, int floor, bool withHa
 
 void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const {
 	const Maze& maze = plan.layout;
+	if (marks.session) {
+		// Hasta dónde llega el laberinto, para saber cuánto falta.
+		const Rect whole = {m_left - 5, m_top - 5, m_side * static_cast<float>(maze.size[0]) + 10, m_side * static_cast<float>(maze.size[2]) + 10};
+		canvas.fillRect(whole, toRgba(palette::kFrame, 1), 6);
+		canvas.fillRect({whole.x + 1.5f, whole.y + 1.5f, whole.w - 3, whole.h - 3}, {0.01f, 0.014f, 0.032f}, 5);
+	}
 	for (int z = 0; z < maze.size[2]; ++z) {
 		for (int x = 0; x < maze.size[0]; ++x) {
 			const int cell = maze.indexOf({x, floor, z});
+			if (!knowsCell(marks, cell)) {
+				if (marks.isRestShown) {
+					canvas.fillRect(rectOf({x, floor, z}), toRgba(palette::kUnseen, 0.4f));
+				}
+				continue;
+			}
 			const float shade = marks.reachable[cell] ? 0.36f : 0.13f;
 			canvas.fillRect(rectOf({x, floor, z}), toRgba(palette::kMaterials[static_cast<int>(plan.materials[cell])], shade));
 			// La oscuridad, un velo que deja a la vista el borde: así se sabe también de qué es la pared.
@@ -100,16 +121,52 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 			}
 		}
 	}
-	drawTrail(canvas, maze, floor, marks.wayOut, palette::kGreen);
+	if (marks.session) {
+		drawRoute(canvas, maze, floor, *marks.session);
+	}
+	drawTrail(canvas, maze, floor, marks.wayOut, marks.wayColor);
 	drawPatrol(canvas, plan, floor, marks);
-	drawWalls(canvas, maze, floor);
+	drawWalls(canvas, maze, floor, marks);
 	drawProps(canvas, maze, floor, marks);
 	drawCharacters(canvas, maze, floor, marks);
-	drawThings(canvas, plan, floor);
+	drawThings(canvas, plan, floor, marks);
+	for (const Arrow& arrow : marks.arrows) {
+		if (static_cast<int>(std::floor(arrow.position[1])) == floor) {
+			drawArrow(canvas, arrow);
+		}
+	}
 	drawHover(canvas, maze, floor, marks);
 }
 
-void PlanView::drawWalls(Canvas& canvas, const Maze& maze, int floor) const {
+// Por dónde ha pasado el jugador, de una celda a otra.
+void PlanView::drawRoute(Canvas& canvas, const Maze& maze, int floor, const Session& session) const {
+	for (int cell = 0; cell < maze.cellCount(); ++cell) {
+		for (const int direction : {East, South}) { // los otros dos son los mismos, vistos al revés
+			if (session.hasCrossed(cell, direction)) {
+				drawTrail(canvas, maze, floor, {cell, maze.neighborOf(cell, direction)}, palette::kGreen);
+			}
+		}
+	}
+}
+
+// Una gota con la punta hacia donde mira, hecha de círculos cada vez más pequeños.
+void PlanView::drawArrow(Canvas& canvas, const Arrow& arrow) const {
+	constexpr int kCircles = 9;
+	const float size = std::max(9.0f, m_side * 0.32f);
+	const float x = m_left + static_cast<float>(arrow.position[0]) * m_side;
+	const float y = m_top + static_cast<float>(arrow.position[2]) * m_side;
+	for (const float edge : {2.0f, 0.0f}) { // primero, un borde oscuro
+		for (int i = 0; i < kCircles; ++i) {
+			const float part = static_cast<float>(i) / kCircles;
+			const float away = part * size * 1.1f;
+			const float half = (1 - part) * size / 2 + edge;
+			const Rect circle = {x + static_cast<float>(std::sin(arrow.yaw)) * away - half, y - static_cast<float>(std::cos(arrow.yaw)) * away - half, 2 * half, 2 * half};
+			canvas.fillRect(circle, edge > 0 ? palette::kDark : arrow.color, half);
+		}
+	}
+}
+
+void PlanView::drawWalls(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const {
 	const float thickness = std::clamp(m_side * 0.08f, 1.5f, 4.0f);
 	const float length = 1 + thickness / m_side; // para que las esquinas casen
 	for (int z = 0; z < maze.size[2]; ++z) {
@@ -120,10 +177,14 @@ void PlanView::drawWalls(Canvas& canvas, const Maze& maze, int floor) const {
 				if (signOf(direction) < 0 && !isBorder) {
 					continue; // ya la dibuja la celda vecina
 				}
+				const bool isKnown = knowsSide(marks, maze, maze.indexOf(cell), direction);
+				if (!isKnown && !marks.isRestShown) {
+					continue;
+				}
 				if (maze.hasLink(maze.indexOf(cell), direction)) {
 					canvas.fillRect(sideOf(cell, direction, 1, 1), palette::kPlanOpen);
 				} else {
-					canvas.fillRect(sideOf(cell, direction, length, thickness), palette::kPlanWall);
+					canvas.fillRect(sideOf(cell, direction, length, thickness), isKnown ? palette::kPlanWall : toRgba(palette::kUnseen, 1.5f));
 				}
 			}
 		}
@@ -246,7 +307,7 @@ void PlanView::drawDoor(Canvas& canvas, const Maze& maze, int floor, int cell, i
 	}
 }
 
-void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor) const {
+void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const {
 	const Maze& maze = plan.layout;
 	const auto isHere = [&](int cell) { return cell >= 0 && maze.cellOf(cell)[1] == floor; };
 	// Un cuadro en medio de la celda, de ese tamaño. Si hay flechas, algo a la izquierda, para que se vean.
@@ -260,15 +321,24 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor) cons
 		for (int x = 0; x < maze.size[0]; ++x) {
 			const int cell = maze.indexOf({x, floor, z});
 			for (const int direction : {Up, Down}) {
-				if (maze.hasLink(cell, direction)) {
+				const bool isKnown = knowsSide(marks, maze, cell, direction);
+				if (maze.hasLink(cell, direction) && (isKnown || marks.isRestShown)) {
 					const Rect rect = hatchRect(rectOf({x, floor, z}), direction);
-					canvas.drawTextIn(rect, direction == Up ? "▲" : "▼", rect.w * 0.95f, palette::kPlanHatch);
+					const bool isCrossed = marks.session && marks.session->hasCrossed(cell, direction);
+					const Rgba color = isCrossed ? palette::kGreen : isKnown ? palette::kPlanHatch : toRgba(palette::kUnseen, 1.8f);
+					canvas.drawTextIn(rect, direction == Up ? "▲" : "▼", rect.w * 0.95f, color);
 				}
 			}
 		}
 	}
 
-	if (isHere(maze.start)) {
+	if (isHere(maze.start) && marks.session) {
+		// En la partida, un aro: con la flecha parecería el jugador.
+		const Rect box = middleOf(maze.start, 0.5f);
+		const float edge = box.w * 0.16f;
+		canvas.fillRect(box, palette::kGreen, box.w / 2);
+		canvas.fillRect({box.x + edge, box.y + edge, box.w - 2 * edge, box.h - 2 * edge}, palette::kDark, box.w / 2 - edge);
+	} else if (isHere(maze.start)) {
 		const Rect box = middleOf(maze.start, 0.56f);
 		canvas.fillRect(box, palette::kGreen, box.w / 2);
 		canvas.drawTextIn(box, "▶", box.w * 0.6f, palette::kDark);

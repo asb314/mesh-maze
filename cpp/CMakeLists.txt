@@ -36,6 +36,7 @@ add_library(mesh_maze_core STATIC
 	src/core/prop.cpp
 	src/core/language.cpp
 	src/core/level.cpp
+	src/core/discovery.cpp
 	src/core/light.cpp
 	src/core/handmade_levels.cpp
 	src/core/session.cpp
@@ -67,6 +68,7 @@ add_executable(mesh_maze_tests
 	tests/prop_tests.cpp
 	tests/progress_tests.cpp
 	tests/language_tests.cpp
+	tests/discovery_tests.cpp
 	tests/light_tests.cpp
 	tests/hearing_tests.cpp
 	tests/music_tests.cpp
@@ -121,6 +123,7 @@ if(MESH_MAZE_BUILD_APP)
 		src/app/menu.cpp
 		src/app/notice_board.cpp
 		src/app/plan_view.cpp
+		src/app/floor_map.cpp
 		src/app/scene_builder.cpp
 		src/app/screens.cpp
 		src/app/script.cpp

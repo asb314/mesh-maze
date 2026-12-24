@@ -3,6 +3,7 @@
 #include "core/blueprint.h"
 #include "core/character.h"
 #include "core/cheats.h"
+#include "core/discovery.h"
 #include "core/door.h"
 #include "core/guard.h"
 #include "core/level.h"
@@ -145,6 +146,8 @@ public:
 
 	int currentCell() const { return m_current; }
 	bool hasVisited(int cell) const { return m_visited[cell]; }
+	// Lo que ha visto del laberinto, además de lo que ha pisado: es lo que sale en el mapa.
+	const Discovery& discovery() const { return m_discovery; }
 	// ¿Ha pasado ya el jugador de esa celda a la vecina, o al revés?
 	bool hasCrossed(int cell, int direction) const { return (m_crossed[cell] >> direction & 1) != 0; }
 
@@ -223,6 +226,7 @@ private:
 
 	int m_current = 0;
 	std::vector<bool> m_visited;
+	Discovery m_discovery;
 	std::vector<std::uint8_t> m_crossed; // un bit por dirección, como Maze::links
 
 	double m_seconds = 0;

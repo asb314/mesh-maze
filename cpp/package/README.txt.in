@@ -14,7 +14,7 @@ KEYS
 	Left button        shoot, once you find a weapon; Q changes it
 	F                  flashlight
 	E                  push a wall: some are secret doors
-	Tab                map
+	Tab                map of what you have seen; you can walk with it open
 	H                  hint (adds 15 seconds)
 	V                  walls as a mesh, solid or DOOM style
 	Esc                pause

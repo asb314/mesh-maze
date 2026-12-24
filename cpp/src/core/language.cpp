@@ -217,7 +217,7 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"Push the wall in front of you: some are secret doors", "Empuja la pared que tienes delante: algunas son puertas secretas"},
 	{"Click", "Clic"},
 	{"With a weapon: shoot, and change it. The noise attracts guards", "Con un arma: disparar, y cambiarla. El ruido atrae a los vigilantes"},
-	{"Map of what you have explored. The clock keeps running", "Mapa de lo que has explorado. El tiempo sigue corriendo"},
+	{"Map of what you have seen. You can walk with it open", "Mapa de lo que has visto. Se puede andar con él abierto"},
 	{"Hint: shows the way for 8 seconds and adds 15 to the clock", "Pista: enseña por dónde seguir 8 segundos y suma 15 al reloj"},
 	{"Pause", "Pausa"},
 	{"The keys below light up where there is a way: white if you have not crossed it, green if you have.", "Abajo se enciende por dónde hay paso: en blanco si no lo has cruzado y en verde si sí."},
@@ -254,8 +254,10 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"violet", "violeta"},
 	{"orange", "naranja"},
 	{"white", "blanca"},
-	{"Gold: exit · Green: your route · Loose ends: ways not taken · {map}: back", "Dorado: salida · Verde: recorrido · Cabos sueltos: pasos sin cruzar · {map}: volver"},
-	{"Gold: exit · Green: your route · Dots: zones · Loose ends: ways not taken · {map}: back", "Dorado: salida · Verde: recorrido · Puntos: zonas · Cabos sueltos: pasos sin cruzar · {map}: volver"},
+	{"Green: your route · {view}: in 3D · {map}: back", "Verde: tu recorrido · {view}: en 3D · {map}: volver"},
+	{"Green: your route · Wheel: floor · {view}: in 3D · {map}: back", "Verde: tu recorrido · Rueda: planta · {view}: en 3D · {map}: volver"},
+	{"Green: your route · D-pad: floor · {view}: in 3D · {map}: back", "Verde: tu recorrido · Cruceta: planta · {view}: en 3D · {map}: volver"},
+	{"Green: your route · Blue: ways not taken · {view}: floor by floor · {map}: back", "Verde: tu recorrido · Azul: pasos sin cruzar · {view}: por plantas · {map}: volver"},
 	{"The whole maze; your route, in green · {look}: turn · {select}: back", "El laberinto entero; en verde, tu recorrido · {look}: girar · {select}: volver"},
 
 	// Editor: herramientas

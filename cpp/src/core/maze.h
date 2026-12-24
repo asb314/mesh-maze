@@ -54,6 +54,11 @@ struct Maze {
 inline constexpr double kHatchFrom = 0.38;
 inline constexpr double kHatchTo = 0.98;
 inline constexpr double kHatchCenter = (kHatchFrom + kHatchTo) / 2;
+// ¿Está ese punto, a la altura del suelo, en el hueco?
+inline bool isInHatch(const Vec3& point) {
+	const auto isInside = [](double value) { return value - std::floor(value) > kHatchFrom && value - std::floor(value) < kHatchTo; };
+	return isInside(point[0]) && isInside(point[2]);
+}
 
 // Trozo de pared, suelo o techo. `axis` es el eje al que mira y `corner`, su esquina de menor
 // coordenada. `from` y `to` (de 0 a 1) lo recortan; los usa el suelo que rodea una trampilla.

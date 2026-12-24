@@ -22,11 +22,6 @@ constexpr double kStep = 0.01;	   // avanza la bala a saltos de esto
 constexpr double kWidest = 0.48;   // un blanco no asoma por detrás de una pared
 constexpr double kHalfHeight = 0.5;
 
-bool isInHatch(const Vec3& point) {
-	const auto isInside = [](double value) { return value - std::floor(value) > kHatchFrom && value - std::floor(value) < kHatchTo; };
-	return isInside(point[0]) && isInside(point[2]);
-}
-
 } // namespace
 
 const char* nameWeapon(Weapon weapon) {

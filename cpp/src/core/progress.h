@@ -22,6 +22,7 @@ struct Settings {
 	bool keyLights = true; // enseñar en la partida las teclas por las que hay paso
 	WallView view = WallView::Mesh;
 	Language language = Language::English;
+	bool is3dMap = false; // el mapa, entero y en 3D; si no, por plantas
 };
 
 struct LevelRecord {

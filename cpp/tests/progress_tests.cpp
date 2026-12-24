@@ -9,6 +9,7 @@ TEST_CASE("Lo guardado se lee igual") {
 	Progress progress;
 	progress.addResult("n01", StarExit | StarTime, 23.45);
 	progress.settings = {3, 0, 8, true, true, false, WallView::Doom};
+	progress.settings.is3dMap = true;
 	progress.difficulty = Difficulty::Hard;
 	progress.freeMaze.size = 9;
 	progress.freeMaze.gravity = true;
@@ -24,6 +25,7 @@ TEST_CASE("Lo guardado se lee igual") {
 	CHECK(loaded.recordOf("n01").bestSeconds == doctest::Approx(23.45));
 	CHECK(loaded.settings.music == 0);
 	CHECK(loaded.settings.view == WallView::Doom);
+	CHECK(loaded.settings.is3dMap);
 	CHECK(loaded.difficulty == Difficulty::Hard);
 	CHECK(loaded.freeMaze.size == 9);
 	CHECK(loaded.freeMaze.guards == 2);
