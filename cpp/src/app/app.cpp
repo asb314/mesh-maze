@@ -44,6 +44,10 @@ SDL_Scancode keyOfButton(SDL_GamepadButton button, bool isMenu) {
 		return isMenu ? SDL_SCANCODE_ESCAPE : SDL_SCANCODE_LSHIFT;
 	case SDL_GAMEPAD_BUTTON_NORTH:
 		return SDL_SCANCODE_H;
+	case SDL_GAMEPAD_BUTTON_WEST:
+		return isMenu ? SDL_SCANCODE_UNKNOWN : SDL_SCANCODE_V;
+	case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER:
+		return isMenu ? SDL_SCANCODE_UNKNOWN : SDL_SCANCODE_F;
 	case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER:
 	case SDL_GAMEPAD_BUTTON_BACK:
 		return SDL_SCANCODE_TAB;
@@ -187,12 +191,15 @@ void App::startSession(const Blueprint& blueprint) {
 		const std::vector<Panel> floors = listHatchPanels(m_session->layout());
 		panels.insert(panels.end(), floors.begin(), floors.end());
 	}
-	m_renderer.setPanels(panels, dressPanels(m_session->layout(), panels, blueprint.materials, blueprint.seed));
-	m_renderer.setProps(placeProps(m_session->layout(), blueprint.materials, blueprint.seed), m_session->layout());
+	const std::vector<PanelLook> looks = dressPanels(m_session->layout(), panels, blueprint.materials, blueprint.seed);
+	m_renderer.setPanels(panels, looks, lightPanels(m_session->layout(), panels, blueprint.lights, blueprint.gravity));
+	m_renderer.setProps(blueprint);
 	m_mapLook = {0.55, mapPitchFor(m_session->maze())};
 	m_mapDistance = m_session->maze().longestSide() * 1.75;
 	m_sessionTime = 0;
 	m_caughtLeft = 0;
+	m_foundLeft = 0;
+	m_darkLeft = kTipSeconds;
 	m_codeNoticeLeft = 0;
 	m_pending = 0;
 	openScreen(Screen::Playing);
@@ -248,6 +255,10 @@ void App::playEvents() {
 			break;
 		case GameEvent::ExitReached:
 			m_sounds.play(Sound::Win);
+			break;
+		case GameEvent::FlashlightTaken:
+			m_foundLeft = kTipSeconds;
+			m_sounds.play(Sound::Key);
 			break;
 		case GameEvent::KeyTaken:
 			m_sounds.play(Sound::Key);
@@ -454,25 +465,43 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 		}
 		return;
 	}
+	// Cada herramienta tiene su tecla y, como las armas en DOOM, el número de su sitio en la barra (drawTools).
 	switch (key) {
+	case SDL_SCANCODE_F:
+	case SDL_SCANCODE_1:
+		toggleFlashlight();
+		break;
 	case SDL_SCANCODE_TAB:
+	case SDL_SCANCODE_2:
 		openScreen(m_screen == Screen::Map ? Screen::Playing : Screen::Map);
 		break;
 	case SDL_SCANCODE_H:
+	case SDL_SCANCODE_3:
 		if (!m_session->isHintVisible()) {
 			m_session->showHint();
 			m_sounds.play(Sound::Hint);
 		}
 		break;
-	case SDL_SCANCODE_1:
-	case SDL_SCANCODE_2:
-	case SDL_SCANCODE_3:
-		m_progress.settings.view = static_cast<WallView>(key - SDL_SCANCODE_1);
-		save();
+	case SDL_SCANCODE_V:
+	case SDL_SCANCODE_4:
+		changeView(1);
 		break;
 	default:
 		break;
 	}
+}
+
+void App::toggleFlashlight() {
+	if (m_session->hasFlashlight()) {
+		m_session->toggleFlashlight();
+		m_sounds.play(Sound::Switch);
+	}
+}
+
+void App::changeView(int step) {
+	WallView& view = m_progress.settings.view;
+	view = static_cast<WallView>((static_cast<int>(view) + step + kWallViewCount) % kWallViewCount);
+	save();
 }
 
 // Los códigos se escriben durante la partida, sin abrir nada, como en DOOM.
@@ -483,6 +512,14 @@ void App::typeCode(SDL_Keycode key) {
 	const std::optional<Cheat> cheat = m_codeReader.type(static_cast<char>(key));
 	if (!cheat) {
 		return;
+	}
+	// Algunos códigos llevan la letra de una herramienta: se deshace lo que ha hecho al escribirla.
+	for (const char letter : std::string_view(codeOf(*cheat))) {
+		if (letter == 'f') {
+			m_session->toggleFlashlight();
+		} else if (letter == 'v') {
+			changeView(-1);
+		}
 	}
 	m_sounds.play(Sound::Hint);
 	if (*cheat == Cheat::Levels && m_origin != Origin::Test) { // desde el editor no se sale así: hay cambios sin guardar
@@ -590,11 +627,6 @@ void App::handleButton(SDL_GamepadButton button, bool isDown) {
 		return;
 	}
 	m_usesGamepad = true;
-	if (button == SDL_GAMEPAD_BUTTON_WEST && !isMenu) {
-		const int next = (static_cast<int>(m_progress.settings.view) + 1) % kWallViewCount;
-		handleKey(static_cast<SDL_Scancode>(SDL_SCANCODE_1 + next), false);
-		return;
-	}
 	const SDL_Scancode key = keyOfButton(button, isMenu);
 	m_heldKeys.insert(key);
 	handleKey(key, false);
@@ -677,6 +709,10 @@ void App::update(double seconds) {
 	}
 	m_sessionTime += seconds;
 	m_caughtLeft = std::max(0.0, m_caughtLeft - seconds);
+	m_foundLeft = std::max(0.0, m_foundLeft - seconds);
+	if (m_sessionTime > kTipSeconds && m_session->needsFlashlight()) {
+		m_darkLeft = std::max(0.0, m_darkLeft - seconds);
+	}
 	m_codeNoticeLeft = std::max(0.0, m_codeNoticeLeft - seconds);
 
 	// Se dan todos los pasos de 1/120 s que caben en el tiempo pasado; el resto queda para luego.
@@ -759,6 +795,7 @@ void App::draw() {
 		drawGuardMarkers(m_canvas, *m_session, scene.camera);
 		if (m_progress.settings.keyLights) {
 			drawKeyLights(m_canvas, *m_session, moveLabels(m_gamepad, m_usesGamepad));
+			drawTools(m_canvas, *m_session, m_progress.settings.view, toolLabels(m_gamepad, m_usesGamepad));
 		}
 		const double left = kTipSeconds - m_sessionTime;
 		if (m_caughtLeft > 0) {
@@ -769,10 +806,14 @@ void App::draw() {
 			drawNotice(m_canvas, notice, 556, static_cast<float>(std::min(1.0, m_caughtLeft)));
 		} else if (const int lock = m_session->blockingLock(); lock >= 0) {
 			drawNotice(m_canvas, tr("Locked: find the {} key", nameLock(m_session->locks()[lock].color)), 556);
+		} else if (m_foundLeft > 0) {
+			drawNotice(m_canvas, nameControls(tr("You have the flashlight · {light}: turn it on and off")), 556, static_cast<float>(std::min(1.0, m_foundLeft)));
 		} else if (left > 0 && !m_session->blueprint().tip.empty()) {
 			const std::string& tip = m_session->blueprint().tip;
 			const bool isOurs = m_origin == Origin::Campaign; // los de los niveles propios, tal como estén escritos
 			drawNotice(m_canvas, nameControls(isOurs ? tr(tip) : tip), 556, static_cast<float>(std::min(1.0, left)));
+		} else if (m_session->needsFlashlight() && m_darkLeft > 0) {
+			drawNotice(m_canvas, nameControls(tr("It is dark here · {light}: flashlight")), 556, static_cast<float>(std::min(1.0, m_darkLeft)));
 		}
 	} else if (m_screen == Screen::Map) {
 		const bool hasZones = m_session->blueprint().hasZones();
@@ -800,7 +841,7 @@ std::string App::describe() const {
 		text += " nivel=" + std::to_string(m_levelIndex + 1) + " celda=" + std::to_string(m_session->currentCell()) +
 				" cristales=" + std::to_string(m_session->takenCount()) + " tiempo=" + formatTime(m_session->seconds(), true) +
 				" llaves=" + std::to_string(countKeys(*m_session)) + " atrapado=" + std::to_string(m_session->timesCaught()) + " estrellas=" + std::to_string(m_session->stars()) +
-				(m_session->hasCheated() ? " trucos" : "") +
+				(m_session->hasCheated() ? " trucos" : "") + (m_session->isFlashlightOn() ? " linterna" : "") + (m_session->isHidden() ? " escondido" : "") +
 				" giro=" + std::to_string(std::lround(m_session->look().yaw * 180 / std::numbers::pi));
 	}
 	return text;

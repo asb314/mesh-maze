@@ -39,6 +39,9 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 	// O vigilantes o puertas, nunca las dos cosas: entre puertas hay pocos rodeos, y al azar sale a menudo
 	// un vigilante en un sitio por el que no se puede pasar.
 	(random.next() < 0.5 ? level.guards : level.doors) = recipe.hazards;
+	if (difficulty != Difficulty::Easy && random.next() < 0.5) {
+		level.lighting = Lighting::Zones;
+	}
 	return level;
 }
 

@@ -34,7 +34,7 @@ Vec3 gateOf(const Maze& maze, bool gravity, int cell, int next, const Vec3& posi
 
 } // namespace
 
-bool canSee(const Maze& maze, bool gravity, int from, int to) {
+bool canSee(const Maze& maze, bool gravity, int from, int to, int sight) {
 	const Cell a = maze.cellOf(from);
 	const Cell b = maze.cellOf(to);
 	int direction = -1;
@@ -42,7 +42,7 @@ bool canSee(const Maze& maze, bool gravity, int from, int to) {
 		if (a[axis] == b[axis]) {
 			continue;
 		}
-		if (direction >= 0 || (gravity && axis == 1) || std::abs(a[axis] - b[axis]) > kGuardSight) {
+		if (direction >= 0 || (gravity && axis == 1) || std::abs(a[axis] - b[axis]) > sight) {
 			return false; // no están en línea, o están demasiado lejos
 		}
 		direction = axis * 2 + (b[axis] < a[axis] ? 1 : 0);
@@ -69,13 +69,13 @@ void Guard::reset(const Maze& maze) {
 	m_memory = 0;
 }
 
-bool Guard::step(const Maze& layout, const Maze& maze, bool gravity, const Vec3& player, double seconds) {
+bool Guard::step(const Maze& layout, const Maze& maze, bool gravity, const Vec3& player, double seconds, int sight) {
 	m_previous = m_position;
 	const int playerCell = maze.indexAt(player);
 	// La celda de inicio es un refugio: ahí ni lo ve ni lo sigue.
 	const bool isSafe = playerCell == maze.start;
 	bool isDiscovery = false;
-	if (!isSafe && canSee(maze, gravity, maze.indexAt(m_position), playerCell)) {
+	if (!isSafe && canSee(maze, gravity, maze.indexAt(m_position), playerCell, sight)) {
 		isDiscovery = m_memory <= 0;
 		m_memory = kMemorySeconds;
 	} else if (m_memory > 0) {

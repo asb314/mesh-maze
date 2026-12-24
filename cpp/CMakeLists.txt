@@ -30,6 +30,7 @@ add_library(mesh_maze_core STATIC
 	src/core/prop.cpp
 	src/core/language.cpp
 	src/core/level.cpp
+	src/core/light.cpp
 	src/core/handmade_levels.cpp
 	src/core/session.cpp
 	src/core/hearing.cpp
@@ -55,6 +56,7 @@ add_executable(mesh_maze_tests
 	tests/prop_tests.cpp
 	tests/progress_tests.cpp
 	tests/language_tests.cpp
+	tests/light_tests.cpp
 	tests/hearing_tests.cpp
 	tests/music_tests.cpp
 	src/audio/music.cpp

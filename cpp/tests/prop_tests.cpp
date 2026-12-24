@@ -4,6 +4,8 @@
 
 #include "doctest/doctest.h"
 
+#include <algorithm>
+#include <array>
 #include <map>
 #include <set>
 
@@ -37,6 +39,8 @@ TEST_CASE("Cada objeto está pegado a una pared de verdad, y no estorba") {
 			CHECK(maze.linkCount(prop.cell) > 0);
 			CHECK(axisOf(prop.wall) != 1);
 			CHECK_FALSE(maze.hasLink(prop.cell, prop.wall)); // tampoco delante de una puerta
+			CHECK(fitsProp(maze, prop));
+			CHECK(prop.variant < countVariants(prop.kind));
 			if (prop.kind == PropKind::Vine) {
 				CHECK_FALSE(maze.hasLink(prop.cell, Up));
 			} else if (prop.kind != PropKind::Picture) {
@@ -44,7 +48,7 @@ TEST_CASE("Cada objeto está pegado a una pared de verdad, y no estorba") {
 			}
 			if (maze.hasLink(prop.cell, Up)) {
 				CHECK(prop.wall != East); // es donde va la escalera
-				CHECK((axisOf(prop.wall) == 0 || prop.along <= 0));
+				CHECK((prop.wall != South || placeAlong(maze, prop) <= 0)); // ni tampoco en su esquina
 			}
 		}
 	}
@@ -65,35 +69,30 @@ TEST_CASE("Hay de todo, los mismos con la misma semilla, y los cuadros tardan en
 	CHECK(static_cast<int>(pictures.size()) > kPictureCount);
 	CHECK(props.size() * 2 < plan.layout.links.size()); // sin llenarlo todo: dejarían de servir de referencia
 
-	const std::vector<Prop> again = placeProps(plan.layout, plan.materials, plan.seed);
-	CHECK(buildProps(again, plan.layout) == buildProps(props, plan.layout));
+	CHECK(placeProps(plan.layout, plan.materials, plan.seed) == props);
+	CHECK(propsOf(plan) == props);
 	CHECK(placeProps(plan.layout, std::vector<Material>(plan.materials.size(), Material::Plain), plan.seed).empty());
 }
 
 TEST_CASE("Ningún objeto sobresale tanto como para que el jugador se meta dentro") {
-	Maze maze;
-	maze.size = {3, 1, 3};
-	maze.links.assign(9, 0);
-	const int cell = maze.indexOf({1, 0, 1});
+	Blueprint plan = createEmptyBlueprint({3, 1, 3});
+	const int cell = plan.layout.indexOf({1, 0, 1});
 	for (int kind = 0; kind < kPropKindCount; ++kind) {
 		for (const int wall : {East, West, South, North}) {
-			for (int variant = 0; variant < kPictureCount * kFrameCount; ++variant) {
+			for (int variant = 0; variant < countVariants(static_cast<PropKind>(kind)); ++variant) {
 				CAPTURE(kind);
 				CAPTURE(wall);
 				CAPTURE(variant);
-				Prop prop{static_cast<PropKind>(kind), cell, wall};
-				const bool isCentered = prop.kind == PropKind::Picture || prop.kind == PropKind::Shelf;
-				prop.along = isCentered ? 0 : 0.3;
-				prop.variant = variant;
-				prop.isMetal = variant % 2 == 0;
-				const std::vector<float> values = buildProps({prop}, maze);
+				plan.props = {{static_cast<PropKind>(kind), cell, wall, variant}};
+				plan.materials[cell] = variant % 2 == 0 ? Material::Metal : Material::Wood;
+				const std::vector<float> values = buildProps(plan);
 				REQUIRE(!values.empty());
-				REQUIRE(values.size() % 27 == 0); // triángulos enteros
+				REQUIRE(values.size() % (3 * kPropVertexSize) == 0); // triángulos enteros
 				const int axis = axisOf(wall);
 				const double face = 1.0 + (signOf(wall) > 0 ? 1 : 0);
 				bool isInside = true;
 				bool isOut = true;
-				for (std::size_t i = 0; i < values.size(); i += 9) {
+				for (std::size_t i = 0; i < values.size(); i += kPropVertexSize) {
 					const double depth = (face - values[i + axis]) * signOf(wall); // lo que se separa de la pared
 					isInside = isInside && depth > -0.001 && depth <= kPropDepth && values[i + 1] >= -0.001 && values[i + 1] <= 1.001;
 					const double side = values[i + (axis == 0 ? 2 : 0)];
@@ -102,6 +101,34 @@ TEST_CASE("Ningún objeto sobresale tanto como para que el jugador se meta dentr
 				CHECK(isInside);
 				CHECK(isOut);
 			}
+		}
+	}
+}
+
+TEST_CASE("En una celda cabe un objeto por pared, y no se pisan") {
+	// Lo que ocupa cada uno, visto desde arriba. Los de las esquinas son los que pueden coincidir.
+	for (const bool hasLadder : {false, true}) {
+		Blueprint plan = createEmptyBlueprint({3, 2, 3});
+		const int cell = plan.layout.indexOf({1, 0, 1});
+		if (hasLadder) {
+			setLink(plan.layout, cell, Up, true);
+		}
+		std::vector<std::array<double, 4>> boxes;
+		for (const int wall : {East, West, South, North}) {
+			plan.props = {{PropKind::Barrel, cell, wall, 2}};
+			if (!fitsProp(plan.layout, plan.props->front())) {
+				CHECK((hasLadder && wall == East));
+				continue;
+			}
+			const std::vector<float> values = buildProps(plan);
+			std::array<double, 4> box = {9, 9, -9, -9};
+			for (std::size_t i = 0; i < values.size(); i += kPropVertexSize) {
+				box = {std::min<double>(box[0], values[i]), std::min<double>(box[1], values[i + 2]), std::max<double>(box[2], values[i]), std::max<double>(box[3], values[i + 2])};
+			}
+			for (const auto& other : boxes) {
+				CHECK((box[2] <= other[0] || other[2] <= box[0] || box[3] <= other[1] || other[3] <= box[1]));
+			}
+			boxes.push_back(box);
 		}
 	}
 }

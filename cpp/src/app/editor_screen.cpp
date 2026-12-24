@@ -38,6 +38,8 @@ ToolText textOf(Tool tool) {
 		{tr("Guards"), tr("Click: add a guard · Drag: move it · Right button: remove it")},
 		{tr("Doors"), tr("Click near a side of the cell, or on ▲ ▼: the door · In the middle: its key · Right button: remove")},
 		{tr("Walls"), tr("Click, or drag: what the walls of the cell are made of · Right button: plain")},
+		{tr("Objects"), tr("Click near a wall: put it there; on one already there, the next model · Drag: one per cell · Right button: remove")},
+		{tr("Light"), tr("Click, or drag: how much light there is · Right button: lit")},
 	};
 	static_assert(std::size(texts) == kToolCount);
 	return texts[static_cast<int>(tool)];
@@ -76,12 +78,14 @@ void EditorScreen::refresh() {
 			m_marks.hover = {};
 		}
 		const std::vector<int> steps = stepsFrom(plan.layout, plan.layout.start);
+		m_marks.props = propsOf(plan);
 		m_marks.reachable.resize(steps.size());
 		std::transform(steps.begin(), steps.end(), m_marks.reachable.begin(), [](int count) { return count < kUnreachable; });
 	}
 
 	m_marks.wayOut = m_isWayShown ? m_wayOut : std::vector<int>{};
 	m_marks.hoverColor = m_editor.tool == Tool::Lock ? palette::lockRgba(m_editor.lock) : palette::kText;
+	m_marks.arePropsBright = m_editor.tool == Tool::Prop;
 
 	// Por dónde anda el vigilante elegido, solo con su herramienta.
 	const bool isGuardShown = m_editor.tool == Tool::Guard && m_editor.guard() < static_cast<int>(plan.guards.size());
@@ -140,9 +144,9 @@ void EditorScreen::place(float width) {
 	const float leftWidth = 150;
 	float y = kTop;
 	for (int tool = 0; tool < kToolCount; ++tool) {
-		const std::string label = std::to_string(tool + 1) + "  " + textOf(static_cast<Tool>(tool)).name;
-		addButton({kMargin, y, leftWidth, 34}, label, [this, tool] { selectTool(tool); }, static_cast<int>(m_editor.tool) == tool);
-		y += 34 + kGap;
+		const std::string label = std::to_string((tool + 1) % 10) + "  " + textOf(static_cast<Tool>(tool)).name;
+		addButton({kMargin, y, leftWidth, 29}, label, [this, tool] { selectTool(tool); }, static_cast<int>(m_editor.tool) == tool);
+		y += 29 + kGap;
 	}
 	placeToolOptions(kMargin, y + 8, leftWidth);
 
@@ -183,6 +187,27 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 			const Color3& color = palette::kMaterials[i];
 			addSample(nameMaterial(material), {color[0], color[1], color[2]}, m_editor.material == material, [this, material] { m_editor.material = material; });
 		}
+	} else if (m_editor.tool == Tool::Prop) {
+		const bool isAutomatic = !plan.props;
+		addButton({x, y, width, 27}, tr("Automatic"), [this, isAutomatic] { m_editor.setOwnProps(isAutomatic); }, isAutomatic);
+		y += 27 + kGap + 2;
+		for (int i = 0; i < kPropKindCount; ++i) {
+			const auto kind = static_cast<PropKind>(i);
+			addButton({x, y, width, 27}, nameProp(kind), [this, kind] { m_editor.prop = kind; }, m_editor.prop == kind);
+			m_buttons.back().color = palette::kProps[i];
+			y += 27 + kGap;
+		}
+	} else if (m_editor.tool == Tool::Light) {
+		for (int i = 0; i < kLightCount; ++i) {
+			const auto light = static_cast<Light>(i);
+			const auto shade = static_cast<float>(0.12 + 0.88 * brightnessOf(light));
+			addSample(nameLight(light), {shade, shade, shade}, !m_editor.isFlashlight && m_editor.light == light, [this, light] {
+				m_editor.light = light;
+				m_editor.isFlashlight = false;
+			});
+		}
+		y += 6;
+		addButton({x, y, width, kRow}, tr("Flashlight"), [this] { m_editor.isFlashlight = true; }, m_editor.isFlashlight);
 	} else if (m_editor.tool == Tool::Lock) {
 		for (int color = 0; color < kMaxDoors; ++color) {
 			addSample(nameLock(color), palette::lockRgba(color), m_editor.lock == color, [this, color] { m_editor.lock = color; });
@@ -366,8 +391,13 @@ void EditorScreen::handleKey(SDL_Scancode key, bool isCtrl, bool isShift) {
 		}
 		return;
 	}
-	if (key >= SDL_SCANCODE_1 && key < SDL_SCANCODE_1 + kToolCount) {
-		selectTool(key - SDL_SCANCODE_1);
+	if (key >= SDL_SCANCODE_1 && key < SDL_SCANCODE_1 + kToolCount) { // el 0 va detrás del 9: es la décima
+		const int tool = key - SDL_SCANCODE_1;
+		if (static_cast<int>(m_editor.tool) == tool) {
+			m_editor.chooseNextOption(); // como en DOOM, repetir el número cambia entre las del mismo sitio
+		} else {
+			selectTool(tool);
+		}
 		return;
 	}
 	switch (key) {
@@ -439,7 +469,7 @@ Spot EditorScreen::spotAt(float x, float y) const {
 		return {pickCell(x, y), -1};
 	}
 	Spot spot = m_plan.spotAt(x, y, blueprint().layout, m_floor, m_editor.tool == Tool::Lock);
-	if (m_editor.tool != Tool::Passage && m_editor.tool != Tool::Lock) {
+	if (m_editor.tool != Tool::Passage && m_editor.tool != Tool::Lock && m_editor.tool != Tool::Prop) {
 		spot.direction = -1; // a las demás solo les importa la celda
 	}
 	return spot;
@@ -545,6 +575,14 @@ Scene EditorScreen::buildScene(double time) {
 		}
 	};
 	addTrail(m_marks.wayOut, palette::kVisited);
+	if (m_editor.tool == Tool::Prop) {
+		for (const Prop& prop : m_marks.props) {
+			const Rgba& color = palette::kProps[static_cast<int>(prop.kind)];
+			Vec3 at = centerOf(maze.cellOf(prop.cell));
+			at[axisOf(prop.wall)] += signOf(prop.wall) * 0.34;
+			scene.addPoint(at, {color.r, color.g, color.b}, 0.16);
+		}
+	}
 	addTrail(m_marks.route, palette::kGuard);
 	// Dónde acaba cada planta; la del plano, enmarcada, y la celda que se señala.
 	for (int floor = 1; floor < maze.size[1]; ++floor) {
@@ -612,6 +650,9 @@ std::string EditorScreen::helpText() const {
 	if (m_marks.guard >= 0 && guards[m_marks.guard].patrol == Patrol::Route) {
 		return tr("Click: add a stop to its route · Right button: remove it · Drag the guard: move it");
 	}
+	if (m_editor.tool == Tool::Light && m_editor.isFlashlight) {
+		return tr("Click, or drag: the player finds it here · Right button: remove it, and the player carries it from the start");
+	}
 	return textOf(m_editor.tool).help;
 }
 
@@ -630,7 +671,10 @@ void EditorScreen::drawStatus(Canvas& canvas, double time) {
 	canvas.fillRect({kMargin, m_problemRect.y + 7, 12, 12}, color, 6);
 	canvas.drawText(text, 17, kMargin + 20, m_problemRect.y, color);
 	const bool isInView = m_view.contains(m_mouseX, m_mouseY);
-	const char* keys = isInView ? tr("Drag the background: turn · Wheel: zoom") : tr("Wheel: floor · F6: test from here");
+	const bool hasOptions = m_editor.tool >= Tool::Guard; // las primeras no tienen
+	const char* keys = isInView	   ? tr("Drag the background: turn · Wheel: zoom")
+					   : hasOptions ? tr("Same number again: next option · Wheel: floor · F6: test from here")
+									: tr("Wheel: floor · F6: test from here");
 	canvas.drawText(keys, 15, m_width - kMargin, m_problemRect.y + 2, palette::kTextOff, Align::Right);
 }
 
@@ -644,6 +688,8 @@ std::string EditorScreen::describe() const {
 	std::string text = " herramienta=" + std::to_string(static_cast<int>(m_editor.tool) + 1) + " planta=" + std::to_string(m_floor + 1);
 	text += " medidas=" + std::to_string(maze.size[0]) + "x" + std::to_string(maze.size[1]) + "x" + std::to_string(maze.size[2]);
 	text += " pasos=" + std::to_string(links / 2) + " cristales=" + std::to_string(plan.crystals.size()) + " vigilantes=" + std::to_string(plan.guards.size());
+	text += " objetos=" + (plan.props ? std::to_string(plan.props->size()) : std::string("solos"));
+	text += " oscuras=" + std::to_string(std::count(plan.lights.begin(), plan.lights.end(), Light::Dark)) + " linterna=" + std::to_string(plan.flashlight);
 	text += " cambios=" + std::to_string(hasChanges()) + " fallos=" + std::to_string(m_problems.size()) + " nombre=" + plan.name;
 	return text;
 }

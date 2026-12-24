@@ -2,11 +2,24 @@
 
 #include "app/palette.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace meshmaze {
 
 namespace {
+
+// El mismo color, más o menos encendido.
+Color3 scale(const Color3& color, double factor) {
+	const auto part = static_cast<float>(factor);
+	return {color[0] * part, color[1] * part, color[2] * part};
+}
+
+// Cuánta luz le llega a algo que no brilla solo. A oscuras y sin linterna, lo de al lado aún se ve un poco.
+double lightAt(const Scene& scene, const Session& session, int cell, const Vec3& point) {
+	const double nearby = 0.5 * std::exp(-1.2 * length(point - scene.camera.eye));
+	return std::min(1.0, std::max(brightnessOf(session.blueprint().lights[cell]), nearby) + torchAt(scene, point));
+}
 
 // Las líneas del camino van algo por debajo de los ojos, para no taparlos.
 constexpr Vec3 kGuideOffset = {0.08, -0.3, 0.08};
@@ -42,6 +55,23 @@ void addGuard(Scene& scene, const Guard& guard, const Vec3& position, double tim
 	scene.guardLights.push_back({position, isChasing ? 1.3 + 0.5 * beat : 0.8 + 0.2 * beat});
 }
 
+// La linterna, mientras nadie la ha cogido: un tubo que gira, con su haz.
+void addFlashlight(Scene& scene, const Vec3& center, double time) {
+	const Vec3 side = {std::cos(time), 0, std::sin(time)};
+	const Vec3 up = {0, 1, 0};
+	const Vec3 across = {-side[2], 0, side[0]};
+	const Vec3 base = center + up * (0.03 * std::sin(time * 2));
+	const auto ring = [&](double x, double radius) { scene.addRing(base + side * x, up * radius, across * radius, palette::kFlashlight, 4); };
+	ring(-0.16, 0.03);
+	ring(0.04, 0.03);
+	ring(0.1, 0.06);
+	for (const double y : {-0.03, 0.03}) {
+		scene.addLine(base + side * -0.16 + up * y, base + side * 0.04 + up * y, palette::kFlashlight, 5);
+		scene.addLine(base + side * 0.04 + up * y, base + side * 0.1 + up * (2 * y), palette::kFlashlight, 5);
+		scene.addLine(base + side * 0.13 + up * (2 * y), base + side * 0.24 + up * (3.4 * y), palette::kExit, 3);
+	}
+}
+
 // Una escalera por paso vertical, pegada al borde de la trampilla y asomando por arriba.
 void addLadders(Scene& scene, const Session& session, double range) {
 	const Maze& maze = session.layout();
@@ -58,10 +88,16 @@ void addLadders(Scene& scene, const Session& session, double range) {
 		if (length(Vec3{x, y + 0.5, (left + right) / 2} - scene.camera.eye) > range) {
 			continue;
 		}
-		scene.addLine({x, y, left}, {x, y + height, left}, palette::kLadder, 3);
-		scene.addLine({x, y, right}, {x, y + height, right}, palette::kLadder, 3);
+		const auto colorAt = [&](double from) {
+			return scale(palette::kLadder, lightAt(scene, session, index, {x, y + from, (left + right) / 2}));
+		};
+		for (const double z : {left, right}) {
+			for (const double part : {0.0, 0.5}) {
+				scene.addLine({x, y + height * part, z}, {x, y + height * (part + 0.5), z}, colorAt(height * (part + 0.25)), 3);
+			}
+		}
 		for (double rung = 0.08; rung < height - 0.02; rung += 0.125) {
-			scene.addLine({x, y + rung, left}, {x, y + rung, right}, palette::kLadder, 3);
+			scene.addLine({x, y + rung, left}, {x, y + rung, right}, colorAt(rung), 3);
 		}
 	}
 }
@@ -96,7 +132,10 @@ void addOpenings(Scene& scene, const Session& session) {
 	for (int direction = 0; direction < kDirectionCount; ++direction) {
 		if (session.maze().hasLink(current, direction)) {
 			const bool isCrossed = session.hasCrossed(current, direction);
-			addFrame(scene, session, current, direction, 1, isCrossed ? palette::kOpeningVisited : palette::kOpening, 2);
+			Vec3 middle = centerOf(session.maze().cellOf(current));
+			middle[axisOf(direction)] += signOf(direction) * 0.5;
+			const Color3 color = scale(isCrossed ? palette::kOpeningVisited : palette::kOpening, lightAt(scene, session, current, middle));
+			addFrame(scene, session, current, direction, 1, color, 2);
 		}
 	}
 }
@@ -135,12 +174,6 @@ void addDoors(Scene& scene, const Session& session) {
 	}
 }
 
-// El mismo color, apagado.
-Color3 dim(const Color3& color) {
-	constexpr float kLeft = 0.42f;
-	return {color[0] * kLeft, color[1] * kLeft, color[2] * kLeft};
-}
-
 void addHintPath(Scene& scene, const Session& session, const Vec3& offset, double lineWidth) {
 	const Maze& maze = session.maze();
 	const std::vector<int> path = session.hintPath();
@@ -160,11 +193,15 @@ Scene buildPlayScene(const Session& session, WallView view, double blend, double
 	scene.walls = view;
 	scene.mazeSize = maze.size;
 	scene.exitCell = maze.cellOf(maze.exit);
+	scene.flashlight = session.isFlashlightOn() ? 1 : 0;
 	scene.exitLight = 1.5 + 0.25 * std::sin(time * 3); // late despacio, para llamar la atención
 
 	addExitAndCrystals(scene, session, time, 3);
 	addDoors(scene, session);
 	addKeys(scene, session, time);
+	if (!session.hasFlashlight()) {
+		addFlashlight(scene, centerOf(maze.cellOf(session.blueprint().flashlight)), time);
+	}
 	for (const Guard& guard : session.guards()) {
 		addGuard(scene, guard, guard.positionAt(blend), time);
 	}
@@ -201,6 +238,9 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, b
 
 	scene.addBox(center, center, palette::kFrame, 1.5);
 	addExitAndCrystals(scene, session, time, 3);
+	if (!session.hasFlashlight()) {
+		addFlashlight(scene, centerOf(maze.cellOf(session.blueprint().flashlight)), time);
+	}
 	// Las llaves y, como dos cuadrados de su color, las puertas cerradas.
 	addKeys(scene, session, time);
 	for (const Lock& lock : session.locks()) {
@@ -224,7 +264,9 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, b
 		}
 		const Vec3 from = centerOf(maze.cellOf(index));
 		const bool isBright = brightFloor < 0 || maze.cellOf(index)[1] == brightFloor;
-		const auto shade = [&](const Color3& color) { return isBright ? color : dim(color); };
+		const Light lit = session.blueprint().lights[index]; // lo que está a oscuras, también en el mapa
+		const double light = lit == Light::Lit ? 1 : lit == Light::Dim ? 0.7 : 0.4;
+		const auto shade = [&](const Color3& color) { return scale(color, (isBright ? 1 : 0.42) * light); };
 		if (maze.linkCount(index) == 0) {
 			scene.addPoint(from, shade(palette::kPassage), 0.07); // en el editor: aún no lleva a ningún sitio
 		} else if (hasZones) {

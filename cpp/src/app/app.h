@@ -68,6 +68,8 @@ private:
 	// app.cpp
 	void handleKey(SDL_Scancode key, bool isRepeat);
 	void typeCode(SDL_Keycode key);
+	void toggleFlashlight();
+	void changeView(int step);
 	void handleMouseMove(const SDL_MouseMotionEvent& motion);
 	SDL_FPoint toCanvas(float x, float y) const;
 	void handleButton(SDL_GamepadButton button, bool isDown);
@@ -151,7 +153,10 @@ private:
 	CheatCodeReader m_codeReader;
 	std::string m_codeNotice;			 // lo que ha hecho el último código escrito
 	double m_codeNoticeLeft = 0;		 // segundos que le quedan en pantalla
+	double m_flashlightNoticeLeft = 0; // lo que queda del aviso de que ha encontrado la linterna
 	double m_caughtLeft = 0;			 // segundos que queda en pantalla el aviso de que lo han atrapado
+	double m_foundLeft = 0;			 // y el de que ha encontrado la linterna
+	double m_darkLeft = 0;			 // y el de cómo se enciende, a oscuras
 	double m_sessionTime = 0;			 // segundos reales desde que empezó, para quitar el consejo
 	int m_band = 0;						 // alto de las bandas de arriba y abajo, en píxeles (ver draw)
 	double m_pending = 0;				 // tiempo que aún no se ha simulado (ver update)

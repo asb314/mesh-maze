@@ -7,8 +7,8 @@
 
 namespace meshmaze {
 
-enum class Tool { Passage, Hatch, Start, Exit, Crystal, Guard, Lock, Material };
-inline constexpr int kToolCount = 8;
+enum class Tool { Passage, Hatch, Start, Exit, Crystal, Guard, Lock, Material, Prop, Light };
+inline constexpr int kToolCount = 10;
 
 // Lo que se señala con el ratón: una celda o, cerca de su borde, uno de sus seis lados.
 struct Spot {
@@ -32,6 +32,9 @@ public:
 	Tool tool = Tool::Passage;
 	int lock = 0;						  // color de la puerta o la llave
 	Material material = Material::Stone;
+	PropKind prop = PropKind::Barrel;
+	Light light = Light::Dark;
+	bool isFlashlight = false;			  // con Tool::Light, pone la linterna en vez de cambiar la luz
 	int guard() const { return m_guard; } // vigilante elegido; si es igual a los que hay, uno nuevo
 	void selectGuard(int guard);
 
@@ -44,7 +47,11 @@ public:
 
 	// Cambios que no se hacen con el ratón.
 	void setPatrol(Patrol patrol); // al vigilante elegido
+	// Pasa a la siguiente opción de la herramienta: otra pared, otro objeto, más o menos luz...
+	void chooseNextOption();
 	void setGravity(bool gravity);
+	// Objetos puestos a mano o repartidos solos. Al pasar a mano se empieza con los que hubiera.
+	void setOwnProps(bool isOwn);
 	void setTexts(const std::string& name, const std::string& tip);
 	// Lo que queda fuera se pierde; el inicio y la salida se meten dentro.
 	void resize(const Cell& size);
@@ -70,6 +77,7 @@ private:
 	int findGuard(int cell) const;
 	void applyGuard(int cell);
 	void applyLock(const Spot& spot);
+	void applyProp(const Spot& spot);
 	void setPassage(int cell, int direction, bool isOpen);
 	bool hasFixedThing(int cell) const;
 	void removeThings(int cell);

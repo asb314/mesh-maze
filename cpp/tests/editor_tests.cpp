@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <tuple>
 
 using namespace meshmaze;
 
@@ -46,7 +47,11 @@ bool isSound(const Blueprint& plan) {
 	std::vector<int> things = plan.crystals; // una sola cosa por celda
 	things.push_back(maze.start);
 	things.push_back(maze.exit);
+	if (plan.flashlight >= 0) {
+		things.push_back(plan.flashlight);
+	}
 	bool isRight = isValidSize(maze.size) && static_cast<int>(plan.materials.size()) == count &&
+				   static_cast<int>(plan.lights.size()) == count &&
 				   static_cast<int>(maze.links.size()) == count && maze.start != maze.exit;
 	for (const LockPlan& lock : plan.locks) {
 		if (lock.hasKey()) {
@@ -66,6 +71,15 @@ bool isSound(const Blueprint& plan) {
 	std::sort(homes.begin(), homes.end());
 	isRight = isRight && std::adjacent_find(homes.begin(), homes.end()) == homes.end() &&
 			  homes.size() <= static_cast<std::size_t>(kMaxGuards);
+	// Los objetos, cada uno en una pared en la que quepa.
+	const std::vector<Prop> props = propsOf(plan);
+	std::vector<int> walls;
+	for (const Prop& prop : props) {
+		walls.push_back(prop.cell * kDirectionCount + prop.wall);
+		isRight = isRight && isInside(prop.cell) && fitsProp(maze, prop) && prop.variant < countVariants(prop.kind);
+	}
+	std::sort(walls.begin(), walls.end());
+	isRight = isRight && std::adjacent_find(walls.begin(), walls.end()) == walls.end();
 	for (int cell = 0; cell < count && isRight; ++cell) {
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
 			const int beyond = maze.neighborOf(cell, direction);
@@ -224,6 +238,77 @@ TEST_CASE("Una puerta va en un lado de la celda y abre el paso; su llave, en el 
 	CHECK_FALSE(desk.plan().locks[2].hasKey());
 }
 
+TEST_CASE("Objetos: se ponen en la pared que se señala, cambian de modelo y se quitan si se quedan sin ella") {
+	Desk desk({3, 2, 3});
+	const int cell = desk.at(1, 0, 1);
+	desk.editor.prop = PropKind::Barrel;
+	CHECK_FALSE(desk.plan().props); // hasta que se toca uno, se reparten solos
+	desk.click(Tool::Prop, {cell, West});
+	REQUIRE(desk.plan().props);
+	REQUIRE(desk.plan().props->size() == 1);
+	CHECK(desk.plan().props->front() == Prop{PropKind::Barrel, cell, West, 0});
+	desk.click(Tool::Prop, {cell, West});
+	CHECK(desk.plan().props->front().variant == 1);
+	desk.editor.prop = PropKind::Picture;
+	desk.click(Tool::Prop, {cell, West}); // otro encima lo cambia
+	CHECK(desk.plan().props->front() == Prop{PropKind::Picture, cell, West, 0});
+	desk.click(Tool::Prop, {cell, North});
+	CHECK(desk.plan().props->size() == 2);
+	CHECK(desk.plan().props->back().variant == 1); // no se repite el dibujo
+	// Al abrir la pared, se va. Y al deshacer, vuelve.
+	desk.click(Tool::Passage, {cell, West});
+	CHECK(desk.plan().props->size() == 1);
+	desk.editor.undo();
+	CHECK(desk.plan().props->size() == 2);
+	// Una planta no cabe sobre una trampilla.
+	desk.click(Tool::Hatch, {desk.at(0, 0, 0), -1});
+	desk.editor.prop = PropKind::Plant;
+	desk.click(Tool::Prop, {desk.at(0, 1, 0), -1});
+	CHECK(desk.plan().props->size() == 2);
+	desk.click(Tool::Prop, {cell, North}, true);
+	desk.click(Tool::Prop, {cell, -1}, true);
+	CHECK(desk.plan().props->empty());
+	desk.editor.setOwnProps(false);
+	CHECK_FALSE(desk.plan().props);
+	desk.editor.undo();
+	CHECK(desk.plan().props->empty());
+}
+
+TEST_CASE("Luz: se pinta arrastrando, y la linterna va en una celda libre") {
+	Desk desk({4, 1, 2});
+	desk.editor.light = Light::Dark;
+	desk.draw(Tool::Light, {desk.at(0, 0, 0), desk.at(3, 0, 0)});
+	CHECK(std::count(desk.plan().lights.begin(), desk.plan().lights.end(), Light::Dark) == 4);
+	desk.click(Tool::Light, {desk.at(1, 0, 0), -1}, true);
+	CHECK(desk.plan().lights[desk.at(1, 0, 0)] == Light::Lit);
+	desk.editor.isFlashlight = true;
+	desk.click(Tool::Crystal, {desk.at(2, 0, 0), -1});
+	desk.click(Tool::Light, {desk.at(2, 0, 0), -1});
+	CHECK(desk.plan().flashlight == desk.at(2, 0, 0));
+	CHECK(desk.plan().crystals.empty());
+	desk.click(Tool::Light, {desk.maze().start, -1}); // el inicio no se quita
+	CHECK(desk.plan().flashlight == desk.at(2, 0, 0));
+	desk.click(Tool::Crystal, {desk.at(2, 0, 0), -1}); // y al revés igual
+	CHECK(desk.plan().flashlight == -1);
+}
+
+TEST_CASE("Repetir el número de una herramienta recorre sus opciones y vuelve a la primera") {
+	Desk desk({3, 1, 3});
+	const std::pair<Tool, int> tools[] = {
+		{Tool::Lock, kMaxDoors}, {Tool::Material, kMaterialCount - 1}, {Tool::Prop, kPropKindCount}, {Tool::Light, kLightCount + 1},
+	};
+	const auto options = [&] { return std::tuple(desk.editor.lock, desk.editor.material, desk.editor.prop, desk.editor.light, desk.editor.isFlashlight); };
+	for (const auto& [tool, count] : tools) {
+		desk.editor.tool = tool;
+		desk.editor.light = Light::Lit;
+		const auto first = options();
+		for (int i = 1; i <= count; ++i) {
+			desk.editor.chooseNextOption();
+			CHECK((options() == first) == (i == count));
+		}
+	}
+}
+
 TEST_CASE("Deshacer y rehacer van trazo a trazo, y saben si queda algo sin guardar") {
 	Desk desk({6, 1, 2});
 	Editor& editor = desk.editor;
@@ -302,13 +387,17 @@ TEST_CASE("Miles de órdenes al azar nunca dejan un plano imposible") {
 		for (int step = 0; step < 3000; ++step) {
 			const int count = editor.blueprint().layout.cellCount();
 			const auto anySpot = [&] { return Spot{random.below(count), random.below(kDirectionCount + 1) - 1}; };
-			const int choice = random.below(24);
+			const int choice = random.below(26);
 			if (choice == 0) {
 				editor.resize({2 + random.below(6), 1 + random.below(3), 2 + random.below(6)});
 			} else if (choice == 1) {
 				editor.shufflePassages(std::to_string(step));
 			} else if (choice == 2) {
 				editor.setPatrol(static_cast<Patrol>(random.below(3)));
+			} else if (choice == 24) {
+				editor.setOwnProps(random.below(2) == 0);
+			} else if (choice == 25) {
+				editor.chooseNextOption();
 			} else if (choice < 5) {
 				editor.undo();
 			} else if (choice < 7) {
@@ -317,6 +406,9 @@ TEST_CASE("Miles de órdenes al azar nunca dejan un plano imposible") {
 				editor.tool = static_cast<Tool>(random.below(kToolCount));
 				editor.lock = random.below(kMaxDoors);
 				editor.material = static_cast<Material>(random.below(kMaterialCount - 1));
+				editor.prop = static_cast<PropKind>(random.below(kPropKindCount));
+				editor.light = static_cast<Light>(random.below(kLightCount));
+				editor.isFlashlight = random.below(3) == 0;
 				editor.selectGuard(random.below(kMaxGuards + 1));
 				editor.press(anySpot(), random.below(4) == 0);
 				for (int i = random.below(5); i > 0; --i) {

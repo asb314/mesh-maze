@@ -41,6 +41,9 @@ public:
 					gap[i] = std::min(gap[i], steps[i]);
 				}
 			}
+			if (goal != maze.exit) {
+				gap[maze.exit] = 0; // ni huyendo: ahí se acaba la partida
+			}
 			const int here = m_session.currentCell();
 			// Si lleva mucho esperando se arriesga más: mira solo los próximos pasos y se conforma con que no
 			// lo vean, aunque pase cerca.
@@ -116,8 +119,9 @@ private:
 
 	bool isSeen(int cell) const {
 		const Maze& maze = m_session.maze();
+		const int sight = sightAt(m_session.blueprint().lights[cell], m_session.isFlashlightOn());
 		for (const Guard& guard : m_session.guards()) {
-			if (canSee(maze, m_session.hasGravity(), maze.indexAt(guard.position()), cell)) {
+			if (canSee(maze, m_session.hasGravity(), maze.indexAt(guard.position()), cell, sight)) {
 				return true;
 			}
 		}

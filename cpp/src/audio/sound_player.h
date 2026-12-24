@@ -11,7 +11,7 @@
 
 namespace meshmaze {
 
-enum class Sound { MenuMove, MenuPick, Step, Landing, Crystal, Hint, Win, Alert, Caught, Key, Door, Locked };
+enum class Sound { MenuMove, MenuPick, Step, Landing, Crystal, Hint, Win, Alert, Caught, Key, Door, Locked, Switch };
 
 // Lo que suena sin parar alrededor del jugador (ver core/hearing.h).
 struct Ambience {

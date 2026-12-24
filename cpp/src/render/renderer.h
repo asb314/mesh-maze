@@ -1,10 +1,11 @@
 #pragma once
 
+#include "core/blueprint.h"
 #include "core/decor.h"
+#include "core/light.h"
 #include "core/look.h"
 #include "core/maze.h"
 #include "core/progress.h"
-#include "core/prop.h"
 #include "render/gl.h"
 #include "render/texture_maker.h"
 
@@ -37,6 +38,7 @@ struct Scene {
 		double strength;
 	};
 	std::vector<GuardLight> guardLights;
+	double flashlight = 0; // fuerza de la linterna del jugador, que alumbra hacia donde mira; 0, apagada
 
 	double focus = 1;	// distancia a la que las líneas miden justo su grosor
 	double fade = 0.12; // cuánto se apagan las líneas y los puntos con la distancia
@@ -81,15 +83,19 @@ struct Viewport {
 	int height = 1;
 };
 
+// Cuánto alumbra la linterna un punto, de 0 a 1. La misma cuenta que en los sombreadores (torchAt, en shaders.h).
+double torchAt(const Scene& scene, const Vec3& point);
+
 // Dibuja el mundo en 3D. Los menús y el texto van aparte, en Canvas.
 class Renderer {
 public:
 	Renderer();
 
-	// Al empezar un laberinto: sube sus paredes a la tarjeta gráfica. `looks` lleva el aspecto de cada una.
-	void setPanels(const std::vector<Panel>& panels, const std::vector<PanelLook>& looks);
+	// Al empezar un laberinto: sube sus paredes a la tarjeta gráfica. `looks` lleva el aspecto de cada una y `lights`,
+	// la luz que le llega.
+	void setPanels(const std::vector<Panel>& panels, const std::vector<PanelLook>& looks, const std::vector<PanelLight>& lights);
 	// Lo mismo con sus objetos: barriles, plantas, cuadros...
-	void setProps(const std::vector<Prop>& props, const Maze& maze);
+	void setProps(const Blueprint& plan);
 	// Borra la ventana y dibuja en ese trozo. `lineScale` son los píxeles por unidad de grosor.
 	void draw(const Scene& scene, const Viewport& view, float lineScale);
 

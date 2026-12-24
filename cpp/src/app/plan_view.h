@@ -19,6 +19,8 @@ public:
 		std::vector<int> route;		  // celdas por las que pasa, en orden
 		std::vector<bool> zone;		  // o entre las que pasea al azar
 		std::vector<int> wayOut;	  // el camino a la salida; vacío si no se enseña
+		std::vector<Prop> props;	  // los objetos, puestos a mano o no
+		bool arePropsBright = false;  // si no, medio apagados
 	};
 
 	// Encaja el plano en ese rectángulo, con las celdas cuadradas.
@@ -37,6 +39,7 @@ private:
 	void drawWalls(Canvas& canvas, const Maze& maze, int floor) const;
 	void drawTrail(Canvas& canvas, const Maze& maze, int floor, const std::vector<int>& cells, Rgba color) const;
 	void drawPatrol(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
+	void drawProps(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;
 	void drawThings(Canvas& canvas, const Blueprint& plan, int floor) const;
 	void drawHover(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;
 

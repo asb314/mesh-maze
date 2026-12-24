@@ -1,9 +1,12 @@
 #pragma once
 
 #include "core/level.h"
+#include "core/light.h"
 #include "core/maze.h"
+#include "core/prop.h"
 
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -52,12 +55,17 @@ struct Blueprint {
 	bool gravity = false;
 	Maze layout; // con todas las puertas abiertas; lleva también el inicio y la salida
 	std::vector<Material> materials; // de qué es cada celda
+	std::vector<Light> lights;		 // y cuánta luz tiene
+	int flashlight = -1;			 // dónde está la linterna, o -1 si se lleva desde el principio
+	std::optional<std::vector<Prop>> props; // los objetos, si se han puesto a mano (ver propsOf)
 	std::vector<int> crystals;
 	std::array<LockPlan, kMaxDoors> locks; // una por color, en el orden de palette.h
 	std::vector<GuardPlan> guards;
 
 	// ¿Hay más de un material?
 	bool hasZones() const;
+	// ¿Hay algún sitio a oscuras?
+	bool hasDark() const;
 	bool operator==(const Blueprint&) const = default;
 };
 
@@ -66,6 +74,9 @@ Blueprint createBlueprint(const Level& level);
 
 // Un plano vacío de esas medidas: todo paredes, con el inicio en una esquina y la salida en la contraria.
 Blueprint createEmptyBlueprint(const Cell& size);
+
+// Los objetos del nivel: los puestos a mano o, si no, los que reparte placeProps.
+std::vector<Prop> propsOf(const Blueprint& blueprint);
 
 // Entre qué celdas pasea un vigilante que va al azar: las cercanas a su sitio, pero no tanto al inicio.
 std::vector<bool> patrolZone(const Blueprint& blueprint, const GuardPlan& guard);

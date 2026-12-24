@@ -85,6 +85,10 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		minor.push_back({false, trCount(lost, "There is a crystal that can't be reached", "There are {} crystals that can't be reached"), cell});
 	}
 
+	if (blueprint.flashlight >= 0 && reachable[blueprint.flashlight] == kUnreachable) {
+		minor.push_back({false, tr("The flashlight can't be reached"), blueprint.flashlight});
+	}
+
 	for (std::size_t i = 0; i < blueprint.guards.size(); ++i) {
 		const GuardPlan& guard = blueprint.guards[i];
 		const std::size_t number = i + 1;

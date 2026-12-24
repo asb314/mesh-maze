@@ -1,13 +1,15 @@
 #pragma once
 
-#include "core/prop.h"
+#include "core/blueprint.h"
 
 #include <vector>
 
 namespace meshmaze {
 
-// Construye los objetos con triángulos, sin ficheros: devuelve sus vértices, con posición(3), hacia dónde mira la
-// superficie(3) y color(3). Cada tres vértices, un triángulo.
-std::vector<float> buildProps(const std::vector<Prop>& props, const Maze& maze);
+inline constexpr int kPropVertexSize = 10; // números por vértice
+
+// Construye los objetos de un plano con triángulos, sin ficheros. De cada vértice da su posición(3), hacia dónde mira
+// la superficie(3), el color(3) y la luz que hay en su celda. Cada tres vértices, un triángulo.
+std::vector<float> buildProps(const Blueprint& plan);
 
 } // namespace meshmaze

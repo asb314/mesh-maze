@@ -294,6 +294,9 @@ void App::buildFreeMazeMenu() {
 		{tr("Doors"), {}, std::to_string(level.doors), apply([](Level& l, int step) {
 			 l.doors = std::clamp(l.doors + step, 0, kMaxDoors);
 		 })},
+		{tr("Light"), {}, nameLighting(level.lighting), apply([](Level& l, int step) {
+			 l.lighting = cycle(l.lighting, step, kLightingCount);
+		 })},
 	};
 	if (m_progress.difficulty == Difficulty::Custom) {
 		items.insert(items.end(), details.begin(), details.end());
@@ -473,9 +476,9 @@ void App::drawScreen() {
 		drawCheats();
 		break;
 	case Screen::FreeMaze:
-		m_canvas.drawText(tr("Random maze"), 44, middle, 70, palette::kText, Align::Center);
-		m_canvas.drawText(describeDifficulty(m_progress.difficulty), 19, middle, 130, palette::kTextDim, Align::Center);
-		m_menu.placeRows(middle, 176, 560);
+		m_canvas.drawText(tr("Random maze"), 44, middle, 34, palette::kText, Align::Center);
+		m_canvas.drawText(describeDifficulty(m_progress.difficulty), 19, middle, 94, palette::kTextDim, Align::Center);
+		m_menu.placeRows(middle, 136, 560);
 		m_menu.drawRows(m_canvas);
 		break;
 	default:
@@ -577,9 +580,10 @@ void App::drawHelp() {
 		{m_usesGamepad ? tr("Left stick") : "W A S D", tr("Move towards where you look")},
 		{"{up} · {down}", tr("Up and down. With gravity: ladder, or jump")},
 		{m_usesGamepad ? tr("Right stick") : tr("Mouse or arrows"), tr("Look around")},
-		{"{view}", tr("See the walls as a mesh, solid or DOOM style")},
+		{"{light}", tr("Flashlight. In the dark, with it off, guards only see you up close")},
 		{"{map}", tr("Map of what you have explored. The clock keeps running")},
 		{"{hint}", tr("Hint: shows the way for 8 seconds and adds 15 to the clock")},
+		{"{view}", tr("See the walls as a mesh, solid or DOOM style")},
 		{"{pause}", tr("Pause")},
 		{"F11", tr("Full screen")},
 	};
@@ -593,7 +597,7 @@ void App::drawHelp() {
 	m_canvas.drawText(tr("With gravity, stepping on a hatch drops you to the floor below. It doesn't hurt."), 18, middle, y + 44, palette::kTextDim, Align::Center);
 	m_canvas.drawText(tr("Guards follow you if they see you in a straight line. If they touch you, you go back to the start."), 18, middle, y + 74, palette::kTextDim, Align::Center);
 	m_canvas.drawText(tr("Each door opens with the key of its color, which is always before it."), 18, middle, y + 104, palette::kTextDim, Align::Center);
-	m_menu.placeRows(middle, 620, 240);
+	m_menu.placeRows(middle, 634, 240);
 	m_menu.drawRows(m_canvas);
 }
 

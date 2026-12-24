@@ -98,6 +98,10 @@ std::vector<float> makeSamples(Sound sound) {
 		addNote(samples, 0, 196, 0.1, 0.18);
 		addNote(samples, 0.12, 165, 0.16, 0.18);
 		break;
+	case Sound::Switch:
+		addThud(samples, 0.03, 1.2);
+		addNote(samples, 0.01, 2100, 0.03, 0.07);
+		break;
 	case Sound::Win:
 		addNote(samples, 0, 523, 0.3, 0.16);
 		addNote(samples, 0.13, 659, 0.3, 0.16);

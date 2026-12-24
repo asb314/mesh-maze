@@ -9,7 +9,7 @@
 
 namespace meshmaze {
 
-// Cómo se ven las paredes. Se cambia en plena partida con 1, 2 y 3.
+// Cómo se ven las paredes. Se cambia en plena partida con la V.
 enum class WallView { Mesh, Solid, Doom };
 inline constexpr int kWallViewCount = 3;
 

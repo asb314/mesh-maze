@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/gamepad.h"
+#include "core/progress.h"
 #include "core/session.h"
 #include "render/canvas.h"
 #include "render/renderer.h"
@@ -36,6 +37,12 @@ void drawKeyLights(Canvas& canvas, const Session& session, const std::array<std:
 // Nombres de las seis teclas de moverse, o sus equivalentes en el mando: adelante, izquierda, atrás,
 // derecha, subir y bajar.
 std::array<std::string, 6> moveLabels(const Gamepad& gamepad, bool useGamepad);
+
+// La barra de herramientas, abajo a la derecha: linterna, mapa, pista y vista de las paredes, en el orden de las teclas
+// 1 a 4. La linterna sale encendida, apagada o, si aún hay que encontrarla, casi borrada. Encima avisa de si se está a
+// salvo de los vigilantes en la oscuridad.
+void drawTools(Canvas& canvas, const Session& session, WallView view, const std::array<std::string, 4>& labels);
+std::array<std::string, 4> toolLabels(const Gamepad& gamepad, bool useGamepad);
 
 // Una frase en una caja, centrada. `y` es su borde de arriba y `opacity` va de 0 a 1.
 void drawNotice(Canvas& canvas, const std::string& text, float y, float opacity = 1);

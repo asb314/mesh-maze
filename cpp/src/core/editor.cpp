@@ -16,7 +16,7 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 		return -1;
 	}
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell]) {
+		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell]) {
 			return cell;
 		}
 	}
@@ -30,6 +30,18 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 		for (const int cell : *one) {
 			if (std::find(other->begin(), other->end(), cell) == other->end()) {
 				return cell;
+			}
+		}
+	}
+	if (before.flashlight != after.flashlight) {
+		return after.flashlight >= 0 ? after.flashlight : before.flashlight;
+	}
+	if (before.props && after.props) {
+		for (const auto& [one, other] : {std::pair{&*after.props, &*before.props}, {&*before.props, &*after.props}}) {
+			for (const Prop& prop : *one) {
+				if (std::find(other->begin(), other->end(), prop) == other->end()) {
+					return prop.cell;
+				}
 			}
 		}
 	}
@@ -63,6 +75,10 @@ void Editor::begin() {
 }
 
 void Editor::commit() {
+	if (m_blueprint.props) {
+		// Los objetos que se han quedado sin pared, sin suelo o sin techo desaparecen.
+		std::erase_if(*m_blueprint.props, [&](const Prop& other) { return !fitsProp(m_blueprint.layout, other); });
+	}
 	if (m_blueprint == m_before) {
 		return;
 	}
@@ -127,7 +143,7 @@ void Editor::drag(const Spot& spot) {
 		return;
 	}
 	++m_revision;
-	const bool isMoving = tool == Tool::Start || tool == Tool::Exit || tool == Tool::Guard || tool == Tool::Lock;
+	const bool isMoving = tool == Tool::Start || tool == Tool::Exit || tool == Tool::Guard || tool == Tool::Lock || (tool == Tool::Light && isFlashlight);
 	if (isMoving && !m_isErasing) {
 		// Lo que se lleva con el ratón no debe borrar aquello por lo que pasa: se vuelve a como estaba todo
 		// y se pone en el sitio nuevo.
@@ -220,6 +236,19 @@ void Editor::apply(const Spot& spot) {
 	case Tool::Material:
 		plan.materials[cell] = m_isErasing ? Material::Plain : material;
 		break;
+	case Tool::Prop:
+		applyProp(spot);
+		break;
+	case Tool::Light:
+		if (!isFlashlight) {
+			plan.lights[cell] = m_isErasing ? Light::Lit : light;
+		} else if (m_isErasing) {
+			plan.flashlight = plan.flashlight == cell ? -1 : plan.flashlight;
+		} else if (!hasFixedThing(cell)) {
+			removeThings(cell);
+			plan.flashlight = cell;
+		}
+		break;
 	}
 }
 
@@ -285,6 +314,47 @@ void Editor::applyLock(const Spot& spot) {
 	}
 }
 
+// Un objeto contra la pared que se señala o, si se señala la celda, contra la primera en la que quepa. Encima de otro
+// lo cambia; si es de la misma clase, por el siguiente modelo.
+void Editor::applyProp(const Spot& spot) {
+	std::vector<Prop> props = propsOf(m_blueprint);
+	const auto isHere = [&](const Prop& other) { return other.cell == spot.cell && (spot.direction < 0 || other.wall == spot.direction); };
+	const auto found = std::find_if(props.begin(), props.end(), isHere);
+	if (m_isErasing) {
+		if (found != props.end()) {
+			std::erase_if(props, isHere);
+			m_blueprint.props = props;
+		}
+		return;
+	}
+	Prop mine{prop, spot.cell};
+	if (found != props.end()) {
+		mine.wall = found->wall;
+		if (found->kind == prop) {
+			if (m_hasMoved) {
+				return; // al arrastrar por encima se queda como está
+			}
+			mine.variant = (found->variant + 1) % countVariants(prop);
+		}
+		if (fitsProp(m_blueprint.layout, mine)) {
+			*found = mine;
+			m_blueprint.props = props;
+		}
+		return;
+	}
+	for (const int wall : {North, West, South, East}) {
+		mine.wall = wall;
+		if ((spot.direction < 0 || spot.direction == wall) && fitsProp(m_blueprint.layout, mine)) {
+			// Uno distinto del último de su clase, para que no salgan todos iguales.
+			const auto last = std::find_if(props.rbegin(), props.rend(), [&](const Prop& other) { return other.kind == prop; });
+			mine.variant = last == props.rend() ? 0 : (last->variant + 1) % countVariants(prop);
+			props.push_back(mine);
+			m_blueprint.props = props;
+			return;
+		}
+	}
+}
+
 // Abre o cierra un paso. Si se cierra uno con puerta, la puerta desaparece.
 void Editor::setPassage(int cell, int direction, bool isOpen) {
 	Maze& maze = m_blueprint.layout;
@@ -306,6 +376,7 @@ bool Editor::hasFixedThing(int cell) const {
 // En una celda cabe una sola cosa: lo que se pone quita lo que hubiera. Los vigilantes van aparte.
 void Editor::removeThings(int cell) {
 	std::erase(m_blueprint.crystals, cell);
+	m_blueprint.flashlight = m_blueprint.flashlight == cell ? -1 : m_blueprint.flashlight;
 	for (LockPlan& other : m_blueprint.locks) {
 		other.keyCell = other.keyCell == cell ? -1 : other.keyCell;
 	}
@@ -333,6 +404,45 @@ void Editor::setGravity(bool gravity) {
 	commit();
 }
 
+void Editor::chooseNextOption() {
+	const auto next = [](auto value, int count) { return static_cast<decltype(value)>((static_cast<int>(value) + 1) % count); };
+	switch (tool) {
+	case Tool::Guard:
+		selectGuard(next(m_guard, std::min(static_cast<int>(m_blueprint.guards.size()) + 1, kMaxGuards)));
+		break;
+	case Tool::Lock:
+		lock = next(lock, kMaxDoors);
+		break;
+	case Tool::Material:
+		material = next(material, kMaterialCount - 1);
+		break;
+	case Tool::Prop:
+		prop = next(prop, kPropKindCount);
+		break;
+	case Tool::Light:
+		// Con luz, penumbra, a oscuras y la linterna.
+		if (isFlashlight || light != Light::Dark) {
+			light = isFlashlight ? Light::Lit : next(light, kLightCount);
+			isFlashlight = false;
+		} else {
+			isFlashlight = true;
+		}
+		break;
+	default:
+		break; // las demás no tienen opciones
+	}
+}
+
+void Editor::setOwnProps(bool isOwn) {
+	begin();
+	if (isOwn) {
+		m_blueprint.props = propsOf(m_blueprint);
+	} else {
+		m_blueprint.props.reset();
+	}
+	commit();
+}
+
 void Editor::setTexts(const std::string& name, const std::string& tip) {
 	begin();
 	m_blueprint.name = name;
@@ -351,6 +461,7 @@ void Editor::resize(const Cell& size) {
 	const Blueprint empty = createEmptyBlueprint(size);
 	plan.layout = empty.layout;
 	plan.materials = empty.materials;
+	plan.lights = empty.lights;
 	Maze& to = plan.layout;
 
 	// El número de cada celda cambia con las medidas. Las que ya no caben pasan a ser -1.
@@ -377,6 +488,7 @@ void Editor::resize(const Cell& size) {
 		const Cell cell = to.cellOf(index);
 		const Cell near = {std::min(cell[0], from.size[0] - 1), std::min(cell[1], from.size[1] - 1), std::min(cell[2], from.size[2] - 1)};
 		plan.materials[index] = old.materials[from.indexOf(near)];
+		plan.lights[index] = old.lights[from.indexOf(near)];
 		for (const int direction : {East, Up, South}) {
 			const bool isOpen = near == cell && from.hasLink(from.indexOf(cell), direction);
 			if (isOpen && to.neighborOf(index, direction) >= 0) {
@@ -390,6 +502,13 @@ void Editor::resize(const Cell& size) {
 		to.exit = to.start == to.cellCount() - 1 ? 0 : to.cellCount() - 1;
 	}
 	moveAll(plan.crystals);
+	plan.flashlight = move(plan.flashlight);
+	if (plan.props) {
+		for (Prop& other : *plan.props) {
+			other.cell = move(other.cell);
+		}
+		std::erase_if(*plan.props, [](const Prop& other) { return other.cell < 0; });
+	}
 	for (LockPlan& other : plan.locks) {
 		const int beyond = other.hasDoor() ? move(from.neighborOf(other.cell, other.direction)) : -1;
 		other.cell = beyond < 0 ? -1 : move(other.cell);

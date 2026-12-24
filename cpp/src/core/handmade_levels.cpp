@@ -268,6 +268,53 @@ TTSSSSTS
 TTSSSSTT
 TTTTTTTT
 TSSTTTTT
+
+objects
+plant 1,1,5 west 1
+picture 2,1,5 south 1
+picture 3,1,5 north 10
+vase 4,1,5 south 1
+picture 5,1,5 north 19
+picture 7,1,5 south 4
+plant 7,1,5 east 3
+picture 5,1,6 south 13
+shelf 6,1,6 north 1
+picture 6,1,4 west 22
+vase 6,1,4 south 3
+picture 7,1,3 east 7
+picture 8,1,4 south 16
+vase 8,1,3 north 5
+picture 2,1,3 west 3
+picture 2,1,2 north 20
+shelf 3,1,2 north 4
+picture 4,1,2 south 5
+plant 4,1,1 west 5
+picture 5,1,1 east 14
+picture 6,1,2 north 23
+vase 7,1,2 north 2
+plant 6,2,5 south 2
+picture 7,2,4 east 9
+picture 7,2,3 west 2
+picture 7,2,5 south 18
+picture 5,2,5 north 11
+vase 4,2,5 south 4
+picture 3,2,5 north 12
+picture 2,2,5 west 21
+picture 3,2,6 south 6
+plant 2,2,6 west 4
+picture 2,2,3 east 15
+picture 2,2,2 north 8
+vase 1,2,2 west 6
+picture 3,2,2 south 17
+picture 4,2,2 north 24
+picture 5,2,3 south 3
+vase 6,2,3 east 1
+plant 4,2,3 north 6
+picture 4,2,4 east 12
+picture 6,2,2 south 1
+picture 7,2,2 east 5
+picture 8,2,3 south 13
+vase 8,2,2 north 3
 )";
 
 // La avenida. Tres calles, cada una con un vigilante que la recorre de punta a punta: se cruza por un extremo
@@ -603,6 +650,118 @@ TTTMTTT
 TTTTTTT
 TTTTTTT
 TTTTTTT
+)";
+
+// El apagón. La linterna brilla al fondo del primer pasillo, justo pasada la entrada. Arriba, en uno de los dos caminos,
+// hay un agujero: quien no alumbra el suelo se cae a un cuartito sin puertas, donde hay un cristal.
+const char* const kBlackoutDrawing = R"(mesh-maze 1
+gravity: yes
+
+floor 1
++---+---+---+---+---+---+---+---+
+| *     |   |   |           |   |
++---+   +---+---+   +---+---+---+
+|   |       |   |               |
++---+---+   +---+---+   +---+   +
+|                       |   |  ^|
++   +---+   +---+---+   +---+---+
+|   |   |   |   |   |   |   |   |
++   +---+   +---+---+   +---+---+
+|           | *^|       |   |   |
++---+---+   +---+   +---+---+---+
+| S           F |             * |
++---+---+---+---+---+---+---+---+
+
+floor 2
++---+---+---+---+---+---+---+---+
+|   | *         |   |   |       |
++---+---+---+   +---+---+---+   +
+|   |   |   |   |   |   |   |   |
++---+---+---+   +---+---+---+   +
+| E                     |   |   |
++---+   +---+---+---+   +---+   +
+|   |   |   |   |   |           |
++---+   +---+---+---+   +---+---+
+|   |                   |   |   |
++---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+
+
+walls 1
+SSSSMMMM
+SSSSMMMM
+SSSSMMMM
+SSMMMMMM
+SSMMMMMM
+BBBBMMMM
+
+walls 2
+WWWWBBBB
+WWWWBBBB
+WWWWBBBB
+WWWWBBBB
+WWWWBBBB
+WWWWBBBB
+
+lights 1
+xxxxxxxx
+xxxxxxxx
+xxxxxxx-
+xxxxxxxx
+xxxxxxxx
+..-xxxxx
+
+lights 2
+xxxxxxxx
+xxxxxxxx
+.-xxxxx-
+xxxxxxxx
+xxxxxxxx
+xxxxxxxx
+)";
+
+// Las sombras. El primer vigilante no se mueve y mira a lo largo de los dos pasillos que hay que cruzar: a oscuras y
+// con la linterna apagada no ve nada. El otro va y viene por el segundo; para esperarlo hay huecos a los lados, y hay
+// que meterse hasta el fondo.
+const char* const kShadowsDrawing = R"(mesh-maze 1
+gravity: yes
+guard 1: still
+guard 2: route 7,1,5 2,1,5
+
+floor 1
++---+---+---+---+---+---+---+---+---+
+|         E |   |   |   |   |   |   |
++   +---+---+---+---+---+---+---+---+
+|   |   |   |   | 1 |   |   |   |   |
++   +---+---+---+   +---+---+---+---+
+|   |   | * |   |   |   | * |   |   |
++   +---+   +---+   +---+   +---+---+
+|   |   |   |   |   |   |   |   |   |
++   +---+   +---+   +---+   +---+---+
+|             2                     |
++---+---+---+---+   +---+---+---+   +
+|   |   |   |   |   |   |   |   |   |
++---+---+---+---+   +---+---+---+   +
+| S                               * |
++---+---+---+---+---+---+---+---+---+
+
+walls 1
+BBBMMMMMM
+BBBMMMMMM
+BSSMMMMMM
+BSSSMMSSS
+SSSSSSSSS
+SSSSSSSSS
+BBBBMBBBB
+
+lights 1
+...xxxxxx
+.xxxxxxxx
+.xxxxxxxx
+.xxxxxxxx
+-xxxxxxxx
+xxxxxxxx-
+..-xxxxx-
 )";
 
 } // namespace meshmaze

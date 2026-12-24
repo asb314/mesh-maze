@@ -40,8 +40,9 @@ cpp/
 | `blueprint_check.h` | revisa un plano: si se puede terminar y qué sobra o falta |
 | `difficulty.h` | `Difficulty` y `createRandomLevel`: inventa un laberinto al azar de una dificultad |
 | `decor.h` | de qué es cada pared: las zonas (`paintCells`) y las grietas, tuberías y lámparas (`dressPanels`) |
-| `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), y dónde va cada uno (`placeProps`) |
-| `session.h` | `Session`: una partida, con jugador, cristales, llaves, vigilantes, reloj, pista y estrellas |
+| `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), dónde caben (`fitsProp`) y cómo se reparten solos (`placeProps`) |
+| `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`) y desde dónde se ve al jugador (`sightAt`) |
+| `session.h` | `Session`: una partida, con jugador, cristales, llaves, vigilantes, linterna, reloj, pista y estrellas |
 | `hearing.h` | con qué fuerza llegan a cada oído los vigilantes y la salida, y cuánto eco hay |
 | `progress.h` | `Progress`: lo que se guarda entre partidas |
 
@@ -66,7 +67,7 @@ cpp/
 | `app/level_library.h` | `LevelLibrary`: la carpeta de «Mis niveles» |
 | `app/text_file.h` | leer y guardar ficheros de texto |
 | `app/scene_builder.h` | convierte la partida en una `Scene`, desde dentro o como mapa |
-| `app/hud.h` | marcador, teclas encendidas y etiqueta de la salida |
+| `app/hud.h` | marcador, teclas encendidas, barra de herramientas y etiqueta de la salida |
 | `app/palette.h` | los colores |
 | `app/script.h` | `Script`: jugar con un guion, para probar |
 
@@ -91,12 +92,18 @@ cpp/
   directamente como plano. En los hechos a mano, `Level::drawing` lleva el dibujo y `createBlueprint` lo lee.
 - Una celda mide 1 y la `y` es la altura. `Maze::size` lleva una medida por eje; índice de celda:
   `x + ancho * (y + plantas * z)`.
+- `Blueprint::props` está vacío mientras los objetos se reparten solos; `propsOf` da los que haya. En el fichero, los
+  objetos, las luces y la linterna solo se escriben si se usan: así los niveles de antes conservan su récord, que va
+  con su contenido.
 - `Maze::links` lleva 6 bits por celda, uno por dirección (+x, -x, +y, -y, +z, -z). La contraria de `d` es
   `d ^ 1`.
 - `Session` tiene dos laberintos: `maze()`, tal como está ahora, y `layout()`, con todas las puertas abiertas.
   Con el segundo se dibujan las paredes y se mueven los vigilantes.
 - Los materiales van en dos pilas de imágenes (`sampler2DArray`): color y brillo, y relieve y distancia a la
   junta. Cada panel dice qué capa toca en cada cara. Las grietas, tuberías y lámparas las dibuja el sombreador.
+- La luz de cada cara va en sus cuatro esquinas y el sombreador la mezcla. Cada esquina es la media de las celdas que
+  se comunican ahí, así que no pasa a través de las paredes. La linterna es un foco que sale de los ojos: su cuenta
+  está en `shaders.h` y, para lo que se dibuja con líneas, repetida en `Scene` (`torchAt`).
 - La música se calcula en el hilo de sonido de SDL, que la pide cuando le hace falta. El resto del sonido se
   prepara en cada fotograma, unas ocho centésimas de segundo por delante.
 - Las estrellas son 3 bits: salida 1, cristales 2, tiempo 4. Con trucos solo se gana la primera, y el tiempo no
@@ -104,7 +111,7 @@ cpp/
 - `App` tiene los trucos (`Cheats`) y se los pasa a `Session`, que aplica los de la partida. La velocidad y el mapa
   entero los aplica `App`.
 - `progress.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Van por nombre
-  interno (`n01` a `n18`, generados; `h01` a `h08`, hechos a mano), así que se puede cambiar el orden. Los niveles
+  interno (`n01` a `n18`, generados; `h01` a `h10`, hechos a mano), así que se puede cambiar el orden. Los niveles
   propios van igual, con un número sacado de su contenido.
 - `levels/*.txt`: un nivel propio por fichero, siempre en inglés. El formato está en el README.
 

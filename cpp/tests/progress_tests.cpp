@@ -15,6 +15,7 @@ TEST_CASE("Lo guardado se lee igual") {
 	progress.freeMaze.material = Material::Metal;
 	progress.freeMaze.guards = 2;
 	progress.freeMaze.doors = 1;
+	progress.freeMaze.lighting = Lighting::Zones;
 
 	const Progress loaded = Progress::fromText(progress.toText());
 	CHECK(loaded.toText() == progress.toText());
@@ -25,7 +26,9 @@ TEST_CASE("Lo guardado se lee igual") {
 	CHECK(loaded.freeMaze.size == 9);
 	CHECK(loaded.freeMaze.guards == 2);
 	CHECK(loaded.freeMaze.doors == 1);
-	// Ficheros de versiones anteriores, sin puertas o sin vigilantes.
+	CHECK(loaded.freeMaze.lighting == Lighting::Zones);
+	// Ficheros de versiones anteriores, sin luces, sin puertas o sin vigilantes.
+	CHECK(Progress::fromText("free 7 1 0 2 3 1\n").freeMaze.lighting == Lighting::Everywhere);
 	CHECK(Progress::fromText("free 7 1 0 2 3\n").freeMaze.guards == 3);
 	CHECK(Progress::fromText("free 7 1 0 2 3\n").freeMaze.doors == 0);
 	CHECK(Progress::fromText("free 7 1 0 2\n").freeMaze.size == 7);

@@ -17,7 +17,7 @@ namespace meshmaze {
 enum Star : unsigned { StarExit = 1, StarCrystals = 2, StarTime = 4 };
 
 // Cosas que acaban de pasar. La partida no sabe de sonidos: solo avisa, y la app decide qué suena.
-enum class GameEvent { Step, Landed, CrystalTaken, ExitReached, GuardAlerted, Caught, KeyTaken, DoorOpened, DoorBlocked };
+enum class GameEvent { Step, Landed, CrystalTaken, ExitReached, GuardAlerted, Caught, KeyTaken, DoorOpened, DoorBlocked, FlashlightTaken };
 
 struct Crystal {
 	int cell = 0;
@@ -37,6 +37,8 @@ public:
 	void turn(double yaw, double pitch);
 	// Enseña el camino a la salida unos segundos, a cambio de sumar tiempo.
 	void showHint();
+	// Enciende o apaga la linterna, si la tiene.
+	void toggleFlashlight();
 	// Se pueden poner y quitar a media partida.
 	void setCheats(const Cheats& cheats);
 	// Devuelve lo ocurrido desde la última vez que se llamó.
@@ -54,6 +56,12 @@ public:
 	const std::vector<Lock>& locks() const { return m_locks; }
 	// Puerta cerrada que el jugador tiene delante sin su llave, o -1.
 	int blockingLock() const { return m_blockingLock; }
+	bool hasFlashlight() const { return m_hasFlashlight; }
+	bool isFlashlightOn() const { return m_isFlashlightOn; }
+	// Está a oscuras y aún no ha encendido nunca la linterna: conviene decirle cómo.
+	bool needsFlashlight() const;
+	// Está a oscuras y sin linterna: los vigilantes solo lo descubren si pasan a su lado.
+	bool isHidden() const;
 	// Camino que enseña la pista: a la próxima llave, a su puerta o a la salida.
 	std::vector<int> hintPath() const;
 
@@ -94,6 +102,7 @@ private:
 	void touchThings();
 	void touchLocks(double seconds);
 	void stepGuards(double seconds);
+	Light lightHere() const { return m_blueprint.lights[m_current]; }
 
 	Blueprint m_blueprint;
 	Maze m_maze;
@@ -102,6 +111,9 @@ private:
 	std::vector<Crystal> m_crystals;
 	std::vector<Guard> m_guards;
 	int m_timesCaught = 0;
+	bool m_hasFlashlight = true;
+	bool m_isFlashlightOn = false;
+	bool m_hasUsedFlashlight = false;
 	Cheats m_cheats;
 	bool m_hasCheated = false;
 	std::vector<GameEvent> m_events;

@@ -5,6 +5,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <cmath>
 #include <future>
 #include <numbers>
@@ -138,17 +139,17 @@ void Scene::addGem(const Vec3& center, double radius, double angle, const Color3
 }
 
 Renderer::Renderer()
-	: m_wallProgram(std::string(shaders::kVersion) + shaders::kWallVertex, std::string(shaders::kVersion) + shaders::kWallFragment),
+	: m_wallProgram(std::string(shaders::kVersion) + shaders::kWallVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kWallFragment),
 	  m_lineProgram(std::string(shaders::kVersion) + shaders::kLineVertex, std::string(shaders::kVersion) + shaders::kColorFragment),
 	  m_pointProgram(std::string(shaders::kVersion) + shaders::kPointVertex, std::string(shaders::kVersion) + shaders::kColorFragment),
 	  m_solidProgram(std::string(shaders::kVersion) + shaders::kSolidVertex, std::string(shaders::kVersion) + shaders::kColorFragment),
-	  m_propProgram(std::string(shaders::kVersion) + shaders::kPropVertex, std::string(shaders::kVersion) + shaders::kPropFragment),
-	  m_walls(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}, {"layers", 2}, {"detail", 1}}),
+	  m_propProgram(std::string(shaders::kVersion) + shaders::kPropVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kPropFragment),
+	  m_walls(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}, {"layers", 2}, {"detail", 1}, {"lightLow", 4}, {"lightHigh", 4}}),
 	  m_doors(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}}),
 	  m_lines(m_lineProgram, {{"from", 3}, {"to", 3}, {"color", 4}}, true),
 	  m_points(m_pointProgram, {{"position", 3}, {"color", 4}}),
 	  m_solids(m_solidProgram, {{"position", 3}, {"color", 3}}),
-	  m_props(m_propProgram, {{"position", 3}, {"normal", 3}, {"color", 3}}) {
+	  m_props(m_propProgram, {{"position", 3}, {"normal", 3}, {"color", 3}, {"light", 1}}) {
 	glEnable(GL_PROGRAM_POINT_SIZE); // deja que el sombreador elija el tamaño de cada punto
 	createTextures();
 }
@@ -174,9 +175,9 @@ void Renderer::createTextures() {
 	}
 }
 
-void Renderer::setPanels(const std::vector<Panel>& panels, const std::vector<PanelLook>& looks) {
+void Renderer::setPanels(const std::vector<Panel>& panels, const std::vector<PanelLook>& looks, const std::vector<PanelLight>& lights) {
 	std::vector<float> values;
-	values.reserve(panels.size() * 6 * 9);
+	values.reserve(panels.size() * 6 * 17);
 	for (std::size_t i = 0; i < panels.size(); ++i) {
 		const Panel& panel = panels[i];
 		const double u0 = panel.from[0];
@@ -199,13 +200,15 @@ void Renderer::setPanels(const std::vector<Panel>& panels, const std::vector<Pan
 			values.push_back(layerOf(looks[i].low));
 			values.push_back(layerOf(looks[i].high));
 			values.push_back(static_cast<float>(looks[i].detail));
+			values.insert(values.end(), lights[i].low.begin(), lights[i].low.end());
+			values.insert(values.end(), lights[i].high.begin(), lights[i].high.end());
 		}
 	}
 	m_walls.setData(values.data(), values.size());
 }
 
-void Renderer::setProps(const std::vector<Prop>& props, const Maze& maze) {
-	const std::vector<float> values = buildProps(props, maze);
+void Renderer::setProps(const Blueprint& plan) {
+	const std::vector<float> values = buildProps(plan);
 	m_props.setData(values.data(), values.size());
 }
 
@@ -234,6 +237,13 @@ Vec3 projectPoint(const Matrix& viewProjection, const Vec3& point) {
 	const double w = project(3);
 	const double away = std::max(std::abs(w), 1e-6);
 	return {project(0) / away, project(1) / away, w};
+}
+
+double torchAt(const Scene& scene, const Vec3& point) {
+	const Vec3 way = point - scene.camera.eye;
+	const double range = std::max(length(way), 1e-4);
+	const double aim = std::clamp((dot(way, basisOf(scene.camera.look).forward) / range - 0.8) / 0.16, 0.0, 1.0);
+	return scene.flashlight * aim * aim * (3 - 2 * aim) / (1 + 0.05 * range * range);
 }
 
 // Sube las puertas a la tarjeta gráfica. Va en cada fotograma, porque se mueven al abrirse.
@@ -271,11 +281,13 @@ void Renderer::setDoors(const std::vector<Scene::Door>& doors) {
 	m_doors.setData(values.data(), values.size());
 }
 
-// Lo que comparten paredes y objetos: dónde están los ojos y las luces de los vigilantes.
+// Lo que comparten paredes y objetos: dónde están los ojos, hacia dónde va la linterna y las luces de los vigilantes.
 void Renderer::setLights(const ShaderProgram& program, const Scene& scene) const {
 	const auto toFloat = [](double value) { return static_cast<float>(value); };
 	const Vec3& eye = scene.camera.eye;
 	program.set("eye", toFloat(eye[0]), toFloat(eye[1]), toFloat(eye[2]));
+	const Vec3 aim = basisOf(scene.camera.look).forward;
+	program.set("torch", toFloat(aim[0]), toFloat(aim[1]), toFloat(aim[2]), toFloat(scene.flashlight));
 	for (int i = 0; i < kMaxGuards; ++i) {
 		const bool isThere = i < static_cast<int>(scene.guardLights.size());
 		const Scene::GuardLight light = isThere ? scene.guardLights[i] : Scene::GuardLight{{0, 0, 0}, 0};

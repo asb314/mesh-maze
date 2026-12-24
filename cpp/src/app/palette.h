@@ -13,6 +13,7 @@ inline constexpr Color3 kExit = {1.0f, 0.8f, 0.3f};
 inline constexpr Color3 kCrystal = {0.35f, 0.9f, 1.0f};
 inline constexpr Color3 kVisited = {0.2f, 0.95f, 0.55f};
 inline constexpr Color3 kHint = {1.0f, 0.82f, 0.2f};
+inline constexpr Color3 kFlashlight = {0.95f, 0.97f, 1.0f};
 inline constexpr Color3 kLadder = {0.9f, 0.62f, 0.28f};
 inline constexpr Color3 kPlayer = {0.3f, 1.0f, 0.65f};
 inline constexpr Color3 kPassage = {0.33f, 0.42f, 0.62f};
@@ -52,6 +53,18 @@ inline constexpr Color3 kFloorFrame = {0.45f, 0.6f, 0.95f};
 inline constexpr Rgba kPlanWall = {0.8f, 0.85f, 0.97f};
 inline constexpr Rgba kPlanOpen = {1.0f, 1.0f, 1.0f, 0.07f};
 inline constexpr Rgba kPlanHatch = {1.0f, 0.75f, 0.42f};
+
+// Cada clase de objeto, por su PropKind.
+inline constexpr Rgba kProps[] = {
+	{0.72f, 0.45f, 0.22f},
+	{0.87f, 0.7f, 0.45f},
+	{0.35f, 0.85f, 0.35f},
+	{0.6f, 0.8f, 0.2f},
+	{0.3f, 0.72f, 0.8f},
+	{0.95f, 0.4f, 0.35f},
+	{1.0f, 0.85f, 0.35f},
+};
+static_assert(std::size(kProps) == kPropKindCount);
 
 // En los menús y el marcador.
 inline constexpr Rgba kText = {0.9f, 0.93f, 1.0f};

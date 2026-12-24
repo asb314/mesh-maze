@@ -18,6 +18,18 @@ constexpr const char* kLegend =
 	"# a b c keys and A B C their doors: violet, orange and white.\n"
 	"# ^ there is a way to the floor above; A, B or C there is a door in that way.\n"
 	"# walls: B brick, S stone, M metal, W wood, T tile, . plain.\n";
+// Estas líneas van solo si hacen falta: así el fichero de un nivel que no use esto sigue igual que siempre, y conserva
+// su récord (ver levelIdOf).
+constexpr const char* kFlashlightLegend = "# F the flashlight; if it is not in the drawing, you carry it from the start.\n";
+constexpr const char* kLightLegend = "# lights: . lit, - dim, x dark.\n";
+constexpr const char* kPropLegend =
+	"# objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.\n";
+constexpr char kLightLetters[] = {'.', '-', 'x'}; // en el orden de Light
+static_assert(std::size(kLightLetters) == kLightCount);
+constexpr const char* kPropNames[] = {"barrel", "crate", "plant", "vine", "vase", "shelf", "picture"}; // en el de PropKind
+static_assert(std::size(kPropNames) == kPropKindCount);
+constexpr const char* kWallNames[] = {"east", "west", "up", "down", "south", "north"}; // en el de Direction
+
 constexpr char kMaterialLetters[] = {'.', 'B', 'S', 'M', 'W', 'T'}; // en el orden de Material, sin Mixed
 static_assert(std::size(kMaterialLetters) == kMaterialCount - 1);
 
@@ -42,6 +54,9 @@ char thingLetter(const Blueprint& blueprint, int cell) {
 	}
 	if (cell == blueprint.layout.exit) {
 		return 'E';
+	}
+	if (cell == blueprint.flashlight) {
+		return 'F';
 	}
 	for (int color = 0; color < kMaxDoors; ++color) {
 		if (blueprint.locks[color].keyCell == cell) {
@@ -95,6 +110,17 @@ std::string nameCell(const Maze& maze, int index) {
 	return std::to_string(cell[0] + 1) + "," + std::to_string(cell[1] + 1) + "," + std::to_string(cell[2] + 1);
 }
 
+// Una letra por celda, fila a fila.
+template <typename LetterOf>
+void writeLetters(std::ostream& text, const Maze& maze, int floor, LetterOf letterOf) {
+	for (int z = 0; z < maze.size[2]; ++z) {
+		for (int x = 0; x < maze.size[0]; ++x) {
+			text << letterOf(maze.indexOf({x, floor, z}));
+		}
+		text << '\n';
+	}
+}
+
 // --- Leer ---
 
 // Dentro de este fichero, un texto mal escrito es una excepción; readBlueprint la convierte en mensaje.
@@ -137,6 +163,8 @@ struct Reader {
 	Blueprint blueprint;
 	std::map<int, Block> floors;	// por número de planta
 	std::map<int, Block> materials; // lo mismo, las letras de las paredes
+	std::map<int, Block> lights;	// y las de las luces
+	std::optional<Block> props;
 	std::map<int, Line> patrols;	// la ronda de cada vigilante, sin interpretar aún
 	std::map<int, int> guardCells;	// en qué celda está dibujado cada uno
 	int starts = 0;
@@ -146,7 +174,10 @@ struct Reader {
 	void readValue(const std::string& name, const std::string& value, int line);
 	void readSize();
 	void readFloor(int floor, const Block& block);
-	void readMaterials(int floor, const Block& block);
+	template <typename Value, std::size_t count>
+	void readLetters(int floor, const Block& block, const char (&letters)[count], std::vector<Value>& values);
+	Cell readCell(std::string text, int line, const char* problem) const;
+	void readProps(const Block& block);
 	void readGuards();
 	void putDoor(char letter, int cell, int direction, int line);
 	void putThing(char letter, int cell, int line);
@@ -191,10 +222,15 @@ void Reader::readLines(const std::string& text) {
 		std::string name;
 		std::string floor;
 		words >> name >> floor;
-		if (name != "floor" && name != "walls") {
+		if (line == "objects" && !props) {
+			props = Block{number, {}};
+			block = &*props;
+			continue;
+		}
+		if (name != "floor" && name != "walls" && name != "lights") {
 			fail(number, tr("'{}' is not understood", line));
 		}
-		std::map<int, Block>& blocks = name == "floor" ? floors : materials;
+		std::map<int, Block>& blocks = name == "floor" ? floors : name == "walls" ? materials : lights;
 		block = &blocks[readNumber(floor, number)];
 		if (block->number != 0) {
 			fail(number, tr("'{}' is repeated", line));
@@ -259,6 +295,7 @@ void Reader::readSize() {
 	Blueprint empty = createEmptyBlueprint(size);
 	blueprint.layout = empty.layout;
 	blueprint.materials = empty.materials;
+	blueprint.lights = empty.lights;
 }
 
 void Reader::putDoor(char letter, int cell, int direction, int line) {
@@ -282,6 +319,11 @@ void Reader::putThing(char letter, int cell, int line) {
 	} else if (letter == 'E') {
 		blueprint.layout.exit = cell;
 		++exits;
+	} else if (letter == 'F') {
+		if (blueprint.flashlight >= 0) {
+			fail(line, tr("the flashlight is there twice"));
+		}
+		blueprint.flashlight = cell;
 	} else if (letter == '*') {
 		blueprint.crystals.push_back(cell);
 	} else if (letter >= 'a' && letter < 'a' + kMaxDoors) {
@@ -350,7 +392,9 @@ void Reader::readFloor(int floor, const Block& block) {
 	}
 }
 
-void Reader::readMaterials(int floor, const Block& block) {
+// Un dibujo con una letra por celda. `letters` son las que se admiten, en el orden de Value.
+template <typename Value, std::size_t count>
+void Reader::readLetters(int floor, const Block& block, const char (&letters)[count], std::vector<Value>& values) {
 	const Maze& maze = blueprint.layout;
 	if (floor < 0 || floor >= maze.size[1]) {
 		fail(block.number, tr("there is no floor with that number"));
@@ -359,19 +403,77 @@ void Reader::readMaterials(int floor, const Block& block) {
 		fail(block.number, tr("one line of letters is needed for each row of cells"));
 	}
 	for (int z = 0; z < maze.size[2]; ++z) {
-		const auto& [number, letters] = block.lines[z];
-		if (static_cast<int>(letters.size()) != maze.size[0]) {
+		const auto& [number, row] = block.lines[z];
+		if (static_cast<int>(row.size()) != maze.size[0]) {
 			fail(number, tr("one letter is needed for each cell"));
 		}
 		for (int x = 0; x < maze.size[0]; ++x) {
-			const auto found = std::find(std::begin(kMaterialLetters), std::end(kMaterialLetters), letters[x]);
-			if (found == std::end(kMaterialLetters)) {
-				fail(number, tr("there are no '{}' walls", letters[x]));
+			const auto found = std::find(std::begin(letters), std::end(letters), row[x]);
+			if (found == std::end(letters)) {
+				fail(number, tr("'{}' is not understood", row[x]));
 			}
-			const auto material = static_cast<Material>(found - std::begin(kMaterialLetters));
-			blueprint.materials[maze.indexOf({x, floor, z})] = material;
+			values[maze.indexOf({x, floor, z})] = static_cast<Value>(found - std::begin(letters));
 		}
 	}
+}
+
+// Una celda escrita como «3,1,2»: columna, planta y fila, contando desde 1. `problem` es qué decir si queda fuera.
+Cell Reader::readCell(std::string text, int line, const char* problem) const {
+	std::replace(text.begin(), text.end(), ',', ' ');
+	std::istringstream numbers(text);
+	Cell cell = {0, 0, 0};
+	for (int axis = 0; axis < 3; ++axis) {
+		std::string value;
+		numbers >> value;
+		cell[axis] = readNumber(value, line) - 1;
+		if (cell[axis] < 0 || cell[axis] >= blueprint.layout.size[axis]) {
+			fail(line, problem);
+		}
+	}
+	return cell;
+}
+
+void Reader::readProps(const Block& block) {
+	std::vector<Prop> props;
+	const Maze& maze = blueprint.layout;
+	for (const auto& [number, line] : block.lines) {
+		std::istringstream words(line);
+		std::string kind;
+		std::string cell;
+		std::string wall;
+		std::string variant;
+		words >> kind >> cell >> wall >> variant;
+		if (std::string rest; words >> rest) {
+			fail(number, tr("'{}' is not understood", rest));
+		}
+		const auto kindFound = std::find(std::begin(kPropNames), std::end(kPropNames), kind);
+		if (kindFound == std::end(kPropNames)) {
+			fail(number, tr("'{}' is not understood", kind));
+		}
+		const auto wallFound = std::find(std::begin(kWallNames), std::end(kWallNames), wall);
+		if (wallFound == std::end(kWallNames)) {
+			fail(number, tr("the wall of an object is 'north', 'south', 'east' or 'west'"));
+		}
+		Prop prop;
+		prop.kind = static_cast<PropKind>(kindFound - std::begin(kPropNames));
+		prop.cell = maze.indexOf(readCell(cell, number, tr("that object is outside the maze")));
+		prop.wall = static_cast<int>(wallFound - std::begin(kWallNames));
+		prop.variant = variant.empty() ? 0 : readNumber(variant, number) - 1;
+		if (prop.variant < 0 || prop.variant >= countVariants(prop.kind)) {
+			fail(number, tr("of those there are only {}", countVariants(prop.kind)));
+		}
+		if (!fitsProp(maze, prop)) {
+			fail(number, tr("that object doesn't fit there: it needs a wall, and a floor or ceiling without a way"));
+		}
+		const bool isTaken = std::any_of(props.begin(), props.end(), [&](const Prop& other) {
+			return other.cell == prop.cell && other.wall == prop.wall;
+		});
+		if (isTaken) {
+			fail(number, tr("there is already an object against that wall"));
+		}
+		props.push_back(prop);
+	}
+	blueprint.props = props;
 }
 
 void Reader::readGuards() {
@@ -389,18 +491,7 @@ void Reader::readGuards() {
 			} else if (kind == "route") {
 				guard.patrol = Patrol::Route;
 				for (std::string point; words >> point;) {
-					std::replace(point.begin(), point.end(), ',', ' ');
-					std::istringstream numbers(point);
-					Cell place = {0, 0, 0};
-					for (int axis = 0; axis < 3; ++axis) {
-						std::string value;
-						numbers >> value;
-						place[axis] = readNumber(value, line) - 1;
-						if (place[axis] < 0 || place[axis] >= maze.size[axis]) {
-							fail(line, tr("a stop of the route is outside the maze"));
-						}
-					}
-					guard.route.push_back(maze.indexOf(place));
+					guard.route.push_back(maze.indexOf(readCell(point, line, tr("a stop of the route is outside the maze"))));
 				}
 			} else if (kind != "random") {
 				fail(line, tr("a guard is 'random', 'still' or on a 'route'"));
@@ -526,6 +617,8 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	const Maze& maze = blueprint.layout;
 	std::ostringstream text;
 	text << kHeader << '\n' << kLegend;
+	const bool isAllLit = std::all_of(blueprint.lights.begin(), blueprint.lights.end(), [](Light light) { return light == Light::Lit; });
+	text << (blueprint.flashlight >= 0 ? kFlashlightLegend : "") << (isAllLit ? "" : kLightLegend) << (blueprint.props ? kPropLegend : "");
 	text << "name: " << blueprint.name << '\n';
 	if (!blueprint.tip.empty()) {
 		text << "tip: " << blueprint.tip << '\n';
@@ -551,11 +644,16 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	}
 	for (int floor = 0; floor < maze.size[1]; ++floor) {
 		text << "\nwalls " << floor + 1 << '\n';
-		for (int z = 0; z < maze.size[2]; ++z) {
-			for (int x = 0; x < maze.size[0]; ++x) {
-				text << kMaterialLetters[static_cast<int>(blueprint.materials[maze.indexOf({x, floor, z})])];
-			}
-			text << '\n';
+		writeLetters(text, maze, floor, [&](int cell) { return kMaterialLetters[static_cast<int>(blueprint.materials[cell])]; });
+	}
+	for (int floor = 0; floor < maze.size[1] && !isAllLit; ++floor) {
+		text << "\nlights " << floor + 1 << '\n';
+		writeLetters(text, maze, floor, [&](int cell) { return kLightLetters[static_cast<int>(blueprint.lights[cell])]; });
+	}
+	if (blueprint.props) {
+		text << "\nobjects\n";
+		for (const Prop& prop : *blueprint.props) {
+			text << kPropNames[static_cast<int>(prop.kind)] << ' ' << nameCell(maze, prop.cell) << ' ' << kWallNames[prop.wall] << ' ' << prop.variant + 1 << '\n';
 		}
 	}
 	return text.str();
@@ -570,7 +668,13 @@ std::optional<Blueprint> readBlueprint(const std::string& text, std::string& err
 			reader.readFloor(number - 1, block);
 		}
 		for (const auto& [number, block] : reader.materials) {
-			reader.readMaterials(number - 1, block);
+			reader.readLetters(number - 1, block, kMaterialLetters, reader.blueprint.materials);
+		}
+		for (const auto& [number, block] : reader.lights) {
+			reader.readLetters(number - 1, block, kLightLetters, reader.blueprint.lights);
+		}
+		if (reader.props) {
+			reader.readProps(*reader.props);
 		}
 		reader.readGuards();
 		const int drawing = reader.floors.begin()->second.number;

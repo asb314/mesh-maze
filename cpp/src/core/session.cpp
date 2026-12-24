@@ -45,6 +45,7 @@ Session::Session(const Blueprint& blueprint) : m_blueprint(blueprint), m_maze(bl
 	for (const int cell : blueprint.crystals) {
 		m_crystals.push_back({cell});
 	}
+	m_hasFlashlight = blueprint.flashlight < 0;
 	m_targetSeconds = targetFor(m_maze, m_locks, blueprint.guards.size());
 	m_visited.assign(m_maze.links.size(), false);
 	m_crossed.assign(m_maze.links.size(), 0);
@@ -136,8 +137,9 @@ void Session::step(const PlayerInput& input, double seconds) {
 
 void Session::stepGuards(double seconds) {
 	bool isCaught = false;
+	const int sight = sightAt(lightHere(), m_isFlashlightOn);
 	for (Guard& guard : m_guards) {
-		if (guard.step(layout(), m_maze, hasGravity(), m_position, seconds)) {
+		if (guard.step(layout(), m_maze, hasGravity(), m_position, seconds, sight)) {
 			m_events.push_back(GameEvent::GuardAlerted);
 		}
 		isCaught = isCaught || (m_current != m_maze.start && guard.touches(m_position));
@@ -221,6 +223,11 @@ void Session::touchThings() {
 			m_events.push_back(GameEvent::CrystalTaken);
 		}
 	}
+	if (!m_hasFlashlight && length(m_position - centerOf(m_maze.cellOf(m_blueprint.flashlight))) < kReach) {
+		m_hasFlashlight = true;
+		m_isFlashlightOn = true; // se estrena encendida: así se ve para qué sirve
+		m_events.push_back(GameEvent::FlashlightTaken);
+	}
 	if (m_current == m_maze.exit) {
 		m_finished = true;
 		m_events.push_back(GameEvent::ExitReached);
@@ -266,6 +273,21 @@ void Session::showHint() {
 	m_hintLeft = kHintSeconds;
 	m_seconds += kHintPenalty;
 	m_started = true;
+}
+
+void Session::toggleFlashlight() {
+	if (m_hasFlashlight && !m_finished) {
+		m_isFlashlightOn = !m_isFlashlightOn;
+		m_hasUsedFlashlight = true;
+	}
+}
+
+bool Session::needsFlashlight() const {
+	return m_hasFlashlight && !m_isFlashlightOn && !m_hasUsedFlashlight && lightHere() == Light::Dark;
+}
+
+bool Session::isHidden() const {
+	return !m_guards.empty() && !m_isFlashlightOn && lightHere() == Light::Dark;
 }
 
 void Session::setCheats(const Cheats& cheats) {

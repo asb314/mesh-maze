@@ -23,8 +23,9 @@ public:
 	Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed, bool inOrder = false);
 
 	// Avanza un instante. Devuelve true si acaba de descubrir al jugador. `layout` es el laberinto con las
-	// puertas abiertas, por donde se mueve, y `maze`, tal como está ahora, lo que le deja ver.
-	bool step(const Maze& layout, const Maze& maze, bool gravity, const Vec3& player, double seconds);
+	// puertas abiertas, por donde se mueve, y `maze`, tal como está ahora, lo que le deja ver. `sight` es a cuántas
+	// celdas descubre al jugador: menos si está a oscuras (ver sightAt, en light.h).
+	bool step(const Maze& layout, const Maze& maze, bool gravity, const Vec3& player, double seconds, int sight = kGuardSight);
 	// Vuelve a su sitio y se olvida del jugador.
 	void reset(const Maze& maze);
 
@@ -56,6 +57,6 @@ private:
 
 // ¿Se ve una celda desde la otra? Solo por un pasillo recto, sin paredes en medio. Con gravedad,
 // el suelo tapa: no se ve de una planta a otra.
-bool canSee(const Maze& maze, bool gravity, int from, int to);
+bool canSee(const Maze& maze, bool gravity, int from, int to, int sight = kGuardSight);
 
 } // namespace meshmaze

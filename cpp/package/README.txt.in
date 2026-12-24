@@ -11,9 +11,10 @@ KEYS
 	W A S D            move towards where you look
 	Space, Shift       up and down
 	Mouse or arrows    look around
-	1 2 3              walls as a mesh, solid or DOOM style
+	F                  flashlight
 	Tab                map
 	H                  hint (adds 15 seconds)
+	V                  walls as a mesh, solid or DOOM style
 	Esc                pause
 	F11                full screen
 	An Xbox-style gamepad works too.

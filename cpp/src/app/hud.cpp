@@ -217,6 +217,81 @@ void drawKeyLights(Canvas& canvas, const Session& session, const std::array<std:
 	}
 }
 
+std::array<std::string, 4> toolLabels(const Gamepad& gamepad, bool useGamepad) {
+	if (!useGamepad) {
+		return {"F", "Tab", "H", "V"};
+	}
+	return {
+		gamepad.nameOf(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER),
+		gamepad.nameOf(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER),
+		gamepad.nameOf(SDL_GAMEPAD_BUTTON_NORTH),
+		gamepad.nameOf(SDL_GAMEPAD_BUTTON_WEST),
+	};
+}
+
+void drawTools(Canvas& canvas, const Session& session, WallView view, const std::array<std::string, 4>& labels) {
+	constexpr float kSlot = 46;
+	constexpr float kStep = kSlot + 5;
+	const float left = canvas.width() - 14 - 4 * kStep - 7;
+	const float top = Canvas::kHeight - 66;
+	canvas.fillRect({left, top, 4 * kStep + 7, 60}, palette::kPanel, 12);
+	const bool isOn[] = {session.isFlashlightOn(), false, session.isHintVisible(), false};
+	for (int i = 0; i < 4; ++i) {
+		const Rect slot = {left + 6 + static_cast<float>(i) * kStep, top + 6, kSlot, 48};
+		canvas.fillRect(slot, isOn[i] ? palette::kGold : palette::kButton, 7);
+		const Rgba ink = isOn[i] ? palette::kDark : palette::kText;
+		const auto paint = [&](float x, float y, float width, float height, const Rgba& color, float radius = 0) {
+			canvas.fillRect({slot.x + x, slot.y + y, width, height}, color, radius);
+		};
+		if (i == 0) {
+			// Mango, cabeza y, encendida, el haz.
+			Rgba body = ink;
+			body.a = session.hasFlashlight() ? 1 : 0.22f;
+			paint(9, 12, 14, 7, body, 2);
+			paint(22, 9, 7, 13, body, 2);
+			for (int ray = 0; ray < 3 && isOn[0]; ++ray) {
+				paint(32, 8 + 6 * static_cast<float>(ray), 7, 2.5f, ink);
+			}
+		} else if (i == 1) {
+			// Un plano doblado en tres.
+			for (int fold = 0; fold < 3; ++fold) {
+				paint(10 + 9 * static_cast<float>(fold), fold == 1 ? 9 : 7, 8, 17, ink, 1);
+			}
+			paint(13, 14, 12, 2.5f, palette::kGreen);
+			paint(23, 14, 2.5f, 7, palette::kGreen);
+			paint(23, 19, 9, 2.5f, palette::kGreen);
+		} else if (i == 2) {
+			canvas.drawTextIn({slot.x, slot.y + 2, slot.w, 27}, "?", 24, ink);
+		} else {
+			// Una pared, como se ve ahora: a rayas, de ladrillo o en perspectiva.
+			paint(10, 6, 26, 20, ink, 2);
+			if (view == WallView::Mesh) {
+				for (int cell = 0; cell < 6; ++cell) {
+					paint(12 + 8 * static_cast<float>(cell % 3), 8 + 8.5f * static_cast<float>(cell / 3), 6.3f, 7, palette::kButton);
+				}
+			} else if (view == WallView::Solid) {
+				for (const float row : {12.0f, 18.5f}) {
+					paint(10, row, 26, 1.5f, palette::kButton);
+				}
+				paint(22, 6, 1.5f, 6, palette::kButton);
+				paint(16, 12, 1.5f, 7, palette::kButton);
+				paint(28, 12, 1.5f, 7, palette::kButton);
+				paint(22, 19, 1.5f, 7, palette::kButton);
+			} else {
+				paint(13, 8.5f, 20, 15, palette::kButton);
+				paint(16, 11, 14, 10, ink);
+				paint(18.5f, 13, 9, 6, palette::kButton);
+			}
+		}
+		canvas.drawTextIn({slot.x, slot.y + 29, slot.w, 18}, labels[i], 14, isOn[i] ? palette::kDark : palette::kTextDim);
+	}
+	if (session.isHidden()) {
+		const Rect box = {left, top - 32, 4 * kStep + 7, 26};
+		canvas.fillRect(box, palette::kPanel, 12);
+		canvas.drawTextIn(box, canvas.shorten(tr("In the dark: hidden"), 16, box.w - 16), 16, palette::kGreen);
+	}
+}
+
 void drawNotice(Canvas& canvas, const std::string& text, float y, float opacity) {
 	const float width = canvas.textWidth(text, 20) + 44;
 	Rgba background = palette::kPanel;

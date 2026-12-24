@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/light.h"
+
 #include <string>
 #include <vector>
 
@@ -32,6 +34,7 @@ struct Level {
 	int crystals = 3;
 	int guards = 0; // vigilantes; con alguno, el laberinto tiene además caminos alternativos
 	int doors = 0;	// puertas de color en el camino a la salida, cada una con su llave
+	Lighting lighting = Lighting::Everywhere;
 	// Si está hecho a mano, su dibujo (handmade_levels.h). Entonces solo cuentan el nombre y el consejo.
 	const char* drawing = nullptr;
 };

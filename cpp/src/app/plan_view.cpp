@@ -91,11 +91,19 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 			const int cell = maze.indexOf({x, floor, z});
 			const float shade = marks.reachable[cell] ? 0.36f : 0.13f;
 			canvas.fillRect(rectOf({x, floor, z}), toRgba(palette::kMaterials[static_cast<int>(plan.materials[cell])], shade));
+			// La oscuridad, un velo que deja a la vista el borde: así se sabe también de qué es la pared.
+			const Light light = plan.lights[cell];
+			if (light != Light::Lit) {
+				const float margin = m_side * 0.13f;
+				const Rect rect = rectOf({x, floor, z});
+				canvas.fillRect({rect.x + margin, rect.y + margin, m_side - 2 * margin, m_side - 2 * margin}, {0, 0, 0.02f, light == Light::Dim ? 0.4f : 0.8f}, margin);
+			}
 		}
 	}
 	drawTrail(canvas, maze, floor, marks.wayOut, palette::kGreen);
 	drawPatrol(canvas, plan, floor, marks);
 	drawWalls(canvas, maze, floor);
+	drawProps(canvas, maze, floor, marks);
 	drawThings(canvas, plan, floor);
 	drawHover(canvas, maze, floor, marks);
 }
@@ -165,6 +173,27 @@ void PlanView::drawPatrol(Canvas& canvas, const Blueprint& plan, int floor, cons
 	}
 }
 
+// Los objetos, pegados a su pared: una barra los planos y las enredaderas, y un punto los demás.
+void PlanView::drawProps(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const {
+	for (const Prop& prop : marks.props) {
+		const Cell cell = maze.cellOf(prop.cell);
+		if (cell[1] != floor) {
+			continue;
+		}
+		Rgba color = palette::kProps[static_cast<int>(prop.kind)];
+		color.a = marks.arePropsBright ? 1 : 0.55f;
+		const bool isFlat = prop.kind == PropKind::Vine || prop.kind == PropKind::Shelf || prop.kind == PropKind::Picture;
+		const float deep = m_side * (isFlat ? 0.09f : 0.17f);
+		const float wide = m_side * (isFlat ? 0.38f : 0.17f);
+		const Rect rect = rectOf(cell);
+		const float along = m_side * static_cast<float>(0.5 + placeAlong(maze, prop)) - wide / 2;
+		const float gap = m_side * 0.06f;
+		const float away = signOf(prop.wall) > 0 ? m_side - deep - gap : gap;
+		const Rect box = axisOf(prop.wall) == 0 ? Rect{rect.x + away, rect.y + along, deep, wide} : Rect{rect.x + along, rect.y + away, wide, deep};
+		canvas.fillRect(box, color, isFlat || prop.kind == PropKind::Crate ? 1 : deep / 2);
+	}
+}
+
 void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor) const {
 	const Maze& maze = plan.layout;
 	const auto isHere = [&](int cell) { return cell >= 0 && maze.cellOf(cell)[1] == floor; };
@@ -200,6 +229,16 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor) cons
 	for (const int crystal : plan.crystals) {
 		if (isHere(crystal)) {
 			canvas.drawTextIn(middleOf(crystal, 1), "◆", m_side * 0.5f, palette::kCyan);
+		}
+	}
+	if (isHere(plan.flashlight)) {
+		const Rect box = middleOf(plan.flashlight, 0.6f);
+		const float unit = box.w / 30;
+		const float middle = box.y + box.h / 2;
+		canvas.fillRect({box.x, middle - 3.5f * unit, 15 * unit, 7 * unit}, palette::kText, 2 * unit);
+		canvas.fillRect({box.x + 13 * unit, middle - 7 * unit, 7 * unit, 14 * unit}, palette::kText, 2 * unit);
+		for (const float ray : {-6.0f, -1.0f, 4.0f}) {
+			canvas.fillRect({box.x + 22 * unit, middle + ray * unit, 8 * unit, 2 * unit}, palette::kGold);
 		}
 	}
 	for (int color = 0; color < kMaxDoors; ++color) {

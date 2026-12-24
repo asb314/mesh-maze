@@ -30,7 +30,7 @@ Vec3 cross(const Vec3& a, const Vec3& b) {
 // separa de ella}. Así cada objeto se describe una vez y vale para las cuatro paredes.
 class Shape {
 public:
-	Shape(std::vector<float>& values, const Prop& prop, const Maze& maze) : m_values(values) {
+	Shape(std::vector<float>& values, const Prop& prop, const Maze& maze, double light) : m_values(values), m_light(static_cast<float>(light)) {
 		const int axis = axisOf(prop.wall);
 		const Cell cell = maze.cellOf(prop.cell);
 		m_origin = centerOf(cell);
@@ -38,7 +38,7 @@ public:
 		m_origin[axis] += signOf(prop.wall) * 0.5;
 		m_out[axis] = -signOf(prop.wall);
 		m_along[axis == 0 ? 2 : 0] = 1;
-		m_origin = m_origin + m_along * prop.along;
+		m_origin = m_origin + m_along * placeAlong(maze, prop);
 	}
 
 	void triangle(const std::array<Vec3, 3>& points, const std::array<Vec3, 3>& normals, const std::array<Color, 3>& colors) {
@@ -46,6 +46,7 @@ public:
 			append(m_origin + turn(points[i]));
 			append(turn(normals[i]));
 			append(colors[i]);
+			m_values.push_back(m_light);
 		}
 	}
 
@@ -140,6 +141,7 @@ private:
 	}
 
 	std::vector<float>& m_values;
+	float m_light;
 	Vec3 m_origin = {0, 0, 0}; // al pie de la pared
 	Vec3 m_along = {0, 0, 0};
 	Vec3 m_out = {0, 0, 0};
@@ -462,17 +464,18 @@ void addPicture(Shape& shape, int variant) {
 
 } // namespace
 
-std::vector<float> buildProps(const std::vector<Prop>& props, const Maze& maze) {
+std::vector<float> buildProps(const Blueprint& plan) {
 	std::vector<float> values;
-	for (const Prop& prop : props) {
-		Shape shape(values, prop, maze);
+	for (const Prop& prop : propsOf(plan)) {
+		Shape shape(values, prop, plan.layout, brightnessOf(plan.lights[prop.cell]));
+		const bool isMetal = plan.materials[prop.cell] == Material::Metal; // bidones en vez de barriles, y cajas de chapa
 		Random random("objeto:" + std::to_string(prop.cell) + ":" + std::to_string(prop.variant)); // las hojas, distintas en cada uno
 		switch (prop.kind) {
 		case PropKind::Barrel:
-			addBarrels(shape, prop.variant, prop.isMetal);
+			addBarrels(shape, prop.variant, isMetal);
 			break;
 		case PropKind::Crate:
-			addCrates(shape, prop.variant, prop.isMetal);
+			addCrates(shape, prop.variant, isMetal);
 			break;
 		case PropKind::Plant:
 			addPlant(shape, prop.variant, random);

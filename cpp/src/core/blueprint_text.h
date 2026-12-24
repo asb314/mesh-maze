@@ -26,8 +26,16 @@ namespace meshmaze {
 //     BBS
 //     BSS
 //
+//     lights 1
+//     ..x
+//     .-x
+//
+//     objects
+//     picture 1,1,2 west 3
+//
 // Cada celda ocupa tres letras, en cualquier orden: lo que hay en ella, el vigilante y si se puede subir.
-// La leyenda completa va en cada fichero, como comentario. Los ficheros están siempre en inglés, sea cual
+// La leyenda completa va en cada fichero, como comentario. Las luces solo se escriben si hay sitios a oscuras, y los
+// objetos, si se han puesto a mano. Los ficheros están siempre en inglés, sea cual
 // sea el idioma del juego, para poder compartirlos.
 std::string writeBlueprint(const Blueprint& blueprint);
 

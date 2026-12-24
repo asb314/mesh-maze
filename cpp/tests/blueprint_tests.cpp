@@ -110,11 +110,49 @@ TEST_CASE("Escribir y volver a leer un nivel no cambia nada") {
 		CHECK(after.materials == before.materials);
 		CHECK(after.guards == before.guards);
 		CHECK(after.gravity == before.gravity);
+		CHECK(after.lights == before.lights);
+		CHECK(after.flashlight == before.flashlight);
+		CHECK(after.props == before.props);
 		CHECK(std::set<int>(after.crystals.begin(), after.crystals.end()) == std::set<int>(before.crystals.begin(), before.crystals.end()));
 		CHECK(writeBlueprint(after) == writeBlueprint(before));
 		CHECK(Session(after).maze().links == Session(before).maze().links); // las puertas, en el mismo sitio
 		CHECK(isPlayable(after));
 	}
+}
+
+TEST_CASE("Luces, linterna y objetos se leen como están escritos, y si no se usan no salen en el fichero") {
+	const std::string plain = writeBlueprint(read(kSample));
+	for (const char* word : {"lights", "flashlight", "objects"}) {
+		CHECK(plain.find(word) == std::string::npos); // así los ficheros de siempre siguen iguales, y conservan su récord
+	}
+	const std::string extra = "\nlights 2\nx-.\n...\n\nobjects\npicture 1,1,1 north 9\nshelf 3,2,2 east\n";
+	const Blueprint plan = read(replaced(kSample, "|           |", "|F          |") + extra);
+	const Maze& maze = plan.layout;
+	CHECK(plan.flashlight == maze.indexOf({0, 0, 1}));
+	CHECK(plan.lights[maze.indexOf({0, 1, 0})] == Light::Dark);
+	CHECK(plan.lights[maze.indexOf({1, 1, 0})] == Light::Dim);
+	CHECK(plan.lights[maze.indexOf({0, 0, 0})] == Light::Lit); // de la planta 1 no dice nada
+	REQUIRE(plan.props);
+	CHECK(*plan.props == std::vector<Prop>{{PropKind::Picture, 0, North, 8}, {PropKind::Shelf, maze.indexOf({2, 1, 1}), East, 0}});
+	CHECK(read(writeBlueprint(plan)) == plan);
+	// Sin ninguno, que es distinto de repartirlos solos.
+	const Blueprint bare = read(std::string(kSample) + "\nobjects\n");
+	REQUIRE(bare.props);
+	CHECK(bare.props->empty());
+	CHECK(propsOf(bare).empty());
+	CHECK(read(writeBlueprint(bare)) == bare);
+
+	const std::string sample = std::string(kSample) + "\nobjects\n"; // la primera línea libre es la 25
+	CHECK(errorOf(sample + "sofa 1,1,1 north").find("'sofa'") != std::string::npos);
+	CHECK(errorOf(sample + "vase 1,1,1 left").find("'north'") != std::string::npos);
+	CHECK(errorOf(sample + "vase 1,1,1 up").find("doesn't fit") != std::string::npos);
+	CHECK(errorOf(sample + "vase 1,9,1 north").find("outside") != std::string::npos);
+	CHECK(errorOf(sample + "vase 1,1,1 east").find("doesn't fit") != std::string::npos);
+	CHECK(errorOf(sample + "vase 1,1,1 north 7").find("only 6") != std::string::npos);
+	CHECK(errorOf(sample + "vase 1,1,1 north 2 blue").find("'blue'") != std::string::npos);
+	CHECK(errorOf(sample + "vase 1,1,1 north\nplant 1,1,1 north").find("already") != std::string::npos);
+	CHECK(errorOf(std::string(kSample) + "\nlights 1\n..?\n...\n").find("'?'") != std::string::npos);
+	CHECK(errorOf(replaced(kSample, "|           |", "|F   F      |")).find("twice") != std::string::npos);
 }
 
 TEST_CASE("Los vigilantes van en sitios distintos, aunque el laberinto sea pequeño") {
@@ -164,7 +202,7 @@ TEST_CASE("Los niveles hechos a mano están bien, y conservan su idea") {
 			CHECK(maze.neighborOf(maze.start, Up) == maze.exit);
 		}
 	}
-	CHECK(count == 8);
+	CHECK(count == 10);
 }
 
 TEST_CASE("Da igual cómo guarde el editor de texto: marcas, finales de línea o espacios que faltan") {

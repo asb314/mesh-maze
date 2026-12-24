@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
-The full game: 3D mazes with corridors in all six directions. It has 26 levels with three stars each,
-eight of them drawn by hand, random mazes in four difficulties and a level editor. It grew out of the
+The full game: 3D mazes with corridors in all six directions. It has 28 levels with three stars each,
+ten of them drawn by hand, random mazes in four difficulties and a level editor. It grew out of the
 [web version](../README.md), which stays separate as a prototype.
 
 The game starts in English. For Spanish: "Options" → "Language".
@@ -18,11 +18,15 @@ crystals and beating the target time. They can be won in different runs.
 | `W` `A` `S` `D` | left stick | move towards where you look |
 | `Space` `Shift` | `A` `B`, or the triggers | up and down; with gravity, on the ladders (away from them, up is a jump) |
 | Mouse or arrows | right stick | look around |
-| `1` `2` `3` | `X` | walls as a mesh, solid or DOOM style |
-| `Tab` | `LB` | map of what you have explored; the clock keeps running |
-| `H` | `Y` | hint: shows the way for 8 seconds and adds 15 to the clock |
+| `F` or `1` | `RB` | flashlight, on and off |
+| `Tab` or `2` | `LB` | map of what you have explored; the clock keeps running |
+| `H` or `3` | `Y` | hint: shows the way for 8 seconds and adds 15 to the clock |
+| `V` or `4` | `X` | change how you see the walls: as a mesh, solid or DOOM style |
 | `Esc` | `Start` | pause |
 | `F11` | | full screen |
+
+The four tools are in the bar at the bottom right, in the order of their numbers, and it shows which ones are on.
+Each has one key and there is no menu to open: you use them without taking your hand off `W` `A` `S` `D`.
 
 The gamepad letters are the Xbox ones. Any gamepad that SDL recognizes will do; you can plug it in with the
 game open, and if it is unplugged in the middle of a run, the game pauses. The texts in the game name keys
@@ -44,19 +48,21 @@ hatches with a ladder, and stepping on one makes you fall, without damage.
 
 ### The levels drawn by hand
 
-A generator makes 18 of the levels, and they introduce the rules. The other eight are drawn by hand, and each
+A generator makes 18 of the levels, and they introduce the rules. The other ten are drawn by hand, and each
 one is built around one idea:
 
 | Level | The idea |
 |---|---|
 | 4 · Six ways | the exit is in sight, behind a wall; one of the six corridors goes around it |
 | 6 · The well | falling is the shortcut, but the bottom is a dead end: you have to grab the ladder in time |
-| 16 · The museum | the guard always makes the same round, and there are corners to hide in |
-| 18 · The avenue | three streets to cross while their guards are at the far end |
-| 21 · The sentries | they do not move and they block the way: you have to lure them |
-| 23 · The lobby | three doors in the first room; each floor brings you back to it with the next key |
-| 25 · The mirror | both floors are the same: you learn the way downstairs, with no guards |
-| 26 · The heist | a bit of everything, with an optional door |
+| 9 · The blackout | everything is dark, and the flashlight is at the end of the first corridor |
+| 17 · The museum | the guard always makes the same round, and there are corners to hide in |
+| 19 · The avenue | three streets to cross while their guards are at the far end |
+| 20 · The shadows | in the dark the guards cannot see you, unless you turn on the flashlight |
+| 23 · The sentries | they do not move and they block the way: you have to lure them |
+| 25 · The lobby | three doors in the first room; each floor brings you back to it with the next key |
+| 27 · The mirror | both floors are the same: you learn the way downstairs, with no guards |
+| 28 · The heist | a bit of everything, with an optional door |
 
 You can leave them for later: finishing the generated ones is enough to go on.
 
@@ -71,7 +77,8 @@ You get a different one each time. You choose the difficulty:
 | Hard | 7 | two guards or two doors | 7 minutes |
 | Extreme | 8 or 9 | three guards or three doors | 11 minutes |
 
-Gravity and long corridors are left to chance. The times are the median of a simulated player who does not
+Gravity and long corridors are left to chance and, except in the easy ones, so are the dark areas: half of the
+mazes have them. The times are the median of a simulated player who does not
 know the maze: the shortest and the longest runs are quite far from it. With "Custom" you choose everything
 by hand, from size 3 to 12.
 
@@ -94,9 +101,18 @@ the maze is 2D.
 | `6` | Guards | adds, selects or drags one | removes it |
 | `7` | Doors | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key | removes it |
 | `8` | Walls | what the walls of that cell are made of | makes them plain |
+| `9` | Objects | puts one against the wall you click next to; on one already there, changes the model | removes it |
+| `0` | Light | lit, dim or dark; also by dragging. With "Flashlight", the cell where the player finds it | lit; removes the flashlight |
+
+Pressing the number of the current tool again goes to its next option: the next wall, object, door color...
 
 - **Guards**: selecting one shows where it walks, and lets you choose whether it moves at random, stands
   still or follows a route. With "Route", each click adds a stop; at the end it starts again.
+- **Objects**: until you touch them, they are placed by themselves, and follow the walls you choose. The first
+  change makes them yours; "Automatic" goes back. An object that loses its wall, its floor or its ceiling
+  disappears.
+- **Light**: dark cells have a black square inside, and dim ones a gray one. Without a flashlight in the level,
+  the player carries one from the start.
 - **Floors**: the wheel, `Page Up` and `Page Down`, or the numbers on the left. If you change floor while
   dragging a corridor, the corridor goes up or down.
 - **3D**: dragging the background turns it and the wheel zooms. The floor shown on the plan is bright and
@@ -140,7 +156,7 @@ floor 2
 +---+---+---+
 ```
 
-- `S` start, `E` exit, `*` crystal, `1` `2` `3` guards.
+- `S` start, `E` exit, `*` crystal, `1` `2` `3` guards, `F` flashlight (without it, you carry one from the start).
 - `a` `b` `c` are the keys, and `A` `B` `C`, their doors: violet, orange and white. A door goes in the gap of
   a wall, or in place of `^` if it is in a hatch.
 - `^`: there is a way to the floor above. It is the only vertical mark, and it goes only on the lower floor.
@@ -149,6 +165,12 @@ floor 2
 - Optional lines: `tip:`, the tip shown at the start; `seed:`, which decides the cracks, the objects and
   the random walks; and one `walls 1` block per floor, with one letter per cell: `B` brick, `S` stone, `M`
   metal, `W` wood, `T` tile and `.` plain.
+- For the dark, a `lights 1` block per floor, also with one letter per cell: `.` lit, `-` dim and `x` dark. The
+  floors without it are lit.
+- To place the objects yourself, an `objects` block with one per line: `picture 3,1,2 north 5` is the kind, the
+  cell (column, floor and row), the wall and, if you want, the model. The kinds are `barrel`, `crate`, `plant`,
+  `vine`, `vase`, `shelf` and `picture`. An empty block means no objects; without the block, they are placed by
+  themselves.
 - The drawing sets the size: from 2 to 24 cells wide and deep and up to 12 floors, with 2000 cells in all.
   With a single floor it is a 2D maze.
 
@@ -158,12 +180,27 @@ finished.
 The record of a level of your own goes with its content: if you change the level, it starts from zero; if you
 only change its name, it does not.
 
+### Darkness and the flashlight
+
+Some corridors are dim, and others have no light at all: you only see what is right next to you and what shines
+by itself, like the exit, the crystals, the keys and the guards. They are in levels 9, 12, 18 and 20, and in some
+random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
+
+- The flashlight (`F`) lights where you look. It has no battery: use it as much as you like.
+- In level 9 you have to find it first. In the rest you always carry it.
+- It has a price: with it on, guards see you from as far as in the light, 5 cells. With it off, they see you from
+  3 cells in dim light and from only 1 in the dark. When you are in the dark with it off, a sign above the tool
+  bar says "hidden".
+- The map also shows the dark areas, dimmer.
+
+How bright each kind of cell is, and how far guards see in it, is in `src/core/light.cpp`.
+
 ### Guards
 
-They are red lights that patrol the corridors. They appear from level 15 on, except in 20 and
-22, and in random mazes (from 0 to 3).
+They are red lights that patrol the corridors. They appear from level 16 on, except in 22 and
+24, and in random mazes (from 0 to 3).
 
-- They see in a straight line, up to 5 cells. When they spot you they stop for a moment and then follow you,
+- They see in a straight line, up to 5 cells; less if you are in the dark. When they spot you they stop for a moment and then follow you,
   a little slower than you; on ladders, at half speed. If they lose sight of you for two and a half seconds,
   they go back to their round.
 - If they touch you, you go back to the start. You keep the crystals and what you have explored; the clock
@@ -180,13 +217,13 @@ To change their speed or their memory, see the top of `src/core/guard.cpp`.
 ### Keys and doors
 
 There are violet, orange and white doors, and each one opens with the key of its color. They appear from
-level 20 on, except in 25, and in random mazes (from 0 to 3).
+level 22 on, except in 27, and in random mazes (from 0 to 3).
 
 - You pick up keys by passing over them. If you have its key, a door opens by itself when you get close, and
   it never closes again.
 - The key of a door is always before it, so you cannot get locked in.
 - The only doors are the ones on the way to the exit: you have to open them all. The exception is the white door
-  in level 26, which only hides a crystal.
+  in level 28, which only hides a crystal.
 - The top of the screen shows which keys you have. The key light that leads to a closed door is hollow, with a
   border of the door's color, and the map shows the keys and the doors from the start.
 - The hint leads to the next thing you need: the key, its door or the exit.

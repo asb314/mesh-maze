@@ -64,6 +64,14 @@ bool Blueprint::hasZones() const {
 	return std::any_of(materials.begin(), materials.end(), [&](Material material) { return material != materials[0]; });
 }
 
+bool Blueprint::hasDark() const {
+	return std::find(lights.begin(), lights.end(), Light::Dark) != lights.end();
+}
+
+std::vector<Prop> propsOf(const Blueprint& blueprint) {
+	return blueprint.props ? *blueprint.props : placeProps(blueprint.layout, blueprint.materials, blueprint.seed);
+}
+
 std::vector<bool> patrolZone(const Blueprint& blueprint, const GuardPlan& guard) {
 	const std::vector<int> fromStart = stepsFrom(blueprint.layout, blueprint.layout.start);
 	const std::vector<int> fromHome = stepsFrom(blueprint.layout, guard.cell);
@@ -106,6 +114,7 @@ Blueprint createBlueprint(const Level& level) {
 	}
 	blueprint.layout = maze;
 	blueprint.materials = paintCells(maze, level.material, level.seed);
+	blueprint.lights = paintLights(maze, level.lighting, level.seed);
 	blueprint.crystals = placeCrystals(blueprint, level.crystals);
 	blueprint.guards = placeGuards(maze, level.guards);
 	return blueprint;
@@ -117,6 +126,7 @@ Blueprint createEmptyBlueprint(const Cell& size) {
 	blueprint.layout.links.assign(static_cast<std::size_t>(size[0]) * size[1] * size[2], 0);
 	blueprint.layout.exit = blueprint.layout.cellCount() - 1;
 	blueprint.materials.assign(blueprint.layout.links.size(), Material::Brick);
+	blueprint.lights.assign(blueprint.layout.links.size(), Light::Lit);
 	return blueprint;
 }
 
