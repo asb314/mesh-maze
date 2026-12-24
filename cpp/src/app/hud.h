@@ -49,7 +49,7 @@ std::array<std::string, 6> moveLabels(const Gamepad& gamepad, bool useGamepad);
 void drawTools(Canvas& canvas, const Session& session, WallView view, const std::array<std::string, 4>& labels);
 std::array<std::string, 4> toolLabels(const Gamepad& gamepad, bool useGamepad);
 
-// Las armas que lleva y su munición, abajo a la izquierda, con la que tiene en la mano encendida. Y la mira, en medio.
+// Las armas que lleva y su munición, abajo a la izquierda, con la que tiene en la mano encendida. Y el punto de mira.
 // `labels` son las teclas de disparar y de cambiar de arma.
 void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::string, 2>& labels);
 std::array<std::string, 2> weaponLabels(const Gamepad& gamepad, bool useGamepad);

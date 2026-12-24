@@ -317,38 +317,17 @@ void Session::shoot() {
 	m_shotAge = 0;
 	m_events.push_back(held == Weapon::Pistol ? GameEvent::PistolFired : GameEvent::ShotgunFired);
 
-	// A quién se le puede dar: primero los vigilantes y detrás, las arañas pequeñas. Con las que lleva encima no puede.
-	std::vector<Target> targets;
-	std::vector<Guard*> guards;
-	std::vector<Spiderling*> spiderlings;
-	for (std::size_t i = 0; i < m_guards.size(); ++i) {
-		if (m_guards[i].isAlive()) {
-			targets.push_back({m_guards[i].position(), isSpider(i) ? kSpiderRadius : kGuardRadius});
-			guards.push_back(&m_guards[i]);
-		}
-	}
-	for (Spiderling& spiderling : m_spiderlings) {
-		if (spiderling.isAlive() && !spiderling.isClinging()) {
-			targets.push_back({spiderling.position(), kSpiderlingRadius});
-			spiderlings.push_back(&spiderling);
-		}
-	}
 	bool isWound = false;
 	bool isKill = false;
-	for (int pellet = 0; pellet < traits.pellets; ++pellet) {
-		// En abanico, siempre el mismo: a los lados y, un poco, arriba y abajo.
-		const double side = pellet - (traits.pellets - 1) / 2.0;
-		const double rise = traits.pellets > 1 ? 0.25 * (pellet * 5 % traits.pellets - traits.pellets / 2) : 0;
-		const Vec3 aim = basisOf({m_look.yaw + side * traits.spread, m_look.pitch + rise * traits.spread}).forward;
-		Hit hit = traceShot(m_walls, hasGravity(), m_position, aim, targets, traits.help);
+	for (Hit hit : traceWeapon(*held)) {
 		const auto number = static_cast<std::size_t>(std::max(hit.target, 0));
-		if (hit.target >= 0 && number < guards.size()) {
-			const bool wasAlive = guards[number]->isAlive();
-			guards[number]->hurt(1);
-			isKill = isKill || (wasAlive && !guards[number]->isAlive());
+		if (hit.target >= 0 && number < m_guards.size()) {
+			const bool wasAlive = m_guards[number].isAlive();
+			m_guards[number].hurt(1);
+			isKill = isKill || (wasAlive && !m_guards[number].isAlive());
 			isWound = true;
 		} else if (hit.target >= 0) {
-			Spiderling& spiderling = *spiderlings[number - guards.size()];
+			Spiderling& spiderling = m_spiderlings[number - m_guards.size()];
 			isKill = isKill || spiderling.isAlive();
 			spiderling.die();
 			hit.position = spiderling.position() - Vec3{0, hasGravity() ? 0.4 : 0, 0}; // anda por el suelo
@@ -359,6 +338,37 @@ void Session::shoot() {
 		m_events.push_back(isKill ? GameEvent::EnemyKilled : GameEvent::EnemyHurt);
 	}
 	makeNoise(traits.noise);
+}
+
+// Dónde daría cada bala si disparase ahora. Los blancos son primero los vigilantes y detrás, las arañas pequeñas.
+std::vector<Hit> Session::traceWeapon(Weapon weapon) const {
+	constexpr double kNobody = -1; // con este radio no se le puede dar: a los muertos y a las que lleva encima
+	std::vector<Target> targets;
+	for (std::size_t i = 0; i < m_guards.size(); ++i) {
+		targets.push_back({m_guards[i].position(), !m_guards[i].isAlive() ? kNobody : isSpider(i) ? kSpiderRadius : kGuardRadius});
+	}
+	for (const Spiderling& spiderling : m_spiderlings) {
+		targets.push_back({spiderling.position(), spiderling.isAlive() && !spiderling.isClinging() ? kSpiderlingRadius : kNobody});
+	}
+	const WeaponTraits& traits = traitsOf(weapon);
+	std::vector<Hit> hits;
+	for (int pellet = 0; pellet < traits.pellets; ++pellet) {
+		// En abanico, siempre el mismo: a los lados y, un poco, arriba y abajo.
+		const double side = pellet - (traits.pellets - 1) / 2.0;
+		const double rise = traits.pellets > 1 ? 0.25 * (pellet * 5 % traits.pellets - traits.pellets / 2) : 0;
+		const Vec3 aim = basisOf({m_look.yaw + side * traits.spread, m_look.pitch + rise * traits.spread}).forward;
+		hits.push_back(traceShot(m_walls, hasGravity(), m_position, aim, targets, traits.help));
+	}
+	return hits;
+}
+
+bool Session::isOnTarget() const {
+	const std::optional<Weapon> held = weapon();
+	if (!held) {
+		return false;
+	}
+	const std::vector<Hit> hits = traceWeapon(*held);
+	return std::any_of(hits.begin(), hits.end(), [](const Hit& hit) { return hit.target >= 0; });
 }
 
 // Van a mirar los vigilantes que estén a esos pasos, o menos. Las puertas no paran el ruido.

@@ -46,6 +46,48 @@ void drawMarker(Canvas& canvas, const Camera& camera, const Vec3& point, const c
 	canvas.drawTextIn(box, text, 15, ink);
 }
 
+// El punto de mira: un punto y, alrededor, cuatro rayas (la pistola) o dos corchetes que abarcan lo que abre el disparo
+// (la escopeta). Rojo, si ahora le daría a alguien; gris, sin munición. Al disparar se abre, y al acertar sale un aspa.
+void drawSight(Canvas& canvas, const Session& session, Weapon weapon) {
+	const float middleX = canvas.width() / 2;
+	const float middleY = Canvas::kHeight / 2;
+	const auto kick = static_cast<float>(10 * std::max(0.0, 1 - session.secondsSinceShot() / 0.25));
+	const bool isEmpty = session.ammoOf(weapon) == 0 && !session.hasEndlessAmmo();
+	const Rgba color = isEmpty ? palette::kTextOff : session.isOnTarget() ? palette::kRed : palette::kText;
+	// Con un borde oscuro, para que se vea también sobre una pared clara. Las medidas, desde el centro.
+	const auto paint = [&](float x, float y, float width, float height, const Rgba& ink) {
+		constexpr float kEdge = 1.5f;
+		const Rect rect = {middleX + x - width / 2, middleY + y - height / 2, width, height};
+		canvas.fillRect({rect.x - kEdge, rect.y - kEdge, width + 2 * kEdge, height + 2 * kEdge}, {0, 0, 0, 0.55f}, kEdge);
+		canvas.fillRect(rect, ink);
+	};
+	paint(0, 0, 3, 3, color);
+	const WeaponTraits& traits = traitsOf(weapon);
+	const double halfFan = traits.spread * (traits.pellets - 1) / 2;
+	const auto reach = static_cast<float>(std::tan(halfFan) / std::tan(kFieldOfView / 2) * Canvas::kHeight / 2);
+	for (const float side : {-1.0f, 1.0f}) {
+		if (reach > 0) {
+			paint(side * (reach + kick), 0, 2.5f, 44, color);
+			paint(side * (reach + kick - 5), -21, 10, 2.5f, color);
+			paint(side * (reach + kick - 5), 21, 10, 2.5f, color);
+		} else {
+			paint(side * (12 + kick), 0, 10, 2.5f, color);
+			paint(0, side * (12 + kick), 2.5f, 10, color);
+		}
+	}
+	const std::vector<Impact>& impacts = session.impacts();
+	if (std::any_of(impacts.begin(), impacts.end(), [](const Impact& impact) { return impact.isBlood && impact.age < 0.2; })) {
+		for (const float x : {-1.0f, 1.0f}) {
+			for (const float y : {-1.0f, 1.0f}) {
+				for (int step = 0; step < 4; ++step) {
+					const float away = 9 + 2.5f * static_cast<float>(step);
+					paint(x * away, y * away, 3, 3, {1, 1, 1});
+				}
+			}
+		}
+	}
+}
+
 } // namespace
 
 void drawKeyIcon(Canvas& canvas, float x, float y, const Rgba& color, float size) {
@@ -332,15 +374,7 @@ void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::s
 	if (!held) {
 		return;
 	}
-	// La mira: cuatro rayas que dejan ver a lo que se apunta.
-	const float middleX = canvas.width() / 2;
-	const float middleY = Canvas::kHeight / 2;
-	Rgba sight = palette::kText;
-	sight.a = 0.75f;
-	for (const float side : {-1.0f, 1.0f}) {
-		canvas.fillRect({middleX + side * 9 - 4, middleY - 1, 8, 2}, sight);
-		canvas.fillRect({middleX - 1, middleY + side * 9 - 4, 2, 8}, sight);
-	}
+	drawSight(canvas, session, *held);
 
 	constexpr float kSlot = 84;
 	std::vector<Weapon> weapons;

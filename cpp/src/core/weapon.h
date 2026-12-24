@@ -37,7 +37,7 @@ struct ItemPlan {
 // arriba o abajo.
 struct Target {
 	Vec3 position; // a media altura de la celda
-	double radius = 0;
+	double radius = 0; // si es negativo, no se le puede dar
 };
 
 struct Hit {

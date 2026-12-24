@@ -58,9 +58,10 @@ void fire(Session& session) { session.step({.fire = true}, kFrame); }
 // Anda hacia el este hasta tener las primeras cosas del pasillo.
 void collect(Session& session, int count) {
 	session.turn(kPi / 2 - session.look().yaw, 0);
-	while (session.position()[0] < count + 0.5) {
+	for (int i = 0; i < 6000 && session.position()[0] < count + 0.5; ++i) { // con tope, por si algo no lo deja llegar
 		session.step({1}, kFrame);
 	}
+	REQUIRE(session.position()[0] >= count + 0.5);
 }
 
 int countEvents(Session& session, GameEvent event) {
@@ -233,6 +234,42 @@ TEST_CASE("La escopeta mata de un tiro a quien esté al lado, y de lejos no") {
 		CHECK(countEvents(session, isKill ? GameEvent::EnemyKilled : GameEvent::EnemyHurt) == 1);
 		CHECK(session.impacts().size() == static_cast<std::size_t>(traitsOf(Weapon::Shotgun).pellets));
 	}
+}
+
+TEST_CASE("El punto de mira se pone rojo solo cuando el tiro daría a alguien") {
+	// Desde el inicio, donde no lo atrapan.
+	Session session(createRange({}, {2}));
+	session.turn(kPi / 2 - session.look().yaw, 0);
+	CHECK_FALSE(session.isOnTarget()); // sin arma
+	Cheats cheats;
+	cheats.set(Cheat::Ammo, true);
+	session.setCheats(cheats);
+	REQUIRE(session.weapon() == Weapon::Pistol);
+	CHECK(session.isOnTarget());
+	CHECK(session.impacts().empty()); // apuntar no dispara
+
+	// Un poco a un lado, la pistola falla y la escopeta, que abre, no.
+	session.turn(0.3, 0);
+	CHECK_FALSE(session.isOnTarget());
+	session.changeWeapon();
+	CHECK(session.isOnTarget());
+
+	// A un muerto ya no se le apunta.
+	session.turn(-0.3, 0);
+	for (int i = 0; i < 5 && session.killCount() == 0; ++i) {
+		wait(session, 1.1);
+		fire(session);
+	}
+	REQUIRE(session.killCount() == 1);
+	CHECK_FALSE(session.isOnTarget());
+}
+
+TEST_CASE("Una puerta cerrada también tapa el punto de mira") {
+	Blueprint plan = createRange({ItemKind::Pistol}, {6});
+	plan.doors.push_back({4, East});
+	Session session(plan);
+	collect(session, 1);
+	CHECK_FALSE(session.isOnTarget());
 }
 
 TEST_CASE("Una araña grande aguanta el doble, y las pequeñas mueren de un tiro") {

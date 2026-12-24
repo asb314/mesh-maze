@@ -288,6 +288,8 @@ and the boxes of ammunition, by passing over them. You never need to shoot to fi
 | Shotgun | up to 7 hits up close; it spreads with distance | 1 s | 14 steps | 4 shots | 3 |
 
 - A guard goes down with 4 hits, a big spider with 8 and a little one with 1. The ones on your face are too close to hit.
+- **The crosshair** turns red when the shot would hit someone, and an X shows that it did. With the shotgun, its two
+  brackets cover what the shot spreads over. It is gray when there is no ammunition left.
 - A shot counts anywhere between the floor and the ceiling of the cell they are in: as in DOOM, you hardly have to aim up
   or down.
 - **The noise gives you away.** The guards who hear it go to look where the shot was; an orange sign, "heard you", shows

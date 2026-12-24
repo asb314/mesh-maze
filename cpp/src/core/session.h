@@ -127,6 +127,8 @@ public:
 	double secondsSinceDraw() const { return m_drawAge; }
 	bool isFlashing() const { return m_shotAge < kFlashSeconds; }
 	const std::vector<Impact>& impacts() const { return m_impacts; }
+	// ¿Le daría a alguien si disparase ahora? El punto de mira se pone rojo.
+	bool isOnTarget() const;
 	// Vigilantes y arañas grandes que ha matado.
 	int killCount() const;
 
@@ -179,6 +181,7 @@ private:
 	void stepSpiderlings(double seconds);
 	void sendToStart();
 	void shoot();
+	std::vector<Hit> traceWeapon(Weapon weapon) const;
 	void makeNoise(int reach);
 	int sightHere() const;
 	double pace() const;

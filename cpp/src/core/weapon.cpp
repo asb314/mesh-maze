@@ -41,7 +41,7 @@ Hit traceShot(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim
 		for (std::size_t i = 0; i < targets.size(); ++i) {
 			const Vec3 way = targets[i].position - point;
 			const double radius = std::min(kWidest, targets[i].radius + help * range);
-			if (std::hypot(way[0], way[2]) < radius && std::abs(way[1]) < kHalfHeight) {
+			if (targets[i].radius > 0 && way[0] * way[0] + way[2] * way[2] < radius * radius && std::abs(way[1]) < kHalfHeight) {
 				return {point, static_cast<int>(i)};
 			}
 		}
