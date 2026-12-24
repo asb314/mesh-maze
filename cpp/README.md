@@ -98,7 +98,7 @@ the maze is 2D.
 | `2` | Ways up | opens the way to the floor above | closes it |
 | `3` `4` | Start and exit | places or drags them | |
 | `5` | Crystals | adds them; also by dragging | removes them |
-| `6` | Characters | guards: adds, selects or drags one; explorers, robots and cats: adds or drags one | removes it |
+| `6` | Characters | guards: adds, selects or drags one; explorers, robots and critters: adds or drags one | removes it |
 | `7` | Doors | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key | removes it |
 | `8` | Walls | what the walls of that cell are made of | makes them plain |
 | `9` | Objects | puts one against the wall you click next to; on one already there, changes the model | removes it |
@@ -173,8 +173,8 @@ floor 2
   cell (column, floor and row), the wall and, if you want, the model. The kinds are `barrel`, `crate`, `plant`,
   `vine`, `vase`, `shelf` and `picture`. An empty block means no objects; without the block, they are placed by
   themselves.
-- To place the harmless characters yourself, a `characters` block with one per line: `cat 3,1,2` is the kind and the
-  cell. The kinds are `explorer`, `robot` and `cat`. As with the objects, an empty block means none.
+- To place the harmless characters yourself, a `characters` block with one per line: `robot 3,1,2` is the kind and the
+  cell. The kinds are `explorer`, `robot` and `critter`. As with the objects, an empty block means none.
 - The drawing sets the size: from 2 to 24 cells wide and deep and up to 12 floors, with 2000 cells in all.
   With a single floor it is a 2D maze.
 
@@ -201,7 +201,8 @@ How bright each kind of cell is, and how far guards see in it, is in `src/core/l
 
 ### Guards
 
-They are armored sentinels with a red light that patrol the corridors. They appear from level 16 on, except in 22 and
+They are monsters with a red light that patrol the corridors: a serpent, a worm and an armored brute. They all do the
+same. They appear from level 16 on, except in 22 and
 24, and in random mazes (from 0 to 3).
 
 - They see in a straight line, up to 5 cells; less if you are in the dark. When they spot you they stop for a
@@ -218,22 +219,30 @@ They are armored sentinels with a red light that patrol the corridors. They appe
 
 To change their speed or their memory, see the top of `src/core/guard.cpp`.
 
-### Explorers, robots and cats
+### Explorers, robots and critters
 
-They wander around every level and do no harm. With gravity they walk; without it, they float with a jetpack or a
-propeller.
+They wander around every level and do no harm. With gravity they walk; without it, they float.
 
-- **Explorers** stop when they see you and point to where you have to go next, with a yellow arrow beside them: to
-  the key, its door or the exit. It is the same as the hint, but only one step, and it costs no time. In the dark
-  you can see their lantern.
-- **Robots** sweep the floor.
-- **Cats** run away when you get close. If they have nowhere to go, they sit in a corner.
+- **Explorers**, the soldiers, stop when they see you and point to where you have to go next, with a yellow arrow
+  beside them: to the key, its door or the exit. It is the same as the hint, but only one step, and it costs no
+  time. In the dark you can see their lantern.
+- **Robots**, with their metal legs, mind their own business.
+- **Critters**, the flying balls, run away when you get close. If they have nowhere to go, they hide in a corner.
 - They never block the way: they stand in a corner to let you pass. They change nothing in the rules, the clock or
   the records.
 - They stay near their place, do not go through doors and, with gravity, do not change floor.
 
-How many there are is in `src/core/blueprint.cpp`; how they behave, in `src/core/character.cpp`; and what they look
-like, in `src/render/figure_maker.cpp`.
+How many there are is in `src/core/blueprint.cpp`; how they behave, in `src/core/character.cpp`.
+
+### What they look like
+
+Guards and characters are drawn as in DOOM: flat pictures that always face you, with each creature drawn from eight
+sides. The drawings are not the ones from DOOM, which are not free, but the ones from
+[Freedoom](https://freedoom.github.io), its free replacement.
+
+They are in `assets/sprites`, one sheet per creature, and go inside the program when you build it. You can change them
+with any image editor that keeps the grid; `tools/make_sprites.py` explains it, and makes the sheets from a copy of
+Freedoom. Which one each creature uses, and its size, is in `src/render/figure.cpp`.
 
 ### Keys and doors
 
@@ -349,10 +358,12 @@ commands are in `src/app/script.h`. A script makes no noise and does not touch t
 - The same seed gives the same maze as in the web version. A test guards this: if the generator changes, all
   the levels change. With guards or doors they do not match, because passages are opened and closed.
 - The game advances in fixed steps of 1/120 s, so it runs the same on any screen.
-- There are no image or sound files: textures and sounds are computed by the code at startup.
+- The textures of the walls, the objects and the sounds have no files: the code computes them at startup. The only
+  images are the ones of the creatures.
 - The text uses the Windows fonts (Segoe UI).
 - It has only been tested on Windows. It needs a graphics card with OpenGL 3.3.
 
 ## License
 
-[MIT](../LICENSE). `third_party/doctest` has its own, also MIT, next to it.
+[MIT](../LICENSE). `third_party/doctest` has its own, also MIT, next to it. The drawings in
+`assets/sprites` are from the Freedoom project, under a BSD license that is in the same folder.

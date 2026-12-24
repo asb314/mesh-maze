@@ -6,15 +6,12 @@
 #include "core/look.h"
 #include "core/maze.h"
 #include "core/progress.h"
-#include "render/figure_maker.h"
+#include "render/figure.h"
 #include "render/gl.h"
 #include "render/texture_maker.h"
 
 #include <array>
-#include <map>
-#include <memory>
 #include <optional>
-#include <tuple>
 #include <vector>
 
 namespace meshmaze {
@@ -57,7 +54,7 @@ struct Scene {
 	};
 	std::vector<Door> doors;
 	std::vector<Figure> figures; // los vigilantes y los personajes
-	double time = 0;			 // segundos: mueve lo que gira o respira en ellos
+	double time = 0;			 // segundos: mueve lo que flota
 
 	// Las doce aristas de una caja. `half` es la mitad de cada lado.
 	void addBox(const Vec3& center, const Vec3& half, const Color3& color, double width);
@@ -110,6 +107,7 @@ public:
 
 private:
 	void createTextures();
+	void createSheets();
 	void setDoors(const std::vector<Scene::Door>& doors);
 	void setLights(const ShaderProgram& program, const Scene& scene) const;
 	void drawWalls(const Scene& scene, const Matrix& matrix, int mode);
@@ -129,8 +127,12 @@ private:
 	VertexList m_points;
 	VertexList m_solids;
 	VertexList m_props;
-	// La forma de cada figura: clase, color y si flota. Se construye la primera vez que sale.
-	std::map<std::tuple<FigureKind, int, bool>, std::unique_ptr<VertexList>> m_figures;
+	VertexList m_boards; // las láminas de las figuras: seis vértices cada una
+	struct SheetTexture {
+		GLuint texture = 0;
+		double aspect = 1; // lo ancho que es cada dibujo respecto a lo alto
+	};
+	std::array<SheetTexture, kSheetCount> m_sheets;
 	// Todos los materiales juntos: cada textura es una pila de imágenes, una por material.
 	GLuint m_colorMap = 0;
 	GLuint m_normalMap = 0;

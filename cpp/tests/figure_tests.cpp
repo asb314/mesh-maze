@@ -1,0 +1,150 @@
+#include "render/figure.h"
+#include "render/picture.h"
+#include "render/sprite_files.h"
+
+#include "doctest/doctest.h"
+
+#include <cmath>
+#include <numbers>
+#include <stdexcept>
+
+using namespace meshmaze;
+
+namespace {
+
+constexpr double kPi = std::numbers::pi;
+constexpr FigureKind kKinds[] = {FigureKind::Guard, FigureKind::Explorer, FigureKind::Robot, FigureKind::Critter};
+
+// Lo que mide un dibujo de esa hoja, en píxeles.
+std::pair<int, int> cellOf(const Picture& picture, Sheet sheet) {
+	return {picture.width / kSheetColumns, picture.height / (planOf(sheet).steps + 1)};
+}
+
+} // namespace
+
+TEST_CASE("Cada hoja trae todos sus dibujos, con los pies en el suelo y sin tocar al de al lado") {
+	for (int i = 0; i < kSheetCount; ++i) {
+		const auto sheet = static_cast<Sheet>(i);
+		CAPTURE(planOf(sheet).file);
+		const Picture picture = readPng(findSpriteFile(planOf(sheet).file));
+		const auto [width, height] = cellOf(picture, sheet);
+		REQUIRE(width * kSheetColumns == picture.width);
+		REQUIRE(height * (planOf(sheet).steps + 1) == picture.height);
+		for (int row = 0; row <= planOf(sheet).steps; ++row) {
+			for (int column = 0; column < kSheetColumns; ++column) {
+				CAPTURE(row);
+				CAPTURE(column);
+				const auto isSolid = [&, cellWidth = width, cellHeight = height](int x, int y) { return picture.at(column * cellWidth + x, row * cellHeight + y)[3] > 127; };
+				int count = 0;
+				int feet = 0;
+				int edge = 0;
+				for (int y = 0; y < height; ++y) {
+					for (int x = 0; x < width; ++x) {
+						count += isSolid(x, y);
+						feet += y == height - 1 && isSolid(x, y);
+						edge += (y == 0 || x == 0 || x == width - 1) && isSolid(x, y);
+					}
+				}
+				CHECK(count > width * height / 8);
+				CHECK(feet > 0);
+				CHECK(edge == 0);
+			}
+		}
+	}
+	CHECK(findSpriteFile("no está").empty());
+	CHECK_THROWS_AS(readPng(findSpriteFile("no está")), std::runtime_error);
+}
+
+TEST_CASE("Una figura enseña el lado que toca según desde dónde se la mira") {
+	Figure figure{.kind = FigureKind::Explorer};
+	figure.stance.position = {5, 0.5, 5};
+	const auto look = [&](double yaw, const Vec3& eye) {
+		figure.stance.yaw = yaw;
+		return placeBoard(figure, 1, eye, 0);
+	};
+	const Vec3 south = {5, 0.5, 8}; // la mira hacia el norte (yaw 0)
+	CHECK(look(kPi, south).column == 0); // viene hacia el jugador
+	CHECK(look(0, south).column == 4);	 // se va
+	CHECK(look(-kPi / 2, south).column == 2); // cruza hacia la izquierda, como en el dibujo
+	CHECK_FALSE(look(-kPi / 2, south).isMirrored);
+	CHECK(look(kPi / 2, south).column == 2); // y hacia la derecha, en espejo
+	CHECK(look(kPi / 2, south).isMirrored);
+	CHECK(look(kPi / 2, {8, 0.5, 5}).column == 0); // desde el este, yendo hacia el este
+	CHECK(look(kPi / 2 + 40 * kPi, {8, 0.5, 5}).column == 0); // las vueltas de más no cuentan
+}
+
+TEST_CASE("Los pasos se suceden al andar, y quieta se queda en el primero") {
+	Figure figure{.kind = FigureKind::Guard};
+	const Vec3 eye = {0, 0, 3};
+	std::vector<int> rows;
+	for (int i = 0; i < 40; ++i) {
+		figure.stance.walked = i * 0.05;
+		figure.stance.stride = 1;
+		const int row = placeBoard(figure, 1, eye, 0).row;
+		if (rows.empty() || rows.back() != row) {
+			rows.push_back(row);
+		}
+	}
+	REQUIRE(rows.size() > 6);
+	CHECK(std::vector<int>(rows.begin(), rows.begin() + 6) == std::vector<int>{0, 1, 2, 3, 0, 1});
+	figure.stance.stride = 0;
+	CHECK(placeBoard(figure, 1, eye, 0).row == 0);
+	figure.isGesturing = true;
+	CHECK(placeBoard(figure, 1, eye, 0).row == planOf(Sheet::Serpent).steps);
+}
+
+TEST_CASE("Cada figura cabe en su pasillo, se mire desde donde se mire") {
+	for (const FigureKind kind : kKinds) {
+		for (int variant = 0; variant < kFigureVariants; ++variant) {
+			for (const bool isFloating : {false, true}) {
+				Figure figure{.kind = kind, .variant = variant, .isFloating = isFloating};
+				figure.stance.position = {0.5, 0.5, 0.5};
+				const Sheet sheet = sheetOf(figure);
+				CAPTURE(planOf(sheet).file);
+				CAPTURE(isFloating);
+				const Picture picture = readPng(findSpriteFile(planOf(sheet).file));
+				const auto [width, height] = cellOf(picture, sheet);
+				const double aspect = static_cast<double>(width) / height;
+				for (int step = 0; step < 64; ++step) {
+					// Desde el mismo pasillo, a tres distancias, y por encima y por debajo.
+					const double angle = step * kPi / 32;
+					const Vec3 eye = Vec3{0.5, 0.55, 0.5} + Vec3{std::sin(angle), step % 5 * 0.5 - 1, std::cos(angle)} * (0.6 + step % 3);
+					const Board board = placeBoard(figure, aspect, eye, step * 0.37);
+					CHECK((board.column >= 0 && board.column < kSheetColumns));
+					CHECK((board.row >= 0 && board.row < planOf(sheet).steps));
+					for (const Vec3& corner : board.corners) {
+						CHECK(std::hypot(corner[0] - 0.5, corner[2] - 0.5) < 0.72);
+						if (std::abs(eye[1] - 0.55) < 0.01) {
+							CHECK(corner[1] > -0.02); // ni se hunde en el suelo ni toca el techo
+							CHECK(corner[1] < 0.98);
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+TEST_CASE("Al agrandar un dibujo se redondean sus escalones y no cambia lo demás") {
+	// Una diagonal opaca de tres píxeles en una hoja vacía.
+	Picture small{5, 5, std::vector<std::uint8_t>(100)};
+	for (int i = 1; i < 4; ++i) {
+		for (int channel = 0; channel < 4; ++channel) {
+			small.at(i, i)[channel] = 255;
+		}
+	}
+	const Picture large = enlarge(small);
+	REQUIRE(large.width == 10);
+	REQUIRE(large.pixels.size() == 400);
+	CHECK(large.at(4, 4)[3] == 255);
+	CHECK(large.at(5, 3)[3] == 0); // fuera de la diagonal, dos vecinos opacos y dos vacíos: un trozo se rellena
+	CHECK(large.at(5, 2)[3] == 0);
+	CHECK(large.at(4, 3)[3] == 255);
+	CHECK(large.at(0, 0)[3] == 0);
+
+	const Picture flat = {4, 4, std::vector<std::uint8_t>(64, 200)};
+	CHECK(soften(enlarge(flat)).at(3, 3)[0] == 200);
+	const Picture soft = soften(large);
+	CHECK(soft.at(4, 4)[3] < 255);
+	CHECK(soft.at(4, 4)[3] > 127);
+}

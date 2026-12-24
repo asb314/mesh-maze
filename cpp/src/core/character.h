@@ -16,7 +16,7 @@ namespace meshmaze {
 enum class CharacterKind {
 	Explorer, // al encontrarse con el jugador, le señala por dónde seguir
 	Robot,	  // barre el suelo
-	Cat,	  // sale corriendo en cuanto alguien se le acerca
+	Critter,  // sale volando en cuanto alguien se le acerca
 };
 inline constexpr int kCharacterKindCount = 3;
 inline constexpr int kMaxCharacters = 12; // en un nivel

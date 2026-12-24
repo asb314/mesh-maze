@@ -130,7 +130,7 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"Harmless", "Inofensivos"},
 	{"Explorer", "Explorador"},
 	{"Robot", "Robot"},
-	{"Cat", "Gato"},
+	{"Critter", "Bicho"},
 	{"The explorer points to where you have to go next", "El explorador señala por dónde tienes que seguir"},
 
 	// Mis niveles
@@ -191,7 +191,7 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"With gravity, stepping on a hatch drops you to the floor below. It doesn't hurt.", "Con gravedad, si pisas una trampilla te caes a la planta de abajo. No duele."},
 	{"Guards follow you if they see you in a straight line. If they touch you, you go back to the start.", "Los vigilantes te siguen si te ven en línea recta. Si te tocan, vuelves al principio."},
 	{"Each door opens with the key of its color, which is always before it.", "Cada puerta se abre con la llave de su color, que está siempre antes de ella."},
-	{"Explorers, robots and cats do no harm, and explorers point to where you have to go next.", "Exploradores, robots y gatos no hacen nada, y los exploradores señalan por dónde seguir."},
+	{"Explorers, robots and critters do no harm, and explorers point to where you have to go next.", "Exploradores, robots y bichos no hacen nada, y los exploradores señalan por dónde seguir."},
 
 	// Teclas
 	{"Space", "Espacio"},

@@ -11,7 +11,7 @@ namespace meshmaze {
 namespace {
 
 // Celdas por segundo.
-constexpr double kRunSpeed = 2.2; // el gato, al huir: más deprisa que el jugador
+constexpr double kRunSpeed = 2.2; // el bicho, al huir: más deprisa que el jugador
 constexpr double kAsideSpeed = 1.2;
 // A esta distancia se para a dejar pasar al jugador, y a esta otra lo da por ido.
 constexpr double kMeetReach = 1.3;
@@ -29,7 +29,7 @@ double speedOf(CharacterKind kind) {
 } // namespace
 
 const char* nameCharacter(CharacterKind kind) {
-	const char* names[] = {tr("Explorer"), tr("Robot"), tr("Cat")};
+	const char* names[] = {tr("Explorer"), tr("Robot"), tr("Critter")};
 	static_assert(std::size(names) == kCharacterKindCount);
 	return names[static_cast<int>(kind)];
 }
@@ -55,7 +55,7 @@ void Character::step(const Maze& maze, const Vec3& player, double seconds) {
 		m_isMeeting = true;
 		m_meetingCell = cell();
 		m_corner = -1;
-		m_refuge = m_kind == CharacterKind::Cat ? findRefuge(maze, playerCell) : -1;
+		m_refuge = m_kind == CharacterKind::Critter ? findRefuge(maze, playerCell) : -1;
 	}
 	if (isBeside) {
 		m_patience = kPatienceSeconds;

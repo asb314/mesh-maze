@@ -595,7 +595,7 @@ void App::drawHelp() {
 	m_canvas.drawText(tr("With gravity, stepping on a hatch drops you to the floor below. It doesn't hurt."), 18, middle, y + 33, palette::kTextDim, Align::Center);
 	m_canvas.drawText(tr("Guards follow you if they see you in a straight line. If they touch you, you go back to the start."), 18, middle, y + 60, palette::kTextDim, Align::Center);
 	m_canvas.drawText(tr("Each door opens with the key of its color, which is always before it."), 18, middle, y + 87, palette::kTextDim, Align::Center);
-	m_canvas.drawText(tr("Explorers, robots and cats do no harm, and explorers point to where you have to go next."), 18, middle, y + 114, palette::kTextDim, Align::Center);
+	m_canvas.drawText(tr("Explorers, robots and critters do no harm, and explorers point to where you have to go next."), 18, middle, y + 114, palette::kTextDim, Align::Center);
 	m_menu.placeRows(middle, 634, 240);
 	m_menu.drawRows(m_canvas);
 }

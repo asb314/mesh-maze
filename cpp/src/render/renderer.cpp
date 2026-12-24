@@ -1,7 +1,9 @@
 #include "render/renderer.h"
 
+#include "render/picture.h"
 #include "render/prop_maker.h"
 #include "render/shaders.h"
+#include "render/sprite_files.h"
 
 #include <SDL3/SDL.h>
 
@@ -50,6 +52,9 @@ void append(std::vector<float>& values, const Color3& color) {
 constexpr double kFigureRange = 16;
 // Y al meterse en uno se va deshaciendo, para que no tape la vista.
 constexpr float kFigureMelt = 0.22f;
+// De qué color se tiñe lo verde de cada una, para que no salgan todas iguales. Es el truco de DOOM para distinguir a los
+// jugadores.
+constexpr Color3 kDyes[kFigureVariants] = {{0, 1, 0}, {0.2f, 0.45f, 1.1f}, {1, 0.6f, 0.1f}};
 
 int wallModeOf(const Scene& scene) {
 	return scene.walls == WallView::Mesh ? PanelOnly : scene.walls == WallView::Doom ? Doom : Solid;
@@ -153,15 +158,17 @@ Renderer::Renderer()
 	  m_pointProgram(std::string(shaders::kVersion) + shaders::kPointVertex, std::string(shaders::kVersion) + shaders::kColorFragment),
 	  m_solidProgram(std::string(shaders::kVersion) + shaders::kSolidVertex, std::string(shaders::kVersion) + shaders::kColorFragment),
 	  m_propProgram(std::string(shaders::kVersion) + shaders::kPropVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kPropFragment),
-	  m_figureProgram(std::string(shaders::kVersion) + shaders::kFigureVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kPropFragment),
+	  m_figureProgram(std::string(shaders::kVersion) + shaders::kFigureVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kFigureFragment),
 	  m_walls(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}, {"layers", 2}, {"detail", 1}, {"lightLow", 4}, {"lightHigh", 4}}),
 	  m_doors(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}}),
 	  m_lines(m_lineProgram, {{"from", 3}, {"to", 3}, {"color", 4}}, true),
 	  m_points(m_pointProgram, {{"position", 3}, {"color", 4}}),
 	  m_solids(m_solidProgram, {{"position", 3}, {"color", 3}}),
-	  m_props(m_propProgram, {{"position", 3}, {"normal", 3}, {"color", 3}, {"light", 1}}) {
+	  m_props(m_propProgram, {{"position", 3}, {"normal", 3}, {"color", 3}, {"light", 1}}),
+	  m_boards(m_figureProgram, {{"position", 3}, {"uv", 2}, {"light", 1}, {"dye", 3}}) {
 	glEnable(GL_PROGRAM_POINT_SIZE); // deja que el sombreador elija el tamaño de cada punto
 	createTextures();
+	createSheets();
 }
 
 void Renderer::createTextures() {
@@ -182,6 +189,32 @@ void Renderer::createTextures() {
 	for (const GLuint texture : {m_colorMap, m_normalMap}) {
 		glBindTexture(GL_TEXTURE_2D_ARRAY, texture);
 		glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+	}
+}
+
+// Las hojas con los dibujos de las figuras.
+void Renderer::createSheets() {
+	const auto load = [](Sheet sheet) {
+		Picture picture = readPng(findSpriteFile(planOf(sheet).file));
+		// Son dibujos de los años noventa: se agrandan cuatro veces, redondeando, para que de cerca no se noten los píxeles.
+		return soften(enlarge(enlarge(picture)));
+	};
+	std::vector<std::future<Picture>> pictures;
+	for (int i = 0; i < kSheetCount; ++i) {
+		pictures.push_back(std::async(std::launch::async, load, static_cast<Sheet>(i)));
+	}
+	for (int i = 0; i < kSheetCount; ++i) {
+		const Picture picture = pictures[i].get();
+		SheetTexture& sheet = m_sheets[i];
+		const int rows = planOf(static_cast<Sheet>(i)).steps + 1;
+		sheet.aspect = static_cast<double>(picture.width) / kSheetColumns / (static_cast<double>(picture.height) / rows);
+		glGenTextures(1, &sheet.texture);
+		glBindTexture(GL_TEXTURE_2D, sheet.texture);
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, picture.width, picture.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, picture.pixels.data());
+		// Pocas copias reducidas: en las más pequeñas, cada dibujo se mezclaría con el de al lado.
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 3);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+		glGenerateMipmap(GL_TEXTURE_2D);
 	}
 }
 
@@ -317,27 +350,48 @@ void Renderer::drawProps(const Scene& scene, const Matrix& matrix) {
 }
 
 void Renderer::drawFigures(const Scene& scene, const Matrix& matrix) {
+	std::vector<const Figure*> figures;
+	const auto distanceTo = [&](const Figure* figure) { return length(figure->stance.position - scene.camera.eye); };
+	for (const Figure& figure : scene.figures) {
+		if (distanceTo(&figure) < kFigureRange) {
+			figures.push_back(&figure);
+		}
+	}
+	// De la más lejana a la más cercana: sus bordes, medio transparentes, se mezclan con lo que ya haya detrás.
+	std::sort(figures.begin(), figures.end(), [&](const Figure* a, const Figure* b) { return distanceTo(a) > distanceTo(b); });
+
+	std::vector<float> values;
+	for (const Figure* figure : figures) {
+		const Sheet sheet = sheetOf(*figure);
+		const Board board = placeBoard(*figure, m_sheets[static_cast<int>(sheet)].aspect, scene.camera.eye, scene.time);
+		const Color3 dye = figure->kind == FigureKind::Guard ? kDyes[0] : kDyes[figure->variant % kFigureVariants];
+		const auto rows = static_cast<float>(planOf(sheet).steps + 1);
+		for (const int corner : {0, 1, 2, 0, 2, 3}) {
+			const bool isRight = (corner == 1 || corner == 2) != board.isMirrored;
+			append(values, board.corners[corner]);
+			values.push_back(static_cast<float>(board.column + isRight) / kSheetColumns);
+			values.push_back(static_cast<float>(board.row + (corner < 2)) / rows); // las filas se cuentan desde arriba
+			values.push_back(static_cast<float>(figure->light));
+			append(values, dye);
+		}
+	}
+	m_boards.setData(values.data(), values.size());
+
 	m_figureProgram.use();
 	m_figureProgram.setMatrix("viewProjection", matrix.data());
 	m_figureProgram.set("mode", wallModeOf(scene));
 	m_figureProgram.set("melt", kFigureMelt);
+	m_figureProgram.set("sheet", 0);
 	setLights(m_figureProgram, scene);
-	for (const Figure& figure : scene.figures) {
-		if (length(figure.stance.position - scene.camera.eye) > kFigureRange) {
-			continue;
-		}
-		std::unique_ptr<VertexList>& shape = m_figures[{figure.kind, figure.variant, figure.isFloating}];
-		if (!shape) {
-			const std::vector<float> values = buildFigure(figure.kind, figure.variant, figure.isFloating);
-			const std::initializer_list<VertexField> fields = {{"position", 3}, {"normal", 3}, {"color", 3}, {"part", 1}, {"glow", 1}};
-			shape = std::make_unique<VertexList>(m_figureProgram, fields);
-			shape->setData(values.data(), values.size());
-		}
-		m_figureProgram.setMatrix("parts", poseFigure(figure, scene.time).data(), kFigurePartCount);
-		m_figureProgram.set("light", static_cast<float>(figure.light));
-		shape->bind();
-		glDrawArrays(GL_TRIANGLES, 0, shape->count());
+	m_boards.bind();
+	glActiveTexture(GL_TEXTURE0);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+	for (std::size_t i = 0; i < figures.size(); ++i) {
+		glBindTexture(GL_TEXTURE_2D, m_sheets[static_cast<int>(sheetOf(*figures[i]))].texture);
+		glDrawArrays(GL_TRIANGLES, static_cast<GLint>(6 * i), 6);
 	}
+	glDisable(GL_BLEND);
 }
 
 void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode) {

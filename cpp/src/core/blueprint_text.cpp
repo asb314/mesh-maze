@@ -24,12 +24,12 @@ constexpr const char* kFlashlightLegend = "# F the flashlight; if it is not in t
 constexpr const char* kLightLegend = "# lights: . lit, - dim, x dark.\n";
 constexpr const char* kPropLegend =
 	"# objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.\n";
-constexpr const char* kCharacterLegend = "# characters: explorer, robot or cat; and its cell (column, floor, row).\n";
+constexpr const char* kCharacterLegend = "# characters: explorer, robot or critter; and its cell (column, floor, row).\n";
 constexpr char kLightLetters[] = {'.', '-', 'x'}; // en el orden de Light
 static_assert(std::size(kLightLetters) == kLightCount);
 constexpr const char* kPropNames[] = {"barrel", "crate", "plant", "vine", "vase", "shelf", "picture"}; // en el de PropKind
 static_assert(std::size(kPropNames) == kPropKindCount);
-constexpr const char* kCharacterNames[] = {"explorer", "robot", "cat"}; // en el de CharacterKind
+constexpr const char* kCharacterNames[] = {"explorer", "robot", "critter"}; // en el de CharacterKind
 static_assert(std::size(kCharacterNames) == kCharacterKindCount);
 constexpr const char* kWallNames[] = {"east", "west", "up", "down", "south", "north"}; // en el de Direction
 

@@ -157,10 +157,10 @@ TEST_CASE("Luces, linterna y objetos se leen como están escritos, y si no se us
 
 TEST_CASE("Los personajes se leen como están escritos, y los que no caben se explican") {
 	const std::string sample = std::string(kSample) + "\ncharacters\n";
-	const Blueprint plan = read(sample + "cat 2,1,2\nexplorer 1,2,2\n");
+	const Blueprint plan = read(sample + "critter 2,1,2\nexplorer 1,2,2\n");
 	const Maze& maze = plan.layout;
 	REQUIRE(plan.characters);
-	CHECK(*plan.characters == std::vector<CharacterPlan>{{CharacterKind::Cat, maze.indexOf({1, 0, 1})}, {CharacterKind::Explorer, maze.indexOf({0, 1, 1})}});
+	CHECK(*plan.characters == std::vector<CharacterPlan>{{CharacterKind::Critter, maze.indexOf({1, 0, 1})}, {CharacterKind::Explorer, maze.indexOf({0, 1, 1})}});
 	CHECK(charactersOf(plan) == *plan.characters);
 	CHECK(read(writeBlueprint(plan)) == plan);
 	// Sin ninguno, que es distinto de repartirlos solos.
@@ -170,11 +170,11 @@ TEST_CASE("Los personajes se leen como están escritos, y los que no caben se ex
 	CHECK(read(writeBlueprint(bare)) == bare);
 
 	CHECK(errorOf(sample + "dog 2,1,2").find("'dog'") != std::string::npos);
-	CHECK(errorOf(sample + "cat 2,1,2 black").find("'black'") != std::string::npos);
-	CHECK(errorOf(sample + "cat 2,3,2").find("outside") != std::string::npos);
-	CHECK(errorOf(sample + "cat 1,1,1").find("already something") != std::string::npos); // el inicio
-	CHECK(errorOf(sample + "cat 2,2,1").find("no floor") != std::string::npos); // la trampilla de bajar
-	CHECK(errorOf(sample + "cat 2,1,2\nrobot 2,1,2").find("already a character") != std::string::npos);
+	CHECK(errorOf(sample + "critter 2,1,2 black").find("'black'") != std::string::npos);
+	CHECK(errorOf(sample + "critter 2,3,2").find("outside") != std::string::npos);
+	CHECK(errorOf(sample + "critter 1,1,1").find("already something") != std::string::npos); // el inicio
+	CHECK(errorOf(sample + "critter 2,2,1").find("no floor") != std::string::npos); // la trampilla de bajar
+	CHECK(errorOf(sample + "critter 2,1,2\nrobot 2,1,2").find("already a character") != std::string::npos);
 	CHECK(errorOf(sample + "\ncharacters\n").find("not understood") != std::string::npos);
 }
 

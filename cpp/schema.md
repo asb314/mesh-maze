@@ -4,8 +4,9 @@
 cpp/
 ├── CMakeLists.txt      qué se compila: reglas, pruebas y juego
 ├── CMakePresets.json   configuraciones `debug` y `release`
-├── assets/             icono del ejecutable
-├── cmake/              copia las DLL junto al exe
+├── assets/             icono del ejecutable y, en `sprites/`, los dibujos de las criaturas (de Freedoom)
+├── cmake/              copia las DLL junto al exe y mete los dibujos dentro del programa
+├── tools/              `make_sprites.py`: prepara `assets/sprites` a partir de Freedoom
 ├── package/            el README.txt que va en el ZIP para compartir el juego
 ├── src/
 │   ├── main.cpp        abre la ventana y lleva el bucle principal
@@ -30,7 +31,7 @@ cpp/
 | `movement.h` | un instante de movimiento, volando (`stepFlight`) o andando (`stepWalk`) |
 | `traveler.h` | `Traveler`: quien se mueve solo de celda en celda, y en qué postura va; lo usan vigilantes y personajes |
 | `guard.h` | `Guard`: un vigilante, con su ronda, lo que ve y cómo persigue |
-| `character.h` | `Character`: un explorador, un robot o un gato: por dónde pasea, cómo se aparta y, si es un gato, a dónde huye |
+| `character.h` | `Character`: un explorador, un robot o un bicho: por dónde pasea, cómo se aparta y, si es un bicho, a dónde huye |
 | `lock.h` | `Lock`: una puerta de color y su llave, dónde se ponen, qué hace falta abrir y el camino entero a la salida |
 | `cheats.h` | `Cheats`: qué trucos están puestos, y los códigos que los ponen |
 | `language.h` | `tr`: los textos del juego en el idioma elegido, y sus traducciones |
@@ -57,8 +58,10 @@ cpp/
 | `render/renderer.h` | `Scene`, lo que hay que dibujar, y `Renderer`, que lo dibuja en 3D |
 | `render/texture_maker.h` | ladrillo, piedra, metal, madera y azulejo, pintados con código |
 | `render/prop_maker.h` | la forma de cada objeto, construida con triángulos (`buildProps`) |
-| `render/figure_maker.h` | los vigilantes y los personajes: su forma por piezas (`buildFigure`) y cómo se mueve cada una (`poseFigure`) |
-| `render/shape.h` | `Shape`: cajas, bolas y figuras de torno con triángulos, para objetos y figuras |
+| `render/figure.h` | los vigilantes y los personajes: qué hoja de dibujos usa cada uno, y qué dibujo toca y dónde se pone (`placeBoard`) |
+| `render/picture.h` | `Picture`: leer un PNG y agrandarlo sin que se noten los píxeles |
+| `render/sprite_files.h` | los PNG de `assets/sprites`, que van dentro del programa |
+| `render/shape.h` | `Shape`: cajas, bolas y figuras de torno con triángulos, para los objetos |
 | `render/canvas.h` | `Canvas`: rectángulos y texto en 2D, para menús y marcador |
 | `audio/sound_player.h` | `SoundPlayer`: calcula los sonidos y los toca, con su eco, y el ambiente en estéreo |
 | `audio/music.h` | `Music`: inventa la música de fondo sobre la marcha |
@@ -102,8 +105,9 @@ cpp/
   con su contenido.
 - `Blueprint::characters` va igual, con `charactersOf`. Cada personaje lleva su trozo de laberinto (`groundOf`), solo con
   los pasos por los que puede ir: así no hay que comprobar nada mientras anda.
-- Una figura es un muñeco de piezas rígidas. Su forma se sube una vez a la tarjeta gráfica y en cada fotograma solo se
-  mandan diez matrices, una por pieza. El paso sale de lo que lleva andado: por eso va a la par de su velocidad.
+- Una figura es una lámina plana que da la cara al jugador, como en DOOM. Cada hoja de dibujos tiene cinco columnas (los
+  lados; los otros tres salen en espejo) y una fila por paso, más la del gesto. El paso sale de lo que lleva andado: por
+  eso va a la par de su velocidad.
 - `Maze::links` lleva 6 bits por celda, uno por dirección (+x, -x, +y, -y, +z, -z). La contraria de `d` es
   `d ^ 1`.
 - `Session` tiene dos laberintos: `maze()`, tal como está ahora, y `layout()`, con todas las puertas abiertas.
@@ -128,6 +132,8 @@ cpp/
 
 - **SDL3**: ventana, teclado, ratón, mando y sonido.
 - **SDL3_ttf**: convertir texto en imágenes.
+- **libpng**: leer los dibujos de las criaturas; SDL3_ttf ya la necesitaba.
+- **Freedoom**: esos dibujos, libres (licencia BSD).
 - **OpenGL 3.3**: dibujo en 3D; lo trae el controlador de la tarjeta gráfica.
 - **CPack** (viene con CMake): hace el ZIP. Lleva las licencias de las DLL, que son de MSYS2.
 - **doctest**: pruebas; va incluido en `third_party/`.

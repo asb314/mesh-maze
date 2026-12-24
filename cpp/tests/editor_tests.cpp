@@ -404,10 +404,10 @@ TEST_CASE("Personajes: se ponen, se cambian, se arrastran y se quitan") {
 	CHECK(desk.plan().characters->empty());
 
 	const auto at = [&](int x, int z) { return Spot{desk.at(x, 0, z), -1}; };
-	desk.editor.character = CharacterKind::Cat;
+	desk.editor.character = CharacterKind::Critter;
 	desk.click(Tool::Guard, at(2, 0));
 	desk.click(Tool::Guard, at(4, 0));
-	CHECK(*desk.plan().characters == std::vector<CharacterPlan>{{CharacterKind::Cat, desk.at(2, 0, 0)}, {CharacterKind::Cat, desk.at(4, 0, 0)}});
+	CHECK(*desk.plan().characters == std::vector<CharacterPlan>{{CharacterKind::Critter, desk.at(2, 0, 0)}, {CharacterKind::Critter, desk.at(4, 0, 0)}});
 	CHECK(desk.plan().guards.empty());
 	// Encima de otro de otra clase, lo cambia.
 	desk.editor.character = CharacterKind::Robot;
@@ -415,12 +415,12 @@ TEST_CASE("Personajes: se ponen, se cambian, se arrastran y se quitan") {
 	CHECK(desk.plan().characters->front() == CharacterPlan{CharacterKind::Robot, desk.at(2, 0, 0)});
 	// Arrastrarlo lo lleva, sin estropear a los que haya por el camino.
 	desk.draw(Tool::Guard, {desk.at(2, 0, 0), desk.at(3, 0, 0), desk.at(4, 0, 0), desk.at(5, 0, 1)});
-	CHECK(*desk.plan().characters == std::vector<CharacterPlan>{{CharacterKind::Robot, desk.at(5, 0, 1)}, {CharacterKind::Cat, desk.at(4, 0, 0)}});
+	CHECK(*desk.plan().characters == std::vector<CharacterPlan>{{CharacterKind::Robot, desk.at(5, 0, 1)}, {CharacterKind::Critter, desk.at(4, 0, 0)}});
 	// En el inicio y la salida no caben, y si se les pone algo encima o se les quita el suelo, desaparecen.
 	desk.click(Tool::Guard, {desk.maze().start, -1});
 	CHECK(desk.plan().characters->size() == 2);
 	desk.click(Tool::Crystal, at(5, 1));
-	CHECK(*desk.plan().characters == std::vector<CharacterPlan>{{CharacterKind::Cat, desk.at(4, 0, 0)}});
+	CHECK(*desk.plan().characters == std::vector<CharacterPlan>{{CharacterKind::Critter, desk.at(4, 0, 0)}});
 	desk.editor.character = CharacterKind::Explorer;
 	desk.click(Tool::Guard, {desk.at(3, 1, 0), -1});
 	CHECK(desk.plan().characters->size() == 2);

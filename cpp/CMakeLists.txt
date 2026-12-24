@@ -63,7 +63,6 @@ add_executable(mesh_maze_tests
 	tests/hearing_tests.cpp
 	tests/music_tests.cpp
 	src/audio/music.cpp
-	src/render/figure_maker.cpp
 	src/render/prop_maker.cpp
 	src/render/shape.cpp
 )
@@ -83,6 +82,26 @@ if(MESH_MAZE_BUILD_APP)
 	find_package(SDL3 CONFIG REQUIRED)
 	find_package(SDL3_ttf CONFIG REQUIRED)
 	find_package(OpenGL REQUIRED)
+	find_package(PNG REQUIRED) # ya viene con SDL3_ttf
+
+	# Las hojas con los dibujos de las criaturas van dentro del programa.
+	file(GLOB sheets CONFIGURE_DEPENDS assets/sprites/*.png)
+	set(MESH_MAZE_SPRITES "${CMAKE_BINARY_DIR}/sprite_files.cpp")
+	add_custom_command(OUTPUT "${MESH_MAZE_SPRITES}"
+		COMMAND ${CMAKE_COMMAND} "-DOUTPUT=${MESH_MAZE_SPRITES}" "-DFILES=${sheets}"
+			-P "${CMAKE_SOURCE_DIR}/cmake/embed_files.cmake"
+		DEPENDS ${sheets} cmake/embed_files.cmake
+		VERBATIM
+	)
+
+	# Las pruebas de los dibujos necesitan leer PNG.
+	target_sources(mesh_maze_tests PRIVATE
+		tests/figure_tests.cpp
+		src/render/figure.cpp
+		src/render/picture.cpp
+		${MESH_MAZE_SPRITES}
+	)
+	target_link_libraries(mesh_maze_tests PRIVATE $<IF:$<BOOL:${MINGW}>,png16$<SEMICOLON>z,PNG::PNG>)
 
 	add_executable(mesh_maze
 		src/main.cpp
@@ -102,13 +121,15 @@ if(MESH_MAZE_BUILD_APP)
 		src/audio/sound_player.cpp
 		src/render/canvas.cpp
 		src/render/gl.cpp
-		src/render/figure_maker.cpp
+		src/render/figure.cpp
+		src/render/picture.cpp
 		src/render/prop_maker.cpp
 		src/render/renderer.cpp
 		src/render/shape.cpp
 		src/render/texture_maker.cpp
+		${MESH_MAZE_SPRITES}
 	)
-	target_link_libraries(mesh_maze PRIVATE mesh_maze_core SDL3_ttf::SDL3_ttf SDL3::SDL3 OpenGL::GL)
+	target_link_libraries(mesh_maze PRIVATE mesh_maze_core SDL3_ttf::SDL3_ttf SDL3::SDL3 OpenGL::GL PNG::PNG)
 	target_compile_options(mesh_maze PRIVATE ${MESH_MAZE_WARNINGS})
 	if(WIN32)
 		enable_language(RC)
@@ -145,6 +166,7 @@ if(MESH_MAZE_BUILD_APP)
 		configure_file(package/README.txt.in package/README.txt @ONLY NEWLINE_STYLE CRLF)
 		install(FILES "${CMAKE_BINARY_DIR}/package/README.txt" DESTINATION .)
 		install(FILES ../LICENSE DESTINATION . RENAME LICENSE.txt)
+		install(FILES assets/sprites/LICENSE.txt DESTINATION licenses/freedoom)
 		# Las licencias de esas DLL, que piden ir con ellas. Si cambia alguna DLL, revisar la lista.
 		foreach(name IN ITEMS
 			SDL3 SDL3_ttf brotli bzip2 freetype gcc-libs gettext-runtime glib2 graphite2 harfbuzz libiconv libpng pcre2

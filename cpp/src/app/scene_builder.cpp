@@ -94,29 +94,40 @@ void addPointer(Scene& scene, const Vec3& from, const Vec3& way, double time) {
 }
 
 void addFigures(Scene& scene, const Session& session, double blend, double time) {
-	for (const Guard& guard : session.guards()) {
+	for (std::size_t i = 0; i < session.guards().size(); ++i) {
+		const Guard& guard = session.guards()[i];
 		const Stance stance = guard.stanceAt(blend);
-		scene.figures.push_back({.kind = FigureKind::Guard, .stance = stance, .isAlert = guard.isChasing(), .light = roomLightAt(session, stance.position)});
+		scene.figures.push_back({
+			.kind = FigureKind::Guard,
+			.variant = static_cast<int>(i),
+			.isFloating = !session.hasGravity(),
+			.stance = stance,
+			.isGesturing = guard.isChasing() && stance.stride < 0.5, // se queda un momento quieto al ver al jugador
+			.light = roomLightAt(session, stance.position),
+		});
 		addGuardLight(scene, guard, stance.position, time);
 	}
-	constexpr FigureKind kKinds[] = {FigureKind::Explorer, FigureKind::Robot, FigureKind::Cat}; // en el orden de CharacterKind
+	constexpr FigureKind kKinds[] = {FigureKind::Explorer, FigureKind::Robot, FigureKind::Critter}; // en el orden de CharacterKind
 	static_assert(std::size(kKinds) == kCharacterKindCount);
 	for (std::size_t i = 0; i < session.characters().size(); ++i) {
 		const Character& character = session.characters()[i];
-		const Stance stance = character.stanceAt(blend);
+		Stance stance = character.stanceAt(blend);
+		const std::optional<Vec3>& pointing = character.pointing();
+		if (pointing && (*pointing)[1] == 0) {
+			stance.yaw = std::atan2((*pointing)[0], -(*pointing)[2]); // apunta con el arma hacia allí
+		}
 		scene.figures.push_back({
 			.kind = kKinds[static_cast<int>(character.kind())],
 			.variant = static_cast<int>(i / kCharacterKindCount) % kFigureVariants, // los de una clase, de colores distintos
 			.isFloating = !session.hasGravity(),
 			.stance = stance,
-			.isAlert = character.isMeeting(),
-			.pointing = character.pointing(),
+			.isGesturing = pointing.has_value() || (character.kind() == CharacterKind::Critter && character.isMeeting()),
 			// El explorador lleva un farol: a oscuras se le ve algo.
 			.light = std::max(roomLightAt(session, stance.position), character.kind() == CharacterKind::Explorer ? 0.3 : 0.0),
 		});
-		if (character.pointing()) {
-			const Vec3 offset = {0, (*character.pointing())[1] == 0 ? kGuideOffset[1] : 0, 0};
-			addPointer(scene, centerOf(session.maze().cellOf(character.cell())) + offset, *character.pointing(), time);
+		if (pointing) {
+			const Vec3 offset = {0, (*pointing)[1] == 0 ? kGuideOffset[1] : 0, 0};
+			addPointer(scene, centerOf(session.maze().cellOf(character.cell())) + offset, *pointing, time);
 		}
 	}
 }

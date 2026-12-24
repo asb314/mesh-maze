@@ -4,7 +4,6 @@
 #include "core/guard.h"
 #include "core/lock.h"
 #include "core/session.h"
-#include "render/figure_maker.h"
 
 #include "doctest/doctest.h"
 
@@ -16,7 +15,7 @@ using namespace meshmaze;
 namespace {
 
 constexpr double kFrame = 1.0 / 120;
-constexpr CharacterKind kKinds[] = {CharacterKind::Explorer, CharacterKind::Robot, CharacterKind::Cat};
+constexpr CharacterKind kKinds[] = {CharacterKind::Explorer, CharacterKind::Robot, CharacterKind::Critter};
 
 // Un pasillo recto de siete celdas, con el inicio en una punta y la salida en la otra, y un personaje en medio.
 Blueprint createCorridor(CharacterKind kind, bool gravity) {
@@ -193,19 +192,19 @@ TEST_CASE("El explorador señala lo próximo que hace falta") {
 	CHECK(*pointing == Vec3{1, 0, 0});
 }
 
-TEST_CASE("El gato huye de quien se acerca, y más deprisa") {
-	Session session(createCorridor(CharacterKind::Cat, true));
-	const Character& cat = session.characters()[0];
-	const double before = cat.position()[0];
+TEST_CASE("El bicho huye de quien se acerca, y más deprisa") {
+	Session session(createCorridor(CharacterKind::Critter, true));
+	const Character& critter = session.characters()[0];
+	const double before = critter.position()[0];
 	walkTo(session, 2.4);
-	REQUIRE(cat.isMeeting());
+	REQUIRE(critter.isMeeting());
 	wait(session, 0.5);
-	CHECK(cat.position()[0] > before + 0.7);
+	CHECK(critter.position()[0] > before + 0.7);
 	// Contra la pared no puede huir: se aparta, como los demás.
 	walkTo(session, 5.2);
 	wait(session, 1);
-	CHECK(cat.cell() == 5);
-	CHECK(std::abs(cat.position()[2] - 0.5) > 0.3);
+	CHECK(critter.cell() == 5);
+	CHECK(std::abs(critter.position()[2] - 0.5) > 0.3);
 }
 
 TEST_CASE("Los personajes no cambian la partida: mismos pasos, mismo tiempo") {
@@ -226,59 +225,6 @@ TEST_CASE("Los personajes no cambian la partida: mismos pasos, mismo tiempo") {
 		CHECK(with.seconds() == without.seconds());
 		for (std::size_t i = 0; i < with.guards().size(); ++i) {
 			CHECK(with.guards()[i].position() == without.guards()[i].position());
-		}
-	}
-}
-
-TEST_CASE("Cada figura cabe en su sitio, en cualquier postura") {
-	for (const FigureKind kind : {FigureKind::Guard, FigureKind::Explorer, FigureKind::Robot, FigureKind::Cat}) {
-		for (int variant = 0; variant < kFigureVariants; ++variant) {
-			for (const bool isFloating : {false, true}) {
-				CAPTURE(static_cast<int>(kind));
-				CAPTURE(isFloating);
-				const std::vector<float> values = buildFigure(kind, variant, isFloating);
-				REQUIRE(!values.empty());
-				REQUIRE(values.size() % (3 * kFigureVertexSize) == 0); // triángulos enteros
-				for (int pose = 0; pose < 48; ++pose) {
-					Figure figure{.kind = kind, .variant = variant, .isFloating = isFloating};
-					figure.stance = {{0.5, 0.5, 0.5}, pose * 0.7, pose * 0.043, pose % 3 * 0.5};
-					figure.isAlert = pose % 2 == 0;
-					if (pose % 4 == 0) {
-						figure.pointing = Vec3{pose % 8 == 0 ? 1.0 : 0.0, pose % 8 == 4 ? 1.0 : 0.0, 0};
-					}
-					const auto matrices = poseFigure(figure, pose * 0.37);
-					double low = 9;
-					double high = -9;
-					double wide = 0;
-					bool isUnit = true; // las piezas giran, pero no se deforman
-					for (std::size_t i = 0; i < values.size(); i += kFigureVertexSize) {
-						const auto part = static_cast<int>(values[i + 9]);
-						REQUIRE(part < kFigurePartCount);
-						const float* m = &matrices[16 * part];
-						Vec3 point;
-						Vec3 normal;
-						for (int row = 0; row < 3; ++row) {
-							point[row] = m[row] * values[i] + m[4 + row] * values[i + 1] + m[8 + row] * values[i + 2] + m[12 + row];
-							normal[row] = m[row] * values[i + 3] + m[4 + row] * values[i + 4] + m[8 + row] * values[i + 5];
-						}
-						isUnit = isUnit && std::abs(length(normal) - 1) < 1e-3;
-						low = std::min(low, point[1]);
-						high = std::max(high, point[1]);
-						wide = std::max(wide, std::hypot(point[0] - 0.5, point[2] - 0.5));
-					}
-					CAPTURE(pose);
-					CAPTURE(low);
-					CAPTURE(high);
-					CAPTURE(wide);
-					CHECK(isUnit);
-					CHECK(low > -0.02); // ni se hunde en el suelo ni toca el techo
-					CHECK(high < 0.98);
-					CHECK(wide < 0.45);
-					if (!isFloating && kind != FigureKind::Guard) {
-						CHECK(low < 0.04); // tiene los pies en el suelo
-					}
-				}
-			}
 		}
 	}
 }
