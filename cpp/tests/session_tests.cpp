@@ -29,7 +29,7 @@ TEST_CASE("Todos los niveles se pueden terminar con las tres estrellas") {
 		CAPTURE(level.name);
 		CHECK(ids.insert(level.id).second); // sin repetir
 
-		// Una partida recogiendo todos los cristales.
+		// Una partida recogiendo todos los cristales y encontrando todos los secretos.
 		Session full(level);
 		CHECK((level.drawing || static_cast<int>(full.crystals().size()) == level.crystals));
 		Bot fullBot(full);
@@ -37,6 +37,7 @@ TEST_CASE("Todos los niveles se pueden terminar con las tres estrellas") {
 			REQUIRE(reachDoorstep(full, level)); // de paso, los coge todos
 		}
 		REQUIRE(fullBot.openDoors());
+		REQUIRE(fullBot.openSecrets());
 		for (const Crystal& crystal : full.crystals()) {
 			REQUIRE((crystal.taken || fullBot.sneakTo(crystal.cell)));
 			CHECK(crystal.taken);

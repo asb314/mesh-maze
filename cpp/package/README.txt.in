@@ -12,6 +12,7 @@ KEYS
 	Space, Shift       up and down
 	Mouse or arrows    look around
 	F                  flashlight
+	E                  push a wall: some are secret doors
 	Tab                map
 	H                  hint (adds 15 seconds)
 	V                  walls as a mesh, solid or DOOM style

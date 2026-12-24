@@ -300,6 +300,9 @@ void App::buildFreeMazeMenu() {
 		{tr("Doors without a key"), {}, std::to_string(level.plainDoors), apply([](Level& l, int step) {
 			 l.plainDoors = std::clamp(l.plainDoors + step, 0, kMaxPlainDoors);
 		 })},
+		{tr("Secret doors"), {}, std::to_string(level.secrets), apply([](Level& l, int step) {
+			 l.secrets = std::clamp(l.secrets + step, 0, kMaxSecrets);
+		 })},
 		{tr("Light"), {}, nameLighting(level.lighting), apply([](Level& l, int step) {
 			 l.lighting = cycle(l.lighting, step, kLightingCount);
 		 })},
@@ -587,6 +590,7 @@ void App::drawHelp() {
 		{"{up} · {down}", tr("Up and down. With gravity: ladder, or jump")},
 		{m_usesGamepad ? tr("Right stick") : tr("Mouse or arrows"), tr("Look around")},
 		{"{light}", tr("Flashlight. In the dark, with it off, guards only see you up close")},
+		{"{push}", tr("Push the wall in front of you: some are secret doors")},
 		{"{map}", tr("Map of what you have explored. The clock keeps running")},
 		{"{hint}", tr("Hint: shows the way for 8 seconds and adds 15 to the clock")},
 		{"{view}", tr("See the walls as a mesh, solid or DOOM style")},
@@ -597,7 +601,7 @@ void App::drawHelp() {
 	for (const auto& [key, meaning] : lines) {
 		m_canvas.drawText(nameControls(key), 20, middle - 190, y, palette::kGold, Align::Right);
 		m_canvas.drawText(meaning, 20, middle - 160, y, palette::kText);
-		y += 36;
+		y += 32.5f;
 	}
 	m_canvas.drawText(tr("The keys below light up where there is a way: white if you have not crossed it, green if you have."), 18, middle, y + 6, palette::kTextDim, Align::Center);
 	m_canvas.drawText(tr("With gravity, stepping on a hatch drops you to the floor below. It doesn't hurt."), 18, middle, y + 33, palette::kTextDim, Align::Center);
@@ -668,13 +672,19 @@ void App::drawWon() {
 		y += 50;
 		delay += 0.25f;
 	}
+	// Los secretos no dan estrella: se cuentan, como al acabar un nivel de DOOM.
+	if (const std::size_t secrets = session.secrets().size(); secrets > 0) {
+		const bool isAll = session.foundSecrets() == static_cast<int>(secrets);
+		m_canvas.drawText(tr("Secrets: {} of {}", session.foundSecrets(), secrets), 19, middle, y - 4, isAll ? palette::kGold : palette::kTextDim, Align::Center);
+		y += 24;
+	}
 	if (m_isRecord) {
 		m_canvas.drawText(tr("Your best time!"), 21, middle, y + 4, palette::kGreen, Align::Center);
 	} else if (session.hasCheated()) {
 		m_canvas.drawText(tr("With cheats, only the exit star counts"), 19, middle, y + 6, palette::kTextDim, Align::Center);
 	}
 
-	m_menu.placeRows(middle, 384, 360);
+	m_menu.placeRows(middle, 398, 360);
 	m_menu.drawRows(m_canvas);
 
 	// Destello dorado al llegar, que se apaga en un segundo.

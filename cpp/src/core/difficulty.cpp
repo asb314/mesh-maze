@@ -10,7 +10,7 @@ struct Recipe {
 	const char* name; // en inglés, como los de level.cpp
 	int smallest; // tamaño
 	int largest;
-	int hazards; // vigilantes (o arañas) o puertas
+	int hazards; // vigilantes (o arañas) o puertas; y otros tantos secretos
 };
 
 // Probado con un jugador simulado que no conoce el laberinto. Lo que más pesa es el tamaño.
@@ -47,6 +47,7 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 	if (difficulty != Difficulty::Easy) {
 		level.plainDoors = 2 * recipe.hazards + random.below(recipe.hazards + 1);
 	}
+	level.secrets = recipe.hazards;
 	return level;
 }
 

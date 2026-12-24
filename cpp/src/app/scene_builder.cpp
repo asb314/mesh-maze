@@ -305,8 +305,7 @@ void addKeys(Scene& scene, const Session& session, double time) {
 
 // El hueco que tapa la puerta de ese lado de la celda.
 Panel panelOf(const Session& session, int cell, int direction) {
-	Panel panel{axisOf(direction), session.maze().cellOf(cell)};
-	panel.corner[panel.axis] += signOf(direction) > 0 ? 1 : 0;
+	Panel panel = panelAt(session.maze(), cell, direction);
 	if (session.hasGravity() && panel.axis == 1) {
 		panel.from = {kHatchFrom, kHatchFrom};
 		panel.to = {kHatchTo, kHatchTo};
@@ -339,6 +338,9 @@ void addDoors(Scene& scene, const Session& session) {
 			isWood ? Scene::DoorStyle::Wood : Scene::DoorStyle::Metal,
 			brightnessOf(session.lights()[side]),
 		});
+	}
+	for (const Secret& secret : session.secrets()) {
+		scene.secrets.push_back(secret.openness);
 	}
 }
 
@@ -428,6 +430,12 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, b
 	for (const Door& door : session.doors()) {
 		if (showAll || session.hasVisited(door.cell) || session.hasVisited(maze.neighborOf(door.cell, door.direction))) {
 			addFrame(scene, session, door.cell, door.direction, 0.55, palette::kPlainDoor, 2.5);
+		}
+	}
+	// Las secretas, cuando se han encontrado. Con el truco del mapa, todas.
+	for (const Secret& secret : session.secrets()) {
+		if (showAll || secret.isFound) {
+			addFrame(scene, session, secret.cell, secret.direction, 0.55, palette::kSecret, 2.5);
 		}
 	}
 	// Los vigilantes solo salen en el mapa cuando pasan por lo ya explorado.

@@ -74,6 +74,7 @@ in vec4 lightHigh;
 uniform mat4 viewProjection;
 uniform vec3 eye;
 uniform vec3 size;
+uniform float lift; // si es una puerta secreta, cuánto ha subido, de 0 a 1; si no, -1
 out vec2 vUv;
 out vec3 vOffset;      // del ojo al punto
 flat out vec3 vColor;
@@ -86,7 +87,8 @@ flat out vec4 vLight;
 
 void main() {
 	vUv = uv;
-	vOffset = position - eye;
+	vec3 place = position + vec3(0.0, max(lift, 0.0), 0.0);
+	vOffset = place - eye;
 	vAxis = int(axis);
 	bool isLow = vOffset[vAxis] > 0.0; // la cara que da al ojo
 	vLayer = int(isLow ? layers.x : layers.y);
@@ -102,7 +104,7 @@ void main() {
 	// Cada panel empieza la textura en un punto distinto, para que no se note que se repite.
 	vec3 cell = floor(corner + 0.5) + 7.0 * axis;
 	vShift = fract(sin(vec2(dot(cell, vec3(12.99, 78.23, 37.72)), dot(cell, vec3(39.35, 11.14, 83.16)))) * 43.75);
-	gl_Position = viewProjection * vec4(position, 1.0);
+	gl_Position = viewProjection * vec4(place, 1.0);
 }
 )";
 
@@ -121,6 +123,7 @@ uniform vec3 exitCell;
 uniform float exitLight;
 uniform vec4 door;      // color de la puerta que se dibuja y de qué clase es (DoorStyle); con 0, es una pared
 uniform float doorLight; // la luz que hay delante de ella
+uniform float lift;      // si es una puerta secreta, cuánto ha subido; si no, -1
 uniform sampler2DArray colorMap;  // color y brillo
 uniform sampler2DArray normalMap; // relieve y distancia a la junta más cercana
 uniform float jointReach;         // la distancia que en normalMap vale 1
@@ -187,6 +190,14 @@ float joints() {
 	float gap = texture(normalMap, vec3(panelPoint(), vLayer)).a * jointReach;
 	float line = 1.0 - clamp(gap / pixel - 0.4, 0.0, 1.0);
 	return mix(line, 0.2, smoothstep(0.02, 0.07, pixel)); // de lejos, su media, como en grid()
+}
+
+// Lo único que delata a una puerta secreta: no encaja del todo, y deja una rendija cerca del borde. 1 en la rendija.
+float getGap() {
+	vec2 margin = min(vUv, 1.0 - vUv);
+	float gap = abs(min(margin.x, margin.y) - 0.075);
+	float pixel = max(fwidth(vUv.x), fwidth(vUv.y));
+	return lift < 0.0 ? 0.0 : 1.0 - smoothstep(0.003, 0.007 + pixel, gap);
 }
 
 // Cómo es la pared en un punto, con su detalle ya puesto.
@@ -312,6 +323,9 @@ vec3 getPlainDoor() {
 
 void main() {
 	float range = length(vOffset);
+	if (lift > 0.0 && panelPoint().y + lift > 1.0) {
+		discard; // lo que ha subido ya por encima del techo
+	}
 	if (door.a > 0.0) {
 		vec3 color;
 		if (door.a == LOCKED) {
@@ -351,6 +365,7 @@ void main() {
 	if (mode == PANEL) {
 		vec3 color = lightExit(vec3(0.8), vColor * frontLight) + lightGuards() + lightLamp();
 		float lines = vLayer < 0 ? grid(4.0) : max(joints(), grid(1.0));
+		lines = max(lines, 0.6 * getGap());
 		fragment = vec4(color * (0.35 * PANEL_OPACITY + 0.7 * lines) * (0.2 + 0.8 * beam), PANEL_OPACITY);
 		return;
 	}
@@ -367,6 +382,7 @@ void main() {
 		lit = color * (isPlain ? frontLight : light);
 	}
 	lit = lightExit(color, lit) + (0.25 + color) * (lightGuards() + lightLamp());
+	lit *= 1.0 - 0.75 * getGap();
 	fragment = vec4(lit * (0.15 + 0.85 * beam), 1.0);
 }
 )";

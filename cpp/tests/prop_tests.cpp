@@ -100,7 +100,7 @@ TEST_CASE("Ningún objeto sobresale tanto como para que el jugador se meta dentr
 				bool isOut = true;
 				for (std::size_t i = 0; i < values.size(); i += kPropVertexSize) {
 					const double depth = (face - values[i + axis]) * signOf(wall); // lo que se separa de la pared
-					isInside = isInside && depth > -0.001 && depth <= kPropDepth && values[i + 1] >= -0.001 && values[i + 1] <= 1.001;
+					isInside = isInside && depth > 0 && depth <= kPropDepth && values[i + 1] > 0 && values[i + 1] < 1; // sin llegar a tocar nada
 					const double side = values[i + (axis == 0 ? 2 : 0)];
 					isOut = isOut && side >= 1 && side <= 2; // en su celda
 				}
@@ -123,7 +123,7 @@ TEST_CASE("Las lámparas del techo y las alcantarillas no llegan a donde llegan 
 			bool isRight = true;
 			for (std::size_t i = 0; i < values.size(); i += kPropVertexSize) {
 				const double depth = kind == PropKind::Lamp ? 1 - values[i + 1] : values[i + 1];
-				isRight = isRight && depth > -0.001 && depth <= (kind == PropKind::Lamp ? kLampDrop : 0.02);
+				isRight = isRight && depth > 0 && depth <= (kind == PropKind::Lamp ? kLampDrop : 0.02);
 				isRight = isRight && std::abs(values[i] - 1.5) < 0.3 && std::abs(values[i + 2] - 1.5) < 0.3;
 			}
 			CHECK(isRight);

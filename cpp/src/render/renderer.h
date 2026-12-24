@@ -56,6 +56,8 @@ struct Scene {
 		double light = 1; // la que hay delante; a las de color no les hace falta
 	};
 	std::vector<Door> doors;
+	// Cuánto ha subido cada puerta secreta, de 0 a 1, en el orden en que se dieron a setPanels.
+	std::vector<double> secrets;
 	std::vector<Figure> figures; // los vigilantes y los personajes
 	double time = 0;			 // segundos: mueve lo que flota
 
@@ -99,7 +101,8 @@ public:
 	Renderer();
 
 	// Al empezar un laberinto: sube sus paredes a la tarjeta gráfica. `looks` lleva el aspecto de cada una, `lights`, la
-	// luz que le llega, y `glows`, las lámparas que tiene.
+	// luz que le llega, y `glows`, las lámparas que tiene. Las puertas secretas son paredes como las demás, pero van al
+	// final: se dibujan aparte, porque se mueven (ver Scene::secrets).
 	void setPanels(
 		const std::vector<Panel>& panels,
 		const std::vector<PanelLook>& looks,

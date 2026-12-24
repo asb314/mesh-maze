@@ -114,6 +114,20 @@ std::vector<float> makeSamples(Sound sound) {
 		}
 		addThud(samples, 0.22, 1.3);
 		break;
+	case Sound::Secret: // piedra que se arrastra y, encima, cuatro notas que suben
+		for (int push = 0; push < 9; ++push) {
+			addNote(samples, 0.13 * push, 52 + 5 * (push * 4 % 3), 0.2, 0.2);
+		}
+		addThud(samples, 1.5, 3.2);
+		addNote(samples, 0.1, 659, 0.3, 0.1);
+		addNote(samples, 0.22, 831, 0.3, 0.1);
+		addNote(samples, 0.34, 988, 0.3, 0.1);
+		addNote(samples, 0.46, 1319, 0.8, 0.12);
+		break;
+	case Sound::Push: // una pared de verdad
+		addThud(samples, 0.1, 1.8);
+		addNote(samples, 0, 92, 0.12, 0.2);
+		break;
 	case Sound::Switch:
 		addThud(samples, 0.03, 1.2);
 		addNote(samples, 0.01, 2100, 0.03, 0.07);

@@ -13,7 +13,7 @@ const char* nameMaterial(Material material) {
 
 const std::vector<Level>& campaignLevels() {
 	// id, nombre, consejo, tamaño, semilla, gravedad, pasillos largos, material, cristales, vigilantes,
-	// puertas, luz, arañas y puertas sin llave. Los hechos a mano (h01...) solo llevan su dibujo. El nombre y el consejo se traducen en
+	// puertas, luz, arañas, puertas sin llave y secretas. Los hechos a mano (h01...) solo llevan su dibujo. El nombre y el consejo se traducen en
 	// language.cpp.
 	static const std::vector<Level> levels = {
 		{"n01", "First steps", "You fly here. Look for the golden light: it is the exit.", 3, "n01", false, false, Material::Brick, 2},
@@ -40,12 +40,13 @@ const std::vector<Level>& campaignLevels() {
 		{.id = "h11", .name = "The web", .tip = "Your light scares the little ones, but it shows you to their mother.", .drawing = kWebDrawing},
 		{"n20", "Closed doors", "Doors without a key open by themselves. Once closed, they hide you.", 6, "n20", false, false, Material::Mixed, 3, 1, 0, Lighting::Everywhere, 0, 8},
 		{.id = "h12", .name = "The sewers", .tip = "The street is cut: go underneath. They see you from afar under a lit lamp.", .drawing = kSewersDrawing},
-		{"n15", "The escape", "In long corridors they see you from afar. Turn corners.", 8, "n15", false, true, Material::Mixed, 4, 3},
-		{"n16", "The key", "The violet door opens with the violet key. Find it.", 5, "n16e", false, false, Material::Mixed, 3, 0, 1},
+		{.id = "h13", .name = "The manor", .tip = "Some walls don't quite fit. Push them with {push}.", .drawing = kManorDrawing},
+		{"n15", "The escape", "In long corridors they see you from afar. Turn corners.", 8, "n15", false, true, Material::Mixed, 4, 3, 0, Lighting::Everywhere, 0, 0, 2},
+		{"n16", "The key", "The violet door opens with the violet key. Find it.", 5, "n16e", false, false, Material::Mixed, 3, 0, 1, Lighting::Everywhere, 0, 0, 1},
 		{.id = "h05", .name = "The sentries", .tip = "They only move if they see you. Get one to chase you and run around the block.", .drawing = kSentriesDrawing},
-		{"n17", "Two locks", "Each key is before its door. {hint} leads to the next one.", 6, "n17i", true, false, Material::Mixed, 3, 0, 2},
+		{"n17", "Two locks", "Each key is before its door. {hint} leads to the next one.", 6, "n17i", true, false, Material::Mixed, 3, 0, 2, Lighting::Everywhere, 0, 0, 1},
 		{.id = "h06", .name = "The lobby", .tip = "Three doors in one room. Each floor brings you back with the next key.", .drawing = kLobbyDrawing},
-		{"n18", "The vault", "If they catch you, you keep the keys and the doors stay open.", 7, "n18b", false, false, Material::Mixed, 4, 2, 3},
+		{"n18", "The vault", "If they catch you, you keep the keys and the doors stay open.", 7, "n18b", false, false, Material::Mixed, 4, 2, 3, Lighting::Everywhere, 0, 0, 3},
 		{.id = "h07", .name = "The mirror", .tip = "Upstairs is the same as downstairs. Learn the way where nobody is watching.", .drawing = kMirrorDrawing},
 		{.id = "h08", .name = "The heist", .tip = "A bit of everything. The white door is optional: it hides a crystal.", .drawing = kHeistDrawing},
 	};

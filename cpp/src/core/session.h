@@ -10,6 +10,7 @@
 #include "core/look.h"
 #include "core/maze.h"
 #include "core/movement.h"
+#include "core/secret.h"
 #include "core/spiderling.h"
 
 #include <vector>
@@ -20,7 +21,7 @@ namespace meshmaze {
 enum Star : unsigned { StarExit = 1, StarCrystals = 2, StarTime = 4 };
 
 // Cosas que acaban de pasar. La partida no sabe de sonidos: solo avisa, y la app decide qué suena.
-enum class GameEvent { Step, Landed, CrystalTaken, ExitReached, GuardAlerted, Caught, KeyTaken, DoorOpened, DoorBlocked, FlashlightTaken, Bitten, SpiderlingLanded, DoorMoved };
+enum class GameEvent { Step, Landed, CrystalTaken, ExitReached, GuardAlerted, Caught, KeyTaken, DoorOpened, DoorBlocked, FlashlightTaken, Bitten, SpiderlingLanded, DoorMoved, SecretFound, WallPushed };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. En el inicio se cura.
 inline constexpr int kHearts = 3;
@@ -43,6 +44,8 @@ public:
 	void turn(double yaw, double pitch);
 	// Enseña el camino a la salida unos segundos, a cambio de sumar tiempo.
 	void showHint();
+	// Empuja la pared que tiene enfrente. Si es una puerta secreta, se abre.
+	void push();
 	// Enciende o apaga la linterna, si la tiene.
 	void toggleFlashlight();
 	// Se pueden poner y quitar a media partida.
@@ -57,8 +60,8 @@ public:
 	const Maze& maze() const { return m_maze; }
 	// Contra lo que se choca y lo que tapa la vista: aquí también faltan las puertas sin llave que están cerradas.
 	const Maze& walls() const { return m_walls; }
-	// El mismo, con todas las puertas abiertas. Sirve para dibujar las paredes, que no cambian.
-	const Maze& layout() const { return m_blueprint.layout; }
+	// El mismo, con todas las puertas abiertas menos las secretas que nadie ha empujado aún.
+	const Maze& layout() const { return m_layout; }
 	// La luz de cada celda, contando las lámparas.
 	const std::vector<Light>& lights() const { return m_lights; }
 	const std::vector<Crystal>& crystals() const { return m_crystals; }
@@ -77,6 +80,8 @@ public:
 	const std::vector<Lock>& locks() const { return m_locks; }
 	// Las puertas sin llave.
 	const std::vector<Door>& doors() const { return m_doors; }
+	const std::vector<Secret>& secrets() const { return m_secrets; }
+	int foundSecrets() const;
 	// Puerta cerrada que el jugador tiene delante sin su llave, o -1.
 	int blockingLock() const { return m_blockingLock; }
 	bool hasFlashlight() const { return m_hasFlashlight; }
@@ -126,6 +131,7 @@ private:
 	void touchThings();
 	void touchLocks(double seconds);
 	void touchDoors(double seconds);
+	void raiseSecrets(double seconds);
 	void stepGuards(double seconds);
 	void stepSpiderlings(double seconds);
 	void sendToStart();
@@ -134,11 +140,13 @@ private:
 	Light lightHere() const { return m_lights[m_current]; }
 
 	Blueprint m_blueprint;
+	Maze m_layout;
 	Maze m_maze;
 	Maze m_walls;
 	std::vector<Light> m_lights;
 	std::vector<Lock> m_locks;
 	std::vector<Door> m_doors;
+	std::vector<Secret> m_secrets;
 	int m_blockingLock = -1;
 	std::vector<Crystal> m_crystals;
 	std::vector<Guard> m_guards;

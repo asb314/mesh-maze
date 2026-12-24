@@ -37,9 +37,10 @@ inline constexpr Color3 kWoodDoor = {0.55f, 0.35f, 0.19f};
 inline constexpr Color3 kMetalDoor = {0.4f, 0.46f, 0.52f};
 inline constexpr Color3 kLid = {0.36f, 0.38f, 0.4f};
 inline constexpr Color3 kPlainDoor = {0.72f, 0.55f, 0.36f};
+inline constexpr Color3 kSecret = {1.0f, 0.42f, 0.72f}; // y las secretas
 
-inline constexpr Rgba lockRgba(int lock) { // kMaxDoors es la que no lleva llave
-	const Color3& color = lock < kMaxDoors ? kLocks[lock] : kPlainDoor;
+inline constexpr Rgba lockRgba(int lock) { // también vale con kNoColor y kSecretColor (editor.h)
+	const Color3& color = lock < kMaxDoors ? kLocks[lock] : lock == kMaxDoors ? kPlainDoor : kSecret;
 	return {color[0], color[1], color[2]};
 }
 

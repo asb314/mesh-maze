@@ -355,8 +355,8 @@ void Editor::applyCharacter(int cell) {
 void Editor::applyLock(const Spot& spot) {
 	Blueprint& plan = m_blueprint;
 	if (spot.direction < 0) {
-		if (lock == kNoColor && !m_isErasing) {
-			return; // la que no lleva llave solo se pone en un lado
+		if (lock >= kNoColor && !m_isErasing) {
+			return; // las que no llevan llave solo se ponen en un lado
 		}
 		if (m_isErasing) {
 			for (LockPlan& other : plan.locks) {
@@ -368,16 +368,21 @@ void Editor::applyLock(const Spot& spot) {
 		return;
 	}
 	const int beyond = plan.layout.neighborOf(spot.cell, spot.direction);
-	if (beyond < 0) {
-		return;
+	if (beyond < 0 || (lock == kSecretColor && axisOf(spot.direction) == 1 && !m_isErasing)) {
+		return; // en un suelo no hay secretos: con gravedad, no se podrían empujar
 	}
+	const DoorPlan* old = plan.findDoor(spot.cell, spot.direction);
+	const bool wasSecret = old && old->isSecret;
 	removeDoor(spot.cell, spot.direction); // donde había otra, se cambia
 	if (m_isErasing) {
+		if (wasSecret) {
+			setLink(plan.layout, spot.cell, spot.direction, false); // parecía una pared: eso es lo que queda
+		}
 		return;
 	}
 	setLink(plan.layout, spot.cell, spot.direction, true);
-	if (lock == kNoColor) {
-		plan.doors.push_back(doorAt(plan.layout, spot.cell, spot.direction));
+	if (lock >= kNoColor) {
+		plan.doors.push_back(doorAt(plan.layout, spot.cell, spot.direction, lock == kSecretColor));
 	} else {
 		plan.locks[lock].cell = spot.cell;
 		plan.locks[lock].direction = spot.direction;
@@ -472,7 +477,9 @@ void Editor::removeDoor(int cell, int direction) {
 			other.cell = -1;
 		}
 	}
-	std::erase(m_blueprint.doors, doorAt(m_blueprint.layout, cell, direction));
+	if (const DoorPlan* door = m_blueprint.findDoor(cell, direction)) {
+		m_blueprint.doors.erase(m_blueprint.doors.begin() + (door - m_blueprint.doors.data()));
+	}
 }
 
 // Deja sitio para poner algo en la celda. Devuelve false si no puede ser: el inicio y la salida no se quitan.
@@ -540,7 +547,7 @@ void Editor::chooseNextOption() {
 		break;
 	}
 	case Tool::Lock:
-		lock = next(lock, kMaxDoors + 1);
+		lock = next(lock, kLockOptionCount);
 		break;
 	case Tool::Material:
 		material = next(material, kMaterialCount - 1);

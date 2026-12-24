@@ -13,6 +13,7 @@ namespace {
 constexpr double kTipSeconds = 7;
 constexpr double kCaughtSeconds = 3;
 constexpr double kBiteSeconds = 2;
+constexpr double kSecretSeconds = 4;
 constexpr double kCodeSeconds = 2.5;
 constexpr float kTop = 556;
 constexpr float kCodeTop = 84;
@@ -44,6 +45,10 @@ void NoticeBoard::showFlashlight() {
 	m_flashlightLeft = kTipSeconds;
 }
 
+void NoticeBoard::showSecret() {
+	m_secretLeft = kSecretSeconds;
+}
+
 void NoticeBoard::showCode(const std::string& text) {
 	m_code = text;
 	m_codeLeft = kCodeSeconds;
@@ -63,6 +68,7 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	m_caughtLeft -= seconds;
 	m_biteLeft -= seconds;
 	m_flashlightLeft -= seconds;
+	m_secretLeft -= seconds;
 	m_codeLeft -= seconds;
 }
 
@@ -81,6 +87,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 	} else if (m_biteLeft > 0) {
 		flash(m_biteLeft - kBiteSeconds + 0.5, 0.7);
 		show(trCount(session.hearts(), "A bite! You have 1 heart left", "A bite! You have {} hearts left"), m_biteLeft);
+	} else if (m_secretLeft > 0) {
+		show(tr("A secret is revealed! {} of {}", session.foundSecrets(), session.secrets().size()), m_secretLeft);
 	} else if (const int lock = session.blockingLock(); lock >= 0) {
 		show(tr("Locked: find the {} key", nameLock(session.locks()[lock].color)), 1);
 	} else if (m_flashlightLeft > 0) {

@@ -19,6 +19,7 @@ inline constexpr int kMaxGuards = 3;
 inline constexpr int kMaxDoors = 3;
 // De las que no llevan llave, las que se pueden pedir. Dibujando el nivel, todas las que se quiera.
 inline constexpr int kMaxPlainDoors = 12;
+inline constexpr int kMaxSecrets = 5; // y de las secretas
 
 // Los vigilantes que van al azar no hacen la ronda tan cerca del inicio.
 inline constexpr int kSafeSteps = 4;
@@ -39,6 +40,7 @@ struct Level {
 	Lighting lighting = Lighting::Everywhere;
 	int spiders = 0; // arañas grandes; con los vigilantes, no más de kMaxGuards
 	int plainDoors = 0; // puertas sin llave, repartidas por todo el laberinto
+	int secrets = 0;	// puertas secretas: atajos que hay que descubrir
 	// Si está hecho a mano, su dibujo (handmade_levels.h). Entonces solo cuentan el nombre y el consejo.
 	const char* drawing = nullptr;
 };

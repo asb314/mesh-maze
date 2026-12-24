@@ -39,7 +39,7 @@ const char* describeCheat(Cheat cheat) {
 		tr("You fly through walls and closed doors"),
 		tr("Every door opens when you get close"),
 		tr("The way is always shown, and costs no time"),
-		tr("The map shows the whole maze, guards included"),
+		tr("The map shows the whole maze, guards and secrets included"),
 		tr("Play any level, in any order"),
 	};
 	static_assert(std::size(texts) == kCheatCount);

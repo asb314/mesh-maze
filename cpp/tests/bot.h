@@ -106,6 +106,36 @@ public:
 		return true;
 	}
 
+	// Empuja todas las puertas secretas, según va pudiendo llegar a ellas.
+	bool openSecrets() {
+		while (true) {
+			const Maze& maze = m_session.maze();
+			int side = -1;
+			int direction = East;
+			for (const Secret& secret : m_session.secrets()) {
+				const int beyond = maze.neighborOf(secret.cell, secret.direction);
+				for (const auto& [cell, way] : {std::pair{secret.cell, secret.direction}, {beyond, oppositeOf(secret.direction)}}) {
+					if (!secret.isFound && side < 0 && !findPath(maze, m_session.currentCell(), cell).empty()) {
+						side = cell;
+						direction = way;
+					}
+				}
+			}
+			if (side < 0) {
+				return m_session.foundSecrets() == static_cast<int>(m_session.secrets().size());
+			}
+			if (!sneakTo(side)) {
+				return false;
+			}
+			const Vec3 wall = centerOf(maze.cellOf(maze.neighborOf(side, direction))) - centerOf(maze.cellOf(side));
+			m_session.turn(std::atan2(wall[0], -wall[2]) - m_session.look().yaw, 0);
+			m_session.push();
+			for (int frame = 0; frame < 180; ++frame) {
+				m_session.step({0.001, 0, false, false}, kFrame);
+			}
+		}
+	}
+
 	// Va de una celda a otra sin mirar a los vigilantes: para cuando hay que dejar que lo persigan.
 	bool follow(const std::vector<Cell>& cells) {
 		return std::all_of(cells.begin(), cells.end(), [this](const Cell& cell) {

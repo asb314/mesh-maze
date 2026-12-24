@@ -5,6 +5,7 @@
 #include "core/door.h"
 #include "core/lock.h"
 #include "core/random.h"
+#include "core/secret.h"
 
 #include <algorithm>
 
@@ -96,8 +97,8 @@ std::vector<CharacterPlan> placeCharacters(const Blueprint& blueprint) {
 
 } // namespace
 
-DoorPlan doorAt(const Maze& maze, int cell, int direction) {
-	return signOf(direction) > 0 ? DoorPlan{cell, direction} : DoorPlan{maze.neighborOf(cell, direction), oppositeOf(direction)};
+DoorPlan doorAt(const Maze& maze, int cell, int direction, bool isSecret) {
+	return signOf(direction) > 0 ? DoorPlan{cell, direction, isSecret} : DoorPlan{maze.neighborOf(cell, direction), oppositeOf(direction), isSecret};
 }
 
 bool LockPlan::isAt(const Maze& maze, int fromCell, int fromDirection) const {
@@ -113,8 +114,27 @@ bool Blueprint::hasDark() const {
 }
 
 bool Blueprint::hasDoor(int cell, int direction) const {
-	return std::find(doors.begin(), doors.end(), doorAt(layout, cell, direction)) != doors.end() ||
-		   std::any_of(locks.begin(), locks.end(), [&](const LockPlan& lock) { return lock.isAt(layout, cell, direction); });
+	return findDoor(cell, direction) || std::any_of(locks.begin(), locks.end(), [&](const LockPlan& lock) { return lock.isAt(layout, cell, direction); });
+}
+
+const DoorPlan* Blueprint::findDoor(int cell, int direction) const {
+	const DoorPlan place = doorAt(layout, cell, direction);
+	const auto found = std::find_if(doors.begin(), doors.end(), [&](const DoorPlan& door) { return door.cell == place.cell && door.direction == place.direction; });
+	return found == doors.end() ? nullptr : &*found;
+}
+
+bool Blueprint::hasSecrets() const {
+	return std::any_of(doors.begin(), doors.end(), [](const DoorPlan& door) { return door.isSecret; });
+}
+
+Maze layoutWithoutSecrets(const Blueprint& blueprint) {
+	Maze maze = blueprint.layout;
+	for (const DoorPlan& door : blueprint.doors) {
+		if (door.isSecret) {
+			setLink(maze, door.cell, door.direction, false);
+		}
+	}
+	return maze;
 }
 
 std::vector<Prop> propsOf(const Blueprint& blueprint) {
@@ -161,7 +181,7 @@ bool fitsCharacter(const Blueprint& blueprint, int cell) {
 }
 
 Maze groundOf(const Blueprint& blueprint, const CharacterPlan& character) {
-	Maze ground = blueprint.layout;
+	Maze ground = layoutWithoutSecrets(blueprint);
 	for (const LockPlan& lock : blueprint.locks) {
 		if (lock.hasDoor()) {
 			setLink(ground, lock.cell, lock.direction, false);
@@ -191,8 +211,9 @@ Maze groundOf(const Blueprint& blueprint, const CharacterPlan& character) {
 }
 
 std::vector<bool> patrolZone(const Blueprint& blueprint, const GuardPlan& guard) {
-	const std::vector<int> fromStart = stepsFrom(blueprint.layout, blueprint.layout.start);
-	const std::vector<int> fromHome = stepsFrom(blueprint.layout, guard.cell);
+	const Maze maze = layoutWithoutSecrets(blueprint);
+	const std::vector<int> fromStart = stepsFrom(maze, maze.start);
+	const std::vector<int> fromHome = stepsFrom(maze, guard.cell);
 	std::vector<bool> zone(fromHome.size());
 	for (std::size_t cell = 0; cell < zone.size(); ++cell) {
 		zone[cell] = fromHome[cell] == 0 || (fromHome[cell] <= kPatrolRange && fromStart[cell] > kSafeSteps);
@@ -239,6 +260,11 @@ Blueprint createBlueprint(const Level& level) {
 	blueprint.guards = placeGuards(maze, guards);
 	for (std::size_t i = level.guards; i < blueprint.guards.size(); ++i) {
 		blueprint.guards[i].isSpider = true;
+	}
+	// Al final: todo lo demás se ha repartido sin contar con ellas.
+	for (const DoorPlan& secret : placeSecrets(blueprint, level.secrets)) {
+		blueprint.doors.push_back(secret);
+		setLink(blueprint.layout, secret.cell, secret.direction, true);
 	}
 	return blueprint;
 }

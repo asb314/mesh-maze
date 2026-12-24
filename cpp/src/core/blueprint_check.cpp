@@ -50,13 +50,18 @@ bool canAvoid(Maze maze, int cell) {
 std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	std::vector<Problem> serious;
 	std::vector<Problem> minor;
-	const Maze& layout = blueprint.layout;
+	// Terminar tiene que poder hacerse sin encontrar ningún secreto. Lo demás puede estar detrás de uno.
+	const Maze layout = layoutWithoutSecrets(blueprint);
 	const std::vector<int> steps = stepsFrom(layout, layout.start);
 	Maze withKeys = layout;
 	const std::vector<int> reachable = stepsWithKeys(blueprint, withKeys);
+	Maze withSecrets = blueprint.layout;
+	const std::vector<int> withLuck = stepsWithKeys(blueprint, withSecrets);
 
 	if (layout.start == layout.exit) {
 		serious.push_back({true, tr("The start and the exit are in the same cell"), layout.start});
+	} else if (steps[layout.exit] == kUnreachable && blueprint.hasSecrets() && stepsFrom(blueprint.layout, layout.start)[layout.exit] < kUnreachable) {
+		serious.push_back({true, tr("The only way to the exit is through a secret door"), layout.exit});
 	} else if (steps[layout.exit] == kUnreachable) {
 		serious.push_back({true, tr("There is no way from the start to the exit"), layout.exit});
 	}
@@ -71,21 +76,26 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		} else if (lock.hasDoor() && reachable[lock.keyCell] == kUnreachable) {
 			// Si impide terminar es grave; si no, solo sobra.
 			const bool isNeeded = reachable[layout.exit] == kUnreachable;
-			(isNeeded ? serious : minor).push_back({isNeeded, tr("The {} key can't be reached", name), lock.keyCell});
+			const bool isHidden = withLuck[lock.keyCell] < kUnreachable;
+			if (isHidden && isNeeded) {
+				serious.push_back({true, tr("The {} key is behind a secret door", name), lock.keyCell});
+			} else if (!isHidden) {
+				(isNeeded ? serious : minor).push_back({isNeeded, tr("The {} key can't be reached", name), lock.keyCell});
+			}
 		}
 	}
 
 	const auto lost = std::count_if(blueprint.crystals.begin(), blueprint.crystals.end(), [&](int cell) {
-		return reachable[cell] == kUnreachable;
+		return withLuck[cell] == kUnreachable;
 	});
 	if (lost > 0) {
 		const int cell = *std::find_if(blueprint.crystals.begin(), blueprint.crystals.end(), [&](int crystal) {
-			return reachable[crystal] == kUnreachable;
+			return withLuck[crystal] == kUnreachable;
 		});
 		minor.push_back({false, trCount(lost, "There is a crystal that can't be reached", "There are {} crystals that can't be reached"), cell});
 	}
 
-	if (blueprint.flashlight >= 0 && reachable[blueprint.flashlight] == kUnreachable) {
+	if (blueprint.flashlight >= 0 && withLuck[blueprint.flashlight] == kUnreachable) {
 		minor.push_back({false, tr("The flashlight can't be reached"), blueprint.flashlight});
 	}
 

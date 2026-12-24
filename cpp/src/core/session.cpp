@@ -1,6 +1,7 @@
 #include "core/session.h"
 
 #include <algorithm>
+#include <limits>
 #include <numbers>
 #include <utility>
 
@@ -32,6 +33,9 @@ constexpr double kPlainDoorReach = 0.55; // se abren un poco antes: quien no las
 // Cuánto espera abierta una puerta sin llave cuando ya no hay nadie, y a cuántas celdas la oye el jugador moverse.
 constexpr double kDoorWait = 0.7;
 constexpr double kDoorEar = 3;
+// Lo que tarda en subir una puerta secreta, y desde dónde queda hueco para pasar por debajo.
+constexpr double kSecretSeconds = 1.3;
+constexpr double kSecretGap = 0.75;
 
 // Diez segundos de margen, dos por celda del camino, quince por vigilante, que obliga a esperar o a dar
 // un rodeo, y diez por llave, que hay que encontrar. Redondeado hacia arriba a múltiplos de cinco.
@@ -44,7 +48,8 @@ double targetFor(const Maze& maze, const std::vector<Lock>& locks, std::size_t g
 
 } // namespace
 
-Session::Session(const Blueprint& blueprint) : m_blueprint(blueprint), m_maze(blueprint.layout), m_lights(lightsOf(blueprint)) {
+Session::Session(const Blueprint& blueprint)
+	: m_blueprint(blueprint), m_layout(layoutWithoutSecrets(blueprint)), m_maze(m_layout), m_lights(lightsOf(blueprint)) {
 	for (int color = 0; color < kMaxDoors; ++color) {
 		const LockPlan& lock = blueprint.locks[color];
 		if (lock.hasDoor() && lock.hasKey()) {
@@ -54,8 +59,12 @@ Session::Session(const Blueprint& blueprint) : m_blueprint(blueprint), m_maze(bl
 	}
 	m_walls = m_maze;
 	for (const DoorPlan& door : blueprint.doors) {
-		m_doors.push_back({door.cell, door.direction});
-		setLink(m_walls, door.cell, door.direction, false);
+		if (door.isSecret) {
+			m_secrets.push_back({door.cell, door.direction});
+		} else {
+			m_doors.push_back({door.cell, door.direction});
+			setLink(m_walls, door.cell, door.direction, false);
+		}
 	}
 	for (const int cell : blueprint.crystals) {
 		m_crystals.push_back({cell});
@@ -171,6 +180,7 @@ void Session::step(const PlayerInput& input, double seconds) {
 	touchThings();
 	touchLocks(seconds);
 	touchDoors(seconds);
+	raiseSecrets(seconds);
 	stepCharacters(seconds);
 	if (m_started && !m_finished) {
 		stepGuards(seconds);
@@ -389,6 +399,56 @@ void Session::touchDoors(double seconds) {
 		}
 		door.openness = std::clamp(door.openness + (door.isOpen ? seconds : -seconds) / kPlainDoorSeconds, 0.0, 1.0);
 	}
+}
+
+void Session::push() {
+	if (m_finished) {
+		return;
+	}
+	// La primera pared de su celda a la que se llega yendo recto hacia donde mira. Mire arriba o abajo, da igual.
+	const Vec3 aim = basisOf({m_look.yaw, 0}).forward;
+	const Cell cell = m_maze.cellOf(m_current);
+	double nearest = std::numeric_limits<double>::infinity();
+	int direction = East;
+	for (const int axis : {0, 2}) {
+		const double plane = cell[axis] + (aim[axis] > 0 ? 1 : 0);
+		const double range = std::abs(aim[axis]) < 1e-9 ? nearest : (plane - m_position[axis]) / aim[axis];
+		if (range < nearest) {
+			nearest = range;
+			direction = axis * 2 + (aim[axis] > 0 ? 0 : 1);
+		}
+	}
+	if (m_layout.hasLink(m_current, direction)) {
+		return; // ahí no hay pared, sino un paso o una puerta
+	}
+	const auto found = std::find_if(m_secrets.begin(), m_secrets.end(), [&](const Secret& secret) {
+		return m_layout.joins(secret.cell, secret.direction, m_current, m_layout.neighborOf(m_current, direction));
+	});
+	if (found == m_secrets.end()) {
+		m_events.push_back(GameEvent::WallPushed);
+	} else if (!found->isFound) {
+		found->isFound = true;
+		m_events.push_back(GameEvent::SecretFound);
+	}
+}
+
+// Suben las que se han empujado. Cuando ya se cabe por debajo, son un paso más, y para siempre.
+void Session::raiseSecrets(double seconds) {
+	for (Secret& secret : m_secrets) {
+		if (!secret.isFound) {
+			continue;
+		}
+		secret.openness = std::min(1.0, secret.openness + seconds / kSecretSeconds);
+		if (secret.openness >= kSecretGap && !m_layout.hasLink(secret.cell, secret.direction)) {
+			for (Maze* maze : {&m_layout, &m_maze, &m_walls}) {
+				setLink(*maze, secret.cell, secret.direction, true);
+			}
+		}
+	}
+}
+
+int Session::foundSecrets() const {
+	return static_cast<int>(std::count_if(m_secrets.begin(), m_secrets.end(), [](const Secret& secret) { return secret.isFound; }));
 }
 
 std::vector<int> Session::hintPath() const {

@@ -110,7 +110,7 @@ void Menu::drawRows(Canvas& canvas) const {
 			canvas.drawTextIn(rect, item.label, 21, color);
 			continue;
 		}
-		canvas.drawText(item.label, 20, rect.x + 18, rect.y + 9, color);
+		canvas.drawText(item.label, 20, rect.x + 18, rect.y + (rect.h - 1.35f * 20) / 2, color);
 		const Rect right = {rect.x + rect.w / 2, rect.y, rect.w / 2, rect.h};
 		canvas.drawTextIn(right, item.value, 20, palette::kGold);
 		const Rgba& arrows = isSelected ? palette::kText : palette::kTextOff;

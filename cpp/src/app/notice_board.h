@@ -17,6 +17,7 @@ public:
 	void showCaught(); // lo acaban de atrapar
 	void showBite();   // le ha picado una araña
 	void showFlashlight(); // acaba de coger la linterna
+	void showSecret();	   // ha encontrado una puerta secreta
 	void showCode(const std::string& text); // lo que ha hecho el código que ha escrito
 	void update(double seconds, const Session& session);
 
@@ -31,6 +32,7 @@ private:
 	double m_caughtLeft = 0;
 	double m_biteLeft = 0;
 	double m_flashlightLeft = 0;
+	double m_secretLeft = 0;
 	double m_darkLeft = 0;	// cómo se enciende la linterna: solo se gasta estando a oscuras
 	double m_guideLeft = 0; // qué señala un explorador: solo se gasta mientras lo hace
 	double m_broodLeft = 0; // qué hacen las arañas pequeñas: solo se gasta con alguna encima

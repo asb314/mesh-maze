@@ -203,6 +203,12 @@ std::vector<int> findPath(const Maze& maze, int from, int to) {
 	return path;
 }
 
+Panel panelAt(const Maze& maze, int cell, int direction) {
+	Panel panel{axisOf(direction), maze.cellOf(cell)};
+	panel.corner[panel.axis] += signOf(direction) > 0 ? 1 : 0;
+	return panel;
+}
+
 std::vector<Panel> listWalls(const Maze& maze) {
 	std::vector<Panel> walls;
 	for (int axis = 0; axis < 3; ++axis) {

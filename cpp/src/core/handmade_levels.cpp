@@ -891,6 +891,145 @@ crate 3,1,4 south 3
 vine 8,1,2 north 1
 )";
 
+// La mansión. El vigilante da vueltas: por el pasillo hacia un lado y por las habitaciones, que se comunican, hacia el
+// otro. Se le puede seguir a distancia o ir por dentro de las paredes: la primera puerta secreta está enfrente del
+// inicio, y da a un pasadizo que lleva al otro lado y a un cuarto escondido de la planta de arriba. En la biblioteca hay
+// otra, que solo guarda un cristal.
+const char* const kManorDrawing = R"(mesh-maze 1
+gravity: yes
+guard 1: route 2,1,1 2,1,3 8,1,3 8,1,1
+
+floor 1
++---+---+---+---+---+---+---+---+---+
+|       ?*  |     1     |           |
++   +   +---+   +   +   +   +   +   +
+|           D           D           |
++---+-D-+---+---+-D-+---+---+-D-+---+
+|                                   |
++   +---+---+---+---+---+---+---+   +
+|S      ?          ^        ?       |
++   +   +---+---+---+---+---+---+   +
+|       |               D           |
++   +   +   +   +   +   +   +   +   +
+|       |*              |      ^    |
++---+---+---+---+---+---+---+---+---+
+
+floor 2
++---+---+---+---+---+---+---+---+---+
+|   |           |   |           |   |
++---+   +   +   +---+   +   +   +---+
+|   |           |   |        *  |   |
++---+---+-D-+---+---+---+-D-+---+---+
+|                                   |
++   +---+---+---+-?-+---+---+---+   +
+|   |   |   |*          |   |   |   |
++   +---+---+---+---+---+---+---+   +
+|   |   |   |   |   |   |   |   |   |
++   +---+---+---+---+---+---+---+   +
+|E  |   |   |   |   |   |   |       |
++---+---+---+---+---+---+---+---+---+
+
+walls 1
+WWSTTTBBB
+WWWTTTBBB
+WWWWWWWWW
+TTSSSSSBB
+TTTTTTBBB
+TTTTTTBBB
+
+walls 2
+WWWWBBBBB
+WWWWBBBBB
+WWWWWWWWW
+WSSSSSSSB
+WWWWWWWBB
+WWWWWWWBB
+
+lights 1
+..-......
+.........
+.........
+..xxxxx..
+.........
+.........
+
+lights 2
+.........
+.........
+.........
+...---...
+.........
+.........
+
+objects
+shelf 1,1,1 north 1
+shelf 2,1,1 north 3
+shelf 1,1,1 west 2
+shelf 1,1,2 west 5
+picture 3,1,2 south 3
+lamp 2,1,2 up 1
+vase 3,1,1 east 2
+picture 5,1,1 north 8
+plant 4,1,1 west 1
+plant 6,1,1 east 4
+lamp 5,1,2 up 2
+sconce 4,1,2 south 1
+crate 7,1,1 north 2
+crate 8,1,1 north 5
+barrel 9,1,1 east 1
+sconce 9,1,1 north 3
+picture 2,1,3 south 1
+picture 5,1,3 south 5
+picture 8,1,3 south 9
+sconce 1,1,3 west 1
+sconce 4,1,3 north 1
+sconce 7,1,3 north 1
+sconce 9,1,3 east 1
+plant 1,1,4 west 2
+lamp 1,1,5 up 2
+picture 1,1,5 west 12
+vase 2,1,6 south 1
+plant 1,1,6 south 3
+barrel 3,1,4 south 4
+vine 4,1,4 north 1
+crate 6,1,4 south 6
+vine 7,1,4 north 3
+picture 4,1,5 north 6
+shelf 5,1,6 south 4
+lamp 5,1,5 up 1
+plant 3,1,5 west 5
+barrel 6,1,6 south 2
+barrel 7,1,6 south 5
+sconce 9,1,5 east 3
+sconce 7,1,5 north 3
+drain 7,1,5 down 1
+lamp 2,2,1 up 2
+shelf 2,2,1 north 2
+shelf 3,2,1 north 6
+picture 4,2,1 north 10
+plant 2,2,2 west 6
+picture 7,2,1 north 4
+lamp 7,2,2 up 3
+vase 6,2,1 west 5
+shelf 8,2,1 east 1
+sconce 1,2,3 west 1
+sconce 3,2,3 south 1
+sconce 7,2,3 south 1
+picture 2,2,3 north 7
+picture 5,2,3 north 2
+picture 8,2,3 north 11
+plant 4,2,3 south 1
+plant 6,2,3 south 3
+crate 6,2,4 east 1
+crate 4,2,4 south 3
+vase 6,2,4 south 3
+lamp 5,2,4 up 6
+picture 9,2,4 east 14
+barrel 9,2,6 south 3
+sconce 1,2,5 west 1
+vase 1,2,6 south 4
+)";
+
 // La telaraña, que es lo que parece el plano: dos anillos y cuatro radios, con la araña en el centro. El anillo de fuera
 // está cortado entre el inicio y la salida, así que hay que cruzar por dentro, y siempre hay otro radio por el que dar
 // la vuelta. Dentro está oscuro: la linterna espanta a las pequeñas, pero la madre ve de más lejos.

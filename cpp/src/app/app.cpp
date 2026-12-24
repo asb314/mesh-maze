@@ -44,6 +44,8 @@ SDL_Scancode keyOfButton(SDL_GamepadButton button, bool isMenu) {
 		return isMenu ? SDL_SCANCODE_UNKNOWN : SDL_SCANCODE_V;
 	case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER:
 		return isMenu ? SDL_SCANCODE_UNKNOWN : SDL_SCANCODE_F;
+	case SDL_GAMEPAD_BUTTON_RIGHT_STICK:
+		return isMenu ? SDL_SCANCODE_UNKNOWN : SDL_SCANCODE_E;
 	case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER:
 	case SDL_GAMEPAD_BUTTON_BACK:
 		return SDL_SCANCODE_TAB;
@@ -182,14 +184,22 @@ void App::answerEditor() {
 void App::startSession(const Blueprint& blueprint) {
 	m_session = std::make_unique<Session>(blueprint);
 	m_session->setCheats(m_cheats);
-	std::vector<Panel> panels = listWalls(m_session->layout()); // sin las puertas: se dibujan aparte
+	const Maze& layout = blueprint.layout;
+	std::vector<Panel> panels = listWalls(layout); // sin las puertas: se dibujan aparte
 	if (m_session->hasGravity()) {
-		const std::vector<Panel> floors = listHatchPanels(m_session->layout());
+		const std::vector<Panel> floors = listHatchPanels(layout);
 		panels.insert(panels.end(), floors.begin(), floors.end());
 	}
-	const std::vector<PanelLook> looks = dressPanels(m_session->layout(), panels, blueprint.materials, blueprint.seed);
+	const std::size_t fixed = panels.size();
+	for (const Secret& secret : m_session->secrets()) {
+		panels.push_back(panelAt(layout, secret.cell, secret.direction));
+	}
+	std::vector<PanelLook> looks = dressPanels(layout, panels, blueprint.materials, blueprint.seed);
+	for (std::size_t i = fixed; i < looks.size(); ++i) {
+		looks[i].detail = Detail::None; // una tubería no puede cruzar una pared que sube
+	}
 	const std::vector<PanelLight> lights = lightPanels(m_session->layout(), panels, m_session->lights(), blueprint.gravity);
-	m_renderer.setPanels(panels, looks, lights, findGlows(m_session->layout(), panels, propsOf(blueprint)));
+	m_renderer.setPanels(panels, looks, lights, findGlows(layout, panels, propsOf(blueprint)));
 	m_renderer.setProps(blueprint);
 	m_mapLook = {0.55, mapPitchFor(m_session->maze())};
 	m_mapDistance = m_session->maze().longestSide() * 1.75;
@@ -264,6 +274,13 @@ void App::playEvents() {
 			break;
 		case GameEvent::DoorBlocked:
 			m_sounds.play(Sound::Locked);
+			break;
+		case GameEvent::SecretFound:
+			m_sounds.play(Sound::Secret);
+			m_notices.showSecret();
+			break;
+		case GameEvent::WallPushed:
+			m_sounds.play(Sound::Push);
 			break;
 		case GameEvent::GuardAlerted:
 			m_sounds.play(Sound::Alert);
@@ -488,6 +505,11 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 	case SDL_SCANCODE_V:
 	case SDL_SCANCODE_4:
 		changeView(1);
+		break;
+	case SDL_SCANCODE_E: // la de «usar», que en DOOM era el espacio
+		if (m_screen == Screen::Playing) {
+			m_session->push();
+		}
 		break;
 	default:
 		break;

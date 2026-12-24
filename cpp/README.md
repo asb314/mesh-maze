@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
-The full game: 3D mazes with corridors in all six directions. It has 32 levels with three stars each,
-twelve of them drawn by hand, random mazes in four difficulties and a level editor. It grew out of the
+The full game: 3D mazes with corridors in all six directions. It has 33 levels with three stars each,
+thirteen of them drawn by hand, random mazes in four difficulties and a level editor. It grew out of the
 [web version](../README.md), which stays separate as a prototype.
 
 The game starts in English. For Spanish: "Options" → "Language".
@@ -18,6 +18,7 @@ crystals and beating the target time. They can be won in different runs.
 | `W` `A` `S` `D` | left stick | move towards where you look |
 | `Space` `Shift` | `A` `B`, or the triggers | up and down; with gravity, on the ladders (away from them, up is a jump) |
 | Mouse or arrows | right stick | look around |
+| `E` | right stick, pressed in | push the wall in front of you: some are [secret doors](#secret-doors) |
 | `F` or `1` | `RB` | flashlight, on and off |
 | `Tab` or `2` | `LB` | map of what you have explored; the clock keeps running |
 | `H` or `3` | `Y` | hint: shows the way for 8 seconds and adds 15 to the clock |
@@ -51,7 +52,7 @@ hatches with a ladder, and stepping on one makes you fall, without damage.
 
 ### The levels drawn by hand
 
-A generator makes 20 of the levels, and they introduce the rules. The other twelve are drawn by hand, and each
+A generator makes 20 of the levels, and they introduce the rules. The other thirteen are drawn by hand, and each
 one is built around one idea:
 
 | Level | The idea |
@@ -64,10 +65,11 @@ one is built around one idea:
 | 20 · The shadows | in the dark the guards cannot see you, unless you turn on the flashlight |
 | 22 · The web | the maze is a spider web, with the spider in the middle; there is always another way around it |
 | 24 · The sewers | three manholes in a dark street lead to the sewers; behind each door, the guard loses sight of you |
-| 27 · The sentries | they do not move and they block the way: you have to lure them |
-| 29 · The lobby | three doors in the first room; each floor brings you back to it with the next key |
-| 31 · The mirror | both floors are the same: you learn the way downstairs, with no guards |
-| 32 · The heist | a bit of everything, with an optional door |
+| 25 · The manor | the guard walks around the rooms, and you walk inside the walls |
+| 28 · The sentries | they do not move and they block the way: you have to lure them |
+| 30 · The lobby | three doors in the first room; each floor brings you back to it with the next key |
+| 32 · The mirror | both floors are the same: you learn the way downstairs, with no guards |
+| 33 · The heist | a bit of everything, with an optional door |
 
 You can leave them for later: finishing the generated ones is enough to go on.
 
@@ -83,9 +85,9 @@ You get a different one each time. You choose the difficulty:
 | Extreme | 8 or 9 | three guards or spiders, or three doors | 11 minutes |
 
 Except in the easy ones, there are also doors without a key, two or three for each guard, spider or locked
-door. Gravity and long corridors are left to chance and, except in the easy ones, so are the dark areas: half of
-the mazes have them. The times are the median of a simulated player who does not
-know the maze: the shortest and the longest runs are quite far from it. With "Custom" you choose everything
+door, and from one to three secret doors. Gravity and long corridors are left to chance and, except in the easy
+ones, so are the dark areas: half of the mazes have them. The times are the median of a simulated player who does
+not know the maze: the shortest and the longest runs are quite far from it. With "Custom" you choose everything
 by hand, from size 3 to 12.
 
 The difficulties are in `src/core/difficulty.cpp`.
@@ -105,7 +107,7 @@ the maze is 2D.
 | `3` `4` | Start and exit | places or drags them | |
 | `5` | Crystals | adds them; also by dragging | removes them |
 | `6` | Characters | guards: adds, selects or drags one; explorers, robots and critters: adds or drags one | removes it |
-| `7` | Doors | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key. With "no key", as many doors as you like | removes it |
+| `7` | Doors | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key. With "no key" and "secret", as many doors as you like | removes it; where there was a secret one, it leaves the wall |
 | `8` | Walls | what the walls of that cell are made of | makes them plain |
 | `9` | Objects | puts one against the wall you click next to; on one already there, changes the model | removes it |
 | `0` | Light | lit, dim or dark; also by dragging. With "Flashlight", the cell where the player finds it. With the lamps and sconces, as with the objects | lit; removes the flashlight or the lamp |
@@ -171,6 +173,7 @@ floor 2
 - `a` `b` `c` are the keys, and `A` `B` `C`, their doors: violet, orange and white. A door goes in the gap of
   a wall, or in place of `^` if it is in a hatch.
 - `D`: a door without a key, in the same places as the others.
+- `?`: a secret door, in the gap of a wall. The exit and the keys must be reachable without it.
 - `^`: there is a way to the floor above. It is the only vertical mark, and it goes only on the lower floor.
 - Each cell is three letters wide; the order inside it does not matter.
 - A guard is `random`, `still` or on a `route` through some stops: column, floor and row, counting from 1. For a big
@@ -199,8 +202,8 @@ only change its name, it does not.
 ### Darkness and the flashlight
 
 Some corridors are dim, and others have no light at all: you only see what is right next to you and what shines
-by itself, like the exit, the crystals, the keys and the guards. They are in levels 9, 12, 18, 20, 22 and 24, and
-in some random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
+by itself, like the exit, the crystals, the keys and the guards. They are in levels 9, 12, 18, 20, 22, 24 and 25,
+and in some random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
 
 - The flashlight (`F`) lights where you look. It has no battery: use it as much as you like.
 - In level 9 you have to find it first. In the rest you always carry it.
@@ -215,7 +218,7 @@ How bright each kind of cell is, and how far guards see in it, is in `src/core/l
 ### Guards
 
 They are monsters with a red light that patrol the corridors: a serpent, a worm and an armored brute. They all do the
-same. They appear from level 16 on, except in 21, 22, 26 and 28, and in random mazes (from 0 to 3).
+same. They appear from level 16 on, except in 21, 22, 27 and 29, and in random mazes (from 0 to 3).
 
 - They see in a straight line, up to 5 cells; less if you are in the dark. When they spot you they stop for a
   moment and then follow you, a little slower than you; on ladders, at half speed. If they lose sight of you for
@@ -276,13 +279,13 @@ Freedoom. Which one each creature uses, and its size, is in `src/render/figure.c
 ### Keys and doors
 
 There are violet, orange and white doors, and each one opens with the key of its color. They appear from
-level 26 on, except in 31, and in random mazes (from 0 to 3).
+level 27 on, except in 32, and in random mazes (from 0 to 3).
 
 - You pick up keys by passing over them. If you have its key, a door opens by itself when you get close, and
   it never closes again.
 - The key of a door is always before it, so you cannot get locked in.
 - The only doors with a key are the ones on the way to the exit: you have to open them all. The exception is the
-  white door in level 32, which only hides a crystal.
+  white door in level 33, which only hides a crystal.
 - The top of the screen shows which keys you have. The key light that leads to a closed door is hollow, with a
   border of the door's color, and the map shows the keys and the doors from the start.
 - The hint leads to the next thing you need: the key, its door or the exit.
@@ -294,13 +297,28 @@ always a way around.
 ### Doors without a key
 
 They are made of wood or metal, like the walls around them. In a hatch they are a lid: a manhole cover or some
-planks. They are in levels 23 and 24, and in random mazes (up to 12).
+planks. They are in levels 23, 24 and 25, and in random mazes (up to 12).
 
 - They open by themselves when anyone gets close, and close behind them. Stepping on a lid makes you fall.
 - Closed, they block the view: go through one, and the guard loses sight of you.
 - You hear them creak from three cells away. If you did not open it, someone is coming.
 
 How they open is in `touchDoors` (`src/core/session.cpp`); where they go, in `src/core/door.cpp`.
+
+### Secret doors
+
+As in DOOM, some walls are doors. Stand in front of one and push it with `E`: it goes up into the ceiling and stays
+open. They are in levels 25, 26, 27, 29 and 31, and in random mazes (up to 5).
+
+- **How to spot one**: it does not quite fit, and leaves a thin slit all around, just inside its edges. In the solid
+  and DOOM views the slit is dark; in the mesh view, a brighter line. It also has no cracks, pipes or objects.
+- An ordinary wall just sounds dull. Pushing costs nothing.
+- They hide a shortcut or a crystal. You never need one to reach the exit, and they never skip a locked door.
+- Nobody else knows about them: until you open one, guards and spiders neither use it nor see through it, and the hint
+  ignores it. Once open, it is one more passage, for them too.
+- The map shows the ones you have found, in pink. The end of the level says how many there were; they give no star.
+
+How they open is in `push` (`src/core/session.cpp`); where they go in random mazes, in `src/core/secret.cpp`.
 
 ### Cheats
 
@@ -313,7 +331,7 @@ while you play, without opening anything, as in DOOM. Typing a code again turns 
 | Walk through walls | `IDCLIP` | you fly through walls and closed doors, even in levels with gravity |
 | All the keys | `IDKFA` | every door opens when you get close |
 | Endless hint | `IDFA` | the way is always shown, and costs no time |
-| Whole map | `IDDT` | the map shows the whole maze, guards included |
+| Whole map | `IDDT` | the map shows the whole maze, guards and secret doors included |
 | All levels open | `IDCLEV` | opens every level; the code also takes you to the list |
 | Game speed | | from 50 % to 200 % |
 

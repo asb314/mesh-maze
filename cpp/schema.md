@@ -34,6 +34,7 @@ cpp/
 | `spiderling.h` | `Spiderling`: una araña pequeña: cómo sigue a su madre, se sube al jugador y huye de la linterna |
 | `character.h` | `Character`: un explorador, un robot o un bicho: por dónde pasea, cómo se aparta y, si es un bicho, a dónde huye |
 | `door.h` | `Door`: una puerta sin llave o la tapa de una trampilla, y cómo se reparten solas (`placeDoors`) |
+| `secret.h` | `Secret`: una puerta secreta durante la partida, y cómo se reparten solas (`placeSecrets`) |
 | `lock.h` | `Lock`: una puerta de color y su llave, dónde se ponen, qué hace falta abrir y el camino entero a la salida |
 | `cheats.h` | `Cheats`: qué trucos están puestos, y los códigos que los ponen |
 | `language.h` | `tr`: los textos del juego en el idioma elegido, y sus traducciones |
@@ -47,7 +48,7 @@ cpp/
 | `decor.h` | de qué es cada pared: las zonas (`paintCells`) y las grietas y tuberías (`dressPanels`) |
 | `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), dónde caben (`fitsProp`) y cómo se reparten solos: los sueltos (`placeProps`) y lámparas, apliques, alcantarillas y desagües (`placeFixtures`) |
 | `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`) y desde dónde se ve al jugador (`sightAt`) |
-| `session.h` | `Session`: una partida, con jugador, cristales, llaves, puertas, vigilantes, arañas y corazones, personajes, linterna, reloj, pista y estrellas |
+| `session.h` | `Session`: una partida, con jugador, cristales, llaves, puertas, secretos, vigilantes, arañas y corazones, personajes, linterna, reloj, pista y estrellas |
 | `hearing.h` | con qué fuerza llegan a cada oído los vigilantes y la salida, y cuánto eco hay |
 | `progress.h` | `Progress`: lo que se guarda entre partidas |
 
@@ -114,12 +115,18 @@ cpp/
   tocar al jugador, que lo decide `Session`. Las cuatro pequeñas no están en el plano: las pone `Session` en su nido.
 - `Maze::links` lleva 6 bits por celda, uno por dirección (+x, -x, +y, -y, +z, -z). La contraria de `d` es
   `d ^ 1`.
-- `Session` tiene tres laberintos. `layout()`, con todas las puertas abiertas: con él se dibujan las paredes y se
-  mueven los vigilantes. `maze()`, por dónde puede pasar el jugador: faltan los pasos cerrados con llave, y con él se
-  buscan caminos. `walls()`, lo que hay en este instante: faltan también las puertas sin llave que estén cerradas, y
-  con él se choca y se ve.
+- `Session` tiene tres laberintos. `layout()`, con todas las puertas abiertas menos las secretas sin descubrir, que para
+  todos son una pared: con él se mueven los vigilantes. `maze()`, por dónde puede pasar el jugador: faltan además los
+  pasos cerrados con llave, y con él se buscan caminos. `walls()`, lo que hay en este instante: faltan también las
+  puertas sin llave que estén cerradas, y con él se choca y se ve.
 - Hay dos clases de puerta en el plano: `locks`, las tres de color con su llave, y `doors`, las que no llevan. De
   estas se guarda siempre el mismo lado (este, arriba o sur; `doorAt`), para que no haya dos en el mismo sitio.
+- Una puerta secreta es una de `doors` con `isSecret`. En `Blueprint::layout` tiene su paso, como las demás;
+  `layoutWithoutSecrets` da el laberinto como se ve al empezar, y con él se reparte y se comprueba todo lo que no debe
+  depender de ellas. `Session::push` la abre y `raiseSecrets` la sube: con tres cuartos de su altura ya se pasa, y
+  entonces se abre en los tres laberintos.
+- Las paredes se suben a la tarjeta gráfica una sola vez, con las secretas al final. Cada una de estas se dibuja aparte
+  con lo que ha subido (`lift`, en `shaders.h`), que además le pinta la rendija; las normales llevan -1.
 - Las lámparas y los apliques son objetos: los modelos 1 a 3, encendidos, y los 4 a 6, los mismos apagados.
   `lightsOf` suma su luz a la del plano, y `Session::lights()` la da ya sumada. Las que se ponen solas están apagadas
   donde no hay luz, así que no cambian el nivel. Su resplandor en la pared lo pinta el sombreador (`findGlows` le
@@ -136,7 +143,7 @@ cpp/
 - `App` tiene los trucos (`Cheats`) y se los pasa a `Session`, que aplica los de la partida. La velocidad y el mapa
   entero los aplica `App`.
 - `progress.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Van por nombre
-  interno (`n01` a `n20`, generados; `h01` a `h12`, hechos a mano), así que se puede cambiar el orden. Los niveles
+  interno (`n01` a `n20`, generados; `h01` a `h13`, hechos a mano), así que se puede cambiar el orden. Los niveles
   propios van igual, con un número sacado de su contenido.
 - `levels/*.txt`: un nivel propio por fichero, siempre en inglés. El formato está en el README.
 

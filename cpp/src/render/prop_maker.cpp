@@ -17,6 +17,9 @@ namespace {
 constexpr double kPi = std::numbers::pi;
 constexpr float kOwnLight = 2; // en vez de la luz de la celda: la superficie brilla sola (ver shaders.h)
 
+// Los objetos no llegan a tocar la pared, el suelo ni el techo: a ras, su cara de detrás asomaría por el otro lado.
+constexpr double kPropGap = 0.002;
+
 // Los ejes de un objeto: a lo largo de la pared, hacia arriba y lo que se separa de ella. Así cada uno se describe una
 // vez y vale para las cuatro paredes.
 Frame frameOf(const Maze& maze, const Prop& prop) {
@@ -24,15 +27,15 @@ Frame frameOf(const Maze& maze, const Prop& prop) {
 	const Cell cell = maze.cellOf(prop.cell);
 	Frame frame;
 	if (axis == 1) { // en el techo o en el suelo: en medio de la celda, contando la altura desde el suelo
-		frame.origin = {cell[0] + 0.5, static_cast<double>(cell[1]), cell[2] + 0.5};
+		frame.origin = {cell[0] + 0.5, cell[1] - signOf(prop.wall) * kPropGap, cell[2] + 0.5};
 		return frame;
 	}
 	frame.along = {axis == 0 ? 0.0 : 1.0, 0, axis == 0 ? 1.0 : 0.0};
 	frame.out = {0, 0, 0};
 	frame.out[axis] = -signOf(prop.wall);
 	frame.origin = centerOf(cell);
-	frame.origin[1] = cell[1];
-	frame.origin[axis] += signOf(prop.wall) * 0.5;
+	frame.origin[1] = cell[1] + (prop.kind == PropKind::Vine ? -kPropGap : kPropGap); // la enredadera cuelga del techo
+	frame.origin[axis] += signOf(prop.wall) * (0.5 - kPropGap);
 	frame.origin = frame.origin + frame.along * placeAlong(maze, prop);
 	return frame;
 }
@@ -122,7 +125,7 @@ void addCrates(Shape& shape, int variant, bool isMetal) {
 	constexpr Color kMetals[] = {{0.27, 0.5, 0.2}, {0.16, 0.4, 0.66}};
 	const auto colorOf = [&](int turn) { return (isMetal ? kMetals : kWoods)[(variant + turn) % 2]; };
 	const int count = 1 + variant % 3;
-	addCrate(shape, {-0.08, 0.08, 0.085}, 0.08, 0.05, colorOf(0));
+	addCrate(shape, {-0.08, 0.08, 0.083}, 0.08, 0.05, colorOf(0));
 	if (count > 1) {
 		addCrate(shape, {0.082, 0.062, 0.085}, 0.062, -0.2, colorOf(1));
 	}
@@ -472,7 +475,7 @@ void addLamp(Shape& body, Shape& glass, int model, bool isOn) {
 			{{0.034, 0.965}, {0.02, 1}, shade(kEnamel, 0.8)},
 		}, false, 20);
 		(isOn ? glass : body).lathe({0, 0, 0}, {{{0.106, 0.906}, {0.03, 0.962}, isOn ? Color{0.95, 0.72, 0.4} : Color{0.7, 0.7, 0.66}}}, false, 20);
-		glass.ball({0, 0.922, 0}, {0.03, 0.03, 0.03}, light);
+		glass.ball({0, 0.924, 0}, {0.03, 0.03, 0.03}, light);
 	} else {
 		body.box({0, 0.985, 0}, {0.21, 0.015, 0.05}, 0, {0.72, 0.74, 0.74});
 		for (const int side : {-1, 1}) {

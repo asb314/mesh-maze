@@ -64,6 +64,9 @@ struct Panel {
 	std::array<double, 2> to = {1, 1};
 };
 
+// El panel de ese lado de la celda.
+Panel panelAt(const Maze& maze, int cell, int direction);
+
 // Caja que ocupa el jugador, medida desde sus ojos.
 struct Body {
 	double side;  // hacia cada lado, en x y en z

@@ -80,6 +80,9 @@ std::string Gamepad::nameOf(SDL_GamepadButton button) const {
 	if (button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) {
 		return isPlayStation ? "R1" : "RB";
 	}
+	if (button == SDL_GAMEPAD_BUTTON_RIGHT_STICK) { // pulsar la palanca
+		return isPlayStation ? "R3" : "RS";
+	}
 	return isPlayStation ? "Options" : "Start";
 }
 
@@ -96,6 +99,7 @@ std::string nameControls(std::string text, const Gamepad& gamepad, bool useGamep
 		{"{hint}", "H", SDL_GAMEPAD_BUTTON_NORTH},
 		{"{map}", "Tab", SDL_GAMEPAD_BUTTON_LEFT_SHOULDER},
 		{"{light}", "F", SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER},
+		{"{push}", "E", SDL_GAMEPAD_BUTTON_RIGHT_STICK},
 		{"{pause}", "Esc", SDL_GAMEPAD_BUTTON_START},
 		{"{select}", tr("Enter"), SDL_GAMEPAD_BUTTON_SOUTH},
 		{"{back}", "Esc", SDL_GAMEPAD_BUTTON_EAST},

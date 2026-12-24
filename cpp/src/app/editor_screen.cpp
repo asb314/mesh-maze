@@ -77,7 +77,7 @@ void EditorScreen::refresh() {
 		if (m_marks.hover.cell >= plan.layout.cellCount()) {
 			m_marks.hover = {};
 		}
-		const std::vector<int> steps = stepsFrom(plan.layout, plan.layout.start);
+		const std::vector<int> steps = stepsFrom(plan.layout, plan.layout.start); // contando con los secretos
 		m_marks.props = propsOf(plan);
 		m_marks.lights = m_preview->lights();
 		m_marks.characters = charactersOf(plan);
@@ -107,7 +107,7 @@ void EditorScreen::refresh() {
 		stops.push_back(guard.cell); // y vuelta a empezar
 		m_marks.route = {guard.cell};
 		for (const int stop : stops) {
-			const std::vector<int> path = findPath(plan.layout, m_marks.route.back(), stop);
+			const std::vector<int> path = findPath(m_preview->layout(), m_marks.route.back(), stop);
 			if (!path.empty()) {
 				m_marks.route.insert(m_marks.route.end(), path.begin() + 1, path.end());
 			}
@@ -228,8 +228,8 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 			y += 27 + kGap;
 		}
 	} else if (m_editor.tool == Tool::Lock) {
-		for (int color = 0; color <= kNoColor; ++color) {
-			const char* name = color == kNoColor ? tr("no key") : nameLock(color);
+		for (int color = 0; color < kLockOptionCount; ++color) {
+			const char* name = color == kNoColor ? tr("no key") : color == kSecretColor ? tr("secret") : nameLock(color);
 			addSample(name, palette::lockRgba(color), m_editor.lock == color, [this, color] { m_editor.lock = color; });
 		}
 	} else if (m_editor.tool == Tool::Guard) {
@@ -712,6 +712,9 @@ std::string EditorScreen::helpText() const {
 	}
 	if (m_editor.tool == Tool::Lock && m_editor.lock == kNoColor) {
 		return tr("Click near a side of the cell, or on ▲ ▼: a door that opens by itself · Right button: remove");
+	}
+	if (m_editor.tool == Tool::Lock && m_editor.lock == kSecretColor) {
+		return tr("Click near a side of the cell: it looks like a wall until someone pushes it · Right button: remove");
 	}
 	return textOf(m_editor.tool).help;
 }

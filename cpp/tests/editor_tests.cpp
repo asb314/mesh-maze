@@ -371,7 +371,7 @@ TEST_CASE("Puertas sin llave: tantas como se quiera, en cualquier lado, y ocupan
 TEST_CASE("Repetir el número de una herramienta recorre sus opciones y vuelve a la primera") {
 	Desk desk({3, 1, 3});
 	const std::pair<Tool, int> tools[] = {
-		{Tool::Lock, kMaxDoors + 1}, {Tool::Material, kMaterialCount - 1}, {Tool::Prop, kPropKindCount - kLampKindCount}, {Tool::Light, kLightOptionCount},
+		{Tool::Lock, kLockOptionCount}, {Tool::Material, kMaterialCount - 1}, {Tool::Prop, kPropKindCount - kLampKindCount}, {Tool::Light, kLightOptionCount},
 	};
 	const auto options = [&] { return std::tuple(desk.editor.lock, desk.editor.material, desk.editor.prop, desk.editor.light); };
 	for (const auto& [tool, count] : tools) {

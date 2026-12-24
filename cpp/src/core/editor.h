@@ -15,8 +15,10 @@ inline constexpr int kToolCount = 10;
 enum class LightOption { Lit, Dim, Dark, Flashlight, Lamp, LampOff, Sconce, SconceOff };
 inline constexpr int kLightOptionCount = 8;
 
-// Con Tool::Lock, además de los colores: una puerta sin llave.
+// Con Tool::Lock, además de los colores: una puerta sin llave o una secreta.
 inline constexpr int kNoColor = kMaxDoors;
+inline constexpr int kSecretColor = kMaxDoors + 1;
+inline constexpr int kLockOptionCount = kMaxDoors + 2;
 
 // Lo que se señala con el ratón: una celda o, cerca de su borde, uno de sus seis lados.
 struct Spot {
@@ -38,7 +40,7 @@ public:
 
 	// Herramienta elegida y lo que pone.
 	Tool tool = Tool::Passage;
-	int lock = 0;						  // color de la puerta o la llave, o kNoColor
+	int lock = 0;						  // color de la puerta o la llave, kNoColor o kSecretColor
 	Material material = Material::Stone;
 	PropKind prop = PropKind::Barrel;
 	LightOption light = LightOption::Dark;
