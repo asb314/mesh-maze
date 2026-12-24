@@ -25,6 +25,12 @@ constexpr double kHintPenalty = 15;
 constexpr double kGuardRadius = 0.3;
 constexpr double kSpiderRadius = 0.42;
 constexpr double kSpiderlingRadius = 0.17;
+constexpr double kBarrelRadius = 0.17;
+// Puntos de vida que quita una explosión: a un vigilante lo mata, y a una araña grande casi.
+constexpr int kBlastDamage = 6;
+constexpr double kBlastClose = 0.8; // más cerca que esto, al jugador le quita dos corazones en vez de uno
+constexpr int kBlastNoise = 20;		// a cuántos pasos se oye
+constexpr double kBarrelNotice = 4; // desde donde se avisa de lo que hace un barril
 // Lo que pasa entre dos chasquidos cuando no queda munición.
 constexpr double kEmptySeconds = 0.4;
 // Distancia entre dos ruidos de pasos.
@@ -66,7 +72,7 @@ Session::Session(const Blueprint& blueprint)
 	m_walls = m_maze;
 	for (const DoorPlan& door : blueprint.doors) {
 		if (door.isSecret) {
-			m_secrets.push_back({door.cell, door.direction});
+			m_secrets.push_back({.cell = door.cell, .direction = door.direction, .isCracked = door.isCracked});
 		} else {
 			m_doors.push_back({door.cell, door.direction});
 			setLink(m_walls, door.cell, door.direction, false);
@@ -80,17 +86,16 @@ Session::Session(const Blueprint& blueprint)
 	for (const int cell : blueprint.crystals) {
 		m_crystals.push_back({cell});
 	}
-	for (const ItemPlan& item : blueprint.items) {
-		m_items.push_back({item.kind, item.cell});
-	}
 	m_hasFlashlight = blueprint.flashlight < 0;
 	m_targetSeconds = targetFor(m_maze, m_locks, blueprint.guards.size());
 	m_visited.assign(m_maze.links.size(), false);
 	m_crossed.assign(m_maze.links.size(), 0);
 	m_visited[m_maze.start] = true;
 	m_discovery.enter(m_maze.start);
+	const CornerList corners = listTakenCorners(blueprint);
+	placeThings(corners);
 	placeGuards();
-	placeCharacters();
+	placeCharacters(corners);
 	standAtStart();
 }
 
@@ -130,21 +135,17 @@ void Session::placeGuards() {
 	}
 }
 
-void Session::placeCharacters() {
-	const Maze& maze = layout();
-	// Las esquinas en las que ya hay un objeto o una escalera.
-	CornerList corners(maze.links.size(), 0);
-	for (const Prop& prop : propsOf(m_blueprint)) {
-		const double along = placeAlong(maze, prop);
-		if (along != 0) { // los del centro de la pared no estorban
-			const bool isOnX = axisOf(prop.wall) == 0;
-			const bool isWallHigh = signOf(prop.wall) > 0;
-			corners[prop.cell] |= static_cast<std::uint8_t>(cornerBit(isOnX ? isWallHigh : along > 0, isOnX ? along > 0 : isWallHigh));
+void Session::placeThings(const CornerList& corners) {
+	for (const ItemPlan& item : m_blueprint.items) {
+		if (item.kind == ItemKind::Barrel) {
+			m_barrels.push_back({item.cell, standBarrel(layout(), item.cell, corners[item.cell])});
+		} else {
+			m_items.push_back({item.kind, item.cell});
 		}
 	}
-	for (int cell = 0; cell < maze.cellCount() && hasGravity(); ++cell) {
-		corners[cell] |= static_cast<std::uint8_t>(maze.hasLink(cell, Up) ? cornerBit(true, true) : 0);
-	}
+}
+
+void Session::placeCharacters(const CornerList& corners) {
 	for (const CharacterPlan& plan : charactersOf(m_blueprint)) {
 		const std::string seed = "paseo:" + std::to_string(m_characters.size()) + ":" + m_blueprint.seed;
 		m_characters.emplace_back(plan, groundOf(m_blueprint, plan), corners, hasGravity(), seed);
@@ -212,20 +213,20 @@ void Session::step(const PlayerInput& input, double seconds) {
 	if (m_started && !m_finished) {
 		stepGuards(seconds);
 		stepSpiderlings(seconds);
+		stepBarrels(seconds);
 	}
 }
 
 void Session::stepGuards(double seconds) {
 	bool isCaught = false;
-	const bool isSafe = m_current == m_maze.start;
-	m_hearts = isSafe ? kHearts : m_hearts;
+	m_hearts = m_current == m_maze.start ? kHearts : m_hearts;
 	const int sight = sightHere();
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
 		Guard& guard = m_guards[i];
 		if (guard.step(layout(), m_walls, hasGravity(), m_position, seconds, sight)) {
 			m_events.push_back(GameEvent::GuardAlerted);
 		}
-		if (isSafe || m_cheats.has(Cheat::God) || !guard.touches(m_position)) {
+		if (isSafe() || !guard.touches(m_position)) {
 			continue;
 		}
 		if (isSpider(i) && m_hearts > 1) {
@@ -238,14 +239,14 @@ void Session::stepGuards(double seconds) {
 		}
 	}
 	if (isCaught) {
-		sendToStart();
+		sendToStart(GameEvent::Caught);
 	}
 }
 
-void Session::sendToStart() {
+void Session::sendToStart(GameEvent reason) {
 	// De vuelta al principio. Los cristales, lo explorado y el reloj se quedan como estaban.
 	++m_timesCaught;
-	m_events.push_back(GameEvent::Caught);
+	m_events.push_back(reason);
 	m_hearts = kHearts;
 	standAtStart();
 	for (Guard& guard : m_guards) {
@@ -331,6 +332,8 @@ void Session::shoot() {
 			m_guards[number].hurt(1);
 			isKill = isKill || (wasAlive && !m_guards[number].isAlive());
 			isWound = true;
+		} else if (hit.target >= 0 && number >= m_guards.size() + m_spiderlings.size()) {
+			m_barrels[number - m_guards.size() - m_spiderlings.size()].ignite();
 		} else if (hit.target >= 0) {
 			Spiderling& spiderling = m_spiderlings[number - m_guards.size()];
 			isKill = isKill || spiderling.isAlive();
@@ -341,13 +344,13 @@ void Session::shoot() {
 			breakGlass(crossing.cell, crossing.direction);
 		}
 		if (!hit.isOutside) {
-			m_impacts.push_back({hit.position, hit.target >= 0});
+			m_impacts.push_back({hit.position, hit.target >= 0 && number < m_guards.size() + m_spiderlings.size()});
 		}
 	}
 	if (isKill || isWound) {
 		m_events.push_back(isKill ? GameEvent::EnemyKilled : GameEvent::EnemyHurt);
 	}
-	makeNoise(traits.noise);
+	makeNoise(m_current, traits.noise);
 }
 
 void Session::breakGlass(int cell, int direction) {
@@ -360,7 +363,101 @@ void Session::breakGlass(int cell, int direction) {
 	}
 }
 
-// Dónde daría cada bala si disparase ahora. Los blancos son primero los vigilantes y detrás, las arañas pequeñas.
+// Los barriles que arden acaban por explotar, y cada uno puede encender a otros.
+void Session::stepBarrels(double seconds) {
+	for (Barrel& barrel : m_barrels) {
+		barrel.seconds += seconds;
+		if (barrel.state == Barrel::State::Burning && barrel.seconds >= kFuseSeconds) {
+			barrel.state = Barrel::State::Gone;
+			barrel.seconds = 0;
+			explode(barrel);
+		}
+	}
+}
+
+// Primero caen las paredes agrietadas y los vidrios que tenga cerca. Después se ve a quién alcanza, también al otro lado
+// de lo que acaba de caer.
+void Session::explode(const Barrel& barrel) {
+	m_events.push_back(GameEvent::Exploded);
+	const std::vector<int> nearby = listBlastCells(m_walls, barrel.cell);
+	for (Secret& secret : m_secrets) {
+		if (secret.isCracked && !secret.isFound && isInBlast(m_walls, nearby, secret.cell, secret.direction)) {
+			breakWall(secret);
+		}
+	}
+	for (const int cell : nearby) {
+		for (const int direction : {East, West, South, North}) {
+			breakGlass(cell, direction);
+		}
+	}
+
+	const std::vector<int> cells = listBlastCells(m_walls, barrel.cell);
+	const auto isInside = [&](int cell) { return std::find(cells.begin(), cells.end(), cell) != cells.end(); };
+	const auto isReached = [&](const Vec3& point) { return length(point - barrel.position) < kBlastReach && isInside(m_walls.indexAt(point)); };
+	bool isWound = false;
+	bool isKill = false;
+	for (Guard& guard : m_guards) {
+		if (guard.isAlive() && isReached(guard.position())) {
+			guard.hurt(kBlastDamage);
+			(guard.isAlive() ? isWound : isKill) = true;
+		}
+	}
+	for (Spiderling& spiderling : m_spiderlings) {
+		if (spiderling.isAlive() && isReached(spiderling.position())) {
+			spiderling.die();
+			isKill = true;
+		}
+	}
+	if (isKill || isWound) {
+		m_events.push_back(isKill ? GameEvent::EnemyKilled : GameEvent::EnemyHurt);
+	}
+	for (Barrel& other : m_barrels) {
+		if (isInside(other.cell)) { // al de al lado, siempre: esté en la esquina que esté
+			other.ignite();
+		}
+	}
+	makeNoise(barrel.cell, kBlastNoise);
+	if (!isSafe() && isReached(m_position)) {
+		m_hearts -= length(m_position - barrel.position) < kBlastClose ? 2 : 1;
+		if (m_hearts > 0) {
+			m_events.push_back(GameEvent::Blasted);
+		} else {
+			sendToStart(GameEvent::BlownUp);
+		}
+	}
+}
+
+// Una pared agrietada cae de golpe, entre una nube de polvo.
+void Session::breakWall(Secret& secret) {
+	secret.isFound = true;
+	secret.openness = 1;
+	openSecret(secret);
+	m_events.push_back(GameEvent::SecretFound);
+	const int axis = axisOf(secret.direction);
+	for (int puff = 0; puff < 12; ++puff) {
+		Vec3 point = centerOf(m_layout.cellOf(secret.cell));
+		point[axis] += signOf(secret.direction) * 0.5;
+		point[1] += 0.28 * (puff % 4) - 0.4;
+		point[2 - axis] += 0.35 * (puff / 4 - 1) + 0.1 * (puff % 2);
+		m_impacts.push_back({point, false, -0.03 * (puff * 5 % 12)}); // unas motas salen algo después que otras
+	}
+}
+
+// Donde estaba la pared, ahora hay un paso, y para siempre.
+void Session::openSecret(const Secret& secret) {
+	for (Maze* maze : {&m_layout, &m_maze, &m_walls}) {
+		setLink(*maze, secret.cell, secret.direction, true);
+	}
+}
+
+bool Session::isByBarrel() const {
+	return weapon().has_value() && std::any_of(m_barrels.begin(), m_barrels.end(), [&](const Barrel& barrel) {
+		return barrel.state == Barrel::State::Whole && length(barrel.position - m_position) < kBarrelNotice && canSee(m_walls, hasGravity(), m_current, barrel.cell, 4);
+	});
+}
+
+// Dónde daría cada bala si disparase ahora. Los blancos son primero los vigilantes, luego las arañas pequeñas y al final,
+// los barriles.
 std::vector<Hit> Session::traceWeapon(Weapon weapon) const {
 	constexpr double kNobody = -1; // con este radio no se le puede dar: a los muertos y a las que lleva encima
 	std::vector<Target> targets;
@@ -369,6 +466,9 @@ std::vector<Hit> Session::traceWeapon(Weapon weapon) const {
 	}
 	for (const Spiderling& spiderling : m_spiderlings) {
 		targets.push_back({spiderling.position(), spiderling.isAlive() && !spiderling.isClinging() ? kSpiderlingRadius : kNobody});
+	}
+	for (const Barrel& barrel : m_barrels) {
+		targets.push_back({barrel.position, barrel.state == Barrel::State::Whole ? kBarrelRadius : kNobody});
 	}
 	const WeaponTraits& traits = traitsOf(weapon);
 	std::vector<Hit> hits;
@@ -391,12 +491,12 @@ bool Session::isOnTarget() const {
 	return std::any_of(hits.begin(), hits.end(), [](const Hit& hit) { return hit.target >= 0; });
 }
 
-// Van a mirar los vigilantes que estén a esos pasos, o menos. Las puertas no paran el ruido.
-void Session::makeNoise(int reach) {
-	const std::vector<int> steps = stepsFrom(layout(), m_current);
+// Van a mirar los vigilantes que estén a esos pasos de la celda, o menos. Las puertas no paran el ruido.
+void Session::makeNoise(int cell, int reach) {
+	const std::vector<int> steps = stepsFrom(layout(), cell);
 	for (Guard& guard : m_guards) {
 		if (steps[layout().indexAt(guard.position())] <= reach) {
-			guard.hear(layout(), m_current);
+			guard.hear(layout(), cell);
 		}
 	}
 }
@@ -608,13 +708,15 @@ void Session::push() {
 	});
 	if (found == m_secrets.end()) {
 		m_events.push_back(GameEvent::WallPushed);
+	} else if (found->isCracked) {
+		m_events.push_back(GameEvent::CrackPushed);
 	} else if (!found->isFound) {
 		found->isFound = true;
 		m_events.push_back(GameEvent::SecretFound);
 	}
 }
 
-// Suben las que se han empujado. Cuando ya se cabe por debajo, son un paso más, y para siempre.
+// Suben las que se han empujado. Cuando ya se cabe por debajo, son un paso más.
 void Session::raiseSecrets(double seconds) {
 	for (Secret& secret : m_secrets) {
 		if (!secret.isFound) {
@@ -622,9 +724,7 @@ void Session::raiseSecrets(double seconds) {
 		}
 		secret.openness = std::min(1.0, secret.openness + seconds / kSecretSeconds);
 		if (secret.openness >= kSecretGap && !m_layout.hasLink(secret.cell, secret.direction)) {
-			for (Maze* maze : {&m_layout, &m_maze, &m_walls}) {
-				setLink(*maze, secret.cell, secret.direction, true);
-			}
+			openSecret(secret);
 		}
 	}
 }

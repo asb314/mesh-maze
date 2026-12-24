@@ -499,7 +499,8 @@ TEST_CASE("Al azar, las armas van en celdas libres a las que se llega: la pistol
 		CHECK(plan.items[0].kind == ItemKind::Pistol);
 		CHECK(stepsFrom(layoutWithoutSecrets(plan), plan.layout.start)[plan.items[0].cell] <= 4);
 		CHECK(boxes == level.guards + level.weapons);
-		CHECK((plan.items.back().kind == ItemKind::Shotgun) == (level.weapons == 2));
+		CHECK(plan.hasItem(ItemKind::Shotgun) == (level.weapons == 2));
+		CHECK(plan.hasItem(ItemKind::Barrel));
 	}
 }
 

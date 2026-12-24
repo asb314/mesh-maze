@@ -14,8 +14,10 @@ class NoticeBoard {
 public:
 	// Al empezar un nivel: quita lo que hubiera y enseña su consejo.
 	void start();
-	void showCaught(); // lo acaban de atrapar
-	void showBite();   // le ha picado una araña
+	void showCaught(bool isBlast); // lo acaban de atrapar, o ha acabado con él una explosión
+	void showBite();			   // le ha picado una araña
+	void showBlast();			   // le ha alcanzado una explosión
+	void showCrack();			   // ha empujado una pared agrietada
 	void showFlashlight(); // acaba de coger la linterna
 	void showSecret();	   // ha encontrado una puerta secreta
 	void showWeapon(Weapon weapon); // un arma nueva
@@ -33,6 +35,8 @@ private:
 	double m_tipLeft = 0;
 	double m_caughtLeft = 0;
 	double m_biteLeft = 0;
+	bool m_isBlast = false; // la última vez que perdió corazones, si fue por una explosión
+	double m_crackLeft = 0;
 	double m_flashlightLeft = 0;
 	double m_secretLeft = 0;
 	double m_weaponLeft = 0;
@@ -40,6 +44,7 @@ private:
 	double m_emptyLeft = 0;
 	double m_darkLeft = 0;	// cómo se enciende la linterna: solo se gasta estando a oscuras
 	double m_guideLeft = 0; // qué señala un explorador: solo se gasta mientras lo hace
+	double m_barrelLeft = 0; // qué hace un barril: solo se gasta con uno a la vista
 	double m_broodLeft = 0; // qué hacen las arañas pequeñas: solo se gasta con alguna encima
 	double m_codeLeft = 0;
 	std::string m_code;

@@ -1158,4 +1158,45 @@ WSSSSSSSW
 WWWWWWWWW
 )";
 
+// El polvorín. Al fondo del pasillo a oscuras duerme un vigilante, con un barril delante y una pared agrietada detrás: de
+// un tiro cae él y se abre el atajo. Sin disparar también se llega, por el norte, detrás del que da vueltas a la manzana.
+// En la calle del sur hay otro cristal tras otra pared, y ahí un barril hace explotar al otro.
+const char* const kPowderDrawing = R"(mesh-maze 1
+gravity: yes
+guard 1: still
+guard 2: route 8,1,5 7,1,6
+guard 3: route 4,1,1 8,1,1 8,1,3 4,1,3
+
+floor 1
++---+---+---+---+---+---+---+---+---+---+
+| !                    3        |   | * |
++   +---+---+   +---+---+---+   +---+   +
+|   |   |   |   |   |   |   |   |   |   |
++   +---+---+   +---+---+---+   +---+   +
+|   |   |   |         O                 |
++   +---+---+---+---+---+---+---+---+   +
+|             O    1%         *       E |
++   +---+   +---+---+---+---+---+---+---+
+| P |   |   |   |     * |   |     !    2|
++   +---+   +---+---+-%-+---+---+---+   +
+| S                   O   O             |
++---+---+---+---+---+---+---+---+---+---+
+
+walls 1
+SSSSSSSSSW
+SSSSSSSSSW
+SSSSSSSSSS
+BSSSSMMMMM
+BSSSMMSSSS
+BBBBBBBBBB
+
+lights 1
+..........
+..........
+..........
+xxxxx.....
+..........
+..........
+)";
+
 } // namespace meshmaze

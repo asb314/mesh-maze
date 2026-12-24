@@ -1,5 +1,6 @@
 #include "core/blueprint.h"
 
+#include "core/barrel.h"
 #include "core/blueprint_text.h"
 #include "core/decor.h"
 #include "core/door.h"
@@ -139,8 +140,9 @@ std::vector<CharacterPlan> placeCharacters(const Blueprint& blueprint) {
 
 } // namespace
 
-DoorPlan doorAt(const Maze& maze, int cell, int direction, bool isSecret) {
-	return signOf(direction) > 0 ? DoorPlan{cell, direction, isSecret} : DoorPlan{maze.neighborOf(cell, direction), oppositeOf(direction), isSecret};
+DoorPlan doorAt(const Maze& maze, int cell, int direction, bool isSecret, bool isCracked) {
+	const bool isHere = signOf(direction) > 0;
+	return {isHere ? cell : maze.neighborOf(cell, direction), isHere ? direction : oppositeOf(direction), isSecret, isCracked};
 }
 
 WindowPlan windowAt(const Maze& maze, int cell, int direction, bool hasGlass) {
@@ -181,7 +183,11 @@ const WindowPlan* Blueprint::findWindow(int cell, int direction) const {
 }
 
 bool Blueprint::hasWeapons() const {
-	return std::any_of(items.begin(), items.end(), [](const ItemPlan& item) { return item.kind != ItemKind::Ammo; });
+	return hasItem(ItemKind::Pistol) || hasItem(ItemKind::Shotgun);
+}
+
+bool Blueprint::hasItem(ItemKind kind) const {
+	return std::any_of(items.begin(), items.end(), [&](const ItemPlan& item) { return item.kind == kind; });
 }
 
 bool Blueprint::isTaken(int cell) const {
@@ -208,6 +214,23 @@ std::vector<Prop> propsOf(const Blueprint& blueprint) {
 	placeFixtures(props, blueprint.layout, blueprint.materials, blueprint.lights, blueprint.seed);
 	std::erase_if(props, [&](const Prop& prop) { return blueprint.findWindow(prop.cell, prop.wall) != nullptr; });
 	return props;
+}
+
+CornerList listTakenCorners(const Blueprint& blueprint) {
+	const Maze& maze = blueprint.layout;
+	CornerList corners(maze.links.size(), 0);
+	for (const Prop& prop : propsOf(blueprint)) {
+		const double along = placeAlong(maze, prop);
+		if (along != 0) { // los del centro de la pared no estorban
+			const bool isOnX = axisOf(prop.wall) == 0;
+			const bool isWallHigh = signOf(prop.wall) > 0;
+			corners[prop.cell] |= static_cast<std::uint8_t>(cornerBit(isOnX ? isWallHigh : along > 0, isOnX ? along > 0 : isWallHigh));
+		}
+	}
+	for (int cell = 0; cell < maze.cellCount() && blueprint.gravity; ++cell) {
+		corners[cell] |= static_cast<std::uint8_t>(maze.hasLink(cell, Up) || maze.hasLink(cell, Down) ? cornerBit(true, true) : 0);
+	}
+	return corners;
 }
 
 std::vector<Light> lightsOf(const Blueprint& blueprint) {
@@ -333,6 +356,9 @@ Blueprint createBlueprint(const Level& level) {
 		setLink(blueprint.layout, secret.cell, secret.direction, true);
 	}
 	blueprint.items = placeItems(blueprint, level.weapons);
+	if (level.weapons > 0) {
+		placeBarrels(blueprint);
+	}
 	if (level.hasWindows) {
 		blueprint.windows = placeWindows(blueprint);
 	}

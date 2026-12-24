@@ -121,14 +121,15 @@ public:
 			for (const Secret& secret : m_session.secrets()) {
 				const int beyond = maze.neighborOf(secret.cell, secret.direction);
 				for (const auto& [cell, way] : {std::pair{secret.cell, secret.direction}, {beyond, oppositeOf(secret.direction)}}) {
-					if (!secret.isFound && side < 0 && !findPath(maze, m_session.currentCell(), cell).empty()) {
+					if (!secret.isFound && !secret.isCracked && side < 0 && !findPath(maze, m_session.currentCell(), cell).empty()) {
 						side = cell;
 						direction = way;
 					}
 				}
 			}
 			if (side < 0) {
-				return m_session.foundSecrets() == static_cast<int>(m_session.secrets().size());
+				const std::vector<Secret>& secrets = m_session.secrets();
+				return std::all_of(secrets.begin(), secrets.end(), [](const Secret& secret) { return secret.isFound || secret.isCracked; });
 			}
 			if (!sneakTo(side)) {
 				return false;
@@ -140,6 +141,59 @@ public:
 				m_session.step({0.001, 0, false, false}, kFrame);
 			}
 		}
+	}
+
+	// Coge un arma y tira las paredes agrietadas: dispara a un barril de los que tienen al lado.
+	bool breakWalls() {
+		const std::vector<Secret>& secrets = m_session.secrets();
+		for (std::size_t i = 0; i < secrets.size(); ++i) {
+			if (!secrets[i].isCracked || secrets[i].isFound) {
+				continue;
+			}
+			for (const Item& item : m_session.items()) {
+				if (!m_session.weapon() && item.kind != ItemKind::Ammo && !sneakTo(item.cell)) {
+					return false;
+				}
+			}
+			const auto isUseful = [&](const Barrel& barrel) {
+				const std::vector<int> cells = listBlastCells(m_session.walls(), barrel.cell);
+				return barrel.state == Barrel::State::Whole && isInBlast(m_session.walls(), cells, secrets[i].cell, secrets[i].direction);
+			};
+			const std::vector<Barrel>& barrels = m_session.barrels();
+			const auto barrel = std::find_if(barrels.begin(), barrels.end(), isUseful);
+			if (barrel == barrels.end() || !shoot(*barrel) || !secrets[i].isFound) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	// Va a donde lo vea, a dos celdas o más, y le dispara hasta que explota.
+	bool shoot(const Barrel& barrel) {
+		const Maze& maze = m_session.maze();
+		const std::vector<int> steps = stepsFrom(maze, m_session.currentCell());
+		int place = -1;
+		for (int cell = 0; cell < maze.cellCount(); ++cell) {
+			const bool isFar = length(centerOf(maze.cellOf(cell)) - centerOf(maze.cellOf(barrel.cell))) > 1.5;
+			if (isFar && steps[cell] < kUnreachable && canSee(maze, m_session.hasGravity(), cell, barrel.cell, 4) && (place < 0 || steps[cell] < steps[place])) {
+				place = cell;
+			}
+		}
+		if (place < 0) {
+			return false;
+		}
+		for (int tries = 0; tries < 20 && barrel.state != Barrel::State::Gone; ++tries) {
+			if (!sneakTo(place)) {
+				return false;
+			}
+			const Vec3 way = barrel.position - m_session.position();
+			m_session.turn(std::atan2(way[0], -way[2]) - m_session.look().yaw, std::atan2(way[1], std::hypot(way[0], way[2])) - m_session.look().pitch);
+			m_session.step({.fire = true}, kFrame);
+			for (int frame = 0; frame < 60; ++frame) {
+				m_session.step({0.001, 0, false, false}, kFrame);
+			}
+		}
+		return barrel.state == Barrel::State::Gone;
 	}
 
 	// Va de una celda a otra sin mirar a los vigilantes: para cuando hay que dejar que lo persigan.
@@ -177,6 +231,9 @@ private:
 				const int next = maze.neighborOf(queue[i], direction);
 				if (!maze.hasLink(queue[i], direction) || next == from || first[next] >= 0) {
 					continue;
+				}
+				if (next == maze.exit && goal != maze.exit) {
+					continue; // por ahí no se pasa: se acabaría la partida
 				}
 				steps[next] = steps[queue[i]] + 1;
 				if (steps[next] <= ahead && gap[next] < 3) {

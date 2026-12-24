@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/barrel.h"
 #include "core/blueprint.h"
 #include "core/character.h"
 #include "core/cheats.h"
@@ -29,10 +30,11 @@ enum Star : unsigned { StarExit = 1, StarCrystals = 2, StarTime = 4 };
 enum class GameEvent {
 	Step, Landed, CrystalTaken, ExitReached, GuardAlerted, Caught, KeyTaken, DoorOpened, DoorBlocked, FlashlightTaken, Bitten, SpiderlingLanded,
 	DoorMoved, SecretFound, WallPushed, WeaponTaken, AmmoTaken, WeaponChanged, PistolFired, ShotgunFired, GunEmpty, EnemyHurt, EnemyKilled,
-	GlassBroken,
+	GlassBroken, CrackPushed, Exploded, Blasted, BlownUp,
 };
 
-// Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. En el inicio se cura.
+// Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita
+// dos y, algo más lejos, uno. En el inicio se cura.
 inline constexpr int kHearts = 3;
 
 struct Crystal {
@@ -47,7 +49,7 @@ struct Item {
 	bool taken = false;
 };
 
-// Donde acaba de dar una bala: una chispa o, si ha dado a alguien, sangre.
+// Donde acaba de dar una bala: una chispa o, si ha dado a alguien, sangre. También, el polvo de una pared que cae.
 struct Impact {
 	Vec3 position;
 	bool isBlood = false;
@@ -100,9 +102,9 @@ public:
 	const std::vector<Spiderling>& spiderlings() const { return m_spiderlings; }
 	// Cuántas lleva encima el jugador. Cada una lo frena un poco.
 	int clingingCount() const;
-	// Lo que le queda de vida, hasta kHearts. Solo importa si hay arañas.
+	// Lo que le queda de vida, hasta kHearts. Solo importa si hay arañas o barriles.
 	int hearts() const { return m_hearts; }
-	bool hasSpiders() const { return !m_spiderlings.empty(); }
+	bool hasHearts() const { return !m_spiderlings.empty() || !m_barrels.empty(); }
 	const std::vector<Character>& characters() const { return m_characters; }
 	// ¿Hay algún explorador señalándole el camino?
 	bool isGuided() const;
@@ -121,6 +123,9 @@ public:
 	// Está a oscuras y sin linterna: los vigilantes solo lo descubren si pasan a su lado.
 	bool isHidden() const;
 	const std::vector<Item>& items() const { return m_items; }
+	const std::vector<Barrel>& barrels() const { return m_barrels; }
+	// ¿Tiene cerca y a la vista un barril entero, y un arma? Conviene decirle lo que pasa si le da.
+	bool isByBarrel() const;
 	// La que lleva en la mano; vacío si aún no ha encontrado ninguna.
 	std::optional<Weapon> weapon() const;
 	bool hasWeapon(Weapon weapon) const { return m_hasWeapon[static_cast<int>(weapon)] || hasEndlessAmmo(); }
@@ -170,7 +175,8 @@ public:
 
 private:
 	void placeGuards();
-	void placeCharacters();
+	void placeThings(const CornerList& corners);
+	void placeCharacters(const CornerList& corners);
 	void standAtStart();
 	void leaveWalls();
 	void lookAtOpening();
@@ -183,11 +189,16 @@ private:
 	void raiseSecrets(double seconds);
 	void stepGuards(double seconds);
 	void stepSpiderlings(double seconds);
-	void sendToStart();
+	void sendToStart(GameEvent reason);
+	bool isSafe() const { return m_current == m_maze.start || m_cheats.has(Cheat::God); }
 	void shoot();
 	std::vector<Hit> traceWeapon(Weapon weapon) const;
 	void breakGlass(int cell, int direction);
-	void makeNoise(int reach);
+	void stepBarrels(double seconds);
+	void explode(const Barrel& barrel);
+	void breakWall(Secret& secret);
+	void openSecret(const Secret& secret);
+	void makeNoise(int cell, int reach);
 	int sightHere() const;
 	double pace() const;
 	void stepCharacters(double seconds);
@@ -214,6 +225,7 @@ private:
 	bool m_hasUsedFlashlight = false;
 
 	std::vector<Item> m_items;
+	std::vector<Barrel> m_barrels;
 	std::array<bool, kWeaponCount> m_hasWeapon = {};
 	std::array<int, kWeaponCount> m_ammo = {};
 	Weapon m_weapon = Weapon::Pistol; // la última que eligió

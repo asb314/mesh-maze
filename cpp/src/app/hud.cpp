@@ -124,6 +124,12 @@ void drawItemIcon(Canvas& canvas, float x, float y, ItemKind kind, const Rgba& c
 			fill(left, -3, 6, 11, 0.5f);
 		}
 		break;
+	case ItemKind::Barrel: // con sus dos aros
+		fill(7, -13, 16, 4, 1.5f);
+		fill(5, -8, 20, 9, 1.5f);
+		fill(5, 2, 20, 9, 1.5f);
+		fill(7, 12, 16, 3, 1.5f);
+		break;
 	}
 }
 
@@ -205,8 +211,8 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 		}
 		left -= 8;
 	}
-	// Y los corazones, si hay arañas que los quiten.
-	if (session.hasSpiders()) {
+	// Y los corazones, si hay arañas o barriles que los quiten.
+	if (session.hasHearts()) {
 		left -= kHearts * 30 + 14;
 		canvas.fillRect({left, 12, kHearts * 30 + 14, 58}, palette::kPanel, 10);
 		for (int i = 0; i < kHearts; ++i) {

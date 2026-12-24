@@ -325,6 +325,8 @@ TEST_CASE("El editor pone y quita puertas secretas") {
 	editor.chooseNextOption();
 	CHECK(editor.lock == kSecretColor);
 	editor.chooseNextOption();
+	CHECK(editor.lock == kCrackColor);
+	editor.chooseNextOption();
 	CHECK(editor.lock == kGlassColor);
 	editor.chooseNextOption();
 	CHECK(editor.lock == kOpeningColor);

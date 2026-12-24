@@ -125,6 +125,7 @@ uniform float exitLight;
 uniform vec4 door;      // color de la puerta que se dibuja y de qué clase es (DoorStyle); con 0, es una pared
 uniform float doorLight; // la luz que hay delante de ella
 uniform float lift;      // si es una puerta secreta, cuánto ha subido; si no, -1
+uniform int crack;       // 1, una pared agrietada; 2, el boquete que deja al caer; 0, ni una cosa ni otra
 uniform sampler2DArray colorMap;  // color y brillo
 uniform sampler2DArray normalMap; // relieve y distancia a la junta más cercana
 uniform float jointReach;         // la distancia que en normalMap vale 1
@@ -199,6 +200,40 @@ float getGap() {
 	float gap = abs(min(margin.x, margin.y) - 0.075);
 	float pixel = max(fwidth(vUv.x), fwidth(vUv.y));
 	return lift < 0.0 ? 0.0 : 1.0 - smoothstep(0.003, 0.007 + pixel, gap);
+}
+
+// Una pared agrietada: de un desconchón en el centro salen rayas en zigzag, con otras más cortas entre ellas. 1 en las
+// grietas y 0 fuera.
+float getCracks() {
+	if (crack != 1) {
+		return 0.0;
+	}
+	vec2 point = panelPoint() - 0.5 + 0.1 * (vShift - 0.5);
+	float reach = length(point);
+	float turn = 9.0 * atan(point.y, point.x) / 6.2832 + 9.0 * vShift.x;
+	turn += 0.5 * abs(fract(7.0 * reach + vShift.y) - 0.5) + 0.3 * abs(fract(17.0 * reach) - 0.5);
+	float ray = mod(floor(turn), 9.0);
+	vec2 chance = fract(sin(vec2(ray + 1.0, ray + 5.0) * vec2(12.99, 78.23) + 6.0 * vShift) * 43.75);
+	float side = fract(turn) - 0.5 - 0.5 * (chance.x - 0.5);
+	float gap = abs(side) * reach * 6.2832 / 9.0; // lo que hay hasta la raya, y luego hasta la que cruza de una a otra
+	float width = 0.021 * (1.0 - smoothstep(0.1, 0.36 + 0.14 * chance.y, reach));
+	float bridge = abs(reach - 0.16 - 0.16 * chance.y - 0.12 * side);
+	float pixel = max(fwidth(vUv.x), fwidth(vUv.y));
+	float lines = 1.0 - smoothstep(0.4 * width, width + 0.7 * pixel, gap);
+	lines *= smoothstep(0.0, 0.004, width);
+	lines = max(lines, (1.0 - smoothstep(0.003, 0.008 + 0.7 * pixel, bridge)) * step(0.35, chance.x));
+	float bite = 0.05 + 0.05 * abs(fract(turn * 0.78) - 0.5) + 0.03 * chance.y; // el desconchón
+	return max(lines, 1.0 - smoothstep(bite, bite + 0.006 + pixel, reach));
+}
+
+// Cuánto falta hasta el borde del boquete, a dentelladas; dentro es negativo. Por abajo llega al suelo.
+float getHole() {
+	vec2 point = panelPoint() - 0.5;
+	point.y *= point.y < 0.0 ? 0.78 : 1.0;
+	float turn = atan(point.y, point.x) / 6.2832 + vShift.x;
+	float bite = abs(fract(turn * 7.0) - 0.5) + 0.6 * abs(fract(turn * 17.0 + 0.3) - 0.5);
+	vec2 square = point * point;
+	return sqrt(sqrt(dot(square, square))) - 0.34 - 0.13 * bite;
 }
 
 // Cómo es la pared en un punto, con su detalle ya puesto.
@@ -327,6 +362,11 @@ void main() {
 	if (lift > 0.0 && panelPoint().y + lift > 1.0) {
 		discard; // lo que ha subido ya por encima del techo
 	}
+	float hole = crack == 2 ? getHole() : 1.0;
+	if (hole < 0.0) {
+		discard;
+	}
+	float cracks = getCracks();
 	if (door.a > 0.0) {
 		vec3 color;
 		if (door.a == LOCKED) {
@@ -349,7 +389,7 @@ void main() {
 	float room = roomLight(mix(mix(vLight.x, vLight.y, vUv.x), mix(vLight.z, vLight.w, vUv.x), vUv.y), range);
 	float flashlight = flashlightAt(vOffset);
 	if (mode == XRAY) {
-		float strength = 0.6 * grid(4.0) + 1.3 * grid(1.0);
+		float strength = 0.6 * grid(4.0) + 1.3 * grid(1.0) + 0.8 * cracks;
 		vec3 color = isExit(0.02) ? GOLD * exp(-0.12 * range) : vColor * exp(-0.4 * range) * min(room + flashlight, 1.3);
 		fragment = vec4(color * strength, 1.0);
 		return;
@@ -366,7 +406,8 @@ void main() {
 	if (mode == PANEL) {
 		vec3 color = lightExit(vec3(0.8), vColor * frontLight) + lightGuards() + lightLamp();
 		float lines = vLayer < 0 ? grid(4.0) : max(joints(), grid(1.0));
-		lines = max(lines, 0.6 * getGap());
+		lines = max(max(lines, 0.6 * getGap()), 1.6 * cracks);
+		lines = max(lines, 1.0 - smoothstep(0.0, 0.03, hole)); // el borde del boquete
 		fragment = vec4(color * (0.35 * PANEL_OPACITY + 0.7 * lines) * (0.2 + 0.8 * beam), PANEL_OPACITY);
 		return;
 	}
@@ -384,6 +425,8 @@ void main() {
 	}
 	lit = lightExit(color, lit) + (0.25 + color) * (lightGuards() + lightLamp());
 	lit *= 1.0 - 0.75 * getGap();
+	lit *= 1.0 - 0.92 * cracks;
+	lit *= 0.35 + 0.65 * smoothstep(0.0, 0.05, hole); // lo roto queda más oscuro
 	fragment = vec4(lit * (0.15 + 0.85 * beam), 1.0);
 }
 )";

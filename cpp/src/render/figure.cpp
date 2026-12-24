@@ -27,6 +27,9 @@ constexpr double kDeathFrame = 0.12; // segundos que dura cada dibujo al caer
 constexpr double kPuffFrame = 0.07;	 // y los de una chispa
 constexpr int kPuffFrames = 4;		 // los de la sangre van detrás, en la misma hoja
 constexpr double kItemHeight = 0.16; // a lo que flota sobre el suelo un arma sin dueño
+// Un barril: lo que mide, y sus dibujos. Los dos primeros son él, con las luces encendidas y apagadas; el resto, la explosión.
+constexpr double kBarrelHeight = 0.4;
+constexpr int kBarrelFrames = 2;
 
 // Lo que hace el arma al disparar: qué dibujo toca hasta que han pasado esos segundos. Después, el primero.
 struct HeldFrame {
@@ -40,6 +43,11 @@ int heldColumnAt(Sheet sheet, double age) {
 	const std::span<const HeldFrame> frames = sheet == Sheet::Pistol ? std::span<const HeldFrame>(kPistolFrames) : kShotgunFrames;
 	const auto current = std::find_if(frames.begin(), frames.end(), [&](const HeldFrame& frame) { return age < frame.until; });
 	return current == frames.end() ? 0 : current->column;
+}
+
+// También un barril que ha explotado.
+bool isDead(const Figure& figure) {
+	return figure.age >= 0;
 }
 
 // Una lámina de ese ancho y ese alto que se apoya en `base`.
@@ -65,6 +73,7 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"spider_death", 9, 1, 0, 0.59},
 		{"items", 3, 1, 0, 0.24},
 		{"impacts", 7, 1, 0, 0.19},
+		{"barrel", 6, 1, 0, 0.79},
 		{"pistol", 5, 1, 0, 1.07},
 		{"shotgun", 6, 1, 0, 1.69},
 	};
@@ -73,12 +82,11 @@ const SheetPlan& planOf(Sheet sheet) {
 }
 
 Sheet sheetOf(const Figure& figure) {
-	const bool isDead = figure.age >= 0;
 	switch (figure.kind) {
 	case FigureKind::Guard: {
 		constexpr Sheet kGuards[kFigureVariants] = {Sheet::Serpent, Sheet::Worm, Sheet::Brute};
 		constexpr Sheet kDeaths[kFigureVariants] = {Sheet::SerpentDeath, Sheet::WormDeath, Sheet::BruteDeath};
-		return (isDead ? kDeaths : kGuards)[figure.variant % kFigureVariants];
+		return (isDead(figure) ? kDeaths : kGuards)[figure.variant % kFigureVariants];
 	}
 	case FigureKind::Explorer:
 		return Sheet::Marine;
@@ -90,13 +98,15 @@ Sheet sheetOf(const Figure& figure) {
 		return Sheet::Items;
 	case FigureKind::Impact:
 		return Sheet::Impacts;
+	case FigureKind::Barrel:
+		return Sheet::Barrel;
 	case FigureKind::Held:
 		return figure.variant == 0 ? Sheet::Pistol : Sheet::Shotgun;
 	case FigureKind::Spider:
 	case FigureKind::Spiderling:
 		break;
 	}
-	return isDead ? Sheet::SpiderDeath : Sheet::Spider;
+	return isDead(figure) ? Sheet::SpiderDeath : Sheet::Spider;
 }
 
 Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Look& look, double time) {
@@ -108,6 +118,11 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 
 	if (figure.kind == FigureKind::Item) {
 		board.column = figure.variant;
+	} else if (figure.kind == FigureKind::Barrel) {
+		// Sus luces parpadean: despacio y, cuando arde, muy deprisa.
+		const int blink = static_cast<int>(time * (figure.isInPain ? 24 : 1.5)) % kBarrelFrames;
+		const int frames = plan.columns - kBarrelFrames;
+		board.column = isDead(figure) ? kBarrelFrames + std::min(static_cast<int>(figure.age / kBlastSeconds * frames), frames - 1) : blink;
 	} else if (figure.kind == FigureKind::Held) {
 		board.column = heldColumnAt(sheet, figure.age);
 	} else if (figure.kind == FigureKind::Impact) {
@@ -161,7 +176,9 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 	const bool isStill = figure.kind == FigureKind::Impact || (!figure.isFloating && hover == 0);
 	const double bob = isStill ? 0 : 0.025 * std::sin(time * 2.2 + 5 * stance.position[0] + 3 * stance.position[2]);
 	const double lift = bob + (figure.isFloating ? 0 : hover - 0.5);
-	const Vec3 base = stance.position + Vec3{0, lift, 0} - up * (figure.isFloating ? height / 2 : 0);
+	// Un barril entero ocupa solo la parte de abajo de su dibujo: al flotar, lo que va en medio es él.
+	const double middle = figure.kind == FigureKind::Barrel && !isDead(figure) ? kBarrelHeight / 2 : height / 2;
+	const Vec3 base = stance.position + Vec3{0, lift, 0} - up * (figure.isFloating ? middle : 0);
 	board.corners = cornersOf(base, right, up, height * aspect, height);
 	for (Vec3& corner : board.corners) {
 		const Vec3 line = corner - eye;

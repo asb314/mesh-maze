@@ -482,16 +482,20 @@ void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode) {
 	glBindTexture(GL_TEXTURE_2D_ARRAY, m_colorMap);
 	m_wallProgram.set("door", 0, 0, 0, 0);
 	m_wallProgram.set("lift", -1.0f);
+	m_wallProgram.set("crack", 0);
 	m_walls.bind();
 	const int fixed = m_walls.count() - 6 * static_cast<int>(scene.secrets.size()); // seis vértices por panel
 	glDrawArrays(GL_TRIANGLES, 0, fixed);
 	for (std::size_t i = 0; i < scene.secrets.size(); ++i) {
-		if (scene.secrets[i] < 1) {
-			m_wallProgram.set("lift", toFloat(scene.secrets[i]));
+		const auto& [openness, isCracked] = scene.secrets[i];
+		if (isCracked || openness < 1) {
+			m_wallProgram.set("lift", isCracked ? -1.0f : toFloat(openness));
+			m_wallProgram.set("crack", !isCracked ? 0 : openness < 1 ? 1 : 2);
 			glDrawArrays(GL_TRIANGLES, fixed + 6 * static_cast<GLint>(i), 6);
 		}
 	}
 	m_wallProgram.set("lift", -1.0f);
+	m_wallProgram.set("crack", 0);
 
 	m_doors.bind();
 	for (std::size_t i = 0; i < scene.doors.size(); ++i) {

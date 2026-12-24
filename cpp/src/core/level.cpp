@@ -45,6 +45,7 @@ const std::vector<Level>& campaignLevels() {
 		{.id = "h15", .name = "The lookout", .tip = "The exit is behind two windows. Look through them: the guard does too.", .drawing = kLookoutDrawing},
 		{"n15", "The escape", "In long corridors they see you from afar. Turn corners.", 8, "n15", false, true, Material::Mixed, 4, 3, 0, Lighting::Everywhere, 0, 0, 2},
 		{.id = "h14", .name = "The barracks", .tip = "They sleep in the dark. One shot wakes up the whole barracks.", .drawing = kBarracksDrawing},
+		{.id = "h16", .name = "The powder keg", .tip = "Shoot the barrels, never up close. They also bring down cracked walls.", .drawing = kPowderDrawing},
 		{"n16", "The key", "The violet door opens with the violet key. Find it.", 5, "n16e", false, false, Material::Mixed, 3, 0, 1, Lighting::Everywhere, 0, 0, 1},
 		{.id = "h05", .name = "The sentries", .tip = "They only move if they see you. Get one to chase you and run around the block.", .drawing = kSentriesDrawing},
 		{"n17", "Two locks", "Each key is before its door. {hint} leads to the next one.", 6, "n17i", true, false, Material::Mixed, 3, 0, 2, Lighting::Everywhere, 0, 0, 1},

@@ -4,7 +4,7 @@
 cpp/
 ├── CMakeLists.txt      qué se compila: reglas, pruebas y juego
 ├── CMakePresets.json   configuraciones `debug` y `release`
-├── assets/             icono del ejecutable y, en `sprites/`, los dibujos de las criaturas y las armas (de Freedoom)
+├── assets/             icono del ejecutable y, en `sprites/`, los dibujos de las criaturas, las armas y los barriles (de Freedoom)
 ├── cmake/              copia las DLL junto al exe y mete los dibujos dentro del programa
 ├── tools/              `make_sprites.py`: prepara `assets/sprites` a partir de Freedoom
 ├── package/            el README.txt que va en el ZIP para compartir el juego
@@ -36,6 +36,7 @@ cpp/
 | `character.h` | `Character`: un explorador, un robot o un bicho: por dónde pasea, cómo se aparta y, si es un bicho, a dónde huye |
 | `door.h` | `Door`: una puerta sin llave o la tapa de una trampilla, y cómo se reparten solas (`placeDoors`) |
 | `secret.h` | `Secret`: una puerta secreta durante la partida, y cómo se reparten solas (`placeSecrets`) |
+| `barrel.h` | `Barrel`: un barril que explota durante la partida, a qué celdas llega (`listBlastCells`), en qué esquina se pone, y cómo se reparten solos, con la pared agrietada que tiran (`placeBarrels`) |
 | `window.h` | `Window`: una ventana durante la partida, qué cielo se ve por ella (`skyOf`), dónde caben y cómo se reparten solas (`placeWindows`) |
 | `lock.h` | `Lock`: una puerta de color y su llave, dónde se ponen, qué hace falta abrir y el camino entero a la salida |
 | `cheats.h` | `Cheats`: qué trucos están puestos, y los códigos que los ponen |
@@ -51,7 +52,7 @@ cpp/
 | `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), dónde caben (`fitsProp`) y cómo se reparten solos: los sueltos (`placeProps`) y lámparas, apliques, alcantarillas y desagües (`placeFixtures`) |
 | `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`) y desde dónde se ve al jugador (`sightAt`) |
 | `discovery.h` | `Discovery`: lo que el jugador ha descubierto, pisándolo o viéndolo; es lo que sale en el mapa |
-| `session.h` | `Session`: una partida, con jugador, cristales, llaves, puertas, secretos, ventanas, vigilantes, arañas y corazones, personajes, linterna, armas, reloj, pista y estrellas |
+| `session.h` | `Session`: una partida, con jugador, cristales, llaves, puertas, secretos, ventanas, vigilantes, arañas y corazones, personajes, linterna, armas, barriles, reloj, pista y estrellas |
 | `hearing.h` | con qué fuerza llegan a cada oído los vigilantes y la salida, y cuánto eco hay |
 | `progress.h` | `Progress`: lo que se guarda entre partidas |
 
@@ -64,7 +65,7 @@ cpp/
 | `render/renderer.h` | `Scene`, lo que hay que dibujar, y `Renderer`, que lo dibuja en 3D |
 | `render/texture_maker.h` | ladrillo, piedra, metal, madera y azulejo, pintados con código |
 | `render/prop_maker.h` | la forma de cada objeto y el marco de cada ventana, con triángulos (`buildProps`) |
-| `render/figure.h` | los vigilantes, las arañas, los personajes, las armas y las chispas: qué hoja de dibujos usa cada uno, y qué dibujo toca y dónde se pone (`placeBoard`) |
+| `render/figure.h` | los vigilantes, las arañas, los personajes, las armas, los barriles y las chispas: qué hoja de dibujos usa cada uno, y qué dibujo toca y dónde se pone (`placeBoard`) |
 | `render/picture.h` | `Picture`: leer un PNG y agrandarlo sin que se noten los píxeles |
 | `render/sprite_files.h` | los PNG de `assets/sprites`, que van dentro del programa |
 | `render/shape.h` | `Shape`: cajas, bolas y figuras de torno con triángulos, para los objetos |
@@ -82,7 +83,7 @@ cpp/
 | `app/text_file.h` | leer y guardar ficheros de texto |
 | `app/scene_builder.h` | convierte la partida en una `Scene`, desde dentro o como mapa |
 | `app/hud.h` | marcador, teclas encendidas, barra de herramientas, armas y mira, y etiquetas de la salida y los vigilantes |
-| `app/notice_board.h` | `NoticeBoard`: los avisos de la partida (consejo, puerta cerrada, linterna, armas, trucos), cuánto duran y cuál va primero |
+| `app/notice_board.h` | `NoticeBoard`: los avisos de la partida (consejo, puerta cerrada, linterna, armas, barriles, trucos), cuánto duran y cuál va primero |
 | `app/palette.h` | los colores |
 | `app/script.h` | `Script`: jugar con un guion, para probar |
 
@@ -114,12 +115,16 @@ cpp/
   los pasos por los que puede ir: así no hay que comprobar nada mientras anda.
 - Una figura es una lámina plana que da la cara al jugador, como en DOOM. La hoja de una criatura tiene cinco columnas (los
   lados; los otros tres salen en espejo) y una fila por paso, más la del gesto y la del dolor. El paso sale de lo que
-  lleva andado: por eso va a la par de su velocidad. Las caídas, las cosas del suelo, las chispas y las armas en la mano
-  son hojas de una sola fila, y `Figure::age` dice qué dibujo toca.
+  lleva andado: por eso va a la par de su velocidad. Las caídas, las cosas del suelo, los barriles, las chispas y
+  las armas en la mano son hojas de una sola fila, y `Figure::age` dice qué dibujo toca.
 - Un disparo se resuelve al instante: `Session::shoot` sigue cada bala con `traceShot` por `walls()`, hiere con
   `Guard::hurt` y llama con `Guard::hear` a los vigilantes que estén a menos pasos que el ruido del arma. Los muertos siguen
   en la lista, para que nadie cambie de número.
-- `Blueprint::items` lleva las armas y las cajas de munición. Como las luces, en el fichero solo se escriben si las hay.
+- `Blueprint::items` lleva las armas, las cajas de munición y los barriles que explotan. Como las luces, en el fichero solo
+  se escriben si los hay. `Session` aparta los barriles en su propia lista, porque no se cogen.
+- Un tiro solo prende el barril (`Barrel::ignite`); a los dos décimos de segundo, `Session::explode` tira las paredes
+  agrietadas, rompe los vidrios, hiere a quien alcance y prende los barriles de las celdas de al lado, que harán lo mismo
+  cuando les toque.
 - Una araña grande es un vigilante con `GuardPlan::isSpider`: anda, ve y persigue igual, y solo cambia lo que pasa al
   tocar al jugador, que lo decide `Session`. Las cuatro pequeñas no están en el plano: las pone `Session` en su nido.
 - `Maze::links` lleva 6 bits por celda, uno por dirección (+x, -x, +y, -y, +z, -z). La contraria de `d` es
@@ -133,7 +138,8 @@ cpp/
 - Una puerta secreta es una de `doors` con `isSecret`. En `Blueprint::layout` tiene su paso, como las demás;
   `layoutWithoutSecrets` da el laberinto como se ve al empezar, y con él se reparte y se comprueba todo lo que no debe
   depender de ellas. `Session::push` la abre y `raiseSecrets` la sube: con tres cuartos de su altura ya se pasa, y
-  entonces se abre en los tres laberintos.
+  entonces se abre en los tres laberintos. Una pared agrietada es una secreta con `isCracked`: no se empuja, sino que
+  `Session::breakWall` la abre de golpe.
 - Las ventanas van en `Blueprint::windows`, dichas siempre desde el mismo lado (`windowAt`), como las puertas. `openWindows`
   las apunta en `Maze::windows`, que solo se rellena en `walls()` y al dibujar: así, quien busca caminos no se entera de
   que existen, y la vista (`canSee`, `Discovery::look`) y las balas (`traceShot`) sí. Si al otro lado no se puede estar,
@@ -144,7 +150,8 @@ cpp/
   de celda en celda, hasta la primera pared o puerta cerrada, y apunta los lados que tocan. Con eso, `FloorMap` recorta
   el plano y se lo da a `PlanView`, y `buildMapScene` dibuja el mapa en 3D.
 - Las paredes se suben a la tarjeta gráfica una sola vez, con las secretas al final. Cada una de estas se dibuja aparte
-  con lo que ha subido (`lift`, en `shaders.h`), que además le pinta la rendija; las normales llevan -1.
+  con lo que ha subido (`lift`, en `shaders.h`), que además le pinta la rendija; las normales llevan -1. En las agrietadas,
+  `crack` vale 1 para pintar las grietas y 2 para recortar el boquete.
 - Las lámparas y los apliques son objetos: los modelos 1 a 3, encendidos, y los 4 a 6, los mismos apagados.
   `lightsOf` suma su luz a la del plano, y `Session::lights()` la da ya sumada. Las que se ponen solas están apagadas
   donde no hay luz, así que no cambian el nivel. Su resplandor en la pared lo pinta el sombreador (`findGlows` le
@@ -161,7 +168,7 @@ cpp/
 - `App` tiene los trucos (`Cheats`) y se los pasa a `Session`, que aplica los de la partida. La velocidad y el mapa
   entero los aplica `App`.
 - `progress.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Van por nombre
-  interno (`n01` a `n21`, generados; `h01` a `h15`, hechos a mano), así que se puede cambiar el orden. Los niveles
+  interno (`n01` a `n21`, generados; `h01` a `h16`, hechos a mano), así que se puede cambiar el orden. Los niveles
   propios van igual, con un número sacado de su contenido.
 - `levels/*.txt`: un nivel propio por fichero, siempre en inglés. El formato está en el README.
 

@@ -28,6 +28,9 @@ constexpr Vec3 kGuideOffset = {0.08, -0.3, 0.08};
 constexpr double kLadderRange = 9;
 constexpr double kLadderRangeMesh = 2.5;
 constexpr double kWebRange = 6;
+// Lo que alumbra una explosión: durante cuántos segundos y hasta cuántas celdas.
+constexpr double kBlastLight = 0.4;
+constexpr double kBlastLightRange = 7;
 
 // Qué celdas se enseñan. En la partida, todas; en el mapa, las que se han visto.
 using CellFilter = std::function<bool(int cell)>;
@@ -59,6 +62,16 @@ void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time) {
 	if (kind == ItemKind::Ammo) {
 		scene.addCube(base, 0.09, time, color, 4);
 		scene.addCube(base, 0.045, time, color, 3);
+		return;
+	}
+	if (kind == ItemKind::Barrel) { // el cuerpo, con sus aros, y las tapas
+		for (const double y : {-0.17, -0.06, 0.06, 0.17}) {
+			scene.addRing(center + Vec3{0, y, 0}, {0.12, 0, 0}, {0, 0, 0.12}, color, 3);
+		}
+		for (const double x : {-0.12, 0.12}) {
+			scene.addLine(center + Vec3{x, -0.17, 0}, center + Vec3{x, 0.17, 0}, color, 3);
+			scene.addLine(center + Vec3{0, -0.17, x}, center + Vec3{0, 0.17, x}, color, 3);
+		}
 		return;
 	}
 	const Vec3 side = {std::cos(time), 0, std::sin(time)};
@@ -94,6 +107,29 @@ void addItems(Scene& scene, const Session& session, WallView view, double time) 
 				.light = std::max(brightnessOf(session.lights()[item.cell]), 0.25), // a oscuras se adivina
 				.age = 0,
 			});
+		}
+	}
+}
+
+// Los barriles, y las explosiones de los que revientan, que alumbran todo alrededor.
+void addBarrels(Scene& scene, const Session& session) {
+	for (const Barrel& barrel : session.barrels()) {
+		const bool isGone = barrel.state == Barrel::State::Gone;
+		if (isGone && barrel.seconds > kBlastSeconds) {
+			continue;
+		}
+		const Vec3 center = centerOf(session.maze().cellOf(barrel.cell));
+		scene.figures.push_back({
+			.kind = FigureKind::Barrel,
+			.isFloating = !session.hasGravity(),
+			.stance = {.position = isGone ? center : barrel.position}, // la explosión llena el pasillo: en la esquina, la cortaría la pared
+			.isInPain = barrel.state == Barrel::State::Burning,
+			.light = isGone ? 1 : std::max(brightnessOf(session.lights()[barrel.cell]), 0.25),
+			.age = isGone ? barrel.seconds : -1,
+		});
+		if (isGone) {
+			const double closeness = 1 - length(center - scene.camera.eye) / kBlastLightRange;
+			scene.flash = std::max(scene.flash, 1.6 * closeness * (1 - barrel.seconds / kBlastLight));
 		}
 	}
 }
@@ -221,6 +257,9 @@ void addThreads(Scene& scene, const Session& session, double blend) {
 // Donde han dado las balas y el arma que lleva en la mano, que se mece al andar y sube al sacarla.
 void addShooting(Scene& scene, const Session& session) {
 	for (const Impact& impact : session.impacts()) {
+		if (impact.age < 0) {
+			continue; // aún no ha salido
+		}
 		scene.figures.push_back({
 			.kind = FigureKind::Impact,
 			.variant = impact.isBlood ? 1 : 0,
@@ -234,7 +273,7 @@ void addShooting(Scene& scene, const Session& session) {
 	if (!weapon) {
 		return;
 	}
-	scene.flash = std::max(0.0, 1 - session.secondsSinceShot() / kFlashSeconds);
+	scene.flash = std::max(scene.flash, 1 - session.secondsSinceShot() / kFlashSeconds);
 	const double sway = 5 * session.walked();
 	const double lower = std::max(0.0, 1 - session.secondsSinceDraw() / kDrawSeconds);
 	scene.figures.push_back({
@@ -431,7 +470,7 @@ void addDoors(Scene& scene, const Session& session) {
 		});
 	}
 	for (const Secret& secret : session.secrets()) {
-		scene.secrets.push_back(secret.openness);
+		scene.secrets.push_back({secret.openness, secret.isCracked});
 	}
 }
 
@@ -476,6 +515,7 @@ Scene buildPlayScene(const Session& session, const std::vector<int>& hint, WallV
 		addFlashlight(scene, centerOf(maze.cellOf(session.blueprint().flashlight)), time);
 	}
 	addItems(scene, session, view, time);
+	addBarrels(scene, session);
 	scene.time = time;
 	addFigures(scene, session, blend, time);
 	addShooting(scene, session);
@@ -538,6 +578,11 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 			addItemMark(scene, centerOf(maze.cellOf(item.cell)), item.kind, time);
 		}
 	}
+	for (const Barrel& barrel : session.barrels()) {
+		if (barrel.state != Barrel::State::Gone && isShown(barrel.cell)) {
+			addItemMark(scene, centerOf(maze.cellOf(barrel.cell)), ItemKind::Barrel, time);
+		}
+	}
 	// Las llaves y, como dos cuadrados de su color, las puertas cerradas.
 	addKeys(scene, session, time, isShown);
 	for (const Lock& lock : session.locks()) {
@@ -552,10 +597,10 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 			addFrame(scene, session, door.cell, door.direction, 0.55, palette::kPlainDoor, 2.5);
 		}
 	}
-	// Las secretas, cuando se han encontrado. Con el truco del mapa, todas.
+	// Las secretas, cuando se han encontrado. Con el truco del mapa, todas. Una agrietada, en cuanto se ve.
 	for (const Secret& secret : session.secrets()) {
-		if (showAll || secret.isFound) {
-			addFrame(scene, session, secret.cell, secret.direction, 0.55, palette::kSecret, 2.5);
+		if (showAll || secret.isFound || (secret.isCracked && isSideShown(secret.cell, secret.direction))) {
+			addFrame(scene, session, secret.cell, secret.direction, 0.55, secret.isCracked ? palette::kCrack : palette::kSecret, 2.5);
 		}
 	}
 	// Las ventanas, pequeñas y de su color: con vidrio y sin él.

@@ -54,12 +54,13 @@ struct DoorPlan {
 	int cell = 0;
 	int direction = East;
 	bool isSecret = false; // parece una pared hasta que la empujan (secret.h); nunca en un suelo o un techo
+	bool isCracked = false; // de las secretas, la que no se empuja: es una pared agrietada, y la tira una explosión (barrel.h)
 
 	bool operator==(const DoorPlan&) const = default;
 };
 
 // La que tapa ese paso, dicha siempre igual: se vea desde el lado que se vea.
-DoorPlan doorAt(const Maze& maze, int cell, int direction, bool isSecret = false);
+DoorPlan doorAt(const Maze& maze, int cell, int direction, bool isSecret = false, bool isCracked = false);
 
 // Una ventana en esa pared (window.h). Nunca en un suelo o un techo.
 struct WindowPlan {
@@ -90,7 +91,7 @@ struct Blueprint {
 	std::vector<DoorPlan> doors;		   // las que no llevan llave, también las secretas
 	std::vector<WindowPlan> windows;
 	std::vector<GuardPlan> guards;
-	std::vector<ItemPlan> items; // las armas y la munición
+	std::vector<ItemPlan> items; // las armas, la munición y los barriles que explotan
 	std::optional<std::vector<CharacterPlan>> characters; // los personajes, igual que los objetos (ver charactersOf)
 
 	// ¿Hay más de un material?
@@ -106,6 +107,7 @@ struct Blueprint {
 	const WindowPlan* findWindow(int cell, int direction) const;
 	// ¿Se encuentra algún arma?
 	bool hasWeapons() const;
+	bool hasItem(ItemKind kind) const;
 	// ¿Hay algo en medio de esa celda? El inicio, la salida, un cristal, una llave, la linterna, un arma...
 	bool isTaken(int cell) const;
 	bool operator==(const Blueprint&) const = default;
@@ -123,6 +125,9 @@ Maze layoutWithoutSecrets(const Blueprint& blueprint);
 
 // Los objetos del nivel: los puestos a mano o, si no, los que reparten placeProps y placeFixtures.
 std::vector<Prop> propsOf(const Blueprint& blueprint);
+
+// Las esquinas en las que ya hay algo: un objeto o, con gravedad, la escalera y la trampilla.
+CornerList listTakenCorners(const Blueprint& blueprint);
 
 // La luz que hay de verdad en cada celda. En un sitio sin luz, una lámpara encendida la da en su celda y deja en
 // penumbra las de al lado, y por una ventana que da afuera entra la de la luna. Donde ya la había, no cambia nada.

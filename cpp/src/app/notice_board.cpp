@@ -31,15 +31,27 @@ void NoticeBoard::start() {
 	m_tipLeft = kTipSeconds;
 	m_darkLeft = kTipSeconds;
 	m_guideLeft = kTipSeconds;
+	m_barrelLeft = kTipSeconds;
 	m_broodLeft = kTipSeconds;
 }
 
-void NoticeBoard::showCaught() {
+void NoticeBoard::showCaught(bool isBlast) {
+	m_isBlast = isBlast;
 	m_caughtLeft = kCaughtSeconds;
 }
 
 void NoticeBoard::showBite() {
+	m_isBlast = false;
 	m_biteLeft = kBiteSeconds;
+}
+
+void NoticeBoard::showBlast() {
+	m_isBlast = true;
+	m_biteLeft = kBiteSeconds;
+}
+
+void NoticeBoard::showCrack() {
+	m_crackLeft = kSecretSeconds;
 }
 
 void NoticeBoard::showFlashlight() {
@@ -71,6 +83,9 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	if (m_tipLeft <= 0 && session.isGuided()) {
 		m_guideLeft -= seconds;
 	}
+	if (m_tipLeft <= 0 && m_weaponLeft <= 0 && session.isByBarrel()) {
+		m_barrelLeft -= seconds;
+	}
 	if (session.clingingCount() > 0) {
 		m_broodLeft -= seconds;
 	}
@@ -79,6 +94,7 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	m_biteLeft -= seconds;
 	m_flashlightLeft -= seconds;
 	m_secretLeft -= seconds;
+	m_crackLeft -= seconds;
 	m_weaponLeft -= seconds;
 	m_emptyLeft -= seconds;
 	m_codeLeft -= seconds;
@@ -95,14 +111,17 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 	// Del más urgente al menos.
 	if (m_caughtLeft > 0) {
 		flash(m_caughtLeft - kCaughtSeconds + 0.8, 0.6);
-		show(tr("You've been caught! Back to the start, with your crystals"), m_caughtLeft);
+		show(m_isBlast ? tr("Too close to the blast! Back to the start, with your crystals") : tr("You've been caught! Back to the start, with your crystals"), m_caughtLeft);
 	} else if (m_biteLeft > 0) {
 		flash(m_biteLeft - kBiteSeconds + 0.5, 0.7);
-		show(trCount(session.hearts(), "A bite! You have 1 heart left", "A bite! You have {} hearts left"), m_biteLeft);
+		show(m_isBlast ? trCount(session.hearts(), "The blast got you! You have 1 heart left", "The blast got you! You have {} hearts left")
+					   : trCount(session.hearts(), "A bite! You have 1 heart left", "A bite! You have {} hearts left"), m_biteLeft);
 	} else if (m_secretLeft > 0) {
 		show(tr("A secret is revealed! {} of {}", session.foundSecrets(), session.secrets().size()), m_secretLeft);
 	} else if (const int lock = session.blockingLock(); lock >= 0) {
 		show(tr("Locked: find the {} key", nameLock(session.locks()[lock].color)), 1);
+	} else if (m_crackLeft > 0) {
+		show(tr("This wall is cracked: a barrel exploding next to it would bring it down"), m_crackLeft);
 	} else if (m_emptyLeft > 0) {
 		show(tr("No ammunition left"), m_emptyLeft);
 	} else if (m_weaponLeft > 0) {
@@ -113,6 +132,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tip, m_tipLeft);
 	} else if (m_broodLeft > 0 && session.clingingCount() > 0) {
 		show(tr("The little spiders slow you down. Light scares them: {light}"), m_broodLeft);
+	} else if (m_barrelLeft > 0 && session.isByBarrel()) {
+		show(tr("This barrel explodes · Shoot it from two cells away or more"), m_barrelLeft);
 	} else if (m_darkLeft > 0 && session.needsFlashlight()) {
 		show(tr("It is dark here · {light}: flashlight"), m_darkLeft);
 	} else if (m_guideLeft > 0 && session.isGuided()) {

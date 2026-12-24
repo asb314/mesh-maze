@@ -22,9 +22,10 @@ struct WeaponTraits {
 };
 const WeaponTraits& traitsOf(Weapon weapon);
 
-// Lo que se encuentra por el laberinto. Las armas, en el orden de Weapon; una caja lleva munición para las dos.
-enum class ItemKind { Pistol, Shotgun, Ammo };
-inline constexpr int kItemKindCount = 3;
+// Lo que hay por el suelo. Las armas, en el orden de Weapon; una caja lleva munición para las dos; y los barriles no se
+// cogen: explotan (barrel.h).
+enum class ItemKind { Pistol, Shotgun, Ammo, Barrel };
+inline constexpr int kItemKindCount = 4;
 
 struct ItemPlan {
 	ItemKind kind = ItemKind::Pistol;

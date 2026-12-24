@@ -39,12 +39,13 @@ inline constexpr Color3 kMetalDoor = {0.4f, 0.46f, 0.52f};
 inline constexpr Color3 kLid = {0.36f, 0.38f, 0.4f};
 inline constexpr Color3 kPlainDoor = {0.72f, 0.55f, 0.36f};
 inline constexpr Color3 kSecret = {1.0f, 0.42f, 0.72f}; // y las secretas
+inline constexpr Color3 kCrack = {0.86f, 0.3f, 0.12f}; // las paredes agrietadas
 
 inline constexpr Color3 kGlass = {0.5f, 0.85f, 1.0f}; // las ventanas, con vidrio
 inline constexpr Color3 kOpenWindow = {0.42f, 0.55f, 0.95f}; // y sin él
 
 inline constexpr Rgba lockRgba(int lock) { // también vale con kNoColor y los que siguen (editor.h)
-	const Color3 others[] = {kPlainDoor, kSecret, kGlass, kOpenWindow};
+	const Color3 others[] = {kPlainDoor, kSecret, kCrack, kGlass, kOpenWindow};
 	const Color3& color = lock < kMaxDoors ? kLocks[lock] : others[lock - kMaxDoors];
 	return {color[0], color[1], color[2]};
 }
@@ -84,11 +85,12 @@ inline constexpr Rgba kProps[] = {
 static_assert(std::size(kProps) == kPropKindCount);
 inline constexpr Rgba kLampOff = {0.42f, 0.45f, 0.52f}; // las lámparas apagadas
 
-// Las armas y la munición, por su ItemKind.
+// Las armas, la munición y los barriles, por su ItemKind.
 inline constexpr Rgba kItems[] = {
 	{0.68f, 0.78f, 0.95f},
 	{0.95f, 0.66f, 0.42f},
 	{0.74f, 0.82f, 0.36f},
+	{1.0f, 0.36f, 0.16f},
 };
 static_assert(std::size(kItems) == kItemKindCount);
 

@@ -206,8 +206,11 @@ void App::startSession(const Blueprint& blueprint) {
 		panels.push_back(panelAt(layout, secret.cell, secret.direction));
 	}
 	std::vector<PanelLook> looks = dressPanels(layout, panels, blueprint.materials, blueprint.seed);
-	for (std::size_t i = fixed; i < looks.size(); ++i) {
-		looks[i].detail = Detail::None; // una tubería no puede cruzar una pared que sube
+	const std::vector<Secret>& secrets = m_session->secrets();
+	const bool hasCracks = std::any_of(secrets.begin(), secrets.end(), [](const Secret& secret) { return secret.isCracked; });
+	for (std::size_t i = 0; i < looks.size(); ++i) {
+		// Una tubería no puede cruzar una pared que sube. Y donde hay paredes que caen, una grieta de adorno engañaría.
+		looks[i].detail = i >= fixed || (hasCracks && looks[i].detail == Detail::Crack) ? Detail::None : looks[i].detail;
 	}
 	const std::vector<PanelLight> lights = lightPanels(m_session->layout(), panels, m_session->lights(), blueprint.gravity);
 	m_renderer.setPanels(panels, looks, lights, findGlows(layout, panels, propsOf(blueprint)));
@@ -316,6 +319,16 @@ void App::playEvents() {
 		case GameEvent::GlassBroken:
 			m_sounds.play(Sound::Glass);
 			break;
+		case GameEvent::CrackPushed:
+			m_sounds.play(Sound::Push);
+			m_notices.showCrack();
+			break;
+		case GameEvent::Exploded:
+			m_sounds.play(Sound::Explosion);
+			break;
+		case GameEvent::Blasted:
+			m_notices.showBlast();
+			break;
 		case GameEvent::EnemyHurt:
 			m_sounds.play(Sound::Hurt);
 			break;
@@ -334,8 +347,12 @@ void App::playEvents() {
 			break;
 		case GameEvent::Caught:
 			m_sounds.play(Sound::Caught);
-			m_notices.showCaught();
+			m_notices.showCaught(false);
 			openScreen(Screen::Playing); // por si estaba mirando el mapa
+			break;
+		case GameEvent::BlownUp:
+			m_notices.showCaught(true);
+			openScreen(Screen::Playing);
 			break;
 		}
 	}
@@ -967,7 +984,7 @@ std::string App::describe() const {
 				" cristales=" + std::to_string(m_session->takenCount()) + " tiempo=" + formatTime(m_session->seconds(), true) +
 				" llaves=" + std::to_string(countKeys(*m_session)) + " atrapado=" + std::to_string(m_session->timesCaught()) + " estrellas=" + std::to_string(m_session->stars()) +
 				(m_session->hasCheated() ? " trucos" : "") + (m_session->isFlashlightOn() ? " linterna" : "") + (m_session->isHidden() ? " escondido" : "") +
-				(m_session->hasSpiders() ? " corazones=" + std::to_string(m_session->hearts()) + " encima=" + std::to_string(m_session->clingingCount()) : "") +
+				(m_session->hasHearts() ? " corazones=" + std::to_string(m_session->hearts()) + " encima=" + std::to_string(m_session->clingingCount()) : "") +
 				(m_session->weapon() ? " arma=" + std::to_string(static_cast<int>(*m_session->weapon()) + 1) + " balas=" + std::to_string(m_session->ammoOf(Weapon::Pistol)) + "/" + std::to_string(m_session->ammoOf(Weapon::Shotgun)) + " caidos=" + std::to_string(m_session->killCount()) : "") +
 				" giro=" + std::to_string(std::lround(m_session->look().yaw * 180 / std::numbers::pi)) + " visto=" + std::to_string(countKnown(*m_session)) + "/" + std::to_string(m_session->maze().cellCount());
 	}

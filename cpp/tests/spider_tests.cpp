@@ -45,11 +45,11 @@ int countEvents(Session& session, GameEvent event) {
 TEST_CASE("Cada araña grande lleva cuatro pequeñas, y los vigilantes ninguna") {
 	Blueprint plan = createCorridor(6);
 	CHECK(Session(plan).spiderlings().size() == kBroodSize);
-	CHECK(Session(plan).hasSpiders());
+	CHECK(Session(plan).hasHearts());
 	plan.guards.push_back({8, Patrol::Still});
 	CHECK(Session(plan).spiderlings().size() == kBroodSize);
 	plan.guards.erase(plan.guards.begin());
-	CHECK_FALSE(Session(plan).hasSpiders());
+	CHECK_FALSE(Session(plan).hasHearts());
 }
 
 TEST_CASE("La picadura quita un corazón, y con el tercero se vuelve al principio") {

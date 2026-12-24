@@ -11,6 +11,7 @@ struct Secret {
 	int direction = East;
 	bool isFound = false;
 	double openness = 0; // de 0 a 1: cuánto ha subido
+	bool isCracked = false; // es una pared agrietada: no sube, cae de golpe con una explosión
 };
 
 // Reparte puertas secretas por un laberinto que aún no tiene: cada una es un atajo entre dos celdas vecinas que andando

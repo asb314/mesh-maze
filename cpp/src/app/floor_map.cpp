@@ -39,6 +39,11 @@ Blueprint describeKnown(const Session& session, bool showAll) {
 			plan.items.push_back({item.kind, item.cell});
 		}
 	}
+	for (const Barrel& barrel : session.barrels()) {
+		if (barrel.state != Barrel::State::Gone && isKnown(barrel.cell)) {
+			plan.items.push_back({ItemKind::Barrel, barrel.cell});
+		}
+	}
 	if (session.hasFlashlight() || !isKnown(plan.flashlight)) {
 		plan.flashlight = -1;
 	}
@@ -54,8 +59,8 @@ Blueprint describeKnown(const Session& session, bool showAll) {
 		}
 	}
 	for (const Secret& secret : session.secrets()) {
-		if (showAll || secret.isFound) {
-			plan.doors.push_back({secret.cell, secret.direction, true});
+		if (showAll || secret.isFound || (secret.isCracked && isSideKnown(secret.cell, secret.direction))) {
+			plan.doors.push_back({secret.cell, secret.direction, true, secret.isCracked});
 		}
 	}
 	plan.windows.clear();

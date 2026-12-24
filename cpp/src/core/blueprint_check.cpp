@@ -1,5 +1,6 @@
 #include "core/blueprint_check.h"
 
+#include "core/barrel.h"
 #include "core/language.h"
 #include "core/lock.h"
 
@@ -100,13 +101,25 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	}
 
 	for (const ItemPlan& item : blueprint.items) {
-		if (withLuck[item.cell] == kUnreachable) {
+		if (item.kind != ItemKind::Barrel && withLuck[item.cell] == kUnreachable) {
 			minor.push_back({false, tr("There is a weapon or a box of ammunition that can't be reached"), item.cell});
 			break; // con una basta: al arreglarla se verá la siguiente
 		}
 	}
-	if (!blueprint.items.empty() && !blueprint.hasWeapons()) {
-		minor.push_back({false, tr("There is ammunition, but no weapon"), blueprint.items[0].cell});
+	for (const ItemPlan& item : blueprint.items) {
+		if (!blueprint.hasWeapons()) {
+			minor.push_back({false, item.kind == ItemKind::Barrel ? tr("There are barrels, but no weapon to shoot them") : tr("There is ammunition, but no weapon"), item.cell});
+			break;
+		}
+	}
+	for (const DoorPlan& door : blueprint.doors) {
+		const bool isDoomed = std::any_of(blueprint.items.begin(), blueprint.items.end(), [&](const ItemPlan& item) {
+			return item.kind == ItemKind::Barrel && isInBlast(layout, listBlastCells(layout, item.cell), door.cell, door.direction);
+		});
+		if (door.isCracked && !isDoomed) {
+			minor.push_back({false, tr("There is a cracked wall with no barrel next to it"), door.cell});
+			break;
+		}
 	}
 
 	for (std::size_t i = 0; i < blueprint.guards.size(); ++i) {

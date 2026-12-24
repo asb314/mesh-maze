@@ -395,7 +395,8 @@ void Editor::applyLock(const Spot& spot) {
 		return;
 	}
 	const int beyond = plan.layout.neighborOf(spot.cell, spot.direction);
-	if (beyond < 0 || (lock == kSecretColor && axisOf(spot.direction) == 1 && !m_isErasing)) {
+	const bool isSecret = lock == kSecretColor || lock == kCrackColor;
+	if (beyond < 0 || (isSecret && axisOf(spot.direction) == 1 && !m_isErasing)) {
 		return; // en un suelo no hay secretos: con gravedad, no se podrían empujar
 	}
 	const DoorPlan* old = plan.findDoor(spot.cell, spot.direction);
@@ -409,7 +410,7 @@ void Editor::applyLock(const Spot& spot) {
 	}
 	setLink(plan.layout, spot.cell, spot.direction, true);
 	if (lock >= kNoColor) {
-		plan.doors.push_back(doorAt(plan.layout, spot.cell, spot.direction, lock == kSecretColor));
+		plan.doors.push_back(doorAt(plan.layout, spot.cell, spot.direction, isSecret, lock == kCrackColor));
 	} else {
 		plan.locks[lock].cell = spot.cell;
 		plan.locks[lock].direction = spot.direction;

@@ -208,6 +208,17 @@ std::vector<float> makeSamples(Sound sound) {
 			addNoise(samples, start, 0.03, 0.95, 0.1);
 		}
 		break;
+	case Sound::Explosion: // el estallido, un retumbar largo y los cascotes que caen
+		addNoise(samples, 0, 0.09, 0.7, 0.7);
+		addNoise(samples, 0, 0.5, 0.12, 2.2);
+		addNoise(samples, 0, 1.5, 0.025, 5.5);
+		addNote(samples, 0, 46, 0.6, 0.6);
+		for (int stone = 0; stone < 9; ++stone) {
+			const double start = 0.35 + 0.09 * stone + 0.05 * (stone * 5 % 3);
+			addNoise(samples, start, 0.07, 0.14, 0.5 - 0.04 * stone);
+		}
+		limitPeaks(samples, 0.75f);
+		break;
 	case Sound::Hurt:
 		addNoise(samples, 0, 0.08, 0.15, 0.7);
 		addGrowl(samples, 190, 120, 0.32, 0.5);

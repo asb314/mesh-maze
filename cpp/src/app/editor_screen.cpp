@@ -34,7 +34,7 @@ ToolText textOf(Tool tool) {
 		{tr("Ways up"), tr("Click: open the way to the floor above · Right button: close it")},
 		{tr("Start"), tr("Click, or drag: the player starts here")},
 		{tr("Exit"), tr("Click, or drag: the player wins here")},
-		{tr("Items"), tr("Click, or drag: put the one chosen on the left · Right button: remove")},
+		{tr("Items, barrels"), tr("Click, or drag: put the one chosen on the left · Right button: remove")},
 		{tr("Characters"), tr("Click: add the one chosen on the left · Drag: move it · Right button: remove it")},
 		{tr("Doors, windows"), tr("Click near a side of the cell, or on ▲ ▼: the door · In the middle: its key · Right button: remove")},
 		{tr("Walls"), tr("Click, or drag: what the walls of the cell are made of · Right button: plain")},
@@ -229,7 +229,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		}
 	} else if (m_editor.tool == Tool::Crystal) {
 		addSample(tr("Crystal"), palette::kCyan, !m_editor.item, [this] { m_editor.item.reset(); });
-		const char* names[] = {nameWeapon(Weapon::Pistol), nameWeapon(Weapon::Shotgun), tr("Ammunition")};
+		const char* names[] = {nameWeapon(Weapon::Pistol), nameWeapon(Weapon::Shotgun), tr("Ammunition"), tr("Explosive barrel")};
 		static_assert(std::size(names) == kItemKindCount);
 		for (int i = 0; i < kItemKindCount; ++i) {
 			const auto kind = static_cast<ItemKind>(i);
@@ -237,7 +237,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		}
 	} else if (m_editor.tool == Tool::Lock) {
 		for (int color = 0; color < kLockOptionCount; ++color) {
-			const char* others[] = {tr("no key"), tr("secret"), tr("window"), tr("no glass")};
+			const char* others[] = {tr("no key"), tr("secret"), tr("cracked"), tr("window"), tr("no glass")};
 			static_assert(kMaxDoors + std::size(others) == kLockOptionCount);
 			const char* name = color < kMaxDoors ? nameLock(color) : others[color - kMaxDoors];
 			addSample(name, palette::lockRgba(color), m_editor.lock == color, [this, color] { m_editor.lock = color; });
@@ -726,7 +726,13 @@ std::string EditorScreen::helpText() const {
 	if (m_editor.tool == Tool::Lock && m_editor.lock == kSecretColor) {
 		return tr("Click near a side of the cell: it looks like a wall until someone pushes it · Right button: remove");
 	}
-	if (m_editor.tool == Tool::Lock && m_editor.lock > kSecretColor) {
+	if (m_editor.tool == Tool::Lock && m_editor.lock == kCrackColor) {
+		return tr("Click near a side of the cell: a wall that falls when a barrel explodes next to it · Right button: remove");
+	}
+	if (m_editor.tool == Tool::Crystal && m_editor.item == ItemKind::Barrel) {
+		return tr("Click: a barrel that explodes when shot. It hurts anyone nearby and opens cracked walls · Right button: remove");
+	}
+	if (m_editor.tool == Tool::Lock && m_editor.lock > kCrackColor) {
 		return tr("Click near a side of the cell: a window. In an outer wall it shows the landscape · Right button: remove");
 	}
 	return textOf(m_editor.tool).help;

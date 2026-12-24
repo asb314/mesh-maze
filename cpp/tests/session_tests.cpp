@@ -38,6 +38,7 @@ TEST_CASE("Todos los niveles se pueden terminar con las tres estrellas") {
 		}
 		REQUIRE(fullBot.openDoors());
 		REQUIRE(fullBot.openSecrets());
+		REQUIRE(fullBot.breakWalls());
 		for (const Crystal& crystal : full.crystals()) {
 			REQUIRE((crystal.taken || fullBot.sneakTo(crystal.cell)));
 			CHECK(crystal.taken);

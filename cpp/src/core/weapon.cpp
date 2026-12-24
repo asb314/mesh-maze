@@ -22,19 +22,8 @@ constexpr double kStep = 0.01;	   // avanza la bala a saltos de esto
 constexpr double kWidest = 0.48;   // un blanco no asoma por detrás de una pared
 constexpr double kHalfHeight = 0.5;
 
-} // namespace
-
-const char* nameWeapon(Weapon weapon) {
-	const char* names[] = {tr("Pistol"), tr("Shotgun")};
-	static_assert(std::size(names) == kWeaponCount);
-	return names[static_cast<int>(weapon)];
-}
-
-const WeaponTraits& traitsOf(Weapon weapon) {
-	return kTraits[static_cast<int>(weapon)];
-}
-
-Hit traceShot(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, const std::vector<Target>& targets, double help) {
+// Lo que hace traceShot, con los blancos siempre así de anchos.
+Hit follow(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, const std::vector<Target>& targets, double help) {
 	Hit hit;
 	Vec3 point = from;
 	int cell = walls.indexAt(from);
@@ -74,6 +63,25 @@ Hit traceShot(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim
 		}
 		point = next;
 	}
+}
+
+} // namespace
+
+const char* nameWeapon(Weapon weapon) {
+	const char* names[] = {tr("Pistol"), tr("Shotgun")};
+	static_assert(std::size(names) == kWeaponCount);
+	return names[static_cast<int>(weapon)];
+}
+
+const WeaponTraits& traitsOf(Weapon weapon) {
+	return kTraits[static_cast<int>(weapon)];
+}
+
+Hit traceShot(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, const std::vector<Target>& targets, double help) {
+	// Si va derecha a uno, a ese le da. Solo si no, se perdona la puntería: así se puede apuntar a un barril que esté al
+	// lado de un vigilante.
+	const Hit exact = follow(walls, gravity, from, aim, targets, 0);
+	return exact.target >= 0 || help <= 0 ? exact : follow(walls, gravity, from, aim, targets, help);
 }
 
 } // namespace meshmaze

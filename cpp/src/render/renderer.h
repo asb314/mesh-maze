@@ -58,8 +58,13 @@ struct Scene {
 		double light = 1; // la que hay delante; a las de color no les hace falta
 	};
 	std::vector<Door> doors;
-	// Cuánto ha subido cada puerta secreta, de 0 a 1, en el orden en que se dieron a setPanels.
-	std::vector<double> secrets;
+	// Las puertas secretas, en el orden en que se dieron a setPanels. `openness`, de 0 a 1, es cuánto han subido; una pared
+	// agrietada no sube: con 1, queda el boquete.
+	struct SecretWall {
+		double openness = 0;
+		bool isCracked = false;
+	};
+	std::vector<SecretWall> secrets;
 	// Lo que tapa el hueco de cada ventana: el paisaje, si da afuera, y el vidrio.
 	struct Pane {
 		Panel hole;

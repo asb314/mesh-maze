@@ -34,11 +34,15 @@ DEATHS = {
 	"brute_death": ("boss", "ijklmno", 78),
 	"spider_death": ("spid", "jklmnopqr", 235),
 }
-# Dibujos sueltos, en el orden de ItemKind (core/weapon.h). Y los de una chispa y los de la sangre.
+# Dibujos sueltos: lo que se coge, en el orden de ItemKind (core/weapon.h); los de una chispa y los de la sangre; y un
+# barril, con sus luces encendidas y apagadas, y cómo explota.
 THINGS = {
 	"items": ["pista0", "shota0", "ammoa0"],
 	"impacts": ["puffa0", "puffb0", "puffc0", "puffd0", "bludc0", "bludb0", "bluda0"],
+	"barrel": ["bar1a0", "bar1b0", "bexpc0", "mislb0", "mislc0", "misld0"],
 }
+# Lo más ancho que puede ser uno: una explosión tiene que caber en el pasillo.
+WIDEST_THING = 80
 # El arma en la mano. Cada fotograma puede llevar otro encima: el fogonazo.
 HELD = {
 	"pistol": ["pisga0", "pisgb0+pisfa0", "pisgd0", "pisgc0", "pisgb0"],
@@ -132,7 +136,7 @@ def main():
 	for name, (creature, frames, widest) in DEATHS.items():
 		sheets[name] = [[shrink(cut(*find_sprite(folder, creature, frame, "0"), anchors), widest) for frame in frames]]
 	for name, files in THINGS.items():
-		sheets[name] = [[cut(folder / f"{file}.png", False, {}) for file in files]]
+		sheets[name] = [[shrink(cut(folder / f"{file}.png", False, {}), WIDEST_THING) for file in files]]
 	for name, files in HELD.items():
 		sheets[name] = [[cut_held(folder, anchors, file) for file in files]]
 	for name, rows in sheets.items():
