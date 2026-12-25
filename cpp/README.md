@@ -114,8 +114,8 @@ You get a different one each time. You choose the difficulty:
 |---|---|---|---|
 | Easy | 4 or 5 | nothing | 1 minute |
 | Medium | 5 or 6 | one guard, spider or door | 3 minutes |
-| Hard | 7 | two guards or spiders, or two doors | 7 minutes |
-| Extreme | 8 or 9 | three guards or spiders, or three doors | 11 minutes |
+| Hard | 7 | two guards or spiders, or two doors | 8 minutes |
+| Extreme | 8 or 9 | three guards or spiders, or three doors | 15 minutes |
 
 Except in the easy ones, there are also doors without a key, two or three for each guard, spider or locked door, and
 from one to three secret doors. Gravity and long corridors are left to chance and, except in the easy ones, so are the

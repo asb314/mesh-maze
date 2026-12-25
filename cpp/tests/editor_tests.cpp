@@ -82,9 +82,13 @@ bool isSound(const Blueprint& plan) {
 	}
 	for (const DoorPlan& door : plan.doors) {
 		// Cada puerta tapa un paso que existe, y no hay dos en el mismo sitio.
-		isRight = isRight && isInside(door.cell) && maze.hasLink(door.cell, door.direction) && door == doorAt(maze, door.cell, door.direction) &&
-				  std::count(plan.doors.begin(), plan.doors.end(), door) == 1 &&
+		isRight = isRight && isInside(door.cell) && maze.hasLink(door.cell, door.direction) && door == doorAt(maze, door.cell, door.direction, door.isSecret, door.isCracked, door.isAmbush) &&
+				  !(door.isCracked && door.isAmbush) && (!door.isSecret || axisOf(door.direction) != 1) &&
+				  std::count_if(plan.doors.begin(), plan.doors.end(), [&](const DoorPlan& other) { return other.cell == door.cell && other.direction == door.direction; }) == 1 &&
 				  std::none_of(plan.locks.begin(), plan.locks.end(), [&](const LockPlan& lock) { return lock.isAt(maze, door.cell, door.direction); });
+	}
+	for (const WindowPlan& window : plan.windows) {
+		isRight = isRight && isInside(window.cell) && !maze.hasLink(window.cell, window.direction); // donde hay pared
 	}
 	std::sort(things.begin(), things.end());
 	isRight = isRight && std::all_of(things.begin(), things.end(), isInside) &&
@@ -604,7 +608,7 @@ TEST_CASE("Miles de órdenes al azar nunca dejan un plano imposible") {
 				editor.redo();
 			} else {
 				editor.tool = static_cast<Tool>(random.below(kToolCount));
-				editor.lock = random.below(kMaxDoors + 1);
+				editor.lock = random.below(kLockOptionCount);
 				editor.way = random.below(kWayOptionCount);
 				editor.material = static_cast<Material>(random.below(kMaterialCount - 1));
 				editor.prop = static_cast<PropKind>(random.below(kPropKindCount));
@@ -614,6 +618,7 @@ TEST_CASE("Miles de órdenes al azar nunca dejan un plano imposible") {
 					editor.item = static_cast<ItemKind>(random.below(kItemKindCount));
 				}
 				editor.selectGuard(random.below(kMaxGuards + 1));
+				editor.setGuardKind(static_cast<GuardKind>(random.below(kGuardKindCount)));
 				editor.character.reset();
 				if (random.below(2) == 0) {
 					editor.character = static_cast<CharacterKind>(random.below(kCharacterKindCount));
