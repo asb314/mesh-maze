@@ -10,6 +10,7 @@ namespace meshmaze {
 
 enum class FigureKind {
 	Guard, Shooter, Hunter, Explorer, Robot, Critter, Spider, Spiderling,
+	Friend, // el del jugador; con `isInPain`, está disparando
 	Ghost,	// el jugador, en su mejor partida (core/ghost.h)
 	Item,	// un arma, munición o un poder que nadie ha cogido; `variant` es su ItemKind (core/weapon.h)
 	Barrel, // uno de los que explotan; con `isInPain`, está ardiendo
@@ -44,11 +45,11 @@ struct Figure {
 // criaturas tienen una columna por lado (de frente, girada 45°, de lado, casi de espaldas y de espaldas) y una fila por
 // paso; detrás van el gesto y, en las que se pueden matar, el dolor. Las demás son una fila de dibujos sueltos.
 enum class Sheet {
-	Serpent, Worm, Brute, Trilobite, Soldier, Marine, Walker, Orb, Spider,
+	Serpent, Worm, Brute, Trilobite, Soldier, Marine, Walker, Orb, Spider, Sailor,
 	SerpentDeath, WormDeath, BruteDeath, TrilobiteDeath, SoldierDeath, SpiderDeath,
 	Items, Impacts, Barrel, Fireball, Pistol, Shotgun,
 };
-inline constexpr int kSheetCount = 21;
+inline constexpr int kSheetCount = 22;
 struct SheetPlan {
 	const char* file;
 	int columns;

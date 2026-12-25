@@ -176,7 +176,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 
 	for (const ItemPlan& item : blueprint.items) {
 		if (item.kind != ItemKind::Barrel && item.kind != ItemKind::Idol && withLuck[item.cell] == kUnreachable) {
-			minor.push_back({false, isPower(item.kind) ? tr("There is a power that can't be reached") : tr("There is a weapon or a box of ammunition that can't be reached"), item.cell});
+			minor.push_back({false, isPower(item.kind) ? tr("There is a power that can't be reached") : item.kind == ItemKind::Friend ? tr("There is a friend who can't be reached") : tr("There is a weapon or a box of ammunition that can't be reached"), item.cell});
 			break; // con una basta: al arreglarla se verá la siguiente
 		}
 	}

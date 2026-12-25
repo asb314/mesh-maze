@@ -63,6 +63,7 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 	level.hunters = random.below(level.guards - level.shooters + 1);
 	level.fogs = random.below(recipe.hazards + 1);
 	level.cleverGuards = recipe.hazards > 1 && random.next() < 0.5;
+	level.hasFriend = level.guards + level.spiders > 0 && random.next() < 0.4;
 	return level;
 }
 

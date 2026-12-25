@@ -300,6 +300,12 @@ std::vector<float> makeSamples(Sound sound) {
 		addNote(samples, 0.12, 587, 0.25, 0.1);
 		addNote(samples, 0.24, 392, 0.5, 0.11);
 		break;
+	case Sound::Friend: // un silbido de saludo: sube, y otra vez, más arriba
+		addNote(samples, 0, 784, 0.18, 0.12);
+		addNote(samples, 0.14, 1047, 0.3, 0.12);
+		addNote(samples, 0.42, 784, 0.16, 0.12);
+		addNote(samples, 0.54, 1319, 0.6, 0.13);
+		break;
 	case Sound::Hurt:
 		addNoise(samples, 0, 0.08, 0.15, 0.7);
 		addGrowl(samples, 190, 120, 0.32, 0.5);

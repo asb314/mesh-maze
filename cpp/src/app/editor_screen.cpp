@@ -247,7 +247,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 	} else if (m_editor.tool == Tool::Crystal) {
 		addSample(tr("Crystal"), palette::kCyan, !m_editor.item, [this] { m_editor.item.reset(); });
 		const char* names[] = {
-			nameWeapon(Weapon::Pistol), nameWeapon(Weapon::Shotgun), tr("Ammunition"), tr("Explosive barrel"), tr("Idol: final escape"), tr("Invisibility"), tr("Night vision"), tr("Floor plan"),
+			nameWeapon(Weapon::Pistol), nameWeapon(Weapon::Shotgun), tr("Ammunition"), tr("Explosive barrel"), tr("Idol: final escape"), tr("Invisibility"), tr("Night vision"), tr("Floor plan"), tr("Friend"),
 		};
 		static_assert(std::size(names) == kItemKindCount);
 		for (int i = 0; i < kItemKindCount; ++i) {
@@ -788,6 +788,9 @@ std::string EditorScreen::helpText() const {
 	}
 	if (m_editor.tool == Tool::Crystal && m_editor.item == ItemKind::Idol) {
 		return tr("Click: the exit stays closed until someone takes it, and then the clock runs down. There is only one · Right button: remove");
+	}
+	if (m_editor.tool == Tool::Crystal && m_editor.item == ItemKind::Friend) {
+		return tr("Click: a friend who waits there, and then goes with the player and stuns whoever chases them. There is only one · Right button: remove");
 	}
 	if (m_editor.tool == Tool::Lock && m_editor.lock == kAmbushColor) {
 		return tr("Click near a side of the cell: a wall that opens when the player takes the nearest thing · Right button: remove");

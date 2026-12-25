@@ -107,6 +107,16 @@ void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time) {
 		}
 		return;
 	}
+	if (kind == ItemKind::Friend) { // la cabeza, los hombros y las piernas
+		scene.addRing(base + Vec3{0, 0.13, 0}, {std::cos(time) * 0.06, 0, std::sin(time) * 0.06}, {0, 0.06, 0}, color, 4);
+		for (const double x : {-0.09, 0.09}) {
+			const Vec3 out = {x * std::cos(time), 0, x * std::sin(time)};
+			scene.addLine(base + Vec3{0, 0.05, 0}, base + out + Vec3{0, -0.02, 0}, color, 5);
+			scene.addLine(base + Vec3{0, -0.06, 0}, base + out * 0.6 + Vec3{0, -0.18, 0}, color, 5);
+		}
+		scene.addLine(base + Vec3{0, 0.05, 0}, base + Vec3{0, -0.06, 0}, color, 5);
+		return;
+	}
 	if (kind == ItemKind::Idol) {
 		scene.addRing(base + Vec3{0, 0.12, 0}, {0.07, 0, 0}, {0, 0.07, 0}, color, 4);
 		scene.addRing(base + Vec3{0, 0.12, 0}, {0, 0, 0.07}, {0, 0.07, 0}, color, 4);
@@ -156,7 +166,7 @@ void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time) {
 // Por el suelo, las que nadie ha cogido.
 void addItems(Scene& scene, const Session& session, WallView view, double time) {
 	for (const Item& item : session.items()) {
-		if (item.taken) {
+		if (item.taken || item.kind == ItemKind::Friend) { // el amigo es una figura más
 			continue;
 		}
 		const Vec3 center = centerOf(session.maze().cellOf(item.cell));
@@ -387,6 +397,17 @@ void addFigures(Scene& scene, const Session& session, double blend, double time)
 		if (guard.isAlive()) {
 			addGuardLight(scene, guard, stance.position, time);
 		}
+	}
+	if (const std::optional<Friend>& companion = session.companion()) {
+		const Stance stance = companion->stanceAt(blend);
+		scene.figures.push_back({
+			.kind = FigureKind::Friend,
+			.isFloating = !session.hasGravity(),
+			.stance = stance,
+			.isGesturing = companion->isAiming(),
+			.isInPain = companion->secondsSinceShot() < 0.15,
+			.light = std::max(roomLightAt(session, stance.position), 0.3), // lleva un farol, como los exploradores
+		});
 	}
 	constexpr FigureKind kKinds[] = {FigureKind::Explorer, FigureKind::Robot, FigureKind::Critter}; // en el orden de CharacterKind
 	static_assert(std::size(kKinds) == kCharacterKindCount);

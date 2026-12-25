@@ -161,6 +161,11 @@ void drawItemIcon(Canvas& canvas, float x, float y, ItemKind kind, const Rgba& c
 		}
 		fill(12, -2, 6, 3, 0);
 		break;
+	case ItemKind::Friend: // la gorra, la cara y los hombros
+		fill(8, -13, 14, 5, 2.5f);
+		fill(10, -9, 10, 9, 4);
+		fill(5, 1, 20, 11, 4);
+		break;
 	case ItemKind::Plan: // una hoja con un camino
 		fill(3, -10, 24, 20, 2);
 		canvas.fillRect({x + 7 * size, y - 5 * size, 3 * size, 11 * size}, palette::kDark);
@@ -309,6 +314,16 @@ void drawEscapeAlarm(Canvas& canvas, const Session& session) {
 	}
 }
 
+// Una casilla con lo que lleva el jugador: el dibujo y una barra que se vacía o se llena.
+void drawGauge(Canvas& canvas, float top, ItemKind kind, double part) {
+	const Rgba& color = palette::kItems[static_cast<int>(kind)];
+	canvas.fillRect({14, top, 150, 34}, palette::kPanel, 10);
+	drawItemIcon(canvas, 22, top + 17, kind, color, 0.9f);
+	canvas.fillRect({58, top + 13, 94, 8}, palette::kButton, 4);
+	canvas.fillRect({58, top + 13, 94 * static_cast<float>(part), 8}, color, 4);
+}
+
+// Los poderes, con lo que les queda, y el amigo, con lo que lleva recargado.
 void drawPowers(Canvas& canvas, const Session& session) {
 	const Rgba veils[] = {{0.55f, 0.65f, 1.0f, 0.13f}, {0.05f, 0.8f, 0.2f, 0.16f}}; // en el orden de Power
 	const ItemKind kinds[] = {ItemKind::Invisibility, ItemKind::NightVision};
@@ -323,12 +338,11 @@ void drawPowers(Canvas& canvas, const Session& session) {
 		if (left > 4 || std::fmod(left, 0.5) > 0.2) {
 			canvas.fillRect({0, 0, canvas.width(), Canvas::kHeight}, veils[i]);
 		}
-		const Rgba& color = palette::kItems[static_cast<int>(kinds[i])];
-		canvas.fillRect({14, top, 150, 34}, palette::kPanel, 10);
-		drawItemIcon(canvas, 22, top + 17, kinds[i], color, 0.9f);
-		canvas.fillRect({58, top + 13, 94, 8}, palette::kButton, 4);
-		canvas.fillRect({58, top + 13, 94 * static_cast<float>(left / kPowerSeconds[i]), 8}, color, 4);
+		drawGauge(canvas, top, kinds[i], left / kPowerSeconds[i]);
 		top += 40;
+	}
+	if (session.hasCompanion()) {
+		drawGauge(canvas, top, ItemKind::Friend, session.companion()->readiness());
 	}
 }
 
@@ -338,8 +352,14 @@ void drawGoalMarker(Canvas& canvas, const Session& session, const Camera& camera
 }
 
 void drawGuardMarkers(Canvas& canvas, const Session& session, const Camera& camera) {
+	// Con un amigo, también los que están cerca aunque no hayan visto al jugador: es él quien avisa.
+	const std::vector<int> steps = session.hasCompanion() ? stepsFrom(session.layout(), session.currentCell()) : std::vector<int>();
+	const Rgba& warning = palette::kItems[static_cast<int>(ItemKind::Friend)];
 	for (const Guard& guard : session.guards()) {
-		if (guard.isChasing()) {
+		const bool isNear = guard.isAlive() && !steps.empty() && steps[session.layout().indexAt(guard.position())] <= kFriendWarning;
+		if (isNear && guard.isResting()) {
+			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("stunned"), warning);
+		} else if (guard.isChasing()) {
 			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, guard.isAiming() ? tr("aiming") : tr("chasing"), palette::kRed); // encima
 		} else if (guard.isCutting()) {
 			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("cutting you off"), palette::kPlanHatch);
@@ -347,6 +367,8 @@ void drawGuardMarkers(Canvas& canvas, const Session& session, const Camera& came
 			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("looking for you"), palette::kPlanHatch);
 		} else if (guard.isSearching()) {
 			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("heard you"), palette::kPlanHatch);
+		} else if (isNear) {
+			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("nearby"), warning);
 		}
 	}
 }

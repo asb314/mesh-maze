@@ -388,6 +388,12 @@ inline const std::vector<Cell> kSentriesPlan = {
 	{2, 1, 0}, {7, 1, 0}, {7, 1, 4}, {4, 1, 4}, // sigue la vuelta, con él detrás, hasta la puerta
 };
 
+// «Buena compañía» (h27): recoge al amigo y, en cada tramo, sigue recto. Entre uno y otro, a un cuarto, a que recargue.
+inline const std::vector<Cell> kCompanyPlan = {
+	{2, 0, 0}, {2, 0, 1}, {2, 0, 0}, {10, 0, 0}, {10, 0, 1}, {8, 0, 1}, {10, 0, 1},
+	{0, 0, 2}, {0, 0, 3}, {2, 0, 3}, {0, 0, 3}, {0, 0, 4}, {10, 0, 4}, {10, 0, 5}, {8, 0, 5}, {10, 0, 5}, {10, 0, 6}, {1, 0, 6},
+};
+
 // Y «La alarma» (h26): se deja ver en el cruce y, mientras lo buscan por allí, da la vuelta por abajo hasta la salida.
 inline const std::vector<Cell> kAlarmPlan = {
 	{0, 0, 0}, {3, 0, 0}, {3, 0, 2}, {3, 0, 0}, {5, 0, 0}, {5, 0, 3}, // dos cristales; con el segundo, lo ven

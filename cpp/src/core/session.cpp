@@ -170,6 +170,9 @@ void Session::placeThings(const CornerList& corners) {
 			m_barrels.push_back({item.cell, standInCorner(layout(), item.cell, corners[item.cell])});
 		} else {
 			m_items.push_back({item.kind, item.cell});
+			if (item.kind == ItemKind::Friend) {
+				m_friend.emplace(layout(), item.cell);
+			}
 		}
 	}
 }
@@ -247,6 +250,7 @@ void Session::step(const PlayerInput& input, double seconds) {
 	if (m_started && !m_finished) {
 		callHunters(seconds);
 		stepGuards(seconds);
+		stepFriend(seconds);
 		stepFireballs(seconds);
 		stepSpiderlings(seconds);
 		stepBarrels(seconds);
@@ -390,6 +394,9 @@ void Session::sendToStart(GameEvent reason) {
 		item.taken = item.taken && item.kind != ItemKind::Idol;
 	}
 	standAtStart();
+	if (hasCompanion()) {
+		m_friend->comeTo(layout(), m_current); // vuelve con él
+	}
 	for (Guard& guard : m_guards) {
 		guard.reset(m_maze);
 	}
@@ -683,6 +690,29 @@ void Session::stepCharacters(double seconds) {
 	}
 }
 
+// El amigo solo dispara a quien persigue al jugador, y de todos los que ve, al que está más cerca de él.
+void Session::stepFriend(double seconds) {
+	if (!m_friend) {
+		return;
+	}
+	const int cell = layout().indexAt(m_friend->position());
+	const auto distanceTo = [&](const Guard& guard) { return length(guard.position() - m_position); };
+	Guard* nearest = nullptr;
+	for (Guard& guard : m_guards) {
+		const bool isThreat = guard.isAlive() && guard.isChasing() && canSee(m_walls, hasGravity(), cell, layout().indexAt(guard.position()), kFriendSight);
+		if (isThreat && (!nearest || distanceTo(guard) < distanceTo(*nearest))) {
+			nearest = &guard;
+		}
+	}
+	const std::optional<Vec3> threat = nearest ? std::optional(nearest->position()) : std::nullopt;
+	if (m_friend->step({layout(), hasGravity(), m_position, m_lastCell, threat}, seconds)) {
+		nearest->hurt(0);
+		nearest->rest(kStunSeconds);
+		m_impacts.push_back({nearest->position()});
+		m_events.push_back(GameEvent::FriendFired);
+	}
+}
+
 bool Session::isGuided() const {
 	return std::any_of(m_characters.begin(), m_characters.end(), [](const Character& character) { return character.pointing().has_value(); });
 }
@@ -898,6 +928,10 @@ void Session::take(Item& item) {
 		m_discovery.learn(m_layout);
 		m_events.push_back(GameEvent::PlanTaken);
 		break;
+	case ItemKind::Friend:
+		m_friend->join();
+		m_events.push_back(GameEvent::FriendJoined);
+		break;
 	}
 }
 
@@ -992,7 +1026,7 @@ void Session::touchDoors(double seconds) {
 		};
 		const auto isAliveNear = [&](const auto& someone) { return someone.isAlive() && isNear(someone); };
 		const bool isPushed = isNear(*this) || std::any_of(m_guards.begin(), m_guards.end(), isAliveNear) ||
-							  std::any_of(m_spiderlings.begin(), m_spiderlings.end(), isAliveNear) || std::any_of(m_characters.begin(), m_characters.end(), isNear);
+							  std::any_of(m_spiderlings.begin(), m_spiderlings.end(), isAliveNear) || std::any_of(m_characters.begin(), m_characters.end(), isNear) || (m_friend && isNear(*m_friend));
 		door.wait = isPushed ? kDoorWait : door.wait - seconds;
 		if (door.isOpen && door.wait <= 0 && isInDoorway(door)) {
 			door.wait = kDoorWait;

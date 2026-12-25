@@ -110,6 +110,7 @@ inline constexpr Rgba kItems[] = {
 	{0.72f, 0.6f, 1.0f},
 	{0.4f, 1.0f, 0.5f},
 	{0.92f, 0.88f, 0.72f},
+	{0.36f, 0.6f, 1.0f},
 };
 static_assert(std::size(kItems) == kItemKindCount);
 inline constexpr Color3 kIdol = {1.0f, 0.74f, 0.2f};

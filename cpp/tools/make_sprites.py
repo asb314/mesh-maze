@@ -27,6 +27,7 @@ CAST = {
 	"walker": ("bspi", "abcdef" "a"),
 	"orb": ("skul", "ab" "c"),
 	"spider": ("spid", "abcdef" "h" "i"),
+	"sailor": ("sswv", "abcd" "f" "g"),  # en vez del dolor, el disparo
 }
 SIDES = "12345"
 # Cómo caen las que se pueden matar: los fotogramas y lo más ancho que puede ser uno, para que quepa en el pasillo.

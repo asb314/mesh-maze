@@ -76,6 +76,7 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"walker", 5, 7, 6, 0.34},
 		{"orb", 5, 3, 2, 0.32},
 		{"spider", 5, 8, 6, 0.57},
+		{"sailor", 5, 6, 4, 0.72},
 		{"serpent_death", 5, 1, 0, 0.79},
 		{"worm_death", 6, 1, 0, 0.73},
 		{"brute_death", 7, 1, 0, 0.87},
@@ -109,6 +110,8 @@ Sheet sheetOf(const Figure& figure) {
 	case FigureKind::Explorer:
 	case FigureKind::Ghost:
 		return Sheet::Marine;
+	case FigureKind::Friend:
+		return Sheet::Sailor;
 	case FigureKind::Robot:
 		return Sheet::Walker;
 	case FigureKind::Critter:

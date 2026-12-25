@@ -60,6 +60,7 @@ struct Level {
 	int hunters = 0;	  // ...y cuántos cortan el paso (guard.h)
 	int fogs = 0;		  // bancos de niebla (fog.h)
 	bool cleverGuards = false; // trabajan en equipo (search.h)
+	bool hasFriend = false;	   // alguien espera al jugador para acompañarlo (friend.h)
 	// Si está hecho a mano, su dibujo (handmade_levels.h). Entonces solo cuentan el nombre y el consejo.
 	const char* drawing = nullptr;
 };

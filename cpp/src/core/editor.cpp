@@ -288,7 +288,7 @@ void Editor::apply(const Spot& spot) {
 			std::erase_if(plan.items, [&](const ItemPlan& other) { return other.cell == cell; });
 		} else if (makeRoom(cell)) {
 			if (item) {
-				std::erase_if(plan.items, [&](const ItemPlan& other) { return *item == ItemKind::Idol && other.kind == *item; }); // solo hay uno
+				std::erase_if(plan.items, [&](const ItemPlan& other) { return isUnique(*item) && other.kind == *item; });
 				plan.items.push_back({*item, cell});
 			} else {
 				plan.crystals.push_back(cell);

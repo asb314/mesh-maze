@@ -60,6 +60,8 @@ std::string describeItem(ItemKind kind) {
 		return tr("Nobody can see you for a while. Don't shoot, and don't bump into them");
 	case ItemKind::NightVision:
 		return tr("You can see in the dark for a while");
+	case ItemKind::Friend:
+		return tr("A friend! They warn you of the guards nearby and, every so often, stop the one chasing you");
 	default:
 		return tr("A map of the whole maze · {map}: look at it");
 	}

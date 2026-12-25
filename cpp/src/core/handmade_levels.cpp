@@ -1637,4 +1637,39 @@ SSSSSBBBMMM
 SSSSSBBBMMM
 )";
 
+// Buena compañía. Un solo pasillo que va y viene, con un vigilante en cada tramo: sin el amigo no hay por dónde pasar. Entre
+// tramo y tramo hay un cuarto donde esconderse mientras recarga.
+const char* const kCompanyDrawing = R"(mesh-maze 1
+gravity: yes
+guard 1: route 9,1,3
+guard 2: route 3,1,5
+guard 3: route 9,1,7
+
+floor 1
++---+---+---+---+---+---+---+---+---+---+---+
+| S                                         |
++---+---+   +---+---+---+---+---+---+---+   +
+|   |   | @ |   |   |   |   |   | *         =
++---+---+---+---+---+---+---+---+---+---+   +
+|         1                                 |
++   +---+---+---+---+---+---+---+---+---+---+
+=         * |   |   |   |   |   |   |   |   |
++   +---+---+---+---+---+---+---+---+---+---+
+|                                 2         |
++---+---+---+---+---+---+---+---+---+---+   +
+|   |   |   |   |   |   |   |   | *         =
++---+---+---+---+---+---+---+---+---+---+   +
+| E       3                                 |
++---+---+---+---+---+---+---+---+---+---+---+
+
+walls 1
+WWWWWWWWWWW
+WWWWWWWWWWW
+BBBBBBBBBBB
+BBBBBBBBBBB
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+)";
+
 } // namespace meshmaze

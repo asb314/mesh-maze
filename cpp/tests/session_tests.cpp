@@ -20,8 +20,8 @@ bool reachDoorstep(Session& session, const Level& level) {
 	if (level.id == "h05") {
 		return bot.follow(kSentriesPlan) && bot.openDoors();
 	}
-	if (level.id == "h26") {
-		return bot.follow(kAlarmPlan);
+	if (level.id == "h26" || level.id == "h27") {
+		return bot.follow(level.id == "h26" ? kAlarmPlan : kCompanyPlan);
 	}
 	if (level.id == "h21" && !bot.goTo(findItem(session, ItemKind::Invisibility))) {
 		return false; // sin ella no se pasa por delante de los centinelas
@@ -57,7 +57,7 @@ TEST_CASE("Todos los niveles se pueden terminar con las tres estrellas") {
 		Session full(level);
 		CHECK((level.drawing || static_cast<int>(full.crystals().size()) == level.crystals));
 		Bot fullBot(full);
-		if (level.id == "h05" || level.id == "h26") {
+		if (level.id == "h05" || level.id == "h26" || level.id == "h27") {
 			REQUIRE(reachDoorstep(full, level)); // de paso, los coge todos
 		}
 		if (level.id == "h21") {

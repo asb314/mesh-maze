@@ -8,6 +8,7 @@
 #include "core/escape.h"
 #include "core/fire.h"
 #include "core/fog.h"
+#include "core/friend.h"
 #include "core/lift.h"
 #include "core/lock.h"
 #include "core/power.h"
@@ -423,6 +424,9 @@ Blueprint createBlueprint(const Level& level) {
 	placePowers(blueprint, level.powers);
 	placeAmbushes(blueprint, level.ambushes);
 	placeFog(blueprint, level.fogs);
+	if (level.hasFriend) {
+		placeFriend(blueprint);
+	}
 	return blueprint;
 }
 

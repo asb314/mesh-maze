@@ -17,6 +17,9 @@ inline constexpr double kGuardReach = 0.4;
 inline constexpr int kGuardHealth = 4;
 inline constexpr int kSpiderHealth = 8;
 
+// Los segundos que descansa una araña después de picar.
+inline constexpr double kGuardRest = 2.5;
+
 // Las clases de vigilante.
 enum class GuardKind {
 	Plain,	 // persigue al jugador y, si lo toca, lo atrapa
@@ -40,8 +43,9 @@ public:
 	// puertas abiertas, por donde se mueve, y `maze`, tal como está ahora, lo que le deja ver. `sight` es a cuántas
 	// celdas descubre al jugador: menos si está a oscuras (ver sightAt, en light.h).
 	bool step(const Maze& layout, const Maze& maze, bool gravity, const Vec3& player, double seconds, int sight = kGuardSight);
-	// Se olvida del jugador y se queda quieto un rato. Lo hace una araña después de picar.
-	void rest();
+	// Se olvida del jugador y se queda quieto un rato, sin tocar a nadie. Lo hace una araña después de picar, y a cualquiera si le
+	// da el amigo del jugador.
+	void rest(double seconds = kGuardRest);
 	// Vuelve a su sitio y se olvida del jugador. Las heridas no se le curan, y los muertos se quedan donde están.
 	void reset(const Maze& maze);
 	// Ha oído un disparo en esa celda: si no tiene nada mejor que hacer, va a ver.
@@ -67,6 +71,7 @@ public:
 	GuardKind kind() const { return m_kind; }
 	bool isAlive() const { return m_health > 0; }
 	bool isInPain() const { return m_pain > 0; }
+	bool isResting() const { return m_rest > 0; }
 	double secondsDead() const { return m_dead; }
 	const Vec3& position() const { return m_traveler.position(); }
 	Stance stanceAt(double blend) const { return m_traveler.stanceAt(blend); }

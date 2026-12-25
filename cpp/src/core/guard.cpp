@@ -15,7 +15,6 @@ constexpr double kAlertPause = 0.6;
 // Al dejar de verlo aún lo sigue este tiempo: un par de esquinas.
 constexpr double kMemorySeconds = 2.5;
 constexpr double kPatrolPause = 0.8;
-constexpr double kRestSeconds = 2.5;
 constexpr double kPainSeconds = 0.25;
 // Al oír un disparo se vuelve un momento a escuchar y luego va, más despacio que persiguiendo.
 constexpr double kHearingPause = 0.5;
@@ -80,9 +79,9 @@ void Guard::calmDown() {
 	m_hasShot = false;
 }
 
-void Guard::rest() {
+void Guard::rest(double seconds) {
 	m_memory = 0;
-	m_rest = kRestSeconds;
+	m_rest = seconds;
 	calmDown();
 }
 

@@ -476,6 +476,14 @@ void App::playEvents() {
 			m_sounds.play(Sound::Power);
 			m_notices.showItem(ItemKind::Plan);
 			break;
+		case GameEvent::FriendJoined:
+			m_sounds.play(Sound::Friend);
+			m_notices.showItem(ItemKind::Friend);
+			break;
+		case GameEvent::FriendFired:
+			m_sounds.play(Sound::Shot);
+			m_sounds.play(Sound::Hurt);
+			break;
 		case GameEvent::PowerEnded:
 			m_sounds.play(Sound::PowerEnd);
 			break;

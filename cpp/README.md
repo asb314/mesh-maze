@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
-The full game: 3D mazes with corridors in all six directions. It has 47 levels with three stars each,
-twenty-six of them drawn by hand, random mazes in four difficulties, a maze of the day and a level editor. It grew out of the
+The full game: 3D mazes with corridors in all six directions. It has 48 levels with three stars each,
+twenty-seven of them drawn by hand, random mazes in four difficulties, a maze of the day and a level editor. It grew out of the
 [web version](../README.md), which stays separate as a prototype.
 
 The game starts in English. For Spanish: "Options" → "Language".
@@ -74,7 +74,7 @@ What you have seen is worked out in `src/core/discovery.cpp`, and the floors are
 
 ### The levels drawn by hand
 
-A generator makes 21 of the levels, and they introduce the rules. The other twenty-six are drawn by hand, and each
+A generator makes 21 of the levels, and they introduce the rules. The other twenty-seven are drawn by hand, and each
 one is built around one idea:
 
 | Level | The idea |
@@ -102,9 +102,10 @@ one is built around one idea:
 | 41 · Crossfire | two shooters shut in behind an opening, at the end of the two corridors you have to walk: you go from corner to corner, between one ball and the next |
 | 42 · The pincer | the key is at the far end and its door, next to the start; one guard chases you and two hunters wait for you on the way back |
 | 43 · The marsh | a guard in the middle watches two streets at once, and you can only cross them unseen where the fog is thick |
-| 44 · The alarm | three clever guards: if one sees you, they all come, and the way to the exit is left free for whoever goes around |
-| 46 · The mirror | both floors are the same: you learn the way downstairs, with no guards |
-| 47 · The heist | a bit of everything, with an optional door |
+| 44 · Good company | a single corridor with a guard in each stretch: you only get past with your [friend](#a-friend), hiding while they reload |
+| 45 · The alarm | three clever guards: if one sees you, they all come, and the way to the exit is left free for whoever goes around |
+| 47 · The mirror | both floors are the same: you learn the way downstairs, with no guards |
+| 48 · The heist | a bit of everything, with an optional door |
 
 You can leave them for later: finishing the generated ones is enough to go on.
 
@@ -130,7 +131,7 @@ many pairs of [teleporters](#teleporters), how many cells with a [burning floor]
 [lifts](#lifts) and banks of [fog](#fog) there are, how many of the guards are [shooters or
 hunters](#shooters-and-hunters), whether you have to escape with the [idol](#the-idol-and-the-escape) or find some
 [powers](#powers), and whether someone waits for you in an [ambush](#ambushes). In half of the hard and extreme
-ones, the guards are [clever](#clever-guards). With "Custom" you choose everything by hand, from size 3 to 12.
+ones, the guards are [clever](#clever-guards), and sometimes a [friend](#a-friend) waits for you. With "Custom" you choose everything by hand, from size 3 to 12.
 
 The difficulties are in `src/core/difficulty.cpp`.
 
@@ -161,7 +162,7 @@ the maze is 2D.
 | `1` | Passages | dragging opens a corridor; a click next to a wall removes it or puts it back | dragging closes it |
 | `2` | Ways up, floor | opens the way to the floor above, with a ladder or a lift; or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn | closes the way; removes the teleporter or the fire |
 | `3` `4` | Start and exit | places or drags them | |
-| `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol or a power: the one chosen on the left; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
+| `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power or a [friend](#a-friend): the one chosen on the left; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter or hunter; explorers, robots and critters: adds or drags one | removes it |
 | `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, and back. With "no key", "secret", "cracked" and "ambush", as many as you like. "Window" and "no glass" put a window, also in the outer walls | removes it; where there was a secret, a cracked one or an ambush, it leaves the wall |
 | `8` | Walls | what the walls of that cell are made of | makes them plain |
@@ -230,6 +231,7 @@ floor 2
 - `R` the [idol](#the-idol-and-the-escape), only one, and `escape: 40`, a line above the drawing: the seconds to get out with it. Without that
   line, the game works them out from the distance.
 - `I` invisibility, `N` night vision and `M` a map of the level: the [powers](#powers).
+- `@` a [friend](#a-friend), only one.
 - `a` `b` `c` are the keys, and `A` `B` `C`, their doors: violet, orange and white. A door goes in the gap of
   a wall, or in place of `^` if it is in a hatch.
 - `levers: a c`, a line above the drawing: those keys are [levers](#levers).
@@ -321,7 +323,7 @@ To change their speed or their memory, see the top of `src/core/guard.cpp`.
 
 ### Clever guards
 
-From level 44 to the end, and in half of the hard and extreme random mazes, the guards work as a team. The sign at the top
+From level 45 to the end, and in half of the hard and extreme random mazes, the guards work as a team. The sign at the top
 left says so. It goes for every kind of guard, spiders too.
 
 - When one spots you, it calls the others: those less than 10 steps away come to see.
@@ -426,6 +428,22 @@ They wander around every level and do no harm. With gravity they walk; without i
 
 How many there are is in `src/core/blueprint.cpp`; how they behave, in `src/core/character.cpp`.
 
+### A friend
+
+In level 44 and in some random mazes with guards, someone waits for you: a sailor with a red beret. Go up to them and
+they come with you.
+
+- They walk behind you and step into a corner to let you pass. If they fall behind, for example when you take a
+  teleporter, they turn up again next to you.
+- They warn you of the guards less than 6 steps away: a blue sign over each one says "nearby", even if there is a wall
+  in between.
+- If they see the one chasing you, up to 4 cells away, they shoot. The guard is stunned for 5 seconds: it forgets you,
+  and you can walk past it.
+- They need 10 seconds to reload. The bar at the top left shows it.
+- Nobody hurts them. If you get caught, they go back to the start with you.
+
+How they behave is in `src/core/friend.cpp`, and the times, in `friend.h`.
+
 ### What they look like
 
 Guards, spiders, characters, weapons and barrels are drawn as in DOOM: flat pictures that always face you, with each
@@ -440,13 +458,13 @@ its size, is in `src/render/figure.cpp`.
 ### Keys and doors
 
 There are violet, orange and white doors, and each one opens with the key of its color. They appear from
-level 29 on, except in 30, 37, 38, 39, 41, 43, 44 and 46, and in random mazes (from 0 to 3).
+level 29 on, except in 30, 37, 38, 39, 41, 43, 44, 45 and 47, and in random mazes (from 0 to 3).
 
 - You pick up keys by passing over them. If you have its key, a door opens by itself when you get close, and
   it never closes again.
 - The key of a door is always before it, so you cannot get locked in.
 - The only doors with a key are the ones on the way to the exit: you have to open them all. The exception is the
-  white door in level 47, which only hides a crystal.
+  white door in level 48, which only hides a crystal.
 - The top of the screen shows which keys you have. The key light that leads to a closed door is hollow, with a
   border of the door's color, and the map shows the keys and the doors you have seen.
 - The hint leads to the next thing you need: the key, its door or the exit.
@@ -544,7 +562,7 @@ How they open is in `touchDoors` (`src/core/session.cpp`); where they go, in `sr
 ### Secret doors
 
 As in DOOM, some walls are doors. Stand in front of one and push it with `E`: it goes up into the ceiling and stays
-open. They are in levels 25, 28, 31, 33 and 45, and in random mazes (up to 5).
+open. They are in levels 25, 28, 31, 33 and 46, and in random mazes (up to 5).
 
 - **How to spot one**: it does not quite fit, and leaves a thin slit all around, just inside its edges. In the solid
   and DOOM views the slit is dark; in the mesh view, a brighter line. It also has no cracks, pipes or objects.
@@ -574,7 +592,7 @@ What opens each one, and where they go in random mazes, is in `src/core/ambush.c
 
 Some walls have a window. The ones in the outer walls show a landscape: mountains, woods and lakes. The others show another
 part of the maze, one that takes a while to reach. Some have no glass: they are just an opening. They are in every level
-made by the generator, in level 27, from 35 to 44 and in random mazes; "Custom" can turn them off.
+made by the generator, in level 27, from 35 to 45 and in random mazes; "Custom" can turn them off.
 
 - Nobody goes through a window, with or without glass.
 - **You see through them, and so do the guards**: one that spots you through a window comes for you the long way around.

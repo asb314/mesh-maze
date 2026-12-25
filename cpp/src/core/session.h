@@ -8,6 +8,7 @@
 #include "core/door.h"
 #include "core/fire.h"
 #include "core/fireball.h"
+#include "core/friend.h"
 #include "core/guard.h"
 #include "core/level.h"
 #include "core/lift.h"
@@ -37,7 +38,7 @@ enum class GameEvent {
 	DoorMoved, SecretFound, WallPushed, WeaponTaken, AmmoTaken, WeaponChanged, PistolFired, ShotgunFired, GunEmpty, EnemyHurt, EnemyKilled,
 	GlassBroken, CrackPushed, Exploded, Blasted, BlownUp, LeverPulled, Teleported, Burned, BurnedUp, LiftMoved,
 	IdolTaken, ExitBlocked, EscapeTick, TimeOut, InvisibilityTaken, NightVisionTaken, PlanTaken, PowerEnded,
-	AmbushSprung, FireballThrown, FireballBurst, Scorched, ShotDown,
+	AmbushSprung, FireballThrown, FireballBurst, Scorched, ShotDown, FriendJoined, FriendFired,
 };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita
@@ -127,6 +128,9 @@ public:
 	double powerLeft(Power power) const { return m_powerLeft[static_cast<int>(power)]; }
 	bool hasPower(Power power) const { return powerLeft(power) > 0; }
 	const std::vector<Character>& characters() const { return m_characters; }
+	// El amigo que espera en algún sitio o que ya lo acompaña, si lo hay.
+	const std::optional<Friend>& companion() const { return m_friend; }
+	bool hasCompanion() const { return m_friend && m_friend->isFollowing(); }
 	// ¿Hay algún explorador señalándole el camino?
 	bool isGuided() const;
 	const std::vector<Lock>& locks() const { return m_locks; }
@@ -252,6 +256,7 @@ private:
 	int sightFrom(const Vec3& position) const;
 	double pace() const;
 	void stepCharacters(double seconds);
+	void stepFriend(double seconds);
 	Light lightHere() const { return m_lights[m_current]; }
 
 	Blueprint m_blueprint;
@@ -287,6 +292,7 @@ private:
 	std::vector<Spiderling> m_spiderlings; // seguidas las de cada madre, en el orden de m_guards
 	int m_hearts = kHearts;
 	std::vector<Character> m_characters;
+	std::optional<Friend> m_friend;
 	int m_timesCaught = 0;
 	bool m_hasFlashlight = true;
 	bool m_isFlashlightOn = false;
