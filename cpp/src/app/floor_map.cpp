@@ -78,6 +78,7 @@ Blueprint describeKnown(const Session& session, bool showAll) {
 			plan.windows.push_back({window.cell, window.direction, window.glass == Window::Glass::Whole});
 		}
 	}
+	std::erase_if(plan.traps, [&](const TrapPlan& trap) { return !isSideKnown(trap.cell, oppositeOf(trap.direction)); });
 	return plan;
 }
 

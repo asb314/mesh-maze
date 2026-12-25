@@ -3,6 +3,7 @@
 #include "core/fire.h"
 #include "core/lift.h"
 #include "core/teleport.h"
+#include "core/trap.h"
 #include "core/window.h"
 
 #include <algorithm>
@@ -90,6 +91,13 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 			}
 		}
 	}
+	for (const auto& [one, other] : {std::pair{&after.traps, &before.traps}, {&before.traps, &after.traps}}) {
+		for (const TrapPlan& trap : *one) {
+			if (std::find(other->begin(), other->end(), trap) == other->end()) {
+				return trap.cell;
+			}
+		}
+	}
 	for (int color = 0; color < kMaxDoors; ++color) {
 		const LockPlan& one = after.locks[color];
 		const LockPlan& other = before.locks[color];
@@ -121,6 +129,7 @@ void Editor::begin() {
 
 void Editor::commit() {
 	std::erase_if(m_blueprint.windows, [&](const WindowPlan& other) { return !fitsWindow(m_blueprint, other.cell, other.direction); });
+	std::erase_if(m_blueprint.traps, [&](const TrapPlan& other) { return !fitsTrap(m_blueprint, other.cell, other.direction); });
 	for (TeleportPlan& pair : m_blueprint.teleports) {
 		for (const int cell : {pair.one, pair.other}) {
 			if (cell >= 0 && !fitsTeleport(m_blueprint, cell)) {
@@ -456,6 +465,10 @@ void Editor::applyLock(const Spot& spot) {
 		}
 		return;
 	}
+	if (m_isErasing ? plan.findTrap(spot.cell, spot.direction) != nullptr : lock == kTrapColor) {
+		applyTrap(spot);
+		return;
+	}
 	if (m_isErasing ? plan.findWindow(spot.cell, spot.direction) != nullptr : lock >= kGlassColor) {
 		applyWindow(spot);
 		return;
@@ -503,9 +516,35 @@ void Editor::applyWindow(const Spot& spot) {
 	}
 }
 
-// ¿Cabe ese objeto, contando con las ventanas?
+// Un lanzaclavos en esa pared, que dispara hacia la celda desde la que se señala. Lo que hubiera ahí se quita.
+void Editor::applyTrap(const Spot& spot) {
+	Blueprint& plan = m_blueprint;
+	const auto removeOld = [&] {
+		if (const TrapPlan* old = plan.findTrap(spot.cell, spot.direction)) {
+			plan.traps.erase(plan.traps.begin() + (old - plan.traps.data()));
+		}
+	};
+	if (m_isErasing) {
+		removeOld();
+		return;
+	}
+	Blueprint walled = plan; // para saber si cabe cuando ya no haya paso
+	walled.windows.clear();
+	if (plan.layout.hasLink(spot.cell, spot.direction)) {
+		setLink(walled.layout, spot.cell, spot.direction, false);
+	}
+	if (fitsTrap(walled, spot.cell, oppositeOf(spot.direction))) {
+		removeOld();
+		const WindowPlan window = windowAt(plan.layout, spot.cell, spot.direction);
+		std::erase_if(plan.windows, [&](const WindowPlan& other) { return other.cell == window.cell && other.direction == window.direction; });
+		setPassage(spot.cell, spot.direction, false);
+		plan.traps.push_back({spot.cell, oppositeOf(spot.direction)});
+	}
+}
+
+// ¿Cabe ese objeto, contando con las ventanas y los lanzaclavos?
 bool Editor::fitsHere(const Prop& other) const {
-	return fitsProp(m_blueprint.layout, other) && !m_blueprint.findWindow(other.cell, other.wall);
+	return fitsProp(m_blueprint.layout, other) && !m_blueprint.findWindow(other.cell, other.wall) && !m_blueprint.findTrap(other.cell, other.wall);
 }
 
 // El objeto que toca poner, sin decidir aún dónde.
@@ -823,6 +862,10 @@ void Editor::resize(const Cell& size) {
 		other.cell = move(other.cell); // si al otro lado ya no hay nada, da afuera
 	}
 	std::erase_if(plan.windows, [](const WindowPlan& other) { return other.cell < 0; });
+	for (TrapPlan& other : plan.traps) {
+		other.cell = move(other.cell);
+	}
+	std::erase_if(plan.traps, [](const TrapPlan& other) { return other.cell < 0; });
 	for (LockPlan& other : plan.locks) {
 		const int beyond = other.hasDoor() ? move(from.neighborOf(other.cell, other.direction)) : -1;
 		other.cell = beyond < 0 ? -1 : move(other.cell);

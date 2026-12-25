@@ -225,6 +225,27 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		}
 	}
 
+	const auto boss = std::find_if(blueprint.guards.begin(), blueprint.guards.end(), [](const GuardPlan& guard) { return guard.kind == GuardKind::Boss; });
+	if (boss != blueprint.guards.end()) {
+		const auto canReach = [&](const ItemPlan& item) { return isWeapon(item.kind) && withLuck[item.cell] < kUnreachable; };
+		if (withLuck[boss->cell] == kUnreachable) {
+			serious.push_back({true, tr("The boss can't be reached, and the exit is closed until it falls"), boss->cell});
+		} else if (std::none_of(blueprint.items.begin(), blueprint.items.end(), canReach)) {
+			minor.push_back({false, tr("There is a boss, but no weapon to bring it down, and the exit is closed until it falls"), boss->cell});
+		}
+	}
+	for (const TrapPlan& trap : blueprint.traps) {
+		if (trap.cell == layout.start) {
+			minor.push_back({false, tr("There is a nail trap at the start: nothing hurts the player there"), trap.cell});
+			break;
+		}
+	}
+
+	// Si uno lanza bolas y hay otro de distinta clase, se los puede hacer pelear, y entonces dejan pasar.
+	const bool canFight = std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [&](const GuardPlan& thrower) {
+		const bool isThrower = thrower.kind == GuardKind::Shooter || thrower.kind == GuardKind::Boss;
+		return isThrower && std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [&](const GuardPlan& other) { return other.kind != thrower.kind; });
+	});
 	for (std::size_t i = 0; i < blueprint.guards.size(); ++i) {
 		const GuardPlan& guard = blueprint.guards[i];
 		const std::size_t number = i + 1;
@@ -235,7 +256,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		if (steps[guard.cell] <= 2) {
 			minor.push_back({false, tr("Guard {} is too close to the start", number), guard.cell});
 		}
-		if (guard.patrol == Patrol::Still && steps[layout.exit] < kUnreachable && guard.cell != layout.exit && !canAvoid(layout, guard.cell)) {
+		if (guard.patrol == Patrol::Still && !canFight && steps[layout.exit] < kUnreachable && guard.cell != layout.exit && !canAvoid(layout, guard.cell)) {
 			minor.push_back({false, tr("Guard {} stands still in the only way to the exit", number), guard.cell});
 		}
 		if (guard.patrol == Patrol::Route) {

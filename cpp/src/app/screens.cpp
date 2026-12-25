@@ -405,6 +405,9 @@ void App::buildFreeMazeMenu() {
 		{tr("Burning floor"), {}, std::to_string(level.fires), apply([](Level& l, int step) {
 			 l.fires = std::clamp(l.fires + step, 0, kMaxFires);
 		 })},
+		{tr("Nail traps"), {}, std::to_string(level.traps), apply([](Level& l, int step) {
+			 l.traps = std::clamp(l.traps + step, 0, kMaxTraps);
+		 })},
 		{tr("Powers"), {}, std::to_string(level.powers), apply([](Level& l, int step) {
 			 l.powers = std::clamp(l.powers + step, 0, kMaxPowers);
 		 })},
@@ -688,7 +691,7 @@ void App::drawLevels() {
 		}
 	}
 	const char* footer = m_usesGamepad ? tr("{select}: play · {back}: back") : tr("Arrows and Enter, or mouse · {back}: back");
-	m_canvas.drawText(nameControls(footer), 17, middle, 630, palette::kTextDim, Align::Center);
+	m_canvas.drawText(nameControls(footer), 17, middle, 662, palette::kTextDim, Align::Center);
 }
 
 void App::drawOwnLevels() {

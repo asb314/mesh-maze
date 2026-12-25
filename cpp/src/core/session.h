@@ -20,6 +20,7 @@
 #include "core/secret.h"
 #include "core/spiderling.h"
 #include "core/teleport.h"
+#include "core/trap.h"
 #include "core/weapon.h"
 #include "core/window.h"
 
@@ -40,10 +41,12 @@ enum class GameEvent {
 	IdolTaken, ExitBlocked, EscapeTick, TimeOut, InvisibilityTaken, NightVisionTaken, PlanTaken, PowerEnded,
 	AmbushSprung, PropBroken, FireballThrown, FireballBurst, Scorched, ShotDown, FriendJoined, FriendFired,
 	MedikitTaken, HeartTaken, ArmorTaken, SuitTaken, StrengthTaken, ItemLeft, ArmorBroken,
+	GuardsFighting, GuardStruck, NailsStuck, Nailed, NailedDown, Mauled, BossFallen,
 };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita
-// dos y, algo más lejos, uno. También los quita quedarse donde quema el suelo. En el inicio se cura; con un botiquín, uno.
+// dos y, algo más lejos, uno. También los quitan los clavos, quedarse donde quema el suelo y un jefe, dos de cada vez. En el
+// inicio se cura; con un botiquín, uno.
 inline constexpr int kHearts = 3;
 inline constexpr int kMostHearts = kHearts + 1; // con el corazón extra; si lo pierde, no vuelve a salir
 
@@ -127,6 +130,9 @@ public:
 	// Lo lleva: corre la cuenta atrás.
 	bool isEscaping() const { return m_hasIdol && !m_finished; }
 	double escapeLeft() const { return m_escapeLeft; }
+	// El jefe que queda en pie, o nullptr. Mientras, la salida también está cerrada; no para quien vuela con el truco.
+	const Guard* boss() const;
+	bool isExitClosed() const { return needsIdol() || (boss() && !m_cheats.has(Cheat::Flight)); }
 	// A dónde hay que ir: al ídolo, mientras falte, o a la salida.
 	int goal() const { return needsIdol() ? m_idol : m_maze.exit; }
 	// Los segundos que le quedan de un poder, o 0.
@@ -168,6 +174,10 @@ public:
 	// Los jarrones, las cajas y los barriles de adorno, que también se rompen.
 	const std::vector<FragileProp>& fragileProps() const { return m_fragileProps; }
 	const std::vector<Fireball>& fireballs() const { return m_fireballs; }
+	const std::vector<Trap>& traps() const { return m_traps; }
+	const std::vector<Volley>& volleys() const { return m_volleys; }
+	// ¿Tiene cerca y a la vista un lanzaclavos?
+	bool isByTrap() const;
 	// ¿Tiene cerca y a la vista un barril entero, y un arma? Conviene decirle lo que pasa si le da.
 	bool isByBarrel() const;
 	// La que lleva en la mano; vacío si aún no ha encontrado ninguna.
@@ -252,8 +262,12 @@ private:
 	void stepGuards(double seconds);
 	void callHunters(double seconds);
 	void searchFrom(Guard& guard, int trail);
-	void throwFireball(const Vec3& from);
+	void duel(std::size_t number, double seconds);
+	void strike(int struck, int striker, int damage);
+	void throwFireball(int thrower, const Vec3& target);
 	void stepFireballs(double seconds);
+	void stepTraps(double seconds);
+	bool sweep(Volley& volley, double seconds);
 	void stepSpiderlings(double seconds);
 	void sendToStart(GameEvent reason);
 	bool isUntouchable() const { return m_cheats.has(Cheat::God) || m_cheats.has(Cheat::Flight); }
@@ -299,6 +313,7 @@ private:
 	int m_idol = -1; // la celda en la que está, o -1 si no lo hay
 	bool m_hasIdol = false;
 	double m_escapeLeft = 0;
+	bool m_hadBoss = false; // había alguno en pie
 	bool m_isAtClosedExit = false;
 	std::array<double, kPowerCount> m_powerLeft = {};
 	std::vector<Crystal> m_crystals;
@@ -318,6 +333,8 @@ private:
 	std::vector<Barrel> m_barrels;
 	std::vector<FragileProp> m_fragileProps;
 	std::vector<Fireball> m_fireballs;
+	std::vector<Trap> m_traps;
+	std::vector<Volley> m_volleys;
 	std::array<bool, kWeaponCount> m_hasWeapon = {};
 	std::array<int, kWeaponCount> m_ammo = {};
 	Weapon m_weapon = Weapon::Pistol; // la última que eligió

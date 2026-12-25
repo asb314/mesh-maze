@@ -4,6 +4,7 @@
 #include "core/random.h"
 #include "core/traveler.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -16,6 +17,7 @@ inline constexpr double kGuardReach = 0.4;
 // Los tiros que aguantan: uno de pistola o un perdigón de escopeta quitan uno.
 inline constexpr int kGuardHealth = 4;
 inline constexpr int kSpiderHealth = 8;
+inline constexpr int kBossHealth = 24;
 
 // Los segundos que descansa una araña después de picar.
 inline constexpr double kGuardRest = 2.5;
@@ -26,13 +28,16 @@ enum class GuardKind {
 	Spider,	 // una araña grande: pica en vez de atrapar, y lleva a sus hijas detrás
 	Shooter, // un tirador: desde lejos, le lanza bolas de fuego (fireball.h)
 	Hunter,	 // un cazador: cuando otro persigue al jugador, va a cortarle el paso (ver Session::callHunters)
+	Boss,	 // un jefe: aguanta mucho, ve de más lejos y lanza las bolas de tres en tres. Mientras vive, la salida está cerrada
 };
-inline constexpr int kGuardKindCount = 4;
+inline constexpr int kGuardKindCount = 5;
+int healthOf(GuardKind kind);
 
-// Un vigilante: un monstruo con una luz roja que patrulla cerca de su sitio y persigue al jugador si lo ve. Hay cuatro
+// Un vigilante: un monstruo con una luz roja que patrulla cerca de su sitio y persigue al jugador si lo ve. Hay cinco
 // clases; lo que pasa al tocarlos lo decide Session::stepGuards.
 // Va por los mismos pasos que el jugador, trampillas incluidas, pero flota: ni cae ni choca. Las puertas
-// no lo paran, aunque cerradas sí le tapan la vista. Si oye un disparo, va a mirar.
+// no lo paran, aunque cerradas sí le tapan la vista. Si oye un disparo, va a mirar. Si le da otro monstruo, se pelea con él y se
+// olvida del jugador, como en DOOM.
 class Guard {
 public:
 	// `home` es su sitio y `zone`, las celdas entre las que patrulla. Con `inOrder` las recorre una detrás de
@@ -58,10 +63,19 @@ public:
 	void search(const Maze& layout, const std::vector<int>& spots);
 	// ¿Acaba de lanzar una bola de fuego? Solo lo dice una vez.
 	bool takeShot();
-	// Le dan. Se para un instante, deja de apuntar y sabe de dónde ha venido.
+	// Le dan. Se para un instante, deja de apuntar y sabe de dónde ha venido. A un jefe no lo para nada.
 	void hurt(int damage);
+	// Se enfada con otro vigilante, el que tenga ese número. Se le pasa al cabo de un rato, si no le vuelve a dar.
+	void fight(int rival);
+	void makePeace(); // ha ganado, o se le ha pasado: vuelve a su sitio
+	// Lo que hace en vez de step mientras se pelea: va a por el otro, que está en ese punto. Devuelve si acaba de pegarle.
+	bool duel(const Maze& layout, const Maze& maze, bool gravity, const Vec3& rival, double seconds);
 
-	bool touches(const Vec3& player) const { return isAlive() && m_rest <= 0 && length(player - position()) < kGuardReach; }
+	bool touches(const Vec3& player) const { return isAlive() && m_rest <= 0 && !isFighting() && length(player - position()) < kGuardReach; }
+	bool isFighting() const { return m_rival >= 0; }
+	int rival() const { return m_rival; }
+	bool isStriking() const; // le acaba de pegar
+	int health() const { return std::max(0, m_health); }
 	bool isChasing() const { return m_memory > 0; }
 	bool isSearching() const { return m_isSearching && !m_isCutting; } // va hacia donde ha oído un disparo
 	bool isCutting() const { return m_isCutting; }					   // va a cortarle el paso
@@ -78,10 +92,11 @@ public:
 
 private:
 	bool look(const Maze& maze, bool gravity, const Vec3& player, double seconds, int sight);
-	bool aim(const Vec3& player, double seconds);
+	bool aim(const Vec3& prey, bool isInView, double seconds);
 	void move(const Maze& layout, bool gravity, const Vec3& player, double seconds);
 	bool goTo(const Maze& layout, int cell);
 	void calmDown();
+	double chaseSpeed() const;
 	void fall(const Maze& layout, bool gravity, double seconds);
 
 	int m_home;
@@ -103,7 +118,11 @@ private:
 	bool m_seesPlayer = false;
 	double m_aim = 0;	 // segundos que lleva apuntando
 	double m_reload = 0; // los que le faltan para poder apuntar otra vez
+	int m_thrown = 0;	 // las bolas que ha lanzado de esta vez
 	bool m_hasShot = false;
+	int m_rival = -1;	// con qué vigilante se pelea, o -1
+	double m_anger = 0; // segundos que le quedan de enfado
+	double m_blow = 0;	// y los que faltan para su próximo golpe
 	GuardKind m_kind;
 	int m_health;
 	double m_pain = 0; // segundos que le quedan parado por el último tiro

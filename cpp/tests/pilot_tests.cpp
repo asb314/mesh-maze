@@ -73,7 +73,8 @@ void followArrow(const Blueprint& blueprint) {
 		}
 		session.step({isFlat ? 1.0 : 0.0, 0, aim[1] > 0.2, aim[1] < -0.2}, kStepSeconds);
 	}
-	CHECK(session.isFinished());
+	// Con un jefe en pie, la flecha lleva igual a la salida, pero está cerrada.
+	CHECK((session.isFinished() || (session.boss() && session.currentCell() == session.maze().exit)));
 }
 
 // Un pasillo hacia el este.

@@ -40,6 +40,7 @@ CRIES = {
 	"soldier_sight": ("dsskesit", 1), "soldier_idle": ("dsskeact", 1.3), "soldier_pain": ("dspopain", 0.8), "soldier_death": ("dsskedth", 1),
 	"spider_sight": ("dsspisit", 1), "spider_idle": ("dsbspact", 1), "spider_pain": ("dsdmpain", 0.9), "spider_death": ("dsspidth", 1),
 	"spiderling_death": ("dsbspdth", 1.7),
+	"colossus_sight": ("dscybsit", 1), "colossus_idle": ("dsdmact", 0.6), "colossus_pain": ("dsdmpain", 0.6), "colossus_death": ("dscybdth", 1.1),
 	"player_hurt": ("dsplpain", 1), "player_caught": ("dspldeth", 1),
 }
 # Lo mismo con el ruido de las cosas, más lo fuerte que suena cada uno. Un nombre repetido se toca varias veces seguidas.
@@ -50,6 +51,8 @@ NOISES = {
 	"wall_slide": ("dsstnmov dsstnmov dsstnmov dsstnmov", 1, 0.25), "wall_fall": ("bfh1_rock_breaking_02", 0.8, 0.35),
 	"wood_break": ("bfh1_wood_breaking_04 bfh1_wood_falling_01", 0.9, 0.3), "vase_break": ("bfh1_breaking_01", 1, 0.28),
 	"glass_break": ("bfh1_glass_breaking_06", 1, 0.28),
+	"trap_click": ("dstink dstink", 0.8, 0.14), "nails_fly": ("dsskeswg", 0.9, 0.2), "nails_hit": ("dstink dstink dstink", 1.5, 0.16),
+	"blow": ("dspunch", 1, 0.3),
 	"fireball_throw": ("dsfirsht", 1.2, 0.2), "fireball_burst": ("dsfirxpl", 1, 0.25), "flame": ("dsflamst", 1, 0.25),
 }
 LONGEST = 2.4  # segundos; lo que sobra se apaga poco a poco

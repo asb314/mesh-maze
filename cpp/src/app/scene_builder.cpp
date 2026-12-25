@@ -36,6 +36,7 @@ constexpr double kLadderRange = 9;
 constexpr double kLadderRangeMesh = 2.5;
 constexpr double kWebRange = 6;
 constexpr double kSparkRange = 7;
+constexpr double kTrapRange = 12;
 // Lo que alumbra una explosión: durante cuántos segundos y hasta cuántas celdas.
 constexpr double kBlastLight = 0.4;
 constexpr double kBlastLightRange = 7;
@@ -46,10 +47,10 @@ bool showEveryCell(int) {
 	return true;
 }
 
-// La salida. Mientras falta el ídolo está cerrada: apagada, quieta y sin la gema de dentro.
+// La salida. Mientras falta el ídolo, o queda en pie un jefe, está cerrada: apagada, quieta y sin la gema de dentro.
 void addExit(Scene& scene, const Session& session, double time) {
 	const Vec3 exit = centerOf(session.maze().cellOf(session.maze().exit));
-	if (session.needsIdol()) {
+	if (session.isExitClosed()) {
 		scene.addCube(exit, 0.22, 0, scale(palette::kExit, 0.4), 3);
 		return;
 	}
@@ -311,6 +312,57 @@ void addWebs(Scene& scene, const Session& session, int cell) {
 	}
 }
 
+// Los lanzaclavos: una placa en la pared, con agujeros que se ponen al rojo antes de disparar, y los clavos que vuelan.
+void addTraps(Scene& scene, const Session& session, double blend) {
+	constexpr double kSides[] = {-0.24, -0.12, 0, 0.12, 0.24}; // a qué lado del centro va cada clavo, y a qué altura
+	constexpr double kHeights[] = {0.06, -0.12, 0.12, -0.04, 0.1};
+	const auto placeNail = [&](const Vec3& from, int direction, double ahead, std::size_t nail) {
+		Vec3 place = from + Vec3{0, kHeights[nail], 0};
+		place[axisOf(direction)] += ahead * signOf(direction);
+		place[2 - axisOf(direction)] += kSides[nail];
+		return place;
+	};
+	const auto sizeAlong = [](int direction, double along, double aside, double height) {
+		return axisOf(direction) == 0 ? Vec3{along, height, aside} : Vec3{aside, height, along};
+	};
+	for (const Trap& trap : session.traps()) {
+		Vec3 wall = centerOf(session.layout().cellOf(trap.cell));
+		wall[axisOf(trap.direction)] -= 0.5 * signOf(trap.direction);
+		if (length(wall - scene.camera.eye) > kTrapRange) {
+			continue;
+		}
+		const double light = lightAt(scene, session, trap.cell, wall);
+		const double heat = trap.isGlowing() ? 1 - 0.6 * trap.wait / kTrapWarning : 0;
+		// Un marco oscuro y, encima, la placa, que al calentarse también se enrojece.
+		const Color3 cold = scale(palette::kTrapPlate, light);
+		const Color3 hot = scale(palette::kTrapGlow, 0.3 * heat);
+		Vec3 plate = wall;
+		plate[axisOf(trap.direction)] += 0.008 * signOf(trap.direction);
+		scene.addBlock(plate, sizeAlong(trap.direction, 0.008, 0.33, 0.21), scale(palette::kTrapPlate, 0.45 * light));
+		plate[axisOf(trap.direction)] += 0.008 * signOf(trap.direction);
+		scene.addBlock(plate, sizeAlong(trap.direction, 0.008, 0.3, 0.18), {cold[0] + hot[0], cold[1] + hot[1], cold[2] + hot[2]});
+		for (std::size_t nail = 0; nail < std::size(kSides); ++nail) {
+			const Color3 hole = heat > 0 ? scale(palette::kTrapGlow, heat) : scale(palette::kTrapPlate, 0.15 * light);
+			scene.addBlock(placeNail(wall, trap.direction, 0.026, nail), sizeAlong(trap.direction, 0.004, 0.032, 0.032), hole);
+		}
+		if (heat > 0) {
+			scene.guardLights.push_back({wall, 0.5 * heat});
+		}
+	}
+	for (const Volley& volley : session.volleys()) {
+		if (volley.stuckAge > kStuckSeconds) {
+			continue;
+		}
+		const double reach = volley.previous + (volley.reach - volley.previous) * blend;
+		for (std::size_t nail = 0; nail < std::size(kSides); ++nail) {
+			const double behind = 0.05 + (volley.isFlying() ? 0.05 * static_cast<double>(nail * 2 % 5) : 0); // no van todos a la par
+			const Vec3 place = placeNail(volley.from, volley.direction, std::max(0.06, reach - behind), nail);
+			const double light = std::max(0.35, lightAt(scene, session, session.layout().indexAt(place), place));
+			scene.addBlock(place, sizeAlong(volley.direction, 0.055, 0.009, 0.009), scale(palette::kNail, light));
+		}
+	}
+}
+
 // Las bolas de fuego. Alumbran a su alrededor mientras vuelan y, al reventar, se apagan.
 void addFireballs(Scene& scene, const Session& session, double blend) {
 	for (const Fireball& ball : session.fireballs()) {
@@ -406,7 +458,7 @@ void addShooting(Scene& scene, const Session& session) {
 }
 
 void addFigures(Scene& scene, const Session& session, double blend, double time) {
-	constexpr FigureKind kGuards[] = {FigureKind::Guard, FigureKind::Spider, FigureKind::Shooter, FigureKind::Hunter}; // en el orden de GuardKind
+	constexpr FigureKind kGuards[] = {FigureKind::Guard, FigureKind::Spider, FigureKind::Shooter, FigureKind::Hunter, FigureKind::Boss}; // en el orden de GuardKind
 	static_assert(std::size(kGuards) == kGuardKindCount);
 	for (std::size_t i = 0; i < session.guards().size(); ++i) {
 		const Guard& guard = session.guards()[i];
@@ -416,8 +468,8 @@ void addFigures(Scene& scene, const Session& session, double blend, double time)
 			.variant = static_cast<int>(i),
 			.isFloating = !session.hasGravity(),
 			.stance = stance,
-			// Se queda un momento quieto al ver al jugador; un tirador, además, se enciende al apuntar.
-			.isGesturing = guard.kind() == GuardKind::Shooter ? guard.isAiming() : guard.isChasing() && stance.stride < 0.5,
+			// Se queda un momento quieto al ver al jugador; un tirador o un jefe se encienden al apuntar.
+			.isGesturing = guard.isStriking() || (guard.kind() == GuardKind::Shooter || guard.kind() == GuardKind::Boss ? guard.isAiming() : guard.isChasing() && stance.stride < 0.5),
 			.isInPain = guard.isInPain(),
 			.light = roomLightAt(session, stance.position),
 			.age = guard.isAlive() ? -1 : guard.secondsDead(),
@@ -750,7 +802,7 @@ Scene buildPlayScene(
 	scene.exitCell = maze.cellOf(maze.exit);
 	scene.flashlight = session.isFlashlightOn() ? 1 : 0;
 	scene.nightVision = session.hasPower(Power::NightVision) ? 0.9 : 0;
-	scene.exitLight = session.needsIdol() ? 0.25 : 1.5 + 0.25 * std::sin(time * 3); // late despacio, para llamar la atención
+	scene.exitLight = session.isExitClosed() ? 0.25 : 1.5 + 0.25 * std::sin(time * 3); // late despacio, para llamar la atención
 
 	addExit(scene, session, time);
 	addCrystals(scene, session, time, showEveryCell);
@@ -769,6 +821,7 @@ Scene buildPlayScene(
 		addGhost(scene, session, *ghost);
 	}
 	addFireballs(scene, session, blend);
+	addTraps(scene, session, blend);
 	addShooting(scene, session);
 	addSpiderlings(scene, session, blend, time);
 	if (!session.hasGravity()) {
@@ -868,6 +921,17 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 	for (const Window& window : session.windows()) {
 		if (isSideShown(window.cell, window.direction)) {
 			addFrame(scene, session, window.cell, window.direction, 0.4, window.glass == Window::Glass::Whole ? palette::kGlass : palette::kOpenWindow, 2);
+		}
+	}
+	// Los lanzaclavos, un cuadrado en su pared y una línea hacia donde disparan.
+	for (const Trap& trap : session.traps()) {
+		if (isSideShown(trap.cell, oppositeOf(trap.direction))) {
+			addFrame(scene, session, trap.cell, oppositeOf(trap.direction), 0.35, palette::kTrap, 2.5);
+			Vec3 wall = centerOf(maze.cellOf(trap.cell));
+			wall[axisOf(trap.direction)] -= 0.5 * signOf(trap.direction);
+			Vec3 tip = wall;
+			tip[axisOf(trap.direction)] += 0.3 * signOf(trap.direction);
+			scene.addLine(wall, tip, palette::kTrap, 2.5);
 		}
 	}
 	// Los vigilantes solo salen en el mapa cuando pasan por lo ya explorado.

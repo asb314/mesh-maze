@@ -22,15 +22,16 @@ inline constexpr int kWayOptionCount = kFireWay + 1;
 enum class LightOption { Lit, Dim, Dark, Fog, Flashlight, Lamp, LampOff, Sconce, SconceOff };
 inline constexpr int kLightOptionCount = 9;
 
-// Con Tool::Lock, además de los colores: una puerta sin llave, una secreta, una pared agrietada, una emboscada o una ventana,
-// con vidrio o sin él.
+// Con Tool::Lock, además de los colores: una puerta sin llave, una secreta, una pared agrietada, una emboscada, una ventana, con
+// vidrio o sin él, o un lanzaclavos.
 inline constexpr int kNoColor = kMaxDoors;
 inline constexpr int kSecretColor = kMaxDoors + 1;
 inline constexpr int kCrackColor = kMaxDoors + 2;
 inline constexpr int kAmbushColor = kMaxDoors + 3;
 inline constexpr int kGlassColor = kMaxDoors + 4;
 inline constexpr int kOpeningColor = kMaxDoors + 5;
-inline constexpr int kLockOptionCount = kMaxDoors + 6;
+inline constexpr int kTrapColor = kMaxDoors + 6;
+inline constexpr int kLockOptionCount = kMaxDoors + 7;
 
 // Lo que se señala con el ratón: una celda o, cerca de su borde, uno de sus seis lados.
 struct Spot {
@@ -114,6 +115,7 @@ private:
 	int findTeleport(int cell) const;
 	void applyLock(const Spot& spot);
 	void applyWindow(const Spot& spot);
+	void applyTrap(const Spot& spot);
 	bool fitsHere(const Prop& other) const;
 	void applyProp(const Spot& spot);
 	void applyLight(const Spot& spot);

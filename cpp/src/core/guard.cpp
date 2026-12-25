@@ -26,8 +26,22 @@ constexpr double kFallSpeed = 1.5;
 constexpr double kAimSeconds = 0.7;
 constexpr double kReloadSeconds = 1.8;
 constexpr double kShotDistance = 1.2;
+// Un jefe lanza tres seguidas y tarda más en volver a empezar. Es más lento, y ve de más lejos al que está a la luz.
+constexpr int kBurstShots = 3;
+constexpr double kBurstGap = 0.3;
+constexpr double kBossReload = 2.6;
+constexpr double kBossSpeed = 1.1;
+constexpr int kBossSight = 9;
+// Una pelea entre dos: desde dónde se pegan, cada cuánto y lo que les dura el enfado.
+constexpr double kBlowReach = 0.8;
+constexpr double kBlowSeconds = 0.8;
+constexpr double kAngerSeconds = 8;
 
 } // namespace
+
+int healthOf(GuardKind kind) {
+	return kind == GuardKind::Boss ? kBossHealth : kind == GuardKind::Spider ? kSpiderHealth : kGuardHealth;
+}
 
 bool canSee(const Maze& maze, bool gravity, int from, int to, int sight) {
 	if (sight < 0) {
@@ -53,7 +67,7 @@ bool canSee(const Maze& maze, bool gravity, int from, int to, int sight) {
 }
 
 Guard::Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed, bool inOrder, GuardKind kind)
-	: m_home(home), m_zone(std::move(zone)), m_inOrder(inOrder), m_random(seed), m_kind(kind), m_health(kind == GuardKind::Spider ? kSpiderHealth : kGuardHealth) {
+	: m_home(home), m_zone(std::move(zone)), m_inOrder(inOrder), m_random(seed), m_kind(kind), m_health(healthOf(kind)) {
 	reset(maze);
 }
 
@@ -79,7 +93,9 @@ void Guard::calmDown() {
 	m_spots.clear();
 	m_trail = -1;
 	m_aim = 0;
+	m_thrown = 0;
 	m_hasShot = false;
+	m_rival = -1;
 }
 
 void Guard::rest(double seconds) {
@@ -102,6 +118,14 @@ void Guard::intercept(const Maze& layout, int cell) {
 		m_isLooking = false;
 		m_pause = 0;
 	}
+}
+
+bool Guard::isStriking() const {
+	return isFighting() && m_blow > kBlowSeconds - kPainSeconds;
+}
+
+double Guard::chaseSpeed() const {
+	return m_kind == GuardKind::Boss ? kBossSpeed : kChaseSpeed;
 }
 
 int Guard::takeTrail() {
@@ -128,7 +152,7 @@ std::vector<int> Guard::spots() const {
 // Deja la ronda y va a esa celda. Si no puede o tiene algo mejor que hacer, devuelve false.
 bool Guard::goTo(const Maze& layout, int cell) {
 	const std::vector<int> path = findPath(layout, layout.indexAt(position()), cell);
-	if (!isAlive() || isChasing() || m_rest > 0 || path.empty()) {
+	if (!isAlive() || isChasing() || isFighting() || m_rest > 0 || path.empty()) {
 		return false;
 	}
 	m_isSearching = true;
@@ -148,11 +172,57 @@ void Guard::hurt(int damage) {
 	m_health -= damage;
 	m_memory = isAlive() ? kMemorySeconds : 0;
 	m_pain = isAlive() ? kPainSeconds : 0;
-	m_pause = 0;
-	m_rest = 0;
 	m_isSearching = false;
 	m_isCutting = false;
-	m_aim = 0;
+	m_rival = -1;
+	if (m_kind != GuardKind::Boss) { // él sigue con lo que hacía, también si descansa
+		m_pause = 0;
+		m_rest = 0;
+		m_aim = 0;
+	}
+}
+
+void Guard::fight(int rival) {
+	if (!isAlive()) {
+		return;
+	}
+	const bool isNew = m_rival != rival;
+	calmDown();
+	m_memory = 0;
+	m_pause = 0;
+	m_rest = 0;
+	m_blow = isNew ? kBlowSeconds / 2 : m_blow;
+	m_rival = rival;
+	m_anger = kAngerSeconds;
+}
+
+void Guard::makePeace() {
+	calmDown();
+	m_pause = kSearchPause;
+}
+
+bool Guard::duel(const Maze& layout, const Maze& maze, bool gravity, const Vec3& rival, double seconds) {
+	m_traveler.begin();
+	m_anger -= seconds;
+	m_reload = std::max(0.0, m_reload - seconds);
+	const bool isStunned = m_pain > 0 && m_kind != GuardKind::Boss;
+	m_pain = std::max(0.0, m_pain - seconds);
+	bool isBlow = false;
+	const int here = layout.indexAt(position());
+	const int there = layout.indexAt(rival);
+	const bool isBeside = length(rival - position()) < kBlowReach && (here == there || layout.areLinked(here, there));
+	if (isBeside && !isStunned) {
+		m_blow -= seconds;
+		isBlow = m_blow <= 0;
+		m_blow = isBlow ? kBlowSeconds : m_blow;
+	} else if (!isStunned && !aim(rival, canSee(maze, gravity, here, there), seconds)) {
+		m_traveler.moveTo(layout, gravity, there, rival, chaseSpeed() * seconds);
+	}
+	m_traveler.finish(seconds, rival);
+	if (m_anger <= 0) {
+		makePeace();
+	}
+	return isBlow;
 }
 
 bool Guard::step(const Maze& layout, const Maze& maze, bool gravity, const Vec3& player, double seconds, int sight) {
@@ -162,8 +232,9 @@ bool Guard::step(const Maze& layout, const Maze& maze, bool gravity, const Vec3&
 		m_traveler.finish(seconds);
 		return false;
 	}
-	if (m_pain > 0) {
-		m_pain -= seconds;
+	const bool isStunned = m_pain > 0 && m_kind != GuardKind::Boss;
+	m_pain = std::max(0.0, m_pain - seconds);
+	if (isStunned) {
 		m_traveler.finish(seconds, player);
 		return false;
 	}
@@ -176,7 +247,7 @@ bool Guard::step(const Maze& layout, const Maze& maze, bool gravity, const Vec3&
 	m_reload = std::max(0.0, m_reload - seconds);
 	if (m_pause > 0) {
 		m_pause -= seconds;
-	} else if (!aim(player, seconds)) {
+	} else if (!aim(player, m_seesPlayer, seconds)) {
 		move(layout, gravity, player, seconds);
 	}
 	m_traveler.finish(seconds, isChasing() ? std::optional(player) : std::nullopt);
@@ -188,7 +259,8 @@ bool Guard::look(const Maze& maze, bool gravity, const Vec3& player, double seco
 	const int playerCell = maze.indexAt(player);
 	// La celda de inicio es un refugio: ahí ni lo ve ni lo sigue.
 	const bool isSafe = playerCell == maze.start;
-	m_seesPlayer = !isSafe && canSee(maze, gravity, maze.indexAt(position()), playerCell, sight);
+	const int reach = m_kind == GuardKind::Boss && sight >= kGuardSight ? kBossSight : sight;
+	m_seesPlayer = !isSafe && canSee(maze, gravity, maze.indexAt(position()), playerCell, reach);
 	if (m_seesPlayer) {
 		const bool isDiscovery = m_memory <= 0;
 		m_memory = kMemorySeconds;
@@ -209,18 +281,25 @@ bool Guard::look(const Maze& maze, bool gravity, const Vec3& player, double seco
 	return false;
 }
 
-// Un tirador que ve al jugador se para a apuntar y le lanza una bola. Devuelve true mientras está en ello. Si lo pierde de
-// vista antes de lanzarla, lo deja.
-bool Guard::aim(const Vec3& player, double seconds) {
-	if (m_kind != GuardKind::Shooter || !m_seesPlayer || m_reload > 0 || length(player - position()) < kShotDistance) {
+// Un tirador que ve a su presa se para a apuntar y le lanza una bola; un jefe, varias. Devuelve true mientras está en ello. Si la
+// pierde de vista antes de lanzarla, lo deja.
+bool Guard::aim(const Vec3& prey, bool isInView, double seconds) {
+	const bool isBoss = m_kind == GuardKind::Boss;
+	const bool canThrow = isBoss || m_kind == GuardKind::Shooter;
+	if (!canThrow || !isInView || m_reload > 0 || length(prey - position()) < kShotDistance) {
 		m_aim = 0;
+		m_thrown = 0;
 		return false;
 	}
 	m_aim += seconds;
-	if (m_aim >= kAimSeconds) {
-		m_aim = 0;
-		m_reload = kReloadSeconds;
+	if (m_aim >= kAimSeconds + m_thrown * kBurstGap) {
 		m_hasShot = true;
+		++m_thrown;
+	}
+	if (m_thrown == (isBoss ? kBurstShots : 1)) {
+		m_aim = 0;
+		m_thrown = 0;
+		m_reload = isBoss ? kBossReload : kReloadSeconds;
 	}
 	return true;
 }
@@ -228,11 +307,11 @@ bool Guard::aim(const Vec3& player, double seconds) {
 // Va detrás del jugador o, si no lo persigue, sigue con su ronda.
 void Guard::move(const Maze& layout, bool gravity, const Vec3& player, double seconds) {
 	if (isChasing()) {
-		m_traveler.moveTo(layout, gravity, layout.indexAt(player), player, kChaseSpeed * seconds);
+		m_traveler.moveTo(layout, gravity, layout.indexAt(player), player, chaseSpeed() * seconds);
 		return;
 	}
 	const Vec3 goal = centerOf(layout.cellOf(m_target));
-	m_traveler.moveTo(layout, gravity, m_target, goal, (m_isCutting ? kChaseSpeed : m_isSearching ? kSearchSpeed : kPatrolSpeed) * seconds);
+	m_traveler.moveTo(layout, gravity, m_target, goal, (m_isCutting ? chaseSpeed() : m_isSearching ? kSearchSpeed : kPatrolSpeed) * seconds);
 	if (position() == goal && isLooking() && !m_spots.empty()) {
 		m_target = m_spots.front();
 		m_spots.erase(m_spots.begin());

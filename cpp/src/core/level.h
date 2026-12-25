@@ -27,6 +27,7 @@ inline constexpr int kMaxLifts = 5;
 inline constexpr int kMaxPowers = 3;
 inline constexpr int kMaxSupplies = 6;
 inline constexpr int kMaxFogs = 5;
+inline constexpr int kMaxTraps = 5;
 
 // Los vigilantes que van al azar no hacen la ronda tan cerca del inicio.
 inline constexpr int kSafeSteps = 4;
@@ -63,6 +64,7 @@ struct Level {
 	bool cleverGuards = false; // trabajan en equipo (search.h)
 	bool hasFriend = false;	   // alguien espera al jugador para acompañarlo (friend.h)
 	int supplies = 0;		   // botiquines, armadura... (power.h)
+	int traps = 0;			   // lanzaclavos (trap.h)
 	// Si está hecho a mano, su dibujo (handmade_levels.h). Entonces solo cuentan el nombre y el consejo.
 	const char* drawing = nullptr;
 };

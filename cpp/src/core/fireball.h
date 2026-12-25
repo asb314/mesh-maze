@@ -4,9 +4,10 @@
 
 namespace meshmaze {
 
-// Una bola de fuego, de las que lanzan los tiradores (GuardKind::Shooter). Va recta y se la ve venir: basta con apartarse. La
-// mueve Session::stepFireballs.
+// Una bola de fuego, de las que lanzan los tiradores y el jefe (guard.h). Va recta y se la ve venir: basta con apartarse. Si da a
+// un monstruo de otra clase, le duele, y se pelean. La mueve Session::stepFireballs.
 struct Fireball {
+	int thrower = 0; // qué vigilante la ha lanzado
 	Vec3 position;
 	Vec3 previous; // la de un instante antes, para dibujarla sin tirones
 	Vec3 direction;		  // mide 1

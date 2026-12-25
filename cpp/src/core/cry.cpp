@@ -22,6 +22,8 @@ Beast beastOf(const Session& session, std::size_t guard) {
 		return Beast::Trilobite;
 	case GuardKind::Hunter:
 		return Beast::Soldier;
+	case GuardKind::Boss:
+		return Beast::Colossus;
 	case GuardKind::Plain:
 		break;
 	}
@@ -29,7 +31,7 @@ Beast beastOf(const Session& session, std::size_t guard) {
 }
 
 const char* nameBeast(Beast beast) {
-	static constexpr const char* kNames[] = {"serpent", "worm", "brute", "trilobite", "soldier", "spider", "spiderling"};
+	static constexpr const char* kNames[] = {"serpent", "worm", "brute", "trilobite", "soldier", "spider", "spiderling", "colossus"};
 	return kNames[static_cast<int>(beast)];
 }
 
@@ -60,8 +62,8 @@ std::vector<HeardCry> CryListener::listen(const Session& session, double seconds
 	};
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
 		const Guard& guard = session.guards()[i];
-		// Al que atonta el amigo le duele; una araña que descansa después de picar, no.
-		const bool isStunned = guard.isResting() && guard.kind() != GuardKind::Spider;
+		// Al que atonta el amigo le duele; una araña o un jefe que descansan después de dar, no.
+		const bool isStunned = guard.isResting() && guard.kind() != GuardKind::Spider && guard.kind() != GuardKind::Boss;
 		Known& known = m_guards[i];
 		const Known before = known;
 		known.isAlive = guard.isAlive();

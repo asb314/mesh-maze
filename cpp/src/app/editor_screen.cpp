@@ -280,7 +280,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		}
 	} else if (m_editor.tool == Tool::Lock) {
 		for (int color = 0; color < kLockOptionCount; ++color) {
-			const char* others[] = {tr("no key"), tr("secret"), tr("cracked"), tr("ambush"), tr("window"), tr("no glass")};
+			const char* others[] = {tr("no key"), tr("secret"), tr("cracked"), tr("ambush"), tr("window"), tr("no glass"), tr("nail trap")};
 			static_assert(kMaxDoors + std::size(others) == kLockOptionCount);
 			const char* name = color < kMaxDoors ? nameLock(color) : others[color - kMaxDoors];
 			addSample(name, palette::lockRgba(color), m_editor.lock == color, [this, color] { m_editor.lock = color; });
@@ -311,7 +311,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 			addRow(tr("Clever, as a team"), plan.cleverGuards, [this] { m_editor.setCleverGuards(!blueprint().cleverGuards); });
 		}
 		if (!m_editor.character && m_editor.guard() < count) {
-			// Su ronda, en una fila, y su clase, de dos en dos.
+			// Su ronda, en una fila, y su clase, de tres en tres.
 			const GuardPlan& guard = plan.guards[m_editor.guard()];
 			const char* patrols[] = {tr("Random"), tr("Still"), tr("Route")};
 			for (int i = 0; i < 3; ++i) {
@@ -319,13 +319,12 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 				addButton({x + static_cast<float>(i) * (size + kGap), y, size, kSmallRow}, patrols[i], [this, patrol] { m_editor.setPatrol(patrol); }, guard.patrol == patrol);
 			}
 			y += kSmallRow + kSmallGap;
-			const char* kinds[] = {tr("Common"), tr("Spider"), tr("Shooter"), tr("Hunter")};
+			const char* kinds[] = {tr("Common"), tr("Spider"), tr("Shooter"), tr("Hunter"), tr("Boss")};
 			static_assert(std::size(kinds) == kGuardKindCount);
-			const float half = (width - kGap) / 2;
 			for (int i = 0; i < kGuardKindCount; ++i) {
 				const auto kind = static_cast<GuardKind>(i);
-				addButton({x + static_cast<float>(i % 2) * (half + kGap), y, half, kSmallRow}, kinds[i], [this, kind] { m_editor.setGuardKind(kind); }, guard.kind == kind);
-				y += i % 2 == 1 ? kSmallRow + kSmallGap : 0;
+				addButton({x + static_cast<float>(i % 3) * (size + kGap), y, size, kSmallRow}, kinds[i], [this, kind] { m_editor.setGuardKind(kind); }, guard.kind == kind);
+				y += i % 3 == 2 || i == kGuardKindCount - 1 ? kSmallRow + kSmallGap : 0;
 			}
 		}
 		addTitle(tr("Harmless"));
@@ -747,7 +746,8 @@ void EditorScreen::draw(Canvas& canvas, double time) {
 			canvas.fillRect({button.rect.x + kMark, button.rect.y + (button.rect.h - kMark) / 2, kMark, kMark}, button.color, 3);
 			canvas.drawText(button.label, size, button.rect.x + 34, button.rect.y + (button.rect.h - 1.35f * size) / 2, color);
 		} else {
-			canvas.drawTextIn(button.rect, button.label, size, color);
+			const float room = (button.rect.w - 6) / canvas.textWidth(button.label, size); // si no cabe, más pequeña
+			canvas.drawTextIn(button.rect, button.label, std::floor(size * std::min(1.0f, room)), color);
 		}
 	}
 	if (named) {
@@ -841,6 +841,12 @@ std::string EditorScreen::helpText() const {
 	}
 	if (m_editor.tool == Tool::Lock && m_editor.lock == kAmbushColor) {
 		return tr("Click near a side of the cell: a wall that opens when the player takes the nearest thing · Right button: remove");
+	}
+	if (m_editor.tool == Tool::Lock && m_editor.lock == kTrapColor) {
+		return tr("Click near a side of the cell: from that wall, nails sweep the whole corridor every so often · Right button: remove");
+	}
+	if (m_editor.tool == Tool::Guard && !m_editor.character && m_editor.guard() < static_cast<int>(blueprint().guards.size()) && blueprint().guards[m_editor.guard()].kind == GuardKind::Boss) {
+		return tr("A boss: very tough, and it throws three balls of fire in a row. The exit is closed until it falls · Right button: remove");
 	}
 	if (m_editor.tool == Tool::Lock && m_editor.lock > kAmbushColor) {
 		return tr("Click near a side of the cell: a window. In an outer wall it shows the landscape · Right button: remove");

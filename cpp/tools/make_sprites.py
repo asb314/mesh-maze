@@ -28,6 +28,7 @@ CAST = {
 	"orb": ("skul", "ab" "c"),
 	"spider": ("spid", "abcdef" "h" "i"),
 	"sailor": ("sswv", "abcd" "f" "g"),  # en vez del dolor, el disparo
+	"colossus": ("cybr", "abcd" "f" "g"),
 }
 SIDES = "12345"
 # Cómo caen las que se pueden matar: los fotogramas y lo más ancho que puede ser uno, para que quepa en el pasillo.
@@ -38,6 +39,7 @@ DEATHS = {
 	"trilobite_death": ("head", "ghijkl", 80),
 	"soldier_death": ("skel", "mnopq", 80),
 	"spider_death": ("spid", "jklmnopqr", 235),
+	"colossus_death": ("cybr", "hijklmnop", 112),
 }
 # Dibujos sueltos: lo que se coge, en el orden de ItemKind (core/weapon.h) y sin lo que se dibuja aparte; los de una chispa y los de la sangre; un
 # barril, con sus luces encendidas y apagadas, y cómo explota; y una bola de fuego, volando y al reventar.

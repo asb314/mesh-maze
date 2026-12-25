@@ -60,8 +60,13 @@ inline constexpr Color3 kAmbush = {0.75f, 0.08f, 0.2f}; // y las de las emboscad
 inline constexpr Color3 kGlass = {0.5f, 0.85f, 1.0f}; // las ventanas, con vidrio
 inline constexpr Color3 kOpenWindow = {0.42f, 0.55f, 0.95f}; // y sin él
 
+inline constexpr Color3 kTrap = {1.0f, 0.95f, 0.62f}; // un lanzaclavos, en el mapa
+inline constexpr Color3 kTrapPlate = {0.42f, 0.44f, 0.5f}; // y su placa, sus agujeros al rojo y los clavos
+inline constexpr Color3 kTrapGlow = {1.0f, 0.42f, 0.1f};
+inline constexpr Color3 kNail = {0.86f, 0.88f, 0.92f};
+
 inline constexpr Rgba lockRgba(int lock) { // también vale con kNoColor y los que siguen (editor.h)
-	const Color3 others[] = {kPlainDoor, kSecret, kCrack, kAmbush, kGlass, kOpenWindow};
+	const Color3 others[] = {kPlainDoor, kSecret, kCrack, kAmbush, kGlass, kOpenWindow, kTrap};
 	const Color3& color = lock < kMaxDoors ? kLocks[lock] : others[lock - kMaxDoors];
 	return {color[0], color[1], color[2]};
 }

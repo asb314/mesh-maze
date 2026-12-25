@@ -58,7 +58,7 @@ TEST_CASE("Las grabaciones están todas, y ninguna es demasiado larga") {
 		CHECK(readNumber(file, 22, 2) == 1);	// un solo canal
 		// Más largas, se saldrían del anillo del eco (SoundPlayer::addEcho).
 		const double seconds = static_cast<double>(file.size()) / readNumber(file, 28, 4);
-		CHECK(seconds > 0.3);
+		CHECK(seconds > 0.15); // los más cortos, los de un lanzaclavos
 		CHECK(seconds < 2.7);
 	}
 	CHECK(findSoundFile("no está").empty());

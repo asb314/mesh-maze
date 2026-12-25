@@ -10,7 +10,7 @@
 namespace meshmaze {
 
 // Lo que le ha hecho daño.
-enum class Harm { Guard, Spider, Blast, Fire, Fireball, Clock }; // Clock: se le ha acabado el tiempo con el ídolo
+enum class Harm { Guard, Spider, Blast, Fire, Fireball, Nails, Boss, Clock }; // Clock: se le ha acabado el tiempo con el ídolo
 
 // Los avisos que salen durante la partida: el consejo del nivel, una puerta cerrada, la linterna, un truco...
 // Lleva la cuenta de cuánto le queda a cada uno y enseña solo el más urgente.
@@ -30,7 +30,9 @@ public:
 	void showItem(ItemKind kind);	// ha cogido el ídolo, un poder, una armadura...
 	void showLeftItem();			// está encima de algo que ahora no le hace falta
 	void showBrokenArmor();
-	void showClosedExit();			// ha llegado a la salida sin el ídolo
+	void showClosedExit();			// ha llegado a la salida sin el ídolo, o con un jefe en pie
+	void showFight();				// dos monstruos se pelean
+	void showFallenBoss();
 	void showTeleport();			// acaba de aparecer en otro sitio
 	void showSpeech(Phrase phrase);	// lo que acaba de decir alguien; sale aparte, encima de los avisos
 	void showCode(const std::string& text); // lo que ha hecho el código que ha escrito
@@ -62,6 +64,9 @@ private:
 	bool m_hasLeft = false; // también se explica solo la primera vez
 	double m_armorLeft = 0;
 	double m_closedLeft = 0;
+	double m_fightLeft = 0;
+	bool m_hasFought = false; // se explica solo la primera vez
+	double m_bossLeft = 0;
 	double m_emptyLeft = 0;
 	double m_leverLeft = 0;
 	int m_leverColor = 0;
@@ -70,6 +75,7 @@ private:
 	double m_darkLeft = 0;	// cómo se enciende la linterna: solo se gasta estando a oscuras
 	double m_guideLeft = 0; // qué señala un explorador: solo se gasta mientras lo hace
 	double m_barrelLeft = 0; // qué hace un barril: solo se gasta con uno a la vista
+	double m_trapLeft = 0;	 // y un lanzaclavos, igual
 	double m_broodLeft = 0; // qué hacen las arañas pequeñas: solo se gasta con alguna encima
 	double m_speechLeft = 0;
 	Phrase m_phrase = Phrase::FriendHere;

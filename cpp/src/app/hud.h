@@ -41,6 +41,8 @@ void drawArrowLabel(Canvas& canvas, const Session& session, const std::vector<in
 Rgba arrowColor(const Session& session, const std::vector<int>& way);
 // Cómo cambian la vista los poderes, y cuánto les queda.
 void drawPowers(Canvas& canvas, const Session& session);
+// Lo que le queda a un jefe, arriba, desde que ha visto al jugador.
+void drawBossBar(Canvas& canvas, const Session& session);
 // En los últimos segundos de la cuenta atrás, los bordes de la pantalla laten en rojo.
 void drawEscapeAlarm(Canvas& canvas, const Session& session);
 

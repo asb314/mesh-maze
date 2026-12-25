@@ -2,6 +2,7 @@
 
 #include "app/hud.h"
 #include "app/palette.h"
+#include "core/trap.h"
 
 #include <algorithm>
 #include <cmath>
@@ -136,6 +137,7 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 	drawPatrol(canvas, plan, floor, marks);
 	drawWalls(canvas, maze, floor, marks);
 	drawWindows(canvas, plan, floor);
+	drawTraps(canvas, plan, floor, marks);
 	drawProps(canvas, maze, floor, marks);
 	drawCharacters(canvas, maze, floor, marks);
 	drawThings(canvas, plan, floor, marks);
@@ -329,6 +331,37 @@ void PlanView::drawWindows(Canvas& canvas, const Blueprint& plan, int floor) con
 	}
 }
 
+// Un lanzaclavos: una barra en su pared, con tres púas hacia donde dispara. En el editor, además, por dónde pasan los clavos.
+void PlanView::drawTraps(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const {
+	const Maze& maze = plan.layout;
+	const Rgba color = palette::lockRgba(kTrapColor);
+	const float thickness = std::clamp(m_side * 0.12f, 3.0f, 7.0f);
+	const auto drawSpike = [&](const Rect& cell, int direction, float aside, float from, float to, const Rgba& paint) {
+		const bool isOnX = axisOf(direction) == 0;
+		const float width = std::max(1.0f, m_side * 0.05f);
+		const float start = (signOf(direction) > 0 ? from : 1 - to) * m_side;
+		const float middle = m_side * (0.5f + aside) - width / 2;
+		canvas.fillRect(isOnX ? Rect{cell.x + start, cell.y + middle, (to - from) * m_side, width} : Rect{cell.x + middle, cell.y + start, width, (to - from) * m_side}, paint);
+	};
+	for (const TrapPlan& trap : plan.traps) {
+		const Cell cell = maze.cellOf(trap.cell);
+		if (cell[1] != floor) {
+			continue;
+		}
+		Rgba faint = color;
+		faint.a = 0.3f;
+		for (const int other : marks.session ? std::vector<int>{} : listTrapLine(maze, trap.cell, trap.direction)) {
+			for (const float dash : {0.05f, 0.38f, 0.71f}) {
+				drawSpike(rectOf(maze.cellOf(other)), trap.direction, 0, dash, dash + 0.2f, faint);
+			}
+		}
+		canvas.fillRect(sideOf(cell, oppositeOf(trap.direction), 0.62f, thickness), color, 1);
+		for (const float aside : {-0.2f, 0.0f, 0.2f}) {
+			drawSpike(rectOf(cell), trap.direction, aside, 0, 0.24f, color);
+		}
+	}
+}
+
 void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const {
 	const Maze& maze = plan.layout;
 	const auto isHere = [&](int cell) { return cell >= 0 && maze.cellOf(cell)[1] == floor; };
@@ -427,10 +460,11 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor, cons
 					canvas.fillRect({box.x - 0.16f * box.w, box.y + place * box.h, 1.32f * box.w, 0.12f * box.h}, palette::kRed);
 				}
 			}
-			// Un aro: dorado, el de un tirador; verde, el de un cazador.
-			if (const GuardKind kind = plan.guards[i].kind; kind == GuardKind::Shooter || kind == GuardKind::Hunter) {
-				const float edge = 0.13f * box.w;
-				canvas.fillRect({box.x - edge, box.y - edge, box.w + 2 * edge, box.h + 2 * edge}, kind == GuardKind::Shooter ? palette::kGold : palette::kGreen, box.w / 2 + edge);
+			// Un aro: dorado, el de un tirador; verde, el de un cazador; blanco y grueso, el de un jefe.
+			if (const GuardKind kind = plan.guards[i].kind; kind == GuardKind::Shooter || kind == GuardKind::Hunter || kind == GuardKind::Boss) {
+				const float edge = (kind == GuardKind::Boss ? 0.24f : 0.13f) * box.w;
+				const Rgba& ring = kind == GuardKind::Shooter ? palette::kGold : kind == GuardKind::Hunter ? palette::kGreen : palette::kText;
+				canvas.fillRect({box.x - edge, box.y - edge, box.w + 2 * edge, box.h + 2 * edge}, ring, box.w / 2 + edge);
 			}
 			canvas.fillRect(box, palette::kRed, box.w / 2);
 			canvas.drawTextIn(box, std::to_string(i + 1), box.w * 0.72f, palette::kDark);

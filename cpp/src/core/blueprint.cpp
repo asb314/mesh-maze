@@ -15,6 +15,7 @@
 #include "core/random.h"
 #include "core/secret.h"
 #include "core/teleport.h"
+#include "core/trap.h"
 #include "core/window.h"
 
 #include <algorithm>
@@ -200,6 +201,18 @@ const WindowPlan* Blueprint::findWindow(int cell, int direction) const {
 	return found == windows.end() ? nullptr : &*found;
 }
 
+const TrapPlan* Blueprint::findTrap(int cell, int direction) const {
+	const int beyond = layout.neighborOf(cell, direction);
+	const auto found = std::find_if(traps.begin(), traps.end(), [&](const TrapPlan& trap) {
+		return trap.direction == oppositeOf(direction) ? trap.cell == cell : trap.direction == direction && trap.cell == beyond;
+	});
+	return found == traps.end() ? nullptr : &*found;
+}
+
+bool Blueprint::hasGuard(GuardKind kind) const {
+	return std::any_of(guards.begin(), guards.end(), [&](const GuardPlan& guard) { return guard.kind == kind; });
+}
+
 bool Blueprint::hasWeapons() const {
 	return hasItem(ItemKind::Pistol) || hasItem(ItemKind::Shotgun);
 }
@@ -209,9 +222,7 @@ bool Blueprint::hasItem(ItemKind kind) const {
 }
 
 bool Blueprint::takesHearts() const {
-	return hasFires() || hasItem(ItemKind::Barrel) || std::any_of(guards.begin(), guards.end(), [](const GuardPlan& guard) {
-		return guard.kind == GuardKind::Spider || guard.kind == GuardKind::Shooter;
-	});
+	return hasFires() || !traps.empty() || hasItem(ItemKind::Barrel) || hasGuard(GuardKind::Spider) || hasGuard(GuardKind::Shooter) || hasGuard(GuardKind::Boss);
 }
 
 int Blueprint::idolCell() const {
@@ -257,10 +268,10 @@ std::vector<Prop> propsOf(const Blueprint& blueprint) {
 	}
 	std::vector<Prop> props = placeProps(blueprint.layout, blueprint.materials, blueprint.seed);
 	placeFixtures(props, blueprint.layout, blueprint.materials, blueprint.lights, blueprint.seed);
-	// Ni en una ventana, ni una alcantarilla debajo de un teletransporte. Donde quema el suelo, solo lo que cuelga.
+	// Ni en una ventana o un lanzaclavos, ni una alcantarilla debajo de un teletransporte. Donde quema el suelo, solo lo que cuelga.
 	std::erase_if(props, [&](const Prop& prop) {
 		const bool isHanging = prop.kind == PropKind::Picture || isLamp(prop.kind);
-		return blueprint.findWindow(prop.cell, prop.wall) || (prop.wall == Down && blueprint.hasTeleport(prop.cell)) || (blueprint.burning[prop.cell] && !isHanging);
+		return blueprint.findWindow(prop.cell, prop.wall) || blueprint.findTrap(prop.cell, prop.wall) || (prop.wall == Down && blueprint.hasTeleport(prop.cell)) || (blueprint.burning[prop.cell] && !isHanging);
 	});
 	return props;
 }
@@ -433,6 +444,7 @@ Blueprint createBlueprint(const Level& level) {
 	if (level.hasFriend) {
 		placeFriend(blueprint);
 	}
+	placeTraps(blueprint, level.traps);
 	placeSupplies(blueprint, level.supplies);
 	return blueprint;
 }

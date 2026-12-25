@@ -33,7 +33,7 @@ constexpr double kBeamCosine = 0.88;
 constexpr double kHintPenalty = 15;
 // Lo que abultan los que se pueden matar.
 constexpr double kGuardRadius = 0.3;
-constexpr double kSpiderRadius = 0.42;
+constexpr double kSpiderRadius = 0.42; // y un jefe
 constexpr double kSpiderlingRadius = 0.17;
 constexpr double kBarrelRadius = 0.17;
 constexpr double kFragileRadius = 0.13;
@@ -48,6 +48,7 @@ constexpr double kBurstNear = 4; // a cuántas celdas se oye reventar una bola d
 constexpr int kAmbushNoise = 12;	// a cuántos pasos se oye abrirse la pared de una emboscada
 constexpr int kBlastNoise = 20;		// a cuántos pasos se oye
 constexpr double kBarrelNotice = 4; // desde donde se avisa de lo que hace un barril
+constexpr double kTrapNotice = 3;	// y un lanzaclavos
 // Lo que pasa entre dos chasquidos cuando no queda munición.
 constexpr double kEmptySeconds = 0.4;
 // Distancia entre dos ruidos de pasos.
@@ -74,11 +75,13 @@ constexpr double kSecretSeconds = 1.3;
 constexpr double kSecretGap = 0.75;
 
 // Diez segundos de margen, dos por celda del camino, quince por vigilante, que obliga a esperar o a dar
-// un rodeo, y diez por llave, o por el ídolo, que hay que encontrar. Redondeado hacia arriba a múltiplos de cinco.
-double targetFor(const Maze& maze, const std::vector<Lock>& locks, std::size_t guards, int idol) {
+// un rodeo, sesenta por un jefe, que hay que derribarlo, y diez por llave, o por el ídolo, que hay que encontrar. Redondeado
+// hacia arriba a múltiplos de cinco.
+double targetFor(const Maze& maze, const std::vector<Lock>& locks, const std::vector<GuardPlan>& guards, int idol) {
 	const std::size_t cells = findWayOut(maze, locks, idol).size();
 	const std::size_t steps = cells > 0 ? cells - 1 : 0;
-	const std::size_t total = 10 + 2 * steps + 15 * guards + 10 * locks.size() + (idol >= 0 ? 10 : 0);
+	const auto bosses = static_cast<std::size_t>(std::count_if(guards.begin(), guards.end(), [](const GuardPlan& guard) { return guard.kind == GuardKind::Boss; }));
+	const std::size_t total = 10 + 2 * steps + 15 * guards.size() + 45 * bosses + 10 * locks.size() + (idol >= 0 ? 10 : 0);
 	return std::ceil(static_cast<double>(total) / 5) * 5;
 }
 
@@ -117,12 +120,15 @@ Session::Session(const Blueprint& blueprint)
 		const bool isOutside = m_walls.beyondWindow(window.cell, window.direction) < 0;
 		m_windows.push_back({window.cell, window.direction, window.hasGlass ? Window::Glass::Whole : Window::Glass::None, isOutside});
 	}
+	for (const TrapPlan& trap : blueprint.traps) {
+		m_traps.push_back(setTrap(m_layout, trap));
+	}
 	for (const int cell : blueprint.crystals) {
 		m_crystals.push_back({cell});
 	}
 	m_hasFlashlight = blueprint.flashlight < 0;
 	m_idol = blueprint.idolCell();
-	m_targetSeconds = targetFor(m_maze, m_locks, blueprint.guards.size(), m_idol);
+	m_targetSeconds = targetFor(m_maze, m_locks, blueprint.guards, m_idol);
 	m_visited.assign(m_maze.links.size(), false);
 	m_crossed.assign(m_maze.links.size(), 0);
 	m_visited[m_maze.start] = true;
@@ -267,8 +273,13 @@ void Session::step(const PlayerInput& input, double seconds) {
 		stepGuards(seconds);
 		stepFriend(seconds);
 		stepFireballs(seconds);
+		stepTraps(seconds);
 		stepSpiderlings(seconds);
 		stepBarrels(seconds);
+		if (m_hadBoss && !boss()) {
+			m_events.push_back(GameEvent::BossFallen);
+		}
+		m_hadBoss = boss() != nullptr;
 	}
 }
 
@@ -277,6 +288,13 @@ void Session::stepGuards(double seconds) {
 	m_hearts = m_current == m_maze.start ? std::max(m_hearts, kHearts) : m_hearts;
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
 		Guard& guard = m_guards[i];
+		if (guard.isFighting() && !m_guards[guard.rival()].isAlive()) {
+			guard.makePeace();
+		}
+		if (guard.isFighting()) {
+			duel(i, seconds);
+			continue;
+		}
 		if (guard.step(layout(), m_walls, hasGravity(), m_position, seconds, sightFrom(guard.position()))) {
 			m_events.push_back(GameEvent::GuardAlerted);
 			if (m_blueprint.cleverGuards) {
@@ -287,7 +305,7 @@ void Session::stepGuards(double seconds) {
 			searchFrom(guard, trail);
 		}
 		if (guard.takeShot()) {
-			throwFireball(guard.position());
+			throwFireball(static_cast<int>(i), m_position);
 		}
 		if (isSafe() || !guard.touches(m_position)) {
 			continue;
@@ -295,10 +313,11 @@ void Session::stepGuards(double seconds) {
 		if (breakArmor()) {
 			continue;
 		}
-		if (isSpider(i) && m_hearts > 1) {
+		const int bite = isSpider(i) ? 1 : guard.kind() == GuardKind::Boss ? 2 : kMostHearts; // los demás lo atrapan
+		if (m_hearts > bite) {
 			// Pica y se queda un momento quieta: da tiempo a escapar.
-			--m_hearts;
-			m_events.push_back(GameEvent::Bitten);
+			m_hearts -= bite;
+			m_events.push_back(isSpider(i) ? GameEvent::Bitten : GameEvent::Mauled);
 			guard.rest();
 		} else {
 			isCaught = true;
@@ -307,6 +326,39 @@ void Session::stepGuards(double seconds) {
 	if (isCaught) {
 		sendToStart(GameEvent::Caught);
 	}
+}
+
+// Mientras se pelea con otro, no hace caso al jugador: es la ocasión de pasar.
+void Session::duel(std::size_t number, double seconds) {
+	Guard& guard = m_guards[number];
+	const int rival = guard.rival();
+	const Vec3 target = m_guards[rival].position();
+	if (guard.duel(layout(), m_walls, hasGravity(), target, seconds)) {
+		m_events.push_back(GameEvent::GuardStruck);
+		strike(rival, static_cast<int>(number), guard.kind() == GuardKind::Boss ? 2 : 1);
+	}
+	if (guard.takeShot()) {
+		throwFireball(static_cast<int>(number), target);
+	}
+}
+
+// Uno le da a otro, a propósito o sin querer: se enfada con él.
+void Session::strike(int struck, int striker, int damage) {
+	Guard& guard = m_guards[struck];
+	const bool isNews = guard.rival() != striker && m_guards[striker].rival() != struck;
+	guard.hurt(damage);
+	m_impacts.push_back({guard.position(), true});
+	if (m_guards[striker].isAlive()) {
+		guard.fight(striker);
+	}
+	if (isNews && guard.isFighting()) {
+		m_events.push_back(GameEvent::GuardsFighting);
+	}
+}
+
+const Guard* Session::boss() const {
+	const auto found = std::find_if(m_guards.begin(), m_guards.end(), [](const Guard& guard) { return guard.kind() == GuardKind::Boss && guard.isAlive(); });
+	return found == m_guards.end() ? nullptr : &*found;
 }
 
 // El que ha perdido ahí al jugador mira por los alrededores, donde no estén mirando ya los demás.
@@ -337,20 +389,28 @@ void Session::callHunters(double seconds) {
 	}
 }
 
-void Session::throwFireball(const Vec3& from) {
-	const Vec3 way = m_position - from;
+void Session::throwFireball(int thrower, const Vec3& target) {
+	const Vec3 from = m_guards[thrower].position();
+	const Vec3 way = target - from;
 	const Vec3 direction = way * (1 / std::max(length(way), 1e-6));
 	const Vec3 mouth = from + direction * 0.25;
-	m_fireballs.push_back({.position = mouth, .previous = mouth, .direction = direction});
+	m_fireballs.push_back({.thrower = thrower, .position = mouth, .previous = mouth, .direction = direction});
 	m_events.push_back(GameEvent::FireballThrown);
 }
 
-// Vuelan hasta dar en algo. Los vidrios los rompen y siguen; a un barril lo encienden; a los suyos no les hacen nada.
+// Vuelan hasta dar en algo. Los vidrios los rompen y siguen; a un barril lo encienden; a los de la clase del que la lanza no les
+// hacen nada, y a los demás les duele.
 void Session::stepFireballs(double seconds) {
-	std::vector<Target> targets;
-	for (const Barrel& barrel : m_barrels) {
-		targets.push_back({barrel.position, barrel.state == Barrel::State::Whole ? kBarrelRadius : -1});
-	}
+	const auto listTargets = [&](GuardKind thrower) {
+		std::vector<Target> targets;
+		for (const Barrel& barrel : m_barrels) {
+			targets.push_back({barrel.position, barrel.state == Barrel::State::Whole ? kBarrelRadius : -1});
+		}
+		for (const Guard& guard : m_guards) {
+			targets.push_back({guard.position(), guard.isAlive() && guard.kind() != thrower ? kGuardRadius : -1});
+		}
+		return targets;
+	};
 	// Sin pared entre ese punto y el jugador. Es para puntos muy cercanos: en su celda o en una de al lado.
 	const auto isBeside = [&](const Vec3& point) {
 		const int cell = m_walls.indexAt(point);
@@ -370,7 +430,7 @@ void Session::stepFireballs(double seconds) {
 		}
 		ball.age += seconds;
 		const double advance = kFireballSpeed * seconds;
-		const Hit hit = traceShot(m_walls, hasGravity(), ball.position, ball.direction, targets);
+		const Hit hit = traceShot(m_walls, hasGravity(), ball.position, ball.direction, listTargets(m_guards[ball.thrower].kind()));
 		for (const Hit::Crossing& crossing : hit.windows) {
 			const int axis = axisOf(crossing.direction);
 			const double plane = centerOf(m_walls.cellOf(crossing.cell))[axis] + 0.5 * signOf(crossing.direction);
@@ -386,7 +446,10 @@ void Session::stepFireballs(double seconds) {
 			ball.burstAge = 2 * kBurstSeconds; // en la cara taparía todo: basta con el destello rojo
 		} else if (isBursting) {
 			ball.burstAge = 0;
-			if (hit.target >= 0) {
+			const int barrels = static_cast<int>(m_barrels.size());
+			if (hit.target >= barrels) {
+				strike(hit.target - barrels, ball.thrower, 1);
+			} else if (hit.target >= 0) {
 				m_barrels[hit.target].ignite();
 			}
 			if (length(ball.position - m_position) < kBurstNear) {
@@ -398,6 +461,72 @@ void Session::stepFireballs(double seconds) {
 	if (isHit && !breakArmor()) {
 		loseHearts(1, GameEvent::Scorched, GameEvent::ShotDown);
 	}
+}
+
+void Session::stepTraps(double seconds) {
+	for (Trap& trap : m_traps) {
+		trap.wait -= seconds;
+		if (trap.wait <= 0) {
+			trap.wait += kTrapPeriod;
+			Vec3 from = centerOf(m_walls.cellOf(trap.cell));
+			from[axisOf(trap.direction)] -= 0.5 * signOf(trap.direction);
+			m_volleys.push_back({.from = from, .direction = trap.direction, .cell = trap.cell});
+		}
+	}
+	bool isHit = false;
+	for (Volley& volley : m_volleys) {
+		isHit = sweep(volley, seconds) || isHit;
+	}
+	std::erase_if(m_volleys, [](const Volley& volley) { return volley.stuckAge > kStuckSeconds; });
+	if (isHit && !breakArmor()) {
+		loseHearts(1, GameEvent::Nailed, GameEvent::NailedDown);
+	}
+}
+
+// Avanza una salva, que llena el pasillo de lado a lado. Devuelve si acaba de dar al jugador.
+bool Session::sweep(Volley& volley, double seconds) {
+	volley.previous = volley.reach;
+	if (!volley.isFlying()) {
+		volley.stuckAge += seconds;
+		return false;
+	}
+	volley.reach += kNailSpeed * seconds;
+	const int axis = axisOf(volley.direction);
+	const double ahead = std::abs(centerOf(m_walls.cellOf(volley.cell))[axis] - volley.from[axis]) + 0.5; // hasta el final de esa celda
+	if (volley.reach >= ahead) {
+		if (m_walls.hasLink(volley.cell, volley.direction)) {
+			volley.cell = m_walls.neighborOf(volley.cell, volley.direction);
+		} else if (m_walls.hasWindow(volley.cell, volley.direction)) {
+			breakGlass(volley.cell, volley.direction);
+			const int beyond = m_walls.beyondWindow(volley.cell, volley.direction);
+			volley.stuckAge = beyond < 0 ? 2 * kStuckSeconds : -1; // se pierden en el paisaje
+			volley.cell = beyond < 0 ? volley.cell : beyond;
+		} else {
+			volley.reach = ahead;
+			volley.stuckAge = 0;
+			m_events.push_back(GameEvent::NailsStuck);
+		}
+	}
+	// ¿Está en esa celda, y le acaban de llegar?
+	const auto isReached = [&](const Vec3& point, unsigned bit) {
+		const double range = std::abs(point[axis] - volley.from[axis]);
+		const bool isStruck = m_walls.indexAt(point) == volley.cell && std::abs(range - volley.reach) < kNailReach && (volley.struck & bit) == 0;
+		volley.struck |= isStruck ? bit : 0;
+		return isStruck;
+	};
+	for (std::size_t i = 0; i < m_guards.size(); ++i) {
+		if (m_guards[i].isAlive() && m_guards[i].isChasing() && isReached(m_guards[i].position(), 2u << i)) {
+			m_guards[i].hurt(1);
+			m_impacts.push_back({m_guards[i].position(), true});
+		}
+	}
+	return !isSafe() && isReached(m_position, 1);
+}
+
+bool Session::isByTrap() const {
+	return std::any_of(m_traps.begin(), m_traps.end(), [&](const Trap& trap) {
+		return length(centerOf(m_walls.cellOf(trap.cell)) - m_position) < kTrapNotice && canSee(m_walls, hasGravity(), m_current, trap.cell, 4);
+	});
 }
 
 void Session::sendToStart(GameEvent reason) {
@@ -683,7 +812,7 @@ std::vector<Hit> Session::traceWeapon(Weapon weapon) const {
 	constexpr double kNobody = -1; // con este radio no se le puede dar: a los muertos y a las que lleva encima
 	std::vector<Target> targets;
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
-		targets.push_back({m_guards[i].position(), !m_guards[i].isAlive() ? kNobody : isSpider(i) ? kSpiderRadius : kGuardRadius});
+		targets.push_back({m_guards[i].position(), !m_guards[i].isAlive() ? kNobody : isSpider(i) || m_guards[i].kind() == GuardKind::Boss ? kSpiderRadius : kGuardRadius});
 	}
 	for (const Spiderling& spiderling : m_spiderlings) {
 		targets.push_back({spiderling.position(), spiderling.isAlive() && !spiderling.isClinging() ? kSpiderlingRadius : kNobody});
@@ -980,7 +1109,7 @@ void Session::touchThings() {
 	}
 	m_leftItem = left;
 	const bool isAtExit = m_current == m_maze.exit;
-	if (isAtExit && !needsIdol()) {
+	if (isAtExit && !isExitClosed()) {
 		m_finished = true;
 		m_events.push_back(GameEvent::ExitReached);
 	} else if (isAtExit && !m_isAtClosedExit) {

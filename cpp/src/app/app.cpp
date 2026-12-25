@@ -247,8 +247,14 @@ void App::prepareSession(const Blueprint& blueprint) {
 	const std::vector<Secret>& secrets = m_session->secrets();
 	const bool hasCracks = std::any_of(secrets.begin(), secrets.end(), [](const Secret& secret) { return secret.isCracked; });
 	for (std::size_t i = 0; i < looks.size(); ++i) {
-		// Una tubería no puede cruzar una pared que sube. Y donde hay paredes que caen, una grieta de adorno engañaría.
-		looks[i].detail = i >= fixed || (hasCracks && looks[i].detail == Detail::Crack) ? Detail::None : looks[i].detail;
+		// Una tubería no puede cruzar una pared que sube, ni un lanzaclavos. Y donde hay paredes que caen, una grieta de adorno
+		// engañaría.
+		const bool hasTrap = std::any_of(blueprint.traps.begin(), blueprint.traps.end(), [&](const TrapPlan& trap) {
+			const Panel wall = panelAt(layout, trap.cell, oppositeOf(trap.direction));
+			return wall.axis == panels[i].axis && wall.corner == panels[i].corner;
+		});
+		const bool isPlain = i >= fixed || hasTrap || (hasCracks && looks[i].detail == Detail::Crack);
+		looks[i].detail = isPlain ? Detail::None : looks[i].detail;
 	}
 	const std::vector<PanelLight> lights = lightPanels(m_session->layout(), panels, m_session->lights(), blueprint.gravity);
 	m_renderer.setPanels(panels, looks, lights, findGlows(layout, panels, propsOf(blueprint), blueprint.burning));
@@ -451,6 +457,8 @@ void App::playEvents(double seconds) {
 		case GameEvent::Exploded:
 		case GameEvent::FireballThrown:
 		case GameEvent::FireballBurst:
+		case GameEvent::NailsStuck:
+		case GameEvent::GuardStruck:
 			break; // esto solo suena (playRecordings) o ya está hecho
 		case GameEvent::GuardAlerted:
 			m_sounds.play(Sound::Alert);
@@ -484,6 +492,24 @@ void App::playEvents(double seconds) {
 		case GameEvent::ShotDown:
 			m_notices.showCaught(Harm::Fireball);
 			openScreen(Screen::Playing);
+			break;
+		case GameEvent::Nailed:
+			m_notices.showHurt(Harm::Nails);
+			break;
+		case GameEvent::NailedDown:
+			m_notices.showCaught(Harm::Nails);
+			openScreen(Screen::Playing);
+			break;
+		case GameEvent::Mauled:
+			m_sounds.play(Sound::Bite);
+			m_notices.showHurt(Harm::Boss);
+			break;
+		case GameEvent::GuardsFighting:
+			m_notices.showFight();
+			break;
+		case GameEvent::BossFallen:
+			m_sounds.play(Sound::Idol);
+			m_notices.showFallenBoss();
 			break;
 		case GameEvent::IdolTaken:
 			m_sounds.play(Sound::Idol);
@@ -595,9 +621,9 @@ void App::playRecordings(const std::vector<GameEvent>& events, double seconds) {
 	if (has({GameEvent::Burned, GameEvent::BurnedUp, GameEvent::Scorched, GameEvent::ShotDown})) {
 		m_sounds.playRecording("flame", kOwn);
 	}
-	if (has({GameEvent::Caught, GameEvent::BlownUp, GameEvent::BurnedUp, GameEvent::ShotDown})) {
+	if (has({GameEvent::Caught, GameEvent::BlownUp, GameEvent::BurnedUp, GameEvent::ShotDown, GameEvent::NailedDown})) {
 		m_sounds.playRecording("player_caught", kOwn);
-	} else if (has({GameEvent::Bitten, GameEvent::Blasted, GameEvent::Burned, GameEvent::Scorched})) {
+	} else if (has({GameEvent::Bitten, GameEvent::Blasted, GameEvent::Burned, GameEvent::Scorched, GameEvent::Nailed, GameEvent::Mauled})) {
 		m_sounds.playRecording("player_hurt", kOwn);
 	}
 }
@@ -1240,6 +1266,7 @@ void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 	drawJumpFlash(m_canvas, *m_session);
 	drawHeat(m_canvas, *m_session);
 	drawPowers(m_canvas, *m_session);
+	drawBossBar(m_canvas, *m_session);
 	drawEscapeAlarm(m_canvas, *m_session);
 	drawStatus(m_canvas, *m_session, sessionTitle());
 	drawGuardMarkers(m_canvas, *m_session, camera);

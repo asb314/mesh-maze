@@ -62,10 +62,13 @@ const std::vector<Level>& campaignLevels() {
 		{.id = "h27", .name = "Good company", .tip = "Pick up your friend first. They stun whoever chases you, and then you can walk past; wait for them to reload.", .drawing = kCompanyDrawing},
 		{.id = "h28", .name = "The furnace", .tip = "The floor burns almost all the way. A suit lasts thirty seconds: put it on when you are ready, and don't stop.", .drawing = kFurnaceDrawing},
 		{.id = "h29", .name = "The charge", .tip = "Ten bullets are not enough for three guards. With the violet sphere each one counts for four, but not for long.", .drawing = kChargeDrawing},
+		{.id = "h30", .name = "The gallery", .tip = "The nails sweep the whole corridor. They glow red first: go from niche to niche, right behind them.", .drawing = kGalleryDrawing},
+		{.id = "h31", .name = "Bad neighbors", .tip = "There is no way around these two. But if a ball of fire hits the other one, they will fight each other.", .drawing = kNeighborsDrawing},
 		{.id = "h26", .name = "The alarm", .tip = "These call each other, and look for you when they lose you. While they look in one place, there is nobody in the others.", .drawing = kAlarmDrawing},
 		{.id = "n18", .name = "The vault", .tip = "If they catch you, you keep the keys and the doors stay open.", .size = 7, .seed = "n18b", .material = Material::Mixed, .crystals = 4, .guards = 2, .doors = 3, .secrets = 3, .cleverGuards = true},
 		{.id = "h07", .name = "The mirror", .tip = "Upstairs is the same as downstairs. Learn the way where nobody is watching.", .drawing = kMirrorDrawing},
 		{.id = "h08", .name = "The heist", .tip = "A bit of everything. The white door is optional: it hides a crystal.", .drawing = kHeistDrawing},
+		{.id = "h32", .name = "The lair", .tip = "The exit is closed until the colossus falls. Take cover behind the pillars: it throws three in a row.", .drawing = kLairDrawing},
 	};
 	return levels;
 }

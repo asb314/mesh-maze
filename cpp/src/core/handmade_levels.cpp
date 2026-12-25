@@ -1759,4 +1759,98 @@ lamp 10,1,5 up 1
 barrel 9,1,5 north 2
 )";
 
+// La galería. Los clavos barren el pasillo entero: hay que ir de hueco en hueco, justo detrás de una salva. En el segundo tramo
+// vienen por la espalda, y da tiempo a correr más. Luego, una sala con tres filas, y al final otra delante de la salida.
+const char* const kGalleryDrawing = R"(mesh-maze 1
+gravity: yes
+
+floor 1
++-=-+---+-=-+---+-=-+---+-=-+---+-=-+---+
+| S |   |   |   |   |   | * |   |   |   |
++   +---+   +---+   +---+   +---+   +---+
+|                                       <
++---+---+---+---+---+---+---+---+---+   +
+|   |   |   | K |   |   | * |   |   |   |
++---+---+---+   +---+---+   +---+---+   +
+|                                       <
++   +---+-v-+---+-v-+---+-v-+---+---+-v-+
+|                               | E     |
++---+   +   +   +   +   +   +   +---+   +
+|   |                           |   |   |
++---+   +   +   +   +   +   +   +---+   +
+|   |             *                     |
++---+---+---+---+---+---+---+---+---+---+
+
+walls 1
+SSSSSSSSSS
+SSSSSSSSSS
+SSSSSSSSSS
+BBBBBBBBBB
+MMMMMMMMMM
+MMMMMMMMMM
+MMMMMMMMMM
+)";
+
+// Malos vecinos. Un vigilante y, detrás, un tirador, en el único pasillo. Si se deja ver y se aparta, la bola le da al vigilante:
+// se pelean, y entonces se pasa por su lado.
+const char* const kNeighborsDrawing = R"(mesh-maze 1
+gravity: yes
+shooter 1: still
+guard 2: still
+
+floor 1
++---+---+-=-+---+---+---+---+---+-=-+
+|           |   | * |   |   |   | * |
++   +---+   +---+   +---+---+---+   +
+= S |   |                 1   2     =
++   +---+   +---+---+---+   +---+   +
+|           |   |   |   | * |   | E |
++---+---+---+---+---+---+---+---+---+
+
+walls 1
+WWWBBBBBB
+WWWBBBBBB
+WWWBBBBBB
+)";
+
+// La guarida. Una sala con pilares para cubrirse de las bolas, y el jefe delante de la salida. Por los lados, munición y una
+// escopeta; a él también le hacen daño los barriles y los clavos.
+const char* const kLairDrawing = R"(mesh-maze 1
+gravity: yes
+boss 1: still
+clever: yes
+
+floor 1
++---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   | E |   |   |   |   |   |
++---+---+---+---+---+   +---+---+---+---+---+
+|   | *           O       O           * |   |
++---+   +   +---+   +   +   +---+   +   +---+
+|   |       |   |     1     |   |       |   |
++---+   +   +---+   +   +   +---+   +   +---+
+= G                                       ! =
++---+   +   +   +   +---+   +   +   +   +---+
+|   >               |   |               <   |
++---+   +   +   +   +---+   +   +   +   +---+
+|   |     O                       O     |   |
++---+   +   +---+   +   +   +---+   +   +---+
+= K         |   |           |   |         ! =
++---+   +   +---+   +   +   +---+   +   +---+
+|   |                                 * |   |
++---+---+---+---+---+-D-+---+---+---+---+---+
+|   |   |   | V   P   S   ! ? H |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+
+
+walls 1
+MMMMMMMMMMM
+MMMMMMMMMMM
+MMMMMMMMMMM
+MMMMMMMMMMM
+MMMMMMMMMMM
+MMMMMMMMMMM
+MMMMMMMMMMM
+MMMMMMMMMMM
+SSSSSSSSSSS
+)";
+
 } // namespace meshmaze

@@ -225,8 +225,10 @@ void drawStars(Canvas& canvas, unsigned stars, float size, float x, float y) {
 
 std::string describeGuards(const Blueprint& blueprint) {
 	const std::vector<GuardPlan>& guards = blueprint.guards;
-	const auto spiders = std::count_if(guards.begin(), guards.end(), [](const GuardPlan& guard) { return guard.kind == GuardKind::Spider; });
-	const auto others = static_cast<long long>(guards.size()) - spiders;
+	const auto count = [&](GuardKind kind) { return std::count_if(guards.begin(), guards.end(), [&](const GuardPlan& guard) { return guard.kind == kind; }); };
+	const auto spiders = count(GuardKind::Spider);
+	const auto bosses = count(GuardKind::Boss);
+	const auto others = static_cast<long long>(guards.size()) - spiders - bosses;
 	const bool areClever = blueprint.cleverGuards;
 	std::string text;
 	if (others > 0) {
@@ -235,6 +237,9 @@ std::string describeGuards(const Blueprint& blueprint) {
 	if (spiders > 0) {
 		text += others > 0 ? " · " : "";
 		text += areClever ? trCount(spiders, "1 clever spider", "{} clever spiders") : trCount(spiders, "1 spider", "{} spiders");
+	}
+	if (bosses > 0) {
+		text += (text.empty() ? "" : " · ") + trCount(bosses, "1 boss", "{} bosses");
 	}
 	return text;
 }
@@ -377,6 +382,20 @@ void drawPowers(Canvas& canvas, const Session& session) {
 	}
 }
 
+void drawBossBar(Canvas& canvas, const Session& session) {
+	const Guard* boss = session.boss();
+	const bool isMet = boss && (boss->isChasing() || boss->isFighting() || boss->health() < kBossHealth);
+	if (!isMet) {
+		return;
+	}
+	const Rect panel = {canvas.width() / 2 - 170, 76, 340, 40};
+	const Rect track = {panel.x + 14, panel.y + 25, panel.w - 28, 8};
+	canvas.fillRect(panel, palette::kPanel, 10);
+	canvas.drawText(tr("The colossus"), 16, canvas.width() / 2, panel.y + 3, palette::kText, Align::Center);
+	canvas.fillRect(track, palette::kButton, 4);
+	canvas.fillRect({track.x, track.y, track.w * static_cast<float>(boss->health()) / kBossHealth, track.h}, palette::kRed, 4);
+}
+
 void drawGoalMarker(Canvas& canvas, const Session& session, const Camera& camera) {
 	const Vec3 goal = centerOf(session.maze().cellOf(session.goal()));
 	drawMarker(canvas, camera, goal, session.needsIdol() ? tr("idol") : tr("exit"), palette::kGold, session.weapon().has_value());
@@ -424,7 +443,9 @@ void drawGuardMarkers(Canvas& canvas, const Session& session, const Camera& came
 	const Rgba& warning = palette::kItems[static_cast<int>(ItemKind::Friend)];
 	for (const Guard& guard : session.guards()) {
 		const bool isNear = guard.isAlive() && !steps.empty() && steps[session.layout().indexAt(guard.position())] <= kFriendWarning;
-		if (isNear && guard.isResting()) {
+		if (guard.isFighting()) {
+			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("fighting"), palette::kGreen);
+		} else if (isNear && guard.isResting()) {
 			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("stunned"), warning);
 		} else if (guard.isChasing()) {
 			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, guard.isAiming() ? tr("aiming") : tr("chasing"), palette::kRed); // encima

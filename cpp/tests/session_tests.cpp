@@ -29,6 +29,15 @@ bool reachDoorstep(Session& session, const Level& level) {
 	if (level.id == "h29") {
 		return bot.openSecrets() && bot.follow({{9, 0, 3}}); // sin disparar, por la puerta secreta
 	}
+	if (level.id == "h30" && !bot.follow(kGalleryPlan)) {
+		return false;
+	}
+	if (level.id == "h31") {
+		return bot.provoke(kNeighborsPlace, kNeighborsCover) && bot.follow({{8, 0, 1}});
+	}
+	if (level.id == "h32") {
+		return bot.hunt() && bot.goTo(session.maze().neighborOf(session.maze().exit, South));
+	}
 	if (level.id == "h21" && !bot.goTo(findItem(session, ItemKind::Invisibility))) {
 		return false; // sin ella no se pasa por delante de los centinelas
 	}
@@ -76,6 +85,16 @@ TEST_CASE("Todos los niveles se pueden terminar con las tres estrellas") {
 		if (level.id == "h29") {
 			REQUIRE(fullBot.follow(kChargePlan));
 			REQUIRE(fullBot.fight(kChargeRooms));
+		}
+		if (level.id == "h30") {
+			REQUIRE(fullBot.follow(kGalleryPlan));
+		}
+		if (level.id == "h31") {
+			REQUIRE(fullBot.provoke(kNeighborsPlace, kNeighborsCover));
+			REQUIRE(fullBot.follow({{4, 0, 0}, {6, 0, 2}, {8, 0, 0}, {8, 0, 1}})); // los cristales, mientras se pelean
+		}
+		if (level.id == "h32") {
+			REQUIRE(fullBot.hunt());
 		}
 		REQUIRE(fullBot.openDoors());
 		REQUIRE(fullBot.openSecrets());

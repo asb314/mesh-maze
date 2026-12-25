@@ -78,6 +78,14 @@ struct WindowPlan {
 // Como doorAt. En las paredes de fuera no hay otro lado desde el que decirla: ahí vale cualquier dirección.
 WindowPlan windowAt(const Maze& maze, int cell, int direction, bool hasGlass = true);
 
+// Un lanzaclavos (trap.h): está en esa celda y dispara en esa dirección, así que sale de la pared contraria.
+struct TrapPlan {
+	int cell = 0;
+	int direction = East; // nunca hacia arriba o hacia abajo
+
+	bool operator==(const TrapPlan&) const = default;
+};
+
 // Dos celdas unidas: quien entra en una sale por la otra, y al revés. A medio hacer puede faltar una: entonces es -1.
 struct TeleportPlan {
 	int one = -1;
@@ -107,6 +115,7 @@ struct Blueprint {
 	std::array<LockPlan, kMaxDoors> locks; // una por color, en el orden de palette.h
 	std::vector<DoorPlan> doors;		   // las que no llevan llave, también las secretas
 	std::vector<WindowPlan> windows;
+	std::vector<TrapPlan> traps;
 	std::array<TeleportPlan, kMaxTeleports> teleports; // uno por color, como las puertas (teleport.h)
 	std::vector<GuardPlan> guards;
 	bool cleverGuards = false;	 // se avisan unos a otros y buscan al jugador si lo pierden (search.h)
@@ -125,6 +134,9 @@ struct Blueprint {
 	bool hasSecrets() const;
 	// La ventana de ese lado de esa celda, o nullptr.
 	const WindowPlan* findWindow(int cell, int direction) const;
+	// El lanzaclavos que sale de la pared de ese lado de esa celda, hacia dentro o hacia la de detrás; o nullptr.
+	const TrapPlan* findTrap(int cell, int direction) const;
+	bool hasGuard(GuardKind kind) const;
 	// ¿Se encuentra algún arma?
 	bool hasWeapons() const;
 	bool hasItem(ItemKind kind) const;

@@ -333,6 +333,8 @@ TEST_CASE("El editor pone y quita puertas secretas") {
 	editor.chooseNextOption();
 	CHECK(editor.lock == kOpeningColor);
 	editor.chooseNextOption();
+	CHECK(editor.lock == kTrapColor);
+	editor.chooseNextOption();
 	CHECK(editor.lock == 0);
 }
 

@@ -21,6 +21,12 @@ Vec3 centerOfPanel(const Session& session, int cell, int direction) {
 	return center;
 }
 
+std::vector<double> listWaits(const Session& session) {
+	std::vector<double> waits;
+	std::transform(session.traps().begin(), session.traps().end(), std::back_inserter(waits), [](const Trap& trap) { return trap.wait; });
+	return waits;
+}
+
 template <typename Things, typename Test>
 std::vector<bool> check(const Things& things, Test test) {
 	std::vector<bool> marks;
@@ -33,7 +39,7 @@ std::vector<bool> check(const Things& things, Test test) {
 const char* thingFile(ThingSound sound) {
 	static constexpr const char* kFiles[] = {
 		"door_open", "door_close", "gate_open", "lift_start", "lift_stop", "wall_slide", "wall_fall", "wood_break", "vase_break", "glass_break",
-		"explosion", "fireball_throw", "fireball_burst",
+		"explosion", "fireball_throw", "fireball_burst", "trap_click", "nails_fly", "nails_hit", "blow",
 	};
 	static_assert(std::size(kFiles) == kThingSoundCount);
 	return kFiles[static_cast<int>(sound)];
@@ -48,6 +54,7 @@ ThingListener::Known ThingListener::look(const Session& session) {
 		.brokenProps = check(session.fragileProps(), [](const FragileProp& prop) { return prop.isBroken; }),
 		.brokenWindows = check(session.windows(), [](const Window& window) { return window.glass == Window::Glass::Broken; }),
 		.blownBarrels = check(session.barrels(), [](const Barrel& barrel) { return barrel.state == Barrel::State::Gone; }),
+		.trapWaits = listWaits(session),
 	};
 }
 
@@ -106,9 +113,33 @@ std::vector<HeardThing> ThingListener::listen(const Session& session, const std:
 			addLoud(ThingSound::Explosion, session.barrels()[i].position, kBlastRange);
 		}
 	}
+	for (std::size_t i = 0; i < before.trapWaits.size(); ++i) {
+		const Trap& trap = session.traps()[i];
+		const Vec3 place = centerOfPanel(session, trap.cell, oppositeOf(trap.direction));
+		if (trap.wait > before.trapWaits[i]) { // vuelve a empezar la cuenta
+			addNear(ThingSound::NailsFly, place);
+		} else if (trap.isGlowing() && before.trapWaits[i] >= kTrapWarning) {
+			addNear(ThingSound::TrapClick, place);
+		}
+	}
+	const auto has = [&](GameEvent event) { return std::find(events.begin(), events.end(), event) != events.end(); };
+	if (has(GameEvent::NailsStuck)) {
+		for (const Volley& volley : session.volleys()) {
+			if (volley.stuckAge >= 0 && volley.stuckAge < 0.05) {
+				addNear(ThingSound::NailsHit, centerOfPanel(session, volley.cell, volley.direction));
+			}
+		}
+	}
+	if (has(GameEvent::GuardStruck)) {
+		for (const Guard& guard : session.guards()) {
+			if (guard.isFighting() && guard.isInPain()) {
+				addNear(ThingSound::Blow, guard.position());
+			}
+		}
+	}
 	// Las bolas de fuego aparecen y desaparecen: lo que pasa se sabe por los sucesos, y dónde, por la más reciente.
 	const auto addFireball = [&](GameEvent event, ThingSound sound, auto ageOf) {
-		if (std::find(events.begin(), events.end(), event) == events.end()) {
+		if (!has(event)) {
 			return;
 		}
 		const std::vector<Fireball>& balls = session.fireballs();

@@ -28,8 +28,15 @@ public:
 		return true;
 	}
 
-	// Un paso a una celda de al lado. False si se atasca o lo atrapan.
+	// Un paso a una celda de al lado. False si se atasca o lo atrapan. Si por ahí pasan clavos, espera antes a que no le den.
 	bool stepTo(int next) {
+		const int caught = m_session.timesCaught();
+		for (int frame = 0; frame < 600 && isNailed(next); ++frame) {
+			m_session.step({0.001, 0, false, false}, kFrame);
+			if (m_session.timesCaught() != caught) {
+				return false;
+			}
+		}
 		return m_session.hasGravity() ? walkTo(m_session.currentCell(), next) : flyTo(next);
 	}
 
@@ -253,8 +260,95 @@ public:
 		return std::none_of(m_session.guards().begin(), m_session.guards().end(), [](const Guard& guard) { return guard.isAlive(); });
 	}
 
+	// Se deja ver en esa celda hasta que un tirador le lanza una bola, y se aparta a la otra: así le da a quien esté en medio.
+	// True si acaban peleándose los dos.
+	bool provoke(const Cell& place, const Cell& cover) {
+		const auto areFighting = [&] { return std::count_if(m_session.guards().begin(), m_session.guards().end(), [](const Guard& guard) { return guard.isFighting(); }) > 1; };
+		if (!follow({place})) {
+			return false;
+		}
+		for (int frame = 0; frame < 480 && m_session.fireballs().empty(); ++frame) {
+			m_session.step({0.001, 0, false, false}, kFrame);
+		}
+		if (!follow({cover})) {
+			return false;
+		}
+		for (int frame = 0; frame < 480 && !areFighting(); ++frame) {
+			m_session.step({0.001, 0, false, false}, kFrame);
+		}
+		return areFighting();
+	}
+
+	// Va a por los que queden, sin esconderse: coge armas y munición y dispara a quien ve, moviéndose a los lados. Si lo atrapan,
+	// vuelve. True si no queda ninguno.
+	bool hunt(double limit = 200) {
+		const double end = m_session.seconds() + limit;
+		while (m_session.seconds() < end) {
+			const Maze& maze = m_session.maze();
+			const Guard* nearest = nullptr;
+			for (const Guard& guard : m_session.guards()) {
+				if (guard.isAlive() && (!nearest || length(guard.position() - m_session.position()) < length(nearest->position() - m_session.position()))) {
+					nearest = &guard;
+				}
+			}
+			if (!nearest) {
+				return true;
+			}
+			const int there = maze.indexAt(nearest->position());
+			const bool isArmed = m_session.weapon() && m_session.ammoOf(*m_session.weapon()) > 0;
+			if (isArmed && m_session.currentCell() != maze.start && canSee(m_session.walls(), m_session.hasGravity(), m_session.currentCell(), there, 9)) {
+				face(nearest->position()[0], nearest->position()[2]);
+				m_session.step({0, std::fmod(m_session.seconds(), 1.6) < 0.8 ? 1.0 : -1.0, false, false, true}, kFrame);
+				continue;
+			}
+			// Lo más cercano que le sirva: con munición, el enemigo; sin ella, lo que haya por el suelo.
+			const std::vector<int> steps = stepsFrom(maze, m_session.currentCell());
+			int goal = isArmed ? there : -1;
+			for (const Item& item : m_session.items()) {
+				const bool isUseful = isWeapon(item.kind) || (item.kind == ItemKind::Ammo && m_session.weapon()) || (item.kind == ItemKind::Medikit && m_session.hearts() < 2);
+				if (!item.taken && isUseful && (goal < 0 || steps[item.cell] < steps[goal])) {
+					goal = item.cell;
+				}
+			}
+			const std::vector<int> path = goal < 0 ? std::vector<int>{} : findPath(maze, m_session.currentCell(), goal);
+			if (path.size() < 2) {
+				return false; // sin munición
+			}
+			const int caught = m_session.timesCaught();
+			if (!stepTo(path[1]) && m_session.timesCaught() == caught) {
+				return false;
+			}
+		}
+		return false;
+	}
+
 private:
 	static constexpr double kFrame = 1.0 / 120;
+
+	// ¿Le darían los clavos si entrase ahora en esa celda? Para que le dé tiempo a llegar a una por la que no pasen, entra cuando
+	// acaban de pasar.
+	bool isNailed(int next) const {
+		const Maze& maze = m_session.walls();
+		const int here = m_session.currentCell();
+		for (const Trap& trap : m_session.traps()) {
+			const std::vector<int> line = listTrapLine(maze, trap.cell, trap.direction);
+			const auto placeOf = [&](int cell) { return static_cast<int>(std::find(line.begin(), line.end(), cell) - line.begin()); };
+			const int count = static_cast<int>(line.size());
+			if (placeOf(next) == count || placeOf(here) < count) {
+				continue; // no pasan por ahí, o ya está en medio: a correr
+			}
+			double left = trap.wait + placeOf(next) / kNailSpeed; // lo que tardan en llegar a esa celda
+			for (const Volley& volley : m_session.volleys()) {
+				if (volley.isFlying() && volley.direction == trap.direction && placeOf(volley.cell) < count && volley.reach < placeOf(next) + 1) {
+					left = std::min(left, (placeOf(next) - volley.reach) / kNailSpeed);
+				}
+			}
+			if (left < kTrapPeriod - 0.5) {
+				return true;
+			}
+		}
+		return false;
+	}
 
 	int aimOf(int cell) const { return cell == m_session.maze().exit ? m_session.goal() : cell; }
 
@@ -427,6 +521,13 @@ inline const std::vector<Cell> kFurnacePlan = {{0, 0, 0}, {1, 0, 3}, {1, 0, 4}, 
 // «La carga» (h29): la armadura, la pistola y el cristal de abajo; lo último, la fuerza, y a la sala.
 inline const std::vector<Cell> kChargePlan = {{0, 0, 0}, {1, 0, 2}, {0, 0, 4}};
 inline const std::vector<Cell> kChargeRooms = {{3, 0, 2}, {5, 0, 2}, {6, 0, 2}};
+
+// «La galería» (h30): de hueco en hueco, cada vez que acaban de pasar los clavos.
+inline const std::vector<Cell> kGalleryPlan = {{2, 0, 0}, {4, 0, 0}, {6, 0, 0}, {8, 0, 0}, {9, 0, 2}, {6, 0, 2}, {3, 0, 2}, {1, 0, 4}};
+
+// «Malos vecinos» (h31): dónde se deja ver, y dónde se aparta.
+inline constexpr Cell kNeighborsPlace = {2, 0, 1};
+inline constexpr Cell kNeighborsCover = {2, 0, 0};
 
 // Y «La alarma» (h26): se deja ver en el cruce y, mientras lo buscan por allí, da la vuelta por abajo hasta la salida.
 inline const std::vector<Cell> kAlarmPlan = {

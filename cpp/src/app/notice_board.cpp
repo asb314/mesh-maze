@@ -34,6 +34,8 @@ std::string describeEnd(Harm harm) {
 		return tr("The floor has burned you! Back to the start, with your crystals");
 	case Harm::Fireball:
 		return tr("Shot down! Back to the start, with your crystals");
+	case Harm::Nails:
+		return tr("Nailed! Back to the start, with your crystals");
 	case Harm::Clock:
 		return tr("Time is up! The idol is back in its place, and you at the start");
 	default:
@@ -49,6 +51,10 @@ std::string describeHurt(Harm harm, int hearts) {
 		return trCount(hearts, "You are burning! You have 1 heart left", "You are burning! You have {} hearts left");
 	case Harm::Fireball:
 		return trCount(hearts, "A ball of fire! You have 1 heart left", "A ball of fire! You have {} hearts left");
+	case Harm::Nails:
+		return trCount(hearts, "The nails got you! You have 1 heart left", "The nails got you! You have {} hearts left");
+	case Harm::Boss:
+		return trCount(hearts, "What a blow! You have 1 heart left", "What a blow! You have {} hearts left");
 	default:
 		return trCount(hearts, "A bite! You have 1 heart left", "A bite! You have {} hearts left");
 	}
@@ -87,6 +93,7 @@ void NoticeBoard::start() {
 	m_darkLeft = kTipSeconds;
 	m_guideLeft = kTipSeconds;
 	m_barrelLeft = kTipSeconds;
+	m_trapLeft = kTipSeconds;
 	m_broodLeft = kTipSeconds;
 }
 
@@ -150,6 +157,16 @@ void NoticeBoard::showClosedExit() {
 	m_closedLeft = kSecretSeconds;
 }
 
+void NoticeBoard::showFight() {
+	m_fightLeft = m_hasFought ? m_fightLeft : kSecretSeconds;
+	m_hasFought = true;
+}
+
+void NoticeBoard::showFallenBoss() {
+	m_bossLeft = kSecretSeconds;
+	m_closedLeft = 0;
+}
+
 void NoticeBoard::showTeleport() {
 	m_teleportLeft = m_hasTeleported ? m_teleportLeft : kSecretSeconds;
 	m_hasTeleported = true;
@@ -175,6 +192,9 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	if (m_tipLeft <= 0 && m_weaponLeft <= 0 && session.isByBarrel()) {
 		m_barrelLeft -= seconds;
 	}
+	if (m_tipLeft <= 0 && session.isByTrap()) {
+		m_trapLeft -= seconds;
+	}
 	if (session.clingingCount() > 0) {
 		m_broodLeft -= seconds;
 	}
@@ -197,6 +217,8 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	m_leftLeft -= seconds;
 	m_armorLeft -= seconds;
 	m_closedLeft -= seconds;
+	m_fightLeft -= seconds;
+	m_bossLeft -= seconds;
 	m_teleportLeft -= seconds;
 	m_codeLeft -= seconds;
 	m_speechLeft -= seconds;
@@ -227,6 +249,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("Your armor took the blow, and it is broken. Run!"), m_armorLeft);
 	} else if (m_ambushLeft > 0) {
 		show(tr("An ambush! A wall is opening"), m_ambushLeft);
+	} else if (m_bossLeft > 0) {
+		show(session.needsIdol() ? tr("The colossus has fallen!") : tr("The colossus has fallen! The exit is open"), m_bossLeft);
 	} else if (m_secretLeft > 0) {
 		show(tr("A secret is revealed! {} of {}", session.foundSecrets(), session.secretCount()), m_secretLeft);
 	} else if (m_itemLeft > 0) {
@@ -235,6 +259,10 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("You don't need it now: it stays here for later"), m_leftLeft);
 	} else if (m_closedLeft > 0 && session.needsIdol()) {
 		show(tr("The exit is closed: bring the idol"), m_closedLeft);
+	} else if (m_closedLeft > 0 && session.isExitClosed()) {
+		show(tr("The exit is closed until the colossus falls"), m_closedLeft);
+	} else if (m_fightLeft > 0) {
+		show(tr("They are fighting each other! While they do, they don't look at you"), m_fightLeft);
 	} else if (m_leverLeft > 0) {
 		show(tr("The {} door has opened", nameLock(m_leverColor)), m_leverLeft);
 	} else if (const int lever = session.leverHere(); lever >= 0 && !session.locks()[lever].isOpen) {
@@ -258,6 +286,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tip, m_tipLeft);
 	} else if (m_broodLeft > 0 && session.clingingCount() > 0) {
 		show(tr("The little spiders slow you down. Light scares them: {light}"), m_broodLeft);
+	} else if (m_trapLeft > 0 && session.isByTrap()) {
+		show(tr("A nail trap: it glows red before it shoots. Cross right after"), m_trapLeft);
 	} else if (m_barrelLeft > 0 && session.isByBarrel()) {
 		show(tr("This barrel explodes · Shoot it from two cells away or more"), m_barrelLeft);
 	} else if (m_darkLeft > 0 && session.needsFlashlight()) {
