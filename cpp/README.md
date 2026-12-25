@@ -527,8 +527,8 @@ How they open is in `push` (`src/core/session.cpp`); where they go in random maz
 ### Ambushes
 
 Some things are bait: when you take them, a wall near by goes up into the ceiling, and whoever was waiting behind it comes
-for you. They are in level 40 and in random mazes, next to a key, a lever or a crystal (up to 2, and never with more than
-three guards in all).
+for you. They are in level 40 and in random mazes, next to a key, a lever or a crystal (up to 3, and never with more than
+three guards in all). In random mazes with locked doors, you never have to walk past an open one to finish.
 
 - **How to spot one**: like a [secret door](#secret-doors), the wall does not quite fit. Pushing it does nothing.
 - You have a second or so while the wall goes up: decide which way to run before you take the bait.

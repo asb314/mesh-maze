@@ -111,7 +111,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	if (layout.start == layout.exit) {
 		serious.push_back({true, tr("The start and the exit are in the same cell"), layout.start});
 	} else if (steps[layout.exit] == kUnreachable && blueprint.hasSecrets() && stepsFrom(open, layout.start)[layout.exit] < kUnreachable) {
-		serious.push_back({true, tr("The only way to the exit is through a secret door"), layout.exit});
+		serious.push_back({true, tr("The only way to the exit is through a secret door or an ambush"), layout.exit});
 	} else if (steps[layout.exit] == kUnreachable) {
 		serious.push_back({true, tr("There is no way from the start to the exit"), layout.exit});
 	}
@@ -128,7 +128,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			const bool isNeeded = reachable[layout.exit] == kUnreachable;
 			const bool isHidden = withLuck[lock.keyCell] < kUnreachable;
 			if (isHidden && isNeeded) {
-				serious.push_back({true, lock.isLever ? tr("The {} lever is behind a secret door", name) : tr("The {} key is behind a secret door", name), lock.keyCell});
+				serious.push_back({true, lock.isLever ? tr("The {} lever is behind a secret door or an ambush", name) : tr("The {} key is behind a secret door or an ambush", name), lock.keyCell});
 			} else if (!isHidden) {
 				(isNeeded ? serious : minor).push_back({isNeeded, lock.isLever ? tr("The {} lever can't be reached", name) : tr("The {} key can't be reached", name), lock.keyCell});
 			}
@@ -168,7 +168,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	if (const int idol = blueprint.idolCell(); idol >= 0) {
 		const std::vector<int> fromIdol = stepsFrom(layout, idol);
 		if (reachable[idol] == kUnreachable) {
-			serious.push_back({true, withLuck[idol] < kUnreachable ? tr("The idol is behind a secret door, and the exit is closed without it") : tr("The idol can't be reached, and the exit is closed without it"), idol});
+			serious.push_back({true, withLuck[idol] < kUnreachable ? tr("The idol is behind a secret door or an ambush, and the exit is closed without it") : tr("The idol can't be reached, and the exit is closed without it"), idol});
 		} else if (blueprint.escapeSeconds > 0 && fromIdol[layout.exit] < kUnreachable && blueprint.escapeSeconds < kCellSeconds * fromIdol[layout.exit]) {
 			minor.push_back({false, tr("There is no time to get out with the idol: {} seconds are not enough", blueprint.escapeSeconds), idol});
 		}

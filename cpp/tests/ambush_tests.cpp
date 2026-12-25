@@ -122,6 +122,42 @@ TEST_CASE("La abre lo que tiene más cerca: una llave, una palanca, un cristal, 
 	CHECK(session.secrets()[0].isFound);
 }
 
+TEST_CASE("Lo que queda encerrado detrás de la pared no la abre, y sí la linterna o algo que esté lejos") {
+	Blueprint plan = createTrap(false);
+	const DoorPlan wall = plan.doors[0];
+	const int den = plan.layout.indexOf({4, 0, 1});
+	plan.crystals = {den};
+	CHECK(triggerOf(plan, wall) == 5);
+	Session session(plan);
+	REQUIRE(Bot(session).goTo(5));
+	CHECK(session.secrets()[0].isFound);
+	plan.locks[0] = {};
+	CHECK(triggerOf(plan, wall) == -1);
+	CHECK(checkBlueprint(plan).size() == 1);
+
+	plan = createTrap(false);
+	plan.flashlight = 4;
+	CHECK(triggerOf(plan, wall) == 4);
+	Session dark(plan);
+	REQUIRE(Bot(dark).goTo(4));
+	CHECK(dark.secrets()[0].isFound);
+
+	// A dieciséis pasos: sale igual.
+	plan = createEmptyBlueprint({20, 1, 2});
+	for (int x = 0; x < 19; ++x) {
+		setLink(plan.layout, x, East, true);
+	}
+	setLink(plan.layout, 2, South, true);
+	plan.layout.exit = 19;
+	plan.doors = {doorAt(plan.layout, 2, South, true, false, true)};
+	plan.guards = {{plan.layout.indexOf({2, 0, 1}), Patrol::Still}};
+	plan.crystals = {18};
+	Session distant(plan);
+	REQUIRE(Bot(distant).goTo(18));
+	play(distant, 4);
+	CHECK(distant.guards()[0].position()[2] < 1); // ya está en el pasillo
+}
+
 TEST_CASE("Con el truco de las llaves no salta ninguna emboscada") {
 	Session session(createTrap(false));
 	Cheats cheats;
@@ -187,6 +223,9 @@ TEST_CASE("Al azar, esperan en callejones vacíos junto a una llave o un cristal
 			const int den = maze.linkCount(door.cell) == 0 ? door.cell : beyond;
 			CHECK(maze.linkCount(den) == 0);
 			CHECK_FALSE(plan.isTaken(den));
+			for (int direction = 0; direction < kDirectionCount; ++direction) {
+				CHECK_FALSE(plan.findWindow(den, direction)); // se le vería esperar
+			}
 			CHECK(std::any_of(plan.guards.begin(), plan.guards.end(), [&](const GuardPlan& guard) { return guard.cell == den; }));
 		}
 		std::string error;

@@ -76,16 +76,21 @@ TEST_CASE("Un tirador se para, apunta y lanza una bola de fuego que quita un cor
 }
 
 TEST_CASE("Una bola de fuego se esquiva apartándose, y revienta contra la pared") {
-	Session session(createCorridor(8, 5, GuardKind::Shooter));
-	enterView(session);
-	while (session.fireballs().empty()) {
-		session.step({0.001, 0, false, false}, kFrame);
+	// A un lado del pasillo y, volando, también hacia arriba o hacia abajo.
+	for (const PlayerInput& aside : {PlayerInput{0, 1, false, false}, PlayerInput{0, 0, true, false}, PlayerInput{0, 0, false, true}}) {
+		CAPTURE(aside.up);
+		CAPTURE(aside.down);
+		Session session(createCorridor(8, 5, GuardKind::Shooter));
+		enterView(session);
+		while (session.fireballs().empty()) {
+			session.step({0.001, 0, false, false}, kFrame);
+		}
+		play(session, 0.25, aside);
+		session.takeEvents();
+		play(session, 2);
+		CHECK(session.hearts() == kHearts);
+		CHECK(countEvents(session, GameEvent::FireballBurst) == 1);
 	}
-	play(session, 0.25, {0, 1, false, false}); // a un lado del pasillo
-	session.takeEvents();
-	play(session, 2);
-	CHECK(session.hearts() == kHearts);
-	CHECK(countEvents(session, GameEvent::FireballBurst) == 1);
 }
 
 TEST_CASE("Con tres bolas de fuego se vuelve al principio; en el inicio y con el truco no hacen nada") {

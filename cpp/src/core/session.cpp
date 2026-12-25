@@ -38,7 +38,7 @@ constexpr double kBlastClose = 0.8; // más cerca que esto, al jugador le quita 
 constexpr double kCallSeconds = 0.4;
 constexpr int kCutSteps = 4;
 constexpr double kBurstNear = 4; // a cuántas celdas se oye reventar una bola de fuego
-constexpr int kAmbushNoise = 12;	// a cuántos pasos oye al jugador quien lo esperaba detrás de una pared
+constexpr int kAmbushNoise = 12;	// a cuántos pasos se oye abrirse la pared de una emboscada
 constexpr int kBlastNoise = 20;		// a cuántos pasos se oye
 constexpr double kBarrelNotice = 4; // desde donde se avisa de lo que hace un barril
 // Lo que pasa entre dos chasquidos cuando no queda munición.
@@ -308,10 +308,20 @@ void Session::throwFireball(const Vec3& from) {
 
 // Vuelan hasta dar en algo. Los vidrios los rompen y siguen; a un barril lo encienden; a los suyos no les hacen nada.
 void Session::stepFireballs(double seconds) {
-	std::vector<Target> targets = {{m_position, isSafe() ? -1 : kFireballReach}};
+	std::vector<Target> targets;
 	for (const Barrel& barrel : m_barrels) {
 		targets.push_back({barrel.position, barrel.state == Barrel::State::Whole ? kBarrelRadius : -1});
 	}
+	// Sin pared entre ese punto y el jugador. Es para puntos muy cercanos: en su celda o en una de al lado.
+	const auto isBeside = [&](const Vec3& point) {
+		const int cell = m_walls.indexAt(point);
+		for (int direction = 0; direction < kDirectionCount; ++direction) {
+			if (m_walls.neighborOf(cell, direction) == m_current) {
+				return m_walls.hasLink(cell, direction) || m_walls.hasWindow(cell, direction);
+			}
+		}
+		return cell == m_current;
+	};
 	bool isHit = false;
 	for (Fireball& ball : m_fireballs) {
 		ball.previous = ball.position;
@@ -329,20 +339,20 @@ void Session::stepFireballs(double seconds) {
 				breakGlass(crossing.cell, crossing.direction);
 			}
 		}
-		if (length(hit.position - ball.position) > advance) {
-			ball.position = ball.position + ball.direction * advance;
-			continue;
-		}
-		ball.position = hit.position;
-		ball.burstAge = 0;
-		if (hit.target == 0) {
+		const bool isBursting = length(hit.position - ball.position) <= advance;
+		ball.position = isBursting ? hit.position : ball.position + ball.direction * advance;
+		// Al jugador no lo mira traceShot, que hace los blancos tan altos como su celda: de una bola se escapa también subiendo.
+		if (!isSafe() && length(ball.position - m_position) < kFireballReach && isBeside(ball.position)) {
 			isHit = true;
 			ball.burstAge = 2 * kBurstSeconds; // en la cara taparía todo: basta con el destello rojo
-		} else if (hit.target > 0) {
-			m_barrels[hit.target - 1].ignite();
-		}
-		if (hit.target != 0 && length(ball.position - m_position) < kBurstNear) {
-			m_events.push_back(GameEvent::FireballBurst);
+		} else if (isBursting) {
+			ball.burstAge = 0;
+			if (hit.target >= 0) {
+				m_barrels[hit.target].ignite();
+			}
+			if (length(ball.position - m_position) < kBurstNear) {
+				m_events.push_back(GameEvent::FireballBurst);
+			}
 		}
 	}
 	std::erase_if(m_fireballs, [](const Fireball& ball) { return ball.burstAge > kBurstSeconds; });
@@ -806,6 +816,7 @@ void Session::touchThings() {
 		m_hasFlashlight = true;
 		m_isFlashlightOn = true; // se estrena encendida: así se ve para qué sirve
 		m_events.push_back(GameEvent::FlashlightTaken);
+		spring(m_blueprint.flashlight);
 	}
 	for (Item& item : m_items) {
 		if (item.taken || length(m_position - centerOf(m_maze.cellOf(item.cell))) >= kReach) {
@@ -1037,7 +1048,9 @@ void Session::raiseSecrets(double seconds) {
 		if (secret.openness >= kSecretGap && !m_layout.hasLink(secret.cell, secret.direction)) {
 			openSecret(secret);
 			if (secret.isAmbush) {
-				makeNoise(m_current, kAmbushNoise); // sale a por él
+				// Sale a por él, por lejos que estuviera lo que ha cogido.
+				const int away = stepsFrom(layout(), m_current)[secret.cell];
+				makeNoise(m_current, away < kUnreachable ? std::max(kAmbushNoise, away + 1) : kAmbushNoise);
 			}
 		}
 	}
