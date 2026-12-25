@@ -153,6 +153,7 @@ public:
 	bool needsFlashlight() const;
 	// Está a oscuras y sin linterna: los vigilantes solo lo descubren si pasan a su lado.
 	bool isHidden() const;
+	bool isInFog() const { return m_blueprint.foggy[m_current]; }
 	const std::vector<Item>& items() const { return m_items; }
 	const std::vector<Barrel>& barrels() const { return m_barrels; }
 	const std::vector<Fireball>& fireballs() const { return m_fireballs; }
@@ -247,6 +248,7 @@ private:
 	void openSecret(const Secret& secret);
 	void makeNoise(int cell, int reach);
 	int sightHere() const;
+	int sightFrom(const Vec3& position) const;
 	double pace() const;
 	void stepCharacters(double seconds);
 	Light lightHere() const { return m_lights[m_current]; }

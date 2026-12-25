@@ -17,7 +17,7 @@ public:
 
 	// Apunta lo que tiene delante. En cada instante sigue unas pocas miradas repartidas por la pantalla: en un segundo la
 	// han recorrido entera. `walls` es el laberinto tal como está ahora: una puerta cerrada tapa lo que hay detrás.
-	void look(const Maze& walls, bool gravity, const Vec3& eye, const Look& look, const std::vector<Light>& lights, bool hasFlashlightOn);
+	void look(const Maze& walls, bool gravity, const Vec3& eye, const Look& look, const std::vector<Light>& lights, const std::vector<bool>& foggy, bool hasFlashlightOn);
 	// Al pisar una celda se conocen todos sus lados, aunque esté a oscuras.
 	void enter(int cell);
 

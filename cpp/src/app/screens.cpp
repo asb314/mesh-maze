@@ -371,6 +371,9 @@ void App::buildFreeMazeMenu() {
 		{tr("Light"), {}, nameLighting(level.lighting), apply([](Level& l, int step) {
 			 l.lighting = cycle(l.lighting, step, kLightingCount);
 		 })},
+		{tr("Fog banks"), {}, std::to_string(level.fogs), apply([](Level& l, int step) {
+			 l.fogs = std::clamp(l.fogs + step, 0, kMaxFogs);
+		 })},
 		{tr("Weapons"), {}, describeWeapons(level.weapons), apply([](Level& l, int step) {
 			 l.weapons = cycle(l.weapons, step, kWeaponCount + 1);
 		 })},

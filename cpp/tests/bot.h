@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/fog.h"
 #include "core/session.h"
 
 #include <algorithm>
@@ -235,8 +236,9 @@ private:
 			return false;
 		}
 		const Maze& maze = m_session.maze();
-		const int sight = sightAt(m_session.blueprint().lights[cell], m_session.isFlashlightOn());
+		const int clear = sightAt(m_session.blueprint().lights[cell], m_session.isFlashlightOn());
 		for (const Guard& guard : m_session.guards()) {
+			const int sight = isFogBetween(m_session.blueprint(), maze.indexAt(guard.position()), cell) ? std::min(clear, kFogSight) : clear;
 			if (guard.isAlive() && (canSee(maze, m_session.hasGravity(), maze.indexAt(guard.position()), cell, sight) ||
 									canSee(m_session.walls(), m_session.hasGravity(), maze.indexAt(guard.position()), cell, sight))) { // por una ventana
 				return true;

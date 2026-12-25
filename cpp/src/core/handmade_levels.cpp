@@ -1556,4 +1556,47 @@ BBBBSSSSS
 BBBBSSSSS
 )";
 
+// La marisma. El vigilante del centro ve la calle de arriba y la de abajo; solo se pasa sin que lo note por donde hay niebla.
+// El otro da la vuelta por la derecha.
+const char* const kMarshDrawing = R"(mesh-maze 1
+gravity: yes
+guard 1: still
+guard 2: route 11,1,7
+
+floor 1
++-=-+---+---+---+---+---+---+---+---+---+---+
+|                                         2 |
++   +---+---+   +---+   +---+   +---+---+   +
+|   |   |   | * |   |   |   |   |   |   |   |
++   +---+---+---+---+   +---+   +---+---+   +
+|   |   |   |   |   |   |   | * |   |   |   |
++   +---+---+---+---+   +---+---+---+---+   +
+| S       *           1 |   |   | E         =
++   +---+---+---+---+   +---+---+   +---+   +
+|   |   |   |   |   |   |   |   |   |   |   |
++   +---+---+---+---+   +---+---+   +---+   +
+|   |   |   |   |   |   |   |   |   |   |   |
++   +---+   +---+---+   +---+---+   +---+   +
+|                                           |
++-=-+---+---+---+---+---+---+---+---+---+---+
+
+walls 1
+SSSSSSSWWWW
+SSSSSSSWWWW
+SSSSSSSWWWW
+SSSSSSSWWWW
+SSSSSSSWWWW
+SSSSSSSWWWW
+SSSSSSSWWWW
+
+fog 1
+....~~~~~..
+...~~~~~~..
+.......~...
+.~~~......~
+...........
+....~~~~...
+....~~~~~..
+)";
+
 } // namespace meshmaze

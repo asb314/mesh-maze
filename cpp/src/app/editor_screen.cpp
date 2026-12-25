@@ -230,6 +230,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 			{nameLight(Light::Lit), shadeOf(Light::Lit)},
 			{nameLight(Light::Dim), shadeOf(Light::Dim)},
 			{nameLight(Light::Dark), shadeOf(Light::Dark)},
+			{tr("Fog"), {palette::kFog[0], palette::kFog[1], palette::kFog[2]}},
 			{tr("Flashlight"), {0.6f, 0.62f, 0.68f}},
 			{nameProp(PropKind::Lamp), lamp},
 			{tr("Lamp, off"), palette::kLampOff},
@@ -239,9 +240,9 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		static_assert(std::size(options) == kLightOptionCount);
 		for (int i = 0; i < kLightOptionCount; ++i) {
 			const auto option = static_cast<LightOption>(i);
-			addButton({x, y, width, 27}, options[i].first, [this, option] { m_editor.light = option; }, m_editor.light == option);
+			addButton({x, y, width, kSmallRow}, options[i].first, [this, option] { m_editor.light = option; }, m_editor.light == option);
 			m_buttons.back().color = options[i].second;
-			y += 27 + kGap;
+			y += kSmallRow + kGap;
 		}
 	} else if (m_editor.tool == Tool::Crystal) {
 		addSample(tr("Crystal"), palette::kCyan, !m_editor.item, [this] { m_editor.item.reset(); });
@@ -761,6 +762,9 @@ std::string EditorScreen::helpText() const {
 	if (m_editor.putsTeleports()) {
 		return tr("Click twice, in two cells: you go into one and come out of the other · Drag: move it · Right button: remove");
 	}
+	if (m_editor.tool == Tool::Light && m_editor.light == LightOption::Fog) {
+		return tr("Click, or drag: fog. Neither the player nor the guards see far through it · Right button: remove");
+	}
 	if (m_editor.tool == Tool::Light && m_editor.light == LightOption::Flashlight) {
 		return tr("Click, or drag: the player finds it here · Right button: remove it, and the player carries it from the start");
 	}
@@ -828,7 +832,7 @@ std::string EditorScreen::describe() const {
 	text += " pasos=" + std::to_string(links / 2) + " cristales=" + std::to_string(plan.crystals.size()) + " vigilantes=" + std::to_string(plan.guards.size());
 	text += " armas=" + std::to_string(plan.items.size()) + " personajes=" + (plan.characters ? std::to_string(plan.characters->size()) : std::string("solos"));
 	text += " objetos=" + (plan.props ? std::to_string(plan.props->size()) : std::string("solos"));
-	text += " puertas=" + std::to_string(plan.doors.size()) + " oscuras=" + std::to_string(std::count(plan.lights.begin(), plan.lights.end(), Light::Dark)) + " linterna=" + std::to_string(plan.flashlight);
+	text += " puertas=" + std::to_string(plan.doors.size()) + " oscuras=" + std::to_string(std::count(plan.lights.begin(), plan.lights.end(), Light::Dark)) + " linterna=" + std::to_string(plan.flashlight) + " niebla=" + std::to_string(std::count(plan.foggy.begin(), plan.foggy.end(), true));
 	text += " cambios=" + std::to_string(hasChanges()) + " fallos=" + std::to_string(m_problems.size()) + " nombre=" + plan.name;
 	return text;
 }

@@ -10,14 +10,17 @@ namespace meshmaze::shaders {
 // Primera línea de todos: la versión de GLSL.
 inline constexpr const char* kVersion = "#version 330 core\n";
 
-// Las luces, iguales para paredes y objetos: si no, los objetos parecerían pegados encima. Va delante de sus
-// sombreadores de fragmentos. `range` es la distancia del ojo al punto, menos en guardLight.
+// Las luces y la niebla, iguales para paredes y objetos: si no, los objetos parecerían pegados encima. Va delante de todos
+// los sombreadores de fragmentos en 3D. `range` es la distancia del ojo al punto, menos en guardLight.
 inline constexpr const char* kLights = R"(
 uniform int mode;           // cómo se dibuja: los de WallMode, en renderer.cpp
 uniform vec3 eye;
 uniform vec4 flashlightAim; // hacia dónde alumbra la linterna del jugador, y con qué fuerza (0, apagada)
 uniform float flash;        // el fogonazo de un disparo, de 0 a 1
 uniform float nightVision;  // con la visión nocturna, la luz que hay como poco en todas partes
+uniform float time;         // segundos
+uniform vec3 fogSize;       // las medidas del laberinto; con 0, no hay niebla
+uniform sampler3D fog;      // en cada celda, lo espesa que es y la luz que hay
 uniform vec4 guards[6];     // vigilantes y bolas de fuego: posición y fuerza de su luz; con fuerza 0, no hay (ver kMaxRedLights)
 
 const int XRAY = 0;
@@ -57,6 +60,56 @@ float fadeDoomLight(float room, float flashlight) {
 float guardLight(vec4 guard, float range) {
 	float reach = max(1.0 - range / 1.7, 0.0);
 	return guard.w * reach * reach;
+}
+
+const vec3 FOG_COLOR = vec3(0.4, 0.44, 0.5);
+const float FOG_THICKNESS = 1.5; // con la que queda detrás de una celda, menos de la cuarta parte
+
+// La niebla que hay entre el ojo y un punto: su color y, en `a`, qué parte de lo de detrás deja ver. Va de celda en celda, y
+// en cada una suma el trozo que atraviesa.
+vec4 getFog(vec3 offset) {
+	vec4 total = vec4(0.0, 0.0, 0.0, 1.0);
+	if (fogSize.x == 0.0) {
+		return total;
+	}
+	float range = length(offset);
+	vec3 way = offset / max(range, 1e-4);
+	vec3 side = vec3(way.x < 0.0 ? -1.0 : 1.0, way.y < 0.0 ? -1.0 : 1.0, way.z < 0.0 ? -1.0 : 1.0);
+	vec3 stride = 1.0 / max(abs(way), 1e-5);
+	vec3 cell = floor(eye);
+	vec3 next = (0.5 * side + 0.5 + side * (cell - eye)) * stride; // a qué distancia cambia de celda en cada eje
+	float from = 0.0;
+	for (int i = 0; i < 40 && from < range && total.a > 0.01; ++i) {
+		float to = min(min(next.x, min(next.y, next.z)), range);
+		bool isInside = all(greaterThanEqual(cell, vec3(0.0))) && all(lessThan(cell, fogSize));
+		vec2 air = isInside ? texelFetch(fog, ivec3(cell), 0).rg : vec2(0.0);
+		if (air.x > 0.0) {
+			vec3 place = 0.5 * (from + to) * way;
+			vec3 point = eye + place;
+			// Se mueve despacio, a jirones.
+			float wisp = sin(2.6 * point.x + 0.5 * time + 1.7 * sin(2.1 * point.z)) * sin(2.9 * point.z - 0.35 * time) + sin(4.0 * point.y + 1.3 * point.x + 0.3 * time);
+			float pass = exp(-air.x * FOG_THICKNESS * (1.0 + 0.22 * wisp) * (to - from));
+			vec3 light = FOG_COLOR * (max(air.y, nightVision) + 0.6 * flash + 0.7 * flashlightAt(place));
+			for (int j = 0; j < 6; ++j) {
+				light += 0.5 * GUARD_COLOR * guardLight(guards[j], length(guards[j].xyz - point));
+			}
+			total.rgb += total.a * (1.0 - pass) * light;
+			total.a *= pass;
+		}
+		vec3 isNext = vec3(lessThanEqual(next, min(next.yzx, next.zxy)));
+		next += isNext * stride;
+		cell += isNext * side;
+		from = to;
+	}
+	total.rgb *= mode == PANEL ? 0.55 : 1.0; // en la malla todo es más oscuro
+	return total;
+}
+
+// Pone la niebla delante de un color ya multiplicado por su opacidad. `isAlone` es para lo que tiene detrás algo que ya la
+// lleva puesta, como las figuras; si no, tapa también lo que se vea a través.
+vec4 addFog(vec4 color, vec3 offset, bool isAlone) {
+	vec4 mist = getFog(offset);
+	return vec4(color.rgb * mist.a + mist.rgb * (isAlone ? color.a : 1.0), isAlone ? color.a : 1.0 - (1.0 - color.a) * mist.a);
 }
 )";
 
@@ -130,7 +183,6 @@ uniform int crack;       // 1, una pared agrietada; 2, el boquete que deja al ca
 uniform sampler2DArray colorMap;  // color y brillo
 uniform sampler2DArray normalMap; // relieve y distancia a la junta más cercana
 uniform float jointReach;         // la distancia que en normalMap vale 1
-uniform float time;
 out vec4 fragment;
 
 const int CRACK = 1;
@@ -392,7 +444,7 @@ vec3 getPlainDoor() {
 	return color * (1.0 - 0.8 * seam);
 }
 
-void main() {
+vec4 getPaint() {
 	float range = length(vOffset);
 	if (lift > 0.0 && panelPoint().y + lift > 1.0) {
 		discard; // lo que ha subido ya por encima del techo
@@ -414,12 +466,10 @@ void main() {
 			color = 1.4 * color * light + (0.25 + color) * lightGuards();
 		}
 		if (mode == XRAY) {
-			fragment = vec4(color * 0.5 * exp(-0.25 * range), 1.0);
-		} else {
-			float opacity = mode == PANEL ? 0.85 : 1.0;
-			fragment = vec4(color * opacity, opacity);
+			return vec4(color * 0.5 * exp(-0.25 * range), 1.0);
 		}
-		return;
+		float opacity = mode == PANEL ? 0.85 : 1.0;
+		return vec4(color * opacity, opacity);
 	}
 	float room = roomLight(mix(mix(vLight.x, vLight.y, vUv.x), mix(vLight.z, vLight.w, vUv.x), vUv.y), range);
 	float flashlight = flashlightAt(vOffset);
@@ -427,8 +477,7 @@ void main() {
 		float strength = 0.6 * grid(4.0) + 1.3 * grid(1.0) + 0.8 * cracks;
 		vec3 paint = vGlow == FIRE_GLOW ? vec3(1.0, 0.35, 0.05) : vColor;
 		vec3 color = isExit(0.02) ? GOLD * exp(-0.12 * range) : paint * exp(-0.4 * range) * min(room + flashlight, 1.3);
-		fragment = vec4(color * strength, 1.0);
-		return;
+		return vec4(color * strength, 1.0);
 	}
 
 	// Alumbra más lo que está cerca y de frente.
@@ -444,8 +493,7 @@ void main() {
 		float lines = vLayer < 0 ? grid(4.0) : max(joints(), grid(1.0));
 		lines = max(max(lines, 0.6 * getGap()), 1.6 * cracks);
 		lines = max(lines, 1.0 - smoothstep(0.0, 0.03, hole)); // el borde del boquete
-		fragment = vec4(color * (0.35 * PANEL_OPACITY + 0.7 * lines) * (0.2 + 0.8 * beam) + 0.7 * lightFire(), PANEL_OPACITY);
-		return;
+		return vec4(color * (0.35 * PANEL_OPACITY + 0.7 * lines) * (0.2 + 0.8 * beam) + 0.7 * lightFire(), PANEL_OPACITY);
 	}
 
 	bool isPlain = vLayer < 0;
@@ -465,7 +513,14 @@ void main() {
 	lit *= 0.35 + 0.65 * smoothstep(0.0, 0.05, hole); // lo roto queda más oscuro
 	vec3 fire = lightFire();
 	lit = fire == vec3(0.0) ? lit : 0.35 * lit + fire;
-	fragment = vec4(lit * (0.15 + 0.85 * beam), 1.0);
+	return vec4(lit * (0.15 + 0.85 * beam), 1.0);
+}
+
+void main() {
+	fragment = getPaint();
+	if (mode != XRAY) { // en los rayos X la tapan luego las paredes de delante
+		fragment = addFog(fragment, vOffset, false);
+	}
 }
 )";
 
@@ -508,7 +563,7 @@ void main() {
 	if (vLight > 1.0) {
 		// El centro, casi blanco, y el borde, de su color.
 		float middle = abs(dot(normal, toEye));
-		fragment = vec4(mix(vColor, vec3(1.0, 0.97, 0.88), 0.6 * middle * middle) * exp(-0.03 * range), 1.0);
+		fragment = addFog(vec4(mix(vColor, vec3(1.0, 0.97, 0.88), 0.6 * middle * middle) * exp(-0.03 * range), 1.0), vOffset, false);
 		return;
 	}
 	normal *= dot(normal, toEye) < 0.0 ? -1.0 : 1.0; // las hojas se ven por las dos caras
@@ -533,7 +588,7 @@ void main() {
 		vec3 lamp = normalize(LAMP_OFFSET - vOffset);
 		color = vColor * 1.2 * (0.25 + 0.95 * max(dot(normal, lamp), 0.0)) * light;
 	}
-	fragment = vec4(color + (0.25 + vColor) * glow, 1.0);
+	fragment = addFog(vec4(color + (0.25 + vColor) * glow, 1.0), vOffset, false);
 }
 )";
 
@@ -545,7 +600,6 @@ void main() {
 // nítido de cerca que de lejos, y al moverse, lo cercano se desplaza más que lo lejano, como tras una ventana de verdad.
 inline constexpr const char* kLandscape = R"(
 uniform int sky; // los valores de Sky, en window.h
-uniform float time;
 
 const int SUNSET = 1;
 const int NIGHT = 2;
@@ -709,7 +763,7 @@ void main() {
 		if (vKind.x < 0.5) {
 			discard;
 		}
-		fragment = vec4(getLandscape(vOffset / max(range, 1e-4)), 1.0);
+		fragment = addFog(vec4(getLandscape(vOffset / max(range, 1e-4)), 1.0), vOffset, false);
 		return;
 	}
 	if (vKind.y < 0.5) {
@@ -736,7 +790,7 @@ void main() {
 		color += 0.4 * room * (1.0 - smoothstep(0.001, 0.004, edge)) + 0.06 * room; // el corte brilla
 		opacity += 0.1;
 	}
-	fragment = vec4(color, opacity);
+	fragment = vec4(color, opacity) * getFog(vOffset).a;
 }
 )";
 
@@ -793,7 +847,7 @@ void main() {
 	float room = roomLight(vLight.x, range);
 	float flashlight = flashlightAt(vOffset);
 	float light = mode == DOOM ? fadeDoomLight(room, flashlight) : 1.2 * fadeLight(room, flashlight, range);
-	fragment = vec4(color * (light + 0.5 * glow), 1.0) * opacity * vLight.y;
+	fragment = addFog(vec4(color * (light + 0.5 * glow), 1.0) * opacity * vLight.y, vOffset, true);
 }
 )";
 
@@ -812,10 +866,13 @@ uniform vec2 viewport;
 uniform float width;
 uniform float focus;  // a esta distancia, la línea mide justo su grosor
 uniform float fade;   // cuánto se apaga con la distancia
+uniform vec3 eye;
 out vec3 vColor;
+out vec3 vOffset;     // del ojo al punto
 
 void main() {
 	vec2 corner = vec2(gl_VertexID / 2, (gl_VertexID % 2) * 2 - 1); // qué extremo y qué lado
+	vOffset = mix(from, to, corner.x) - eye;
 	vec4 a = viewProjection * vec4(from, 1.0);
 	vec4 b = viewProjection * vec4(to, 1.0);
 	// Lo que queda detrás de la cámara se recorta.
@@ -849,9 +906,12 @@ uniform mat4 viewProjection;
 uniform vec2 viewport;
 uniform float focus;
 uniform float fade;
+uniform vec3 eye;
 out vec3 vColor;
+out vec3 vOffset;
 
 void main() {
+	vOffset = position - eye;
 	gl_Position = viewProjection * vec4(position, 1.0);
 	gl_PointSize = max(2.0, color.a * viewport.y / max(gl_Position.w, 0.01));
 	vColor = color.rgb * clamp(exp(-fade * (gl_Position.w - focus)), 0.08, 1.3);
@@ -866,23 +926,27 @@ inline constexpr const char* kSolidVertex = R"(
 in vec3 position;
 in vec3 color;
 uniform mat4 viewProjection;
+uniform vec3 eye;
 out vec3 vColor;
+out vec3 vOffset;
 
 void main() {
+	vOffset = position - eye;
 	gl_Position = viewProjection * vec4(position, 1.0);
 	vColor = color;
 }
 )";
 
-// Vale para líneas, puntos y triángulos: pinta el color tal cual.
+// Vale para líneas, puntos y triángulos: pinta el color tal cual, con la niebla que haya delante.
 inline constexpr const char* kColorFragment = R"(
 in vec3 vColor;
+in vec3 vOffset;
 uniform bool isRound;
 out vec4 fragment;
 
 void main() {
 	if (isRound && length(gl_PointCoord - 0.5) > 0.5) discard;
-	fragment = vec4(vColor, 1.0);
+	fragment = addFog(vec4(vColor, 1.0), vOffset, false);
 }
 )";
 

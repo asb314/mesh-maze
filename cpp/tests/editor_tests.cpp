@@ -71,7 +71,7 @@ bool isSound(const Blueprint& plan) {
 	for (const int cell : plan.lifts) {
 		haveFloor = haveFloor && isInside(cell) && fitsLift(plan, cell) && std::count(plan.lifts.begin(), plan.lifts.end(), cell) == 1;
 	}
-	bool isRight = isValidSize(maze.size) && static_cast<int>(plan.materials.size()) == count &&
+	bool isRight = isValidSize(maze.size) && static_cast<int>(plan.materials.size()) == count && static_cast<int>(plan.foggy.size()) == count &&
 				   static_cast<int>(plan.lights.size()) == count &&
 				   static_cast<int>(maze.links.size()) == count && maze.start != maze.exit && haveFloor;
 	for (const LockPlan& lock : plan.locks) {

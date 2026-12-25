@@ -475,7 +475,7 @@ void drawTools(Canvas& canvas, const Session& session, WallView view, const std:
 	if (session.isHidden() && !session.isChased()) {
 		const Rect box = {left, top - 32, 4 * kStep + 7, 26};
 		canvas.fillRect(box, palette::kPanel, 12);
-		canvas.drawTextIn(box, canvas.shorten(tr("In the dark: hidden"), 16, box.w - 16), 16, palette::kGreen);
+		canvas.drawTextIn(box, canvas.shorten(session.isInFog() ? tr("In the fog: hidden") : tr("In the dark: hidden"), 16, box.w - 16), 16, palette::kGreen);
 	}
 }
 

@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
-The full game: 3D mazes with corridors in all six directions. It has 45 levels with three stars each,
-twenty-four of them drawn by hand, random mazes in four difficulties, a maze of the day and a level editor. It grew out of the
+The full game: 3D mazes with corridors in all six directions. It has 46 levels with three stars each,
+twenty-five of them drawn by hand, random mazes in four difficulties, a maze of the day and a level editor. It grew out of the
 [web version](../README.md), which stays separate as a prototype.
 
 The game starts in English. For Spanish: "Options" → "Language".
@@ -74,7 +74,7 @@ What you have seen is worked out in `src/core/discovery.cpp`, and the floors are
 
 ### The levels drawn by hand
 
-A generator makes 21 of the levels, and they introduce the rules. The other twenty-four are drawn by hand, and each
+A generator makes 21 of the levels, and they introduce the rules. The other twenty-five are drawn by hand, and each
 one is built around one idea:
 
 | Level | The idea |
@@ -101,8 +101,9 @@ one is built around one idea:
 | 40 · The bait | the key, a crystal and the pistol each open a wall when you take them, with a guard behind |
 | 41 · Crossfire | two shooters shut in behind an opening, at the end of the two corridors you have to walk: you go from corner to corner, between one ball and the next |
 | 42 · The pincer | the key is at the far end and its door, next to the start; one guard chases you and two hunters wait for you on the way back |
-| 44 · The mirror | both floors are the same: you learn the way downstairs, with no guards |
-| 45 · The heist | a bit of everything, with an optional door |
+| 43 · The marsh | a guard in the middle watches two streets at once, and you can only cross them unseen where the fog is thick |
+| 45 · The mirror | both floors are the same: you learn the way downstairs, with no guards |
+| 46 · The heist | a bit of everything, with an optional door |
 
 You can leave them for later: finishing the generated ones is enough to go on.
 
@@ -124,10 +125,10 @@ weapons, only a pistol, or a shotgun too; with weapons come [barrels that explod
 one of the secret doors is a cracked wall. The times are the median of a simulated player who does not know the maze:
 the shortest and the longest runs are quite far from it. Chance also decides how many of the locked doors open with a
 [lever](#levers) instead of a key and, except in the easy ones, how many pairs of [teleporters](#teleporters), how
-many cells with a [burning floor](#burning-floor), how many [lifts](#lifts) there are, how many of the guards are
-[shooters or hunters](#shooters-and-hunters), whether you have to escape with the [idol](#the-idol-and-the-escape) or
-find some [powers](#powers), and whether someone waits for you in an [ambush](#ambushes). With "Custom" you choose
-everything by hand, from size 3 to 12.
+many cells with a [burning floor](#burning-floor), how many [lifts](#lifts) and banks of [fog](#fog) there are, how
+many of the guards are [shooters or hunters](#shooters-and-hunters), whether you have to escape with the
+[idol](#the-idol-and-the-escape) or find some [powers](#powers), and whether someone waits for you in an
+[ambush](#ambushes). With "Custom" you choose everything by hand, from size 3 to 12.
 
 The difficulties are in `src/core/difficulty.cpp`.
 
@@ -163,7 +164,7 @@ the maze is 2D.
 | `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, and back. With "no key", "secret", "cracked" and "ambush", as many as you like. "Window" and "no glass" put a window, also in the outer walls | removes it; where there was a secret, a cracked one or an ambush, it leaves the wall |
 | `8` | Walls | what the walls of that cell are made of | makes them plain |
 | `9` | Objects | puts one against the wall you click next to; on one already there, changes the model | removes it |
-| `0` | Light | lit, dim or dark; also by dragging. With "Flashlight", the cell where the player finds it. With the lamps and sconces, as with the objects | lit; removes the flashlight or the lamp |
+| `0` | Light | lit, dim, dark or [fog](#fog); also by dragging. With "Flashlight", the cell where the player finds it. With the lamps and sconces, as with the objects | lit; removes the fog, the flashlight or the lamp |
 
 Pressing the number of the current tool again goes to its next option: the next wall, object, door color, weapon...
 
@@ -249,6 +250,7 @@ floor 2
 - For the dark, a `lights 1` block per floor, also with one letter per cell: `.` lit, `-` dim and `x` dark. The
   floors without it are lit.
 - For the [burning floor](#burning-floor), a `ground 1` block per floor: `~` burns and `.` does not.
+- For the [fog](#fog), a `fog 1` block per floor: `~` is foggy and `.` is not.
 - To place the objects yourself, an `objects` block with one per line: `picture 3,1,2 north 5` is the kind, the
   cell (column, floor and row), the wall and, if you want, the model. The kinds are `barrel`, `crate`, `plant`,
   `vine`, `vase`, `shelf`, `picture`, `outlet` (a drainpipe) and `sconce`; and, with `down` and `up` instead of a
@@ -280,6 +282,19 @@ by itself, like the exit, the crystals, the keys and the guards. They are in lev
 - The map also shows the dark areas, dimmer.
 
 How bright each kind of cell is, and how far guards see in it, is in `src/core/light.cpp`.
+
+### Fog
+
+Some corridors are full of fog. It is in level 43 and in random mazes, in banks of a few cells.
+
+- Nobody sees far through it, neither you nor the guards: with fog anywhere between you, they only see you from 2
+  cells. Inside it, a sign above the tool bar says "hidden".
+- The flashlight does not help, and does not give you away either: the light stays in the fog.
+- You can tell that a guard is near by the red glow around it.
+- The map only learns what you can make out, so in the fog it draws itself more slowly.
+
+Where it goes in random mazes, and how far guards see through it, is in `src/core/fog.cpp` and `fog.h`; how it is drawn,
+in `getFog` (`src/render/shaders.h`).
 
 ### Guards
 
@@ -408,13 +423,13 @@ its size, is in `src/render/figure.cpp`.
 ### Keys and doors
 
 There are violet, orange and white doors, and each one opens with the key of its color. They appear from
-level 29 on, except in 30, 37, 38, 39, 41 and 44, and in random mazes (from 0 to 3).
+level 29 on, except in 30, 37, 38, 39, 41, 43 and 45, and in random mazes (from 0 to 3).
 
 - You pick up keys by passing over them. If you have its key, a door opens by itself when you get close, and
   it never closes again.
 - The key of a door is always before it, so you cannot get locked in.
 - The only doors with a key are the ones on the way to the exit: you have to open them all. The exception is the
-  white door in level 45, which only hides a crystal.
+  white door in level 46, which only hides a crystal.
 - The top of the screen shows which keys you have. The key light that leads to a closed door is hollow, with a
   border of the door's color, and the map shows the keys and the doors you have seen.
 - The hint leads to the next thing you need: the key, its door or the exit.
@@ -512,7 +527,7 @@ How they open is in `touchDoors` (`src/core/session.cpp`); where they go, in `sr
 ### Secret doors
 
 As in DOOM, some walls are doors. Stand in front of one and push it with `E`: it goes up into the ceiling and stays
-open. They are in levels 25, 28, 31, 33 and 43, and in random mazes (up to 5).
+open. They are in levels 25, 28, 31, 33 and 44, and in random mazes (up to 5).
 
 - **How to spot one**: it does not quite fit, and leaves a thin slit all around, just inside its edges. In the solid
   and DOOM views the slit is dark; in the mesh view, a brighter line. It also has no cracks, pipes or objects.
@@ -542,7 +557,7 @@ What opens each one, and where they go in random mazes, is in `src/core/ambush.c
 
 Some walls have a window. The ones in the outer walls show a landscape: mountains, woods and lakes. The others show another
 part of the maze, one that takes a while to reach. Some have no glass: they are just an opening. They are in every level
-made by the generator, in level 27, from 35 to 42 and in random mazes; "Custom" can turn them off.
+made by the generator, in level 27, from 35 to 43 and in random mazes; "Custom" can turn them off.
 
 - Nobody goes through a window, with or without glass.
 - **You see through them, and so do the guards**: one that spots you through a window comes for you the long way around.

@@ -7,6 +7,7 @@
 #include "core/door.h"
 #include "core/escape.h"
 #include "core/fire.h"
+#include "core/fog.h"
 #include "core/lift.h"
 #include "core/lock.h"
 #include "core/power.h"
@@ -223,6 +224,10 @@ bool Blueprint::hasFires() const {
 	return std::find(burning.begin(), burning.end(), true) != burning.end();
 }
 
+bool Blueprint::hasFog() const {
+	return std::find(foggy.begin(), foggy.end(), true) != foggy.end();
+}
+
 bool Blueprint::isTaken(int cell) const {
 	return hasTeleport(cell) || cell == layout.start || cell == layout.exit || cell == flashlight || std::find(crystals.begin(), crystals.end(), cell) != crystals.end() ||
 		   std::any_of(locks.begin(), locks.end(), [&](const LockPlan& lock) { return lock.keyCell == cell; }) ||
@@ -386,6 +391,7 @@ Blueprint createBlueprint(const Level& level) {
 	blueprint.materials = paintCells(maze, level.material, level.seed);
 	blueprint.lights = paintLights(maze, level.lighting, level.seed);
 	blueprint.burning.assign(maze.links.size(), false);
+	blueprint.foggy.assign(maze.links.size(), false);
 	blueprint.doors = placeDoors(blueprint, level.plainDoors);
 	blueprint.crystals = placeCrystals(blueprint, level.crystals);
 	blueprint.guards = placeGuards(maze, guards);
@@ -415,6 +421,7 @@ Blueprint createBlueprint(const Level& level) {
 	}
 	placePowers(blueprint, level.powers);
 	placeAmbushes(blueprint, level.ambushes);
+	placeFog(blueprint, level.fogs);
 	return blueprint;
 }
 
@@ -426,6 +433,7 @@ Blueprint createEmptyBlueprint(const Cell& size) {
 	blueprint.materials.assign(blueprint.layout.links.size(), Material::Brick);
 	blueprint.lights.assign(blueprint.layout.links.size(), Light::Lit);
 	blueprint.burning.assign(blueprint.layout.links.size(), false);
+	blueprint.foggy.assign(blueprint.layout.links.size(), false);
 	return blueprint;
 }
 

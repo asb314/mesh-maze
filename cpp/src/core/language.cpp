@@ -119,6 +119,7 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"Lifts", "Ascensores"},
 	{"Teleporters", "Teletransportes"},
 	{"Powers", "Poderes"},
+	{"Fog banks", "Bancos de niebla"},
 	{"Idol and escape", "Ídolo y huida"},
 	{"Secret doors", "Puertas secretas"},
 	{"Windows", "Ventanas"},
@@ -150,6 +151,8 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"Dark zones", "Con zonas a oscuras"},
 	{"Nowhere", "En ninguna parte"},
 	{"Flashlight", "Linterna"},
+	{"Fog", "Niebla"},
+	{"Click, or drag: fog. Neither the player nor the guards see far through it · Right button: remove", "Clic, o arrastrar: niebla. A través de ella no ven de lejos ni el jugador ni los vigilantes · Botón derecho: quitar"},
 
 	// Las armas
 	{"Weapons", "Armas"},
@@ -296,6 +299,7 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"It is dark here · {light}: flashlight", "Aquí está oscuro · {light}: linterna"},
 	{"You have the flashlight · {light}: turn it on and off", "Ya tienes la linterna · {light}: encenderla y apagarla"},
 	{"In the dark: hidden", "A oscuras: escondido"},
+	{"In the fog: hidden", "Entre la niebla: escondido"},
 	{"violet", "violeta"},
 	{"orange", "naranja"},
 	{"white", "blanca"},
@@ -572,6 +576,8 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"They glow before they shoot. Step aside, or wait in a corner for the ball to go by.", "Se encienden antes de disparar. Apártate, o espera en un recodo a que pase la bola."},
 	{"The pincer", "La pinza"},
 	{"When one chases you, the hunters wait for you up ahead. Turn back, or go around the block.", "Cuando uno te persigue, los cazadores te esperan más adelante. Da la vuelta, o rodea la manzana."},
+	{"The marsh", "La marisma"},
+	{"Nobody sees far through the fog. The guard in the middle watches both streets: cross where it is thick.", "Entre la niebla nadie ve de lejos. El vigilante del centro vigila las dos calles: cruza por donde sea espesa."},
 	{"The forge", "La fragua"},
 	{"The floor burns: keep moving, or jump. The lifts come to your floor on their own.", "El suelo quema: no te pares, o salta. Los ascensores vienen solos a tu planta."},
 	{"The heist", "El golpe"},

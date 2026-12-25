@@ -22,7 +22,7 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 		return -1;
 	}
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell]) {
+		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell]) {
 			return cell;
 		}
 	}
@@ -356,7 +356,9 @@ void Editor::applyLight(const Spot& spot) {
 	Blueprint& plan = m_blueprint;
 	if (light > LightOption::Flashlight) {
 		applyProp(spot);
-	} else if (light < LightOption::Flashlight) {
+	} else if (light == LightOption::Fog) {
+		plan.foggy[spot.cell] = !m_isErasing;
+	} else if (light < LightOption::Fog) {
 		plan.lights[spot.cell] = m_isErasing ? Light::Lit : static_cast<Light>(light); // las tres primeras son las de Light
 	} else if (m_isErasing) {
 		plan.flashlight = plan.flashlight == spot.cell ? -1 : plan.flashlight;
@@ -742,6 +744,7 @@ void Editor::resize(const Cell& size) {
 	plan.materials = empty.materials;
 	plan.lights = empty.lights;
 	plan.burning = empty.burning;
+	plan.foggy = empty.foggy;
 	Maze& to = plan.layout;
 
 	// El número de cada celda cambia con las medidas. Las que ya no caben pasan a ser -1.
@@ -769,6 +772,7 @@ void Editor::resize(const Cell& size) {
 		const Cell near = {std::min(cell[0], from.size[0] - 1), std::min(cell[1], from.size[1] - 1), std::min(cell[2], from.size[2] - 1)};
 		plan.materials[index] = old.materials[from.indexOf(near)];
 		plan.lights[index] = old.lights[from.indexOf(near)];
+		plan.foggy[index] = old.foggy[from.indexOf(near)];
 		for (const int direction : {East, Up, South}) {
 			const bool isOpen = near == cell && from.hasLink(from.indexOf(cell), direction);
 			if (isOpen && to.neighborOf(index, direction) >= 0) {

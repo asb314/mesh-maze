@@ -1,6 +1,7 @@
 #include "core/session.h"
 
 #include "core/ambush.h"
+#include "core/fog.h"
 #include "core/escape.h"
 
 #include <algorithm>
@@ -230,7 +231,7 @@ void Session::step(const PlayerInput& input, double seconds) {
 	touchLocks(seconds);
 	touchDoors(seconds);
 	raiseSecrets(seconds);
-	m_discovery.look(m_walls, hasGravity(), m_position, m_look, m_lights, m_isFlashlightOn || isFlashing() || hasPower(Power::NightVision));
+	m_discovery.look(m_walls, hasGravity(), m_position, m_look, m_lights, m_blueprint.foggy, m_isFlashlightOn || isFlashing() || hasPower(Power::NightVision));
 	stepCharacters(seconds);
 	m_shotAge += seconds;
 	m_drawAge += seconds;
@@ -254,10 +255,9 @@ void Session::step(const PlayerInput& input, double seconds) {
 void Session::stepGuards(double seconds) {
 	bool isCaught = false;
 	m_hearts = m_current == m_maze.start ? kHearts : m_hearts;
-	const int sight = sightHere();
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
 		Guard& guard = m_guards[i];
-		if (guard.step(layout(), m_walls, hasGravity(), m_position, seconds, sight)) {
+		if (guard.step(layout(), m_walls, hasGravity(), m_position, seconds, sightFrom(guard.position()))) {
 			m_events.push_back(GameEvent::GuardAlerted);
 		}
 		if (guard.takeShot()) {
@@ -382,7 +382,6 @@ void Session::sendToStart(GameEvent reason) {
 }
 
 void Session::stepSpiderlings(double seconds) {
-	const int sight = sightHere();
 	const Vec3 aim = basisOf({m_look.yaw, hasGravity() ? 0 : m_look.pitch}).forward; // al andar, se mire al suelo o al frente
 	std::size_t next = 0;
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
@@ -392,7 +391,7 @@ void Session::stepSpiderlings(double seconds) {
 			const bool isInBeam = dot(way, aim) > kBeamCosine * length(way) &&
 								  canSee(m_walls, false, m_current, m_maze.indexAt(spiderling.position()), kBeamCells);
 			const bool isLit = m_isFlashlightOn && (spiderling.isClinging() || isInBeam);
-			if (spiderling.step({layout(), m_walls, hasGravity(), m_guards[i].position(), m_position, isLit, sight}, seconds)) {
+			if (spiderling.step({layout(), m_walls, hasGravity(), m_guards[i].position(), m_position, isLit, sightFrom(spiderling.position())}, seconds)) {
 				m_events.push_back(GameEvent::SpiderlingLanded);
 			}
 		}
@@ -405,6 +404,12 @@ int Session::sightHere() const {
 		return 0;
 	}
 	return sightAt(lightHere(), m_isFlashlightOn || isFlashing());
+}
+
+// Y a cuántas lo ve quien está en ese punto: con niebla en medio, menos.
+int Session::sightFrom(const Vec3& position) const {
+	const int sight = sightHere();
+	return isFogBetween(m_blueprint, m_maze.indexAt(position), m_current) ? std::min(sight, kFogSight) : sight;
 }
 
 std::optional<Weapon> Session::weapon() const {
@@ -1098,7 +1103,8 @@ bool Session::needsFlashlight() const {
 }
 
 bool Session::isHidden() const {
-	return killCount() < static_cast<int>(m_guards.size()) && !m_isFlashlightOn && !isFlashing() && lightHere() == Light::Dark;
+	const bool isInDark = !m_isFlashlightOn && !isFlashing() && lightHere() == Light::Dark;
+	return killCount() < static_cast<int>(m_guards.size()) && (isInDark || isInFog());
 }
 
 void Session::setCheats(const Cheats& cheats) {

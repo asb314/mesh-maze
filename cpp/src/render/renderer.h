@@ -133,6 +133,8 @@ public:
 	);
 	// Lo mismo con sus objetos: barriles, plantas, cuadros...
 	void setProps(const Blueprint& plan);
+	// Y con la niebla. `lights` es la luz que hay de verdad en cada celda.
+	void setFog(const Blueprint& plan, const std::vector<Light>& lights);
 	// Borra la ventana y dibuja en ese trozo. `lineScale` son los píxeles por unidad de grosor.
 	void draw(const Scene& scene, const Viewport& view, float lineScale);
 
@@ -143,12 +145,12 @@ private:
 	void createSheets();
 	void setDoors(const std::vector<Scene::Door>& doors);
 	void setPanes(const std::vector<Scene::Pane>& panes);
-	void setLights(const ShaderProgram& program, const Scene& scene) const;
+	void setLights(const ShaderProgram& program, const Scene& scene, bool hasFog = true) const;
 	void drawWalls(const Scene& scene, const Matrix& matrix, int mode);
 	void drawProps(const Scene& scene, const Matrix& matrix);
 	void drawPanes(const Scene& scene, const Matrix& matrix, bool isGlass);
 	void drawFigures(const Scene& scene, const Matrix& matrix, bool isOnFace);
-	void drawGuides(const Scene& scene, const Matrix& matrix, int width, int height, float lineScale);
+	void drawGuides(const Scene& scene, const Matrix& matrix, int width, int height, float lineScale, bool hasFog);
 
 	ShaderProgram m_wallProgram;
 	ShaderProgram m_lineProgram;
@@ -173,6 +175,9 @@ private:
 	// Todos los materiales juntos: cada textura es una pila de imágenes, una por material.
 	GLuint m_colorMap = 0;
 	GLuint m_normalMap = 0;
+	// La niebla: una imagen en 3D con un punto por celda. Sin ella, las medidas son 0.
+	GLuint m_fogMap = 0;
+	Cell m_fogSize = {0, 0, 0};
 };
 
 } // namespace meshmaze

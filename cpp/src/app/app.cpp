@@ -236,6 +236,7 @@ void App::startSession(const Blueprint& blueprint) {
 	const std::vector<PanelLight> lights = lightPanels(m_session->layout(), panels, m_session->lights(), blueprint.gravity);
 	m_renderer.setPanels(panels, looks, lights, findGlows(layout, panels, propsOf(blueprint), blueprint.burning));
 	m_renderer.setProps(blueprint);
+	m_renderer.setFog(blueprint, m_session->lights());
 	m_mapLook = {0.55, mapPitchFor(m_session->maze())};
 	m_mapDistance = m_session->maze().longestSide() * 1.75;
 	m_notices.start();

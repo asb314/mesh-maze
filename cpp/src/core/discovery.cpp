@@ -15,6 +15,7 @@ constexpr double kReach[] = {10, 5, 1.3};
 static_assert(std::size(kReach) == kLightCount);
 constexpr double kBeamReach = 7;
 constexpr double kBeamCosine = 0.88;
+constexpr double kFogReach = 2.2; // a través de cuánta niebla se distingue algo
 
 // Los números 0, 1, 2... repartidos entre -1 y 1 sin dejar huecos ni repetirse.
 double spreadOut(unsigned number, double step) {
@@ -42,7 +43,7 @@ bool Discovery::knowsSide(const Maze& maze, int cell, int direction) const {
 	return hasSeen(cell, direction) || (neighbor >= 0 && hasSeen(neighbor, oppositeOf(direction)));
 }
 
-void Discovery::look(const Maze& walls, bool gravity, const Vec3& eye, const Look& look, const std::vector<Light>& lights, bool hasFlashlightOn) {
+void Discovery::look(const Maze& walls, bool gravity, const Vec3& eye, const Look& look, const std::vector<Light>& lights, const std::vector<bool>& foggy, bool hasFlashlightOn) {
 	const Basis basis = basisOf(look);
 	const double half = std::tan(kFieldOfView / 2);
 	for (int i = 0; i < kGlances; ++i) {
@@ -62,6 +63,8 @@ void Discovery::look(const Maze& walls, bool gravity, const Vec3& eye, const Loo
 		const Cell from = walls.cellOf(cell);
 		Vec3 next;
 		Vec3 stride;
+		double fog = 0; // la que lleva atravesada
+		double passed = 0;
 		for (int axis = 0; axis < 3; ++axis) {
 			const bool isMoving = std::abs(aim[axis]) > 1e-9;
 			stride[axis] = isMoving ? 1 / std::abs(aim[axis]) : std::numeric_limits<double>::infinity();
@@ -70,7 +73,9 @@ void Discovery::look(const Maze& walls, bool gravity, const Vec3& eye, const Loo
 		while (true) {
 			const int axis = next[0] < next[1] ? (next[0] < next[2] ? 0 : 2) : (next[1] < next[2] ? 1 : 2);
 			const double distance = next[axis];
-			if (distance > kReach[0]) {
+			fog += foggy[cell] ? distance - passed : 0;
+			passed = distance;
+			if (distance > kReach[0] || fog > kFogReach) {
 				break;
 			}
 			const int direction = axis * 2 + (aim[axis] > 0 ? 0 : 1);

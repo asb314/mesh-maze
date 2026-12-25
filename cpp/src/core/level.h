@@ -25,6 +25,7 @@ inline constexpr int kMaxTeleports = 3; // parejas, una por color (palette.h)
 inline constexpr int kMaxFires = 9;
 inline constexpr int kMaxLifts = 5;
 inline constexpr int kMaxPowers = 3;
+inline constexpr int kMaxFogs = 5;
 
 // Los vigilantes que van al azar no hacen la ronda tan cerca del inicio.
 inline constexpr int kSafeSteps = 4;
@@ -57,6 +58,7 @@ struct Level {
 	int ambushes = 0;	  // vigilantes que esperan detrás de una pared (ambush.h); cuentan para kMaxGuards
 	int shooters = 0;	  // cuántos de los `guards` disparan...
 	int hunters = 0;	  // ...y cuántos cortan el paso (guard.h)
+	int fogs = 0;		  // bancos de niebla (fog.h)
 	// Si está hecho a mano, su dibujo (handmade_levels.h). Entonces solo cuentan el nombre y el consejo.
 	const char* drawing = nullptr;
 };

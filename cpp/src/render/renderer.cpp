@@ -1,5 +1,6 @@
 #include "render/renderer.h"
 
+#include "core/fog.h"
 #include "render/picture.h"
 #include "render/prop_maker.h"
 #include "render/shaders.h"
@@ -175,9 +176,9 @@ void Scene::addGem(const Vec3& center, double radius, double angle, const Color3
 
 Renderer::Renderer()
 	: m_wallProgram(std::string(shaders::kVersion) + shaders::kWallVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kWallFragment),
-	  m_lineProgram(std::string(shaders::kVersion) + shaders::kLineVertex, std::string(shaders::kVersion) + shaders::kColorFragment),
-	  m_pointProgram(std::string(shaders::kVersion) + shaders::kPointVertex, std::string(shaders::kVersion) + shaders::kColorFragment),
-	  m_solidProgram(std::string(shaders::kVersion) + shaders::kSolidVertex, std::string(shaders::kVersion) + shaders::kColorFragment),
+	  m_lineProgram(std::string(shaders::kVersion) + shaders::kLineVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kColorFragment),
+	  m_pointProgram(std::string(shaders::kVersion) + shaders::kPointVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kColorFragment),
+	  m_solidProgram(std::string(shaders::kVersion) + shaders::kSolidVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kColorFragment),
 	  m_propProgram(std::string(shaders::kVersion) + shaders::kPropVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kPropFragment),
 	  m_figureProgram(std::string(shaders::kVersion) + shaders::kFigureVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kFigureFragment),
 	  m_paneProgram(std::string(shaders::kVersion) + shaders::kPaneVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kLandscape + shaders::kPaneFragment),
@@ -192,6 +193,8 @@ Renderer::Renderer()
 	glEnable(GL_PROGRAM_POINT_SIZE); // deja que el sombreador elija el tamaño de cada punto
 	createTextures();
 	createSheets();
+	glGenTextures(1, &m_fogMap);
+	setFog({}, {});
 }
 
 void Renderer::createTextures() {
@@ -294,6 +297,29 @@ void Renderer::setProps(const Blueprint& plan) {
 	m_props.setData(values.data(), values.size());
 }
 
+void Renderer::setFog(const Blueprint& plan, const std::vector<Light>& lights) {
+	m_fogSize = plan.hasFog() ? plan.layout.size : Cell{0, 0, 0};
+	const Cell size = plan.hasFog() ? plan.layout.size : Cell{1, 1, 1};
+	std::vector<std::uint8_t> values(2 * static_cast<std::size_t>(size[0]) * size[1] * size[2], 0); // lo espesa que es y la luz
+	if (plan.hasFog()) {
+		const std::vector<double> fog = thickenFog(plan);
+		for (int cell = 0; cell < plan.layout.cellCount(); ++cell) {
+			const Cell place = plan.layout.cellOf(cell);
+			const std::size_t at = 2 * (place[0] + size[0] * (place[1] + static_cast<std::size_t>(size[1]) * place[2]));
+			values[at] = static_cast<std::uint8_t>(std::lround(255 * fog[cell]));
+			values[at + 1] = static_cast<std::uint8_t>(std::lround(255 * brightnessOf(lights[cell])));
+		}
+	}
+	glActiveTexture(GL_TEXTURE2);
+	glBindTexture(GL_TEXTURE_3D, m_fogMap);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 1); // las filas pueden tener un número impar de celdas
+	glTexImage3D(GL_TEXTURE_3D, 0, GL_RG8, size[0], size[1], size[2], 0, GL_RG, GL_UNSIGNED_BYTE, values.data());
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+	glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	glActiveTexture(GL_TEXTURE0);
+}
+
 // Junta en una sola matriz la posición de la cámara, hacia dónde mira y la perspectiva.
 Matrix Renderer::viewProjection(const Camera& camera, double aspect) {
 	const Basis basis = basisOf(camera.look);
@@ -384,8 +410,9 @@ void Renderer::setPanes(const std::vector<Scene::Pane>& panes) {
 	m_panes.setData(values.data(), values.size());
 }
 
-// Lo que comparten paredes y objetos: dónde están los ojos, hacia dónde va la linterna y las luces de los vigilantes.
-void Renderer::setLights(const ShaderProgram& program, const Scene& scene) const {
+// Lo que comparten paredes y objetos: dónde están los ojos, hacia dónde va la linterna, las luces de los vigilantes y la
+// niebla.
+void Renderer::setLights(const ShaderProgram& program, const Scene& scene, bool hasFog) const {
 	const auto toFloat = [](double value) { return static_cast<float>(value); };
 	const Vec3& eye = scene.camera.eye;
 	program.set("eye", toFloat(eye[0]), toFloat(eye[1]), toFloat(eye[2]));
@@ -400,12 +427,16 @@ void Renderer::setLights(const ShaderProgram& program, const Scene& scene) const
 	}
 	guards.resize(4 * kMaxRedLights, 0.0f); // las que faltan, con fuerza 0
 	program.setList("guards", guards.data(), kMaxRedLights);
+	program.set("mode", wallModeOf(scene));
+	program.set("time", toFloat(scene.time));
+	const Cell size = hasFog && scene.walls ? m_fogSize : Cell{0, 0, 0}; // en los mapas no hay
+	program.set("fogSize", toFloat(size[0]), toFloat(size[1]), toFloat(size[2]));
+	program.set("fog", 2);
 }
 
 void Renderer::drawProps(const Scene& scene, const Matrix& matrix) {
 	m_propProgram.use();
 	m_propProgram.setMatrix("viewProjection", matrix.data());
-	m_propProgram.set("mode", wallModeOf(scene));
 	setLights(m_propProgram, scene);
 	m_props.bind();
 	glDrawArrays(GL_TRIANGLES, 0, m_props.count());
@@ -415,10 +446,8 @@ void Renderer::drawProps(const Scene& scene, const Matrix& matrix) {
 void Renderer::drawPanes(const Scene& scene, const Matrix& matrix, bool isGlass) {
 	m_paneProgram.use();
 	m_paneProgram.setMatrix("viewProjection", matrix.data());
-	m_paneProgram.set("mode", wallModeOf(scene));
 	m_paneProgram.set("isGlass", isGlass ? 1 : 0);
 	m_paneProgram.set("sky", static_cast<int>(scene.sky));
-	m_paneProgram.set("time", static_cast<float>(scene.time));
 	setLights(m_paneProgram, scene);
 	m_panes.bind();
 	if (isGlass) {
@@ -466,7 +495,6 @@ void Renderer::drawFigures(const Scene& scene, const Matrix& matrix, bool isOnFa
 
 	m_figureProgram.use();
 	m_figureProgram.setMatrix("viewProjection", matrix.data());
-	m_figureProgram.set("mode", wallModeOf(scene));
 	m_figureProgram.set("melt", kFigureMelt);
 	m_figureProgram.set("sheet", 0);
 	setLights(m_figureProgram, scene);
@@ -494,10 +522,8 @@ void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode) {
 	m_wallProgram.set("mode", mode);
 	m_wallProgram.set("exitCell", toFloat(scene.exitCell[0]), toFloat(scene.exitCell[1]), toFloat(scene.exitCell[2]));
 	m_wallProgram.set("exitLight", toFloat(scene.exitLight));
-	m_wallProgram.set("time", toFloat(scene.time));
 	m_wallProgram.set("colorMap", 0);
 	m_wallProgram.set("normalMap", 1);
-	m_wallProgram.set("time", static_cast<float>(scene.time));
 	m_wallProgram.set("jointReach", toFloat(kJointReach));
 	glActiveTexture(GL_TEXTURE1);
 	glBindTexture(GL_TEXTURE_2D_ARRAY, m_normalMap);
@@ -530,7 +556,7 @@ void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode) {
 }
 
 // Todo lo que no son paredes: líneas, puntos y gemas.
-void Renderer::drawGuides(const Scene& scene, const Matrix& matrix, int width, int height, float lineScale) {
+void Renderer::drawGuides(const Scene& scene, const Matrix& matrix, int width, int height, float lineScale, bool hasFog) {
 	for (const ShaderProgram* program : {&m_lineProgram, &m_pointProgram}) {
 		program->use();
 		program->setMatrix("viewProjection", matrix.data());
@@ -538,6 +564,7 @@ void Renderer::drawGuides(const Scene& scene, const Matrix& matrix, int width, i
 		program->set("focus", static_cast<float>(scene.focus));
 		program->set("fade", static_cast<float>(scene.fade));
 		program->set("isRound", program == &m_pointProgram ? 1 : 0);
+		setLights(*program, scene, hasFog);
 	}
 	m_lineProgram.use();
 	m_lineProgram.set("width", lineScale);
@@ -550,6 +577,7 @@ void Renderer::drawGuides(const Scene& scene, const Matrix& matrix, int width, i
 	m_solidProgram.use();
 	m_solidProgram.setMatrix("viewProjection", matrix.data());
 	m_solidProgram.set("isRound", 0);
+	setLights(m_solidProgram, scene, hasFog);
 	m_solids.bind();
 	glDrawArrays(GL_TRIANGLES, 0, m_solids.count());
 }
@@ -578,7 +606,7 @@ void Renderer::draw(const Scene& scene, const Viewport& view, float lineScale) {
 		glBlendFunc(GL_ONE, GL_ONE);
 		drawWalls(scene, matrix, XRay);
 		glDisable(GL_BLEND);
-		drawGuides(scene, matrix, width, height, lineScale);
+		drawGuides(scene, matrix, width, height, lineScale, false);
 		// 2. Encima, medio opacas, solo las paredes que se ven de verdad. Para saber cuáles son, se
 		//    dibujan dos veces: la primera apunta la profundidad y la segunda pinta las más cercanas.
 		//    Así un hueco se distingue de una pared.
@@ -603,7 +631,7 @@ void Renderer::draw(const Scene& scene, const Viewport& view, float lineScale) {
 		drawPanes(scene, matrix, true);
 		drawFigures(scene, matrix, true);
 	}
-	drawGuides(scene, matrix, width, height, lineScale);
+	drawGuides(scene, matrix, width, height, lineScale, true);
 	glDisable(GL_SCISSOR_TEST);
 }
 

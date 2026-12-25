@@ -38,6 +38,7 @@ add_library(mesh_maze_core STATIC
 	src/core/window.cpp
 	src/core/escape.cpp
 	src/core/fire.cpp
+	src/core/fog.cpp
 	src/core/lift.cpp
 	src/core/power.cpp
 	src/core/teleport.cpp
@@ -77,6 +78,7 @@ add_executable(mesh_maze_tests
 	tests/window_tests.cpp
 	tests/escape_tests.cpp
 	tests/fire_tests.cpp
+	tests/fog_tests.cpp
 	tests/lift_tests.cpp
 	tests/power_tests.cpp
 	tests/teleport_tests.cpp

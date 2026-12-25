@@ -42,6 +42,7 @@ constexpr const char* kBarrelLegend = "# O a barrel that explodes when someone s
 constexpr const char* kSpiderLegend = "# spider 1: like guard 1, but the one drawn as 1 is a spider, with its little ones.\n";
 constexpr const char* kShooterLegend = "# shooter 1: like guard 1, but it throws balls of fire from afar.\n";
 constexpr const char* kHunterLegend = "# hunter 1: like guard 1, but when another one is after you, it cuts you off.\n";
+constexpr const char* kFogLegend = "# fog: . clear, ~ foggy: nobody sees far through it.\n";
 constexpr const char* kLightLegend = "# lights: . lit, - dim, x dark.\n";
 constexpr const char* kPropLegend =
 	"# objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.\n";
@@ -58,6 +59,7 @@ static_assert(std::size(kGuardNames) == kGuardKindCount);
 constexpr char kLightLetters[] = {'.', '-', 'x'}; // en el orden de Light
 static_assert(std::size(kLightLetters) == kLightCount);
 constexpr char kGroundLetters[] = {'.', '~'}; // si quema o no
+constexpr char kFogLetters[] = {'.', '~'};	  // si hay niebla o no
 constexpr const char* kPropNames[] = {"barrel", "crate", "plant", "vine", "vase", "shelf", "picture", "drain", "outlet", "lamp", "sconce"}; // en el de PropKind
 static_assert(std::size(kPropNames) == kPropKindCount);
 constexpr const char* kCharacterNames[] = {"explorer", "robot", "critter"}; // en el de CharacterKind
@@ -227,6 +229,7 @@ struct Reader {
 	std::map<int, Block> materials; // lo mismo, las letras de las paredes
 	std::map<int, Block> lights;	// las de las luces
 	std::map<int, Block> grounds;	// y las del suelo que quema
+	std::map<int, Block> fogs;		// y las de la niebla
 	std::optional<Block> props;
 	std::optional<Block> characters;
 	std::map<int, Line> patrols;	// la ronda de cada vigilante, sin interpretar aún
@@ -300,11 +303,11 @@ void Reader::readLines(const std::string& text) {
 			block = &*list;
 			continue;
 		}
-		if (name != "floor" && name != "walls" && name != "lights" && name != "ground") {
+		std::map<int, Block>* const blocks = name == "floor" ? &floors : name == "walls" ? &materials : name == "lights" ? &lights : name == "ground" ? &grounds : name == "fog" ? &fogs : nullptr;
+		if (!blocks) {
 			fail(number, tr("'{}' is not understood", line));
 		}
-		std::map<int, Block>& blocks = name == "floor" ? floors : name == "walls" ? materials : name == "lights" ? lights : grounds;
-		block = &blocks[readNumber(floor, number)];
+		block = &(*blocks)[readNumber(floor, number)];
 		if (block->number != 0) {
 			fail(number, tr("'{}' is repeated", line));
 		}
@@ -379,6 +382,7 @@ void Reader::readSize() {
 	blueprint.materials = empty.materials;
 	blueprint.lights = empty.lights;
 	blueprint.burning = empty.burning;
+	blueprint.foggy = empty.foggy;
 }
 
 void Reader::putDoor(char letter, int cell, int direction, int line) {
@@ -845,7 +849,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 		levers += blueprint.locks[color].isLever ? std::string(" ") + static_cast<char>('a' + color) : "";
 	}
 	const bool hasTeleports = std::any_of(blueprint.teleports.begin(), blueprint.teleports.end(), [](const TeleportPlan& pair) { return pair != TeleportPlan{}; });
-	text << (levers.empty() ? "" : kLeverLegend) << (hasTeleports ? kTeleportLegend : "") << (blueprint.lifts.empty() ? "" : kLiftLegend) << (blueprint.hasFires() ? kGroundLegend : "");
+	text << (levers.empty() ? "" : kLeverLegend) << (hasTeleports ? kTeleportLegend : "") << (blueprint.lifts.empty() ? "" : kLiftLegend) << (blueprint.hasFires() ? kGroundLegend : "") << (blueprint.hasFog() ? kFogLegend : "");
 	text << (blueprint.hasWeapons() || blueprint.hasItem(ItemKind::Ammo) ? kItemLegend : "") << (blueprint.hasItem(ItemKind::Barrel) ? kBarrelLegend : "");
 	const bool hasPowers = std::any_of(blueprint.items.begin(), blueprint.items.end(), [](const ItemPlan& item) { return isPower(item.kind); });
 	text << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasPowers ? kPowerLegend : "");
@@ -891,6 +895,10 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 		text << "\nground " << floor + 1 << '\n';
 		writeLetters(text, maze, floor, [&](int cell) { return kGroundLetters[blueprint.burning[cell]]; });
 	}
+	for (int floor = 0; floor < maze.size[1] && blueprint.hasFog(); ++floor) {
+		text << "\nfog " << floor + 1 << '\n';
+		writeLetters(text, maze, floor, [&](int cell) { return kFogLetters[blueprint.foggy[cell]]; });
+	}
 	if (blueprint.props) {
 		text << "\nobjects\n";
 		for (const Prop& prop : *blueprint.props) {
@@ -922,6 +930,9 @@ std::optional<Blueprint> readBlueprint(const std::string& text, std::string& err
 		}
 		for (const auto& [number, block] : reader.grounds) {
 			reader.readLetters(number - 1, block, kGroundLetters, reader.blueprint.burning);
+		}
+		for (const auto& [number, block] : reader.fogs) {
+			reader.readLetters(number - 1, block, kFogLetters, reader.blueprint.foggy);
 		}
 		if (reader.props) {
 			reader.readProps(*reader.props);
