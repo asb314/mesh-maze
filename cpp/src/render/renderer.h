@@ -92,10 +92,14 @@ struct Scene {
 	// Una gema de ocho caras que gira.
 	void addGem(const Vec3& center, double radius, double angle, const Color3& color);
 
+	// La flecha que señala el camino: maciza, delante de todo y en la parte de arriba de la pantalla. `aim` mide 1.
+	void addArrow(const Vec3& aim, const Color3& color);
+
 	// Los datos, ya en el orden que esperan los sombreadores.
 	std::vector<float> lines;	// desde(3), hasta(3), rgb(3), grosor
 	std::vector<float> points;	// posición(3), rgb(3), tamaño
 	std::vector<float> solids;	// posición(3), rgb(3); cada tres vértices, un triángulo
+	std::vector<float> front;	// lo mismo, para lo que va delante de todo
 
 private:
 	void addTurnedBox(const Vec3& center, const Vec3& half, double angle, const Color3& color, double width);

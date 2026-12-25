@@ -650,6 +650,7 @@ while you play, without opening anything, as in DOOM. Typing a code again turns 
 | All levels open | `IDCLEV` | opens every level; the code also takes you to the list |
 | Endless ammo | `IDFA` | both weapons, in any level, and they never run out |
 | Guided flight | `IDFLY` | you fly to the exit by yourself, and nobody sees you or touches you |
+| Guiding arrow | `IDGPS` | an arrow at the top of the screen points where to go next |
 | Game speed | | from 50 % to 200 % |
 
 In DOOM, `IDMYPOS` tells you where you are; here, where to go next.
@@ -663,6 +664,9 @@ In DOOM, `IDMYPOS` tells you where you are; here, where to go next.
   then to each door, and then to the exit. It does not go through walls. If you press a key to move, you fly the way you want,
   and when you let go it carries on from there. If there is no way to the exit, it says so and stays still. How it steers is
   in `src/core/pilot.cpp`.
+- The guiding arrow goes the same way, but you do the moving, and guards still see you. It takes the color of the key, lever
+  or door it leads to, and gold for the idol and the exit; below, it says how many steps are left, and "go up" or "go down".
+  It points along the passages, never through a wall, and around the holes in the floor.
 
 To add one, start with `src/core/cheats.h`.
 

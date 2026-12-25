@@ -1,5 +1,6 @@
 #include "core/pilot.h"
 
+#include "core/movement.h"
 #include "core/session.h"
 
 #include <algorithm>
@@ -14,6 +15,11 @@ constexpr double kWaitOffset = 0.2;	   // lo que se acerca, desde el medio de la
 constexpr double kOpenEnough = 0.85;   // y cuánto tiene que haberse abierto para pasar
 constexpr double kHatchMargin = 0.06;  // lo centrado que hay que estar para pasar por una trampilla
 constexpr double kHeightMargin = 0.25; // y a qué distancia de media altura, para pasar por un lado
+// La flecha: desde qué distancia de la trampilla ya señala arriba o abajo, y cuánto se puede apartar uno de su carril sin
+// chocar con la esquina. Donde hay un agujero, menos.
+constexpr double kUnderHatch = 0.28;
+constexpr double kOffLane = 0.25;
+constexpr double kOffLaneByHole = 0.12;
 
 // ¿Hay ahí una puerta que aún no deja pasar?
 template <typename Doors>
@@ -21,6 +27,16 @@ bool isShut(const Maze& maze, const Doors& doors, int from, int to) {
 	return std::any_of(doors.begin(), doors.end(), [&](const auto& door) {
 		return maze.joins(door.cell, door.direction, from, to) && (!door.isOpen || door.openness < kOpenEnough);
 	});
+}
+
+// El medio de la trampilla de una celda, a la altura de `center`, que es el de la celda.
+Vec3 hatchOf(const Vec3& center) {
+	return {std::floor(center[0]) + kHatchCenter, center[1], std::floor(center[2]) + kHatchCenter};
+}
+
+Vec3 unit(const Vec3& arrow) {
+	const double size = length(arrow);
+	return size < 0.05 ? Vec3{0, 0, 0} : arrow * (1 / size);
 }
 
 } // namespace
@@ -48,7 +64,7 @@ Steering steer(const Session& session, const std::vector<int>& path) {
 	steering.sight = centerOf(maze.cellOf(path[std::min<std::size_t>(path.size() - 1, 2)]));
 	if (isVertical && session.hasGravity()) {
 		// Por la trampilla, que está en una esquina: primero se pone debajo o encima. Ahí ya se abre la puerta, si la hay.
-		const Vec3 corner = {std::floor(center[0]) + kHatchCenter, center[1], std::floor(center[2]) + kHatchCenter};
+		const Vec3 corner = hatchOf(center);
 		const bool isCentered = std::hypot(corner[0] - here[0], corner[2] - here[2]) < kHatchMargin;
 		steering.target = isCentered && !isWaiting ? corner + way : corner;
 	} else if (!isVertical && std::abs(here[1] - center[1]) > kHeightMargin) {
@@ -57,6 +73,36 @@ Steering steer(const Session& session, const std::vector<int>& path) {
 		steering.target = isWaiting ? center + way * kWaitOffset : next;
 	}
 	return steering;
+}
+
+Vec3 pointAlong(const Session& session, const std::vector<int>& path) {
+	const Maze& maze = session.maze();
+	const bool isWalking = session.hasGravity();
+	const Vec3& here = session.position();
+	const int current = session.currentCell();
+	const Vec3 center = centerOf(maze.cellOf(current));
+	const auto towards = [&](const Vec3& point) { return point - (isWalking ? Vec3{here[0], point[1], here[2]} : here); };
+	const bool isArriving = path.size() < 2 || maze.jumpFrom(current) == path[1]; // lo que busca está en esta celda
+	const Vec3 way = isArriving ? Vec3{0, 0, 0} : centerOf(maze.cellOf(path[1])) - center; // si no, mide 1 y va por un solo eje
+	if (isWalking && way[1] != 0) {
+		const Vec3 side = towards(hatchOf(center));
+		// Para subir, a la vez hacia la escalera y hacia arriba: debajo puede haber otra trampilla.
+		return length(side) < kUnderHatch ? way : unit(way[1] > 0 ? unit(side) + way : side);
+	}
+	if (const double rise = standIn(maze, current)[1] - here[1]; isWalking && isOnLadder(maze, here) && (rise > 0.03 || rise < -0.1)) {
+		return {0, rise > 0 ? 1.0 : -1.0, 0}; // aún está en la escalera: primero, al suelo
+	}
+	if (isArriving) {
+		const int lever = path.size() == 1 ? session.leverHere() : -1;
+		return unit(towards(lever >= 0 ? session.leverPosition(lever) : isWalking ? standIn(maze, current) : center));
+	}
+	const auto hasHole = [&](int cell) { return isWalking && (maze.hasLink(cell, Down) || maze.hasLift(cell)); };
+	// El carril: por el medio o, donde hay un agujero, por la orilla. Si está muy apartado, primero vuelve a él.
+	const Vec3 lane = !isWalking ? center : standIn(maze, hasHole(current) || !hasHole(path[1]) ? current : path[1]);
+	Vec3 aside = towards(lane);
+	aside = aside - way * dot(aside, way);
+	const bool isOff = length(aside) > (hasHole(current) ? kOffLaneByHole : kOffLane);
+	return unit(isOff ? aside : way + aside * 3);
 }
 
 } // namespace meshmaze

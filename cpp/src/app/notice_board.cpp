@@ -19,7 +19,7 @@ constexpr double kEmptySeconds = 1.5;
 constexpr double kCodeSeconds = 2.5;
 constexpr float kTop = 556;
 constexpr float kSpeechTop = 478; // encima de un aviso de dos líneas
-constexpr float kCodeTop = 124; // debajo del marcador y de los poderes
+constexpr float kCodeTop = 246; // debajo del marcador, de los poderes y de la flecha
 
 // Un aviso se va apagando en su último segundo.
 float fade(double left) {

@@ -351,6 +351,42 @@ void drawGoalMarker(Canvas& canvas, const Session& session, const Camera& camera
 	drawMarker(canvas, camera, goal, session.needsIdol() ? tr("idol") : tr("exit"), palette::kGold, session.weapon().has_value());
 }
 
+// La puerta de color a la que tiene que ver el final del camino: por su llave, por su palanca o porque la cruza. Sin
+// ninguna, nullptr: lleva al ídolo o a la salida.
+const Lock* lockAtEnd(const Session& session, const std::vector<int>& way) {
+	const auto isAtEnd = [&](const Lock& lock) {
+		if (lock.isOpen || way.empty()) {
+			return false;
+		}
+		return lock.hasKey ? way.size() > 1 && session.maze().joins(lock.cell, lock.direction, way[way.size() - 2], way.back()) : lock.keyCell == way.back();
+	};
+	const auto found = std::find_if(session.locks().begin(), session.locks().end(), isAtEnd);
+	return found == session.locks().end() ? nullptr : &*found;
+}
+
+Rgba arrowColor(const Session& session, const std::vector<int>& way) {
+	const Lock* lock = lockAtEnd(session, way);
+	return lock ? palette::lockRgba(lock->color) : palette::kGold;
+}
+
+void drawArrowLabel(Canvas& canvas, const Session& session, const std::vector<int>& way, const Vec3& aim) {
+	std::string text = tr("There is no way to the exit from here");
+	if (!way.empty()) {
+		const Lock* lock = lockAtEnd(session, way);
+		const char* place = !lock ? (session.needsIdol() ? "idol" : "exit") : lock->hasKey ? "{} door" : lock->isLever ? "{} lever" : "{} key";
+		const std::string name = lock ? tr(place, nameLock(lock->color)) : tr(std::string(place));
+		const std::size_t steps = way.size() - 1;
+		text = steps == 1 ? tr("{} · 1 step", name) : steps > 1 ? tr("{} · {} steps", name, steps) : name;
+		if (std::abs(aim[1]) > 0.8) { // dibujada, hacia arriba se parece a hacia delante
+			text += std::string(" · ") + (aim[1] > 0 ? tr("go up") : tr("go down"));
+		}
+	}
+	const float width = canvas.textWidth(text, 17) + 28;
+	const Rect box = {(canvas.width() - width) / 2, 208, width, 28};
+	canvas.fillRect(box, palette::kPanel, 10);
+	canvas.drawTextIn(box, text, 17, arrowColor(session, way));
+}
+
 void drawGuardMarkers(Canvas& canvas, const Session& session, const Camera& camera) {
 	// Con un amigo, también los que están cerca aunque no hayan visto al jugador: es él quien avisa.
 	const std::vector<int> steps = session.hasCompanion() ? stepsFrom(session.layout(), session.currentCell()) : std::vector<int>();

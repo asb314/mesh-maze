@@ -190,6 +190,7 @@ public:
 	bool hasCheated() const { return m_hasCheated; }
 	// Con el truco del vuelo guiado: no encuentra cómo llegar a la salida.
 	bool isLost() const { return m_isLost; }
+	bool hasArrow() const { return m_cheats.has(Cheat::Arrow); }
 
 	const Look& look() const { return m_look; }
 	const Vec3& position() const { return m_position; }

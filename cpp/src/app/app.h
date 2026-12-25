@@ -126,6 +126,7 @@ private:
 	std::string nameControls(const std::string& text) const;
 	void drawEditor(int width, int height);
 	Camera drawWorld(int width, int height, const std::vector<int>& hint);
+	void turnArrow(const std::vector<int>& way);
 	void drawPlaying(const Camera& camera, const std::vector<int>& hint);
 	void drawMap(const std::vector<int>& hint);
 	void drawNotices();
@@ -226,6 +227,9 @@ private:
 	std::optional<ThingListener> m_things; // y qué puertas, ascensores y objetos suenan
 	int m_band = 0;						 // alto de las bandas de arriba y abajo, en píxeles (ver draw)
 	double m_pending = 0;				 // tiempo que aún no se ha simulado (ver update)
+	Vec3 m_arrow = {0, 0, 0};			 // hacia dónde señala la flecha del truco; 0, si no se ve
+	Color3 m_arrowColor = {0, 0, 0};
+	double m_arrowTime = 0;				 // y cuándo se movió por última vez
 	std::set<SDL_Scancode> m_heldKeys;
 
 	Gamepad m_gamepad;

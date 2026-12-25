@@ -174,6 +174,53 @@ void Scene::addGem(const Vec3& center, double radius, double angle, const Color3
 	}
 }
 
+void Scene::addArrow(const Vec3& aim, const Color3& color) {
+	constexpr int kSides = 16;
+	constexpr double kTilt = 1.3;	 // se ve como desde arriba: de frente y a la altura de los ojos solo se le vería la cola
+	constexpr double kLift = 0.45;	// lo que queda por encima del centro de la vista, a una celda de los ojos
+	constexpr double kLength = 0.115; // la mitad de lo que mide
+	constexpr double kNeck = 0.005;	 // dónde acaba el palo y empieza la punta
+	const Basis basis = basisOf(camera.look);
+	// La dirección, vista por el jugador: a la derecha, hacia arriba y hacia el fondo.
+	const double ahead = dot(aim, basis.forward);
+	const double above = dot(aim, basis.up);
+	const Vec3 tip = basis.right * dot(aim, basis.right) + basis.up * (above * std::cos(kTilt) + ahead * std::sin(kTilt)) +
+					 basis.forward * (ahead * std::cos(kTilt) - above * std::sin(kTilt));
+	const Vec3 center = camera.eye + basis.forward + basis.up * kLift;
+	// Dos direcciones en ángulo recto con la flecha, para dar la vuelta a su alrededor.
+	const Vec3 other = std::abs(dot(tip, basis.right)) < 0.8 ? basis.right : basis.up;
+	const Vec3 cross = {tip[1] * other[2] - tip[2] * other[1], tip[2] * other[0] - tip[0] * other[2], tip[0] * other[1] - tip[1] * other[0]};
+	const Vec3 u = cross * (1 / length(cross));
+	const Vec3 v = {tip[1] * u[2] - tip[2] * u[1], tip[2] * u[0] - tip[0] * u[2], tip[0] * u[1] - tip[1] * u[0]};
+	const auto add = [&](const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& normal) {
+		// La luz viene de arriba y un poco de atrás.
+		const auto shade = static_cast<float>(0.62 + 0.3 * dot(normal, basis.up) - 0.2 * dot(normal, basis.forward));
+		for (const Vec3& corner : {a, b, c}) {
+			append(front, corner);
+			append(front, Color3{color[0] * shade, color[1] * shade, color[2] * shade});
+		}
+	};
+	const Vec3 tail = center - tip * kLength;
+	const Vec3 neck = center + tip * kNeck;
+	const Vec3 point = center + tip * kLength;
+	for (int side = 0; side < kSides; ++side) {
+		const auto around = [&](double turn) {
+			const double angle = 2 * std::numbers::pi * (side + turn) / kSides;
+			return u * std::cos(angle) + v * std::sin(angle);
+		};
+		const Vec3 left = around(0);
+		const Vec3 right = around(1);
+		const Vec3 middle = around(0.5);
+		constexpr double kShaft = 0.026;
+		constexpr double kHead = 0.066;
+		add(tail + left * kShaft, tail + right * kShaft, neck + right * kShaft, middle);
+		add(tail + left * kShaft, neck + right * kShaft, neck + left * kShaft, middle);
+		add(tail, tail + left * kShaft, tail + right * kShaft, tip * -1);
+		add(neck, neck + left * kHead, neck + right * kHead, tip * -1);
+		add(neck + left * kHead, neck + right * kHead, point, middle * 0.86 + tip * 0.5);
+	}
+}
+
 Renderer::Renderer()
 	: m_wallProgram(std::string(shaders::kVersion) + shaders::kWallVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kWallFragment),
 	  m_lineProgram(std::string(shaders::kVersion) + shaders::kLineVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kColorFragment),
@@ -632,6 +679,14 @@ void Renderer::draw(const Scene& scene, const Viewport& view, float lineScale) {
 		drawFigures(scene, matrix, true);
 	}
 	drawGuides(scene, matrix, width, height, lineScale, true);
+	if (!scene.front.empty()) {
+		glClear(GL_DEPTH_BUFFER_BIT); // nada la tapa, pero sus caras se tapan entre ellas
+		m_solids.setData(scene.front.data(), scene.front.size());
+		m_solidProgram.use();
+		setLights(m_solidProgram, scene, false);
+		m_solids.bind();
+		glDrawArrays(GL_TRIANGLES, 0, m_solids.count());
+	}
 	glDisable(GL_SCISSOR_TEST);
 }
 

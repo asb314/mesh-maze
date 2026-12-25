@@ -35,6 +35,10 @@ void drawHeat(Canvas& canvas, const Session& session);
 
 // Dónde está la salida o, mientras falte, el ídolo.
 void drawGoalMarker(Canvas& canvas, const Session& session, const Camera& camera);
+// Debajo de la flecha del truco, a qué lleva y a cuántos pasos está: «llave violeta · a 7 pasos». `way` es el camino de la
+// pista, y `aim`, hacia dónde señala. Y de qué color es.
+void drawArrowLabel(Canvas& canvas, const Session& session, const std::vector<int>& way, const Vec3& aim);
+Rgba arrowColor(const Session& session, const std::vector<int>& way);
 // Cómo cambian la vista los poderes, y cuánto les queda.
 void drawPowers(Canvas& canvas, const Session& session);
 // En los últimos segundos de la cuenta atrás, los bordes de la pantalla laten en rojo.

@@ -8,9 +8,9 @@ namespace meshmaze {
 
 namespace {
 
-// Los de DOOM, para lo más parecido que hay aquí. «idmypos» allí decía dónde se está; aquí, por dónde seguir. El último no
-// estaba.
-constexpr const char* kCodes[] = {"iddqd", "idclip", "idkfa", "idmypos", "iddt", "idclev", "idfa", "idfly"};
+// Los de DOOM, para lo más parecido que hay aquí. «idmypos» allí decía dónde se está; aquí, por dónde seguir. Los dos últimos
+// no estaban.
+constexpr const char* kCodes[] = {"iddqd", "idclip", "idkfa", "idmypos", "iddt", "idclev", "idfa", "idfly", "idgps"};
 static_assert(std::size(kCodes) == kCheatCount);
 constexpr const char* kOldWallsCode = "idspispopd"; // en el primer DOOM, «idclip» era este
 constexpr std::size_t kLongestCode = 10;
@@ -28,7 +28,7 @@ bool Cheats::changeGame() const {
 
 const char* nameCheat(Cheat cheat) {
 	const char* names[] = {
-		tr("God mode"), tr("Walk through walls"), tr("All the keys"), tr("Endless hint"), tr("Whole map"), tr("All levels open"), tr("Endless ammo"), tr("Guided flight"),
+		tr("God mode"), tr("Walk through walls"), tr("All the keys"), tr("Endless hint"), tr("Whole map"), tr("All levels open"), tr("Endless ammo"), tr("Guided flight"), tr("Guiding arrow"),
 	};
 	static_assert(std::size(names) == kCheatCount);
 	return names[static_cast<int>(cheat)];
@@ -44,6 +44,7 @@ const char* describeCheat(Cheat cheat) {
 		tr("Play any level, in any order"),
 		tr("Both weapons, and they never run out"),
 		tr("You fly to the exit by yourself, unseen, by way of the keys you need"),
+		tr("An arrow points the way: to each key, its door and the exit"),
 	};
 	static_assert(std::size(texts) == kCheatCount);
 	return texts[static_cast<int>(cheat)];

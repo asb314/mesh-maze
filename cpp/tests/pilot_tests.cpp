@@ -1,6 +1,7 @@
 #include "core/difficulty.h"
 #include "core/level.h"
 #include "core/movement.h"
+#include "core/pilot.h"
 #include "core/recording.h"
 
 #include <doctest/doctest.h>
@@ -46,6 +47,33 @@ void flyThrough(const Blueprint& blueprint) {
 	CHECK(session.hearts() == kHearts);
 	CHECK(worst < 4); // como mucho, lo que tarda en abrirse una puerta
 	CHECK(session.stars() == StarExit); // con trucos no hay más
+}
+
+Cheats withArrow() {
+	Cheats cheats;
+	cheats.set(Cheat::Arrow, true);
+	cheats.set(Cheat::God, true); // aquí se prueba la flecha, no a los vigilantes
+	return cheats;
+}
+
+// Juega como alguien que solo mira la flecha: se gira hacia donde señala y anda.
+void followArrow(const Blueprint& blueprint) {
+	Session session(blueprint);
+	session.setCheats(withArrow());
+	const double limit = 60 + 4.0 * session.maze().cellCount();
+	while (!session.isFinished() && session.seconds() < limit) {
+		const std::vector<int> way = session.hintPath();
+		const Vec3 aim = pointAlong(session, way);
+		if (way.size() == 1 && session.leverHere() >= 0) {
+			session.push();
+		}
+		const bool isFlat = std::hypot(aim[0], aim[2]) > 0.2;
+		if (isFlat) {
+			session.turn(std::atan2(aim[0], -aim[2]) - session.look().yaw, -session.look().pitch);
+		}
+		session.step({isFlat ? 1.0 : 0.0, 0, aim[1] > 0.2, aim[1] < -0.2}, kStepSeconds);
+	}
+	CHECK(session.isFinished());
 }
 
 // Un pasillo hacia el este.
@@ -104,6 +132,59 @@ TEST_CASE("Va primero a por la llave, luego a su puerta y luego a la salida") {
 			CHECK(session.timesCaught() == 0);
 			CHECK(!session.isChased());
 		}
+	}
+}
+
+TEST_CASE("Todos los niveles: siguiendo solo la flecha se llega a la salida") {
+	for (const Level& level : campaignLevels()) {
+		CAPTURE(level.name);
+		followArrow(createBlueprint(level));
+	}
+}
+
+TEST_CASE("Todos los niveles al azar: siguiendo solo la flecha se llega a la salida") {
+	for (int difficulty = 1; difficulty < kDifficultyCount; ++difficulty) {
+		for (int number = 0; number < 6; ++number) {
+			const std::string seed = "flecha" + std::to_string(number);
+			CAPTURE(difficulty);
+			CAPTURE(seed);
+			followArrow(createBlueprint(createRandomLevel(static_cast<Difficulty>(difficulty), seed)));
+		}
+	}
+}
+
+TEST_CASE("La flecha señala la llave, luego la puerta, y no sube ni baja si se va andando") {
+	for (const bool gravity : {false, true}) {
+		CAPTURE(gravity);
+		Blueprint plan = createCorridor(9, gravity);
+		plan.layout.start = 3;
+		plan.locks[0] = {5, East, 0};
+		Session session(plan);
+		CHECK(pointAlong(session, session.hintPath()) == Vec3{-1, 0, 0}); // al oeste, a por la llave
+		session.setCheats([] {
+			Cheats cheats;
+			cheats.set(Cheat::Keys, true);
+			return cheats;
+		}());
+		session.step({}, kStepSeconds);
+		CHECK(pointAlong(session, session.hintPath()) == Vec3{1, 0, 0}); // y con ella, al este
+	}
+}
+
+TEST_CASE("Con gravedad, la flecha lleva a la trampilla y, allí, señala arriba") {
+	Blueprint plan = createEmptyBlueprint({1, 2, 1});
+	plan.gravity = true;
+	setLink(plan.layout, 0, Up, true);
+	plan.layout.start = 0;
+	plan.layout.exit = 1;
+	const Session session(plan);
+	const Vec3 aim = pointAlong(session, session.hintPath());
+	const Vec3& here = session.position();
+	if (std::hypot(kHatchCenter - here[0], kHatchCenter - here[2]) < 0.3) {
+		CHECK(aim == Vec3{0, 1, 0});
+	} else {
+		CHECK(aim[1] == 0);
+		CHECK(aim[0] * (kHatchCenter - here[0]) + aim[2] * (kHatchCenter - here[2]) > 0);
 	}
 }
 

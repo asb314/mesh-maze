@@ -8,6 +8,7 @@
 #include "core/daily.h"
 #include "core/hearing.h"
 #include "core/language.h"
+#include "core/pilot.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1109,9 +1110,13 @@ void App::draw() {
 		drawEditor(width, height);
 		return;
 	}
-	// El camino de la pista sale en el suelo y en las teclas encendidas. Buscarlo cuesta: se hace una vez para los dos.
+	// El camino lo enseñan la pista, en el suelo y en las teclas encendidas, y la flecha del truco. Buscarlo cuesta: se hace una
+	// vez para todos.
 	const bool hasHint = isInControl() && m_session->isHintVisible();
-	const std::vector<int> hint = hasHint ? m_session->hintPath() : std::vector<int>{};
+	const bool hasArrow = m_screen == Screen::Playing && m_session->hasArrow();
+	const std::vector<int> way = hasHint || hasArrow ? m_session->hintPath() : std::vector<int>{};
+	const std::vector<int> hint = hasHint ? way : std::vector<int>{};
+	turnArrow(hasArrow ? way : std::vector<int>{});
 
 	// Primero el mundo en 3D y, encima, el marcador y los menús.
 	const Camera camera = drawWorld(width, height, hint);
@@ -1119,6 +1124,11 @@ void App::draw() {
 	m_canvas.begin(width, height);
 	if (m_screen == Screen::Playing) {
 		drawPlaying(camera, hint);
+		if (hasArrow) {
+			drawArrowLabel(m_canvas, *m_session, way, m_arrow);
+		} else {
+			drawGoalMarker(m_canvas, *m_session, camera); // con la flecha sobra, y la taparía
+		}
 	} else if (m_screen == Screen::Map) {
 		drawMap(hint);
 	} else if (m_screen == Screen::Review) {
@@ -1167,6 +1177,9 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 		const std::optional<Stance> ghost = m_ghost && m_progress.settings.showGhost && !m_replay ? m_ghost->stanceAt(clock) : std::nullopt;
 		scene = buildPlayScene(*m_session, hint, m_progress.settings.view, m_pending / kStepSeconds, m_time, ghost);
 		scene.camera.look = m_replay ? m_replayLook : scene.camera.look;
+		if (length(m_arrow) > 0) {
+			scene.addArrow(m_arrow, m_arrowColor);
+		}
 	}
 	if (isMap) {
 		// Dónde está el jugador.
@@ -1177,6 +1190,24 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 	return scene.camera;
 }
 
+// La flecha gira poco a poco hacia donde tiene que señalar. Sin camino, no se ve.
+void App::turnArrow(const std::vector<int>& way) {
+	const double elapsed = m_time - std::exchange(m_arrowTime, m_time);
+	if (way.empty()) {
+		m_arrow = {0, 0, 0};
+		return;
+	}
+	const Vec3 aim = pointAlong(*m_session, way);
+	const Rgba color = arrowColor(*m_session, way);
+	m_arrowColor = {color.r, color.g, color.b};
+	if (length(aim) == 0) {
+		return; // ya ha llegado: se queda como estaba
+	}
+	const Vec3 turned = m_arrow + (aim - m_arrow) * std::min(1.0, elapsed * 9);
+	const double size = length(turned);
+	m_arrow = length(m_arrow) == 0 || size < 0.1 ? aim : turned * (1 / size);
+}
+
 // Lo que se ve encima del laberinto mientras se juega.
 void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 	drawJumpFlash(m_canvas, *m_session);
@@ -1184,7 +1215,6 @@ void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 	drawPowers(m_canvas, *m_session);
 	drawEscapeAlarm(m_canvas, *m_session);
 	drawStatus(m_canvas, *m_session, sessionTitle());
-	drawGoalMarker(m_canvas, *m_session, camera);
 	drawGuardMarkers(m_canvas, *m_session, camera);
 	if (m_replay) {
 		drawReplayBar();

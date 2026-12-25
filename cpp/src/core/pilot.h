@@ -8,7 +8,9 @@ namespace meshmaze {
 
 class Session;
 
-// El truco del vuelo guiado: qué tiene que hacer ahora quien vuela solo hacia la salida.
+// Los dos trucos que enseñan el camino: el vuelo guiado y la flecha.
+
+// Qué tiene que hacer ahora quien vuela solo hacia la salida.
 struct Steering {
 	Vec3 target;	 // a dónde volar en línea recta
 	Vec3 sight;		 // y a dónde mirar: un poco más adelante
@@ -18,5 +20,8 @@ struct Steering {
 
 // `path` es el camino que hay que seguir, desde su celda. Vacío, si no lo hay.
 Steering steer(const Session& session, const std::vector<int>& path);
+
+// Hacia dónde señala la flecha a quien va por ese camino. Mide 1, o 0 si ya está donde tiene que estar.
+Vec3 pointAlong(const Session& session, const std::vector<int>& path);
 
 } // namespace meshmaze
