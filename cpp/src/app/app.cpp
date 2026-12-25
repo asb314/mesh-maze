@@ -190,9 +190,15 @@ void App::answerEditor() {
 		saveEditor();
 		break;
 	case EditorScreen::Request::Test:
+	case EditorScreen::Request::Fly:
 		m_origin = Origin::Test;
 		m_levelIndex = -1;
 		startSession(m_editor->testBlueprint());
+		if (request == EditorScreen::Request::Fly) {
+			Cheats cheats = m_cheats; // solo para esta prueba
+			cheats.set(Cheat::Flight, true);
+			command(cheatsOrder(cheats));
+		}
 		return;
 	case EditorScreen::Request::Leave:
 		if (m_editor->hasChanges()) {
@@ -721,7 +727,7 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 		return;
 	}
 	// Al dejar la tecla pulsada se repite: borrar o deshacer, sí; entrar y salir de una prueba, no.
-	const bool isSwitch = key == SDL_SCANCODE_F5 || key == SDL_SCANCODE_F6 || key == SDL_SCANCODE_ESCAPE || key == SDL_SCANCODE_TAB;
+	const bool isSwitch = key == SDL_SCANCODE_F5 || key == SDL_SCANCODE_F6 || key == SDL_SCANCODE_F7 || key == SDL_SCANCODE_ESCAPE || key == SDL_SCANCODE_TAB;
 	if (isRepeat && isSwitch) {
 		return;
 	}

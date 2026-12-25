@@ -64,6 +64,7 @@ cpp/
 | `daily.h` | el laberinto del día: la fecha como texto, qué dificultad toca (`difficultyOf`) y su receta (`createDailyLevel`) |
 | `ghost.h` | `GhostTrack`: el recorrido de una partida, diez puntos por segundo, para verlo después como un fantasma |
 | `recording.h` | `Recording`: una partida grabada, con su laberinto y todas las órdenes (`Order`) que se le dieron al jugador; `giveOrder` las cumple y `Playback` las repite. Todo lo que hace quien juega pasa por ahí |
+| `pilot.h` | `steer`: hacia dónde va, en cada momento, el truco del vuelo guiado (`Session::glide`) |
 | `decor.h` | de qué es cada pared: las zonas (`paintCells`) y las grietas y tuberías (`dressPanels`) |
 | `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), dónde caben (`fitsProp`) y cómo se reparten solos: los sueltos (`placeProps`) y lámparas, apliques, alcantarillas y desagües (`placeFixtures`) |
 | `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`) y desde dónde se ve al jugador (`sightAt`) |

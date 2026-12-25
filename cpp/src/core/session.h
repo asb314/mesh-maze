@@ -188,6 +188,8 @@ public:
 	int timesCaught() const { return m_timesCaught; }
 	// ¿Se ha jugado algún momento con trucos? Aunque se quiten, cuenta para toda la partida.
 	bool hasCheated() const { return m_hasCheated; }
+	// Con el truco del vuelo guiado: no encuentra cómo llegar a la salida.
+	bool isLost() const { return m_isLost; }
 
 	const Look& look() const { return m_look; }
 	const Vec3& position() const { return m_position; }
@@ -222,6 +224,10 @@ private:
 	void walk(const PlayerInput& input, double seconds);
 	bool rideLifts(const PlayerInput& input, double seconds);
 	void fly(const PlayerInput& input, double seconds);
+	void glide(double seconds);
+	std::vector<int> planFlight();
+	template <typename Find>
+	std::vector<int> ridingJump(Find find) const;
 	void enterCell(int cell);
 	void visit(int cell);
 	void touchTeleports();
@@ -245,7 +251,8 @@ private:
 	void stepFireballs(double seconds);
 	void stepSpiderlings(double seconds);
 	void sendToStart(GameEvent reason);
-	bool isSafe() const { return m_current == m_maze.start || m_cheats.has(Cheat::God); }
+	bool isUntouchable() const { return m_cheats.has(Cheat::God) || m_cheats.has(Cheat::Flight); }
+	bool isSafe() const { return m_current == m_maze.start || isUntouchable(); }
 	void shoot();
 	std::vector<Hit> traceWeapon(Weapon weapon) const;
 	void breakGlass(int cell, int direction);
@@ -321,6 +328,9 @@ private:
 	Vec3 m_position = {0, 0, 0};
 	Vec3 m_previous = {0, 0, 0};
 	Walker m_walker; // solo se usa con gravedad
+	Vec3 m_glide = {0, 0, 0}; // hacia dónde lo lleva el vuelo guiado, y con cuánta fuerza
+	int m_wantedLock = -1;	  // la puerta cuya llave o palanca va a buscar
+	bool m_isLost = false;
 	double m_stepDistance = 0;
 	double m_walked = 0;
 

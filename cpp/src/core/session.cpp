@@ -1,5 +1,7 @@
 #include "core/session.h"
 
+#include "core/pilot.h"
+
 #include "core/ambush.h"
 #include "core/escape.h"
 #include "core/fog.h"
@@ -54,6 +56,11 @@ constexpr double kDoorSeconds = 0.5;
 constexpr double kPlainDoorSeconds = 0.3; // las que no llevan llave van más ligeras
 // A esta distancia se abre, o se nota que falta la llave.
 constexpr double kDoorReach = 0.4;
+// El vuelo guiado: cuánto más deprisa que volando a mano, desde cuánto antes frena, y lo que tarda en girar y en mirar.
+constexpr double kGlideStrength = 1.3;
+constexpr double kGlideBrake = 5;
+constexpr double kGlideTurn = 10;
+constexpr double kGlideLook = 5;
 constexpr double kPlainDoorReach = 0.55; // se abren un poco antes: quien no las conoce no llega a frenar
 // Cuánto espera abierta una puerta sin llave cuando ya no hay nadie, y a cuántas celdas la oye el jugador moverse.
 constexpr double kDoorWait = 0.7;
@@ -215,14 +222,19 @@ void Session::step(const PlayerInput& input, double seconds) {
 		return;
 	}
 	m_hasCheated = m_hasCheated || m_cheats.changeGame();
-	if (hasGravity() && !m_cheats.has(Cheat::Walls)) {
+	const bool isGliding = m_cheats.has(Cheat::Flight) && input.isIdle(); // con las teclas se lleva a mano
+	m_isLost = false;
+	if (isGliding) {
+		glide(seconds);
+	} else if (hasGravity() && !m_cheats.has(Cheat::Walls) && !m_cheats.has(Cheat::Flight)) {
 		walk(input, seconds);
 	} else {
 		fly(input, seconds);
 	}
+	m_glide = isGliding ? m_glide : Vec3{0, 0, 0};
 	m_walked += length(m_position - m_previous);
 	// El reloj arranca con el primer movimiento, no mientras se lee el consejo.
-	m_started = m_started || !input.isIdle();
+	m_started = m_started || isGliding || !input.isIdle();
 	if (m_started) {
 		m_seconds += seconds;
 	}
@@ -426,6 +438,9 @@ void Session::stepSpiderlings(double seconds) {
 
 // A cuántas celdas lo ven donde está. Un fogonazo lo descubre igual que la linterna.
 int Session::sightHere() const {
+	if (m_cheats.has(Cheat::Flight)) {
+		return -1;
+	}
 	if (hasPower(Power::Invisibility) && !isFlashing()) {
 		return 0;
 	}
@@ -705,7 +720,7 @@ int Session::clingingCount() const {
 
 // A qué parte de su velocidad normal va el jugador.
 double Session::pace() const {
-	return m_cheats.has(Cheat::God) ? 1 : std::max(0.6, 1 - kClingDrag * clingingCount());
+	return isUntouchable() ? 1 : std::max(0.6, 1 - kClingDrag * clingingCount());
 }
 
 void Session::stepCharacters(double seconds) {
@@ -822,6 +837,45 @@ void Session::fly(const PlayerInput& input, double seconds) {
 	const double push = std::min(1.0, std::hypot(input.forward, input.right));
 	const double strength = input.up || input.down ? 1 : push;
 	m_position = stepFlight(m_walls, m_position, direction, pace() * strength, seconds, m_cheats.has(Cheat::Walls));
+}
+
+// Por dónde va el vuelo guiado: por el camino de la pista, que pasa por todo lo que haga falta. Pero la pista, a mitad de
+// camino de una llave, puede pasar a preferir otra que ha quedado más cerca: él no cambia de idea, o iría y vendría sin fin.
+std::vector<int> Session::planFlight() {
+	if (m_wantedLock >= 0 && !m_locks[m_wantedLock].hasKey) {
+		const std::vector<int> path = ridingJump([&](int from) { return findPath(m_maze, from, m_locks[m_wantedLock].keyCell); });
+		if (!path.empty()) {
+			return path;
+		}
+	}
+	const std::vector<int> path = hintPath();
+	const auto wanted = std::find_if(m_locks.begin(), m_locks.end(), [&](const Lock& lock) {
+		return !lock.hasKey && !path.empty() && lock.keyCell == path.back();
+	});
+	m_wantedLock = wanted == m_locks.end() ? -1 : static_cast<int>(wanted - m_locks.begin());
+	return path;
+}
+
+// Va hacia donde diga steer, sin frenazos, y mira hacia donde va.
+void Session::glide(double seconds) {
+	const Steering steering = steer(*this, planFlight());
+	m_isLost = steering.isLost;
+	if (steering.pullsLever) {
+		push();
+	}
+	const Vec3 way = steering.target - m_position;
+	const Vec3 wanted = way * (std::min(1.0, length(way) * kGlideBrake) / std::max(length(way), 1e-6));
+	m_glide = m_glide + (wanted - m_glide) * std::min(1.0, seconds * kGlideTurn);
+	m_position = stepFlight(m_walls, m_position, m_glide, length(m_glide) * kGlideStrength, seconds, false);
+
+	const Vec3 sight = steering.sight - m_position;
+	const double ahead = std::hypot(sight[0], sight[2]);
+	const double pitch = std::clamp(std::atan2(sight[1], std::max(ahead, 0.5)), -0.8, 0.8);
+	const double part = std::min(1.0, seconds * kGlideLook);
+	if (ahead > 0.3) { // si va derecho arriba o abajo, no hace falta girarse
+		m_look.yaw += std::remainder(std::atan2(sight[0], -sight[2]) - m_look.yaw, 2 * kPi) * part;
+	}
+	m_look.pitch += (pitch - m_look.pitch) * part;
 }
 
 // Apunta por dónde se ha pasado; lo usan el mapa y las teclas encendidas.
@@ -979,7 +1033,7 @@ void Session::takeIdol() {
 
 // La cuenta atrás. Los últimos diez segundos suenan uno a uno.
 void Session::stepEscape(double seconds) {
-	if (!isEscaping() || m_cheats.has(Cheat::God)) {
+	if (!isEscaping() || isUntouchable()) {
 		return;
 	}
 	const double before = m_escapeLeft;
@@ -1154,10 +1208,16 @@ int Session::secretCount() const {
 }
 
 std::vector<int> Session::hintPath() const {
-	std::vector<int> path = findNextPath(m_maze, m_locks, m_current, goal());
-	// Si está entrando en un teletransporte, puede que lo mejor sea seguir y que se lo lleve.
+	return ridingJump([&](int from) { return findNextPath(m_maze, m_locks, from, goal()); });
+}
+
+// El camino que encuentre `find` desde su celda. Si está entrando en un teletransporte, puede que lo mejor sea seguir y que
+// se lo lleve.
+template <typename Find>
+std::vector<int> Session::ridingJump(Find find) const {
+	std::vector<int> path = find(m_current);
 	if (const int beyond = m_maze.jumpFrom(m_current); beyond >= 0 && m_arrival != m_current) {
-		std::vector<int> onward = findNextPath(m_maze, m_locks, beyond, goal());
+		std::vector<int> onward = find(beyond);
 		if (!onward.empty() && onward.size() < path.size()) {
 			onward.insert(onward.begin(), m_current);
 			return onward;
@@ -1192,15 +1252,16 @@ bool Session::isHidden() const {
 }
 
 void Session::setCheats(const Cheats& cheats) {
-	const bool isLeavingWalls = m_cheats.has(Cheat::Walls) && !cheats.has(Cheat::Walls);
+	const auto isLeaving = [&](Cheat cheat) { return m_cheats.has(cheat) && !cheats.has(cheat); };
+	const bool isLanding = isLeaving(Cheat::Walls) || isLeaving(Cheat::Flight);
 	m_cheats = cheats;
-	if (isLeavingWalls) {
+	if (isLanding) {
 		leaveWalls();
 	}
 }
 
-// Al dejar de atravesar paredes puede estar dentro de una: se le pone donde quepa, en la misma celda. Si es una
-// celda sin pasos, no podría salir: vuelve al inicio.
+// Al dejar de volar, vuelve a pesar. Y al dejar de atravesar paredes puede estar dentro de una: se le pone donde quepa, en la
+// misma celda. Si es una celda sin pasos, no podría salir: vuelve al inicio.
 void Session::leaveWalls() {
 	const bool isShutIn = m_maze.links[m_current] == 0;
 	if (isShutIn) {

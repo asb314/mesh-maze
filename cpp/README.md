@@ -215,8 +215,9 @@ Pressing the number of the current tool again goes to its next option: the next 
   the others are dimmed.
 - **Way out**: the "Way out · 32 steps" button draws it, passing by any keys it needs. You can see at a
   glance whether the crystals are off the path and the guards are on it.
-- **Test**: `F5` plays the level from the start and `F6`, from the cell under the mouse. `F5` or `Esc` go
-  back to the editor, just as you left it.
+- **Test**: `F5` plays the level from the start and `F6`, from the cell under the mouse. `F7` flies through it by itself, with
+  the [guided flight](#cheats): a quick way to see that it can be finished. `F5` or `Esc` go back to the editor, just as
+  you left it.
 - **Problems**: the bottom line says whether the level can be finished and what is missing or left over.
   Click on it to see where. An unfinished level can be saved, but not played.
 - `Ctrl+Z` and `Ctrl+Y` undo and redo up to 200 steps; `Ctrl+S` saves.
@@ -648,6 +649,7 @@ while you play, without opening anything, as in DOOM. Typing a code again turns 
 | Whole map | `IDDT` | the [map](#the-map) shows the whole maze, guards and secret doors included; what you have not seen, in gray |
 | All levels open | `IDCLEV` | opens every level; the code also takes you to the list |
 | Endless ammo | `IDFA` | both weapons, in any level, and they never run out |
+| Guided flight | `IDFLY` | you fly to the exit by yourself, and nobody sees you or touches you |
 | Game speed | | from 50 % to 200 % |
 
 In DOOM, `IDMYPOS` tells you where you are; here, where to go next.
@@ -657,6 +659,10 @@ In DOOM, `IDMYPOS` tells you where you are; here, where to go next.
 - If you use a cheat at any moment, it counts for that whole run; the top of the screen says so. Turn the cheats
   off and restart the level for a clean run.
 - They stay on until you turn them off or close the game. They are not saved.
+- The guided flight is for testing a maze. It goes the way of the hint: first to the keys, the levers or the idol it needs,
+  then to each door, and then to the exit. It does not go through walls. If you press a key to move, you fly the way you want,
+  and when you let go it carries on from there. If there is no way to the exit, it says so and stays still. How it steers is
+  in `src/core/pilot.cpp`.
 
 To add one, start with `src/core/cheats.h`.
 

@@ -145,6 +145,7 @@ void EditorScreen::place(float width) {
 	addCommand(tr("Close"), 68, true, [this] { m_request = Request::Leave; });
 	addCommand(hasChanges() || m_path.empty() ? tr("Save") : tr("Saved"), 92, hasChanges() || m_path.empty(), [this] { m_request = Request::Save; });
 	addCommand(tr("Test · F5"), 112, true, [this] { requestTest(false); });
+	addCommand(tr("Fly · F7"), 104, true, [this] { requestFlight(); });
 	addCommand(tr("Redo"), 84, m_editor.canRedo(), [this] { showCell(m_editor.redo()); });
 	addCommand(tr("Undo"), 92, m_editor.canUndo(), [this] { showCell(m_editor.undo()); });
 	m_nameRect = {kMargin, 10, std::min(right - kMargin - 8, 460.0f), 34};
@@ -409,6 +410,11 @@ void EditorScreen::requestTest(bool isFromHere) {
 	}
 }
 
+void EditorScreen::requestFlight() {
+	requestTest(false);
+	m_request = m_request == Request::Test ? Request::Fly : m_request;
+}
+
 Blueprint EditorScreen::testBlueprint() const {
 	Blueprint plan = blueprint();
 	if (m_testCell >= 0) {
@@ -504,6 +510,9 @@ void EditorScreen::handleKey(SDL_Scancode key, bool isCtrl, bool isShift) {
 		break;
 	case SDL_SCANCODE_F6:
 		requestTest(true);
+		break;
+	case SDL_SCANCODE_F7:
+		requestFlight();
 		break;
 	case SDL_SCANCODE_ESCAPE:
 		m_request = Request::Leave;

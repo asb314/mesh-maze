@@ -1,0 +1,173 @@
+#include "core/difficulty.h"
+#include "core/level.h"
+#include "core/movement.h"
+#include "core/recording.h"
+
+#include <doctest/doctest.h>
+
+#include <algorithm>
+#include <cmath>
+#include <string>
+#include <vector>
+
+using namespace meshmaze;
+
+namespace {
+
+Cheats withFlight() {
+	Cheats cheats;
+	cheats.set(Cheat::Flight, true);
+	return cheats;
+}
+
+// Sin tocar nada, hasta que llega o pasan esos segundos.
+void wait(Session& session, double seconds) {
+	for (double left = seconds; left > 0 && !session.isFinished(); left -= kStepSeconds) {
+		session.step({}, kStepSeconds);
+	}
+}
+
+// Vuela el laberinto entero. No se salta ninguna puerta, nadie lo toca y no se choca.
+void flyThrough(const Blueprint& blueprint) {
+	Session session(blueprint);
+	session.setCheats(withFlight());
+	const double limit = 60 + 4.0 * session.maze().cellCount();
+	double stuck = 0;
+	double worst = 0;
+	while (!session.isFinished() && session.seconds() < limit) {
+		const Vec3 before = session.position();
+		session.step({}, kStepSeconds);
+		stuck = length(session.position() - before) < 0.0005 ? stuck + kStepSeconds : 0;
+		worst = std::max(worst, stuck);
+		REQUIRE(!hitsWall(session.walls(), session.position(), kFlyBody));
+	}
+	CHECK(session.isFinished());
+	CHECK(session.timesCaught() == 0);
+	CHECK(session.hearts() == kHearts);
+	CHECK(worst < 4); // como mucho, lo que tarda en abrirse una puerta
+	CHECK(session.stars() == StarExit); // con trucos no hay más
+}
+
+// Un pasillo hacia el este.
+Blueprint createCorridor(int length, bool gravity) {
+	Blueprint plan = createEmptyBlueprint({length, 1, 2});
+	plan.gravity = gravity;
+	for (int cell = 0; cell + 1 < length; ++cell) {
+		setLink(plan.layout, cell, East, true);
+	}
+	plan.layout.exit = length - 1;
+	plan.characters = std::vector<CharacterPlan>{};
+	plan.props = std::vector<Prop>{};
+	return plan;
+}
+
+} // namespace
+
+TEST_CASE("Todos los niveles: el vuelo guiado llega solo a la salida") {
+	for (const Level& level : campaignLevels()) {
+		CAPTURE(level.name);
+		flyThrough(createBlueprint(level));
+	}
+}
+
+TEST_CASE("Todos los niveles al azar: el vuelo guiado llega solo a la salida") {
+	for (int difficulty = 1; difficulty < kDifficultyCount; ++difficulty) {
+		for (int number = 0; number < 12; ++number) {
+			const std::string seed = "vuelo" + std::to_string(number);
+			CAPTURE(difficulty);
+			CAPTURE(seed);
+			flyThrough(createBlueprint(createRandomLevel(static_cast<Difficulty>(difficulty), seed)));
+		}
+	}
+}
+
+TEST_CASE("Va primero a por la llave, luego a su puerta y luego a la salida") {
+	for (const bool gravity : {false, true}) {
+		for (const bool isLever : {false, true}) {
+			CAPTURE(gravity);
+			CAPTURE(isLever);
+			// La llave está al oeste, y la puerta y la salida, al este.
+			Blueprint plan = createCorridor(9, gravity);
+			plan.layout.start = 3;
+			plan.locks[0] = {5, East, 0, isLever};
+			plan.guards.push_back({4, Patrol::Still, {}}); // en medio del paso: ni lo ve ni lo toca
+			Session session(plan);
+			session.setCheats(withFlight());
+			std::vector<int> cells = {3};
+			while (!session.isFinished() && session.seconds() < 60) {
+				session.step({}, kStepSeconds);
+				if (session.currentCell() != cells.back()) {
+					cells.push_back(session.currentCell());
+				}
+			}
+			CHECK(cells == std::vector<int>{3, 2, 1, 0, 1, 2, 3, 4, 5, 6, 7, 8});
+			CHECK(session.timesCaught() == 0);
+			CHECK(!session.isChased());
+		}
+	}
+}
+
+TEST_CASE("Con una tecla se lleva a mano, y al soltarla sigue solo") {
+	Session session(createCorridor(9, true));
+	session.setCheats(withFlight());
+	wait(session, 1.5);
+	const double east = session.position()[0];
+	CHECK(east > 1.5);
+	for (int step = 0; step < 60; ++step) {
+		session.step({-1, 0}, kStepSeconds); // hacia atrás, mirando al este
+	}
+	CHECK(session.position()[0] < east - 0.5);
+	wait(session, 20);
+	CHECK(session.isFinished());
+}
+
+TEST_CASE("Al quitar el truco vuelve a pesar, y puede seguir andando") {
+	Session session(createCorridor(9, true));
+	session.setCheats(withFlight());
+	wait(session, 1.5);
+	session.setCheats({});
+	const double east = session.position()[0];
+	wait(session, 1);
+	CHECK(session.position()[0] == doctest::Approx(east).epsilon(0.05));
+	CHECK(session.position()[1] == doctest::Approx(kWalkBody.below).epsilon(0.02)); // de pie en el suelo
+	CHECK(!session.isFinished());
+	CHECK(session.hasCheated());
+}
+
+TEST_CASE("Si no se puede llegar, avisa y se queda quieto") {
+	Blueprint plan = createCorridor(5, false);
+	plan.doors = {doorAt(plan.layout, 2, East, true)}; // una puerta secreta: el camino de la pista no la usa
+	Session session(plan);
+	session.setCheats(withFlight());
+	wait(session, 3);
+	CHECK(session.isLost());
+	CHECK(session.currentCell() == 0);
+	session.setCheats({});
+	wait(session, 0.1);
+	CHECK(!session.isLost());
+}
+
+TEST_CASE("El vuelo guiado también se graba, y ocupa muy poco") {
+	const Blueprint blueprint = createBlueprint(campaignLevels()[5]);
+	Recording recording;
+	recording.blueprint = blueprint;
+	Session session(blueprint);
+	const auto give = [&](const Order& order) {
+		recording.add(order);
+		giveOrder(session, order);
+	};
+	give(cheatsOrder(withFlight()));
+	while (!session.isFinished() && session.seconds() < 200) {
+		give(stepOrder({}));
+		recording.check(session);
+	}
+	REQUIRE(session.isFinished());
+	CHECK(recording.orders.size() < 100);
+	Session again(blueprint);
+	Playback playback(recording);
+	while (const Order* order = playback.next()) {
+		REQUIRE(giveOrder(again, *order));
+	}
+	CHECK(again.isFinished());
+	CHECK(again.seconds() == session.seconds());
+}

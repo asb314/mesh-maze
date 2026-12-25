@@ -22,6 +22,7 @@ add_library(mesh_maze_core STATIC
 	src/core/traveler.cpp
 	src/core/ghost.cpp
 	src/core/recording.cpp
+	src/core/pilot.cpp
 	src/core/guard.cpp
 	src/core/character.cpp
 	src/core/spiderling.cpp
@@ -72,6 +73,7 @@ add_executable(mesh_maze_tests
 	tests/session_tests.cpp
 	tests/ghost_tests.cpp
 	tests/replay_tests.cpp
+	tests/pilot_tests.cpp
 	tests/guard_tests.cpp
 	tests/guard_kind_tests.cpp
 	tests/spider_tests.cpp

@@ -193,7 +193,9 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		canvas.fillRect({0, 0, canvas.width(), Canvas::kHeight}, {0.8f, 0.05f, 0.03f, static_cast<float>(std::max(0.0, left) * strength)});
 	};
 	// Del más urgente al menos.
-	if (m_caughtLeft > 0) {
+	if (session.isLost()) {
+		show(tr("There is no way to the exit from here"), 1);
+	} else if (m_caughtLeft > 0) {
 		flash(m_caughtLeft - kCaughtSeconds + 0.8, 0.6);
 		show(describeEnd(m_caughtBy), m_caughtLeft);
 	} else if (m_hurtLeft > 0) {

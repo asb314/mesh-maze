@@ -23,7 +23,7 @@ namespace meshmaze {
 class EditorScreen {
 public:
 	// Lo que pide a App, que es quien puede hacerlo.
-	enum class Request { None, Save, Test, Leave };
+	enum class Request { None, Save, Test, Fly, Leave }; // Fly: probarlo con el vuelo guiado
 
 	// `path` es el fichero del nivel, o vacío si es nuevo.
 	EditorScreen(const Blueprint& blueprint, const std::string& path);
@@ -76,6 +76,7 @@ private:
 	void showCell(int cell);
 	void showNextProblem();
 	void requestTest(bool isFromHere);
+	void requestFlight();
 	void startTyping(Field field);
 	void finishTyping(bool isKept);
 	void notify(const std::string& text, const Rgba& color);

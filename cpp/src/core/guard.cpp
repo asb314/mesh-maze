@@ -30,6 +30,9 @@ constexpr double kShotDistance = 1.2;
 } // namespace
 
 bool canSee(const Maze& maze, bool gravity, int from, int to, int sight) {
+	if (sight < 0) {
+		return false; // ni a su lado
+	}
 	const Cell a = maze.cellOf(from);
 	const Cell b = maze.cellOf(to);
 	int direction = -1;

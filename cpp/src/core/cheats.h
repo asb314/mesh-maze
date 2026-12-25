@@ -15,8 +15,9 @@ enum class Cheat {
 	Map,	// el mapa lo enseña todo
 	Levels, // todos los niveles abiertos
 	Ammo,	// tiene todas las armas y no gasta munición
+	Flight, // vuela solo hasta la salida, sin que nadie lo vea (pilot.h)
 };
-inline constexpr int kCheatCount = 7;
+inline constexpr int kCheatCount = 8;
 
 inline constexpr int kSlowest = 50;
 inline constexpr int kFastest = 200;
