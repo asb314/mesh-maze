@@ -10,6 +10,13 @@ struct Hearing {
 	double right = 0;
 };
 
+inline bool isSilent(const Hearing& hearing) {
+	return hearing.left + hearing.right < 0.02;
+}
+
+// Cómo se oye algo que está en ese punto y llega hasta `range` pasos, siguiendo los de `maze`.
+Hearing hearPoint(const Session& session, const Maze& maze, const Vec3& point, double range);
+
 // Cómo se oye a los vigilantes desde donde está el jugador. El sonido no atraviesa paredes: viene por
 // los pasillos. Así, suena fuerte el que puede llegar pronto, y por el lado por el que llegaría.
 Hearing hearGuards(const Session& session);

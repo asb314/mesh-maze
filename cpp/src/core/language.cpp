@@ -211,6 +211,19 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"1 clever guard", "1 vigilante astuto"},
 	{"Friend", "Amigo"},
 	{"nearby", "cerca"},
+	// Lo que dicen las personas (talk.cpp). Si cambia una frase, hay que volver a grabarla: tools/make_sounds.py.
+	{"Hey! Over here!", "¡Eh! ¡Estoy aquí!"},
+	{"At last! I'm coming with you.", "¡Por fin! Voy contigo."},
+	{"Careful. There is one nearby.", "Cuidado. Hay uno cerca."},
+	{"Quiet. I hear something.", "Silencio. Oigo algo."},
+	{"Got it! Run, now!", "¡Le he dado! ¡Corre!"},
+	{"I can shoot again.", "Ya puedo disparar otra vez."},
+	{"That was close. Let's try again.", "Casi. Vamos otra vez."},
+	{"Wow! How did you know?", "¡Vaya! ¿Cómo lo sabías?"},
+	{"We made it!", "¡Lo hemos conseguido!"},
+	{"This way!", "¡Es por aquí!"},
+	{"That is the way.", "El camino es ese."},
+	{"Voices", "Voces"},
 	{"Click: a friend who waits there, and then goes with the player and stuns whoever chases them. There is only one · Right button: remove", "Clic: un amigo que espera ahí, y luego acompaña al jugador y aturde al que lo persigue. Solo hay uno · Botón derecho: quitar"},
 	{"stunned", "aturdido"},
 	{"A friend! They warn you of the guards nearby and, every so often, stop the one chasing you", "¡Un amigo! Te avisa de los vigilantes que hay cerca y, de vez en cuando, para al que te persigue"},
@@ -606,6 +619,10 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 
 void setLanguage(Language language) {
 	currentLanguage = language;
+}
+
+Language chosenLanguage() {
+	return currentLanguage;
 }
 
 const char* tr(const char* english) {

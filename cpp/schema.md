@@ -4,9 +4,9 @@
 cpp/
 ├── CMakeLists.txt      qué se compila: reglas, pruebas y juego
 ├── CMakePresets.json   configuraciones `debug` y `release`
-├── assets/             icono del ejecutable y, en `sprites/`, los dibujos de las criaturas, las armas y los barriles (de Freedoom)
+├── assets/             icono del ejecutable y, en `sprites/`, los dibujos de las criaturas, las armas y los barriles (de Freedoom) y, en `sounds/`, las grabaciones: las voces (sintéticas) y los gritos (de Freedoom)
 ├── cmake/              copia las DLL junto al exe y mete los dibujos dentro del programa
-├── tools/              `make_sprites.py`: prepara `assets/sprites` a partir de Freedoom
+├── tools/              `make_sprites.py` y `make_sounds.py`: preparan `assets/sprites` y `assets/sounds` a partir de Freedoom y de las voces de Piper
 ├── package/            el README.txt que va en el ZIP para compartir el juego
 ├── src/
 │   ├── main.cpp        abre la ventana y lleva el bucle principal
@@ -44,6 +44,8 @@ cpp/
 | `teleport.h` | los teletransportes: cómo unen dos celdas de un laberinto (`openTeleports`), dónde caben y cómo se reparten solos (`placeTeleports`) |
 | `fog.h` | la niebla: si la hay entre dos celdas (`isFogBetween`), lo espesa que es en cada una para dibujarla y cómo se reparte sola (`placeFog`) |
 | `friend.h` | `Friend`: el amigo que acompaña al jugador: cómo lo sigue, cuándo dispara, y dónde se pone solo (`placeFriend`) |
+| `talk.h` | `Talk`: qué dicen el amigo y los exploradores, y cuándo. Mira la partida desde fuera |
+| `cry.h` | `CryListener`: qué monstruo grita y por dónde se le oye; también mira desde fuera |
 | `lift.h` | `Lift`: un ascensor durante la partida, cómo lleva a quien va encima (`stepLift`), dónde caben y cómo se reparten solos (`placeLifts`) |
 | `escape.h` | la huida con el ídolo: cuánto tiempo se da y dónde se pone (`placeIdol`). La cuenta atrás la lleva `Session::stepEscape` |
 | `power.h` | `Power`: los poderes que duran un rato, cuánto duran y cómo se reparten solos (`placePowers`) |
@@ -82,7 +84,8 @@ cpp/
 | `render/sprite_files.h` | los PNG de `assets/sprites`, que van dentro del programa |
 | `render/shape.h` | `Shape`: cajas, bolas y figuras de torno con triángulos, para los objetos |
 | `render/canvas.h` | `Canvas`: rectángulos y texto en 2D, para menús y marcador |
-| `audio/sound_player.h` | `SoundPlayer`: calcula los sonidos y los toca, con su eco, y el ambiente en estéreo |
+| `audio/sound_player.h` | `SoundPlayer`: calcula los sonidos y los toca, con su eco, y el ambiente en estéreo; también toca las grabaciones |
+| `audio/sound_files.h` | los WAV de `assets/sounds`, que van dentro del programa, como los PNG (`cmake/embed_files.cmake`) |
 | `audio/music.h` | `Music`: la música de fondo del estilo elegido, su volumen y el paso de una canción a otra |
 | `audio/metal_tune.h` | `MetalTune`: una canción cañera, con sus guitarras, bajo y batería; los riffs están escritos en el `.cpp` |
 | `audio/calm_tune.h` | `CalmTune`: la música tranquila, de acordes largos |

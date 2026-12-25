@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 
 #include <array>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -13,10 +14,10 @@ namespace meshmaze {
 
 enum class Sound {
 	MenuMove, MenuPick, Step, Landing, Crystal, Hint, Win, Alert, Caught, Key, Door, Locked, Bite, Skitter, Creak, Switch, Secret, Push,
-	Shot, Blast, Empty, Draw, Weapon, Ammo, Hurt, Glass, Explosion, Lever, Teleport, Burn, Lift,
-	Idol, Tick, Power, PowerEnd, Friend, Ambush, Fireball, Burst, Death,
+	Shot, Blast, Empty, Draw, Weapon, Ammo, Glass, Explosion, Lever, Teleport, Burn, Lift,
+	Idol, Tick, Power, PowerEnd, Friend, Ambush, Fireball, Burst,
 };
-inline constexpr int kSoundCount = static_cast<int>(Sound::Death) + 1; // Death tiene que seguir siendo el último
+inline constexpr int kSoundCount = static_cast<int>(Sound::Burst) + 1; // Burst tiene que seguir siendo el último
 
 // Lo que suena sin parar alrededor del jugador (ver core/hearing.h).
 struct Ambience {
@@ -26,7 +27,8 @@ struct Ambience {
 	double echo = 0; // cuánto resuena el sitio, de 0 a 1
 };
 
-// Los sonidos del juego. No hay ficheros de audio: se calculan al arrancar.
+// Los sonidos del juego. Casi todos se calculan al arrancar; las voces de las personas y los gritos de los monstruos son
+// grabaciones (assets/sounds).
 // Si el equipo no tiene sonido, play() no hace nada.
 class SoundPlayer {
 public:
@@ -36,6 +38,8 @@ public:
 	SoundPlayer& operator=(const SoundPlayer&) = delete;
 
 	void play(Sound sound);
+	// Toca una grabación desde donde dice `hearing`. Las frases tienen un canal para ellas: una corta la anterior.
+	void playRecording(const std::string& name, const Hearing& hearing, bool isSpeech = false);
 	void setVolume(int volume); // de todo, de 0 a 10
 	void setMusicVolume(int volume);
 	// La música que suena: un estilo y, con la semilla, una de sus canciones (ver Music::choose).
@@ -52,9 +56,15 @@ private:
 
 	static void SDLCALL feedMusic(void* music, SDL_AudioStream* stream, int missing, int total);
 	void addEcho(const std::vector<float>& samples);
+	const std::vector<float>& findRecording(const std::string& name);
 
 	SDL_AudioDeviceID m_device = 0;
 	std::array<Channel, kSoundCount> m_channels; // uno por Sound, en su orden
+
+	std::map<std::string, std::vector<float>> m_recordings; // las que ya han sonado alguna vez, listas para tocar
+	SDL_AudioStream* m_speech = nullptr;
+	std::array<SDL_AudioStream*, 5> m_cries = {}; // los gritos se los van turnando
+	std::size_t m_nextCry = 0;
 
 	// El ambiente no tiene final: se va calculando poco antes de que suene.
 	SDL_AudioStream* m_ambience = nullptr;

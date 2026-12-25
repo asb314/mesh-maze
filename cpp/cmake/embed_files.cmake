@@ -1,5 +1,5 @@
 # Mete unos ficheros dentro del programa: escribe un .cpp con sus bytes, para no tener que llevarlos al lado del exe.
-# Uso: cmake -DOUTPUT=<.cpp> -DFILES=<lista> -P embed_files.cmake
+# Uso: cmake -DOUTPUT=<.cpp> -DHEADER=<.h> -DFUNCTION=<la que los busca, declarada ahí> -DFILES=<lista> -P embed_files.cmake
 set(arrays "")
 set(cases "")
 foreach(path IN LISTS FILES)
@@ -10,15 +10,14 @@ foreach(path IN LISTS FILES)
 	string(APPEND cases "\tif (name == \"${name}\") {\n\t\treturn ${name};\n\t}\n")
 endforeach()
 file(WRITE "${OUTPUT}" "// Generado por cmake/embed_files.cmake.
-#include \"render/sprite_files.h\"
+#include \"${HEADER}\"
 
 namespace meshmaze {
 
-namespace files {
-${arrays}}
+namespace {
+${arrays}} // namespace
 
-std::span<const unsigned char> findSpriteFile(std::string_view name) {
-	using namespace files;
+std::span<const unsigned char> ${FUNCTION}(std::string_view name) {
 ${cases}	return {};
 }
 

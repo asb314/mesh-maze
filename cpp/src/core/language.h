@@ -11,6 +11,7 @@ inline constexpr int kLanguageCount = 2;
 
 // El idioma de todos los textos, desde ahora. Al arrancar es el inglés.
 void setLanguage(Language language);
+Language chosenLanguage();
 
 // `tr`, de «translate»: el texto en el idioma elegido. En el código los textos se escriben en inglés, siempre
 // así: tr("Play"). La traducción se añade en language.cpp; una prueba avisa si falta alguna.

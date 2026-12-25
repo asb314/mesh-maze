@@ -240,6 +240,8 @@ void App::startSession(const Blueprint& blueprint) {
 	m_mapLook = {0.55, mapPitchFor(m_session->maze())};
 	m_mapDistance = m_session->maze().longestSide() * 1.75;
 	m_notices.start();
+	m_talk = {};
+	m_cries.emplace(*m_session);
 	m_track = {};
 	loadGhost();
 	m_isFireHeld = false; // puede haber soltado el botón en el editor
@@ -313,8 +315,10 @@ std::string App::sessionTitle() const {
 }
 
 // Convierte lo que ha pasado en la partida en sonidos.
-void App::playEvents() {
-	for (const GameEvent event : m_session->takeEvents()) {
+void App::playEvents(double seconds) {
+	const std::vector<GameEvent> events = m_session->takeEvents();
+	playVoices(events, seconds);
+	for (const GameEvent event : events) {
 		switch (event) {
 		case GameEvent::Step:
 			m_sounds.play(Sound::Step);
@@ -397,11 +401,8 @@ void App::playEvents() {
 			m_notices.showTeleport();
 			break;
 		case GameEvent::EnemyHurt:
-			m_sounds.play(Sound::Hurt);
-			break;
 		case GameEvent::EnemyKilled:
-			m_sounds.play(Sound::Death);
-			break;
+			break; // ya grita él: playVoices
 		case GameEvent::GuardAlerted:
 			m_sounds.play(Sound::Alert);
 			break;
@@ -477,17 +478,41 @@ void App::playEvents() {
 			m_notices.showItem(ItemKind::Plan);
 			break;
 		case GameEvent::FriendJoined:
-			m_sounds.play(Sound::Friend);
+			if (!m_progress.settings.voices) {
+				m_sounds.play(Sound::Friend); // ya que no habla, silba
+			}
 			m_notices.showItem(ItemKind::Friend);
 			break;
 		case GameEvent::FriendFired:
 			m_sounds.play(Sound::Shot);
-			m_sounds.play(Sound::Hurt);
 			break;
 		case GameEvent::PowerEnded:
 			m_sounds.play(Sound::PowerEnd);
 			break;
 		}
+	}
+}
+
+// Las voces de las personas y los gritos de los monstruos.
+void App::playVoices(const std::vector<GameEvent>& events, double seconds) {
+	if (const std::optional<Speech> speech = m_talk.listen(*m_session, events, seconds)) {
+		m_notices.showSpeech(speech->phrase);
+		if (m_progress.settings.voices) {
+			m_sounds.playRecording(phraseFile(speech->phrase), speech->hearing, true);
+		}
+	}
+	for (const HeardCry& cry : m_cries->listen(*m_session, seconds)) {
+		m_sounds.playRecording(cryFile(cry.beast, cry.cry), cry.hearing);
+	}
+	// El jugador también se queja.
+	const auto has = [&](std::initializer_list<GameEvent> wanted) {
+		return std::find_first_of(events.begin(), events.end(), wanted.begin(), wanted.end()) != events.end();
+	};
+	constexpr Hearing kOwn = {0.6, 0.6};
+	if (has({GameEvent::Caught, GameEvent::BlownUp, GameEvent::BurnedUp, GameEvent::ShotDown})) {
+		m_sounds.playRecording("player_caught", kOwn);
+	} else if (has({GameEvent::Bitten, GameEvent::Blasted, GameEvent::Burned, GameEvent::Scorched})) {
+		m_sounds.playRecording("player_hurt", kOwn);
 	}
 }
 
@@ -981,7 +1006,7 @@ void App::update(double seconds) {
 		m_pending -= kStepSeconds;
 		m_isFirePending = false;
 	}
-	playEvents();
+	playEvents(seconds);
 	if (m_session->isFinished()) {
 		finishSession();
 	}

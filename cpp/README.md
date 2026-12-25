@@ -638,12 +638,21 @@ Headphones are recommended: the sound helps you find your way.
 - Long, straight corridors have an echo and a light breeze. Bends do not.
 - The music is separate: you can turn it down or off in "Options". While you are being chased it gets quieter
   by itself, so that you can hear the guard's hum.
+- The people speak, in the language of the game: your [friend](#a-friend) and the explorers. What they say is also written
+  on the screen. "Options" → "Voices" silences them, and then you only read it.
+- Each monster has its own voice. It roars when it sees you, growls now and then, complains when it is hit and cries out
+  when it dies. You hear it from the side it would come from.
 - "Options" → "Music style" changes the kind of music: heavy metal, which is the one it starts with, thrash metal (faster),
   doom metal (slow and heavy) or calm, long chords in the background. In the first three each level has its own song,
   always the same.
 
 No music is recorded. The game plays the strings, the amplifiers and the drums itself. The riffs are ours, written as text at
 the top of `src/audio/metal_tune.cpp`: adding one takes one line, and the comment there explains the letters.
+
+The voices and the cries are recordings, in `assets/sounds`, and go inside the program when you build it. Nobody has read
+the phrases aloud: a program, [Piper](https://github.com/OHF-Voice/piper1-gpl), says them. The cries come from
+[Freedoom](https://freedoom.github.io), like the drawings. `tools/make_sounds.py` makes them all: run it again if you change
+a phrase in `src/core/talk.cpp` or its translation. All the other sounds are computed when the game starts.
 
 ## Build
 
@@ -715,4 +724,5 @@ commands are in `src/app/script.h`. A script makes no noise and does not touch t
 ## License
 
 [MIT](../LICENSE). `third_party/doctest` has its own, also MIT, next to it. The drawings in
-`assets/sprites` are from the Freedoom project, under a BSD license that is in the same folder.
+`assets/sprites` are from the Freedoom project, under a BSD license that is in the same folder. Those in `assets/sounds` also
+have their own licenses, all of them free, in that folder.

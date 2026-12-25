@@ -237,6 +237,9 @@ void App::buildOptionsMenu() {
 		{tr("Music style"), {}, nameStyle(settings.musicStyle), apply([](Settings& s, int step) {
 			 s.musicStyle = cycle(s.musicStyle, step, kMusicStyleCount);
 		 })},
+		{tr("Voices"), {}, yesOrNo(settings.voices), apply([](Settings& s, int) {
+			 s.voices = !s.voices;
+		 })},
 		{tr("Look speed"), {}, std::to_string(settings.mouseSpeed), apply([](Settings& s, int step) {
 			 s.mouseSpeed = std::clamp(s.mouseSpeed + step, 1, 10);
 		 })},

@@ -13,10 +13,12 @@ namespace {
 constexpr double kTipSeconds = 7;
 constexpr double kCaughtSeconds = 3;
 constexpr double kHurtSeconds = 2;
+constexpr double kSpeechSeconds = 3;
 constexpr double kSecretSeconds = 4;
 constexpr double kEmptySeconds = 1.5;
 constexpr double kCodeSeconds = 2.5;
 constexpr float kTop = 556;
+constexpr float kSpeechTop = 478; // encima de un aviso de dos líneas
 constexpr float kCodeTop = 124; // debajo del marcador y de los poderes
 
 // Un aviso se va apagando en su último segundo.
@@ -133,6 +135,11 @@ void NoticeBoard::showTeleport() {
 	m_hasTeleported = true;
 }
 
+void NoticeBoard::showSpeech(Phrase phrase) {
+	m_phrase = phrase;
+	m_speechLeft = kSpeechSeconds;
+}
+
 void NoticeBoard::showCode(const std::string& text) {
 	m_code = text;
 	m_codeLeft = kCodeSeconds;
@@ -170,12 +177,17 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	m_closedLeft -= seconds;
 	m_teleportLeft -= seconds;
 	m_codeLeft -= seconds;
+	m_speechLeft -= seconds;
 }
 
 void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string& tip, const Gamepad& gamepad, bool useGamepad) const {
 	const auto show = [&](const std::string& text, double left) {
 		drawNotice(canvas, nameControls(text, gamepad, useGamepad), kTop, fade(left));
 	};
+	if (m_speechLeft > 0) {
+		const std::string speaker = isFriendly(m_phrase) ? tr("Friend") : nameCharacter(CharacterKind::Explorer);
+		drawNotice(canvas, speaker + ": " + phraseText(m_phrase), kSpeechTop, fade(m_speechLeft));
+	}
 	// La pantalla se tiñe de rojo y se aclara en menos de un segundo.
 	const auto flash = [&](double left, double strength) {
 		canvas.fillRect({0, 0, canvas.width(), Canvas::kHeight}, {0.8f, 0.05f, 0.03f, static_cast<float>(std::max(0.0, left) * strength)});

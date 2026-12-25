@@ -1,0 +1,115 @@
+"""Prepara las grabaciones de assets/sounds: las voces de las personas y los gritos de los monstruos.
+
+Uso: python make_sounds.py <carpeta con los ds*.wav de Freedoom> <carpeta con las voces de Piper> <carpeta de salida>
+Necesita ffmpeg y piper-tts (https://github.com/OHF-Voice/piper1-gpl). Solo hace falta para cambiar una frase o un grito:
+las grabaciones ya hechas van en el repositorio.
+
+- Los gritos son los de Freedoom (https://freedoom.github.io), algunos más graves o más agudos.
+- Las voces no son de nadie que haya grabado estas frases: las dice un programa, Piper, con voces de uso libre. Las frases
+  se leen de src/core/talk.cpp y su traducción, de src/core/language.cpp.
+"""
+
+import ctypes
+import re
+import subprocess
+import sys
+import wave
+from pathlib import Path
+
+import numpy as np
+
+RATE = 22050
+ROOT = Path(__file__).resolve().parent.parent
+
+# Quién habla en cada idioma: la voz de Piper y lo deprisa que va (menos de 1, más deprisa).
+SPEAKERS = {
+	("en", "friend"): ("en_US-joe-medium", 1.1),
+	("es", "friend"): ("es_ES-davefx-medium", 0.95),
+	("en", "explorer"): ("en_US-john-medium", 0.95),
+	("es", "explorer"): ("es_MX-ald-medium", 0.95),
+}
+# Fichero de salida: el de Freedoom y a qué velocidad se toca: con más de 1, más agudo y más corto.
+CRIES = {
+	"serpent_sight": ("dsbgsit1", 1), "serpent_idle": ("dsbgact", 1), "serpent_pain": ("dspopain", 1), "serpent_death": ("dsbgdth1", 1),
+	"worm_sight": ("dssgtsit", 1), "worm_idle": ("dsdmact", 1.15), "worm_pain": ("dsdmpain", 1.15), "worm_death": ("dssgtdth", 1),
+	"brute_sight": ("dsbrssit", 1), "brute_idle": ("dsdmact", 0.8), "brute_pain": ("dsdmpain", 0.8), "brute_death": ("dsbrsdth", 1),
+	"trilobite_sight": ("dscacsit", 1), "trilobite_idle": ("dsdmact", 1), "trilobite_pain": ("dsdmpain", 1), "trilobite_death": ("dscacdth", 1),
+	"soldier_sight": ("dsskesit", 1), "soldier_idle": ("dsskeact", 1.3), "soldier_pain": ("dspopain", 0.8), "soldier_death": ("dsskedth", 1),
+	"spider_sight": ("dsspisit", 1), "spider_idle": ("dsbspact", 1), "spider_pain": ("dsdmpain", 0.9), "spider_death": ("dsspidth", 1),
+	"spiderling_death": ("dsbspdth", 1.7),
+	"player_hurt": ("dsplpain", 1), "player_caught": ("dspldeth", 1),
+}
+LONGEST = 2.4  # segundos; lo que sobra se apaga poco a poco
+
+
+def read_wav(path, speed):
+	"""Lee un wav cualquiera, a RATE muestras por segundo y tocado a esa velocidad."""
+	with wave.open(str(path)) as file:
+		rate = file.getframerate()
+	command = ["ffmpeg", "-v", "error", "-i", str(path), "-af", f"asetrate={round(rate * speed)},aresample={RATE}", "-ac", "1", "-f", "f32le", "-"]
+	return np.frombuffer(subprocess.run(command, check=True, capture_output=True).stdout, np.float32)
+
+
+def polish(samples):
+	"""Quita el silencio de los lados, iguala el volumen y suaviza los bordes, para que no chasqueen."""
+	samples = samples - np.mean(samples)
+	# Con margen: una «s» o una «c» del principio suenan muy flojas, y sin ellas la frase no se entiende.
+	loud = np.flatnonzero(np.abs(samples) > 0.01 * np.max(np.abs(samples)))
+	samples = samples[max(0, loud[0] - RATE // 25) : loud[-1] + RATE // 50]
+	limit = int(LONGEST * RATE)
+	fade = RATE // 4 if len(samples) > limit else RATE // 50
+	samples = samples[:limit].copy()
+	samples[-fade:] *= np.linspace(1, 0, fade)
+	samples[:60] *= np.linspace(0, 1, 60)
+	# El volumen se mide en el trozo más fuerte, de una décima. Los picos que aun así sobresalen se aplastan.
+	window = np.ones(RATE // 10) / (RATE // 10)
+	strongest = np.sqrt(np.max(np.convolve(samples**2, window, "same")))
+	return 0.9 * np.tanh(samples * (0.3 / strongest) / 0.9)
+
+
+def write_wav(path, samples):
+	"""En IMA ADPCM: ocupa la cuarta parte, y SDL lo lee."""
+	command = ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-", "-c:a", "adpcm_ima_wav", "-bitexact", str(path)]
+	subprocess.run(command, check=True, input=samples.astype(np.float32).tobytes())
+
+
+def read_phrases():
+	"""Las frases: fichero, texto en inglés y texto en español."""
+	talk = (ROOT / "src/core/talk.cpp").read_text(encoding="utf-8")
+	language = (ROOT / "src/core/language.cpp").read_text(encoding="utf-8")
+	table = talk[talk.index("kPhrases[] = {") : talk.index("static_assert")]
+	spanish = dict(re.findall(r'^\t\{"(.*?)", "(.*?)"\},$', language, re.M))
+	return [(file, english, spanish[english]) for file, english in re.findall(r'\{"(\w+)", "(.*?)"\}', table)]
+
+
+def load_piper():
+	if sys.platform == "win32":
+		# El Python de anaconda trae un msvcp140.dll viejo, con el que onnxruntime se cae: se carga antes el de Windows.
+		for name in ("vcruntime140", "vcruntime140_1", "msvcp140"):
+			ctypes.WinDLL(f"C:/Windows/System32/{name}.dll")
+	import piper_tts
+
+	return piper_tts
+
+
+def main():
+	doom, voices, output = map(Path, sys.argv[1:4])
+	output.mkdir(parents=True, exist_ok=True)
+	for name, (source, speed) in CRIES.items():
+		write_wav(output / f"{name}.wav", polish(read_wav(doom / f"{source}.wav", speed)))
+
+	piper = load_piper()
+	loaded = {}
+	for file, *texts in read_phrases():
+		for language, text in zip(("en", "es"), texts):
+			voice, pace = SPEAKERS[language, file.split("_")[0]]
+			if voice not in loaded:
+				loaded[voice] = piper.PiperVoice.load(str(voices / f"{voice}.onnx"))
+			# Sin azar: así, la misma frase sale siempre igual.
+			settings = piper.SynthesisConfig(length_scale=pace, noise_scale=0, noise_w_scale=0)
+			chunks = [chunk.audio_float_array for chunk in loaded[voice].synthesize(text, settings)]
+			write_wav(output / f"{language}_{file}.wav", polish(np.concatenate(chunks)))
+			print(language, file, text)
+
+
+main()

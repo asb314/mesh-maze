@@ -41,6 +41,8 @@ add_library(mesh_maze_core STATIC
 	src/core/fire.cpp
 	src/core/fog.cpp
 	src/core/friend.cpp
+	src/core/talk.cpp
+	src/core/cry.cpp
 	src/core/lift.cpp
 	src/core/power.cpp
 	src/core/teleport.cpp
@@ -98,6 +100,8 @@ add_executable(mesh_maze_tests
 	tests/discovery_tests.cpp
 	tests/light_tests.cpp
 	tests/hearing_tests.cpp
+	tests/talk_tests.cpp
+	tests/cry_tests.cpp
 	tests/music_tests.cpp
 	src/audio/calm_tune.cpp
 	src/audio/metal_tune.cpp
@@ -125,21 +129,31 @@ if(MESH_MAZE_BUILD_APP)
 	find_package(OpenGL REQUIRED)
 	find_package(PNG REQUIRED) # ya viene con SDL3_ttf
 
-	# Las hojas con los dibujos de las criaturas van dentro del programa.
+	# Las hojas con los dibujos de las criaturas y las grabaciones van dentro del programa.
 	file(GLOB sheets CONFIGURE_DEPENDS assets/sprites/*.png)
+	file(GLOB recordings CONFIGURE_DEPENDS assets/sounds/*.wav)
 	set(MESH_MAZE_SPRITES "${CMAKE_BINARY_DIR}/sprite_files.cpp")
+	set(MESH_MAZE_SOUNDS "${CMAKE_BINARY_DIR}/sound_files.cpp")
 	add_custom_command(OUTPUT "${MESH_MAZE_SPRITES}"
-		COMMAND ${CMAKE_COMMAND} "-DOUTPUT=${MESH_MAZE_SPRITES}" "-DFILES=${sheets}"
-			-P "${CMAKE_SOURCE_DIR}/cmake/embed_files.cmake"
+		COMMAND ${CMAKE_COMMAND} "-DOUTPUT=${MESH_MAZE_SPRITES}" -DHEADER=render/sprite_files.h -DFUNCTION=findSpriteFile
+			"-DFILES=${sheets}" -P "${CMAKE_SOURCE_DIR}/cmake/embed_files.cmake"
 		DEPENDS ${sheets} cmake/embed_files.cmake
+		VERBATIM
+	)
+	add_custom_command(OUTPUT "${MESH_MAZE_SOUNDS}"
+		COMMAND ${CMAKE_COMMAND} "-DOUTPUT=${MESH_MAZE_SOUNDS}" -DHEADER=audio/sound_files.h -DFUNCTION=findSoundFile
+			"-DFILES=${recordings}" -P "${CMAKE_SOURCE_DIR}/cmake/embed_files.cmake"
+		DEPENDS ${recordings} cmake/embed_files.cmake
 		VERBATIM
 	)
 
 	# Las pruebas de los dibujos necesitan leer PNG.
 	target_sources(mesh_maze_tests PRIVATE
 		tests/figure_tests.cpp
+		tests/recording_tests.cpp
 		src/render/picture.cpp
 		${MESH_MAZE_SPRITES}
+		${MESH_MAZE_SOUNDS}
 	)
 	target_link_libraries(mesh_maze_tests PRIVATE $<IF:$<BOOL:${MINGW}>,png16$<SEMICOLON>z,PNG::PNG>)
 
@@ -172,6 +186,7 @@ if(MESH_MAZE_BUILD_APP)
 		src/render/shape.cpp
 		src/render/texture_maker.cpp
 		${MESH_MAZE_SPRITES}
+		${MESH_MAZE_SOUNDS}
 	)
 	target_link_libraries(mesh_maze PRIVATE mesh_maze_core SDL3_ttf::SDL3_ttf SDL3::SDL3 OpenGL::GL PNG::PNG)
 	target_compile_options(mesh_maze PRIVATE ${MESH_MAZE_WARNINGS})
@@ -211,6 +226,7 @@ if(MESH_MAZE_BUILD_APP)
 		install(FILES "${CMAKE_BINARY_DIR}/package/README.txt" DESTINATION .)
 		install(FILES ../LICENSE DESTINATION . RENAME LICENSE.txt)
 		install(FILES assets/sprites/LICENSE.txt DESTINATION licenses/freedoom)
+		install(FILES assets/sounds/LICENSE.txt DESTINATION licenses/sounds)
 		# Las licencias de esas DLL, que piden ir con ellas. Si cambia alguna DLL, revisar la lista.
 		foreach(name IN ITEMS
 			SDL3 SDL3_ttf brotli bzip2 freetype gcc-libs gettext-runtime glib2 graphite2 harfbuzz libiconv libpng pcre2

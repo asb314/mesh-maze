@@ -2,6 +2,7 @@
 
 #include "app/gamepad.h"
 #include "core/session.h"
+#include "core/talk.h"
 #include "render/canvas.h"
 
 #include <string>
@@ -29,6 +30,7 @@ public:
 	void showItem(ItemKind kind);	// ha cogido el ídolo, un poder o el plano
 	void showClosedExit();			// ha llegado a la salida sin el ídolo
 	void showTeleport();			// acaba de aparecer en otro sitio
+	void showSpeech(Phrase phrase);	// lo que acaba de decir alguien; sale aparte, encima de los avisos
 	void showCode(const std::string& text); // lo que ha hecho el código que ha escrito
 	void update(double seconds, const Session& session);
 
@@ -64,6 +66,8 @@ private:
 	double m_guideLeft = 0; // qué señala un explorador: solo se gasta mientras lo hace
 	double m_barrelLeft = 0; // qué hace un barril: solo se gasta con uno a la vista
 	double m_broodLeft = 0; // qué hacen las arañas pequeñas: solo se gasta con alguna encima
+	double m_speechLeft = 0;
+	Phrase m_phrase = Phrase::FriendHere;
 	double m_codeLeft = 0;
 	std::string m_code;
 };

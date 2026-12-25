@@ -21,6 +21,7 @@ struct Settings {
 	int volume = 7;		  // de todo el sonido, de 0 a 10
 	int music = 5;		  // de 0 a 10; 0, sin música
 	MusicStyle musicStyle = MusicStyle::Heavy;
+	bool voices = true;	  // las de las personas; lo que dicen sale escrito siempre
 	int mouseSpeed = 5;	  // de 1 a 10
 	bool invertMouse = false;
 	bool fullscreen = false;

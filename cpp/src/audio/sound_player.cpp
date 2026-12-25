@@ -1,9 +1,11 @@
 #include "audio/sound_player.h"
 
+#include "audio/sound_files.h"
 #include "core/random.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <numbers>
 
 namespace meshmaze {
@@ -14,6 +16,9 @@ constexpr int kRate = kAudioRate;
 constexpr int kPairBytes = 2 * sizeof(float); // un valor por oído
 constexpr double kTurn = 2 * std::numbers::pi;
 constexpr int kEchoCount = 4; // veces que rebota cada sonido
+// Las grabaciones vienen al máximo. Las voces, algo por encima de lo demás, para que se entiendan.
+constexpr double kSpeechLoudness = 0.6;
+constexpr double kCryLoudness = 0.45;
 
 // Suma a la onda una nota que empieza en `start` segundos y se va apagando.
 void addNote(std::vector<float>& samples, double start, double frequency, double seconds, double loudness) {
@@ -306,16 +311,6 @@ std::vector<float> makeSamples(Sound sound) {
 		addNote(samples, 0.42, 784, 0.16, 0.12);
 		addNote(samples, 0.54, 1319, 0.6, 0.13);
 		break;
-	case Sound::Hurt:
-		addNoise(samples, 0, 0.08, 0.15, 0.7);
-		addGrowl(samples, 190, 120, 0.32, 0.5);
-		break;
-	case Sound::Death:
-		addNoise(samples, 0, 0.12, 0.12, 1);
-		addGrowl(samples, 210, 45, 0.95, 0.6);
-		addNoise(samples, 0.62, 0.3, 0.05, 1.6); // cae al suelo
-		limitPeaks(samples, 0.5f);
-		break;
 	case Sound::Win:
 		addNote(samples, 0, 523, 0.3, 0.16);
 		addNote(samples, 0.13, 659, 0.3, 0.16);
@@ -342,6 +337,12 @@ SoundPlayer::SoundPlayer() : m_airRandom("aire") {
 		channel = {SDL_CreateAudioStream(&format, nullptr), makeSamples(static_cast<Sound>(sound))};
 		SDL_BindAudioStream(m_device, channel.stream);
 	}
+	for (SDL_AudioStream*& cry : m_cries) {
+		cry = SDL_CreateAudioStream(&stereo, nullptr);
+		SDL_BindAudioStream(m_device, cry);
+	}
+	m_speech = SDL_CreateAudioStream(&stereo, nullptr);
+	SDL_BindAudioStream(m_device, m_speech);
 	m_echo.fill(std::vector<float>(static_cast<std::size_t>(4 * kRate), 0.0f)); // cuatro segundos
 	m_ambience = SDL_CreateAudioStream(&stereo, nullptr);
 	SDL_BindAudioStream(m_device, m_ambience);
@@ -357,6 +358,10 @@ SoundPlayer::~SoundPlayer() {
 	for (const Channel& channel : m_channels) {
 		SDL_DestroyAudioStream(channel.stream);
 	}
+	for (SDL_AudioStream* cry : m_cries) {
+		SDL_DestroyAudioStream(cry);
+	}
+	SDL_DestroyAudioStream(m_speech);
 	SDL_DestroyAudioStream(m_ambience);
 	SDL_DestroyAudioStream(m_musicStream);
 	SDL_CloseAudioDevice(m_device);
@@ -371,6 +376,60 @@ void SoundPlayer::play(Sound sound) {
 	SDL_PutAudioStreamData(channel.stream, channel.samples.data(), static_cast<int>(channel.samples.size() * sizeof(float)));
 	SDL_FlushAudioStream(channel.stream);
 	addEcho(channel.samples);
+}
+
+void SoundPlayer::playRecording(const std::string& name, const Hearing& hearing, bool isSpeech) {
+	if (m_device == 0) {
+		return;
+	}
+	const double loudness = isSpeech ? kSpeechLoudness : kCryLoudness;
+	std::vector<float> samples = findRecording(name);
+	std::vector<float> stereo;
+	stereo.reserve(2 * samples.size());
+	for (float& sample : samples) {
+		sample *= static_cast<float>(loudness);
+		stereo.push_back(static_cast<float>(sample * hearing.left));
+		stereo.push_back(static_cast<float>(sample * hearing.right));
+		sample *= static_cast<float>((hearing.left + hearing.right) / 2); // como le llega al eco
+	}
+	SDL_AudioStream* stream = isSpeech ? m_speech : m_cries[m_nextCry];
+	if (!isSpeech) {
+		m_nextCry = (m_nextCry + 1) % m_cries.size();
+	}
+	SDL_ClearAudioStream(stream);
+	SDL_PutAudioStreamData(stream, stereo.data(), static_cast<int>(stereo.size() * sizeof(float)));
+	SDL_FlushAudioStream(stream);
+	if (!isSpeech) {
+		addEcho(samples); // con eco, a las personas no se les entiende
+	}
+}
+
+// La primera vez la descomprime y la pasa a como suena el resto del juego.
+const std::vector<float>& SoundPlayer::findRecording(const std::string& name) {
+	const auto [place, isNew] = m_recordings.try_emplace(name);
+	std::vector<float>& samples = place->second;
+	if (!isNew) {
+		return samples;
+	}
+	const std::span<const unsigned char> file = findSoundFile(name);
+	SDL_AudioSpec format;
+	Uint8* raw = nullptr;
+	Uint32 rawBytes = 0;
+	if (SDL_LoadWAV_IO(SDL_IOFromConstMem(file.data(), file.size()), true, &format, &raw, &rawBytes)) {
+		const SDL_AudioSpec wanted{SDL_AUDIO_F32, 1, kRate};
+		Uint8* converted = nullptr;
+		int bytes = 0;
+		if (SDL_ConvertAudioSamples(&format, raw, static_cast<int>(rawBytes), &wanted, &converted, &bytes)) {
+			samples.resize(static_cast<std::size_t>(bytes) / sizeof(float));
+			std::memcpy(samples.data(), converted, samples.size() * sizeof(float));
+		}
+		SDL_free(converted);
+	}
+	SDL_free(raw);
+	if (samples.empty()) {
+		SDL_Log("No recording \"%s\": %s", name.c_str(), SDL_GetError());
+	}
+	return samples;
 }
 
 void SDLCALL SoundPlayer::feedMusic(void* music, SDL_AudioStream* stream, int missing, int) {
@@ -414,8 +473,9 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 	if (!m_ambience) {
 		return;
 	}
-	// Mientras persiguen al jugador, la música baja: lo que importa es oír por dónde vienen.
-	m_music.setVolume(static_cast<float>(m_musicVolume * (ambience.isChased ? 0.4 : 1)));
+	// Mientras persiguen al jugador, la música baja: lo que importa es oír por dónde vienen. Y si alguien habla, también.
+	const bool isQuieter = ambience.isChased || SDL_GetAudioStreamQueued(m_speech) > 0;
+	m_music.setVolume(static_cast<float>(m_musicVolume * (isQuieter ? 0.4 : 1)));
 
 	constexpr double kSilence = 0.001;
 	const auto isQuiet = [](const Ambience& a) {

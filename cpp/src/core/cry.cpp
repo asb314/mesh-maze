@@ -1,0 +1,102 @@
+#include "core/cry.h"
+
+namespace meshmaze {
+
+namespace {
+
+// Se les oye algo más lejos que el zumbido. Un tiro se da de lejos: el dolor y la muerte llegan de más lejos aún.
+constexpr double kGrowlRange = 10;
+constexpr double kShoutRange = 16;
+// Entre un gruñido y el siguiente, segundos: de ronda y persiguiendo al jugador.
+constexpr double kLeastWait = 6;
+constexpr double kWaitSpread = 9;
+constexpr double kChasePace = 2.5; // persiguiéndolo gruñe estas veces más a menudo
+
+} // namespace
+
+Beast beastOf(const Session& session, std::size_t guard) {
+	switch (session.guards()[guard].kind()) {
+	case GuardKind::Spider:
+		return Beast::Spider;
+	case GuardKind::Shooter:
+		return Beast::Trilobite;
+	case GuardKind::Hunter:
+		return Beast::Soldier;
+	case GuardKind::Plain:
+		break;
+	}
+	return static_cast<Beast>(guard % kPlainBeasts);
+}
+
+const char* nameBeast(Beast beast) {
+	static constexpr const char* kNames[] = {"serpent", "worm", "brute", "trilobite", "soldier", "spider", "spiderling"};
+	return kNames[static_cast<int>(beast)];
+}
+
+std::string cryFile(Beast beast, Cry cry) {
+	static constexpr const char* kCries[] = {"sight", "idle", "pain", "death"};
+	return std::string(nameBeast(beast)) + '_' + kCries[static_cast<int>(cry)];
+}
+
+bool hasCry(Beast beast, Cry cry) {
+	return beast != Beast::Spiderling || cry == Cry::Death;
+}
+
+CryListener::CryListener(const Session& session) : m_random("gritos:" + session.blueprint().seed) {
+	for (std::size_t i = 0; i < session.guards().size(); ++i) {
+		m_guards.push_back({.wait = kLeastWait * m_random.next() + kWaitSpread * m_random.next()});
+	}
+	m_spiderlings.assign(session.spiderlings().size(), true);
+}
+
+std::vector<HeardCry> CryListener::listen(const Session& session, double seconds) {
+	std::vector<HeardCry> cries;
+	const auto add = [&](Beast beast, Cry cry, const Vec3& position) {
+		const double range = cry == Cry::Idle ? kGrowlRange : kShoutRange;
+		const Hearing hearing = hearPoint(session, session.layout(), position, range);
+		if (!isSilent(hearing)) {
+			cries.push_back({beast, cry, hearing});
+		}
+	};
+	for (std::size_t i = 0; i < m_guards.size(); ++i) {
+		const Guard& guard = session.guards()[i];
+		// Al que atonta el amigo le duele; una araña que descansa después de picar, no.
+		const bool isStunned = guard.isResting() && guard.kind() != GuardKind::Spider;
+		Known& known = m_guards[i];
+		const Known before = known;
+		known.isAlive = guard.isAlive();
+		known.isChasing = guard.isChasing();
+		known.isHurting = guard.isInPain() || isStunned;
+		if (!known.isAlive) {
+			if (before.isAlive) {
+				add(beastOf(session, i), Cry::Death, guard.position());
+			}
+			continue;
+		}
+		known.wait -= seconds * (known.isChasing ? kChasePace : 1);
+		if (known.isHurting) {
+			if (!before.isHurting) {
+				add(beastOf(session, i), Cry::Pain, guard.position());
+			}
+		} else if (known.isChasing && !before.isChasing) {
+			add(beastOf(session, i), Cry::Sight, guard.position());
+		} else if (known.wait <= 0) {
+			add(beastOf(session, i), Cry::Idle, guard.position());
+		} else {
+			continue;
+		}
+		if (known.wait <= 0 || known.isChasing != before.isChasing) {
+			known.wait = kLeastWait + kWaitSpread * m_random.next();
+		}
+	}
+	for (std::size_t i = 0; i < m_spiderlings.size(); ++i) {
+		const Spiderling& spiderling = session.spiderlings()[i];
+		if (m_spiderlings[i] && !spiderling.isAlive()) {
+			add(Beast::Spiderling, Cry::Death, spiderling.position());
+		}
+		m_spiderlings[i] = spiderling.isAlive();
+	}
+	return cries;
+}
+
+} // namespace meshmaze

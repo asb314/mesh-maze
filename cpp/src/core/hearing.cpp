@@ -13,8 +13,9 @@ constexpr double kExitRange = 10;
 // Lo que se carga a un oído un sonido que viene justo de su lado. Con 1, el otro no oiría nada.
 constexpr double kSideShare = 0.85;
 
-// Cómo llega un sonido desde un punto, siguiendo los pasos de `maze`.
-Hearing hearFrom(const Session& session, const Maze& maze, const Vec3& point, double range) {
+} // namespace
+
+Hearing hearPoint(const Session& session, const Maze& maze, const Vec3& point, double range) {
 	const std::vector<int> path = findPath(maze, session.currentCell(), maze.indexAt(point));
 	if (path.empty()) {
 		return {};
@@ -39,8 +40,6 @@ Hearing hearFrom(const Session& session, const Maze& maze, const Vec3& point, do
 	return {loudness * std::sqrt((1 - side) / 2), loudness * std::sqrt((1 + side) / 2)};
 }
 
-} // namespace
-
 Hearing hearGuards(const Session& session) {
 	Hearing total;
 	for (const Guard& guard : session.guards()) {
@@ -48,7 +47,7 @@ Hearing hearGuards(const Session& session) {
 			continue;
 		}
 		// Las puertas no paran ni a los vigilantes ni a su zumbido: por eso, layout().
-		const Hearing one = hearFrom(session, session.layout(), guard.position(), kGuardRange);
+		const Hearing one = hearPoint(session, session.layout(), guard.position(), kGuardRange);
 		total.left += one.left;
 		total.right += one.right;
 	}
@@ -57,7 +56,7 @@ Hearing hearGuards(const Session& session) {
 
 Hearing hearExit(const Session& session) {
 	const Maze& maze = session.maze();
-	return hearFrom(session, maze, centerOf(maze.cellOf(session.goal())), kExitRange);
+	return hearPoint(session, maze, centerOf(maze.cellOf(session.goal())), kExitRange);
 }
 
 double measureEcho(const Session& session) {

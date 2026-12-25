@@ -8,15 +8,18 @@
 #include "app/notice_board.h"
 #include "audio/sound_player.h"
 #include "core/cheats.h"
+#include "core/cry.h"
 #include "core/ghost.h"
 #include "core/progress.h"
 #include "core/session.h"
+#include "core/talk.h"
 #include "render/canvas.h"
 #include "render/renderer.h"
 
 #include <SDL3/SDL.h>
 
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -85,7 +88,8 @@ private:
 	PlayerInput readInput() const;
 	bool handleEditorEvent(const SDL_Event& event);
 	void answerEditor();
-	void playEvents();
+	void playEvents(double seconds);
+	void playVoices(const std::vector<GameEvent>& events, double seconds);
 	void updateAmbience();
 	void startLevel(int levelIndex);
 	void startFreeMaze();
@@ -172,6 +176,8 @@ private:
 	Cheats m_cheats;
 	CheatCodeReader m_codeReader;
 	NoticeBoard m_notices;
+	Talk m_talk;							// quién habla
+	std::optional<CryListener> m_cries; // y quién grita
 	int m_band = 0;						 // alto de las bandas de arriba y abajo, en píxeles (ver draw)
 	double m_pending = 0;				 // tiempo que aún no se ha simulado (ver update)
 	std::set<SDL_Scancode> m_heldKeys;
