@@ -234,6 +234,7 @@ private:
 	void spring(int cell);
 	void stepGuards(double seconds);
 	void callHunters(double seconds);
+	void searchFrom(Guard& guard, int trail);
 	void throwFireball(const Vec3& from);
 	void stepFireballs(double seconds);
 	void stepSpiderlings(double seconds);

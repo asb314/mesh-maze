@@ -287,6 +287,9 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 			addButton(rect, i < count ? std::to_string(i + 1) : "+", choose, !m_editor.character && m_editor.guard() == i);
 		}
 		y += kSmallRow + kSmallGap;
+		if (count > 0) {
+			addRow(tr("Clever, as a team"), plan.cleverGuards, [this] { m_editor.setCleverGuards(!blueprint().cleverGuards); });
+		}
 		if (!m_editor.character && m_editor.guard() < count) {
 			// Su ronda, en una fila, y su clase, de dos en dos.
 			const GuardPlan& guard = plan.guards[m_editor.guard()];

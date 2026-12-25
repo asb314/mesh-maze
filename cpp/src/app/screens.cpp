@@ -345,6 +345,9 @@ void App::buildFreeMazeMenu() {
 			 l.hunters = std::clamp(l.hunters + step, 0, l.guards);
 			 l.shooters = std::min(l.shooters, l.guards - l.hunters);
 		 })},
+		{tr("Clever guards"), {}, yesOrNo(level.cleverGuards), apply([](Level& l, int) {
+			 l.cleverGuards = !l.cleverGuards;
+		 })},
 		{tr("Spiders"), {}, std::to_string(level.spiders), apply([](Level& l, int step) {
 			 l.spiders = std::clamp(l.spiders + step, 0, kMaxGuards);
 			 makeRoom(l, &Level::spiders);

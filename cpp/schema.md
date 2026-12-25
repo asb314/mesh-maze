@@ -36,6 +36,7 @@ cpp/
 | `spiderling.h` | `Spiderling`: una araña pequeña: cómo sigue a su madre, se sube al jugador y huye de la linterna |
 | `character.h` | `Character`: un explorador, un robot o un bicho: por dónde pasea, cómo se aparta y, si es un bicho, a dónde huye |
 | `door.h` | `Door`: una puerta sin llave o la tapa de una trampilla, y cómo se reparten solas (`placeDoors`) |
+| `search.h` | los vigilantes astutos: dónde buscan al jugador cuando lo pierden (`pickSpots`) y hasta dónde se oye que lo han visto |
 | `secret.h` | `Secret`: una puerta secreta durante la partida, y cómo se reparten solas (`placeSecrets`) |
 | `ambush.h` | Las emboscadas: qué abre cada una (`triggerOf`) y cómo se reparten solas, con su vigilante (`placeAmbushes`) |
 | `barrel.h` | `Barrel`: un barril que explota durante la partida, a qué celdas llega (`listBlastCells`), en qué esquina se pone (`standInCorner`, que también usan las palancas), y cómo se reparten solos, con la pared agrietada que tiran (`placeBarrels`) |
@@ -163,6 +164,9 @@ cpp/
   es una pared: `Session` le dice a `stepWalk` a qué altura está la que haya debajo del jugador.
 - El ídolo, los poderes y el plano son cosas del suelo (`ItemKind`), como las armas. Mientras falta el ídolo, `Session::goal()` es
   su celda; después, la salida. La pista, la etiqueta, los exploradores y el canto de la salida van a donde diga.
+- `Blueprint::cleverGuards` hace que los vigilantes trabajen en equipo. Todo pasa por `Session::stepGuards`: al descubrir al
+  jugador se avisa a los demás con `makeNoise`, como un disparo, y cuando uno lo pierde (`Guard::takeTrail`), `searchFrom` le da
+  los sitios en los que mirar, sin repetir los de los otros. El vigilante no sabe si es astuto: solo dice que lo ha perdido.
 - `Blueprint::foggy` dice en qué celdas hay niebla. `Session::sightFrom` acorta con ella la vista de los vigilantes, y
   `Discovery::look`, la del mapa. Para dibujarla, `Renderer::setFog` sube a la tarjeta una imagen en 3D con un punto por
   celda, y `getFog`, en `shaders.h`, suma la que hay entre el ojo y cada píxel, celda a celda.
@@ -197,7 +201,7 @@ cpp/
 - `App` tiene los trucos (`Cheats`) y se los pasa a `Session`, que aplica los de la partida. La velocidad y el mapa
   entero los aplica `App`.
 - `progress.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Van por nombre
-  interno (`n01` a `n21`, generados; `h01` a `h25`, hechos a mano), así que se puede cambiar el orden. Los niveles
+  interno (`n01` a `n21`, generados; `h01` a `h26`, hechos a mano), así que se puede cambiar el orden. Los niveles
   propios van igual, con un número sacado de su contenido.
 - `ghosts/*.txt`: la mejor partida de cada laberinto: de cuál es y, en cada línea, el sitio y el giro en centésimas.
 - `levels/*.txt`: un nivel propio por fichero, siempre en inglés. El formato está en el README.

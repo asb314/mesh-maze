@@ -1,8 +1,9 @@
 #include "core/session.h"
 
 #include "core/ambush.h"
-#include "core/fog.h"
 #include "core/escape.h"
+#include "core/fog.h"
+#include "core/search.h"
 
 #include <algorithm>
 #include <limits>
@@ -259,6 +260,12 @@ void Session::stepGuards(double seconds) {
 		Guard& guard = m_guards[i];
 		if (guard.step(layout(), m_walls, hasGravity(), m_position, seconds, sightFrom(guard.position()))) {
 			m_events.push_back(GameEvent::GuardAlerted);
+			if (m_blueprint.cleverGuards) {
+				makeNoise(m_current, kCallReach); // da la voz a los demás
+			}
+		}
+		if (const int trail = guard.takeTrail(); trail >= 0 && m_blueprint.cleverGuards) {
+			searchFrom(guard, trail);
 		}
 		if (guard.takeShot()) {
 			throwFireball(guard.position());
@@ -278,6 +285,16 @@ void Session::stepGuards(double seconds) {
 	if (isCaught) {
 		sendToStart(GameEvent::Caught);
 	}
+}
+
+// El que ha perdido ahí al jugador mira por los alrededores, donde no estén mirando ya los demás.
+void Session::searchFrom(Guard& guard, int trail) {
+	std::vector<int> taken;
+	for (const Guard& other : m_guards) {
+		const std::vector<int> spots = other.spots();
+		taken.insert(taken.end(), spots.begin(), spots.end());
+	}
+	guard.search(layout(), pickSpots(layout(), trail, layout().indexAt(guard.position()), taken));
 }
 
 // Mientras alguien persigue al jugador, los cazadores van a esperarlo más adelante, por donde se va a la salida o a su llave.

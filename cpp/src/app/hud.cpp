@@ -196,9 +196,14 @@ std::string describeGuards(const Blueprint& blueprint) {
 	const std::vector<GuardPlan>& guards = blueprint.guards;
 	const auto spiders = std::count_if(guards.begin(), guards.end(), [](const GuardPlan& guard) { return guard.kind == GuardKind::Spider; });
 	const auto others = static_cast<long long>(guards.size()) - spiders;
-	std::string text = others > 0 ? trCount(others, "1 guard", "{} guards") : "";
+	const bool areClever = blueprint.cleverGuards;
+	std::string text;
+	if (others > 0) {
+		text = areClever ? trCount(others, "1 clever guard", "{} clever guards") : trCount(others, "1 guard", "{} guards");
+	}
 	if (spiders > 0) {
-		text += (others > 0 ? " · " : "") + trCount(spiders, "1 spider", "{} spiders");
+		text += others > 0 ? " · " : "";
+		text += areClever ? trCount(spiders, "1 clever spider", "{} clever spiders") : trCount(spiders, "1 spider", "{} spiders");
 	}
 	return text;
 }
@@ -338,6 +343,8 @@ void drawGuardMarkers(Canvas& canvas, const Session& session, const Camera& came
 			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, guard.isAiming() ? tr("aiming") : tr("chasing"), palette::kRed); // encima
 		} else if (guard.isCutting()) {
 			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("cutting you off"), palette::kPlanHatch);
+		} else if (guard.isLooking()) {
+			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("looking for you"), palette::kPlanHatch);
 		} else if (guard.isSearching()) {
 			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("heard you"), palette::kPlanHatch);
 		}

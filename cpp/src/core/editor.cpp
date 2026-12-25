@@ -649,6 +649,12 @@ void Editor::setGuardKind(GuardKind kind) {
 	}
 }
 
+void Editor::setCleverGuards(bool areClever) {
+	begin();
+	m_blueprint.cleverGuards = areClever;
+	commit();
+}
+
 void Editor::setGravity(bool gravity) {
 	begin();
 	m_blueprint.gravity = gravity;

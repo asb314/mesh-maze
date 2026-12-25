@@ -52,6 +52,7 @@ constexpr const char* kCharacterLegend = "# characters: explorer, robot or critt
 constexpr const char* kIdolLegend = "# R the idol: the exit opens when someone takes it, and then the clock runs down.\n";
 constexpr const char* kEscapeLegend = "# escape: the seconds to get out with it; without this line, the game works them out.\n";
 constexpr const char* kPowerLegend = "# I invisibility and N night vision, for a while; M the map of the whole level.\n";
+constexpr const char* kCleverLegend = "# clever: with 'yes', the guards call each other and look for you when they lose you.\n";
 constexpr char kItemLetters[] = {'P', 'G', '!', 'O', 'R', 'I', 'N', 'M'}; // en el orden de ItemKind
 static_assert(std::size(kItemLetters) == kItemKindCount);
 constexpr const char* kGuardNames[] = {"guard", "spider", "shooter", "hunter"}; // en el de GuardKind
@@ -213,6 +214,15 @@ char letterAt(const std::string& text, int column) {
 	return column < static_cast<int>(text.size()) ? text[column] : ' ';
 }
 
+// Sí o no. Si no es ninguna de las dos cosas, falla con ese aviso.
+bool readYesOrNo(const std::string& text, int line, const std::string& complaint) {
+	const char answer = text.empty() ? ' ' : text[0];
+	if (answer != 'y' && answer != 'Y' && answer != 'n' && answer != 'N') {
+		fail(line, complaint);
+	}
+	return answer == 'y' || answer == 'Y';
+}
+
 int readNumber(const std::string& text, int line) {
 	const bool isNumber = !text.empty() && text.size() < 4 && std::all_of(text.begin(), text.end(), [](char letter) {
 		return letter >= '0' && letter <= '9';
@@ -326,11 +336,9 @@ void Reader::readValue(const std::string& name, const std::string& value, int li
 	} else if (name == "seed") {
 		blueprint.seed = value;
 	} else if (name == "gravity") {
-		const char answer = value.empty() ? ' ' : value[0];
-		if (answer != 'y' && answer != 'Y' && answer != 'n' && answer != 'N') {
-			fail(line, tr("gravity is 'yes' or 'no'"));
-		}
-		blueprint.gravity = answer == 'y' || answer == 'Y';
+		blueprint.gravity = readYesOrNo(value, line, tr("gravity is 'yes' or 'no'"));
+	} else if (name == "clever") {
+		blueprint.cleverGuards = readYesOrNo(value, line, tr("clever is 'yes' or 'no'"));
 	} else if (const auto* found = std::find(std::begin(kGuardNames), std::end(kGuardNames), name.substr(0, name.find(' '))); found != std::end(kGuardNames) && name.find(' ') != std::string::npos) {
 		const int number = readNumber(trim(name.substr(name.find(' '))), line);
 		patrols[number] = {line, value};
@@ -852,7 +860,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	text << (levers.empty() ? "" : kLeverLegend) << (hasTeleports ? kTeleportLegend : "") << (blueprint.lifts.empty() ? "" : kLiftLegend) << (blueprint.hasFires() ? kGroundLegend : "") << (blueprint.hasFog() ? kFogLegend : "");
 	text << (blueprint.hasWeapons() || blueprint.hasItem(ItemKind::Ammo) ? kItemLegend : "") << (blueprint.hasItem(ItemKind::Barrel) ? kBarrelLegend : "");
 	const bool hasPowers = std::any_of(blueprint.items.begin(), blueprint.items.end(), [](const ItemPlan& item) { return isPower(item.kind); });
-	text << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasPowers ? kPowerLegend : "");
+	text << (blueprint.cleverGuards ? kCleverLegend : "") << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasPowers ? kPowerLegend : "");
 	text << (isAllLit ? "" : kLightLegend) << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (blueprint.characters ? kCharacterLegend : "");
 	text << "name: " << blueprint.name << '\n';
 	if (!blueprint.tip.empty()) {
@@ -862,6 +870,9 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 		text << "seed: " << blueprint.seed << '\n';
 	}
 	text << "gravity: " << (blueprint.gravity ? "yes" : "no") << '\n';
+	if (blueprint.cleverGuards) {
+		text << "clever: yes\n";
+	}
 	if (!levers.empty()) {
 		text << "levers:" << levers << '\n';
 	}

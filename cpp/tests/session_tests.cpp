@@ -20,6 +20,9 @@ bool reachDoorstep(Session& session, const Level& level) {
 	if (level.id == "h05") {
 		return bot.follow(kSentriesPlan) && bot.openDoors();
 	}
+	if (level.id == "h26") {
+		return bot.follow(kAlarmPlan);
+	}
 	if (level.id == "h21" && !bot.goTo(findItem(session, ItemKind::Invisibility))) {
 		return false; // sin ella no se pasa por delante de los centinelas
 	}
@@ -35,6 +38,13 @@ bool reachDoorstep(Session& session, const Level& level) {
 	return true;
 }
 
+// Y sale. Desde al lado, sin mirar a quién lleva detrás.
+bool leave(Session& session) {
+	const int exit = session.maze().exit;
+	const bool isBeside = findPath(session.maze(), session.currentCell(), exit).size() == 2;
+	return isBeside ? Bot(session).goTo(exit) : Bot(session).sneakTo(exit);
+}
+
 } // namespace
 
 TEST_CASE("Todos los niveles se pueden terminar con las tres estrellas") {
@@ -47,7 +57,7 @@ TEST_CASE("Todos los niveles se pueden terminar con las tres estrellas") {
 		Session full(level);
 		CHECK((level.drawing || static_cast<int>(full.crystals().size()) == level.crystals));
 		Bot fullBot(full);
-		if (level.id == "h05") {
+		if (level.id == "h05" || level.id == "h26") {
 			REQUIRE(reachDoorstep(full, level)); // de paso, los coge todos
 		}
 		if (level.id == "h21") {
@@ -60,14 +70,14 @@ TEST_CASE("Todos los niveles se pueden terminar con las tres estrellas") {
 			REQUIRE((crystal.taken || fullBot.sneakTo(crystal.cell)));
 			CHECK(crystal.taken);
 		}
-		REQUIRE(fullBot.sneakTo(full.maze().exit));
+		REQUIRE(leave(full));
 		CHECK(full.isFinished());
 		CHECK((full.stars() & (StarExit | StarCrystals)) == (StarExit | StarCrystals));
 
 		// Y otra yendo directo, para el reloj. Tiene que sobrar tiempo: una persona no es tan rápida.
 		Session direct(level);
 		REQUIRE(reachDoorstep(direct, level));
-		REQUIRE(Bot(direct).sneakTo(direct.maze().exit));
+		REQUIRE(leave(direct));
 		CHECK((direct.stars() & StarTime) != 0);
 		CHECK(direct.seconds() < direct.targetSeconds() * 0.75);
 		MESSAGE(level.id << ": directo " << direct.seconds() << " s, completo " << full.seconds() << " s, objetivo "

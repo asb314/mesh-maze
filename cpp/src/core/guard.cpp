@@ -21,6 +21,7 @@ constexpr double kPainSeconds = 0.25;
 constexpr double kHearingPause = 0.5;
 constexpr double kSearchSpeed = 1.2;
 constexpr double kSearchPause = 1.6; // y al llegar, busca un poco
+constexpr double kSpotPause = 0.7;	 // en cada sitio, si tiene varios en los que mirar
 constexpr double kFallSpeed = 1.5;
 // Un tirador se para a apuntar, y brilla: da tiempo a apartarse. Más cerca de esto no dispara: va a por el jugador.
 constexpr double kAimSeconds = 0.7;
@@ -72,6 +73,9 @@ void Guard::calmDown() {
 	m_turn = 0;
 	m_isSearching = false;
 	m_isCutting = false;
+	m_isLooking = false;
+	m_spots.clear();
+	m_trail = -1;
 	m_aim = 0;
 	m_hasShot = false;
 }
@@ -85,6 +89,7 @@ void Guard::rest() {
 void Guard::hear(const Maze& layout, int cell) {
 	if (goTo(layout, cell)) {
 		m_isCutting = false;
+		m_isLooking = false;
 		m_pause = kHearingPause;
 	}
 }
@@ -92,8 +97,30 @@ void Guard::hear(const Maze& layout, int cell) {
 void Guard::intercept(const Maze& layout, int cell) {
 	if (goTo(layout, cell)) {
 		m_isCutting = true;
+		m_isLooking = false;
 		m_pause = 0;
 	}
+}
+
+int Guard::takeTrail() {
+	return std::exchange(m_trail, -1);
+}
+
+void Guard::search(const Maze& layout, const std::vector<int>& spots) {
+	if (!spots.empty() && goTo(layout, spots.front())) {
+		m_isCutting = false;
+		m_isLooking = true;
+		m_spots.assign(spots.begin() + 1, spots.end());
+	}
+}
+
+std::vector<int> Guard::spots() const {
+	std::vector<int> all;
+	if (isLooking()) {
+		all = m_spots;
+		all.push_back(m_target);
+	}
+	return all;
 }
 
 // Deja la ronda y va a esa celda. Si no puede o tiene algo mejor que hacer, devuelve false.
@@ -174,6 +201,7 @@ bool Guard::look(const Maze& maze, bool gravity, const Vec3& player, double seco
 			m_pause = kPatrolPause; // lo ha perdido: se para a mirar y vuelve a la ronda
 			m_target = m_home;
 			m_turn = 0;
+			m_trail = isSafe ? -1 : playerCell;
 		}
 	}
 	return false;
@@ -203,8 +231,14 @@ void Guard::move(const Maze& layout, bool gravity, const Vec3& player, double se
 	}
 	const Vec3 goal = centerOf(layout.cellOf(m_target));
 	m_traveler.moveTo(layout, gravity, m_target, goal, (m_isCutting ? kChaseSpeed : m_isSearching ? kSearchSpeed : kPatrolSpeed) * seconds);
-	if (position() == goal && m_isSearching) {
+	if (position() == goal && isLooking() && !m_spots.empty()) {
+		m_target = m_spots.front();
+		m_spots.erase(m_spots.begin());
+		m_pause = kSpotPause;
+	} else if (position() == goal && m_isSearching) {
+		const bool isNoise = isSearching() && !isLooking();
 		calmDown();
+		m_trail = isNoise ? layout.indexAt(goal) : -1;
 		m_pause = kSearchPause;
 	} else if (position() == goal) {
 		m_turn = m_inOrder ? (m_turn + 1) % m_zone.size() : m_random.below(static_cast<int>(m_zone.size()));

@@ -109,6 +109,7 @@ struct Blueprint {
 	std::vector<WindowPlan> windows;
 	std::array<TeleportPlan, kMaxTeleports> teleports; // uno por color, como las puertas (teleport.h)
 	std::vector<GuardPlan> guards;
+	bool cleverGuards = false;	 // se avisan unos a otros y buscan al jugador si lo pierden (search.h)
 	std::vector<ItemPlan> items; // lo que hay por el suelo: armas, munición, barriles que explotan, poderes...
 	int escapeSeconds = 0;		 // los que hay para salir después de coger el ídolo; 0, según lo lejos que esté (escape.h)
 	std::optional<std::vector<CharacterPlan>> characters; // los personajes, igual que los objetos (ver charactersOf)

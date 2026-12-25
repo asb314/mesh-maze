@@ -493,6 +493,7 @@ WWWWW
 // salida está justo encima del inicio.
 const char* const kMirrorDrawing = R"(mesh-maze 1
 gravity: yes
+clever: yes
 guard 1: route 5,2,3 5,2,5 3,2,5
 guard 2: route 1,2,3 1,2,7 4,2,7
 
@@ -553,6 +554,7 @@ WWWWSSS
 // segunda está en otra ronda. La blanca no hace falta para salir: guarda un cristal.
 const char* const kHeistDrawing = R"(mesh-maze 1
 gravity: yes
+clever: yes
 guard 1: route 2,1,6 2,1,2 6,1,2
 guard 2: route 6,3,7 2,3,7 2,3,3
 
@@ -1597,6 +1599,42 @@ fog 1
 ...........
 ....~~~~...
 ....~~~~~..
+)";
+
+// La alarma. El centinela de la salida no se mueve de su sitio, pero ve el cruce del centro por una ventana. Los tres son
+// astutos: si se deja ver ahí, acuden todos, y la salida queda libre para quien dé la vuelta por el otro lado.
+const char* const kAlarmDrawing = R"(mesh-maze 1
+gravity: yes
+clever: yes
+guard 1: route 11,1,1 11,1,7 1,1,7 1,1,1
+guard 2: route 1,1,7 1,1,1 11,1,1 11,1,7
+guard 3: still
+
+floor 1
++---+---+---+---+---+---+---+---+---+---+---+
+|                         1                 |
++   +---+---+   +---+   +---+---+---+---+   +
+|   |   |   |   |   |   |   |   |   |   |   |
++   +---+---+   +---+   +---+---+---+---+   +
+|   |   |   | * |   |   |   |   |   |   |   |
++   +---+---+---+---+   +---+---+---+---+   +
+=     S |   |   |   | *           E   3     =
++   +---+---+---+---+   +---+---+---+---+   +
+|   |   |   |   |   |   |   |   |   |   |   |
++   +---+---+---+---+   +---+---+---+---+   +
+|   |   |   |   |   |   |   | * |   |   |   |
++   +---+---+---+---+   +---+   +---+---+   +
+|                 2                         |
++---+---+---+---+---+---+---+---+---+---+---+
+
+walls 1
+SSSSSBBBMMM
+SSSSSBBBMMM
+SSSSSBBBMMM
+SSSSSBBBMMM
+SSSSSBBBMMM
+SSSSSBBBMMM
+SSSSSBBBMMM
 )";
 
 } // namespace meshmaze

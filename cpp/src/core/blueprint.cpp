@@ -372,6 +372,7 @@ Blueprint createBlueprint(const Level& level) {
 	}
 	blueprint.seed = level.seed;
 	blueprint.gravity = level.gravity;
+	blueprint.cleverGuards = level.cleverGuards;
 
 	const Cell size = {level.size, level.size, level.size};
 	Maze maze = generateMaze(size, level.seed, level.longCorridors);

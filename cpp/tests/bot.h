@@ -388,4 +388,10 @@ inline const std::vector<Cell> kSentriesPlan = {
 	{2, 1, 0}, {7, 1, 0}, {7, 1, 4}, {4, 1, 4}, // sigue la vuelta, con él detrás, hasta la puerta
 };
 
+// Y «La alarma» (h26): se deja ver en el cruce y, mientras lo buscan por allí, da la vuelta por abajo hasta la salida.
+inline const std::vector<Cell> kAlarmPlan = {
+	{0, 0, 0}, {3, 0, 0}, {3, 0, 2}, {3, 0, 0}, {5, 0, 0}, {5, 0, 3}, // dos cristales; con el segundo, lo ven
+	{5, 0, 6}, {7, 0, 6}, {7, 0, 5}, {7, 0, 6}, {10, 0, 6}, {10, 0, 3}, {9, 0, 3},
+};
+
 } // namespace meshmaze

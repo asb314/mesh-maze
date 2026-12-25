@@ -59,7 +59,8 @@ const std::vector<Level>& campaignLevels() {
 		{.id = "h23", .name = "Crossfire", .tip = "They glow before they shoot. Step aside, or wait in a corner for the ball to go by.", .drawing = kCrossfireDrawing},
 		{.id = "h24", .name = "The pincer", .tip = "When one chases you, the hunters wait for you up ahead. Turn back, or go around the block.", .drawing = kPincerDrawing},
 		{.id = "h25", .name = "The marsh", .tip = "Nobody sees far through the fog. The guard in the middle watches both streets: cross where it is thick.", .drawing = kMarshDrawing},
-		{"n18", "The vault", "If they catch you, you keep the keys and the doors stay open.", 7, "n18b", false, false, Material::Mixed, 4, 2, 3, Lighting::Everywhere, 0, 0, 3},
+		{.id = "h26", .name = "The alarm", .tip = "These call each other, and look for you when they lose you. While they look in one place, there is nobody in the others.", .drawing = kAlarmDrawing},
+		{.id = "n18", .name = "The vault", .tip = "If they catch you, you keep the keys and the doors stay open.", .size = 7, .seed = "n18b", .material = Material::Mixed, .crystals = 4, .guards = 2, .doors = 3, .secrets = 3, .cleverGuards = true},
 		{.id = "h07", .name = "The mirror", .tip = "Upstairs is the same as downstairs. Learn the way where nobody is watching.", .drawing = kMirrorDrawing},
 		{.id = "h08", .name = "The heist", .tip = "A bit of everything. The white door is optional: it hides a crystal.", .drawing = kHeistDrawing},
 	};

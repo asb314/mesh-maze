@@ -48,6 +48,10 @@ public:
 	void hear(const Maze& layout, int cell);
 	// Un cazador va a esa celda, a esperar al jugador. Si ya lo ve, prefiere ir a por él.
 	void intercept(const Maze& layout, int cell);
+	// ¿Acaba de perder al jugador, o de llegar a donde lo oyó y no lo ha visto? Devuelve en qué celda, o -1. Solo lo dice una vez.
+	int takeTrail();
+	// Va a mirar en esas celdas, una detrás de otra, antes de volver a su ronda.
+	void search(const Maze& layout, const std::vector<int>& spots);
 	// ¿Acaba de lanzar una bola de fuego? Solo lo dice una vez.
 	bool takeShot();
 	// Le dan. Se para un instante, deja de apuntar y sabe de dónde ha venido.
@@ -57,6 +61,8 @@ public:
 	bool isChasing() const { return m_memory > 0; }
 	bool isSearching() const { return m_isSearching && !m_isCutting; } // va hacia donde ha oído un disparo
 	bool isCutting() const { return m_isCutting; }					   // va a cortarle el paso
+	bool isLooking() const { return isSearching() && m_isLooking; }	   // lo busca por los alrededores
+	std::vector<int> spots() const;									   // y ahí es donde le queda por mirar
 	bool isAiming() const { return m_aim > 0; }						   // está a punto de lanzar una bola
 	GuardKind kind() const { return m_kind; }
 	bool isAlive() const { return m_health > 0; }
@@ -86,6 +92,9 @@ private:
 	double m_rest = 0;	 // segundos que le quedan de descanso, sin mirar ni moverse
 	bool m_isSearching = false; // va a m_target a ver qué pasa: por un ruido o, con m_isCutting, a cortar el paso
 	bool m_isCutting = false;
+	bool m_isLooking = false;
+	std::vector<int> m_spots; // las celdas en las que mirará después de m_target
+	int m_trail = -1;
 	bool m_seesPlayer = false;
 	double m_aim = 0;	 // segundos que lleva apuntando
 	double m_reload = 0; // los que le faltan para poder apuntar otra vez
