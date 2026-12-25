@@ -30,7 +30,8 @@ cpp/
 | `maze.h` | `Maze`: crear el laberinto, buscar caminos, listar paredes y chocar con ellas |
 | `movement.h` | un instante de movimiento, volando (`stepFlight`) o andando (`stepWalk`) |
 | `traveler.h` | `Traveler`: quien se mueve solo de celda en celda, y en qué postura va; lo usan vigilantes, arañas pequeñas y personajes |
-| `guard.h` | `Guard`: un vigilante o una araña grande, con su ronda, lo que ve y oye, cómo persigue y los tiros que aguanta |
+| `guard.h` | `Guard`: un vigilante de cualquiera de las clases de `GuardKind` (normal, araña grande, tirador o cazador), con su ronda, lo que ve y oye, cómo persigue y los tiros que aguanta |
+| `fireball.h` | `Fireball`: una bola de fuego de un tirador. La mueve `Session::stepFireballs` |
 | `weapon.h` | `Weapon`: las armas y sus números, lo que se encuentra por el suelo (`ItemPlan`) y hasta dónde llega una bala (`traceShot`) |
 | `spiderling.h` | `Spiderling`: una araña pequeña: cómo sigue a su madre, se sube al jugador y huye de la linterna |
 | `character.h` | `Character`: un explorador, un robot o un bicho: por dónde pasea, cómo se aparta y, si es un bicho, a dónde huye |
@@ -136,7 +137,8 @@ cpp/
 - Un tiro solo prende el barril (`Barrel::ignite`); a los dos décimos de segundo, `Session::explode` tira las paredes
   agrietadas, rompe los vidrios, hiere a quien alcance y prende los barriles de las celdas de al lado, que harán lo mismo
   cuando les toque.
-- Una araña grande es un vigilante con `GuardPlan::isSpider`: anda, ve y persigue igual, y solo cambia lo que pasa al
+- Un cazador recibe sus órdenes de `Session::callHunters`: mientras alguien persigue al jugador, le dice cada poco a qué celda ir.
+- Una araña grande es un vigilante con `GuardKind::Spider`: anda, ve y persigue igual, y solo cambia lo que pasa al
   tocar al jugador, que lo decide `Session`. Las cuatro pequeñas no están en el plano: las pone `Session` en su nido.
 - `Maze::links` lleva 6 bits por celda, uno por dirección (+x, -x, +y, -y, +z, -z). La contraria de `d` es
   `d ^ 1`.
@@ -191,7 +193,7 @@ cpp/
 - `App` tiene los trucos (`Cheats`) y se los pasa a `Session`, que aplica los de la partida. La velocidad y el mapa
   entero los aplica `App`.
 - `progress.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Van por nombre
-  interno (`n01` a `n21`, generados; `h01` a `h22`, hechos a mano), así que se puede cambiar el orden. Los niveles
+  interno (`n01` a `n21`, generados; `h01` a `h24`, hechos a mano), así que se puede cambiar el orden. Los niveles
   propios van igual, con un número sacado de su contenido.
 - `ghosts/*.txt`: la mejor partida de cada laberinto: de cuál es y, en cada línea, el sitio y el giro en centésimas.
 - `levels/*.txt`: un nivel propio por fichero, siempre en inglés. El formato está en el README.

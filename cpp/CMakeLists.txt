@@ -65,6 +65,7 @@ add_executable(mesh_maze_tests
 	tests/session_tests.cpp
 	tests/ghost_tests.cpp
 	tests/guard_tests.cpp
+	tests/guard_kind_tests.cpp
 	tests/spider_tests.cpp
 	tests/weapon_tests.cpp
 	tests/character_tests.cpp

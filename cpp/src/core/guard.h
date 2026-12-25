@@ -17,15 +17,24 @@ inline constexpr double kGuardReach = 0.4;
 inline constexpr int kGuardHealth = 4;
 inline constexpr int kSpiderHealth = 8;
 
-// Un vigilante: un monstruo con una luz roja que patrulla cerca de su sitio y persigue al jugador si lo ve. Las arañas
-// grandes también lo son: solo cambia lo que pasa al tocarlas (ver Session::stepGuards).
+// Las clases de vigilante.
+enum class GuardKind {
+	Plain,	 // persigue al jugador y, si lo toca, lo atrapa
+	Spider,	 // una araña grande: pica en vez de atrapar, y lleva a sus hijas detrás
+	Shooter, // un tirador: desde lejos, le lanza bolas de fuego (fireball.h)
+	Hunter,	 // un cazador: cuando otro persigue al jugador, va a cortarle el paso (ver Session::callHunters)
+};
+inline constexpr int kGuardKindCount = 4;
+
+// Un vigilante: un monstruo con una luz roja que patrulla cerca de su sitio y persigue al jugador si lo ve. Hay cuatro
+// clases; lo que pasa al tocarlos lo decide Session::stepGuards.
 // Va por los mismos pasos que el jugador, trampillas incluidas, pero flota: ni cae ni choca. Las puertas
 // no lo paran, aunque cerradas sí le tapan la vista. Si oye un disparo, va a mirar.
 class Guard {
 public:
 	// `home` es su sitio y `zone`, las celdas entre las que patrulla. Con `inOrder` las recorre una detrás de
 	// otra; si no, al azar, según `seed`.
-	Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed, bool inOrder = false, int health = kGuardHealth);
+	Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed, bool inOrder = false, GuardKind kind = GuardKind::Plain);
 
 	// Avanza un instante. Devuelve true si acaba de descubrir al jugador. `layout` es el laberinto con las
 	// puertas abiertas, por donde se mueve, y `maze`, tal como está ahora, lo que le deja ver. `sight` es a cuántas
@@ -37,12 +46,19 @@ public:
 	void reset(const Maze& maze);
 	// Ha oído un disparo en esa celda: si no tiene nada mejor que hacer, va a ver.
 	void hear(const Maze& layout, int cell);
-	// Le dan. Se para un instante y sabe de dónde ha venido.
+	// Un cazador va a esa celda, a esperar al jugador. Si ya lo ve, prefiere ir a por él.
+	void intercept(const Maze& layout, int cell);
+	// ¿Acaba de lanzar una bola de fuego? Solo lo dice una vez.
+	bool takeShot();
+	// Le dan. Se para un instante, deja de apuntar y sabe de dónde ha venido.
 	void hurt(int damage);
 
 	bool touches(const Vec3& player) const { return isAlive() && m_rest <= 0 && length(player - position()) < kGuardReach; }
 	bool isChasing() const { return m_memory > 0; }
-	bool isSearching() const { return m_isSearching; } // va hacia donde ha oído un disparo
+	bool isSearching() const { return m_isSearching && !m_isCutting; } // va hacia donde ha oído un disparo
+	bool isCutting() const { return m_isCutting; }					   // va a cortarle el paso
+	bool isAiming() const { return m_aim > 0; }						   // está a punto de lanzar una bola
+	GuardKind kind() const { return m_kind; }
 	bool isAlive() const { return m_health > 0; }
 	bool isInPain() const { return m_pain > 0; }
 	double secondsDead() const { return m_dead; }
@@ -51,7 +67,10 @@ public:
 
 private:
 	bool look(const Maze& maze, bool gravity, const Vec3& player, double seconds, int sight);
+	bool aim(const Vec3& player, double seconds);
 	void move(const Maze& layout, bool gravity, const Vec3& player, double seconds);
+	bool goTo(const Maze& layout, int cell);
+	void calmDown();
 	void fall(const Maze& layout, bool gravity, double seconds);
 
 	int m_home;
@@ -65,7 +84,13 @@ private:
 	double m_pause = 0;	 // segundos que le quedan quieto
 	double m_memory = 0; // segundos que seguirá al jugador aunque no lo vea; 0 si está de ronda
 	double m_rest = 0;	 // segundos que le quedan de descanso, sin mirar ni moverse
-	bool m_isSearching = false;
+	bool m_isSearching = false; // va a m_target a ver qué pasa: por un ruido o, con m_isCutting, a cortar el paso
+	bool m_isCutting = false;
+	bool m_seesPlayer = false;
+	double m_aim = 0;	 // segundos que lleva apuntando
+	double m_reload = 0; // los que le faltan para poder apuntar otra vez
+	bool m_hasShot = false;
+	GuardKind m_kind;
 	int m_health;
 	double m_pain = 0; // segundos que le quedan parado por el último tiro
 	double m_dead = 0; // los que lleva muerto

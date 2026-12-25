@@ -18,7 +18,7 @@ uniform vec3 eye;
 uniform vec4 flashlightAim; // hacia dónde alumbra la linterna del jugador, y con qué fuerza (0, apagada)
 uniform float flash;        // el fogonazo de un disparo, de 0 a 1
 uniform float nightVision;  // con la visión nocturna, la luz que hay como poco en todas partes
-uniform vec4 guards[3];     // vigilantes: posición y fuerza de su luz; con fuerza 0, no hay (ver kMaxGuards)
+uniform vec4 guards[6];     // vigilantes y bolas de fuego: posición y fuerza de su luz; con fuerza 0, no hay (ver kMaxRedLights)
 
 const int XRAY = 0;
 const int PANEL = 1;
@@ -171,7 +171,7 @@ vec3 lightExit(vec3 color, vec3 lit) {
 // La luz roja de los vigilantes. No llega a las caras que le dan la espalda: así no se cuela por detrás de una pared.
 vec3 lightGuards() {
 	float total = 0.0;
-	for (int i = 0; i < 3; ++i) {
+	for (int i = 0; i < 6; ++i) {
 		vec3 way = guards[i].xyz - vOffset - eye;
 		// El panel mira hacia el jugador; si el vigilante está al otro lado, no lo alumbra.
 		bool isFacing = way[vAxis] * vOffset[vAxis] < 0.0;
@@ -514,7 +514,7 @@ void main() {
 	normal *= dot(normal, toEye) < 0.0 ? -1.0 : 1.0; // las hojas se ven por las dos caras
 
 	vec3 glow = vec3(0.0);
-	for (int i = 0; i < 3; ++i) {
+	for (int i = 0; i < 6; ++i) {
 		vec3 way = guards[i].xyz - vOffset - eye;
 		glow += GUARD_COLOR * guardLight(guards[i], length(way)) * max(dot(normal, normalize(way)), 0.0);
 	}
@@ -787,7 +787,7 @@ void main() {
 	color += green * (vDye - vec3(0.0, 1.0, 0.0));
 
 	vec3 glow = vec3(0.0);
-	for (int i = 0; i < 3; ++i) {
+	for (int i = 0; i < 6; ++i) {
 		glow += GUARD_COLOR * guardLight(guards[i], length(guards[i].xyz - vOffset - eye));
 	}
 	float room = roomLight(vLight.x, range);

@@ -287,13 +287,22 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		}
 		y += kSmallRow + kSmallGap;
 		if (!m_editor.character && m_editor.guard() < count) {
-			const char* names[] = {tr("Random"), tr("Still"), tr("Route")};
+			// Su ronda, en una fila, y su clase, de dos en dos.
+			const GuardPlan& guard = plan.guards[m_editor.guard()];
+			const char* patrols[] = {tr("Random"), tr("Still"), tr("Route")};
 			for (int i = 0; i < 3; ++i) {
 				const auto patrol = static_cast<Patrol>(i);
-				addRow(names[i], plan.guards[m_editor.guard()].patrol == patrol, [this, patrol] { m_editor.setPatrol(patrol); });
+				addButton({x + static_cast<float>(i) * (size + kGap), y, size, kSmallRow}, patrols[i], [this, patrol] { m_editor.setPatrol(patrol); }, guard.patrol == patrol);
 			}
-			const bool isSpider = plan.guards[m_editor.guard()].isSpider;
-			addRow(tr("Spider"), isSpider, [this, isSpider] { m_editor.setSpider(!isSpider); });
+			y += kSmallRow + kSmallGap;
+			const char* kinds[] = {tr("Common"), tr("Spider"), tr("Shooter"), tr("Hunter")};
+			static_assert(std::size(kinds) == kGuardKindCount);
+			const float half = (width - kGap) / 2;
+			for (int i = 0; i < kGuardKindCount; ++i) {
+				const auto kind = static_cast<GuardKind>(i);
+				addButton({x + static_cast<float>(i % 2) * (half + kGap), y, half, kSmallRow}, kinds[i], [this, kind] { m_editor.setGuardKind(kind); }, guard.kind == kind);
+				y += i % 2 == 1 ? kSmallRow + kSmallGap : 0;
+			}
 		}
 		addTitle(tr("Harmless"));
 		const bool isAutomatic = !plan.characters;

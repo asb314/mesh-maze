@@ -21,6 +21,8 @@ CAST = {
 	"serpent": ("troo", "abcd" "e" "h"),
 	"worm": ("sarg", "abcd" "f" "h"),
 	"brute": ("boss", "abcd" "e" "h"),
+	"trilobite": ("head", "a" "d" "e"),
+	"soldier": ("skel", "abcdef" "h" "l"),
 	"marine": ("play", "abcd" "e"),
 	"walker": ("bspi", "abcdef" "a"),
 	"orb": ("skul", "ab" "c"),
@@ -32,14 +34,17 @@ DEATHS = {
 	"serpent_death": ("troo", "ijklm", 80),
 	"worm_death": ("sarg", "ijklmn", 80),
 	"brute_death": ("boss", "ijklmno", 78),
+	"trilobite_death": ("head", "ghijkl", 80),
+	"soldier_death": ("skel", "mnopq", 80),
 	"spider_death": ("spid", "jklmnopqr", 235),
 }
-# Dibujos sueltos: lo que se coge, en el orden de ItemKind (core/weapon.h) y sin lo que se dibuja aparte; los de una chispa y los de la sangre; y un
-# barril, con sus luces encendidas y apagadas, y cómo explota.
+# Dibujos sueltos: lo que se coge, en el orden de ItemKind (core/weapon.h) y sin lo que se dibuja aparte; los de una chispa y los de la sangre; un
+# barril, con sus luces encendidas y apagadas, y cómo explota; y una bola de fuego, volando y al reventar.
 THINGS = {
 	"items": ["pista0", "shota0", "ammoa0", "pinsa0", "pvisa0", "pmapa0"],
 	"impacts": ["puffa0", "puffb0", "puffc0", "puffd0", "bludc0", "bludb0", "bluda0"],
 	"barrel": ["bar1a0", "bar1b0", "bexpc0", "mislb0", "mislc0", "misld0"],
+	"fireball": ["bal1a0", "bal1b0", "bal1c0", "bal1d0", "bal1e0"],
 }
 # Lo más ancho que puede ser uno: una explosión tiene que caber en el pasillo.
 WIDEST_THING = 80

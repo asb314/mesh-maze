@@ -24,20 +24,21 @@ int nearestDirection(const Vec3& arrow) {
 
 // Etiqueta sobre un punto del laberinto, con lo lejos que está. Fuera de la pantalla se pega al borde.
 void drawMarker(Canvas& canvas, const Camera& camera, const Vec3& point, const char* name, Rgba color, bool isAiming = false) {
+	char text[48];
+	std::snprintf(text, sizeof(text), "%s · %.1f", name, length(point - camera.eye));
+	const float width = std::max(104.0f, canvas.textWidth(text, 15) + 20);
 	const Matrix matrix = Renderer::viewProjection(camera, canvas.width() / Canvas::kHeight);
 	auto [x, y, w] = projectPoint(matrix, point); // con w negativa está detrás de la cámara
 	// Margen: a los lados, media etiqueta; en vertical más, para que no la tapen el marcador ni las teclas.
-	const double sideLimit = 1 - 130 / canvas.width();
+	const double sideLimit = 1 - (width + 26) / canvas.width();
 	const double reach = std::max(std::abs(x) / sideLimit, std::abs(y) / 0.74);
 	if (reach > 1 || w < 0) {
 		x /= std::max(reach, 1e-6);
 		y /= std::max(reach, 1e-6);
 	}
-	char text[48];
-	std::snprintf(text, sizeof(text), "%s · %.1f", name, length(point - camera.eye));
 	const float centerX = static_cast<float>((x + 1) / 2) * canvas.width();
 	const float centerY = static_cast<float>((1 - y) / 2) * Canvas::kHeight;
-	const Rect box = {centerX - 52, centerY - 12, 104, 24};
+	const Rect box = {centerX - width / 2, centerY - 12, width, 24};
 	Rgba ink = palette::kDark;
 	if (isAiming && std::hypot(centerX - canvas.width() / 2, centerY - Canvas::kHeight / 2) < 70) {
 		color.a = ink.a = 0.25f; // que no tape a lo que se apunta
@@ -193,7 +194,7 @@ void drawStars(Canvas& canvas, unsigned stars, float size, float x, float y) {
 
 std::string describeGuards(const Blueprint& blueprint) {
 	const std::vector<GuardPlan>& guards = blueprint.guards;
-	const auto spiders = std::count_if(guards.begin(), guards.end(), [](const GuardPlan& guard) { return guard.isSpider; });
+	const auto spiders = std::count_if(guards.begin(), guards.end(), [](const GuardPlan& guard) { return guard.kind == GuardKind::Spider; });
 	const auto others = static_cast<long long>(guards.size()) - spiders;
 	std::string text = others > 0 ? trCount(others, "1 guard", "{} guards") : "";
 	if (spiders > 0) {
@@ -334,7 +335,9 @@ void drawGoalMarker(Canvas& canvas, const Session& session, const Camera& camera
 void drawGuardMarkers(Canvas& canvas, const Session& session, const Camera& camera) {
 	for (const Guard& guard : session.guards()) {
 		if (guard.isChasing()) {
-			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("chasing"), palette::kRed); // encima
+			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, guard.isAiming() ? tr("aiming") : tr("chasing"), palette::kRed); // encima
+		} else if (guard.isCutting()) {
+			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("cutting you off"), palette::kPlanHatch);
 		} else if (guard.isSearching()) {
 			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("heard you"), palette::kPlanHatch);
 		}

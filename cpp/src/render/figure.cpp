@@ -33,6 +33,10 @@ constexpr double kItemHeight = 0.16; // a lo que flota sobre el suelo un arma si
 // Un barril: lo que mide, y sus dibujos. Los dos primeros son él, con las luces encendidas y apagadas; el resto, la explosión.
 constexpr double kBarrelHeight = 0.4;
 constexpr int kBarrelFrames = 2;
+// Una bola de fuego: lo que mide volando, los dibujos de entonces y lo que dura cada uno. Los demás son de cuando revienta.
+constexpr double kBallHeight = 0.18;
+constexpr int kBallFrames = 2;
+constexpr double kBallFrame = 0.1;
 
 // Lo que hace el arma al disparar: qué dibujo toca hasta que han pasado esos segundos. Después, el primero.
 struct HeldFrame {
@@ -66,6 +70,8 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"serpent", 5, 6, 4, 0.8},
 		{"worm", 5, 6, 4, 0.73},
 		{"brute", 5, 6, 4, 0.88},
+		{"trilobite", 5, 3, 1, 0.8},
+		{"soldier", 5, 8, 6, 0.82},
 		{"marine", 5, 5, 4, 0.7},
 		{"walker", 5, 7, 6, 0.34},
 		{"orb", 5, 3, 2, 0.32},
@@ -73,10 +79,13 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"serpent_death", 5, 1, 0, 0.79},
 		{"worm_death", 6, 1, 0, 0.73},
 		{"brute_death", 7, 1, 0, 0.87},
+		{"trilobite_death", 6, 1, 0, 0.89},
+		{"soldier_death", 5, 1, 0, 0.7},
 		{"spider_death", 9, 1, 0, 0.59},
 		{"items", 6, 1, 0, 0.44},
 		{"impacts", 7, 1, 0, 0.19},
 		{"barrel", 6, 1, 0, 0.79},
+		{"fireball", 5, 1, 0, 0.48},
 		{"pistol", 5, 1, 0, 1.07},
 		{"shotgun", 6, 1, 0, 1.69},
 	};
@@ -91,6 +100,12 @@ Sheet sheetOf(const Figure& figure) {
 		constexpr Sheet kDeaths[kFigureVariants] = {Sheet::SerpentDeath, Sheet::WormDeath, Sheet::BruteDeath};
 		return (isDead(figure) ? kDeaths : kGuards)[figure.variant % kFigureVariants];
 	}
+	case FigureKind::Shooter:
+		return isDead(figure) ? Sheet::TrilobiteDeath : Sheet::Trilobite;
+	case FigureKind::Hunter:
+		return isDead(figure) ? Sheet::SoldierDeath : Sheet::Soldier;
+	case FigureKind::Fireball:
+		return Sheet::Fireball;
 	case FigureKind::Explorer:
 	case FigureKind::Ghost:
 		return Sheet::Marine;
@@ -128,6 +143,9 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 		const int blink = static_cast<int>(time * (figure.isInPain ? 24 : 1.5)) % kBarrelFrames;
 		const int frames = plan.columns - kBarrelFrames;
 		board.column = isDead(figure) ? kBarrelFrames + std::min(static_cast<int>(figure.age / kBlastSeconds * frames), frames - 1) : blink;
+	} else if (figure.kind == FigureKind::Fireball) {
+		const int burst = kBallFrames + static_cast<int>(figure.age / kBallFrame);
+		board.column = isDead(figure) ? std::min(burst, plan.columns - 1) : static_cast<int>(time / kBallFrame) % kBallFrames;
 	} else if (figure.kind == FigureKind::Held) {
 		board.column = heldColumnAt(sheet, figure.age);
 	} else if (figure.kind == FigureKind::Impact) {
@@ -179,11 +197,11 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 	const double height = plan.height * (figure.kind == FigureKind::Spiderling ? kSmallSize : isLargeItem ? kPowerSize : 1);
 	// Con gravedad la celda se pisa por abajo; sin ella, la figura flota en medio.
 	const double hover = figure.kind == FigureKind::Critter ? kHoverHeight : figure.kind == FigureKind::Item ? kItemHeight : 0;
-	const bool isStill = figure.kind == FigureKind::Impact || (!figure.isFloating && hover == 0);
+	const bool isStill = figure.kind == FigureKind::Impact || figure.kind == FigureKind::Fireball || (!figure.isFloating && hover == 0);
 	const double bob = isStill ? 0 : 0.025 * std::sin(time * 2.2 + 5 * stance.position[0] + 3 * stance.position[2]);
 	const double lift = bob + (figure.isFloating ? 0 : hover - 0.5);
-	// Un barril entero ocupa solo la parte de abajo de su dibujo: al flotar, lo que va en medio es él.
-	const double middle = figure.kind == FigureKind::Barrel && !isDead(figure) ? kBarrelHeight / 2 : height / 2;
+	// Un barril entero y una bola ocupan solo la parte de abajo de su dibujo: al flotar, lo que va en medio son ellos.
+	const double middle = isDead(figure) ? height / 2 : figure.kind == FigureKind::Barrel ? kBarrelHeight / 2 : figure.kind == FigureKind::Fireball ? kBallHeight / 2 : height / 2;
 	const Vec3 base = stance.position + Vec3{0, lift, 0} - up * (figure.isFloating ? middle : 0);
 	board.corners = cornersOf(base, right, up, height * aspect, height);
 	for (Vec3& corner : board.corners) {

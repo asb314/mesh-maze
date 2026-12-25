@@ -30,6 +30,8 @@ std::string describeEnd(Harm harm) {
 		return tr("Too close to the blast! Back to the start, with your crystals");
 	case Harm::Fire:
 		return tr("The floor has burned you! Back to the start, with your crystals");
+	case Harm::Fireball:
+		return tr("Shot down! Back to the start, with your crystals");
 	case Harm::Clock:
 		return tr("Time is up! The idol is back in its place, and you at the start");
 	default:
@@ -43,6 +45,8 @@ std::string describeHurt(Harm harm, int hearts) {
 		return trCount(hearts, "The blast got you! You have 1 heart left", "The blast got you! You have {} hearts left");
 	case Harm::Fire:
 		return trCount(hearts, "You are burning! You have 1 heart left", "You are burning! You have {} hearts left");
+	case Harm::Fireball:
+		return trCount(hearts, "A ball of fire! You have 1 heart left", "A ball of fire! You have {} hearts left");
 	default:
 		return trCount(hearts, "A bite! You have 1 heart left", "A bite! You have {} hearts left");
 	}

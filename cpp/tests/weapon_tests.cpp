@@ -38,7 +38,7 @@ Blueprint createRange(const std::vector<ItemKind>& items, const std::vector<int>
 		plan.items.push_back({items[i], static_cast<int>(i) + 1});
 	}
 	for (const int cell : guards) {
-		plan.guards.push_back({cell, Patrol::Still, {}, areSpiders});
+		plan.guards.push_back({cell, Patrol::Still, {}, areSpiders ? GuardKind::Spider : GuardKind::Plain});
 	}
 	return plan;
 }

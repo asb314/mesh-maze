@@ -21,7 +21,7 @@ Blueprint createCorridor(int spiderCell, int length = 9, Light light = Light::Li
 	plan.layout.exit = length - 1;
 	plan.lights.assign(plan.lights.size(), light);
 	plan.characters = std::vector<CharacterPlan>{};
-	plan.guards.push_back({spiderCell, Patrol::Still, {}, true});
+	plan.guards.push_back({spiderCell, Patrol::Still, {}, GuardKind::Spider});
 	return plan;
 }
 
@@ -80,7 +80,7 @@ TEST_CASE("La picadura quita un corazón, y con el tercero se vuelve al principi
 
 TEST_CASE("Un vigilante sigue atrapando a la primera") {
 	Blueprint plan = createCorridor(4);
-	plan.guards[0].isSpider = false;
+	plan.guards[0].kind = GuardKind::Plain;
 	Session session(plan);
 	run(session, 0.8);
 	wait(session, 10);
@@ -222,7 +222,7 @@ TEST_CASE("Las arañas se escriben en el fichero, y sin ellas no cambia nada") {
 	REQUIRE_MESSAGE(read, error);
 	CHECK(*read == plan);
 
-	plan.guards[0].isSpider = false;
+	plan.guards[0].kind = GuardKind::Plain;
 	CHECK(writeBlueprint(plan).find("spider") == std::string::npos);
 	CHECK_FALSE(readBlueprint("mesh-maze 1\nspider 1: still\nfloor 1\n+---+---+\n|S    E |\n+   +   +\n|       |\n+---+---+\n", error));
 	CHECK(error.find("not in the drawing") != std::string::npos);

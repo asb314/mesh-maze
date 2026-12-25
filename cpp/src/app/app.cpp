@@ -429,6 +429,21 @@ void App::playEvents() {
 			m_notices.showCaught(Harm::Fire);
 			openScreen(Screen::Playing);
 			break;
+		case GameEvent::FireballThrown:
+			m_sounds.play(Sound::Fireball);
+			break;
+		case GameEvent::FireballBurst:
+			m_sounds.play(Sound::Burst);
+			break;
+		case GameEvent::Scorched:
+			m_sounds.play(Sound::Burn);
+			m_notices.showHurt(Harm::Fireball);
+			break;
+		case GameEvent::ShotDown:
+			m_sounds.play(Sound::Burn);
+			m_notices.showCaught(Harm::Fireball);
+			openScreen(Screen::Playing);
+			break;
 		case GameEvent::LiftMoved:
 			m_sounds.play(Sound::Lift);
 			break;

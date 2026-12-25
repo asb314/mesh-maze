@@ -283,6 +283,23 @@ void App::buildCheatsMenu() {
 	m_menu.setItems(items);
 }
 
+namespace {
+
+// Entre todos los vigilantes, no más de kMaxGuards. El número que se acaba de cambiar se respeta, y los demás le hacen sitio.
+void makeRoom(Level& level, int Level::*kept) {
+	int left = kMaxGuards - level.*kept;
+	for (int Level::*count : {&Level::guards, &Level::spiders, &Level::ambushes}) {
+		if (count != kept) {
+			level.*count = std::min(level.*count, left);
+			left -= level.*count;
+		}
+	}
+	level.shooters = std::min(level.shooters, level.guards);
+	level.hunters = std::min(level.hunters, level.guards - level.shooters);
+}
+
+} // namespace
+
 void App::buildFreeMazeMenu() {
 	const Level& level = m_progress.freeMaze;
 	const auto apply = [this](auto change) {
@@ -318,18 +335,23 @@ void App::buildFreeMazeMenu() {
 		 })},
 		{tr("Guards"), {}, std::to_string(level.guards), apply([](Level& l, int step) {
 			 l.guards = std::clamp(l.guards + step, 0, kMaxGuards);
-			 l.ambushes = std::min(l.ambushes, kMaxGuards - l.guards); // entre todos, no más de tres
-			 l.spiders = std::min(l.spiders, kMaxGuards - l.guards - l.ambushes);
+			 makeRoom(l, &Level::guards);
+		 })},
+		{tr("Of them, shooters"), {}, std::to_string(level.shooters), apply([](Level& l, int step) {
+			 l.shooters = std::clamp(l.shooters + step, 0, l.guards);
+			 l.hunters = std::min(l.hunters, l.guards - l.shooters);
+		 })},
+		{tr("Of them, hunters"), {}, std::to_string(level.hunters), apply([](Level& l, int step) {
+			 l.hunters = std::clamp(l.hunters + step, 0, l.guards);
+			 l.shooters = std::min(l.shooters, l.guards - l.hunters);
 		 })},
 		{tr("Spiders"), {}, std::to_string(level.spiders), apply([](Level& l, int step) {
 			 l.spiders = std::clamp(l.spiders + step, 0, kMaxGuards);
-			 l.guards = std::min(l.guards, kMaxGuards - l.spiders);
-			 l.ambushes = std::min(l.ambushes, kMaxGuards - l.spiders - l.guards);
+			 makeRoom(l, &Level::spiders);
 		 })},
 		{tr("Guards in ambush"), {}, std::to_string(level.ambushes), apply([](Level& l, int step) {
 			 l.ambushes = std::clamp(l.ambushes + step, 0, kMaxGuards);
-			 l.guards = std::min(l.guards, kMaxGuards - l.ambushes);
-			 l.spiders = std::min(l.spiders, kMaxGuards - l.ambushes - l.guards);
+			 makeRoom(l, &Level::ambushes);
 		 })},
 		{tr("Doors"), {}, std::to_string(level.doors), apply([](Level& l, int step) {
 			 l.doors = std::clamp(l.doors + step, 0, kMaxDoors);

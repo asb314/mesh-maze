@@ -37,7 +37,7 @@ Blueprint createCorridor(const std::vector<int>& barrels, int length = 9) {
 }
 
 Blueprint withGuard(Blueprint plan, int cell, bool isSpider = false) {
-	plan.guards.push_back({cell, Patrol::Still, {}, isSpider});
+	plan.guards.push_back({cell, Patrol::Still, {}, isSpider ? GuardKind::Spider : GuardKind::Plain});
 	return plan;
 }
 

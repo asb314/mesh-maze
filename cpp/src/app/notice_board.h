@@ -9,7 +9,7 @@
 namespace meshmaze {
 
 // Lo que le ha hecho daño.
-enum class Harm { Guard, Spider, Blast, Fire, Clock }; // Clock: se le ha acabado el tiempo con el ídolo
+enum class Harm { Guard, Spider, Blast, Fire, Fireball, Clock }; // Clock: se le ha acabado el tiempo con el ídolo
 
 // Los avisos que salen durante la partida: el consejo del nivel, una puerta cerrada, la linterna, un truco...
 // Lleva la cuenta de cuánto le queda a cada uno y enseña solo el más urgente.

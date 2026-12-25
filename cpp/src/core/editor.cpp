@@ -639,10 +639,10 @@ void Editor::setPatrol(Patrol patrol) {
 	}
 }
 
-void Editor::setSpider(bool isSpider) {
+void Editor::setGuardKind(GuardKind kind) {
 	if (m_guard < static_cast<int>(m_blueprint.guards.size())) {
 		begin();
-		m_blueprint.guards[m_guard].isSpider = isSpider;
+		m_blueprint.guards[m_guard].kind = kind;
 		commit();
 	}
 }

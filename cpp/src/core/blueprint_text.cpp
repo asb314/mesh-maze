@@ -40,6 +40,8 @@ constexpr const char* kGroundLegend = "# ground: . cool, ~ red hot: standing on 
 constexpr const char* kItemLegend = "# P a pistol, G a shotgun, ! a box of ammunition for both.\n";
 constexpr const char* kBarrelLegend = "# O a barrel that explodes when someone shoots it.\n";
 constexpr const char* kSpiderLegend = "# spider 1: like guard 1, but the one drawn as 1 is a spider, with its little ones.\n";
+constexpr const char* kShooterLegend = "# shooter 1: like guard 1, but it throws balls of fire from afar.\n";
+constexpr const char* kHunterLegend = "# hunter 1: like guard 1, but when another one is after you, it cuts you off.\n";
 constexpr const char* kLightLegend = "# lights: . lit, - dim, x dark.\n";
 constexpr const char* kPropLegend =
 	"# objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.\n";
@@ -51,6 +53,8 @@ constexpr const char* kEscapeLegend = "# escape: the seconds to get out with it;
 constexpr const char* kPowerLegend = "# I invisibility and N night vision, for a while; M the map of the whole level.\n";
 constexpr char kItemLetters[] = {'P', 'G', '!', 'O', 'R', 'I', 'N', 'M'}; // en el orden de ItemKind
 static_assert(std::size(kItemLetters) == kItemKindCount);
+constexpr const char* kGuardNames[] = {"guard", "spider", "shooter", "hunter"}; // en el de GuardKind
+static_assert(std::size(kGuardNames) == kGuardKindCount);
 constexpr char kLightLetters[] = {'.', '-', 'x'}; // en el orden de Light
 static_assert(std::size(kLightLetters) == kLightCount);
 constexpr char kGroundLetters[] = {'.', '~'}; // si quema o no
@@ -227,7 +231,7 @@ struct Reader {
 	std::optional<Block> characters;
 	std::map<int, Line> patrols;	// la ronda de cada vigilante, sin interpretar aún
 	std::set<int> crowded;			// las celdas que ya tienen vigilante
-	std::set<int> spiders;			// cuáles de ellos son arañas
+	std::map<int, GuardKind> guardKinds; // de qué clase es cada uno
 	Line levers;					// las llaves que son palancas, sin interpretar aún
 	std::map<int, int> guardCells;	// en qué celda está dibujado cada uno
 	int starts = 0;
@@ -324,12 +328,10 @@ void Reader::readValue(const std::string& name, const std::string& value, int li
 			fail(line, tr("gravity is 'yes' or 'no'"));
 		}
 		blueprint.gravity = answer == 'y' || answer == 'Y';
-	} else if (name.rfind("guard ", 0) == 0) {
-		patrols[readNumber(trim(name.substr(6)), line)] = {line, value};
-	} else if (name.rfind("spider ", 0) == 0) {
-		const int number = readNumber(trim(name.substr(7)), line);
+	} else if (const auto* found = std::find(std::begin(kGuardNames), std::end(kGuardNames), name.substr(0, name.find(' '))); found != std::end(kGuardNames) && name.find(' ') != std::string::npos) {
+		const int number = readNumber(trim(name.substr(name.find(' '))), line);
 		patrols[number] = {line, value};
-		spiders.insert(number);
+		guardKinds[number] = static_cast<GuardKind>(found - kGuardNames);
 	} else if (name == "levers") {
 		levers = {line, value};
 	} else if (name == "escape") {
@@ -653,7 +655,7 @@ void Reader::readGuards() {
 	const Maze& maze = blueprint.layout;
 	for (const auto& [number, cell] : guardCells) {
 		GuardPlan guard{cell};
-		guard.isSpider = spiders.contains(number);
+		guard.kind = guardKinds.contains(number) ? guardKinds[number] : GuardKind::Plain;
 		const auto found = patrols.find(number);
 		if (found != patrols.end()) {
 			const auto& [line, patrol] = found->second;
@@ -828,14 +830,16 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	std::ostringstream text;
 	text << kHeader << '\n' << kLegend;
 	const bool isAllLit = std::all_of(blueprint.lights.begin(), blueprint.lights.end(), [](Light light) { return light == Light::Lit; });
-	const bool hasSpiders = std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [](const GuardPlan& guard) { return guard.isSpider; });
+	const auto hasGuard = [&](GuardKind kind) {
+		return std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [&](const GuardPlan& guard) { return guard.kind == kind; });
+	};
 	const bool hasFixtures = blueprint.props && std::any_of(blueprint.props->begin(), blueprint.props->end(), [](const Prop& prop) { return prop.kind >= PropKind::Drain; });
 	const bool hasPlainDoors = std::any_of(blueprint.doors.begin(), blueprint.doors.end(), [](const DoorPlan& door) { return !door.isSecret; });
 	const auto hasWall = [&](bool isCracked, bool isAmbush) {
 		return std::any_of(blueprint.doors.begin(), blueprint.doors.end(), [&](const DoorPlan& door) { return door.isSecret && door.isCracked == isCracked && door.isAmbush == isAmbush; });
 	};
 	text << (hasPlainDoors ? kDoorLegend : "") << (hasWall(false, false) ? kSecretLegend : "") << (hasWall(true, false) ? kCrackLegend : "") << (hasWall(false, true) ? kAmbushLegend : "");
-	text << (blueprint.windows.empty() ? "" : kWindowLegend) << (hasSpiders ? kSpiderLegend : "") << (blueprint.flashlight >= 0 ? kFlashlightLegend : "");
+	text << (blueprint.windows.empty() ? "" : kWindowLegend) << (hasGuard(GuardKind::Spider) ? kSpiderLegend : "") << (hasGuard(GuardKind::Shooter) ? kShooterLegend : "") << (hasGuard(GuardKind::Hunter) ? kHunterLegend : "") << (blueprint.flashlight >= 0 ? kFlashlightLegend : "");
 	std::string levers;
 	for (int color = 0; color < kMaxDoors; ++color) {
 		levers += blueprint.locks[color].isLever ? std::string(" ") + static_cast<char>('a' + color) : "";
@@ -862,7 +866,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	}
 	for (std::size_t i = 0; i < blueprint.guards.size(); ++i) {
 		const GuardPlan& guard = blueprint.guards[i];
-		text << (guard.isSpider ? "spider " : "guard ") << i + 1 << ": ";
+		text << kGuardNames[static_cast<int>(guard.kind)] << ' ' << i + 1 << ": ";
 		text << (guard.patrol == Patrol::Random ? "random" : guard.patrol == Patrol::Still ? "still" : "route");
 		if (guard.patrol == Patrol::Route) {
 			for (const int cell : guard.route) {

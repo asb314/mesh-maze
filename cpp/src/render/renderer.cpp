@@ -398,8 +398,8 @@ void Renderer::setLights(const ShaderProgram& program, const Scene& scene) const
 		append(guards, position);
 		guards.push_back(toFloat(strength));
 	}
-	guards.resize(4 * kMaxGuards, 0.0f); // los que faltan, con fuerza 0
-	program.setList("guards", guards.data(), kMaxGuards);
+	guards.resize(4 * kMaxRedLights, 0.0f); // las que faltan, con fuerza 0
+	program.setList("guards", guards.data(), kMaxRedLights);
 }
 
 void Renderer::drawProps(const Scene& scene, const Matrix& matrix) {

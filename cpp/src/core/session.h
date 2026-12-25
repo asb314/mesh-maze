@@ -7,6 +7,7 @@
 #include "core/discovery.h"
 #include "core/door.h"
 #include "core/fire.h"
+#include "core/fireball.h"
 #include "core/guard.h"
 #include "core/level.h"
 #include "core/lift.h"
@@ -36,7 +37,7 @@ enum class GameEvent {
 	DoorMoved, SecretFound, WallPushed, WeaponTaken, AmmoTaken, WeaponChanged, PistolFired, ShotgunFired, GunEmpty, EnemyHurt, EnemyKilled,
 	GlassBroken, CrackPushed, Exploded, Blasted, BlownUp, LeverPulled, Teleported, Burned, BurnedUp, LiftMoved,
 	IdolTaken, ExitBlocked, EscapeTick, TimeOut, InvisibilityTaken, NightVisionTaken, PlanTaken, PowerEnded,
-	AmbushSprung,
+	AmbushSprung, FireballThrown, FireballBurst, Scorched, ShotDown,
 };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita
@@ -104,14 +105,14 @@ public:
 	const std::vector<Light>& lights() const { return m_lights; }
 	const std::vector<Crystal>& crystals() const { return m_crystals; }
 	const std::vector<Guard>& guards() const { return m_guards; }
-	bool isSpider(std::size_t guard) const { return m_blueprint.guards[guard].isSpider; }
+	bool isSpider(std::size_t guard) const { return m_guards[guard].kind() == GuardKind::Spider; }
 	// Las arañas pequeñas, cuatro por cada grande.
 	const std::vector<Spiderling>& spiderlings() const { return m_spiderlings; }
 	// Cuántas lleva encima el jugador. Cada una lo frena un poco.
 	int clingingCount() const;
 	// Lo que le queda de vida, hasta kHearts. Solo importa si hay algo que la quite.
 	int hearts() const { return m_hearts; }
-	bool hasHearts() const { return !m_spiderlings.empty() || !m_barrels.empty() || m_hasFires; }
+	bool hasHearts() const { return !m_spiderlings.empty() || !m_barrels.empty() || m_hasFires || m_hasShooters; }
 	// Lo que se ha calentado, de 0 a 1, por estar donde quema el suelo. Al llegar a 1 pierde un corazón.
 	double heat() const { return m_heat; }
 	const std::vector<Lift>& lifts() const { return m_lifts; }
@@ -154,6 +155,7 @@ public:
 	bool isHidden() const;
 	const std::vector<Item>& items() const { return m_items; }
 	const std::vector<Barrel>& barrels() const { return m_barrels; }
+	const std::vector<Fireball>& fireballs() const { return m_fireballs; }
 	// ¿Tiene cerca y a la vista un barril entero, y un arma? Conviene decirle lo que pasa si le da.
 	bool isByBarrel() const;
 	// La que lleva en la mano; vacío si aún no ha encontrado ninguna.
@@ -230,6 +232,9 @@ private:
 	void raiseSecrets(double seconds);
 	void spring(int cell);
 	void stepGuards(double seconds);
+	void callHunters(double seconds);
+	void throwFireball(const Vec3& from);
+	void stepFireballs(double seconds);
 	void stepSpiderlings(double seconds);
 	void sendToStart(GameEvent reason);
 	bool isSafe() const { return m_current == m_maze.start || m_cheats.has(Cheat::God); }
@@ -264,8 +269,11 @@ private:
 	std::vector<Lift> m_lifts;
 	std::vector<int> m_liftCalls; // desde qué planta llama a cada uno (ver stepLift), estando en m_callCell
 	int m_callCell = -1;
+	bool m_hasShooters = false;
 	bool m_hasFires = false;
 	double m_heat = 0;
+	double m_callWait = 0; // lo que falta para volver a avisar a los cazadores
+	int m_lastCell = -1;   // en qué celda estaba el jugador antes que en esta
 	int m_idol = -1; // la celda en la que está, o -1 si no lo hay
 	bool m_hasIdol = false;
 	double m_escapeLeft = 0;
@@ -283,6 +291,7 @@ private:
 
 	std::vector<Item> m_items;
 	std::vector<Barrel> m_barrels;
+	std::vector<Fireball> m_fireballs;
 	std::array<bool, kWeaponCount> m_hasWeapon = {};
 	std::array<int, kWeaponCount> m_ammo = {};
 	Weapon m_weapon = Weapon::Pistol; // la última que eligió

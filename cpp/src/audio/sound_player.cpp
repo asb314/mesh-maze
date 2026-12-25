@@ -253,6 +253,19 @@ std::vector<float> makeSamples(Sound sound) {
 		addNote(samples, 0.03, 208, 0.25, 0.2);
 		addNote(samples, 0.1, 147, 0.35, 0.18);
 		break;
+	case Sound::Fireball: // una llamarada que sale disparada
+		addNoise(samples, 0, 0.12, 0.35, 0.5);
+		addNoise(samples, 0.05, 0.6, 0.18, 1.2);
+		addNote(samples, 0, 185, 0.22, 0.2);
+		addNote(samples, 0.08, 139, 0.3, 0.16);
+		limitPeaks(samples, 0.5f);
+		break;
+	case Sound::Burst: // y se deshace contra la pared
+		addNoise(samples, 0, 0.05, 0.4, 0.6);
+		addNoise(samples, 0.02, 0.35, 0.12, 0.5);
+		addThud(samples, 0.12, 1.2);
+		limitPeaks(samples, 0.35f);
+		break;
 	case Sound::Lift: // el tirón del motor y su zumbido
 		addThud(samples, 0.1, 1.6);
 		for (int turn = 0; turn < 16; ++turn) {

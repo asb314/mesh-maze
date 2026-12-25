@@ -389,8 +389,9 @@ Blueprint createBlueprint(const Level& level) {
 	blueprint.doors = placeDoors(blueprint, level.plainDoors);
 	blueprint.crystals = placeCrystals(blueprint, level.crystals);
 	blueprint.guards = placeGuards(maze, guards);
-	for (std::size_t i = level.guards; i < blueprint.guards.size(); ++i) {
-		blueprint.guards[i].isSpider = true;
+	// Primero los tiradores, luego los cazadores, los normales y, al final, las arañas.
+	for (int i = 0; i < static_cast<int>(blueprint.guards.size()); ++i) {
+		blueprint.guards[i].kind = i >= level.guards ? GuardKind::Spider : i < level.shooters ? GuardKind::Shooter : i < level.shooters + level.hunters ? GuardKind::Hunter : GuardKind::Plain;
 	}
 	// Al final: todo lo demás se ha repartido sin contar con ellas.
 	for (const DoorPlan& secret : placeSecrets(blueprint, level.secrets)) {

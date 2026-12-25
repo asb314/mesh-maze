@@ -27,6 +27,8 @@ struct Camera {
 	Look look;
 };
 
+inline constexpr int kMaxRedLights = 6; // hay otras tantas en shaders.h
+
 // Lo que hay que dibujar en un fotograma. La prepara scene_builder.cpp y la pinta Renderer.
 struct Scene {
 	Camera camera;
@@ -34,7 +36,8 @@ struct Scene {
 	Cell mazeSize = {1, 1, 1};
 	Cell exitCell = {0, 0, 0};
 	double exitLight = 1.5;
-	// Luces rojas de los vigilantes. Alumbran las paredes de alrededor.
+	// Luces rojas de los vigilantes y, detrás, de las bolas de fuego. Alumbran las paredes de alrededor. Las que pasan de
+	// kMaxRedLights no se ven.
 	struct GuardLight {
 		Vec3 position;
 		double strength;

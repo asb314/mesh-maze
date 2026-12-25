@@ -1498,4 +1498,62 @@ WWBBBBBSS
 WWBBBBBSS
 )";
 
+// El fuego cruzado. Dos tiradores encerrados detrás de un hueco, al fondo de los dos pasillos por los que hay que pasar: se
+// avanza de recodo en recodo, entre bola y bola. El tercero anda suelto por el pasillo del cristal.
+const char* const kCrossfireDrawing = R"(mesh-maze 1
+gravity: yes
+shooter 1: still
+shooter 2: still
+shooter 3: route 3,1,5
+
+floor 1
++---+---+---+---+---+---+---+---+---+
+= E                         : 2     |
++---+---+   +---+   +---+   +---+---+
+|   |   | * |   |   |   |   |   |   |
++---+---+---+---+---+---+   +---+---+
+= S                         : 1     |
++---+---+   +---+---+---+   +---+---+
+|   |   |   |   | * |   |   |   | * |
++---+---+   +---+   +---+   +---+   +
+|   |   |                         3 |
++---+---+---+---+---+---+---+---+---+
+
+walls 1
+MMMMMMMBB
+MMMMMMMBB
+MMMMMMMBB
+MMMMMMMBB
+MMMMMMMBB
+)";
+
+// La pinza. Cuatro manzanas: siempre hay otro camino. Uno hace la ronda y, si persigue al jugador, los dos cazadores le cortan
+// el paso por donde se va a la llave o a la puerta.
+const char* const kPincerDrawing = R"(mesh-maze 1
+gravity: no
+guard 1: route 5,1,5
+hunter 2: still
+hunter 3: still
+
+floor 1
++---+---+---+---+-=-+---+---+---+---+
+| *               1               * |
++   +---+-A-+   +---+---+---+---+   +
+|   | E     |   | 2 |   |   |   |   |
++   +---+---+   +   +---+---+---+   +
+= S                                 |
++   +---+---+---+   +---+---+---+   +
+|   |   |   |   |   |   | 3 |   |   |
++   +---+---+---+   +---+   +---+   +
+| *                               a |
++---+---+---+---+-=-+---+---+---+---+
+
+walls 1
+BBBBSSSSS
+BBBBSSSSS
+BBBBSSSSS
+BBBBSSSSS
+BBBBSSSSS
+)";
+
 } // namespace meshmaze

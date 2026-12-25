@@ -9,11 +9,12 @@
 namespace meshmaze {
 
 enum class FigureKind {
-	Guard, Explorer, Robot, Critter, Spider, Spiderling,
+	Guard, Shooter, Hunter, Explorer, Robot, Critter, Spider, Spiderling,
 	Ghost,	// el jugador, en su mejor partida (core/ghost.h)
 	Item,	// un arma, munición o un poder que nadie ha cogido; `variant` es su ItemKind (core/weapon.h)
 	Barrel, // uno de los que explotan; con `isInPain`, está ardiendo
 	Impact, // donde ha dado una bala; con `variant` 1, sangre
+	Fireball, // la que lanza un tirador
 	Held,	// el arma que lleva el jugador; `variant` es su Weapon
 };
 inline constexpr int kFigureVariants = 3; // aspectos distintos de cada criatura
@@ -31,8 +32,8 @@ struct Figure {
 	// Va pegada a la cara del jugador. Entonces `stance` cuenta por dónde de la pantalla anda: x e y, de -1 (abajo) a 1
 	// (arriba), y `yaw`, lo inclinada que va.
 	bool isOnFace = false;
-	// Segundos que lleva muerta, desde que saltó la chispa, desde la explosión o desde el último disparo. Una criatura viva
-	// y un barril entero, menos de 0.
+	// Segundos que lleva muerta, desde que saltó la chispa, desde la explosión o desde el último disparo. Una criatura viva,
+	// un barril entero y una bola de fuego que vuela, menos de 0.
 	double age = -1;
 };
 
@@ -42,8 +43,12 @@ struct Figure {
 // Cada hoja de assets/sprites es una rejilla de esos dibujos (ver tools/make_sprites.py, que las hace). Las de las
 // criaturas tienen una columna por lado (de frente, girada 45°, de lado, casi de espaldas y de espaldas) y una fila por
 // paso; detrás van el gesto y, en las que se pueden matar, el dolor. Las demás son una fila de dibujos sueltos.
-enum class Sheet { Serpent, Worm, Brute, Marine, Walker, Orb, Spider, SerpentDeath, WormDeath, BruteDeath, SpiderDeath, Items, Impacts, Barrel, Pistol, Shotgun };
-inline constexpr int kSheetCount = 16;
+enum class Sheet {
+	Serpent, Worm, Brute, Trilobite, Soldier, Marine, Walker, Orb, Spider,
+	SerpentDeath, WormDeath, BruteDeath, TrilobiteDeath, SoldierDeath, SpiderDeath,
+	Items, Impacts, Barrel, Fireball, Pistol, Shotgun,
+};
+inline constexpr int kSheetCount = 21;
 struct SheetPlan {
 	const char* file;
 	int columns;

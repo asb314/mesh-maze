@@ -242,7 +242,7 @@ TEST_CASE("Los niveles hechos a mano están bien, y conservan su idea") {
 		if (level.id == "h11") { // la telaraña: igual del derecho que del revés, y con dos caminos para esquivar a la araña
 			const Maze& maze = blueprint.layout;
 			REQUIRE(blueprint.guards.size() == 1);
-			CHECK(blueprint.guards[0].isSpider);
+			CHECK(blueprint.guards[0].kind == GuardKind::Spider);
 			CHECK(maze.cellOf(blueprint.guards[0].cell) == Cell{4, 0, 4});
 			for (int cell = 0; cell < maze.cellCount(); ++cell) {
 				const Cell place = maze.cellOf(cell);
@@ -255,7 +255,7 @@ TEST_CASE("Los niveles hechos a mano están bien, y conservan su idea") {
 			CHECK(findPath(without, maze.start, maze.exit).size() == findPath(maze, maze.start, maze.exit).size());
 		}
 	}
-	CHECK(count == 22);
+	CHECK(count == 24);
 }
 
 TEST_CASE("Da igual cómo guarde el editor de texto: marcas, finales de línea o espacios que faltan") {

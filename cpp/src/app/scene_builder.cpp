@@ -273,6 +273,21 @@ void addWebs(Scene& scene, const Session& session, int cell) {
 	}
 }
 
+// Las bolas de fuego. Alumbran a su alrededor mientras vuelan y, al reventar, se apagan.
+void addFireballs(Scene& scene, const Session& session, double blend) {
+	for (const Fireball& ball : session.fireballs()) {
+		const Vec3 position = ball.previous + (ball.position - ball.previous) * blend;
+		scene.figures.push_back({
+			.kind = FigureKind::Fireball,
+			.isFloating = true,
+			.stance = {.position = position},
+			.light = 1,
+			.age = ball.burstAge,
+		});
+		scene.guardLights.push_back({position, 1.2 * (1 - std::max(0.0, ball.burstAge) / kBurstSeconds)});
+	}
+}
+
 // Las arañas pequeñas. Las que lleva encima el jugador le andan por delante de los ojos.
 void addSpiderlings(Scene& scene, const Session& session, double blend, double time) {
 	for (std::size_t i = 0; i < session.spiderlings().size(); ++i) {
@@ -353,15 +368,18 @@ void addShooting(Scene& scene, const Session& session) {
 }
 
 void addFigures(Scene& scene, const Session& session, double blend, double time) {
+	constexpr FigureKind kGuards[] = {FigureKind::Guard, FigureKind::Spider, FigureKind::Shooter, FigureKind::Hunter}; // en el orden de GuardKind
+	static_assert(std::size(kGuards) == kGuardKindCount);
 	for (std::size_t i = 0; i < session.guards().size(); ++i) {
 		const Guard& guard = session.guards()[i];
 		const Stance stance = guard.stanceAt(blend);
 		scene.figures.push_back({
-			.kind = session.isSpider(i) ? FigureKind::Spider : FigureKind::Guard,
+			.kind = kGuards[static_cast<int>(guard.kind())],
 			.variant = static_cast<int>(i),
 			.isFloating = !session.hasGravity(),
 			.stance = stance,
-			.isGesturing = guard.isChasing() && stance.stride < 0.5, // se queda un momento quieto al ver al jugador
+			// Se queda un momento quieto al ver al jugador; un tirador, además, se enciende al apuntar.
+			.isGesturing = guard.kind() == GuardKind::Shooter ? guard.isAiming() : guard.isChasing() && stance.stride < 0.5,
 			.isInPain = guard.isInPain(),
 			.light = roomLightAt(session, stance.position),
 			.age = guard.isAlive() ? -1 : guard.secondsDead(),
@@ -701,6 +719,7 @@ Scene buildPlayScene(
 	if (ghost) {
 		addGhost(scene, session, *ghost);
 	}
+	addFireballs(scene, session, blend);
 	addShooting(scene, session);
 	addSpiderlings(scene, session, blend, time);
 	if (!session.hasGravity()) {

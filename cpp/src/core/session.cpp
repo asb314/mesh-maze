@@ -34,6 +34,10 @@ constexpr double kBarrelRadius = 0.17;
 // Puntos de vida que quita una explosión: a un vigilante lo mata, y a una araña grande casi.
 constexpr int kBlastDamage = 6;
 constexpr double kBlastClose = 0.8; // más cerca que esto, al jugador le quita dos corazones en vez de uno
+// A los cazadores se les dice cada poco a dónde ir: a esos pasos por delante del jugador.
+constexpr double kCallSeconds = 0.4;
+constexpr int kCutSteps = 4;
+constexpr double kBurstNear = 4; // a cuántas celdas se oye reventar una bola de fuego
 constexpr int kAmbushNoise = 12;	// a cuántos pasos oye al jugador quien lo esperaba detrás de una pared
 constexpr int kBlastNoise = 20;		// a cuántos pasos se oye
 constexpr double kBarrelNotice = 4; // desde donde se avisa de lo que hace un barril
@@ -147,8 +151,9 @@ void Session::placeGuards() {
 			});
 		}
 		const std::string seed = "vigilante:" + std::to_string(i) + ":" + m_blueprint.seed;
-		m_guards.emplace_back(m_maze, plan.cell, zone, seed, plan.patrol == Patrol::Route, plan.isSpider ? kSpiderHealth : kGuardHealth);
-		for (int number = 0; number < kBroodSize && plan.isSpider; ++number) {
+		m_guards.emplace_back(m_maze, plan.cell, zone, seed, plan.patrol == Patrol::Route, plan.kind);
+		m_hasShooters = m_hasShooters || plan.kind == GuardKind::Shooter;
+		for (int number = 0; number < kBroodSize && plan.kind == GuardKind::Spider; ++number) {
 			m_spiderlings.emplace_back(layout(), plan.cell, number);
 		}
 	}
@@ -238,7 +243,9 @@ void Session::step(const PlayerInput& input, double seconds) {
 		shoot();
 	}
 	if (m_started && !m_finished) {
+		callHunters(seconds);
 		stepGuards(seconds);
+		stepFireballs(seconds);
 		stepSpiderlings(seconds);
 		stepBarrels(seconds);
 	}
@@ -252,6 +259,9 @@ void Session::stepGuards(double seconds) {
 		Guard& guard = m_guards[i];
 		if (guard.step(layout(), m_walls, hasGravity(), m_position, seconds, sight)) {
 			m_events.push_back(GameEvent::GuardAlerted);
+		}
+		if (guard.takeShot()) {
+			throwFireball(guard.position());
 		}
 		if (isSafe() || !guard.touches(m_position)) {
 			continue;
@@ -270,6 +280,77 @@ void Session::stepGuards(double seconds) {
 	}
 }
 
+// Mientras alguien persigue al jugador, los cazadores van a esperarlo más adelante, por donde se va a la salida o a su llave.
+// Si el jugador se aleja de ahí, van a donde está.
+void Session::callHunters(double seconds) {
+	m_callWait -= seconds;
+	if (m_callWait > 0 || !isChased()) {
+		return;
+	}
+	m_callWait = kCallSeconds;
+	const std::vector<int> path = findNextPath(m_maze, m_locks, m_current, goal());
+	const int steps = std::min(kCutSteps, static_cast<int>(path.size()) - 2); // delante de la salida, no encima
+	const int cell = steps < 1 || path[1] == m_lastCell ? m_current : path[steps];
+	for (Guard& guard : m_guards) {
+		if (guard.kind() == GuardKind::Hunter) {
+			guard.intercept(layout(), cell);
+		}
+	}
+}
+
+void Session::throwFireball(const Vec3& from) {
+	const Vec3 way = m_position - from;
+	const Vec3 direction = way * (1 / std::max(length(way), 1e-6));
+	const Vec3 mouth = from + direction * 0.25;
+	m_fireballs.push_back({.position = mouth, .previous = mouth, .direction = direction});
+	m_events.push_back(GameEvent::FireballThrown);
+}
+
+// Vuelan hasta dar en algo. Los vidrios los rompen y siguen; a un barril lo encienden; a los suyos no les hacen nada.
+void Session::stepFireballs(double seconds) {
+	std::vector<Target> targets = {{m_position, isSafe() ? -1 : kFireballReach}};
+	for (const Barrel& barrel : m_barrels) {
+		targets.push_back({barrel.position, barrel.state == Barrel::State::Whole ? kBarrelRadius : -1});
+	}
+	bool isHit = false;
+	for (Fireball& ball : m_fireballs) {
+		ball.previous = ball.position;
+		if (!ball.isFlying()) {
+			ball.burstAge += seconds;
+			continue;
+		}
+		ball.age += seconds;
+		const double advance = kFireballSpeed * seconds;
+		const Hit hit = traceShot(m_walls, hasGravity(), ball.position, ball.direction, targets);
+		for (const Hit::Crossing& crossing : hit.windows) {
+			const int axis = axisOf(crossing.direction);
+			const double plane = centerOf(m_walls.cellOf(crossing.cell))[axis] + 0.5 * signOf(crossing.direction);
+			if ((plane - ball.position[axis]) / ball.direction[axis] <= advance) {
+				breakGlass(crossing.cell, crossing.direction);
+			}
+		}
+		if (length(hit.position - ball.position) > advance) {
+			ball.position = ball.position + ball.direction * advance;
+			continue;
+		}
+		ball.position = hit.position;
+		ball.burstAge = 0;
+		if (hit.target == 0) {
+			isHit = true;
+			ball.burstAge = 2 * kBurstSeconds; // en la cara taparía todo: basta con el destello rojo
+		} else if (hit.target > 0) {
+			m_barrels[hit.target - 1].ignite();
+		}
+		if (hit.target != 0 && length(ball.position - m_position) < kBurstNear) {
+			m_events.push_back(GameEvent::FireballBurst);
+		}
+	}
+	std::erase_if(m_fireballs, [](const Fireball& ball) { return ball.burstAge > kBurstSeconds; });
+	if (isHit) {
+		loseHearts(1, GameEvent::Scorched, GameEvent::ShotDown);
+	}
+}
+
 void Session::sendToStart(GameEvent reason) {
 	// De vuelta al principio. Los cristales, lo explorado y el reloj se quedan como estaban.
 	++m_timesCaught;
@@ -277,6 +358,7 @@ void Session::sendToStart(GameEvent reason) {
 	m_hearts = kHearts;
 	m_heat = 0;
 	m_hasIdol = false; // vuelve a su sitio
+	m_fireballs.clear();
 	for (Item& item : m_items) {
 		item.taken = item.taken && item.kind != ItemKind::Idol;
 	}
@@ -665,6 +747,7 @@ void Session::enterCell(int cell) {
 		visit(path[i]);
 	}
 	visit(cell);
+	m_lastCell = path.size() > 1 ? path[path.size() - 2] : m_current;
 	m_current = cell;
 }
 
