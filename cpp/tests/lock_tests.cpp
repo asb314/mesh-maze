@@ -133,6 +133,79 @@ TEST_CASE("El camino a la salida pasa por todas las llaves, celda a celda") {
 	CHECK(findWayOut(createEmptyBlueprint({3, 1, 3}).layout, {}, -1).empty()); // todo son paredes
 }
 
+// Los pasos que da quien, en cada celda, da el primero que le dice la pista. -1 si no llega.
+int followHint(const Blueprint& blueprint) {
+	const Session session(blueprint);
+	Maze maze = session.maze();
+	std::vector<Lock> locks = session.locks();
+	int cell = maze.start;
+	int goal = session.goal();
+	for (int steps = 0; steps < 10 * maze.cellCount(); ++steps) {
+		if (cell == goal && goal == maze.exit) {
+			return steps;
+		}
+		goal = cell == goal ? maze.exit : goal;
+		const std::vector<int> path = findNextPath(maze, locks, cell, goal);
+		if (path.empty()) {
+			return -1;
+		}
+		if (path.size() > 1) {
+			const bool isJump = maze.jumpFrom(cell) == path[1];
+			cell = path[1];
+			if (const int beyond = maze.jumpFrom(cell); beyond >= 0 && !isJump) {
+				cell = beyond; // al entrar andando en un teletransporte, se lo lleva
+				++steps;
+			}
+		}
+		for (Lock& lock : locks) {
+			lock.hasKey = lock.hasKey || (lock.keyCell == cell && (!lock.isLever || path.back() == cell));
+			if (!lock.isOpen && lock.hasKey && (lock.isLever || cell == lock.cell || cell == maze.neighborOf(lock.cell, lock.direction))) {
+				lock.isOpen = true;
+				setLink(maze, lock.cell, lock.direction, true);
+			}
+		}
+	}
+	return -1;
+}
+
+TEST_CASE("Quien sigue la pista paso a paso llega a la salida, sin dar vueltas") {
+	for (const Level& level : campaignLevels()) {
+		CAPTURE(level.name);
+		const Blueprint blueprint = createBlueprint(level);
+		const Session session(blueprint);
+		const int steps = followHint(blueprint);
+		REQUIRE(steps > 0);
+		CHECK(steps <= static_cast<int>(findWayOut(session.maze(), session.locks(), blueprint.idolCell()).size()) + 4);
+	}
+}
+
+TEST_CASE("Si hay dos puertas para salir, va a por la llave que da menos rodeo, y no cambia de idea") {
+	// Un pasillo: la llave violeta está a 3 pasos al oeste y la naranja, a 2 al este. Cada puerta da a la salida por un lado.
+	//     . V . . I . O        fila de abajo, con el inicio en medio
+	//     v - - S - - o        la salida, en la de arriba, se alcanza por las dos puertas
+	Blueprint plan = createEmptyBlueprint({7, 1, 2});
+	Maze& maze = plan.layout;
+	const auto at = [&](int x, int z) { return maze.indexOf({x, 0, z}); };
+	for (int x = 0; x < 6; ++x) {
+		setLink(maze, at(x, 0), East, true);
+		setLink(maze, at(x, 1), East, true);
+	}
+	setLink(maze, at(1, 0), South, true); // tras la puerta violeta
+	setLink(maze, at(5, 0), South, true); // y tras la naranja
+	maze.start = at(3, 0);
+	maze.exit = at(4, 1);
+	plan.locks[0] = {at(1, 0), South, at(0, 0)};
+	plan.locks[1] = {at(5, 0), South, at(6, 0)};
+	const Session session(plan);
+	// Por el este: 3 a la llave, 1 de vuelta, 1 por la puerta y 1 a la salida.
+	CHECK(findNextPath(session.maze(), session.locks(), at(3, 0), maze.exit).back() == at(6, 0));
+	CHECK(followHint(plan) == 6);
+	maze.exit = at(1, 1);
+	const Session other(plan);
+	CHECK(findNextPath(other.maze(), other.locks(), at(3, 0), maze.exit).back() == at(0, 0));
+	CHECK(followHint(plan) == 5);
+}
+
 TEST_CASE("Una puerta cerrada tapa la vista de los vigilantes, pero no les corta el paso") {
 	Session session(freeLevel(6, "vigilada", false, kMaxGuards, 1));
 	const Lock& lock = session.locks()[0];

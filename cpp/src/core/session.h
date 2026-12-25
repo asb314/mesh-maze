@@ -225,9 +225,6 @@ private:
 	bool rideLifts(const PlayerInput& input, double seconds);
 	void fly(const PlayerInput& input, double seconds);
 	void glide(double seconds);
-	std::vector<int> planFlight();
-	template <typename Find>
-	std::vector<int> ridingJump(Find find) const;
 	void enterCell(int cell);
 	void visit(int cell);
 	void touchTeleports();
@@ -329,7 +326,6 @@ private:
 	Vec3 m_previous = {0, 0, 0};
 	Walker m_walker; // solo se usa con gravedad
 	Vec3 m_glide = {0, 0, 0}; // hacia dónde lo lleva el vuelo guiado, y con cuánta fuerza
-	int m_wantedLock = -1;	  // la puerta cuya llave o palanca va a buscar
 	bool m_isLost = false;
 	double m_stepDistance = 0;
 	double m_walked = 0;

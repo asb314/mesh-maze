@@ -839,26 +839,9 @@ void Session::fly(const PlayerInput& input, double seconds) {
 	m_position = stepFlight(m_walls, m_position, direction, pace() * strength, seconds, m_cheats.has(Cheat::Walls));
 }
 
-// Por dónde va el vuelo guiado: por el camino de la pista, que pasa por todo lo que haga falta. Pero la pista, a mitad de
-// camino de una llave, puede pasar a preferir otra que ha quedado más cerca: él no cambia de idea, o iría y vendría sin fin.
-std::vector<int> Session::planFlight() {
-	if (m_wantedLock >= 0 && !m_locks[m_wantedLock].hasKey) {
-		const std::vector<int> path = ridingJump([&](int from) { return findPath(m_maze, from, m_locks[m_wantedLock].keyCell); });
-		if (!path.empty()) {
-			return path;
-		}
-	}
-	const std::vector<int> path = hintPath();
-	const auto wanted = std::find_if(m_locks.begin(), m_locks.end(), [&](const Lock& lock) {
-		return !lock.hasKey && !path.empty() && lock.keyCell == path.back();
-	});
-	m_wantedLock = wanted == m_locks.end() ? -1 : static_cast<int>(wanted - m_locks.begin());
-	return path;
-}
-
-// Va hacia donde diga steer, sin frenazos, y mira hacia donde va.
+// El vuelo guiado: va hacia donde diga steer, sin frenazos, y mira hacia donde va.
 void Session::glide(double seconds) {
-	const Steering steering = steer(*this, planFlight());
+	const Steering steering = steer(*this, hintPath());
 	m_isLost = steering.isLost;
 	if (steering.pullsLever) {
 		push();
@@ -1208,16 +1191,10 @@ int Session::secretCount() const {
 }
 
 std::vector<int> Session::hintPath() const {
-	return ridingJump([&](int from) { return findNextPath(m_maze, m_locks, from, goal()); });
-}
-
-// El camino que encuentre `find` desde su celda. Si está entrando en un teletransporte, puede que lo mejor sea seguir y que
-// se lo lleve.
-template <typename Find>
-std::vector<int> Session::ridingJump(Find find) const {
-	std::vector<int> path = find(m_current);
+	std::vector<int> path = findNextPath(m_maze, m_locks, m_current, goal());
+	// Si está entrando en un teletransporte, puede que lo mejor sea seguir y que se lo lleve.
 	if (const int beyond = m_maze.jumpFrom(m_current); beyond >= 0 && m_arrival != m_current) {
-		std::vector<int> onward = find(beyond);
+		std::vector<int> onward = findNextPath(m_maze, m_locks, beyond, goal());
 		if (!onward.empty() && onward.size() < path.size()) {
 			onward.insert(onward.begin(), m_current);
 			return onward;

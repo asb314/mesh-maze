@@ -49,52 +49,81 @@ std::vector<LockPlan> placeLocks(Maze& maze, int count, const std::string& seed)
 	return locks;
 }
 
+// Una búsqueda en anchura, como la de maze.cpp, pero cada parada es una celda y, además, qué puertas se pueden abrir ya: al
+// pasar por una llave o una palanca se suma la suya. Así sale el camino más corto contando los rodeos a por las llaves. Y como
+// es el más corto, no cambia de idea a medio camino: a cada paso queda uno menos.
 std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, int from, int goal) {
-	// 1. Se abren puertas, una a una, hasta poder llegar. Solo valen las que se pueden abrir de verdad: con la
-	//    llave en la mano o con una a la que se llegue con las anteriores abiertas.
-	std::vector<Maze> stages = {maze}; // stages[i]: con las i primeras puertas de `opened` abiertas
-	std::vector<const Lock*> opened;
-	while (true) {
-		const std::vector<int> steps = stepsFrom(stages.back(), from);
-		if (steps[goal] < kUnreachable) {
-			break;
-		}
-		const auto next = std::find_if(locks.begin(), locks.end(), [&](const Lock& lock) {
-			const bool isNew = !lock.isOpen && std::find(opened.begin(), opened.end(), &lock) == opened.end();
-			return isNew && (lock.hasKey || steps[lock.keyCell] < kUnreachable);
-		});
-		if (next == locks.end()) {
-			return {};
-		}
-		stages.push_back(stages.back());
-		setLink(stages.back(), next->cell, next->direction, true);
-		opened.push_back(&*next);
+	struct Stop {
+		int cell;
+		int previous;	  // desde qué parada se llega; -1 en la primera
+		unsigned keys;	  // un bit por puerta que ya se puede abrir
+		bool isWalkingIn; // ver searchFrom: a quien entra andando en un teletransporte se lo lleva
+	};
+	const auto hasBit = [](unsigned keys, std::size_t lock) { return (keys >> lock & 1) != 0; };
+	// La puerta cerrada que hay entre dos celdas vecinas, o locks.size().
+	const auto doorBetween = [&](int one, int other) {
+		const auto door = std::find_if(locks.begin(), locks.end(), [&](const Lock& lock) { return !lock.isOpen && maze.joins(lock.cell, lock.direction, one, other); });
+		return static_cast<std::size_t>(door - locks.begin());
+	};
+	unsigned held = 0;
+	for (std::size_t i = 0; i < locks.size(); ++i) {
+		held |= locks[i].hasKey || locks[i].isOpen ? 1u << i : 0;
 	}
-	// 2. Se va hacia allí. Si por medio hay una puerta sin llave, primero la llave; y si para llegar a
-	//    esa llave hay que pasar por otra puerta, antes la suya.
-	std::size_t stage = opened.size();
-	while (true) {
-		std::vector<int> path = findPath(stages[stage], from, goal);
-		std::size_t door = stage; // la primera puerta cerrada del camino
-		std::size_t place = 1;
-		for (; place < path.size() && door == stage; ++place) {
-			for (std::size_t i = 0; i < stage; ++i) {
-				const bool isJump = maze.jumpFrom(path[place - 1]) == path[place];
-				if (!isJump && maze.joins(opened[i]->cell, opened[i]->direction, path[place - 1], path[place])) {
-					door = i;
-				}
+
+	std::vector<Stop> stops;
+	std::vector<bool> isReached((maze.links.size() * 2) << locks.size(), false);
+	const auto reach = [&](int cell, int previous, unsigned keys, bool isWalkingIn) {
+		for (std::size_t i = 0; i < locks.size(); ++i) {
+			keys |= locks[i].keyCell == cell ? 1u << i : 0;
+		}
+		const std::size_t way = ((static_cast<std::size_t>(cell) * 2 + (isWalkingIn && maze.jumpFrom(cell) >= 0 ? 1 : 0)) << locks.size()) + keys;
+		if (!isReached[way]) {
+			isReached[way] = true;
+			stops.push_back({cell, previous, keys, isWalkingIn});
+		}
+	};
+	reach(from, -1, held, false);
+	int last = 0;
+	for (; last < static_cast<int>(stops.size()) && stops[last].cell != goal; ++last) {
+		const Stop stop = stops[last]; // una copia: la lista crece
+		if (const int beyond = maze.jumpFrom(stop.cell); beyond >= 0 && stop.isWalkingIn) {
+			reach(beyond, last, stop.keys, false);
+			continue;
+		}
+		for (int direction = 0; direction < kDirectionCount; ++direction) {
+			const int next = maze.neighborOf(stop.cell, direction);
+			const std::size_t door = next < 0 || maze.hasLink(stop.cell, direction) ? locks.size() : doorBetween(stop.cell, next);
+			if (maze.hasLink(stop.cell, direction) || (door < locks.size() && hasBit(stop.keys, door))) {
+				reach(next, last, stop.keys, true);
 			}
 		}
-		if (door == stage) {
-			return path;
-		}
-		if (opened[door]->hasKey) {
-			path.resize(place); // hasta el otro lado
-			return path;
-		}
-		goal = opened[door]->keyCell;
-		stage = door;
 	}
+	if (last == static_cast<int>(stops.size())) {
+		return {}; // no hay forma de llegar
+	}
+
+	// Solo se quiere el camino hasta lo próximo. Se mira de atrás adelante: una llave cuenta si más allá se cruza su puerta.
+	std::vector<int> path;
+	std::size_t end = 0; // cuántas celdas sobran, contando desde el final
+	unsigned crossed = 0;
+	for (int at = last; at >= 0; at = stops[at].previous) {
+		const int previous = stops[at].previous;
+		const unsigned before = previous < 0 ? held : stops[previous].keys;
+		if ((stops[at].keys & ~before & crossed) != 0) {
+			end = path.size(); // aquí se coge una llave que hace falta
+		}
+		path.push_back(stops[at].cell);
+		if (previous >= 0 && maze.jumpFrom(stops[previous].cell) != stops[at].cell) {
+			const std::size_t door = doorBetween(stops[previous].cell, stops[at].cell);
+			if (door < locks.size()) {
+				crossed |= 1u << door;
+				end = hasBit(held, door) ? path.size() - 1 : end; // y aquí, el otro lado de una puerta que ya se puede abrir
+			}
+		}
+	}
+	path.erase(path.begin(), path.begin() + static_cast<std::ptrdiff_t>(end));
+	std::reverse(path.begin(), path.end());
+	return path;
 }
 
 std::vector<int> findWayOut(Maze maze, std::vector<Lock> locks, int idol) {
