@@ -1,0 +1,40 @@
+#pragma once
+
+#include "core/vec3.h"
+
+#include <optional>
+
+namespace meshmaze {
+
+// Lo que vuela y se ve venir.
+enum class MissileKind {
+	Fireball, // la que lanza un tirador o un jefe (guard.h). Si da a un monstruo de otra clase, se pelean
+	Plasma,	  // una descarga del rifle del jugador
+	Rocket,	  // su cohete, que explota como un barril
+};
+inline constexpr int kMissileKindCount = 3;
+
+// Va recto hasta dar en algo. Lo mueve Session::stepMissiles.
+struct Missile {
+	MissileKind kind = MissileKind::Fireball;
+	std::optional<int> thrower; // qué vigilante lo ha lanzado; si ha sido el jugador, nada
+	int damage = 1;
+	Vec3 position;
+	Vec3 previous; // la de un instante antes, para dibujarlo sin tirones
+	Vec3 direction;		  // mide 1
+	double age = 0;		  // segundos volando
+	double burstAge = -1; // los que hace que reventó; si aún vuela, menos de 0
+
+	bool isFlying() const { return burstAge < 0; }
+};
+
+// Celdas por segundo. El jugador anda a 1,7 y vuela a 1,9: corriendo delante de una bola de fuego, lo alcanza. Las de lo suyo
+// están en weapon.cpp.
+inline constexpr double kFireballSpeed = 2.6;
+// A esta distancia de su línea, da al jugador. En un pasillo queda sitio para apartarse.
+inline constexpr double kFireballReach = 0.22;
+// Lo que se los ve reventar.
+inline constexpr double kBurstSeconds = 0.3;
+inline constexpr double kBlastSeconds = 0.45; // una explosión: la de un barril y la de un cohete
+
+} // namespace meshmaze

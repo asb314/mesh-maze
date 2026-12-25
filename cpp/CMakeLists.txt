@@ -99,6 +99,7 @@ add_executable(mesh_maze_tests
 	tests/supply_tests.cpp
 	tests/teleport_tests.cpp
 	tests/ambush_tests.cpp
+	tests/arsenal_tests.cpp
 	tests/barrel_tests.cpp
 	tests/blueprint_tests.cpp
 	tests/editor_tests.cpp

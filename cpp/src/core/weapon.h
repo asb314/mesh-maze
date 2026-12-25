@@ -2,33 +2,47 @@
 
 #include "core/maze.h"
 
+#include <optional>
 #include <vector>
 
 namespace meshmaze {
 
 // Las armas. Cuál es cada una lo dice kTraits, en weapon.cpp.
-enum class Weapon { Pistol, Shotgun };
-inline constexpr int kWeaponCount = 2;
+enum class Weapon { Pistol, Shotgun, Axe, Plasma, Launcher };
+inline constexpr int kWeaponCount = 5;
 const char* nameWeapon(Weapon weapon); // en el idioma del jugador
 
 struct WeaponTraits {
-	int pellets;	// lo que sale en cada disparo; cada uno que da quita un punto de vida
-	double spread;	// ángulo entre uno y el siguiente, en radianes
-	double help;	// lo que perdona al apuntar: ensancha el blanco esto por cada celda de distancia
-	double seconds; // lo que tarda en poder disparar otra vez
-	int noise;		// a cuántos pasos se oye
-	int loaded;		// los disparos que trae al encontrarla...
-	int box;		// ...y los que da para ella una caja de munición
+	int pellets = 1;	 // lo que sale en cada disparo
+	int damage = 1;		 // los puntos de vida que quita cada uno que da
+	double spread = 0;	 // ángulo entre uno y el siguiente, en radianes
+	double help = 0;	 // lo que perdona al apuntar: ensancha el blanco esto por cada celda de distancia
+	double seconds = 0;	 // lo que tarda en poder disparar otra vez
+	int noise = 0;		 // a cuántos pasos se oye; con 0, nadie lo oye
+	int loaded = 0;		 // los disparos que trae al encontrarla; con 0, no gasta munición
+	int box = 0;		 // y los que da para ella una caja
+	double reach = 0;	 // hasta dónde llega un golpe, en celdas; con 0, es un arma de fuego
+	double speed = 0;	 // las celdas por segundo a las que vuela lo que lanza (missile.h); con 0, da al instante
+
+	bool needsAmmo() const { return loaded > 0; }
 };
 const WeaponTraits& traitsOf(Weapon weapon);
 
-// Lo que hay por el suelo. Las armas, en el orden de Weapon; una caja lleva munición para las dos; y los barriles no se
-// cogen: explotan (barrel.h). Después, el ídolo que abre la salida (escape.h), dos poderes que duran un rato (power.h) y el
-// plano, que enseña el mapa entero. Y un amigo, que espera ahí a que el jugador lo recoja (friend.h).
-enum class ItemKind { Pistol, Shotgun, Ammo, Barrel, Idol, Invisibility, NightVision, Plan, Friend, Medikit, Heart, Armor, Suit, Strength };
-inline constexpr int kItemKindCount = 14;
+// El golpe de un hacha vale por tres si coge por sorpresa (ver Guard::isUnready).
+inline constexpr int kSurprise = 3;
+
+// Lo que hay por el suelo. Una caja lleva munición para todas las armas; y los barriles no se cogen: explotan (barrel.h).
+// Después, el ídolo que abre la salida (escape.h), dos poderes que duran un rato (power.h) y el plano, que enseña el mapa
+// entero. Y un amigo, que espera ahí a que el jugador lo recoja (friend.h).
+enum class ItemKind {
+	Pistol, Shotgun, Ammo, Barrel, Idol, Invisibility, NightVision, Plan, Friend, Medikit, Heart, Armor, Suit, Strength,
+	Axe, Plasma, Launcher,
+};
+inline constexpr int kItemKindCount = 17;
+ItemKind itemOf(Weapon weapon);
+std::optional<Weapon> weaponOf(ItemKind kind); // vacío si no es un arma
 inline bool isWeapon(ItemKind kind) {
-	return kind == ItemKind::Pistol || kind == ItemKind::Shotgun;
+	return weaponOf(kind).has_value();
 }
 inline bool isPower(ItemKind kind) {
 	return (kind >= ItemKind::Invisibility && kind <= ItemKind::Plan) || kind == ItemKind::Suit || kind == ItemKind::Strength;

@@ -21,10 +21,6 @@ std::pair<int, int> cellOf(const Picture& picture, Sheet sheet) {
 	return {picture.width / planOf(sheet).columns, picture.height / planOf(sheet).rows};
 }
 
-bool isHeld(Sheet sheet) {
-	return sheet == Sheet::Pistol || sheet == Sheet::Shotgun;
-}
-
 } // namespace
 
 TEST_CASE("Cada hoja trae todos sus dibujos, con los pies en el suelo y sin tocar al de al lado") {

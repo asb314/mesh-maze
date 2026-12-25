@@ -197,7 +197,7 @@ Progress Progress::fromText(const std::string& text) {
 			read(level.spiders, 0, kMaxGuards - level.guards);
 			read(level.plainDoors, 0, kMaxPlainDoors);
 			read(level.secrets, 0, kMaxSecrets);
-			read(level.weapons, 0, kWeaponCount);
+			read(level.weapons, 0, kMostWeapons);
 			readFlag(level.hasWindows);
 			read(level.levers, 0, level.doors);
 			read(level.teleports, 0, kMaxTeleports);

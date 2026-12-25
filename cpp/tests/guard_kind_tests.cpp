@@ -61,10 +61,10 @@ TEST_CASE("Un tirador se para, apunta y lanza una bola de fuego que quita un cor
 		const Vec3 post = session.guards()[0].position();
 		play(session, 0.9); // la sorpresa y apuntar
 		CHECK(session.guards()[0].isAiming());
-		CHECK(session.fireballs().empty());
+		CHECK(session.missiles().empty());
 		CHECK(session.guards()[0].position() == post); // quieto
 		play(session, 0.5);
-		REQUIRE(session.fireballs().size() == 1);
+		REQUIRE(session.missiles().size() == 1);
 		CHECK(countEvents(session, GameEvent::FireballThrown) == 1);
 		CHECK_FALSE(session.guards()[0].isAiming());
 		CHECK(session.hearts() == kHearts);
@@ -82,7 +82,7 @@ TEST_CASE("Una bola de fuego se esquiva apartándose, y revienta contra la pared
 		CAPTURE(aside.down);
 		Session session(createCorridor(8, 5, GuardKind::Shooter));
 		enterView(session);
-		while (session.fireballs().empty()) {
+		while (session.missiles().empty()) {
 			session.step({0.001, 0, false, false}, kFrame);
 		}
 		play(session, 0.25, aside);
@@ -105,11 +105,11 @@ TEST_CASE("Con tres bolas de fuego se vuelve al principio; en el inicio y con el
 	CHECK(session.timesCaught() == 1);
 	CHECK(session.currentCell() == session.maze().start);
 	CHECK(session.hearts() == kHearts);
-	CHECK(session.fireballs().empty());
+	CHECK(session.missiles().empty());
 
 	Session safe(createCorridor(8, 5, GuardKind::Shooter));
 	enterView(safe);
-	while (safe.fireballs().empty()) {
+	while (safe.missiles().empty()) {
 		safe.step({0.001, 0, false, false}, kFrame);
 	}
 	REQUIRE(Bot(safe).goTo(0)); // de vuelta al inicio
@@ -139,7 +139,7 @@ TEST_CASE("Darle a un tirador mientras apunta le estropea el tiro, y de cerca no
 	session.step({0.001, 0, false, false, true}, kFrame);
 	CHECK(session.guards()[0].isInPain());
 	CHECK_FALSE(session.guards()[0].isAiming());
-	CHECK(session.fireballs().empty());
+	CHECK(session.missiles().empty());
 
 	Guard guard(plan.layout, 5, {5}, "prueba", false, GuardKind::Shooter);
 	for (int i = 0; i < 100; ++i) {
@@ -164,7 +164,7 @@ TEST_CASE("Una bola de fuego rompe el vidrio y sigue, enciende un barril y no at
 	Session door(plan);
 	REQUIRE(Bot(door).goTo(1));
 	play(door, 4);
-	CHECK(door.fireballs().empty()); // no lo ve
+	CHECK(door.missiles().empty()); // no lo ve
 
 	// El jugador se arrima al lado del barril, que está detrás, y se aparta cuando la bola ya viene.
 	plan = createCorridor(8, 5, GuardKind::Shooter);
@@ -175,7 +175,7 @@ TEST_CASE("Una bola de fuego rompe el vidrio y sigue, enciende un barril y no at
 	const double toward = side[2] > 0 ? 1 : -1; // mirando al este, la derecha es el sur
 	barrel.turn(std::numbers::pi / 2 - barrel.look().yaw, 0);
 	play(barrel, 0.4, {0, toward, false, false});
-	while (barrel.fireballs().empty()) {
+	while (barrel.missiles().empty()) {
 		barrel.step({0.001, 0, false, false}, kFrame);
 	}
 	play(barrel, 0.4, {0, -toward, false, false});

@@ -94,6 +94,12 @@ std::vector<ItemPlan> placeItems(Blueprint blueprint, int weapons) {
 	if (weapons > 1 && !place(ItemKind::Shotgun, 2 * kSafeSteps, 4 * kSafeSteps, true)) {
 		place(ItemKind::Shotgun, 1, kUnreachable - 1, true); // si hay una puerta cerca, no queda nada tan lejos
 	}
+	if (weapons > 2) { // el hacha, cerca; las otras dos, bien adentro
+		place(ItemKind::Axe, 1, 2 * kSafeSteps, true);
+		for (const ItemKind kind : {ItemKind::Plasma, ItemKind::Launcher}) {
+			place(kind, 3 * kSafeSteps, kUnreachable - 1, true) || place(kind, 1, kUnreachable - 1, true);
+		}
+	}
 	return blueprint.items;
 }
 
@@ -214,7 +220,14 @@ bool Blueprint::hasGuard(GuardKind kind) const {
 }
 
 bool Blueprint::hasWeapons() const {
-	return hasItem(ItemKind::Pistol) || hasItem(ItemKind::Shotgun);
+	return std::any_of(items.begin(), items.end(), [](const ItemPlan& item) { return isWeapon(item.kind); });
+}
+
+bool Blueprint::usesAmmo() const {
+	return std::any_of(items.begin(), items.end(), [](const ItemPlan& item) {
+		const std::optional<Weapon> weapon = weaponOf(item.kind);
+		return weapon && traitsOf(*weapon).needsAmmo();
+	});
 }
 
 bool Blueprint::hasItem(ItemKind kind) const {
@@ -222,7 +235,7 @@ bool Blueprint::hasItem(ItemKind kind) const {
 }
 
 bool Blueprint::takesHearts() const {
-	return hasFires() || !traps.empty() || hasItem(ItemKind::Barrel) || hasGuard(GuardKind::Spider) || hasGuard(GuardKind::Shooter) || hasGuard(GuardKind::Boss);
+	return hasFires() || !traps.empty() || hasItem(ItemKind::Barrel) || hasItem(ItemKind::Launcher) || hasGuard(GuardKind::Spider) || hasGuard(GuardKind::Shooter) || hasGuard(GuardKind::Boss);
 }
 
 int Blueprint::idolCell() const {

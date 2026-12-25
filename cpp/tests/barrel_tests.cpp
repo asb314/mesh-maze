@@ -330,14 +330,14 @@ TEST_CASE("La revisión avisa de los barriles sin arma y de las paredes agrietad
 	plan.items.back().cell = 6; // en la celda de al lado también vale
 	CHECK(listProblems(plan).empty());
 	plan.items.back().cell = 7;
-	CHECK(listProblems(plan) == std::vector<std::string>{"There is a cracked wall with no barrel next to it"});
+	CHECK(listProblems(plan) == std::vector<std::string>{"There is a cracked wall, but no barrel next to it and no rocket launcher"});
 	plan.items = {{ItemKind::Barrel, 5}};
 	CHECK(listProblems(plan) == std::vector<std::string>{"There are barrels, but no weapon to shoot them"});
 
 	// Con una puerta sin llave en medio, la explosión no llega.
 	plan = withDoor(withDoor(createCorridor({5}), {5, South, true, true}), {5, East});
 	plan.items.back().cell = 6;
-	CHECK(listProblems(plan) == std::vector<std::string>{"There is a cracked wall with no barrel next to it"});
+	CHECK(listProblems(plan) == std::vector<std::string>{"There is a cracked wall, but no barrel next to it and no rocket launcher"});
 
 	// Si solo se sale por ahí, no vale: podría quedarse sin munición.
 	Blueprint blocked = createCorridor({4});

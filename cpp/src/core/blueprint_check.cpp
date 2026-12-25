@@ -176,13 +176,13 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 
 	for (const ItemPlan& item : blueprint.items) {
 		if (item.kind != ItemKind::Barrel && item.kind != ItemKind::Idol && withLuck[item.cell] == kUnreachable) {
-			minor.push_back({false, isPower(item.kind) ? tr("There is a power that can't be reached") : item.kind >= ItemKind::Medikit ? tr("There is a medikit, a heart or an armor that can't be reached") : item.kind == ItemKind::Friend ? tr("There is a friend who can't be reached") : tr("There is a weapon or a box of ammunition that can't be reached"), item.cell});
+			minor.push_back({false, isPower(item.kind) ? tr("There is a power that can't be reached") : !isWeapon(item.kind) && item.kind >= ItemKind::Medikit ? tr("There is a medikit, a heart or an armor that can't be reached") : item.kind == ItemKind::Friend ? tr("There is a friend who can't be reached") : tr("There is a weapon or a box of ammunition that can't be reached"), item.cell});
 			break; // con una basta: al arreglarla se verá la siguiente
 		}
 	}
 	for (const ItemPlan& item : blueprint.items) {
-		if (!blueprint.hasWeapons() && (item.kind == ItemKind::Barrel || item.kind == ItemKind::Ammo)) {
-			minor.push_back({false, item.kind == ItemKind::Barrel ? tr("There are barrels, but no weapon to shoot them") : tr("There is ammunition, but no weapon"), item.cell});
+		if ((item.kind == ItemKind::Barrel && !blueprint.hasWeapons()) || (item.kind == ItemKind::Ammo && !blueprint.usesAmmo())) {
+			minor.push_back({false, item.kind == ItemKind::Barrel ? tr("There are barrels, but no weapon to shoot them") : tr("There is ammunition, but no weapon that uses it"), item.cell});
 			break;
 		}
 	}
@@ -212,8 +212,8 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		const bool isDoomed = std::any_of(blueprint.items.begin(), blueprint.items.end(), [&](const ItemPlan& item) {
 			return item.kind == ItemKind::Barrel && isInBlast(closed, listBlastCells(closed, item.cell), door.cell, door.direction);
 		});
-		if (door.isCracked && !isDoomed) {
-			minor.push_back({false, tr("There is a cracked wall with no barrel next to it"), door.cell});
+		if (door.isCracked && !isDoomed && !blueprint.hasItem(ItemKind::Launcher)) {
+			minor.push_back({false, tr("There is a cracked wall, but no barrel next to it and no rocket launcher"), door.cell});
 			break;
 		}
 	}
@@ -241,8 +241,9 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		}
 	}
 
-	// Si uno lanza bolas y hay otro de distinta clase, se los puede hacer pelear, y entonces dejan pasar.
-	const bool canFight = std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [&](const GuardPlan& thrower) {
+	// Con un hacha, que no se gasta, siempre se puede con él. Y si uno lanza bolas y hay otro de distinta clase, se los puede hacer
+	// pelear, y entonces dejan pasar.
+	const bool canFight = blueprint.hasItem(ItemKind::Axe) || std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [&](const GuardPlan& thrower) {
 		const bool isThrower = thrower.kind == GuardKind::Shooter || thrower.kind == GuardKind::Boss;
 		return isThrower && std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [&](const GuardPlan& other) { return other.kind != thrower.kind; });
 	});

@@ -17,7 +17,7 @@ inline constexpr double kGuardReach = 0.4;
 // Los tiros que aguantan: uno de pistola o un perdigón de escopeta quitan uno.
 inline constexpr int kGuardHealth = 4;
 inline constexpr int kSpiderHealth = 8;
-inline constexpr int kBossHealth = 24;
+inline constexpr int kBossHealth = 30;
 
 // Los segundos que descansa una araña después de picar.
 inline constexpr double kGuardRest = 2.5;
@@ -26,7 +26,7 @@ inline constexpr double kGuardRest = 2.5;
 enum class GuardKind {
 	Plain,	 // persigue al jugador y, si lo toca, lo atrapa
 	Spider,	 // una araña grande: pica en vez de atrapar, y lleva a sus hijas detrás
-	Shooter, // un tirador: desde lejos, le lanza bolas de fuego (fireball.h)
+	Shooter, // un tirador: desde lejos, le lanza bolas de fuego (missile.h)
 	Hunter,	 // un cazador: cuando otro persigue al jugador, va a cortarle el paso (ver Session::callHunters)
 	Boss,	 // un jefe: aguanta mucho, ve de más lejos y lanza las bolas de tres en tres. Mientras vive, la salida está cerrada
 };
@@ -77,6 +77,7 @@ public:
 	bool isStriking() const; // le acaba de pegar
 	int health() const { return std::max(0, m_health); }
 	bool isChasing() const { return m_memory > 0; }
+	bool isUnready() const { return !isChasing() || m_pause > 0; } // no lo ha visto, o aún no ha reaccionado
 	bool isSearching() const { return m_isSearching && !m_isCutting; } // va hacia donde ha oído un disparo
 	bool isCutting() const { return m_isCutting; }					   // va a cortarle el paso
 	bool isLooking() const { return isSearching() && m_isLooking; }	   // lo busca por los alrededores

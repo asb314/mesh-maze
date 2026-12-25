@@ -21,13 +21,14 @@ uniform float nightVision;  // con la visión nocturna, la luz que hay como poco
 uniform float time;         // segundos
 uniform vec3 fogSize;       // las medidas del laberinto; con 0, no hay niebla
 uniform sampler3D fog;      // en cada celda, lo espesa que es y la luz que hay
-uniform vec4 guards[6];     // vigilantes y bolas de fuego: posición y fuerza de su luz; con fuerza 0, no hay (ver kMaxRedLights)
+uniform vec4 guards[6];     // vigilantes y lo que vuela: posición y fuerza de su luz; negativa, azul, y con 0 no hay (ver kMaxRedLights)
 
 const int XRAY = 0;
 const int PANEL = 1;
 const int SOLID = 2;
 const int DOOM = 3;
 const vec3 GUARD_COLOR = vec3(1.0, 0.13, 0.08);
+const vec3 PLASMA_COLOR = vec3(0.2, 0.4, 1.0);
 const vec3 LAMP_COLOR = vec3(1.0, 0.8, 0.48);
 // De dónde sale la luz del jugador, contado desde el ojo. Justo en él, el relieve no haría sombra.
 const vec3 LAMP_OFFSET = vec3(0.1, 0.15, 0.07);
@@ -59,7 +60,12 @@ float fadeDoomLight(float room, float flashlight) {
 // La luz de un vigilante a `range` celdas de él. Llega poco más allá de la suya.
 float guardLight(vec4 guard, float range) {
 	float reach = max(1.0 - range / 1.7, 0.0);
-	return guard.w * reach * reach;
+	return abs(guard.w) * reach * reach;
+}
+
+// Y con su color.
+vec3 guardGlow(vec4 guard, float range) {
+	return (guard.w < 0.0 ? PLASMA_COLOR : GUARD_COLOR) * guardLight(guard, range);
 }
 
 const vec3 FOG_COLOR = vec3(0.4, 0.44, 0.5);
@@ -91,7 +97,7 @@ vec4 getFog(vec3 offset) {
 			float pass = exp(-air.x * FOG_THICKNESS * (1.0 + 0.22 * wisp) * (to - from));
 			vec3 light = FOG_COLOR * (max(air.y, nightVision) + 0.6 * flash + 0.7 * flashlightAt(place));
 			for (int j = 0; j < 6; ++j) {
-				light += 0.5 * GUARD_COLOR * guardLight(guards[j], length(guards[j].xyz - point));
+				light += 0.5 * guardGlow(guards[j], length(guards[j].xyz - point));
 			}
 			total.rgb += total.a * (1.0 - pass) * light;
 			total.a *= pass;
@@ -222,14 +228,14 @@ vec3 lightExit(vec3 color, vec3 lit) {
 
 // La luz roja de los vigilantes. No llega a las caras que le dan la espalda: así no se cuela por detrás de una pared.
 vec3 lightGuards() {
-	float total = 0.0;
+	vec3 total = vec3(0.0);
 	for (int i = 0; i < 6; ++i) {
 		vec3 way = guards[i].xyz - vOffset - eye;
 		// El panel mira hacia el jugador; si el vigilante está al otro lado, no lo alumbra.
 		bool isFacing = way[vAxis] * vOffset[vAxis] < 0.0;
-		total += isFacing ? guardLight(guards[i], length(way)) : 0.0;
+		total += isFacing ? guardGlow(guards[i], length(way)) : vec3(0.0);
 	}
-	return GUARD_COLOR * total;
+	return total;
 }
 
 // Pasa una dirección a los ejes de la textura: horizontal, vertical y hacia el jugador.
@@ -571,7 +577,7 @@ void main() {
 	vec3 glow = vec3(0.0);
 	for (int i = 0; i < 6; ++i) {
 		vec3 way = guards[i].xyz - vOffset - eye;
-		glow += GUARD_COLOR * guardLight(guards[i], length(way)) * max(dot(normal, normalize(way)), 0.0);
+		glow += guardGlow(guards[i], length(way)) * max(dot(normal, normalize(way)), 0.0);
 	}
 	float room = roomLight(vLight, range);
 	float flashlight = flashlightAt(vOffset);
@@ -842,7 +848,7 @@ void main() {
 
 	vec3 glow = vec3(0.0);
 	for (int i = 0; i < 6; ++i) {
-		glow += GUARD_COLOR * guardLight(guards[i], length(guards[i].xyz - vOffset - eye));
+		glow += guardGlow(guards[i], length(guards[i].xyz - vOffset - eye));
 	}
 	float room = roomLight(vLight.x, range);
 	float flashlight = flashlightAt(vOffset);

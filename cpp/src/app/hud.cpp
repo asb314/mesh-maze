@@ -53,8 +53,7 @@ void drawSight(Canvas& canvas, const Session& session, Weapon weapon) {
 	const float middleX = canvas.width() / 2;
 	const float middleY = Canvas::kHeight / 2;
 	const auto kick = static_cast<float>(10 * std::max(0.0, 1 - session.secondsSinceShot() / 0.25));
-	const bool isEmpty = session.ammoOf(weapon) == 0 && !session.hasEndlessAmmo();
-	const Rgba color = isEmpty ? palette::kTextOff : session.isOnTarget() ? palette::kRed : palette::kText;
+	const Rgba color = !session.isLoaded(weapon) ? palette::kTextOff : session.isOnTarget() ? palette::kRed : palette::kText;
 	// Con un borde oscuro, para que se vea también sobre una pared clara. Las medidas, desde el centro.
 	const auto paint = [&](float x, float y, float width, float height, const Rgba& ink) {
 		constexpr float kEdge = 1.5f;
@@ -191,6 +190,28 @@ void drawItemIcon(Canvas& canvas, float x, float y, ItemKind kind, const Rgba& c
 	case ItemKind::Strength: // una esfera con lo que multiplica
 		fill(3, -12, 24, 24, 12);
 		canvas.drawTextIn({x + 3 * size, y - 12 * size, 24 * size, 24 * size}, "×" + std::to_string(kStrength), 16 * size, palette::kDark);
+		break;
+	case ItemKind::Axe: // el mango, inclinado, y la hoja
+		for (int part = 0; part < 9; ++part) {
+			fill(10 + 1.7f * static_cast<float>(part), -11 + 2.7f * static_cast<float>(part), 4, 4, 1);
+		}
+		fill(9, -13, 9, 8, 1);
+		fill(3, -14, 8, 13, 3);
+		break;
+	case ItemKind::Plasma: // el cañón con sus bobinas, la caja y la empuñadura
+		fill(1, -6, 28, 8, 2);
+		for (const float left : {13.0f, 18.0f, 23.0f}) {
+			canvas.fillRect({x + left * size, y - 4 * size, 2.5f * size, 4 * size}, palette::kDark);
+		}
+		fill(5, 1, 5, 8, 1.5f);
+		fill(13, 1, 9, 4, 1);
+		break;
+	case ItemKind::Launcher: // el tubo, con la boca más ancha, y la empuñadura
+		fill(0, -7, 26, 8, 2);
+		fill(24, -10, 6, 14, 2);
+		canvas.fillRect({x + 26.5f * size, y - 7 * size, 2 * size, 8 * size}, palette::kDark, size);
+		fill(8, 0, 5, 9, 1.5f);
+		fill(16, 0, 4, 6, 1.5f);
 		break;
 	case ItemKind::Plan: // una hoja con un camino
 		fill(3, -10, 24, 20, 2);
@@ -607,25 +628,37 @@ void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::s
 	}
 	drawSight(canvas, session, *held);
 
+	// La que lleva en la mano, a lo ancho; las demás se reparten el resto del sitio, que en una ventana estrecha no hay más.
 	constexpr float kSlot = 84;
+	constexpr float kSpare = 150;
+	constexpr float kSmallest = 60; // más estrecha que esto, la munición va debajo del dibujo y no cabe la tecla
 	std::vector<Weapon> weapons;
-	for (const Weapon weapon : {Weapon::Pistol, Weapon::Shotgun}) {
-		if (session.hasWeapon(weapon)) {
-			weapons.push_back(weapon);
+	for (int i = 0; i < kWeaponCount; ++i) {
+		if (session.hasWeapon(static_cast<Weapon>(i))) {
+			weapons.push_back(static_cast<Weapon>(i));
 		}
 	}
+	const auto others = static_cast<float>(weapons.size() - 1);
+	const float room = others > 0 ? std::min(kSlot, kSpare / others - 5) : 0;
 	const float top = Canvas::kHeight - 66;
-	canvas.fillRect({14, top, static_cast<float>(weapons.size()) * (kSlot + 5) + 7, 60}, palette::kPanel, 12);
-	for (std::size_t i = 0; i < weapons.size(); ++i) {
-		const bool isHeld = weapons[i] == *held;
-		const int ammo = session.ammoOf(weapons[i]);
-		const Rect slot = {20 + static_cast<float>(i) * (kSlot + 5), top + 6, kSlot, 48};
+	canvas.fillRect({14, top, kSlot + others * (room + 5) + 12, 60}, palette::kPanel, 12);
+	float left = 20;
+	for (const Weapon weapon : weapons) {
+		const bool isHeld = weapon == *held;
+		const Rect slot = {left, top + 6, isHeld ? kSlot : room, 48};
+		left += slot.w + 5;
 		canvas.fillRect(slot, isHeld ? palette::kGold : palette::kButton, 7);
 		const Rgba& ink = isHeld ? palette::kDark : palette::kText;
-		drawItemIcon(canvas, slot.x + 8, slot.y + 17, static_cast<ItemKind>(weapons[i]), ink);
-		const bool isEmpty = ammo == 0 && !session.hasEndlessAmmo();
 		const Rgba empty = isHeld ? Rgba{0.65f, 0.05f, 0.02f} : palette::kRed;
-		canvas.drawText(session.hasEndlessAmmo() ? "∞" : std::to_string(ammo), 22, slot.x + kSlot - 9, slot.y + 2, isEmpty ? empty : ink, Align::Right);
+		const Rgba& count = session.isLoaded(weapon) ? ink : empty;
+		const std::string ammo = !traitsOf(weapon).needsAmmo() ? "" : session.hasEndlessAmmo() ? "∞" : std::to_string(session.ammoOf(weapon));
+		if (slot.w < kSmallest) {
+			drawItemIcon(canvas, slot.x + (slot.w - 30) / 2, slot.y + 15, itemOf(weapon), ink);
+			canvas.drawTextIn({slot.x, slot.y + 28, slot.w, 18}, ammo, 15, count);
+			continue;
+		}
+		drawItemIcon(canvas, slot.x + 8, slot.y + 17, itemOf(weapon), ink);
+		canvas.drawText(ammo, 22, slot.x + slot.w - 9, slot.y + 2, count, Align::Right);
 		canvas.drawTextIn({slot.x, slot.y + 29, slot.w, 18}, labels[isHeld ? 0 : 1], 14, isHeld ? palette::kDark : palette::kTextDim);
 	}
 }

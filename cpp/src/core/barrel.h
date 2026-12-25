@@ -22,7 +22,7 @@ inline constexpr double kFuseSeconds = 0.22; // lo que arde: en una cadena, se v
 // Hasta dónde hace daño la explosión, en celdas. Llega al centro de cualquiera de las vecinas.
 inline constexpr double kBlastReach = 1.4;
 
-// Las celdas a las que llega la explosión de un barril: la suya y las vecinas a las que hay paso.
+// Las celdas a las que llega una explosión, la de un barril o la de un cohete: la suya y las vecinas a las que hay paso.
 std::vector<int> listBlastCells(const Maze& maze, int cell);
 // ¿Caería esa pared agrietada? Basta con que dé a una de esas celdas.
 bool isInBlast(const Maze& maze, const std::vector<int>& cells, int wallCell, int direction);

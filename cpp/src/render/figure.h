@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/look.h"
+#include "core/missile.h"
 #include "core/traveler.h"
 #include "core/vec3.h"
 
@@ -13,9 +14,9 @@ enum class FigureKind {
 	Friend, // el del jugador; con `isInPain`, está disparando
 	Ghost,	// el jugador, en su mejor partida (core/ghost.h)
 	Item,	// un arma, munición o un poder que nadie ha cogido; `variant` es su ItemKind (core/weapon.h)
-	Barrel, // uno de los que explotan; con `isInPain`, está ardiendo
+	Barrel, // uno de los que explotan; con `isInPain`, está ardiendo. Con `variant` 1, la explosión de un cohete
 	Impact, // donde ha dado una bala; con `variant` 1, sangre
-	Fireball, // la que lanza un tirador o un jefe
+	Missile, // algo que vuela (core/missile.h); `variant` es su MissileKind
 	Held,	// el arma que lleva el jugador; `variant` es su Weapon
 };
 inline constexpr int kFigureVariants = 3; // aspectos distintos de cada criatura
@@ -47,9 +48,9 @@ struct Figure {
 enum class Sheet {
 	Serpent, Worm, Brute, Trilobite, Soldier, Marine, Walker, Orb, Spider, Sailor,
 	SerpentDeath, WormDeath, BruteDeath, TrilobiteDeath, SoldierDeath, SpiderDeath,
-	Items, Impacts, Barrel, Fireball, Pistol, Shotgun, Colossus, ColossusDeath,
+	Items, Impacts, Barrel, Fireball, Pistol, Shotgun, Colossus, ColossusDeath, Axe, Plasma, Launcher, PlasmaBolt, Rocket,
 };
-inline constexpr int kSheetCount = 24;
+inline constexpr int kSheetCount = 29;
 struct SheetPlan {
 	const char* file;
 	int columns;
@@ -58,10 +59,9 @@ struct SheetPlan {
 	double height; // lo que mide un dibujo, en celdas del laberinto; un arma en la mano, en medias pantallas
 };
 const SheetPlan& planOf(Sheet sheet);
+bool isHeld(Sheet sheet); // ¿es un arma en la mano?
 
 Sheet sheetOf(const Figure& figure);
-
-inline constexpr double kBlastSeconds = 0.45; // lo que dura una explosión a la vista
 
 // Una lámina ya colocada.
 struct Board {

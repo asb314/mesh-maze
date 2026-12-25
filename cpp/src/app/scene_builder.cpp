@@ -39,6 +39,7 @@ constexpr double kSparkRange = 7;
 constexpr double kTrapRange = 12;
 // Lo que alumbra una explosión: durante cuántos segundos y hasta cuántas celdas.
 constexpr double kBlastLight = 0.4;
+constexpr double kMuzzle = 0.3; // más cerca de los ojos que esto, no se dibuja lo que sale del arma
 constexpr double kBlastLightRange = 7;
 
 // Qué celdas se enseñan. En la partida, todas; en el mapa, las que se han visto.
@@ -179,7 +180,26 @@ void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time) {
 		trace({{0.03, 0.09}, {-0.04, 0}, {0.03, 0}, {-0.03, -0.09}}, palette::kHint);
 		return;
 	}
+	if (kind == ItemKind::Axe) { // el mango y la hoja, con su filo
+		trace({{0.1, -0.18}, {-0.04, 0.15}}, color);
+		trace({{0, 0.13}, {-0.12, 0.13}, {-0.17, 0.02}, {-0.12, -0.05}, {0.04, 0.05}}, color);
+		trace({{0, 0.13}, {0.04, 0.05}}, color);
+		return;
+	}
 	const auto at = [&](double x, double y) { return base + side * x + Vec3{0, y, 0}; };
+	if (kind == ItemKind::Plasma || kind == ItemKind::Launcher) { // un cuerpo grueso; el del cohete, con la boca abierta
+		const double tip = kind == ItemKind::Launcher ? 0.26 : 0.2;
+		trace({{-0.2, 0}, {-0.2, 0.09}, {tip, 0.09}, {tip, 0}, {-0.2, 0}}, color);
+		scene.addLine(at(-0.05, 0), at(-0.08, -0.1), color, 7); // la empuñadura
+		if (kind == ItemKind::Launcher) {
+			trace({{tip, 0.09}, {tip + 0.05, 0.12}, {tip + 0.05, -0.03}, {tip, 0}}, color);
+		} else {
+			for (const double x : {-0.1, 0.0, 0.1}) { // las bobinas
+				scene.addLine(at(x, 0.01), at(x, 0.08), palette::kPlasma, 4);
+			}
+		}
+		return;
+	}
 	const bool isLong = kind == ItemKind::Shotgun;
 	const double tip = isLong ? 0.28 : 0.15;
 	const double back = isLong ? -0.12 : -0.1;
@@ -216,7 +236,13 @@ void addItems(Scene& scene, const Session& session, WallView view, double time) 
 	}
 }
 
-// Los barriles, y las explosiones de los que revientan, que alumbran todo alrededor.
+// Una explosión alumbra todo alrededor.
+void addBlastLight(Scene& scene, const Vec3& position, double seconds) {
+	const double closeness = std::max(0.0, 1 - length(position - scene.camera.eye) / kBlastLightRange);
+	scene.flash = std::max(scene.flash, 1.6 * closeness * (1 - seconds / kBlastLight));
+}
+
+// Los barriles, y las explosiones de los que revientan.
 void addBarrels(Scene& scene, const Session& session) {
 	for (const Barrel& barrel : session.barrels()) {
 		const bool isGone = barrel.state == Barrel::State::Gone;
@@ -233,8 +259,7 @@ void addBarrels(Scene& scene, const Session& session) {
 			.age = isGone ? barrel.seconds : -1,
 		});
 		if (isGone) {
-			const double closeness = std::max(0.0, 1 - length(center - scene.camera.eye) / kBlastLightRange);
-			scene.flash = std::max(scene.flash, 1.6 * closeness * (1 - barrel.seconds / kBlastLight));
+			addBlastLight(scene, center, barrel.seconds);
 		}
 	}
 }
@@ -363,18 +388,43 @@ void addTraps(Scene& scene, const Session& session, double blend) {
 	}
 }
 
-// Las bolas de fuego. Alumbran a su alrededor mientras vuelan y, al reventar, se apagan.
-void addFireballs(Scene& scene, const Session& session, double blend) {
-	for (const Fireball& ball : session.fireballs()) {
-		const Vec3 position = ball.previous + (ball.position - ball.previous) * blend;
+// Las bolas de fuego y lo que lanza el jugador. Alumbran a su alrededor mientras vuelan y, al reventar, se apagan; un cohete explota.
+void addMissiles(Scene& scene, const Session& session, double blend) {
+	int blueLights = 0;
+	for (const Missile& missile : session.missiles()) {
+		const bool isPlasma = missile.kind == MissileKind::Plasma;
+		const bool isRocket = missile.kind == MissileKind::Rocket;
+		Vec3 position = missile.previous + (missile.position - missile.previous) * blend;
+		if (isRocket && !missile.isFlying()) {
+			// La explosión llena el pasillo: junto a una pared, la cortaría. De cerca no se aparta tanto, que se vería a un lado.
+			const double share = 0.6 * std::min(length(position - scene.camera.eye) / 2, 1.0);
+			position = position + (centerOf(session.maze().cellOf(session.walls().indexAt(position))) - position) * share;
+			scene.figures.push_back({.kind = FigureKind::Barrel, .variant = 1, .isFloating = true, .stance = {.position = position}, .age = missile.burstAge});
+			addBlastLight(scene, position, missile.burstAge);
+			continue;
+		}
+		if (!missile.thrower && missile.isFlying()) {
+			// Sale del arma, que está más abajo que los ojos, y enseguida se pone en su línea. Recién salido taparía todo.
+			const double way = length(position - scene.camera.eye);
+			if (way < kMuzzle) {
+				continue;
+			}
+			position = position - basisOf(scene.camera.look).up * (0.16 * std::max(0.0, 1 - missile.age / 0.3));
+		}
 		scene.figures.push_back({
-			.kind = FigureKind::Fireball,
+			.kind = FigureKind::Missile,
+			.variant = static_cast<int>(missile.kind),
 			.isFloating = true,
-			.stance = {.position = position},
+			.stance = {.position = position, .yaw = std::atan2(missile.direction[0], -missile.direction[2])},
 			.light = 1,
-			.age = ball.burstAge,
+			.age = missile.burstAge,
 		});
-		scene.guardLights.push_back({position, 1.2 * (1 - std::max(0.0, ball.burstAge) / kBurstSeconds)});
+		const double strength = 1.2 * (1 - std::max(0.0, missile.burstAge) / kBurstSeconds);
+		if (!isPlasma) {
+			scene.guardLights.push_back({position, strength});
+		} else if (++blueLights <= 2) { // las más lejanas; todas juntas dejarían sin luz a los demás
+			scene.guardLights.push_back({position, -strength});
+		}
 	}
 }
 
@@ -443,7 +493,9 @@ void addShooting(Scene& scene, const Session& session) {
 	if (!weapon) {
 		return;
 	}
-	scene.flash = std::max(scene.flash, 1 - session.secondsSinceShot() / kFlashSeconds);
+	if (session.isFlashing()) {
+		scene.flash = std::max(scene.flash, 1 - session.secondsSinceShot() / kFlashSeconds);
+	}
 	const double sway = 5 * session.walked();
 	const double lower = std::max(0.0, 1 - session.secondsSinceDraw() / kDrawSeconds);
 	scene.figures.push_back({
@@ -820,7 +872,7 @@ Scene buildPlayScene(
 	if (ghost) {
 		addGhost(scene, session, *ghost);
 	}
-	addFireballs(scene, session, blend);
+	addMissiles(scene, session, blend);
 	addTraps(scene, session, blend);
 	addShooting(scene, session);
 	addSpiderlings(scene, session, blend, time);

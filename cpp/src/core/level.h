@@ -28,6 +28,7 @@ inline constexpr int kMaxPowers = 3;
 inline constexpr int kMaxSupplies = 6;
 inline constexpr int kMaxFogs = 5;
 inline constexpr int kMaxTraps = 5;
+inline constexpr int kMostWeapons = 3; // ver Level::weapons
 
 // Los vigilantes que van al azar no hacen la ronda tan cerca del inicio.
 inline constexpr int kSafeSteps = 4;
@@ -49,7 +50,7 @@ struct Level {
 	int spiders = 0; // arañas grandes; con los vigilantes, no más de kMaxGuards
 	int plainDoors = 0; // puertas sin llave, repartidas por todo el laberinto
 	int secrets = 0;	// puertas secretas: atajos que hay que descubrir
-	int weapons = 0;	// armas que se encuentran: 1, una pistola; 2, también una escopeta; y con ellas, munición y barriles que explotan
+	int weapons = 0;	// armas que se encuentran: 1, una pistola; 2, también una escopeta; 3, todas. Con ellas, munición y barriles que explotan
 	bool hasWindows = true;
 	int levers = 0; // cuántas de las puertas de color se abren con una palanca, y no con su llave
 	int teleports = 0; // parejas de teletransportes: atajos entre dos callejones

@@ -22,7 +22,7 @@ struct Order {
 		Hint,
 		Push,
 		Flashlight,
-		Weapon,
+		Weapon,		// `a`: 0, coge la siguiente; -1, la anterior; y si no, esa, contando desde 1
 		Cheats,		// `a`: un bit por truco
 		Check,		// no manda nada: `a`, `b` y `c` dicen dónde tiene que estar, en milésimas (ver giveOrder)
 	};

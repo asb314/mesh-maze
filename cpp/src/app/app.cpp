@@ -459,6 +459,10 @@ void App::playEvents(double seconds) {
 		case GameEvent::FireballBurst:
 		case GameEvent::NailsStuck:
 		case GameEvent::GuardStruck:
+		case GameEvent::AxeSwung:
+		case GameEvent::AxeStuck:
+		case GameEvent::PlasmaFired:
+		case GameEvent::RocketFired:
 			break; // esto solo suena (playRecordings) o ya está hecho
 		case GameEvent::GuardAlerted:
 			m_sounds.play(Sound::Alert);
@@ -615,6 +619,18 @@ void App::playRecordings(const std::vector<GameEvent>& events, double seconds) {
 	if (has({GameEvent::ShotgunFired})) {
 		m_sounds.playRecording("shotgun", kOwn);
 	}
+	if (has({GameEvent::PlasmaFired})) {
+		m_sounds.playRecording("plasma", kOwn);
+	}
+	if (has({GameEvent::RocketFired})) {
+		m_sounds.playRecording("rocket", kOwn);
+	}
+	if (has({GameEvent::AxeSwung})) {
+		m_sounds.playRecording("axe_swing", kOwn);
+	}
+	if (has({GameEvent::AxeStuck})) {
+		m_sounds.playRecording(has({GameEvent::EnemyHurt, GameEvent::EnemyKilled}) ? "blow" : "axe_hit", kOwn);
+	}
 	if (has({GameEvent::LeverPulled})) {
 		m_sounds.playRecording("lever", kOwn);
 	}
@@ -743,7 +759,7 @@ void App::handleEvent(const SDL_Event& event) {
 		} else if (m_screen == Screen::Map || m_screen == Screen::Review) {
 			zoomMap(event.wheel.y);
 		} else if (m_screen == Screen::Playing && m_session->secondsSinceDraw() > kDrawSeconds) {
-			changeWeapon(); // de una en una: algunas ruedas avisan muchas veces en cada vuelta
+			changeWeapon(event.wheel.y > 0 ? -1 : 1); // de una en una: algunas ruedas avisan muchas veces en cada vuelta
 		}
 		break;
 	default:
@@ -867,6 +883,15 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 	case SDL_SCANCODE_Q:
 		changeWeapon();
 		break;
+	case SDL_SCANCODE_5: // las armas, detrás de las herramientas
+	case SDL_SCANCODE_6:
+	case SDL_SCANCODE_7:
+	case SDL_SCANCODE_8:
+	case SDL_SCANCODE_9:
+		if (isInControl()) {
+			command({Order::Kind::Weapon, key - SDL_SCANCODE_5 + 1});
+		}
+		break;
 	default:
 		break;
 	}
@@ -878,9 +903,10 @@ void App::toggleFlashlight() {
 	}
 }
 
-void App::changeWeapon() {
+// A la siguiente o, con -1, a la anterior.
+void App::changeWeapon(int step) {
 	if (isInControl()) {
-		command({Order::Kind::Weapon});
+		command({Order::Kind::Weapon, step < 0 ? -1 : 0});
 	}
 }
 
@@ -921,7 +947,7 @@ void App::typeCode(SDL_Keycode key) {
 		} else if (letter == 'v') {
 			changeView(-1);
 		} else if (letter == 'q') {
-			changeWeapon();
+			changeWeapon(-1);
 		}
 	}
 	m_sounds.play(Sound::Hint);

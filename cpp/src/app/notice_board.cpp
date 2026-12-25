@@ -60,6 +60,21 @@ std::string describeHurt(Harm harm, int hearts) {
 	}
 }
 
+std::string describeWeapon(Weapon weapon) {
+	switch (weapon) {
+	case Weapon::Shotgun:
+		return tr("A shotgun · {fire}: shoot · Deadly up close, and very loud");
+	case Weapon::Axe:
+		return tr("An axe · {fire}: strike · Nobody hears it, and whoever isn't ready falls in one blow");
+	case Weapon::Plasma:
+		return tr("A plasma rifle · {fire}: keep it pressed · Aim a little ahead of whoever moves");
+	case Weapon::Launcher:
+		return tr("A rocket launcher · {fire}: shoot · Never up close: it also hurts you");
+	default:
+		return tr("A pistol · {fire}: shoot · The guards who hear it will come");
+	}
+}
+
 std::string describeItem(ItemKind kind) {
 	switch (kind) {
 	case ItemKind::Idol:
@@ -271,11 +286,11 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		const Lock& lock = session.locks()[number];
 		show(lock.isLever ? tr("Locked: a lever opens it, somewhere else") : tr("Locked: find the {} key", nameLock(lock.color)), 1);
 	} else if (m_crackLeft > 0) {
-		show(tr("This wall is cracked: a barrel exploding next to it would bring it down"), m_crackLeft);
+		show(session.hasWeapon(Weapon::Launcher) ? tr("This wall is cracked: a rocket would bring it down") : tr("This wall is cracked: a barrel exploding next to it would bring it down"), m_crackLeft);
 	} else if (m_emptyLeft > 0) {
 		show(tr("No ammunition left"), m_emptyLeft);
 	} else if (m_weaponLeft > 0) {
-		show(m_weapon == Weapon::Pistol ? tr("A pistol · {fire}: shoot · The guards who hear it will come") : tr("A shotgun · {fire}: shoot · Deadly up close, and very loud"), m_weaponLeft);
+		show(describeWeapon(m_weapon), m_weaponLeft);
 	} else if (m_flashlightLeft > 0) {
 		show(tr("You have the flashlight · {light}: turn it on and off"), m_flashlightLeft);
 	} else if (m_fireLeft > 0) {

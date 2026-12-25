@@ -263,6 +263,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		const char* names[] = {
 			nameWeapon(Weapon::Pistol), nameWeapon(Weapon::Shotgun), tr("Ammunition"), tr("Explosive barrel"), tr("Idol: final escape"), tr("Invisibility"), tr("Night vision"), tr("Floor plan"), tr("Friend"),
 			tr("Medikit"), tr("Extra heart"), tr("Armor"), tr("Protective suit"), tr("Strength"),
+			nameWeapon(Weapon::Axe), nameWeapon(Weapon::Plasma), nameWeapon(Weapon::Launcher),
 		};
 		static_assert(std::size(names) == kItemKindCount);
 		for (int i = 0; i < kItemKindCount; ++i) {
@@ -817,7 +818,7 @@ std::string EditorScreen::helpText() const {
 		return tr("Click near a side of the cell: it looks like a wall until someone pushes it · Right button: remove");
 	}
 	if (m_editor.tool == Tool::Lock && m_editor.lock == kCrackColor) {
-		return tr("Click near a side of the cell: a wall that falls when a barrel explodes next to it · Right button: remove");
+		return tr("Click near a side of the cell: a wall that falls when a barrel or a rocket explodes next to it · Right button: remove");
 	}
 	if (m_editor.tool == Tool::Crystal && m_editor.item == ItemKind::Barrel) {
 		return tr("Click: a barrel that explodes when shot. It hurts anyone nearby and opens cracked walls · Right button: remove");
@@ -835,6 +836,9 @@ std::string EditorScreen::helpText() const {
 			tr("Click: it takes one blow for the player, even from a guard, and breaks · Right button: remove"),
 			tr("Click: for 30 seconds the floor doesn't burn the player · Right button: remove"),
 			tr("Click: for 20 seconds each bullet counts for four · Right button: remove"),
+			tr("Click: an axe. It makes no noise, and fells in one blow whoever isn't ready · Right button: remove"),
+			tr("Click: a plasma rifle, which fires in bursts · Right button: remove"),
+			tr("Click: a rocket launcher. The blast hurts the player too, and brings down cracked walls · Right button: remove"),
 		};
 		static_assert(static_cast<int>(ItemKind::Medikit) + std::size(uses) == kItemKindCount);
 		return uses[static_cast<int>(*m_editor.item) - static_cast<int>(ItemKind::Medikit)];

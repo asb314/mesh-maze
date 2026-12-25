@@ -65,7 +65,7 @@ TEST_CASE("Lo guardado se lee igual") {
 	CHECK(Progress::fromText("free 7 1 0 2 1 0 0 3\n").freeMaze.plainDoors == 0);
 	CHECK(Progress::fromText("free 7 1 0 2 1 0 0 3 99\n").freeMaze.plainDoors == kMaxPlainDoors);
 	CHECK(Progress::fromText("free 7 1 0 2 1 0 0 3 9 1\n").freeMaze.weapons == 0);
-	CHECK(Progress::fromText("free 7 1 0 2 1 0 0 3 9 1 5\n").freeMaze.weapons == kWeaponCount);
+	CHECK(Progress::fromText("free 7 1 0 2 1 0 0 3 9 1 5\n").freeMaze.weapons == kMostWeapons);
 	CHECK(Progress::fromText("free 7 1 0 2 1 0 0 3 9 1 5\n").freeMaze.hasWindows);
 	CHECK(Progress::fromText("free 7 0 0 2 0 1 0 0 0 0 0 1 3 9 99 2\n").freeMaze.levers == 1); // no más que puertas
 	CHECK(Progress::fromText("free 7 0 0 2 0 1 0 0 0 0 0 1 3 9 99 2\n").freeMaze.fires == kMaxFires);

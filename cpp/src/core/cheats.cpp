@@ -42,7 +42,7 @@ const char* describeCheat(Cheat cheat) {
 		tr("The way is always shown, and costs no time"),
 		tr("The map shows the whole maze, guards and secrets included"),
 		tr("Play any level, in any order"),
-		tr("Both weapons, and they never run out"),
+		tr("All the weapons, and they never run out"),
 		tr("You fly to the exit by yourself, unseen, by way of the keys you need"),
 		tr("An arrow points the way: to each key, its door and the exit"),
 	};

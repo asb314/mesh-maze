@@ -7,7 +7,6 @@
 #include "core/discovery.h"
 #include "core/door.h"
 #include "core/fire.h"
-#include "core/fireball.h"
 #include "core/friend.h"
 #include "core/guard.h"
 #include "core/level.h"
@@ -15,6 +14,7 @@
 #include "core/lock.h"
 #include "core/look.h"
 #include "core/maze.h"
+#include "core/missile.h"
 #include "core/movement.h"
 #include "core/power.h"
 #include "core/secret.h"
@@ -42,6 +42,7 @@ enum class GameEvent {
 	AmbushSprung, PropBroken, FireballThrown, FireballBurst, Scorched, ShotDown, FriendJoined, FriendFired,
 	MedikitTaken, HeartTaken, ArmorTaken, SuitTaken, StrengthTaken, ItemLeft, ArmorBroken,
 	GuardsFighting, GuardStruck, NailsStuck, Nailed, NailedDown, Mauled, BossFallen,
+	AxeSwung, AxeStuck, PlasmaFired, RocketFired,
 };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita
@@ -90,8 +91,10 @@ public:
 	void push();
 	// Enciende o apaga la linterna, si la tiene.
 	void toggleFlashlight();
-	// Coge la otra arma, si la tiene. Para disparar, PlayerInput::fire.
-	void changeWeapon();
+	// Coge la siguiente de las armas que tenga o, con -1, la anterior. Para disparar, PlayerInput::fire.
+	void changeWeapon(int step = 1);
+	// Coge esa, si la tiene.
+	void takeOut(Weapon weapon);
 	// Se pueden poner y quitar a media partida.
 	void setCheats(const Cheats& cheats);
 	// Devuelve lo ocurrido desde la última vez que se llamó.
@@ -173,7 +176,8 @@ public:
 	const std::vector<Barrel>& barrels() const { return m_barrels; }
 	// Los jarrones, las cajas y los barriles de adorno, que también se rompen.
 	const std::vector<FragileProp>& fragileProps() const { return m_fragileProps; }
-	const std::vector<Fireball>& fireballs() const { return m_fireballs; }
+	// Las bolas de fuego, y lo que lanza el jugador que no da al instante.
+	const std::vector<Missile>& missiles() const { return m_missiles; }
 	const std::vector<Trap>& traps() const { return m_traps; }
 	const std::vector<Volley>& volleys() const { return m_volleys; }
 	// ¿Tiene cerca y a la vista un lanzaclavos?
@@ -185,10 +189,12 @@ public:
 	bool hasWeapon(Weapon weapon) const { return m_hasWeapon[static_cast<int>(weapon)] || hasEndlessAmmo(); }
 	int ammoOf(Weapon weapon) const { return m_ammo[static_cast<int>(weapon)]; }
 	bool hasEndlessAmmo() const { return m_cheats.has(Cheat::Ammo); }
+	bool isLoaded(Weapon weapon) const { return ammoOf(weapon) > 0 || hasEndlessAmmo() || !traitsOf(weapon).needsAmmo(); }
 	// Segundos desde el último disparo y desde que ha sacado el arma: con ellos se dibuja lo que hace.
 	double secondsSinceShot() const { return m_shotAge; }
 	double secondsSinceDraw() const { return m_drawAge; }
-	bool isFlashing() const { return m_shotAge < kFlashSeconds; }
+	// ¿Lo alumbra ahora el fogonazo de un disparo? Un hacha no lo tiene.
+	bool isFlashing() const { return m_shotAge < kFlashSeconds && weapon() && traitsOf(*weapon()).reach == 0; }
 	const std::vector<Impact>& impacts() const { return m_impacts; }
 	// ¿Le daría a alguien si disparase ahora? El punto de mira se pone rojo.
 	bool isOnTarget() const;
@@ -265,7 +271,7 @@ private:
 	void duel(std::size_t number, double seconds);
 	void strike(int struck, int striker, int damage);
 	void throwFireball(int thrower, const Vec3& target);
-	void stepFireballs(double seconds);
+	void stepMissiles(double seconds);
 	void stepTraps(double seconds);
 	bool sweep(Volley& volley, double seconds);
 	void stepSpiderlings(double seconds);
@@ -273,11 +279,18 @@ private:
 	bool isUntouchable() const { return m_cheats.has(Cheat::God) || m_cheats.has(Cheat::Flight); }
 	bool isSafe() const { return m_current == m_maze.start || isUntouchable(); }
 	void shoot();
+	void launch(Weapon weapon);
+	bool strikeWith(Weapon weapon);
+	std::optional<GameEvent> hurtTarget(int target, int damage, bool isBlow);
+	int damageOf(Weapon weapon) const;
 	std::vector<Hit> traceWeapon(Weapon weapon) const;
+	std::vector<Target> listTargets() const;
+	std::vector<Target> listBreakable(const Vec3& from, const Vec3& aim) const;
+	int breakGlassAlong(const Hit& hit, const Vec3& from, const Vec3& aim, double range);
 	void breakGlass(int cell, int direction);
 	void breakProp(FragileProp& prop);
 	void stepBarrels(double seconds);
-	void explode(const Barrel& barrel);
+	void explode(const Vec3& position);
 	void breakWall(Secret& secret);
 	void openSecret(const Secret& secret);
 	void makeNoise(int cell, int reach);
@@ -332,7 +345,7 @@ private:
 	int m_leftItem = -1; // cuál tiene a mano y no le hace falta
 	std::vector<Barrel> m_barrels;
 	std::vector<FragileProp> m_fragileProps;
-	std::vector<Fireball> m_fireballs;
+	std::vector<Missile> m_missiles;
 	std::vector<Trap> m_traps;
 	std::vector<Volley> m_volleys;
 	std::array<bool, kWeaponCount> m_hasWeapon = {};

@@ -53,9 +53,12 @@ NOISES = {
 	"glass_break": ("bfh1_glass_breaking_06", 1, 0.28),
 	"trap_click": ("dstink dstink", 0.8, 0.14), "nails_fly": ("dsskeswg", 0.9, 0.2), "nails_hit": ("dstink dstink dstink", 1.5, 0.16),
 	"blow": ("dspunch", 1, 0.3),
+	"axe_swing": ("dsskeswg", 1.25, 0.16), "axe_hit": ("dstink dstink", 0.55, 0.2),
+	"plasma": ("dsplasma", 1.15, 0.2), "rocket": ("dsrlaunc", 1, 0.34),
 	"fireball_throw": ("dsfirsht", 1.2, 0.2), "fireball_burst": ("dsfirxpl", 1, 0.25), "flame": ("dsflamst", 1, 0.25),
 }
 LONGEST = 2.4  # segundos; lo que sobra se apaga poco a poco
+SHORT = {"plasma": 0.4}  # y estos, menos: en una ráfaga se pisarían unos a otros
 
 
 def read_sound(path, speed):
@@ -64,13 +67,13 @@ def read_sound(path, speed):
 	return np.frombuffer(subprocess.run(command, check=True, capture_output=True).stdout, np.float32)
 
 
-def polish(samples, loudness=0.3):
+def polish(samples, loudness=0.3, longest=LONGEST):
 	"""Quita el silencio de los lados, iguala el volumen y suaviza los bordes, para que no chasqueen."""
 	samples = samples - np.mean(samples)
 	# Con margen: una «s» o una «c» del principio suenan muy flojas, y sin ellas la frase no se entiende.
 	loud = np.flatnonzero(np.abs(samples) > 0.01 * np.max(np.abs(samples)))
 	samples = samples[max(0, loud[0] - RATE // 25) : loud[-1] + RATE // 50]
-	limit = int(LONGEST * RATE)
+	limit = int(longest * RATE)
 	fade = RATE // 4 if len(samples) > limit else RATE // 50
 	samples = samples[:limit].copy()
 	samples[-fade:] *= np.linspace(1, 0, fade)
@@ -113,7 +116,7 @@ def main():
 		write_wav(output / f"{name}.wav", polish(read_sound(doom / f"{source}.wav", speed)))
 	for name, (sources, speed, loudness) in NOISES.items():
 		files = [doom / f"{source}.wav" if source.startswith("ds") else breaks / f"{source}.ogg" for source in sources.split()]
-		write_wav(output / f"{name}.wav", polish(np.concatenate([read_sound(file, speed) for file in files]), loudness))
+		write_wav(output / f"{name}.wav", polish(np.concatenate([read_sound(file, speed) for file in files]), loudness, SHORT.get(name, LONGEST)))
 
 	piper = load_piper()
 	loaded = {}

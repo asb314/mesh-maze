@@ -10,11 +10,12 @@ Cada lámina es una rejilla de celdas iguales.
 - Las demás son una sola fila: cómo cae una criatura, lo que hay por el suelo, las chispas o un arma en la mano.
 """
 
+import math
 import re
 import sys
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 # Nombre de la lámina: criatura de Freedoom y sus fotogramas: al andar, del gesto y del dolor.
 CAST = {
@@ -29,6 +30,7 @@ CAST = {
 	"spider": ("spid", "abcdef" "h" "i"),
 	"sailor": ("sswv", "abcd" "f" "g"),  # en vez del dolor, el disparo
 	"colossus": ("cybr", "abcd" "f" "g"),
+	"rocket": ("misl", "a"),
 }
 SIDES = "12345"
 # Cómo caen las que se pueden matar: los fotogramas y lo más ancho que puede ser uno, para que quepa en el pasillo.
@@ -44,12 +46,13 @@ DEATHS = {
 # Dibujos sueltos: lo que se coge, en el orden de ItemKind (core/weapon.h) y sin lo que se dibuja aparte; los de una chispa y los de la sangre; un
 # barril, con sus luces encendidas y apagadas, y cómo explota; y una bola de fuego, volando y al reventar.
 THINGS = {
-	"items": ["pista0", "shota0", "ammoa0", "pinsa0", "pvisa0", "pmapa0", "media0", "heart", "arm1a0", "suita0", "pinva0"],
+	"items": ["pista0", "shota0", "ammoa0", "pinsa0", "pvisa0", "pmapa0", "media0", "heart", "arm1a0", "suita0", "pinva0", "axe", "plasa0", "launa0"],
 	"impacts": ["puffa0", "puffb0", "puffc0", "puffd0", "bludc0", "bludb0", "bluda0"],
 	"barrel": ["bar1a0", "bar1b0", "bexpc0", "mislb0", "mislc0", "misld0"],
 	"fireball": ["bal1a0", "bal1b0", "bal1c0", "bal1d0", "bal1e0"],
+	"plasma_bolt": ["plssa0", "plssb0", "plsea0", "plseb0", "plsec0", "plsed0", "plsee0"],
 }
-# El único que no es de Freedoom: un corazón, del rojo más oscuro al blanco del brillo.
+# Dos cosas no son de Freedoom. Un corazón, del rojo más oscuro al blanco del brillo...
 HEART = """
 ...22222.....22222...
 ..2333332...2333332..
@@ -72,13 +75,35 @@ HEART = """
 ..........1..........
 """
 HEART_COLORS = {"1": (74, 6, 10), "2": (132, 10, 16), "3": (204, 22, 28), "4": (246, 74, 70), "5": (255, 196, 188)}
+# ...y un hacha: cada pieza, su color y sus esquinas. La mano la coge por el (0, 0); el filo queda arriba, a la izquierda.
+AXE = [
+	((58, 36, 20), [(-5, 34), (5, 34), (4, -98), (-4, -98)]),  # el mango
+	((116, 74, 40), [(-3, 33), (2, 33), (2, -97), (-3, -97)]),
+	((160, 108, 62), [(-2, 32), (-1, 32), (-1, -96), (-2, -96)]),
+	((34, 37, 44), [(-7, -94), (-22, -98), (-44, -112), (-52, -98), (-54, -80), (-50, -62), (-41, -49), (-22, -64), (-7, -68), (13, -69), (16, -72), (16, -90), (13, -93)]),
+	((92, 98, 110), [(-7, -92), (-22, -96), (-42, -109), (-49, -97), (-51, -80), (-47, -64), (-40, -52), (-22, -66), (-7, -70), (12, -71), (14, -74), (14, -88), (12, -91)]),
+	((134, 141, 154), [(-7, -92), (-22, -96), (-42, -109), (-46, -97), (-47, -84), (-22, -84), (12, -84), (14, -88), (12, -91)]),
+	((206, 214, 226), [(-42, -109), (-49, -97), (-51, -80), (-47, -64), (-40, -52), (-43, -64), (-46, -80), (-45, -97)]),  # el filo
+	((58, 63, 73), [(-9, -93), (7, -93), (7, -69), (-9, -69)]),  # donde entra el mango
+	((112, 119, 131), [(-7, -92), (5, -92), (5, -89), (-7, -89)]),
+]
 # Lo más ancho que puede ser uno: una explosión tiene que caber en el pasillo.
 WIDEST_THING = 80
 # El arma en la mano. Cada fotograma puede llevar otro encima: el fogonazo.
 HELD = {
 	"pistol": ["pisga0", "pisgb0+pisfa0", "pisgd0", "pisgc0", "pisgb0"],
 	"shotgun": ["shtga0", "shtga0+shtfa0", "shtga0+shtfb0", "shtgb0", "shtgc0", "shtgd0"],
+	"plasma": ["plsga0", "plsfa0", "plsfb0", "plsgb0"],
+	"launcher": ["misga0", "misgb0+misfa0", "misgb0+misfb0", "misgb0+misfc0", "misgb0+misfd0"],
 }
+# El hacha, en cada fotograma: dónde está la mano, cuánto se inclina, en grados, y qué puño la coge.
+SWINGS = [
+	((232, 158), -6, "fist"),
+	((214, 142), -40, "arm"),
+	((178, 146), -78, "arm"),
+	((150, 172), -112, "arm"),
+	((236, 196), -14, "fist"),
+]
 # En la pantalla de DOOM, de 320 de ancho, las armas van en medio y las tapa por debajo la barra de estado.
 SCREEN_MIDDLE = 160
 SCREEN_BOTTOM = 168
@@ -118,6 +143,10 @@ def cut(path, is_mirrored, anchors):
 
 def cut_thing(folder, name):
 	"""Un dibujo suelto, centrado."""
+	if name == "axe":
+		image = draw_axe((160, 160), (28, 90), 78, 0.42)
+		image = image.crop(image.getchannel("A").getbbox())
+		return image, -(image.width // 2)
 	if name != "heart":
 		return shrink(cut(folder / f"{name}.png", False, {}), WIDEST_THING)
 	rows = HEART.split()
@@ -127,6 +156,39 @@ def cut_thing(folder, name):
 			if shade != ".":
 				image.putpixel((x, y), (*HEART_COLORS[shade], 255))
 	return image, -(image.width // 2)
+
+
+def draw_axe(size, hand, angle, scale):
+	"""El hacha, cogida en ese punto e inclinada esos grados a la derecha."""
+	detail = 4  # se dibuja más grande y se encoge: así los bordes inclinados salen limpios
+	image = Image.new("RGBA", (size[0] * detail, size[1] * detail))
+	pen = ImageDraw.Draw(image)
+	turn = math.radians(angle)
+	for color, corners in AXE:
+		pen.polygon(
+			[
+				((hand[0] + scale * (x * math.cos(turn) - y * math.sin(turn))) * detail, (hand[1] + scale * (x * math.sin(turn) + y * math.cos(turn))) * detail)
+				for x, y in corners
+			],
+			fill=color,
+		)
+	small = image.resize(size, Image.Resampling.BOX)
+	small.putalpha(small.getchannel("A").point(lambda value: 255 if value > 127 else 0))
+	return small
+
+
+def cut_swing(folder, hand, angle, grip):
+	"""El hacha en la mano, tal como sale en la pantalla."""
+	screen = draw_axe((2 * SCREEN_MIDDLE, SCREEN_BOTTOM), hand, angle, 0.9)
+	if grip == "fist":  # el derecho, de los dos que hay en el dibujo
+		both = Image.open(folder / "pungb0.png").convert("RGBA")
+		fist, middle = both.crop((both.width // 2, 0, both.width, both.height)), (44, 24)
+		fist = fist.crop(fist.getchannel("A").getbbox())
+	else:
+		fist, middle = Image.open(folder / "pungc0.png").convert("RGBA"), (30, 28)
+	screen.alpha_composite(fist.crop((0, 0, min(fist.width, screen.width - hand[0] + middle[0]), max(1, SCREEN_BOTTOM - hand[1] + middle[1]))), (hand[0] - middle[0], hand[1] - middle[1]))
+	box = screen.getchannel("A").getbbox()
+	return screen.crop(box), box[0] - SCREEN_MIDDLE
 
 
 def cut_held(folder, anchors, names):
@@ -183,6 +245,7 @@ def main():
 		sheets[name] = [[cut_thing(folder, file) for file in files]]
 	for name, files in HELD.items():
 		sheets[name] = [[cut_held(folder, anchors, file) for file in files]]
+	sheets["axe"] = [[cut_swing(folder, *swing) for swing in SWINGS]]
 	for name, rows in sheets.items():
 		sheet, columns = make_sheet(rows)
 		sheet.save(output / f"{name}.png", optimize=True)

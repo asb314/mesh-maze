@@ -34,6 +34,7 @@ constexpr double kItemMiddle = 0.17; // y, sin gravedad, lo que le queda por deb
 // Un barril: lo que mide, y sus dibujos. Los dos primeros son él, con las luces encendidas y apagadas; el resto, la explosión.
 constexpr double kBarrelHeight = 0.4;
 constexpr int kBarrelFrames = 2;
+constexpr int kStaveFrames = 2; // en los primeros de la explosión aún se ve el barril: a la de un cohete no le tocan
 // Una bola de fuego: lo que mide volando, los dibujos de entonces y lo que dura cada uno. Los demás son de cuando revienta.
 constexpr double kBallHeight = 0.18;
 constexpr int kBallFrames = 2;
@@ -46,9 +47,29 @@ struct HeldFrame {
 };
 constexpr HeldFrame kPistolFrames[] = {{1, 0.08}, {2, 0.15}, {3, 0.23}, {4, 0.3}};
 constexpr HeldFrame kShotgunFrames[] = {{1, 0.05}, {2, 0.11}, {0, 0.24}, {3, 0.34}, {4, 0.44}, {5, 0.64}, {4, 0.74}, {3, 0.84}};
+constexpr HeldFrame kAxeFrames[] = {{1, 0.05}, {2, 0.13}, {3, 0.25}, {4, 0.4}};
+constexpr HeldFrame kPlasmaFrames[] = {{1, 0.05}, {2, 0.1}, {0, 0.2}, {3, 0.5}}; // al soltar el gatillo, se inclina para enfriarse
+constexpr HeldFrame kLauncherFrames[] = {{1, 0.06}, {2, 0.14}, {3, 0.22}, {4, 0.3}};
+
+std::span<const HeldFrame> framesOf(Sheet sheet) {
+	switch (sheet) {
+	case Sheet::Pistol:
+		return kPistolFrames;
+	case Sheet::Shotgun:
+		return kShotgunFrames;
+	case Sheet::Axe:
+		return kAxeFrames;
+	case Sheet::Plasma:
+		return kPlasmaFrames;
+	case Sheet::Launcher:
+		return kLauncherFrames;
+	default:
+		return {};
+	}
+}
 
 int heldColumnAt(Sheet sheet, double age) {
-	const std::span<const HeldFrame> frames = sheet == Sheet::Pistol ? std::span<const HeldFrame>(kPistolFrames) : kShotgunFrames;
+	const std::span<const HeldFrame> frames = framesOf(sheet);
 	const auto current = std::find_if(frames.begin(), frames.end(), [&](const HeldFrame& frame) { return age < frame.until; });
 	return current == frames.end() ? 0 : current->column;
 }
@@ -84,7 +105,7 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"trilobite_death", 6, 1, 0, 0.89},
 		{"soldier_death", 5, 1, 0, 0.7},
 		{"spider_death", 9, 1, 0, 0.59},
-		{"items", 11, 1, 0, 0.752},
+		{"items", 14, 1, 0, 0.752},
 		{"impacts", 7, 1, 0, 0.19},
 		{"barrel", 6, 1, 0, 0.79},
 		{"fireball", 5, 1, 0, 0.48},
@@ -92,9 +113,18 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"shotgun", 6, 1, 0, 1.69},
 		{"colossus", 5, 6, 4, 0.88},
 		{"colossus_death", 9, 1, 0, 0.85},
+		{"axe", 5, 1, 0, 1.27},
+		{"plasma", 4, 1, 0, 0.99},
+		{"launcher", 5, 1, 0, 0.93},
+		{"plasma_bolt", 7, 1, 0, 0.4},
+		{"rocket", 5, 1, 1, 0.2},
 	};
 	static_assert(std::size(kPlans) == kSheetCount);
 	return kPlans[static_cast<int>(sheet)];
+}
+
+bool isHeld(Sheet sheet) {
+	return !framesOf(sheet).empty();
 }
 
 Sheet sheetOf(const Figure& figure) {
@@ -110,8 +140,11 @@ Sheet sheetOf(const Figure& figure) {
 		return isDead(figure) ? Sheet::SoldierDeath : Sheet::Soldier;
 	case FigureKind::Boss:
 		return isDead(figure) ? Sheet::ColossusDeath : Sheet::Colossus;
-	case FigureKind::Fireball:
-		return Sheet::Fireball;
+	case FigureKind::Missile: {
+		constexpr Sheet kMissiles[] = {Sheet::Fireball, Sheet::PlasmaBolt, Sheet::Rocket}; // en el orden de MissileKind
+		static_assert(std::size(kMissiles) == kMissileKindCount);
+		return kMissiles[figure.variant];
+	}
 	case FigureKind::Explorer:
 	case FigureKind::Ghost:
 		return Sheet::Marine;
@@ -127,8 +160,11 @@ Sheet sheetOf(const Figure& figure) {
 		return Sheet::Impacts;
 	case FigureKind::Barrel:
 		return Sheet::Barrel;
-	case FigureKind::Held:
-		return figure.variant == 0 ? Sheet::Pistol : Sheet::Shotgun;
+	case FigureKind::Held: {
+		constexpr Sheet kWeapons[] = {Sheet::Pistol, Sheet::Shotgun, Sheet::Axe, Sheet::Plasma, Sheet::Launcher}; // en el de Weapon
+		static_assert(std::size(kWeapons) == kWeaponCount);
+		return kWeapons[figure.variant];
+	}
 	case FigureKind::Spider:
 	case FigureKind::Spiderling:
 		break;
@@ -150,9 +186,10 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 	} else if (figure.kind == FigureKind::Barrel) {
 		// Sus luces parpadean: despacio y, cuando arde, muy deprisa.
 		const int blink = static_cast<int>(time * (figure.isInPain ? 24 : 1.5)) % kBarrelFrames;
-		const int frames = plan.columns - kBarrelFrames;
-		board.column = isDead(figure) ? kBarrelFrames + std::min(static_cast<int>(figure.age / kBlastSeconds * frames), frames - 1) : blink;
-	} else if (figure.kind == FigureKind::Fireball) {
+		const int first = kBarrelFrames + (figure.variant == 0 ? 0 : kStaveFrames);
+		const int burst = first + static_cast<int>(figure.age / kBlastSeconds * (plan.columns - first));
+		board.column = isDead(figure) ? std::min(burst, plan.columns - 1) : blink;
+	} else if (figure.kind == FigureKind::Missile && !isCreature) {
 		const int burst = kBallFrames + static_cast<int>(figure.age / kBallFrame);
 		board.column = isDead(figure) ? std::min(burst, plan.columns - 1) : static_cast<int>(time / kBallFrame) % kBallFrames;
 	} else if (figure.kind == FigureKind::Held) {
@@ -202,15 +239,15 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 	}
 	const Vec3 up = Vec3{0, std::cos(tilt), 0} + ahead * std::sin(tilt);
 
-	const bool isLargeItem = figure.kind == FigureKind::Item && figure.variant > static_cast<int>(ItemKind::Ammo);
+	const bool isLargeItem = figure.kind == FigureKind::Item && figure.variant != static_cast<int>(ItemKind::Ammo) && !isWeapon(static_cast<ItemKind>(figure.variant));
 	const double height = plan.height * (figure.kind == FigureKind::Spiderling ? kSmallSize : isLargeItem ? kPowerSize : 1);
 	// Con gravedad la celda se pisa por abajo; sin ella, la figura flota en medio.
 	const double hover = figure.kind == FigureKind::Critter ? kHoverHeight : figure.kind == FigureKind::Item ? kItemHeight : 0;
-	const bool isStill = figure.kind == FigureKind::Impact || figure.kind == FigureKind::Fireball || (!figure.isFloating && hover == 0);
+	const bool isStill = figure.kind == FigureKind::Impact || figure.kind == FigureKind::Missile || (!figure.isFloating && hover == 0);
 	const double bob = isStill ? 0 : 0.025 * std::sin(time * 2.2 + 5 * stance.position[0] + 3 * stance.position[2]);
 	const double lift = bob + (figure.isFloating ? 0 : hover - 0.5);
 	// Un barril entero y una bola ocupan solo la parte de abajo de su dibujo: al flotar, lo que va en medio son ellos.
-	const double middle = isDead(figure) ? height / 2 : figure.kind == FigureKind::Barrel ? kBarrelHeight / 2 : figure.kind == FigureKind::Fireball ? kBallHeight / 2 : figure.kind == FigureKind::Item ? kItemMiddle : height / 2;
+	const double middle = isDead(figure) ? height / 2 : figure.kind == FigureKind::Barrel ? kBarrelHeight / 2 : sheet == Sheet::Fireball || sheet == Sheet::PlasmaBolt ? kBallHeight / 2 : figure.kind == FigureKind::Item ? kItemMiddle : height / 2;
 	const Vec3 base = stance.position + Vec3{0, lift, 0} - up * (figure.isFloating ? middle : 0);
 	board.corners = cornersOf(base, right, up, height * aspect, height);
 	for (Vec3& corner : board.corners) {

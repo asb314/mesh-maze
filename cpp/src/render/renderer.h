@@ -36,11 +36,11 @@ struct Scene {
 	Cell mazeSize = {1, 1, 1};
 	Cell exitCell = {0, 0, 0};
 	double exitLight = 1.5;
-	// Luces rojas de los vigilantes y, detrás, de las bolas de fuego. Alumbran las paredes de alrededor. Las que pasan de
+	// Luces rojas de los vigilantes y, detrás, de lo que vuela. Alumbran las paredes de alrededor. Las que pasan de
 	// kMaxRedLights no se ven.
 	struct GuardLight {
 		Vec3 position;
-		double strength;
+		double strength; // con una negativa, la luz es azul: la del plasma
 	};
 	std::vector<GuardLight> guardLights;
 	double flashlight = 0; // fuerza de la linterna del jugador, que alumbra hacia donde mira; 0, apagada

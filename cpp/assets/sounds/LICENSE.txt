@@ -12,7 +12,7 @@ with Piper (https://github.com/OHF-Voice/piper1-gpl) and these voices, all of th
 2. What breaks (glass_break, vase_break, wall_fall and wood_break) comes from "75 CC0 breaking / falling / hit sfx", by
 rubberduck, under CC0: https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
 
-3. All the others, that is, the cries, the shots, the doors, the lifts and the fire, come from Freedoom
+3. All the others, that is, the cries, the weapons, the doors, the lifts and the fire, come from Freedoom
 (https://freedoom.github.io), commit cf61a52. The people who made them are listed in
 https://github.com/freedoom/freedoom/blob/master/CREDITS. This is their license:
 

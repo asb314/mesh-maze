@@ -84,8 +84,8 @@ std::string describeLevel(const Blueprint& blueprint) {
 }
 
 std::string describeWeapons(int weapons) {
-	const char* names[] = {tr("No weapons"), tr("Pistol"), tr("Pistol and shotgun")};
-	static_assert(std::size(names) == kWeaponCount + 1);
+	const char* names[] = {tr("No weapons"), tr("Pistol"), tr("Pistol and shotgun"), tr("All the weapons")};
+	static_assert(std::size(names) == kMostWeapons + 1);
 	return names[weapons];
 }
 
@@ -397,7 +397,7 @@ void App::buildFreeMazeMenu() {
 			 l.fogs = std::clamp(l.fogs + step, 0, kMaxFogs);
 		 })},
 		{tr("Weapons"), {}, describeWeapons(level.weapons), apply([](Level& l, int step) {
-			 l.weapons = cycle(l.weapons, step, kWeaponCount + 1);
+			 l.weapons = cycle(l.weapons, step, kMostWeapons + 1);
 		 })},
 		{tr("Teleporters"), {}, std::to_string(level.teleports), apply([](Level& l, int step) {
 			 l.teleports = std::clamp(l.teleports + step, 0, kMaxTeleports);
@@ -671,7 +671,7 @@ void App::drawTitle() {
 void App::drawLevels() {
 	const float middle = m_canvas.width() / 2;
 	m_canvas.drawText(tr("Choose level"), 44, middle, 40, palette::kText, Align::Center);
-	m_menu.placeCards(middle, 96, 146, 52);
+	m_menu.placeCards(middle, 96, 146, 46);
 	for (int i = 0; i < static_cast<int>(m_menu.items().size()); ++i) {
 		const MenuItem& item = m_menu.items()[i];
 		const Rect& rect = item.rect;
@@ -679,15 +679,15 @@ void App::drawLevels() {
 		const float cardMiddle = rect.x + rect.w / 2;
 		m_canvas.fillRect(rect, i == m_menu.selected() ? palette::kButtonSelected : palette::kButton, 12);
 		const Rgba& color = item.enabled ? palette::kText : palette::kTextOff;
-		m_canvas.drawText(m_canvas.shorten(std::to_string(i + 1) + " · " + item.label, 15, rect.w - 8), 15, cardMiddle, rect.y + 4, color, Align::Center);
+		m_canvas.drawText(m_canvas.shorten(std::to_string(i + 1) + " · " + item.label, 15, rect.w - 8), 15, cardMiddle, rect.y + 2, color, Align::Center);
 		if (!item.enabled) {
-			m_canvas.drawText(tr("Locked"), 13, cardMiddle, rect.y + 26, palette::kTextOff, Align::Center);
+			m_canvas.drawText(tr("Locked"), 13, cardMiddle, rect.y + 23, palette::kTextOff, Align::Center);
 		} else if (record.stars == 0) {
-			drawStars(m_canvas, record.stars, 15, cardMiddle, rect.y + 25);
+			drawStars(m_canvas, record.stars, 15, cardMiddle, rect.y + 22);
 		} else { // las estrellas y, al lado, el mejor tiempo
-			drawStars(m_canvas, record.stars, 15, rect.x + 38, rect.y + 25);
+			drawStars(m_canvas, record.stars, 15, rect.x + 38, rect.y + 22);
 			const std::string best = record.bestSeconds > 0 ? formatTime(record.bestSeconds, true) : tr("with cheats");
-			m_canvas.drawText(best, 13, rect.x + 100, rect.y + 27, palette::kTextDim, Align::Center);
+			m_canvas.drawText(best, 13, rect.x + 100, rect.y + 24, palette::kTextDim, Align::Center);
 		}
 	}
 	const char* footer = m_usesGamepad ? tr("{select}: play · {back}: back") : tr("Arrows and Enter, or mouse · {back}: back");
@@ -751,7 +751,7 @@ void App::drawHelp() {
 		{m_usesGamepad ? tr("Right stick") : tr("Mouse or arrows"), tr("Look around")},
 		{"{light}", tr("Flashlight. In the dark, with it off, guards only see you up close")},
 		{"{push}", tr("Pull a lever, or push the wall in front of you: some are secret doors")},
-		{"{fire} · {weapon}", tr("With a weapon: shoot, and change it. The noise attracts guards")},
+		{"{fire} · {weapon}", tr("With a weapon: shoot, and change it (or 5 to 9). The noise attracts guards")},
 		{"{map}", tr("Map of what you have seen. You can walk with it open")},
 		{"{hint}", tr("Hint: shows the way for 8 seconds and adds 15 to the clock")},
 		{"{view}", tr("See the walls as a mesh, solid or DOOM style")},
@@ -760,8 +760,8 @@ void App::drawHelp() {
 	};
 	float y = 142;
 	for (const auto& [key, meaning] : lines) {
-		m_canvas.drawText(nameControls(key), 20, middle - 190, y, palette::kGold, Align::Right);
-		m_canvas.drawText(meaning, 20, middle - 160, y, palette::kText);
+		m_canvas.drawText(nameControls(key), 20, middle - 305, y, palette::kGold, Align::Right);
+		m_canvas.drawText(meaning, 20, middle - 278, y, palette::kText);
 		y += 29.5f;
 	}
 	m_canvas.drawText(tr("The keys below light up where there is a way: white if you have not crossed it, green if you have."), 18, middle, y + 6, palette::kTextDim, Align::Center);

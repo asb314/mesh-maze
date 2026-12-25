@@ -45,6 +45,8 @@ constexpr double kBlastClose = 0.8; // más cerca que esto, al jugador le quita 
 constexpr double kCallSeconds = 0.4;
 constexpr int kCutSteps = 4;
 constexpr double kBurstNear = 4; // a cuántas celdas se oye reventar una bola de fuego
+constexpr double kGone = 100;	 // con esta edad, un proyectil desaparece sin que se lo vea reventar
+constexpr double kEndless = std::numeric_limits<double>::infinity();
 constexpr int kAmbushNoise = 12;	// a cuántos pasos se oye abrirse la pared de una emboscada
 constexpr int kBlastNoise = 20;		// a cuántos pasos se oye
 constexpr double kBarrelNotice = 4; // desde donde se avisa de lo que hace un barril
@@ -83,6 +85,10 @@ double targetFor(const Maze& maze, const std::vector<Lock>& locks, const std::ve
 	const auto bosses = static_cast<std::size_t>(std::count_if(guards.begin(), guards.end(), [](const GuardPlan& guard) { return guard.kind == GuardKind::Boss; }));
 	const std::size_t total = 10 + 2 * steps + 15 * guards.size() + 45 * bosses + 10 * locks.size() + (idol >= 0 ? 10 : 0);
 	return std::ceil(static_cast<double>(total) / 5) * 5;
+}
+
+double speedOf(MissileKind kind) {
+	return kind == MissileKind::Fireball ? kFireballSpeed : traitsOf(kind == MissileKind::Rocket ? Weapon::Launcher : Weapon::Plasma).speed;
 }
 
 } // namespace
@@ -272,7 +278,7 @@ void Session::step(const PlayerInput& input, double seconds) {
 		callHunters(seconds);
 		stepGuards(seconds);
 		stepFriend(seconds);
-		stepFireballs(seconds);
+		stepMissiles(seconds);
 		stepTraps(seconds);
 		stepSpiderlings(seconds);
 		stepBarrels(seconds);
@@ -394,14 +400,14 @@ void Session::throwFireball(int thrower, const Vec3& target) {
 	const Vec3 way = target - from;
 	const Vec3 direction = way * (1 / std::max(length(way), 1e-6));
 	const Vec3 mouth = from + direction * 0.25;
-	m_fireballs.push_back({.thrower = thrower, .position = mouth, .previous = mouth, .direction = direction});
+	m_missiles.push_back({.thrower = thrower, .position = mouth, .previous = mouth, .direction = direction});
 	m_events.push_back(GameEvent::FireballThrown);
 }
 
-// Vuelan hasta dar en algo. Los vidrios los rompen y siguen; a un barril lo encienden; a los de la clase del que la lanza no les
-// hacen nada, y a los demás les duele.
-void Session::stepFireballs(double seconds) {
-	const auto listTargets = [&](GuardKind thrower) {
+// Vuelan hasta dar en algo. Los vidrios los rompen y siguen; a un barril lo encienden. Una bola de fuego no les hace nada a los de
+// la clase del que la lanza; a los demás monstruos les duele, y se pelean.
+void Session::stepMissiles(double seconds) {
+	const auto listVictims = [&](GuardKind thrower) {
 		std::vector<Target> targets;
 		for (const Barrel& barrel : m_barrels) {
 			targets.push_back({barrel.position, barrel.state == Barrel::State::Whole ? kBarrelRadius : -1});
@@ -422,44 +428,61 @@ void Session::stepFireballs(double seconds) {
 		return cell == m_current;
 	};
 	bool isHit = false;
-	for (Fireball& ball : m_fireballs) {
-		ball.previous = ball.position;
-		if (!ball.isFlying()) {
-			ball.burstAge += seconds;
+	std::vector<Vec3> blasts; // para el final: si una explosión se lleva al jugador, se borran todos
+	for (Missile& missile : m_missiles) {
+		missile.previous = missile.position;
+		if (!missile.isFlying()) {
+			missile.burstAge += seconds;
 			continue;
 		}
-		ball.age += seconds;
-		const double advance = kFireballSpeed * seconds;
-		const Hit hit = traceShot(m_walls, hasGravity(), ball.position, ball.direction, listTargets(m_guards[ball.thrower].kind()));
-		for (const Hit::Crossing& crossing : hit.windows) {
-			const int axis = axisOf(crossing.direction);
-			const double plane = centerOf(m_walls.cellOf(crossing.cell))[axis] + 0.5 * signOf(crossing.direction);
-			if ((plane - ball.position[axis]) / ball.direction[axis] <= advance) {
-				breakGlass(crossing.cell, crossing.direction);
-			}
+		missile.age += seconds;
+		const double advance = speedOf(missile.kind) * seconds;
+		std::vector<Target> targets = missile.thrower ? listVictims(m_guards[*missile.thrower].kind()) : listTargets();
+		if (!missile.thrower) {
+			const std::vector<Target> fragile = listBreakable(missile.position, missile.direction);
+			targets.insert(targets.end(), fragile.begin(), fragile.end());
 		}
-		const bool isBursting = length(hit.position - ball.position) <= advance;
-		ball.position = isBursting ? hit.position : ball.position + ball.direction * advance;
+		const Hit hit = traceShot(m_walls, hasGravity(), missile.position, missile.direction, targets);
+		breakGlassAlong(hit, missile.position, missile.direction, advance);
+		const bool isBursting = length(hit.position - missile.position) <= advance;
+		missile.position = isBursting ? hit.position : missile.position + missile.direction * advance;
 		// Al jugador no lo mira traceShot, que hace los blancos tan altos como su celda: de una bola se escapa también subiendo.
-		if (!isSafe() && length(ball.position - m_position) < kFireballReach && isBeside(ball.position)) {
+		if (missile.thrower && !isSafe() && length(missile.position - m_position) < kFireballReach && isBeside(missile.position)) {
 			isHit = true;
-			ball.burstAge = 2 * kBurstSeconds; // en la cara taparía todo: basta con el destello rojo
-		} else if (isBursting) {
-			ball.burstAge = 0;
-			const int barrels = static_cast<int>(m_barrels.size());
-			if (hit.target >= barrels) {
-				strike(hit.target - barrels, ball.thrower, 1);
-			} else if (hit.target >= 0) {
-				m_barrels[hit.target].ignite();
+			missile.burstAge = kGone; // en la cara taparía todo: basta con el destello rojo
+			continue;
+		}
+		if (!isBursting) {
+			continue;
+		}
+		missile.burstAge = 0;
+		const int barrels = static_cast<int>(m_barrels.size());
+		if (missile.kind == MissileKind::Rocket) {
+			if (hit.isOutside) {
+				missile.burstAge = kGone; // se ha perdido por una ventana
+			} else {
+				blasts.push_back(missile.position);
 			}
-			if (length(ball.position - m_position) < kBurstNear) {
-				m_events.push_back(GameEvent::FireballBurst);
+		} else if (!missile.thrower) {
+			if (const std::optional<GameEvent> event = hurtTarget(hit.target, missile.damage, false)) {
+				m_events.push_back(*event);
+				m_impacts.push_back({missile.position, true});
 			}
+		} else if (hit.target >= barrels) {
+			strike(hit.target - barrels, *missile.thrower, missile.damage);
+		} else if (hit.target >= 0) {
+			m_barrels[hit.target].ignite();
+		}
+		if (missile.kind != MissileKind::Rocket && length(missile.position - m_position) < kBurstNear) {
+			m_events.push_back(GameEvent::FireballBurst);
 		}
 	}
-	std::erase_if(m_fireballs, [](const Fireball& ball) { return ball.burstAge > kBurstSeconds; });
+	std::erase_if(m_missiles, [](const Missile& missile) { return missile.burstAge > (missile.kind == MissileKind::Rocket ? kBlastSeconds : kBurstSeconds); });
 	if (isHit && !breakArmor()) {
 		loseHearts(1, GameEvent::Scorched, GameEvent::ShotDown);
+	}
+	for (const Vec3& point : blasts) {
+		explode(point);
 	}
 }
 
@@ -536,7 +559,7 @@ void Session::sendToStart(GameEvent reason) {
 	m_hearts = std::max(m_hearts, kHearts);
 	m_heat = 0;
 	m_hasIdol = false; // vuelve a su sitio
-	m_fireballs.clear();
+	m_missiles.clear();
 	for (Item& item : m_items) {
 		item.taken = item.taken && item.kind != ItemKind::Idol;
 	}
@@ -587,19 +610,32 @@ int Session::sightFrom(const Vec3& position) const {
 }
 
 std::optional<Weapon> Session::weapon() const {
-	for (const Weapon weapon : {m_weapon, Weapon::Pistol, Weapon::Shotgun}) {
-		if (hasWeapon(weapon)) {
-			return weapon;
+	if (hasWeapon(m_weapon)) {
+		return m_weapon;
+	}
+	for (int weapon = 0; weapon < kWeaponCount; ++weapon) {
+		if (m_hasWeapon[weapon]) {
+			return static_cast<Weapon>(weapon);
 		}
 	}
 	return std::nullopt;
 }
 
-void Session::changeWeapon() {
+void Session::changeWeapon(int step) {
 	const std::optional<Weapon> held = weapon();
-	const Weapon other = held == Weapon::Pistol ? Weapon::Shotgun : Weapon::Pistol;
-	if (held && hasWeapon(other) && !m_finished) {
-		m_weapon = other;
+	if (!held) {
+		return;
+	}
+	int next = static_cast<int>(*held);
+	do {
+		next = (next + step + kWeaponCount) % kWeaponCount;
+	} while (!hasWeapon(static_cast<Weapon>(next)));
+	takeOut(static_cast<Weapon>(next));
+}
+
+void Session::takeOut(Weapon weapon) {
+	if (hasWeapon(weapon) && weapon != this->weapon() && !m_finished) {
+		m_weapon = weapon;
 		m_drawAge = 0;
 		m_reload = std::max(m_reload, kDrawSeconds); // cambiar no sirve para disparar antes
 		m_events.push_back(GameEvent::WeaponChanged);
@@ -612,53 +648,116 @@ void Session::shoot() {
 		return;
 	}
 	const WeaponTraits& traits = traitsOf(*held);
-	int& ammo = m_ammo[static_cast<int>(*held)];
-	if (ammo == 0 && !hasEndlessAmmo()) {
-		// Sin munición saca la otra, si a esa le queda.
-		const Weapon other = held == Weapon::Pistol ? Weapon::Shotgun : Weapon::Pistol;
-		if (hasWeapon(other) && ammoOf(other) > 0) {
-			changeWeapon();
+	if (!isLoaded(*held)) {
+		// Sin munición saca otra. El lanzacohetes no: de cerca, es peligroso cogerlo sin querer.
+		constexpr Weapon kSpares[] = {Weapon::Shotgun, Weapon::Pistol, Weapon::Plasma, Weapon::Axe};
+		const auto spare = std::find_if(std::begin(kSpares), std::end(kSpares), [&](Weapon weapon) { return hasWeapon(weapon) && isLoaded(weapon); });
+		if (spare != std::end(kSpares)) {
+			takeOut(*spare);
 		} else {
 			m_reload = kEmptySeconds;
 			m_events.push_back(GameEvent::GunEmpty);
 		}
 		return;
 	}
-	ammo -= hasEndlessAmmo() ? 0 : 1;
+	m_ammo[static_cast<int>(*held)] -= traits.needsAmmo() && !hasEndlessAmmo() ? 1 : 0;
 	m_reload = traits.seconds;
 	m_shotAge = 0;
-	m_events.push_back(held == Weapon::Pistol ? GameEvent::PistolFired : GameEvent::ShotgunFired);
+	constexpr GameEvent kShots[] = {GameEvent::PistolFired, GameEvent::ShotgunFired, GameEvent::AxeSwung, GameEvent::PlasmaFired, GameEvent::RocketFired}; // en el orden de Weapon
+	static_assert(std::size(kShots) == kWeaponCount);
+	m_events.push_back(kShots[static_cast<int>(*held)]);
+	if (traits.speed > 0) {
+		launch(*held);
+	} else if (strikeWith(*held) && traits.reach > 0) {
+		m_events.push_back(GameEvent::AxeStuck);
+	}
+	if (traits.noise > 0) {
+		makeNoise(m_current, traits.noise);
+	}
+}
 
-	bool isWound = false;
-	bool isKill = false;
-	for (Hit hit : traceWeapon(*held)) {
-		const auto number = static_cast<std::size_t>(std::max(hit.target, 0));
-		if (hit.target >= 0 && number < m_guards.size()) {
-			const bool wasAlive = m_guards[number].isAlive();
-			m_guards[number].hurt(hasPower(Power::Strength) ? kStrength : 1);
-			isKill = isKill || (wasAlive && !m_guards[number].isAlive());
-			isWound = true;
-		} else if (hit.target >= 0 && number >= m_guards.size() + m_spiderlings.size() + m_barrels.size()) {
-			breakProp(m_fragileProps[number - m_guards.size() - m_spiderlings.size() - m_barrels.size()]);
-		} else if (hit.target >= 0 && number >= m_guards.size() + m_spiderlings.size()) {
-			m_barrels[number - m_guards.size() - m_spiderlings.size()].ignite();
-		} else if (hit.target >= 0) {
-			Spiderling& spiderling = m_spiderlings[number - m_guards.size()];
-			isKill = isKill || spiderling.isAlive();
-			spiderling.die();
-			hit.position = spiderling.position() - Vec3{0, hasGravity() ? 0.4 : 0, 0}; // anda por el suelo
+void Session::launch(Weapon weapon) {
+	m_missiles.push_back({
+		.kind = weapon == Weapon::Launcher ? MissileKind::Rocket : MissileKind::Plasma,
+		.thrower = std::nullopt,
+		.damage = damageOf(weapon),
+		.position = m_position,
+		.previous = m_position,
+		.direction = basisOf(m_look).forward,
+	});
+}
+
+// Las armas que dan al instante. Devuelve false si no han dado en nada, ni en una pared.
+bool Session::strikeWith(Weapon weapon) {
+	const double reach = traitsOf(weapon).reach;
+	bool isStuck = false;
+	std::optional<GameEvent> worst; // un solo suceso por disparo, aunque den varios perdigones
+	for (Hit hit : traceWeapon(weapon)) {
+		const Vec3 way = hit.position - m_position;
+		isStuck = breakGlassAlong(hit, m_position, way * (1 / std::max(length(way), 1e-6)), reach > 0 ? reach : kEndless) > 0 || isStuck;
+		if (hit.isOutside || (reach > 0 && length(way) > reach)) {
+			continue;
 		}
-		for (const Hit::Crossing& crossing : hit.windows) {
+		isStuck = true;
+		if (const std::optional<GameEvent> event = hurtTarget(hit.target, damageOf(weapon), reach > 0)) {
+			worst = worst == GameEvent::EnemyKilled ? worst : event;
+		}
+		const int guards = static_cast<int>(m_guards.size());
+		const bool isSpiderling = hit.target >= guards && hit.target < guards + static_cast<int>(m_spiderlings.size());
+		if (isSpiderling) {
+			hit.position = m_spiderlings[hit.target - guards].position() - Vec3{0, hasGravity() ? 0.4 : 0, 0}; // anda por el suelo
+		}
+		m_impacts.push_back({hit.position, isSpiderling || (hit.target >= 0 && hit.target < guards)});
+	}
+	if (worst) {
+		m_events.push_back(*worst);
+	}
+	return isStuck;
+}
+
+int Session::damageOf(Weapon weapon) const {
+	return traitsOf(weapon).damage * (hasPower(Power::Strength) ? kStrength : 1);
+}
+
+// El jugador le da a uno de los de listTargets o, detrás de ellos, a uno de los de listBreakable. Si es una criatura, dice si la ha
+// matado o solo la ha herido.
+std::optional<GameEvent> Session::hurtTarget(int target, int damage, bool isBlow) {
+	auto number = static_cast<std::size_t>(target);
+	if (target < 0) {
+		return std::nullopt;
+	}
+	if (number < m_guards.size()) {
+		Guard& guard = m_guards[number];
+		const bool wasAlive = guard.isAlive();
+		guard.hurt(damage * (isBlow && guard.isUnready() ? kSurprise : 1));
+		return wasAlive && !guard.isAlive() ? GameEvent::EnemyKilled : GameEvent::EnemyHurt;
+	}
+	number -= m_guards.size();
+	if (number < m_spiderlings.size()) {
+		m_spiderlings[number].die();
+		return GameEvent::EnemyKilled;
+	}
+	number -= m_spiderlings.size();
+	if (number < m_barrels.size()) {
+		m_barrels[number].ignite();
+	} else {
+		breakProp(m_fragileProps[number - m_barrels.size()]);
+	}
+	return std::nullopt;
+}
+
+// Rompe los vidrios que cruza antes de llegar a esa distancia. Devuelve cuántas ventanas ha cruzado.
+int Session::breakGlassAlong(const Hit& hit, const Vec3& from, const Vec3& aim, double range) {
+	int count = 0;
+	for (const Hit::Crossing& crossing : hit.windows) {
+		const int axis = axisOf(crossing.direction);
+		const double plane = centerOf(m_walls.cellOf(crossing.cell))[axis] + 0.5 * signOf(crossing.direction);
+		if ((plane - from[axis]) / aim[axis] <= range) {
 			breakGlass(crossing.cell, crossing.direction);
-		}
-		if (!hit.isOutside) {
-			m_impacts.push_back({hit.position, hit.target >= 0 && number < m_guards.size() + m_spiderlings.size()});
+			++count;
 		}
 	}
-	if (isKill || isWound) {
-		m_events.push_back(isKill ? GameEvent::EnemyKilled : GameEvent::EnemyHurt);
-	}
-	makeNoise(m_current, traits.noise);
+	return count;
 }
 
 void Session::breakGlass(int cell, int direction) {
@@ -695,30 +794,31 @@ void Session::stepBarrels(double seconds) {
 		if (barrel.state == Barrel::State::Burning && barrel.seconds >= kFuseSeconds) {
 			barrel.state = Barrel::State::Gone;
 			barrel.seconds = 0;
-			explode(barrel);
+			explode(barrel.position);
 		}
 	}
 }
 
-// Primero caen las paredes agrietadas y los vidrios que tenga cerca. Después se ve a quién alcanza, también al otro lado
-// de lo que acaba de caer.
-void Session::explode(const Barrel& barrel) {
+// Un barril o un cohete, en ese punto. Primero caen las paredes agrietadas y los vidrios que tenga cerca. Después se ve a quién
+// alcanza, también al otro lado de lo que acaba de caer.
+void Session::explode(const Vec3& position) {
 	m_events.push_back(GameEvent::Exploded);
-	const std::vector<int> nearby = listBlastCells(m_walls, barrel.cell);
+	const int cell = m_walls.indexAt(position);
+	const std::vector<int> nearby = listBlastCells(m_walls, cell);
 	for (Secret& secret : m_secrets) {
 		if (secret.isCracked && !secret.isFound && isInBlast(m_walls, nearby, secret.cell, secret.direction)) {
 			breakWall(secret);
 		}
 	}
-	for (const int cell : nearby) {
+	for (const int beside : nearby) {
 		for (const int direction : {East, West, South, North}) {
-			breakGlass(cell, direction);
+			breakGlass(beside, direction);
 		}
 	}
 
-	const std::vector<int> cells = listBlastCells(m_walls, barrel.cell);
-	const auto isInside = [&](int cell) { return std::find(cells.begin(), cells.end(), cell) != cells.end(); };
-	const auto isReached = [&](const Vec3& point) { return length(point - barrel.position) < kBlastReach && isInside(m_walls.indexAt(point)); };
+	const std::vector<int> cells = listBlastCells(m_walls, cell);
+	const auto isInside = [&](int place) { return std::find(cells.begin(), cells.end(), place) != cells.end(); };
+	const auto isReached = [&](const Vec3& point) { return length(point - position) < kBlastReach && isInside(m_walls.indexAt(point)); };
 	bool isWound = false;
 	bool isKill = false;
 	for (Guard& guard : m_guards) {
@@ -746,9 +846,9 @@ void Session::explode(const Barrel& barrel) {
 			other.ignite();
 		}
 	}
-	makeNoise(barrel.cell, kBlastNoise);
+	makeNoise(cell, kBlastNoise);
 	if (!isSafe() && isReached(m_position) && !breakArmor()) {
-		loseHearts(length(m_position - barrel.position) < kBlastClose ? 2 : 1, GameEvent::Blasted, GameEvent::BlownUp);
+		loseHearts(length(m_position - position) < kBlastClose ? 2 : 1, GameEvent::Blasted, GameEvent::BlownUp);
 	}
 }
 
@@ -806,9 +906,8 @@ bool Session::isByBarrel() const {
 	});
 }
 
-// Dónde daría cada bala si disparase ahora. Los blancos son primero los vigilantes, luego las arañas pequeñas y al final,
-// los barriles.
-std::vector<Hit> Session::traceWeapon(Weapon weapon) const {
+// A quién puede dar el jugador: los vigilantes, las arañas pequeñas y los barriles, en ese orden.
+std::vector<Target> Session::listTargets() const {
 	constexpr double kNobody = -1; // con este radio no se le puede dar: a los muertos y a las que lleva encima
 	std::vector<Target> targets;
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
@@ -820,12 +919,23 @@ std::vector<Hit> Session::traceWeapon(Weapon weapon) const {
 	for (const Barrel& barrel : m_barrels) {
 		targets.push_back({barrel.position, barrel.state == Barrel::State::Whole ? kBarrelRadius : kNobody});
 	}
-	// Los adornos van aparte: ni paran una bala que iba a dar a alguien, ni se les perdona la puntería.
+	return targets;
+}
+
+// Y los adornos que se rompen. No cuentan los que quedan detrás: el jugador puede tener uno pegado a la espalda.
+std::vector<Target> Session::listBreakable(const Vec3& from, const Vec3& aim) const {
 	std::vector<Target> fragile;
 	for (const FragileProp& prop : m_fragileProps) {
-		const bool isAhead = dot(prop.position - m_position, basisOf(m_look).forward) > 0; // puede tener uno pegado a la espalda
-		fragile.push_back({prop.position, prop.isBroken || !isAhead ? kNobody : kFragileRadius});
+		fragile.push_back({prop.position, prop.isBroken || dot(prop.position - from, aim) <= 0 ? -1 : kFragileRadius});
 	}
+	return fragile;
+}
+
+// Dónde daría cada bala si disparase ahora.
+std::vector<Hit> Session::traceWeapon(Weapon weapon) const {
+	const std::vector<Target> targets = listTargets();
+	// Los adornos van aparte: ni paran una bala que iba a dar a alguien, ni se les perdona la puntería.
+	const std::vector<Target> fragile = listBreakable(m_position, basisOf(m_look).forward);
 	const WeaponTraits& traits = traitsOf(weapon);
 	std::vector<Hit> hits;
 	for (int pellet = 0; pellet < traits.pellets; ++pellet) {
@@ -850,7 +960,10 @@ bool Session::isOnTarget() const {
 	}
 	const std::vector<Hit> hits = traceWeapon(*held);
 	const auto count = static_cast<int>(m_guards.size() + m_spiderlings.size() + m_barrels.size()); // los adornos no cuentan
-	return std::any_of(hits.begin(), hits.end(), [&](const Hit& hit) { return hit.target >= 0 && hit.target < count; });
+	const double reach = traitsOf(*held).reach;
+	return std::any_of(hits.begin(), hits.end(), [&](const Hit& hit) {
+		return hit.target >= 0 && hit.target < count && (reach == 0 || length(hit.position - m_position) <= reach);
+	});
 }
 
 // Van a mirar los vigilantes que estén a esos pasos de la celda, o menos. Las puertas no paran el ruido.
@@ -1141,9 +1254,12 @@ void Session::take(Item& item) {
 	};
 	switch (item.kind) {
 	case ItemKind::Pistol:
-	case ItemKind::Shotgun: {
+	case ItemKind::Shotgun:
+	case ItemKind::Axe:
+	case ItemKind::Plasma:
+	case ItemKind::Launcher: {
 		// La que se encuentra por primera vez se saca enseguida. Una repetida solo es munición.
-		const auto weapon = static_cast<Weapon>(item.kind);
+		const Weapon weapon = *weaponOf(item.kind);
 		const int index = static_cast<int>(weapon);
 		const bool isNew = !m_hasWeapon[index];
 		m_weapon = isNew ? weapon : m_weapon;

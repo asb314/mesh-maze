@@ -33,10 +33,10 @@ GuardPlan stand(int cell, GuardKind kind) {
 // El jugador se asoma a la segunda celda y vuelve al inicio cuando el tirador ha lanzado la bola: así, le da a quien esté en medio.
 void provoke(Session& session) {
 	REQUIRE(Bot(session).goTo(1));
-	while (session.fireballs().empty() && session.seconds() < 10) {
+	while (session.missiles().empty() && session.seconds() < 10) {
 		session.step({0.001, 0, false, false}, kFrame);
 	}
-	REQUIRE(!session.fireballs().empty());
+	REQUIRE(!session.missiles().empty());
 	REQUIRE(Bot(session).goTo(0));
 }
 

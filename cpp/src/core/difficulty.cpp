@@ -50,7 +50,7 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 	}
 	level.secrets = recipe.hazards;
 	if (level.guards + level.spiders > 0) {
-		level.weapons = random.below(kWeaponCount + 1); // o sin armas, a esconderse
+		level.weapons = random.below(kMostWeapons); // o sin armas, a esconderse; con todas, según lo de abajo
 	}
 	level.levers = random.below(level.doors + 1);
 	level.teleports = random.below(recipe.hazards + 1);
@@ -66,6 +66,9 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 	level.hasFriend = level.guards + level.spiders > 0 && random.next() < 0.4;
 	level.supplies = random.below(2 * recipe.hazards + 1);
 	level.traps = random.below(recipe.hazards + 1);
+	if (level.weapons == 2 && random.next() < 0.6) {
+		level.weapons = kMostWeapons;
+	}
 	return level;
 }
 

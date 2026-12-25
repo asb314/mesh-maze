@@ -1813,8 +1813,81 @@ WWWBBBBBB
 WWWBBBBBB
 )";
 
-// La guarida. Una sala con pilares para cubrirse de las bolas, y el jefe delante de la salida. Por los lados, munición y una
-// escopeta; a él también le hacen daño los barriles y los clavos.
+// El leñador. A oscuras solo lo ven de cerca: da tiempo a pegar primero. En la calle iluminada hay que esperar en un hueco a que
+// el de la ronda pase por delante.
+const char* const kWoodcutterDrawing = R"(mesh-maze 1
+gravity: yes
+guard 1: still
+guard 2: still
+guard 3: route 1,1,5 7,1,5
+
+floor 1
++---+---+---+---+---+---+---+---+---+
+| S   X               1             |
++---+---+---+   +---+---+---+---+   +
+|   |   |   | * |   |   |   |   |   |
++---+---+---+---+---+---+---+---+   +
+|                 2                 |
++   +---+---+---+---+   +---+---+---+
+|   |   |   |   |   | * |   |   |   |
++   +---+---+   +---+---+   +---+---+
+=                         3 | * | E =
++---+---+   +---+---+---+   +   +   +
+|   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+   +   +   +
+|   |   |   |   |   |   |           |
++---+---+---+---+---+---+---+---+---+
+
+walls 1
+WWWWWWWWS
+SSSWSSSSS
+SSSSSSSSS
+SSSSSWSSS
+BBBBBBBBB
+BBBBBBBBB
+BBBBBBBBB
+
+lights 1
+.-xxxxxxx
+xxxxxxxxx
+xxxxxxxxx
+xxxxxxxxx
+.........
+.........
+.........
+)";
+
+// La demolición. Por arriba se llega sin disparar, de hueco en hueco, pero los cristales están dentro del fuerte: dos paredes
+// agrietadas y, entre ellas, el cuerpo de guardia.
+const char* const kDemolitionDrawing = R"(mesh-maze 1
+gravity: yes
+guard 1: still
+guard 2: still
+guard 3: still
+
+floor 1
++---+---+---+---+---+---+---+---+---+---+---+
+|                                           <
++   +---+   +---+   +---+   +---+   +---+   +
+|   |   |   |   |   |   |   |   |   |   |   |
++   +---+---+---+---+---+---+---+---+---+   +
+|   |   |   |   | 1 |   |   |   |   |   |   |
++   +---+---+---+   +---+---+---+---+---+   +
+|     J         % 2   !   * % *           E |
++   +---+---+---+   +---+---+   +---+---+---+
+| S |   |   |   | 3 |   |   | * |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+
+
+walls 1
+BBBBBBBBBBB
+BBBBBBBBBBB
+BSSSMSSSSSB
+SSSSMMMMMMM
+SSSSMSSMSSS
+)";
+
+// La guarida. Una sala con pilares para cubrirse de las bolas, y el jefe delante de la salida. Por los lados, munición, una
+// escopeta y un rifle de plasma; a él también le hacen daño los barriles y los clavos.
 const char* const kLairDrawing = R"(mesh-maze 1
 gravity: yes
 boss 1: still
@@ -1828,7 +1901,7 @@ floor 1
 +---+   +   +---+   +   +   +---+   +   +---+
 |   |       |   |     1     |   |       |   |
 +---+   +   +---+   +   +   +---+   +   +---+
-= G                                       ! =
+= G                                       Z =
 +---+   +   +   +   +---+   +   +   +   +---+
 |   >               |   |               <   |
 +---+   +   +   +   +---+   +   +   +   +---+

@@ -12,11 +12,19 @@ namespace {
 
 constexpr WeaponTraits kTraits[] = {
 	// Precisa de lejos, y solo se oye cerca.
-	{.pellets = 1, .spread = 0, .help = 0.04, .seconds = 0.4, .noise = 6, .loaded = 10, .box = 8},
+	{.help = 0.04, .seconds = 0.4, .noise = 6, .loaded = 10, .box = 8},
 	// De un tiro, a quien esté al lado. De lejos casi todo se pierde, y la oye medio laberinto.
-	{.pellets = 7, .spread = 0.07, .help = 0, .seconds = 1, .noise = 14, .loaded = 4, .box = 3},
+	{.pellets = 7, .spread = 0.07, .seconds = 1, .noise = 14, .loaded = 4, .box = 3},
+	// Ni gasta ni se oye, pero hay que acercarse. Al que no se lo espera, de un golpe.
+	{.damage = 2, .help = 0.4, .seconds = 0.55, .reach = 0.8},
+	// Una ráfaga que se ve ir: a quien se mueve hay que apuntarle un poco por delante.
+	{.seconds = 0.14, .noise = 10, .loaded = 40, .box = 15, .speed = 8},
+	// Lo que hace el cohete al dar está en Session::explode. El ruido grande es ese, y suena allí.
+	{.seconds = 1.1, .noise = 6, .loaded = 3, .box = 1, .speed = 5},
 };
 static_assert(std::size(kTraits) == kWeaponCount);
+constexpr ItemKind kItems[] = {ItemKind::Pistol, ItemKind::Shotgun, ItemKind::Axe, ItemKind::Plasma, ItemKind::Launcher}; // en el orden de Weapon
+static_assert(std::size(kItems) == kWeaponCount);
 
 constexpr double kStep = 0.01;	   // avanza la bala a saltos de esto
 constexpr double kWidest = 0.48;   // un blanco no asoma por detrás de una pared
@@ -68,13 +76,22 @@ Hit follow(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, c
 } // namespace
 
 const char* nameWeapon(Weapon weapon) {
-	const char* names[] = {tr("Pistol"), tr("Shotgun")};
+	const char* names[] = {tr("Pistol"), tr("Shotgun"), tr("Axe"), tr("Plasma rifle"), tr("Rocket launcher")};
 	static_assert(std::size(names) == kWeaponCount);
 	return names[static_cast<int>(weapon)];
 }
 
 const WeaponTraits& traitsOf(Weapon weapon) {
 	return kTraits[static_cast<int>(weapon)];
+}
+
+ItemKind itemOf(Weapon weapon) {
+	return kItems[static_cast<int>(weapon)];
+}
+
+std::optional<Weapon> weaponOf(ItemKind kind) {
+	const auto found = std::find(std::begin(kItems), std::end(kItems), kind);
+	return found == std::end(kItems) ? std::nullopt : std::optional(static_cast<Weapon>(found - std::begin(kItems)));
 }
 
 Hit traceShot(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, const std::vector<Target>& targets, double help) {

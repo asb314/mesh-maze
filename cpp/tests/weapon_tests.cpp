@@ -145,7 +145,7 @@ TEST_CASE("Sin arma no se dispara; al coger la primera se saca, y cada tiro gast
 	CHECK(countEvents(session, GameEvent::GunEmpty) == 1);
 }
 
-TEST_CASE("Una caja lleva munición para las dos armas, y vale aunque aún no se tenga ninguna") {
+TEST_CASE("Una caja lleva munición para todas las armas, y vale aunque aún no se tenga ninguna") {
 	Session session(createRange({ItemKind::Ammo, ItemKind::Shotgun, ItemKind::Pistol, ItemKind::Pistol}, {}));
 	collect(session, 1);
 	CHECK(countEvents(session, GameEvent::AmmoTaken) == 1);
@@ -422,7 +422,7 @@ TEST_CASE("Un muerto no abre las puertas sin llave, y con gravedad acaba en el s
 	CHECK(session.guards()[0].position()[1] == doctest::Approx(0.5));
 }
 
-TEST_CASE("Munición sin límite: las dos armas desde el principio, y no se gastan") {
+TEST_CASE("Munición sin límite: todas las armas desde el principio, y no se gastan") {
 	Session session(createCorridor());
 	Cheats cheats;
 	cheats.set(Cheat::Ammo, true);

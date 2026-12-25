@@ -83,7 +83,7 @@ private:
 	void handleKey(SDL_Scancode key, bool isRepeat);
 	void typeCode(SDL_Keycode key);
 	void toggleFlashlight();
-	void changeWeapon();
+	void changeWeapon(int step = 1);
 	void changeView(int step);
 	void handleMouseMove(const SDL_MouseMotionEvent& motion);
 	SDL_FPoint toCanvas(float x, float y) const;

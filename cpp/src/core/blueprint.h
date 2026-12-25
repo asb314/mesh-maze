@@ -139,6 +139,7 @@ struct Blueprint {
 	bool hasGuard(GuardKind kind) const;
 	// ¿Se encuentra algún arma?
 	bool hasWeapons() const;
+	bool usesAmmo() const; // y alguna es de fuego
 	bool hasItem(ItemKind kind) const;
 	// ¿Hay algo que quite corazones? Un vigilante normal, no: al que toca lo atrapa.
 	bool takesHearts() const;

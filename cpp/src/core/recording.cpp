@@ -15,7 +15,7 @@ namespace {
 constexpr const char* kHeader = "mesh-maze-recording 1";
 constexpr char kLetters[] = {'s', 't', 'h', 'p', 'f', 'w', 'c', 'k'}; // en el orden de Order::Kind
 static_assert(std::size(kLetters) == kOrderKindCount);
-constexpr int kNumbers[] = {4, 2, 0, 0, 0, 0, 1, 3}; // cuántos números lleva cada una
+constexpr int kNumbers[] = {4, 2, 0, 0, 0, 1, 1, 3}; // cuántos números lleva cada una; ver isPlainChange
 static_assert(std::size(kNumbers) == kOrderKindCount);
 
 enum Button { ButtonUp = 1, ButtonDown = 2, ButtonFire = 4 };
@@ -36,12 +36,19 @@ Order checkOrder(const Session& session) {
 	return {Order::Kind::Check, roundTo(place[0], kPlacePrecision), roundTo(place[1], kPlacePrecision), roundTo(place[2], kPlacePrecision)};
 }
 
+// Coger la siguiente arma se escribe sin número: cuando solo había dos, no hacía falta decir cuál.
+bool isPlainChange(const Order& order) {
+	return order.kind == Order::Kind::Weapon && order.a == 0;
+}
+
 // ¿Es una orden que ha podido salir del juego? El fichero lo puede haber cambiado cualquiera.
 bool isSound(const Order& order) {
 	const auto isWithin = [](int value, int most) { return value >= -most && value <= most; };
 	switch (order.kind) {
 	case Order::Kind::Step:
 		return isWithin(order.a, 100) && isWithin(order.b, 100) && order.c >= 0 && order.c < 8 && order.times > 0 && order.times <= kMostSteps;
+	case Order::Kind::Weapon:
+		return order.a >= -1 && order.a <= kWeaponCount;
 	case Order::Kind::Turn:
 		return isWithin(order.a, 100'000'000) && isWithin(order.b, 100'000'000);
 	default:
@@ -118,7 +125,11 @@ bool giveOrder(Session& session, const Order& order) {
 		session.toggleFlashlight();
 		break;
 	case Order::Kind::Weapon:
-		session.changeWeapon();
+		if (order.a > 0) {
+			session.takeOut(static_cast<Weapon>(order.a - 1));
+		} else {
+			session.changeWeapon(order.a < 0 ? -1 : 1);
+		}
 		break;
 	case Order::Kind::Cheats: {
 		Cheats cheats;
@@ -170,7 +181,7 @@ std::string Recording::toText() const {
 		const auto kind = static_cast<int>(order.kind);
 		text << kLetters[kind];
 		const int numbers[] = {order.a, order.b, order.c, order.times};
-		for (int i = 0; i < kNumbers[kind]; ++i) {
+		for (int i = 0; i < (isPlainChange(order) ? 0 : kNumbers[kind]); ++i) {
 			text << ' ' << numbers[i];
 		}
 		text << '\n';
@@ -196,7 +207,8 @@ std::optional<Recording> Recording::fromText(const std::string& text) {
 		const auto kind = static_cast<int>(letter - std::begin(kLetters));
 		Order order = {static_cast<Order::Kind>(kind)};
 		int* const numbers[] = {&order.a, &order.b, &order.c, &order.times};
-		for (int i = 0; i < kNumbers[kind]; ++i) {
+		const bool hasNone = order.kind == Order::Kind::Weapon && lines.peek() != ' ';
+		for (int i = 0; i < (hasNone ? 0 : kNumbers[kind]); ++i) {
 			lines >> *numbers[i];
 		}
 		if (!lines || !isSound(order)) {

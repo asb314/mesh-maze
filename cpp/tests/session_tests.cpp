@@ -35,6 +35,12 @@ bool reachDoorstep(Session& session, const Level& level) {
 	if (level.id == "h31") {
 		return bot.provoke(kNeighborsPlace, kNeighborsCover) && bot.follow({{8, 0, 1}});
 	}
+	if (level.id == "h33") {
+		return bot.chop(kWoodcutterPlan) && bot.follow({{8, 0, 5}});
+	}
+	if (level.id == "h34") {
+		return bot.follow(kDemolitionPlan) && bot.follow({{10, 0, 2}});
+	}
 	if (level.id == "h32") {
 		return bot.hunt() && bot.goTo(session.maze().neighborOf(session.maze().exit, South));
 	}
@@ -95,6 +101,14 @@ TEST_CASE("Todos los niveles se pueden terminar con las tres estrellas") {
 		}
 		if (level.id == "h32") {
 			REQUIRE(fullBot.hunt());
+		}
+		if (level.id == "h33") {
+			REQUIRE(fullBot.chop(kWoodcutterPlan));
+		}
+		if (level.id == "h34") {
+			REQUIRE(fullBot.follow({kDemolitionPlace}));
+			REQUIRE(fullBot.fireRocketAt(full.secrets()[0]));
+			REQUIRE(fullBot.bombard(kDemolitionPlace));
 		}
 		REQUIRE(fullBot.openDoors());
 		REQUIRE(fullBot.openSecrets());

@@ -55,6 +55,7 @@ constexpr float kFigureMelt = 0.22f;
 // Los píxeles de alto que debe tener cada dibujo, como poco.
 constexpr int kSharpHeight = 160;
 constexpr int kSharpHeldHeight = 500; // el arma en la mano se ve mucho más de cerca
+constexpr int kWidestSheet = 8192;	   // y lo ancha que puede ser una hoja: las tarjetas antiguas no admiten más
 // De qué color se tiñe lo verde de cada una, para que no salgan todas iguales. Es el truco de DOOM para distinguir a los
 // jugadores.
 constexpr Color3 kDyes[kFigureVariants] = {{0, 1, 0}, {0.2f, 0.45f, 1.1f}, {1, 0.6f, 0.1f}};
@@ -271,8 +272,8 @@ void Renderer::createSheets() {
 		// Son dibujos de los años noventa: se agrandan unas cuantas veces, redondeando, para que de cerca no se noten los
 		// píxeles.
 		Picture picture = readPng(findSpriteFile(planOf(sheet).file));
-		const bool isHeld = sheet == Sheet::Pistol || sheet == Sheet::Shotgun;
-		while (picture.height < (isHeld ? kSharpHeldHeight : kSharpHeight) * planOf(sheet).rows) {
+		const int sharp = (isHeld(sheet) ? kSharpHeldHeight : kSharpHeight) * planOf(sheet).rows;
+		while (picture.height < sharp && 2 * picture.width <= kWidestSheet) {
 			picture = enlarge(picture);
 		}
 		return soften(picture);

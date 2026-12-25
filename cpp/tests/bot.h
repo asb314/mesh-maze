@@ -190,7 +190,8 @@ public:
 			};
 			const std::vector<Barrel>& barrels = m_session.barrels();
 			const auto barrel = std::find_if(barrels.begin(), barrels.end(), isUseful);
-			if (barrel == barrels.end() || !shoot(*barrel) || !secrets[i].isFound) {
+			const bool isDone = barrel == barrels.end() ? fireRocketAt(secrets[i]) : shoot(*barrel);
+			if (!isDone || !secrets[i].isFound) {
 				return false;
 			}
 		}
@@ -223,6 +224,100 @@ public:
 			}
 		}
 		return barrel.state == Barrel::State::Gone;
+	}
+
+	// Desde lejos y en línea recta, le lanza un cohete a una pared agrietada.
+	bool fireRocketAt(const Secret& wall) {
+		m_session.takeOut(Weapon::Launcher);
+		if (m_session.weapon() != Weapon::Launcher || m_session.ammoOf(Weapon::Launcher) == 0) {
+			return false;
+		}
+		const Maze& maze = m_session.maze();
+		const int beyond = maze.neighborOf(wall.cell, wall.direction);
+		for (auto [cell, direction] : {std::pair{wall.cell, wall.direction}, {beyond, oppositeOf(wall.direction)}}) {
+			for (int step = 0; step < 2 && cell >= 0; ++step) { // dos celdas hacia atrás
+				cell = maze.hasLink(cell, oppositeOf(direction)) ? maze.neighborOf(cell, oppositeOf(direction)) : -1;
+			}
+			if (cell < 0 || findPath(maze, m_session.currentCell(), cell).empty()) {
+				continue;
+			}
+			if (!goTo(cell)) {
+				return false;
+			}
+			const Vec3 target = centerOf(maze.cellOf(maze.neighborOf(cell, direction)));
+			face(target[0], target[2]);
+			for (int frame = 0; frame < 240 && !wall.isFound; ++frame) {
+				m_session.step({0, 0, false, false, frame == 60}, kFrame);
+			}
+			return true;
+		}
+		return false;
+	}
+
+	// Con el lanzacohetes: dispara a quien vea de lejos y, si se le acercan, se mete en el inicio, que es un refugio, hasta que se
+	// van. True si no queda ninguno.
+	bool bombard(const Cell& place, double limit = 90) {
+		const int goal = m_session.maze().indexOf(place);
+		const double end = m_session.seconds() + limit;
+		while (m_session.seconds() < end) {
+			const Guard* nearest = nullptr;
+			const auto distanceTo = [&](const Guard& guard) { return length(guard.position() - m_session.position()); };
+			bool isAnyLeft = false;
+			for (const Guard& guard : m_session.guards()) {
+				isAnyLeft = isAnyLeft || guard.isAlive();
+				if (guard.isAlive() && canSee(m_session.walls(), m_session.hasGravity(), m_session.currentCell(), m_session.maze().indexAt(guard.position()), 9) && (!nearest || distanceTo(guard) < distanceTo(*nearest))) {
+					nearest = &guard;
+				}
+			}
+			if (!isAnyLeft) {
+				return true;
+			}
+			if (nearest && distanceTo(*nearest) > 1.9) {
+				face(nearest->position()[0], nearest->position()[2]);
+				m_session.step({.fire = true}, kFrame);
+			} else if (nearest || (m_session.currentCell() == m_session.maze().start && m_session.isChased())) {
+				goTo(m_session.maze().start);
+				for (int frame = 0; frame < 300; ++frame) {
+					m_session.step({0.001, 0, false, false}, kFrame);
+				}
+			} else if (m_session.currentCell() != goal) {
+				stepTo(findPath(m_session.maze(), m_session.currentCell(), goal)[1]);
+			} else {
+				m_session.step({0.001, 0, false, false}, kFrame);
+			}
+		}
+		return false;
+	}
+
+	// Con el hacha: va por esas celdas y pega a quien tenga a mano. En cada una espera, si hace falta, hasta que han caído `kills`.
+	struct Chop {
+		Cell cell;
+		int kills = 0;
+	};
+	bool chop(const std::vector<Chop>& plan) {
+		for (const Chop& stop : plan) {
+			const int goal = m_session.maze().indexOf(stop.cell);
+			for (int frame = 0; m_session.currentCell() != goal || m_session.killCount() < stop.kills; ++frame) {
+				const Guard* near = nullptr;
+				for (const Guard& guard : m_session.guards()) {
+					const bool isInView = canSee(m_session.walls(), m_session.hasGravity(), m_session.currentCell(), m_session.maze().indexAt(guard.position()), 1);
+					near = guard.isAlive() && isInView ? &guard : near;
+				}
+				if (near) { // se acerca hasta tenerlo a mano
+					face(near->position()[0], near->position()[2]);
+					const bool isReached = m_session.isOnTarget();
+					m_session.step({.forward = isReached ? 0.0 : 1.0, .fire = isReached}, kFrame);
+				} else if (m_session.currentCell() == goal) {
+					m_session.step({0.001, 0, false, false}, kFrame);
+				} else if (!stepTo(findPath(m_session.maze(), m_session.currentCell(), goal)[1])) {
+					return false;
+				}
+				if (m_session.timesCaught() > 0 || frame > 6000) {
+					return false;
+				}
+			}
+		}
+		return true;
 	}
 
 	// Va de una celda a otra sin mirar a los vigilantes: para cuando hay que dejar que lo persigan.
@@ -267,7 +362,7 @@ public:
 		if (!follow({place})) {
 			return false;
 		}
-		for (int frame = 0; frame < 480 && m_session.fireballs().empty(); ++frame) {
+		for (int frame = 0; frame < 480 && m_session.missiles().empty(); ++frame) {
 			m_session.step({0.001, 0, false, false}, kFrame);
 		}
 		if (!follow({cover})) {
@@ -524,6 +619,12 @@ inline const std::vector<Cell> kChargeRooms = {{3, 0, 2}, {5, 0, 2}, {6, 0, 2}};
 
 // «La galería» (h30): de hueco en hueco, cada vez que acaban de pasar los clavos.
 inline const std::vector<Cell> kGalleryPlan = {{2, 0, 0}, {4, 0, 0}, {6, 0, 0}, {8, 0, 0}, {9, 0, 2}, {6, 0, 2}, {3, 0, 2}, {1, 0, 4}};
+
+// «El leñador» (h33): por dónde va, y cuántos tienen que haber caído antes de seguir. Al de la ronda lo espera en la esquina.
+inline const std::vector<Bot::Chop> kWoodcutterPlan = {{{5, 0, 0}, 1}, {{4, 0, 2}, 2}, {{0, 0, 3}, 3}};
+// «La demolición» (h34): el camino largo, de hueco en hueco, y desde dónde dispara a los del fuerte.
+inline const std::vector<Cell> kDemolitionPlan = {{2, 0, 1}, {4, 0, 1}, {6, 0, 1}, {8, 0, 1}, {10, 0, 1}};
+inline constexpr Cell kDemolitionPlace = {1, 0, 3};
 
 // «Malos vecinos» (h31): dónde se deja ver, y dónde se aparta.
 inline constexpr Cell kNeighborsPlace = {2, 0, 1};

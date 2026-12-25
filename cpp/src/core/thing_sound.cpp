@@ -13,6 +13,7 @@ namespace {
 constexpr double kDoorRange = 8;
 constexpr double kBreakRange = 10;
 constexpr double kBlastRange = 16;
+constexpr double kNever = std::numeric_limits<double>::infinity();
 
 // El centro de una puerta o de una pared, un poco del lado de su celda.
 Vec3 centerOfPanel(const Session& session, int cell, int direction) {
@@ -137,20 +138,24 @@ std::vector<HeardThing> ThingListener::listen(const Session& session, const std:
 			}
 		}
 	}
-	// Las bolas de fuego aparecen y desaparecen: lo que pasa se sabe por los sucesos, y dónde, por la más reciente.
-	const auto addFireball = [&](GameEvent event, ThingSound sound, auto ageOf) {
+	// Lo que vuela aparece y desaparece: lo que pasa se sabe por los sucesos, y dónde, por el más reciente.
+	const auto addMissile = [&](GameEvent event, ThingSound sound, double range, auto ageOf) {
 		if (!has(event)) {
 			return;
 		}
-		const std::vector<Fireball>& balls = session.fireballs();
-		const auto newest = std::min_element(balls.begin(), balls.end(), [&](const Fireball& a, const Fireball& b) { return ageOf(a) < ageOf(b); });
-		if (newest != balls.end()) {
-			addLoud(sound, newest->position, kBreakRange);
+		const std::vector<Missile>& missiles = session.missiles();
+		const auto newest = std::min_element(missiles.begin(), missiles.end(), [&](const Missile& a, const Missile& b) { return ageOf(a) < ageOf(b); });
+		if (newest != missiles.end() && ageOf(*newest) < kNever) {
+			addLoud(sound, newest->position, range);
 		}
 	};
-	constexpr double kNever = std::numeric_limits<double>::infinity();
-	addFireball(GameEvent::FireballThrown, ThingSound::FireballThrow, [](const Fireball& ball) { return ball.isFlying() ? ball.age : kNever; });
-	addFireball(GameEvent::FireballBurst, ThingSound::FireballBurst, [](const Fireball& ball) { return ball.isFlying() ? kNever : ball.burstAge; });
+	const auto burstAgeOf = [](const Missile& missile) { return missile.isFlying() ? kNever : missile.burstAge; };
+	addMissile(GameEvent::FireballThrown, ThingSound::FireballThrow, kBreakRange, [](const Missile& missile) { return missile.isFlying() && missile.thrower ? missile.age : kNever; });
+	addMissile(GameEvent::FireballBurst, ThingSound::FireballBurst, kBreakRange, [&](const Missile& missile) { return missile.kind == MissileKind::Rocket ? kNever : burstAgeOf(missile); });
+	// Un cohete recién reventado; si la explosión es de un barril, ya ha sonado.
+	addMissile(GameEvent::Exploded, ThingSound::Explosion, kBlastRange, [&](const Missile& missile) {
+		return missile.kind == MissileKind::Rocket && burstAgeOf(missile) < 0.1 ? missile.burstAge : kNever;
+	});
 	return sounds;
 }
 
