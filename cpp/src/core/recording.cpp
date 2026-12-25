@@ -1,0 +1,243 @@
+#include "core/recording.h"
+
+#include "core/blueprint_check.h"
+#include "core/blueprint_text.h"
+
+#include <algorithm>
+#include <cmath>
+#include <iterator>
+#include <sstream>
+
+namespace meshmaze {
+
+namespace {
+
+constexpr const char* kHeader = "mesh-maze-recording 1";
+constexpr char kLetters[] = {'s', 't', 'h', 'p', 'f', 'w', 'c', 'k'}; // en el orden de Order::Kind
+static_assert(std::size(kLetters) == kOrderKindCount);
+constexpr int kNumbers[] = {4, 2, 0, 0, 0, 0, 1, 3}; // cuántos números lleva cada una
+static_assert(std::size(kNumbers) == kOrderKindCount);
+
+enum Button { ButtonUp = 1, ButtonDown = 2, ButtonFire = 4 };
+constexpr double kInputPrecision = 100;
+constexpr double kTurnPrecision = 100'000;
+constexpr double kPlacePrecision = 1000;
+constexpr int kPlaceMargin = 20;	   // lo que se le perdona a una comprobación, en milésimas de celda
+constexpr int kCheckSteps = 600;	   // una cada cinco segundos
+constexpr int kMostSteps = 120 * 3600; // una hora
+constexpr std::size_t kMostOrders = 600'000;
+
+int roundTo(double value, double precision) {
+	return static_cast<int>(std::lround(value * precision));
+}
+
+Order checkOrder(const Session& session) {
+	const Vec3& place = session.position();
+	return {Order::Kind::Check, roundTo(place[0], kPlacePrecision), roundTo(place[1], kPlacePrecision), roundTo(place[2], kPlacePrecision)};
+}
+
+// ¿Es una orden que ha podido salir del juego? El fichero lo puede haber cambiado cualquiera.
+bool isSound(const Order& order) {
+	const auto isWithin = [](int value, int most) { return value >= -most && value <= most; };
+	switch (order.kind) {
+	case Order::Kind::Step:
+		return isWithin(order.a, 100) && isWithin(order.b, 100) && order.c >= 0 && order.c < 8 && order.times > 0 && order.times <= kMostSteps;
+	case Order::Kind::Turn:
+		return isWithin(order.a, 100'000'000) && isWithin(order.b, 100'000'000);
+	default:
+		return true;
+	}
+}
+
+// Lee las primeras líneas, hasta la de las órdenes.
+std::optional<Recording> readTop(std::istream& lines) {
+	std::string line;
+	std::getline(lines, line);
+	if (line != kHeader) {
+		return std::nullopt;
+	}
+	Recording recording;
+	while (std::getline(lines, line) && line != "orders") {
+		const std::size_t colon = line.find(": ");
+		const std::string name = line.substr(0, colon);
+		const std::string value = colon == std::string::npos ? "" : line.substr(colon + 2);
+		std::istringstream number(value);
+		if (name == "title") {
+			recording.title = value;
+		} else if (name == "date") {
+			recording.date = value;
+		} else if (name == "seconds") {
+			number >> recording.seconds;
+		} else if (name == "stars") {
+			number >> recording.stars;
+		}
+	}
+	return recording;
+}
+
+} // namespace
+
+Order stepOrder(const PlayerInput& input) {
+	const int buttons = (input.up ? ButtonUp : 0) | (input.down ? ButtonDown : 0) | (input.fire ? ButtonFire : 0);
+	return {Order::Kind::Step, roundTo(input.forward, kInputPrecision), roundTo(input.right, kInputPrecision), buttons};
+}
+
+Order turnOrder(Look& turn) {
+	const Order order = {Order::Kind::Turn, roundTo(turn.yaw, kTurnPrecision), roundTo(turn.pitch, kTurnPrecision)};
+	turn.yaw -= order.a / kTurnPrecision;
+	turn.pitch -= order.b / kTurnPrecision;
+	return order;
+}
+
+Order cheatsOrder(const Cheats& cheats) {
+	Order order = {Order::Kind::Cheats};
+	for (int i = 0; i < kCheatCount; ++i) {
+		order.a |= cheats.has(static_cast<Cheat>(i)) ? 1 << i : 0;
+	}
+	return order;
+}
+
+bool giveOrder(Session& session, const Order& order) {
+	switch (order.kind) {
+	case Order::Kind::Step:
+		session.step(
+			{order.a / kInputPrecision, order.b / kInputPrecision, (order.c & ButtonUp) != 0, (order.c & ButtonDown) != 0, (order.c & ButtonFire) != 0},
+			kStepSeconds
+		);
+		break;
+	case Order::Kind::Turn:
+		session.turn(order.a / kTurnPrecision, order.b / kTurnPrecision);
+		break;
+	case Order::Kind::Hint:
+		session.showHint();
+		break;
+	case Order::Kind::Push:
+		session.push();
+		break;
+	case Order::Kind::Flashlight:
+		session.toggleFlashlight();
+		break;
+	case Order::Kind::Weapon:
+		session.changeWeapon();
+		break;
+	case Order::Kind::Cheats: {
+		Cheats cheats;
+		for (int i = 0; i < kCheatCount; ++i) {
+			cheats.set(static_cast<Cheat>(i), (order.a >> i & 1) != 0);
+		}
+		session.setCheats(cheats);
+		break;
+	}
+	case Order::Kind::Check: {
+		const Order now = checkOrder(session);
+		return std::max({std::abs(now.a - order.a), std::abs(now.b - order.b), std::abs(now.c - order.c)}) <= kPlaceMargin;
+	}
+	}
+	return true;
+}
+
+void Recording::add(const Order& order) {
+	if (isTooLong()) {
+		return;
+	}
+	if (order.kind == Order::Kind::Step) {
+		steps += order.times;
+		if (!orders.empty()) {
+			Order& last = orders.back();
+			if (last.kind == order.kind && last.a == order.a && last.b == order.b && last.c == order.c) {
+				last.times += order.times;
+				return;
+			}
+		}
+	}
+	orders.push_back(order);
+}
+
+void Recording::check(const Session& session) {
+	if (steps % kCheckSteps == 0) {
+		add(checkOrder(session));
+	}
+}
+
+bool Recording::isTooLong() const {
+	return steps >= kMostSteps || orders.size() >= kMostOrders;
+}
+
+std::string Recording::toText() const {
+	std::ostringstream text;
+	text << kHeader << "\ntitle: " << title << "\ndate: " << date << "\nseconds: " << seconds << "\nstars: " << stars << "\norders\n";
+	for (const Order& order : orders) {
+		const auto kind = static_cast<int>(order.kind);
+		text << kLetters[kind];
+		const int numbers[] = {order.a, order.b, order.c, order.times};
+		for (int i = 0; i < kNumbers[kind]; ++i) {
+			text << ' ' << numbers[i];
+		}
+		text << '\n';
+	}
+	text << "level\n" << writeBlueprint(blueprint);
+	return text.str();
+}
+
+std::optional<Recording> Recording::readHeader(const std::string& text) {
+	std::istringstream lines(text.substr(0, 1000));
+	return readTop(lines);
+}
+
+std::optional<Recording> Recording::fromText(const std::string& text) {
+	std::istringstream lines(text);
+	std::optional<Recording> recording = readTop(lines);
+	std::string word;
+	while (recording && lines >> word && word != "level") {
+		const auto letter = std::find(std::begin(kLetters), std::end(kLetters), word[0]);
+		if (word.size() != 1 || letter == std::end(kLetters) || recording->isTooLong()) {
+			return std::nullopt;
+		}
+		const auto kind = static_cast<int>(letter - std::begin(kLetters));
+		Order order = {static_cast<Order::Kind>(kind)};
+		int* const numbers[] = {&order.a, &order.b, &order.c, &order.times};
+		for (int i = 0; i < kNumbers[kind]; ++i) {
+			lines >> *numbers[i];
+		}
+		if (!lines || !isSound(order)) {
+			return std::nullopt;
+		}
+		recording->add(order);
+	}
+	if (!recording || word != "level") {
+		return std::nullopt;
+	}
+	std::getline(lines, word); // lo que queda de esa línea
+	const std::string plan(std::istreambuf_iterator<char>(lines), {});
+	std::string error;
+	const std::optional<Blueprint> blueprint = readBlueprint(plan, error);
+	if (!blueprint || !isPlayable(*blueprint)) {
+		return std::nullopt;
+	}
+	recording->blueprint = *blueprint;
+	return recording;
+}
+
+const Order* Playback::next() {
+	if (isOver()) {
+		return nullptr;
+	}
+	const Order& order = m_recording.orders[m_index];
+	if (order.kind == Order::Kind::Step) {
+		++m_steps;
+		if (++m_repeated < order.times) {
+			return &order;
+		}
+		m_repeated = 0;
+	}
+	++m_index;
+	return &order;
+}
+
+void Playback::restart() {
+	m_index = 0;
+	m_repeated = 0;
+	m_steps = 0;
+}
+
+} // namespace meshmaze

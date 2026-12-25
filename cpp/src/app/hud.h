@@ -68,6 +68,16 @@ std::array<std::string, 2> weaponLabels(const Gamepad& gamepad, bool useGamepad)
 // Una frase en una caja, centrada. `y` es su borde de arriba y `opacity` va de 0 a 1.
 void drawNotice(Canvas& canvas, const std::string& text, float y, float opacity = 1);
 
+// La barra de ver una grabación, abajo: por dónde va, a qué velocidad y las teclas.
+struct ReplayStatus {
+	double seconds = 0;
+	double length = 0;
+	bool isStopped = false;
+	std::string speed;
+	std::string keys;
+};
+void drawReplayBar(Canvas& canvas, const ReplayStatus& status);
+
 // Una llave tumbada, de 30 unidades de largo por `size`. `x` es su izquierda e `y`, su centro.
 void drawKeyIcon(Canvas& canvas, float x, float y, const Rgba& color, float size = 1);
 // Y una palanca, que ocupa lo mismo.

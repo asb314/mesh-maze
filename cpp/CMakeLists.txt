@@ -21,6 +21,7 @@ add_library(mesh_maze_core STATIC
 	src/core/difficulty.cpp
 	src/core/traveler.cpp
 	src/core/ghost.cpp
+	src/core/recording.cpp
 	src/core/guard.cpp
 	src/core/character.cpp
 	src/core/spiderling.cpp
@@ -70,6 +71,7 @@ add_executable(mesh_maze_tests
 	tests/movement_tests.cpp
 	tests/session_tests.cpp
 	tests/ghost_tests.cpp
+	tests/replay_tests.cpp
 	tests/guard_tests.cpp
 	tests/guard_kind_tests.cpp
 	tests/spider_tests.cpp
@@ -171,6 +173,8 @@ if(MESH_MAZE_BUILD_APP)
 		src/app/notice_board.cpp
 		src/app/plan_view.cpp
 		src/app/floor_map.cpp
+		src/app/recording_library.cpp
+		src/app/replay_screens.cpp
 		src/app/scene_builder.cpp
 		src/app/screens.cpp
 		src/app/script.cpp

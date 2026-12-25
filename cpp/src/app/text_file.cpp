@@ -2,17 +2,13 @@
 
 #include <SDL3/SDL.h>
 
+#include <memory>
+
 namespace meshmaze {
 
-namespace {
-
-constexpr Uint64 kMaxBytes = 1024 * 1024;
-
-} // namespace
-
-std::optional<std::string> loadText(const std::string& path) {
+std::optional<std::string> loadText(const std::string& path, std::uint64_t maxBytes) {
 	SDL_PathInfo info;
-	if (!SDL_GetPathInfo(path.c_str(), &info) || info.type != SDL_PATHTYPE_FILE || info.size > kMaxBytes) {
+	if (!SDL_GetPathInfo(path.c_str(), &info) || info.type != SDL_PATHTYPE_FILE || info.size > maxBytes) {
 		return std::nullopt;
 	}
 	std::size_t size = 0;
@@ -32,6 +28,54 @@ bool saveText(const std::string& path, const std::string& text) {
 		return false;
 	}
 	return true;
+}
+
+std::vector<std::string> listTexts(const std::string& folder) {
+	std::vector<std::string> paths;
+	int count = 0;
+	const std::unique_ptr<char*, decltype(&SDL_free)> names(
+		folder.empty() ? nullptr : SDL_GlobDirectory(folder.c_str(), "*.txt", SDL_GLOB_CASEINSENSITIVE, &count),
+		SDL_free
+	);
+	for (int i = 0; names && i < count; ++i) {
+		const std::string name = names.get()[i];
+		if (name.find_first_of("/\\") == std::string::npos) {
+			paths.push_back(folder + name);
+		}
+	}
+	return paths;
+}
+
+std::string findFreePath(const std::string& folder, const std::string& name) {
+	std::string path = folder + name + ".txt";
+	for (int copy = 2; SDL_GetPathInfo(path.c_str(), nullptr); ++copy) {
+		path = folder + name + "-" + std::to_string(copy) + ".txt";
+	}
+	return path;
+}
+
+void openFolder(const std::string& folder) {
+	if (folder.empty()) {
+		return;
+	}
+	SDL_CreateDirectory(folder.c_str()); // puede que aún no se haya guardado nada
+	// En una dirección web, los espacios y las letras con acento van en hexadecimal.
+	std::string address = "file:///";
+	for (const char letter : folder) {
+		const auto code = static_cast<unsigned char>(letter);
+		if (SDL_isalnum(code) || SDL_strchr("/:._-", letter)) {
+			address += letter;
+		} else if (letter == '\\') {
+			address += '/';
+		} else {
+			char hex[4];
+			SDL_snprintf(hex, sizeof(hex), "%%%02X", code);
+			address += hex;
+		}
+	}
+	if (!SDL_OpenURL(address.c_str())) {
+		SDL_Log("Cannot open the folder: %s", SDL_GetError());
+	}
 }
 
 } // namespace meshmaze

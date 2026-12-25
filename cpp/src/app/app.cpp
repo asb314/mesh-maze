@@ -18,9 +18,6 @@ namespace meshmaze {
 
 namespace {
 
-// La partida avanza siempre a pasos de 1/120 s, vaya como vaya la pantalla. Así el juego se comporta
-// igual en cualquier ordenador.
-constexpr double kStepSeconds = 1.0 / 120;
 constexpr double kMouseTurn = 0.0024; // radianes por punto de ratón, con la velocidad en 5
 constexpr double kKeyTurn = 2;		  // radianes por segundo con las flechas
 constexpr double kStickTurn = 2.8;	  // y con la palanca a tope, con la velocidad en 5
@@ -90,7 +87,8 @@ int countKnown(const Session& session) {
 } // namespace
 
 App::App(SDL_Window* window, const std::string& savePath)
-	: m_window(window), m_savePath(savePath), m_library(savePath.empty() ? "" : folderOf(savePath) + "levels/") {
+	: m_window(window), m_savePath(savePath), m_library(savePath.empty() ? "" : folderOf(savePath) + "levels/"),
+	  m_recordings(savePath.empty() ? "" : folderOf(savePath) + "recordings/") {
 	if (!savePath.empty()) {
 		m_progress = Progress::fromText(loadText(savePath).value_or(""));
 	}
@@ -211,10 +209,22 @@ void App::answerEditor() {
 }
 
 void App::startSession(const Blueprint& blueprint) {
+	prepareSession(blueprint);
+	m_track = {};
+	loadGhost();
+	m_recording = {};
+	m_recording.title = sessionTitle();
+	m_recording.date = today();
+	m_recording.blueprint = blueprint;
+	m_savedSteps = -1;
+	command(cheatsOrder(m_cheats));
+}
+
+// Lo que hace falta para jugar un laberinto y también para ver una grabación.
+void App::prepareSession(const Blueprint& blueprint) {
 	m_session = std::make_unique<Session>(blueprint);
 	m_song = blueprint.seed;
 	m_sounds.setMusic(m_progress.settings.musicStyle, m_song);
-	m_session->setCheats(m_cheats);
 	Maze layout = blueprint.layout;
 	openWindows(layout, blueprint);
 	std::vector<Panel> panels = listWalls(layout); // sin las puertas: se dibujan aparte
@@ -240,14 +250,47 @@ void App::startSession(const Blueprint& blueprint) {
 	m_mapLook = {0.55, mapPitchFor(m_session->maze())};
 	m_mapDistance = m_session->maze().longestSide() * 1.75;
 	m_notices.start();
-	m_talk = {};
-	m_cries.emplace(*m_session);
-	m_things.emplace(*m_session);
-	m_track = {};
-	loadGhost();
+	listenAnew();
+	m_turn = {};
 	m_isFireHeld = false; // puede haber soltado el botón en el editor
 	m_pending = 0;
 	openScreen(Screen::Playing);
+}
+
+// Los que escuchan la partida la comparan con cómo estaba: al empezar otra, o al saltar a otro momento, empiezan de cero.
+void App::listenAnew() {
+	m_talk = {};
+	m_cries.emplace(*m_session);
+	m_things.emplace(*m_session);
+}
+
+// Todo lo que hace quien juega pasa por aquí, y así queda grabado. Mientras ve una grabación no manda nada.
+void App::command(const Order& order) {
+	if (m_replay) {
+		return;
+	}
+	if (order.kind != Order::Kind::Turn) {
+		applyTurn(); // lo que ha girado antes, va antes
+	}
+	m_recording.add(order);
+	obey(order);
+}
+
+// Cumple una orden, sea de quien juega o de una grabación. Devuelve lo mismo que giveOrder.
+bool App::obey(const Order& order) {
+	if (order.kind == Order::Kind::Hint) {
+		m_sounds.play(Sound::Hint);
+	} else if (order.kind == Order::Kind::Flashlight) {
+		m_sounds.play(Sound::Switch);
+	}
+	return giveOrder(*m_session, order);
+}
+
+// El ratón avisa hasta mil veces por segundo: se junta todo y se gira una vez en cada fotograma.
+void App::applyTurn() {
+	if (const Order order = turnOrder(m_turn); order.a != 0 || order.b != 0) {
+		command(order);
+	}
 }
 
 void App::restartSession() {
@@ -299,6 +342,9 @@ void App::finishSession() {
 }
 
 std::string App::sessionTitle() const {
+	if (m_replay) {
+		return m_replay->recording().title;
+	}
 	const Blueprint& blueprint = m_session->blueprint();
 	switch (m_origin) {
 	case Origin::Campaign:
@@ -525,7 +571,8 @@ void App::playRecordings(const std::vector<GameEvent>& events, double seconds) {
 // Lo que se oye alrededor del jugador. En los menús y en pausa, solo queda la música.
 void App::updateAmbience() {
 	Ambience ambience;
-	if (m_screen == Screen::Playing || m_screen == Screen::Map) {
+	const bool isRunning = !(m_replay && (m_isReplayPaused || m_replay->isOver()));
+	if ((m_screen == Screen::Playing || m_screen == Screen::Map) && isRunning) {
 		ambience.guards = hearGuards(*m_session);
 		ambience.isChased = m_session->isChased();
 		ambience.exit = hearExit(*m_session);
@@ -578,15 +625,16 @@ void App::handleEvent(const SDL_Event& event) {
 		if (m_editor) {
 			m_editor->releaseMouse();
 		}
-		if (m_screen == Screen::Playing || m_screen == Screen::Map) {
-			openScreen(Screen::Paused);
-		}
+		pause();
 		break;
 	case SDL_EVENT_WINDOW_FOCUS_GAINED:
 		// Puede volver de cambiar sus ficheros con otro programa.
 		if (m_screen == Screen::OwnLevels || m_screen == Screen::OwnLevel) {
 			m_library.refresh();
 			openScreen(m_library.find(m_ownPath) ? m_screen : Screen::OwnLevels);
+		} else if (m_screen == Screen::Recordings) {
+			m_recordings.refresh();
+			openScreen(m_screen);
 		}
 		break;
 	case SDL_EVENT_GAMEPAD_ADDED:
@@ -595,9 +643,7 @@ void App::handleEvent(const SDL_Event& event) {
 			// Se ha quedado sin mando a media partida.
 			m_usesGamepad = false;
 			m_heldKeys.clear();
-			if (m_screen == Screen::Playing || m_screen == Screen::Map) {
-				openScreen(Screen::Paused);
-			}
+			pause();
 		}
 		break;
 	case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
@@ -686,7 +732,10 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 		answerEditor();
 		return;
 	}
-	if (key == SDL_SCANCODE_F5 && m_origin == Origin::Test && m_session) {
+	if (m_replay && !isRepeat && handleReplayKey(key)) {
+		return;
+	}
+	if (key == SDL_SCANCODE_F5 && m_origin == Origin::Test && m_session && !m_replay) {
 		openScreen(Screen::Editor); // la misma tecla prueba el nivel y vuelve
 		return;
 	}
@@ -737,8 +786,7 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 	case SDL_SCANCODE_H:
 	case SDL_SCANCODE_3:
 		if (!m_session->isHintVisible()) {
-			m_session->showHint();
-			m_sounds.play(Sound::Hint);
+			command({Order::Kind::Hint});
 		}
 		break;
 	case SDL_SCANCODE_V:
@@ -747,7 +795,7 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 		break;
 	case SDL_SCANCODE_E: // la de «usar», que en DOOM era el espacio
 		if (isInControl()) {
-			m_session->push();
+			command({Order::Kind::Push});
 		}
 		break;
 	case SDL_SCANCODE_PAGEUP:
@@ -766,14 +814,22 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 
 void App::toggleFlashlight() {
 	if (m_session->hasFlashlight()) {
-		m_session->toggleFlashlight();
-		m_sounds.play(Sound::Switch);
+		command({Order::Kind::Flashlight});
 	}
 }
 
 void App::changeWeapon() {
 	if (isInControl()) {
-		m_session->changeWeapon();
+		command({Order::Kind::Weapon});
+	}
+}
+
+// Una grabación se para donde está, sin salir de ella.
+void App::pause() {
+	if (m_replay) {
+		m_isReplayPaused = true;
+	} else if (m_screen == Screen::Playing || m_screen == Screen::Map) {
+		openScreen(Screen::Paused);
 	}
 }
 
@@ -791,7 +847,7 @@ void App::changeView(int step) {
 
 // Los códigos se escriben durante la partida, sin abrir nada, como en DOOM.
 void App::typeCode(SDL_Keycode key) {
-	if (key < SDLK_A || key > SDLK_Z) {
+	if (key < SDLK_A || key > SDLK_Z || m_replay) {
 		return;
 	}
 	const std::optional<Cheat> cheat = m_codeReader.type(static_cast<char>(key));
@@ -801,7 +857,7 @@ void App::typeCode(SDL_Keycode key) {
 	// Algunos códigos llevan la letra de una herramienta: se deshace lo que ha hecho al escribirla.
 	for (const char letter : std::string_view(codeOf(*cheat))) {
 		if (letter == 'f') {
-			m_session->toggleFlashlight();
+			command({Order::Kind::Flashlight});
 		} else if (letter == 'v') {
 			changeView(-1);
 		} else if (letter == 'q') {
@@ -815,7 +871,7 @@ void App::typeCode(SDL_Keycode key) {
 		return;
 	}
 	m_cheats.set(*cheat, !m_cheats.has(*cheat));
-	m_session->setCheats(m_cheats);
+	command(cheatsOrder(m_cheats));
 	m_notices.showCode(m_cheats.has(*cheat) ? tr("{}: on", nameCheat(*cheat)) : tr("{}: off", nameCheat(*cheat)));
 }
 
@@ -852,9 +908,13 @@ void App::goBack() {
 	case Screen::Won:
 		openScreen(m_origin == Origin::Test ? Screen::Editor : Screen::Title);
 		break;
+	case Screen::OneRecording:
+		openScreen(Screen::Recordings);
+		break;
 	case Screen::Levels:
 	case Screen::FreeMaze:
 	case Screen::OwnLevels:
+	case Screen::Recordings:
 		openScreen(Screen::Title);
 		break;
 	}
@@ -891,7 +951,8 @@ void App::handleMouseMove(const SDL_MouseMotionEvent& motion) {
 // Gira la cabeza o, en el mapa en 3D, el laberinto entero.
 void App::look(double yaw, double pitch) {
 	if (isInControl()) {
-		m_session->turn(yaw, pitch);
+		m_turn.yaw += yaw;
+		m_turn.pitch += pitch;
 	} else {
 		m_mapLook.yaw += yaw;
 		m_mapLook.pitch = std::clamp(m_mapLook.pitch + pitch, -1.55, 1.55);
@@ -994,6 +1055,10 @@ void App::update(double seconds) {
 		return;
 	}
 
+	if (m_replay) {
+		updateReplay(seconds);
+		return;
+	}
 	// Las flechas también giran, para quien no quiera usar el ratón.
 	const auto isHeld = [&](SDL_Scancode key) { return m_heldKeys.contains(key); };
 	const double yaw = (isHeld(SDL_SCANCODE_RIGHT) - isHeld(SDL_SCANCODE_LEFT)) * kKeyTurn * seconds;
@@ -1005,10 +1070,12 @@ void App::update(double seconds) {
 	m_notices.update(seconds, *m_session);
 
 	// Se dan todos los pasos de 1/120 s que caben en el tiempo pasado; el resto queda para luego.
-	const PlayerInput input = isInControl() ? readInput() : PlayerInput{};
+	applyTurn();
+	const Order step = stepOrder(isInControl() ? readInput() : PlayerInput{});
 	m_pending += seconds * m_cheats.speed / 100;
 	while (m_pending >= kStepSeconds) {
-		m_session->step(input, kStepSeconds);
+		command(step);
+		m_recording.check(*m_session);
 		m_track.record(*m_session);
 		m_pending -= kStepSeconds;
 		m_isFirePending = false;
@@ -1079,7 +1146,7 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 	if (!m_session) {
 		const Maze& maze = m_backdrop->maze();
 		const Look look = {m_time * 0.12, mapPitchFor(maze) + 0.05};
-		const bool isAside = m_screen == Screen::OwnLevel;
+		const bool isAside = showsMazeAside();
 		scene = buildMapScene(*m_backdrop, look, maze.longestSide() * (isAside ? 1.5 : 1.17), MapScope::Everything, m_time);
 		if (isAside) {
 			view.left = width / 2; // al lado del menú, para que se vea bien
@@ -1091,8 +1158,9 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 		scene = buildMapScene(*m_session, m_mapLook, m_mapDistance, showAll ? MapScope::WithRest : MapScope::Discovered, m_time);
 	} else {
 		const double clock = m_session->seconds() > 0 ? m_session->seconds() + m_pending : 0; // el fantasma sale a la vez que el jugador
-		const std::optional<Stance> ghost = m_ghost && m_progress.settings.showGhost ? m_ghost->stanceAt(clock) : std::nullopt;
+		const std::optional<Stance> ghost = m_ghost && m_progress.settings.showGhost && !m_replay ? m_ghost->stanceAt(clock) : std::nullopt;
 		scene = buildPlayScene(*m_session, hint, m_progress.settings.view, m_pending / kStepSeconds, m_time, ghost);
+		scene.camera.look = m_replay ? m_replayLook : scene.camera.look;
 	}
 	if (isMap) {
 		// Dónde está el jugador.
@@ -1112,7 +1180,9 @@ void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 	drawStatus(m_canvas, *m_session, sessionTitle());
 	drawGoalMarker(m_canvas, *m_session, camera);
 	drawGuardMarkers(m_canvas, *m_session, camera);
-	if (m_progress.settings.keyLights) {
+	if (m_replay) {
+		drawReplayBar();
+	} else if (m_progress.settings.keyLights) {
 		drawKeyLights(m_canvas, *m_session, hint, moveLabels(m_gamepad, m_usesGamepad));
 		drawTools(m_canvas, *m_session, m_progress.settings.view, toolLabels(m_gamepad, m_usesGamepad));
 	}
@@ -1130,7 +1200,11 @@ void App::drawMap(const std::vector<int>& hint) {
 												: tr("Green: your route · Wheel: floor · {view}: in 3D · {map}: back");
 	}
 	drawStatus(m_canvas, *m_session, sessionTitle());
-	drawNotice(m_canvas, nameControls(legend), 660);
+	if (m_replay) {
+		drawReplayBar();
+	} else {
+		drawNotice(m_canvas, nameControls(legend), 660);
+	}
 	if (isInControl()) {
 		drawNotices();
 	} else {
@@ -1140,7 +1214,7 @@ void App::drawMap(const std::vector<int>& hint) {
 
 void App::drawNotices() {
 	const std::string& tip = m_session->blueprint().tip;
-	const bool isOurs = m_origin == Origin::Campaign; // los de los niveles propios, tal como estén escritos
+	const bool isOurs = m_origin == Origin::Campaign || m_replay; // los de los niveles propios, tal como estén escritos
 	m_notices.draw(m_canvas, *m_session, isOurs ? tr(tip) : tip, m_gamepad, m_usesGamepad);
 	m_notices.drawCode(m_canvas);
 }
@@ -1150,6 +1224,9 @@ std::string App::describe() const {
 	text += " opcion=" + std::to_string(m_menu.selected());
 	if (m_editor) {
 		text += m_editor->describe();
+	}
+	if (m_replay) {
+		text += " grabacion=" + formatTime(m_replay->seconds(), true) + "/" + formatTime(m_replay->length(), true) + (m_isReplayPaused ? " parada" : "") + (m_isReplayBroken ? " rota" : "");
 	}
 	if (m_session) {
 		text += " nivel=" + std::to_string(m_levelIndex + 1) + " celda=" + std::to_string(m_session->currentCell()) +

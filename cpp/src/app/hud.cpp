@@ -566,4 +566,26 @@ void drawNotice(Canvas& canvas, const std::string& text, float y, float opacity)
 	}
 }
 
+void drawReplayBar(Canvas& canvas, const ReplayStatus& status) {
+	const float width = std::min(720.0f, canvas.width() - 360); // a los lados están las armas y, enfrente, nada
+	const Rect panel = {(canvas.width() - width) / 2, Canvas::kHeight - 78, width, 72};
+	canvas.fillRect(panel, palette::kPanel, 12);
+	// Parada, dos barras; en marcha, el punto rojo de los vídeos.
+	const float middle = panel.y + 21;
+	if (status.isStopped) {
+		canvas.fillRect({panel.x + 18, middle - 8, 5, 16}, palette::kText, 1);
+		canvas.fillRect({panel.x + 27, middle - 8, 5, 16}, palette::kText, 1);
+	} else {
+		canvas.fillRect({panel.x + 18, middle - 7, 14, 14}, palette::kRed, 7);
+	}
+	const Rect track = {panel.x + 46, middle - 3, width - 46 - 214, 6};
+	const auto part = static_cast<float>(status.length > 0 ? std::clamp(status.seconds / status.length, 0.0, 1.0) : 1);
+	canvas.fillRect(track, palette::kButton, 3);
+	canvas.fillRect({track.x, track.y, track.w * part, track.h}, palette::kGold, 3);
+	canvas.fillRect({track.x + track.w * part - 6, middle - 6, 12, 12}, palette::kGold, 6);
+	canvas.drawText(formatTime(status.seconds) + " / " + formatTime(status.length), 18, panel.x + width - 72, middle - 13, palette::kText, Align::Right);
+	canvas.drawText(status.speed, 18, panel.x + width - 16, middle - 13, palette::kGold, Align::Right);
+	canvas.drawTextIn({panel.x, panel.y + 40, width, 26}, status.keys, 14, palette::kTextDim);
+}
+
 } // namespace meshmaze

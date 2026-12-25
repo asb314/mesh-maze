@@ -33,7 +33,7 @@ public:
 	std::string save(const Blueprint& blueprint, const std::string& path = "");
 	bool remove(const std::string& path);
 	const LevelFile* find(const std::string& path) const;
-	void openFolder() const;
+	const std::string& folder() const { return m_folder; }
 
 private:
 	std::string m_folder; // acaba en barra

@@ -6,11 +6,13 @@
 #include "app/level_library.h"
 #include "app/menu.h"
 #include "app/notice_board.h"
+#include "app/recording_library.h"
 #include "audio/sound_player.h"
 #include "core/cheats.h"
 #include "core/cry.h"
 #include "core/ghost.h"
 #include "core/progress.h"
+#include "core/recording.h"
 #include "core/session.h"
 #include "core/talk.h"
 #include "core/thing_sound.h"
@@ -19,6 +21,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <set>
@@ -44,6 +47,8 @@ enum class Screen {
 	Editor,
 	EditorExit, // salir del editor con cambios sin guardar
 	Cheats,
+	Recordings,	  // la lista de partidas grabadas
+	OneRecording, // una de ellas: verla o borrarla
 };
 
 // De dónde ha salido el laberinto que se está jugando.
@@ -56,8 +61,8 @@ enum class Origin {
 };
 
 // Junta todas las piezas: recibe el teclado, el ratón y el mando, avanza la partida y manda dibujar.
-// Está en dos ficheros: app.cpp (partida, entrada y dibujo) y screens.cpp (los menús). El editor de niveles
-// va aparte, en EditorScreen.
+// Está en tres ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús) y replay_screens.cpp (las
+// grabaciones). El editor de niveles va aparte, en EditorScreen.
 class App {
 public:
 	// `savePath` es el fichero del progreso; los niveles propios van en una carpeta a su lado. Vacío, no se
@@ -101,6 +106,12 @@ private:
 	bool saveEditor();
 	void closeEditor();
 	void startSession(const Blueprint& blueprint);
+	void prepareSession(const Blueprint& blueprint);
+	void listenAnew();
+	void command(const Order& order);
+	bool obey(const Order& order);
+	void applyTurn();
+	void pause();
 	void finishSession();
 	void restartSession();
 	void goBack();
@@ -143,6 +154,26 @@ private:
 	void drawWon();
 	void drawOwnLevels();
 	void drawOwnLevel();
+	bool showsMazeAside() const;
+	void addFileCards(std::vector<MenuItem>& items, const std::vector<std::string>& paths, const std::string& folder, const std::function<void(const std::string&)>& open);
+	void drawFileCards(const std::function<bool(const std::string&, const Rect&)>& drawFile);
+	MenuItem removeItem(const std::function<void()>& remove);
+
+	// replay_screens.cpp
+	MenuItem recordingItem();
+	void saveRecording();
+	void watch(const Recording& recording);
+	void leaveReplay();
+	void updateReplay(double seconds);
+	void seekReplay(double seconds);
+	bool handleReplayKey(SDL_Scancode key);
+	void drawReplayBar();
+	void buildRecordingsMenu();
+	void buildOneRecordingMenu();
+	void drawRecordings();
+	void drawOneRecording();
+
+	static constexpr int kFileColumns = 5; // las casillas de «Mis niveles» y de «Grabaciones»
 
 	SDL_Window* m_window;
 	std::string m_savePath;
@@ -151,6 +182,7 @@ private:
 	SoundPlayer m_sounds;
 	Progress m_progress;
 	LevelLibrary m_library;
+	RecordingLibrary m_recordings;
 
 	Screen m_screen = Screen::Title;
 	Screen m_optionsFrom = Screen::Title; // a dónde se vuelve desde Opciones y Ayuda
@@ -164,13 +196,24 @@ private:
 	std::unique_ptr<Session> m_backdrop; // el laberinto que gira detrás de los menús
 	GhostTrack m_track;					 // por dónde va la partida
 	std::optional<GhostTrack> m_ghost;	 // y por dónde fue la mejor, si está guardada
+	Look m_turn;						 // lo que hay que girar la cabeza antes del próximo paso
+	Recording m_recording;				 // la partida, que se va grabando sola
+	int m_savedSteps = -1;				 // por qué paso iba cuando se guardó en un fichero
+	std::optional<Playback> m_replay;	 // la grabación que se está viendo, si se está viendo alguna
+	std::unique_ptr<Session> m_kept;	 // mientras tanto, la partida que se acaba de jugar
+	Look m_replayLook;					 // hacia dónde se mira en ella, sin tirones
+	int m_replaySpeed = 0;
+	bool m_isReplayPaused = false;
+	bool m_isReplayBroken = false;		 // no cuadra: es de otra versión del juego
+	std::string m_tapePath;				 // la grabación elegida en la lista
+	std::optional<Recording> m_tape;	 // y lo que hay dentro; vacío, si no se entiende
 	Origin m_origin = Origin::Campaign;
 	int m_levelIndex = -1;				 // con Origin::Campaign, qué nivel es; si no, -1
 	std::string m_day;					 // con Origin::Daily, de qué día es
 	std::string m_ownPath;				 // el fichero del nivel propio elegido
 	std::unique_ptr<EditorScreen> m_editor; // el editor; vacío si no se está cambiando ningún nivel
 	bool m_isQuitting = false;			 // al salir del editor hay que cerrar el juego
-	int m_ownPage = 0;					 // la lista va por páginas
+	int m_page = 0;						 // las listas de ficheros van por páginas
 	bool m_isRemoving = false;			 // se ha pulsado «Borrar» una vez: falta confirmarlo
 	bool m_isMazeSaved = false;			 // el laberinto al azar ya está en «Mis niveles»
 	bool m_isRecord = false;

@@ -28,6 +28,7 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"Maze of the day", "Laberinto del día"},
 	{"{} days in a row · Your longest streak: {}", "{} días seguidos · Tu mejor racha: {}"},
 	{"My levels", "Mis niveles"},
+	{"Recordings", "Grabaciones"},
 	{"Options", "Opciones"},
 	{"How to play", "Cómo se juega"},
 	{"Quit", "Salir"},
@@ -195,7 +196,7 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	// Mis niveles
 	{"New level", "Nuevo nivel"},
 	{"Open the folder", "Abrir la carpeta"},
-	{"More levels", "Más niveles"},
+	{"Next page", "Página siguiente"},
 	{"Incomplete", "Sin acabar"},
 	{"Can't be read", "No se entiende"},
 	{"Each level is a text file: to share one, copy its file into this folder", "Cada nivel es un fichero de texto: para compartir uno, copia su fichero a esta carpeta"},
@@ -263,6 +264,18 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"Another maze", "Otro laberinto"},
 	{"Play again", "Repetir"},
 	{"See your route", "Ver el recorrido"},
+
+	// Grabaciones
+	{"Watch the replay", "Ver la repetición"},
+	{"Save the recording", "Guardar la grabación"},
+	{"Recording saved", "Grabación guardada"},
+	{"Too long to save the recording", "Demasiado larga para guardarla"},
+	{"Watch", "Ver"},
+	{"{up}: pause · ← →: 10 seconds · ↑ ↓: speed · {map}: map · {pause}: exit", "{up}: parar · ← →: 10 segundos · ↑ ↓: velocidad · {map}: mapa · {pause}: salir"},
+	{"{up}: again · ← →: 10 seconds · ↑ ↓: speed · {map}: map · {pause}: exit", "{up}: otra vez · ← →: 10 segundos · ↑ ↓: velocidad · {map}: mapa · {pause}: salir"},
+	{"This recording is from another version of the game: it can't go on from here", "Esta grabación es de otra versión del juego: no puede seguir desde aquí"},
+	{"There are none yet: when you finish a maze, or pause it, choose «Save the recording»", "Aún no hay ninguna: al acabar un laberinto, o en la pausa, elige «Guardar la grabación»"},
+	{"Each recording is a text file: to share one, copy its file into this folder", "Cada grabación es un fichero de texto: para compartir una, copia su fichero en esta carpeta"},
 
 	// Cómo se juega
 	{"Find the golden cell. Crystals and time give more stars.", "Encuentra la celda dorada. Los cristales y el tiempo dan más estrellas."},

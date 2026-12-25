@@ -3,6 +3,7 @@
 
 #include "app/hud.h"
 #include "app/palette.h"
+#include "app/text_file.h"
 #include "core/language.h"
 
 #include <algorithm>
@@ -14,8 +15,7 @@ namespace {
 constexpr const char* kLanguageNames[] = {"English", "Español"}; // cada uno en el suyo, para encontrarlo
 static_assert(std::size(kLanguageNames) == kLanguageCount);
 constexpr int kLevelColumns = 6;
-constexpr int kOwnColumns = 5;
-constexpr int kOwnPerPage = 17; // además, tres casillas para crear uno, abrir la carpeta y pasar de página
+constexpr int kFilesPerPage = 17; // caben veinte casillas: las otras tres son botones
 
 std::string yesOrNo(bool value) {
 	return value ? tr("Yes") : tr("No");
@@ -101,7 +101,11 @@ void App::openScreen(Screen screen) {
 		m_session.reset(); // puede venir de probar el nivel
 		m_isQuitting = false;
 	}
-	if (screen == Screen::Title || screen == Screen::OwnLevels || screen == Screen::OwnLevel) {
+	if (screen != Screen::Playing && screen != Screen::Map) {
+		m_replay.reset();
+	}
+	const Screen withoutSession[] = {Screen::Title, Screen::OwnLevels, Screen::OwnLevel, Screen::Recordings, Screen::OneRecording};
+	if (std::find(std::begin(withoutSession), std::end(withoutSession), screen) != std::end(withoutSession)) {
 		m_session.reset();
 		showBackdrop();
 	}
@@ -133,8 +137,13 @@ void App::buildMenu() {
 			{tr("Maze of the day"), [this] { startDailyMaze(); }},
 			{tr("My levels"), [this] {
 				 m_library.refresh();
-				 m_ownPage = 0;
+				 m_page = 0;
 				 openScreen(Screen::OwnLevels);
+			 }},
+			{tr("Recordings"), [this] {
+				 m_recordings.refresh();
+				 m_page = 0;
+				 openScreen(Screen::Recordings);
 			 }},
 			{tr("Options"), openAndReturn(Screen::Options)},
 			{tr("How to play"), openAndReturn(Screen::Help)},
@@ -160,6 +169,12 @@ void App::buildMenu() {
 		break;
 	case Screen::OwnLevel:
 		buildOwnLevelMenu();
+		break;
+	case Screen::Recordings:
+		buildRecordingsMenu();
+		break;
+	case Screen::OneRecording:
+		buildOneRecordingMenu();
 		break;
 	case Screen::Help:
 		m_menu.setItems({{tr("Back"), [this] { goBack(); }}});
@@ -207,6 +222,7 @@ void App::buildPausedMenu() {
 	if (m_origin == Origin::Random || m_origin == Origin::Daily) {
 		items.push_back({m_isMazeSaved ? tr("Saved to My levels") : tr("Save to My levels"), [this] { saveMaze(); }});
 	}
+	items.push_back(recordingItem());
 	items.push_back({tr("Options"), [this] { openAside(Screen::Options); }});
 	items.push_back({tr("How to play"), [this] { openAside(Screen::Help); }});
 	items.push_back({tr("Main menu"), [this] { openScreen(Screen::Title); }});
@@ -266,7 +282,7 @@ void App::buildOptionsMenu() {
 void App::buildCheatsMenu() {
 	const auto apply = [this] {
 		if (m_session) {
-			m_session->setCheats(m_cheats);
+			command(cheatsOrder(m_cheats));
 		}
 		buildMenu();
 	};
@@ -413,6 +429,10 @@ void App::buildWonMenu() {
 	}
 	items.push_back({tr("Play again"), [this] { restartSession(); }});
 	items.push_back({tr("See your route"), [this] { openScreen(Screen::Review); }});
+	if (!m_recording.isTooLong()) {
+		items.push_back({tr("Watch the replay"), [this] { watch(m_recording); }});
+	}
+	items.push_back(recordingItem());
 	if (m_origin == Origin::Random || m_origin == Origin::Daily) {
 		items.push_back({m_isMazeSaved ? tr("Saved to My levels") : tr("Save to My levels"), [this] { saveMaze(); }});
 	} else if (m_origin == Origin::Own) {
@@ -429,22 +449,56 @@ void App::buildWonMenu() {
 // ---------------------------------------------------------------------------------------------
 
 void App::buildOwnLevelsMenu() {
-	const int count = static_cast<int>(m_library.files().size());
-	const int pages = std::max(1, (count + kOwnPerPage - 1) / kOwnPerPage);
-	m_ownPage %= pages; // de la última se vuelve a la primera
-	std::vector<MenuItem> items = {{tr("New level"), [this] { createLevel(); }}};
-	for (int i = m_ownPage * kOwnPerPage; i < std::min(count, (m_ownPage + 1) * kOwnPerPage); ++i) {
-		const std::string path = m_library.files()[i].path;
-		items.push_back({path, [this, path] { openOwnLevel(path); }});
+	std::vector<std::string> paths;
+	for (const LevelFile& file : m_library.files()) {
+		paths.push_back(file.path);
 	}
-	items.push_back({tr("Open the folder"), [this] { m_library.openFolder(); }});
+	std::vector<MenuItem> items = {{tr("New level"), [this] { createLevel(); }}};
+	addFileCards(items, paths, m_library.folder(), [this](const std::string& path) { openOwnLevel(path); });
+	m_menu.setItems(items, kFileColumns);
+}
+
+// Una casilla por cada fichero de esta página y, al final, los botones de abrir la carpeta y de pasar de página.
+void App::addFileCards(
+	std::vector<MenuItem>& items, const std::vector<std::string>& paths, const std::string& folder, const std::function<void(const std::string&)>& open
+) {
+	const int count = static_cast<int>(paths.size());
+	const int pages = std::max(1, (count + kFilesPerPage - 1) / kFilesPerPage);
+	m_page %= pages; // de la última se vuelve a la primera
+	for (int i = m_page * kFilesPerPage; i < std::min(count, (m_page + 1) * kFilesPerPage); ++i) {
+		items.push_back({paths[i], [path = paths[i], open] { open(path); }});
+	}
+	items.push_back({tr("Open the folder"), [folder] { openFolder(folder); }});
 	if (pages > 1) {
-		items.push_back({tr("More levels"), [this] {
-							 ++m_ownPage;
-							 openScreen(Screen::OwnLevels);
+		items.push_back({tr("Next page"), [this] {
+							 ++m_page;
+							 openScreen(m_screen);
 						 }});
 	}
-	m_menu.setItems(items, kOwnColumns);
+}
+
+// `drawFile` dibuja lo que va dentro de la casilla de ese fichero. Si devuelve false es que no lo es: es un botón.
+void App::drawFileCards(const std::function<bool(const std::string&, const Rect&)>& drawFile) {
+	m_menu.placeCards(m_canvas.width() / 2, 122, 178, 112);
+	for (int i = 0; i < static_cast<int>(m_menu.items().size()); ++i) {
+		const MenuItem& item = m_menu.items()[i];
+		m_canvas.fillRect(item.rect, i == m_menu.selected() ? palette::kButtonSelected : palette::kButton, 12);
+		if (!drawFile(item.label, item.rect)) {
+			m_canvas.drawTextIn(item.rect, item.label, 18, palette::kTextDim);
+		}
+	}
+}
+
+// El botón de borrar un fichero: hay que pulsarlo dos veces.
+MenuItem App::removeItem(const std::function<void()>& remove) {
+	return {m_isRemoving ? tr("Press again to delete it") : tr("Delete"), [this, remove] {
+				if (m_isRemoving) {
+					remove();
+				} else {
+					m_isRemoving = true;
+					buildMenu();
+				}
+			}};
 }
 
 void App::openOwnLevel(const std::string& path) {
@@ -467,15 +521,10 @@ void App::buildOwnLevelMenu() {
 							 openOwnLevel(path.empty() ? m_ownPath : path);
 						 }});
 	}
-	items.push_back({m_isRemoving ? tr("Press again to delete it") : tr("Delete"), [this] {
-						 if (!m_isRemoving) {
-							 m_isRemoving = true;
-							 buildMenu();
-							 return;
-						 }
-						 m_library.remove(m_ownPath);
-						 openScreen(Screen::OwnLevels);
-					 }});
+	items.push_back(removeItem([this] {
+		m_library.remove(m_ownPath);
+		openScreen(Screen::OwnLevels);
+	}));
 	items.push_back({tr("Back"), [this] { goBack(); }});
 	m_menu.setItems(items);
 }
@@ -512,11 +561,20 @@ void App::saveMaze() {
 	buildMenu();
 }
 
-// Detrás de los menús gira un laberinto: el del nivel propio que se mira o, si no, uno cualquiera.
+// ¿Se enseña el laberinto al lado del menú, y no detrás?
+bool App::showsMazeAside() const {
+	return m_screen == Screen::OwnLevel || m_screen == Screen::OneRecording;
+}
+
+// Detrás de los menús gira un laberinto: el del nivel propio o la grabación que se mira o, si no, uno cualquiera.
 void App::showBackdrop() {
 	const LevelFile* file = m_screen == Screen::OwnLevel ? m_library.find(m_ownPath) : nullptr;
 	if (file && file->isReadable) {
 		m_backdrop = std::make_unique<Session>(file->blueprint);
+		return;
+	}
+	if (m_screen == Screen::OneRecording && m_tape) {
+		m_backdrop = std::make_unique<Session>(m_tape->blueprint);
 		return;
 	}
 	Level level;
@@ -532,7 +590,7 @@ void App::showBackdrop() {
 void App::drawScreen() {
 	const float middle = m_canvas.width() / 2;
 	// Se oscurece el fondo para que se lea el menú, salvo si el laberinto va aparte.
-	const float shade = m_screen == Screen::OwnLevel ? 0 : m_screen == Screen::Title ? 0.5f : 0.75f;
+	const float shade = showsMazeAside() ? 0 : m_screen == Screen::Title ? 0.5f : 0.75f;
 	m_canvas.fillRect({0, 0, m_canvas.width(), Canvas::kHeight}, {0.02f, 0.025f, 0.045f, shade});
 
 	switch (m_screen) {
@@ -553,6 +611,12 @@ void App::drawScreen() {
 		break;
 	case Screen::OwnLevel:
 		drawOwnLevel();
+		break;
+	case Screen::Recordings:
+		drawRecordings();
+		break;
+	case Screen::OneRecording:
+		drawOneRecording();
 		break;
 	case Screen::EditorExit:
 		m_canvas.drawText(tr("There are unsaved changes"), 40, middle, 170, palette::kText, Align::Center);
@@ -627,27 +691,23 @@ void App::drawLevels() {
 void App::drawOwnLevels() {
 	const float middle = m_canvas.width() / 2;
 	m_canvas.drawText(tr("My levels"), 44, middle, 40, palette::kText, Align::Center);
-	m_menu.placeCards(middle, 122, 178, 112);
-	for (int i = 0; i < static_cast<int>(m_menu.items().size()); ++i) {
-		const MenuItem& item = m_menu.items()[i];
-		const Rect& rect = item.rect;
-		const float cardMiddle = rect.x + rect.w / 2;
-		m_canvas.fillRect(rect, i == m_menu.selected() ? palette::kButtonSelected : palette::kButton, 12);
-		const LevelFile* file = m_library.find(item.label);
+	drawFileCards([this](const std::string& path, const Rect& rect) {
+		const LevelFile* file = m_library.find(path);
 		if (!file) {
-			m_canvas.drawTextIn(rect, item.label, 18, palette::kTextDim); // no es un nivel: es un botón
-			continue;
+			return false;
 		}
+		const float cardMiddle = rect.x + rect.w / 2;
 		const std::string name = m_canvas.shorten(file->blueprint.name, 18, rect.w - 20);
 		m_canvas.drawText(name, 18, cardMiddle, rect.y + 10, palette::kText, Align::Center);
 		if (!file->isPlayable()) {
 			m_canvas.drawText(file->isReadable ? tr("Incomplete") : tr("Can't be read"), 15, cardMiddle, rect.y + 56, palette::kRed, Align::Center);
-			continue;
+			return true;
 		}
 		const LevelRecord record = m_progress.recordOf(file->id);
 		drawStars(m_canvas, record.stars, 20, cardMiddle, rect.y + 44);
 		m_canvas.drawText(describeRecord(record), 14, cardMiddle, rect.y + 82, palette::kTextDim, Align::Center);
-	}
+		return true;
+	});
 	const char* text = tr("Each level is a text file: to share one, copy its file into this folder");
 	m_canvas.drawText(text, 17, middle, 630, palette::kTextDim, Align::Center);
 }
@@ -733,7 +793,7 @@ void App::drawWon() {
 	const auto elapsed = static_cast<float>(m_screenTime);
 	const Session& session = *m_session;
 
-	const Rect card = {middle - 290, 60, 580, 600};
+	const Rect card = {middle - 290, 60, 580, 640};
 	m_canvas.fillRect({card.x - 3, card.y - 3, card.w + 6, card.h + 6}, palette::kGold, 19);
 	m_canvas.fillRect(card, palette::kDark, 16);
 	m_canvas.drawText(tr("You reached the exit!"), 38, middle, 78, palette::kGold, Align::Center);
@@ -793,7 +853,7 @@ void App::drawWon() {
 		m_canvas.drawText(tr("With cheats, only the exit star counts"), 19, middle, y + 6, palette::kTextDim, Align::Center);
 	}
 
-	m_menu.placeRows(middle, 398, 360);
+	m_menu.placeRows(middle, 398, 360, 694);
 	m_menu.drawRows(m_canvas);
 
 	// Destello dorado al llegar, que se apaga en un segundo.

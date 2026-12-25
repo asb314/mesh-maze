@@ -150,6 +150,31 @@ game, your own levels and the maze of the day, not for random mazes, which never
 neither are those over a quarter of an hour. If you change one of your levels, its ghost goes away. You can turn it off in
 Options. How it is recorded is in `src/core/ghost.cpp`.
 
+### Recordings
+
+Every run is recorded as you play. When you reach the exit, "Watch the replay" shows it, and "Save the recording" keeps it
+in a file; you can also save it from the pause menu, up to that point. The saved ones are in "Recordings", in the main menu.
+
+While you watch one:
+
+| Key | What it does |
+|---|---|
+| `Space` | stops it and goes on; at the end, starts again |
+| `←` `→` | 10 seconds back or forward |
+| `↑` `↓` | speed, from ¼ to 8 times |
+| `Tab`, `V` | the map and the view of the walls, as when you play |
+| `Esc` | leaves |
+
+- A recording is not a video: like the demos of DOOM, it holds the maze and what you did at each moment, and the game plays
+  it again. That is why it takes little space, and why you can watch it in another view.
+- **It may stop working in later versions**: if the rules change, the same steps lead somewhere else. The game notices, stops
+  it there and says so.
+- The files are in the `recordings` folder, next to the progress. To share one, copy it to that folder on another
+  computer. It has only been tested on one.
+- Runs over an hour are not saved.
+
+What is recorded and how it is repeated is in `src/core/recording.cpp`; the screens, in `src/app/replay_screens.cpp`.
+
 ### The level editor
 
 "My levels" → "New level", or "Edit" on an existing one. You use it with mouse and keyboard.
@@ -719,7 +744,7 @@ commands are in `src/app/script.h`. A script makes no noise and does not touch t
 ## Things you might not expect
 
 - Progress and options are saved in `%APPDATA%\Mesh Maze\progress.txt`, as text. Deleting it starts from
-  zero; your own levels and the ghosts are separate, in the `levels` and `ghosts` folders next to it. With
+  zero; your own levels, the ghosts and the recordings are separate, in the `levels`, `ghosts` and `recordings` folders next to it. With
   `--data other/progress.txt`, everything goes to that folder. The file used to be called `progreso.txt`: the
   game renames it by itself when it opens.
 - The same seed gives the same maze as in the web version. A test guards this: if the generator changes, all
