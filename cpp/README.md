@@ -157,13 +157,13 @@ in a file; you can also save it from the pause menu, up to that point. The saved
 
 While you watch one:
 
-| Key | What it does |
-|---|---|
-| `Space` | stops it and goes on; at the end, starts again |
-| `←` `→` | 10 seconds back or forward |
-| `↑` `↓` | speed, from ¼ to 8 times |
-| `Tab`, `V` | the map and the view of the walls, as when you play |
-| `Esc` | leaves |
+| Keyboard | Gamepad | What it does |
+|---|---|---|
+| `Space` | `A` | stops it and goes on; at the end, starts again |
+| `←` `→` | D-pad | 10 seconds back or forward |
+| `↑` `↓` | D-pad | speed, from ¼ to 8 times |
+| `Tab`, `V` | `LB`, `X` | the map and the view of the walls, as when you play |
+| `Esc` | `Start` | leaves |
 
 - A recording is not a video: like the demos of DOOM, it holds the maze and what you did at each moment, and the game plays
   it again. That is why it takes little space, and why you can watch it in another view.
