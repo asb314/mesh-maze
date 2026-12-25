@@ -319,6 +319,9 @@ std::string App::sessionTitle() const {
 void App::playEvents(double seconds) {
 	const std::vector<GameEvent> events = m_session->takeEvents();
 	playRecordings(events, seconds);
+	if (std::find(events.begin(), events.end(), GameEvent::PropBroken) != events.end()) {
+		showBrokenProps(); // una vez, aunque se hayan roto varios
+	}
 	for (const GameEvent event : events) {
 		switch (event) {
 		case GameEvent::Step:
@@ -383,8 +386,6 @@ void App::playEvents(double seconds) {
 			m_notices.showTeleport();
 			break;
 		case GameEvent::PropBroken:
-			showBrokenProps();
-			break;
 		case GameEvent::EnemyHurt:
 		case GameEvent::EnemyKilled:
 		case GameEvent::PistolFired:
@@ -397,7 +398,7 @@ void App::playEvents(double seconds) {
 		case GameEvent::Exploded:
 		case GameEvent::FireballThrown:
 		case GameEvent::FireballBurst:
-			break; // esto solo suena: playRecordings
+			break; // esto solo suena (playRecordings) o ya está hecho
 		case GameEvent::GuardAlerted:
 			m_sounds.play(Sound::Alert);
 			break;
