@@ -5,6 +5,7 @@
 #include "app/scene_builder.h"
 #include "app/text_file.h"
 #include "core/blueprint_text.h"
+#include "core/daily.h"
 #include "core/hearing.h"
 #include "core/language.h"
 
@@ -68,6 +69,15 @@ int countKeys(const Session& session) {
 	return static_cast<int>(std::count_if(locks.begin(), locks.end(), [](const Lock& lock) { return lock.hasKey; }));
 }
 
+// La fecha de hoy, donde está el jugador.
+std::string today() {
+	SDL_Time now = 0;
+	SDL_DateTime date = {};
+	SDL_GetCurrentTime(&now);
+	SDL_TimeToDateTime(now, &date, true);
+	return nameDay(date.year, date.month, date.day);
+}
+
 // Las celdas que salen en el mapa.
 int countKnown(const Session& session) {
 	int count = 0;
@@ -129,6 +139,14 @@ void App::startFreeMaze() {
 	m_isMazeSaved = false;
 	save();
 	startSession(createBlueprint(difficulty == Difficulty::Custom ? custom : createRandomLevel(difficulty, seed)));
+}
+
+void App::startDailyMaze() {
+	m_day = today();
+	m_origin = Origin::Daily;
+	m_levelIndex = -1;
+	m_isMazeSaved = false;
+	startSession(createBlueprint(createDailyLevel(m_day)));
 }
 
 void App::startOwnLevel() {
@@ -221,6 +239,8 @@ void App::startSession(const Blueprint& blueprint) {
 	m_mapLook = {0.55, mapPitchFor(m_session->maze())};
 	m_mapDistance = m_session->maze().longestSide() * 1.75;
 	m_notices.start();
+	m_track = {};
+	loadGhost();
 	m_pending = 0;
 	openScreen(Screen::Playing);
 }
@@ -230,8 +250,33 @@ void App::restartSession() {
 	startSession(blueprint);
 }
 
+// Dónde se guarda el recorrido de la mejor partida de este laberinto. Vacío si no se guarda: los del azar no se repiten.
+std::string App::ghostPath() const {
+	if (m_savePath.empty() || m_origin == Origin::Random || m_origin == Origin::Test) {
+		return "";
+	}
+	const std::string name = m_origin == Origin::Campaign ? campaignLevels()[m_levelIndex].id : m_origin == Origin::Daily ? "daily" : levelIdOf(m_session->blueprint());
+	return folderOf(m_savePath) + "ghosts/" + name + ".txt";
+}
+
+void App::loadGhost() {
+	const std::string path = ghostPath();
+	m_ghost = path.empty() ? std::nullopt : GhostTrack::fromText(loadText(path).value_or(""), levelIdOf(m_session->blueprint()));
+}
+
+void App::saveGhost() const {
+	if (const std::string path = ghostPath(); !path.empty() && !m_track.isTooLong()) {
+		SDL_CreateDirectory((folderOf(m_savePath) + "ghosts").c_str());
+		saveText(path, m_track.toText(levelIdOf(m_session->blueprint())));
+	}
+}
+
 void App::finishSession() {
 	m_isRecord = false;
+	if (m_origin == Origin::Daily && !m_session->hasCheated()) {
+		m_isRecord = m_progress.addDailyResult(m_day, m_session->stars(), m_session->seconds());
+		save();
+	}
 	if (m_origin == Origin::Campaign || m_origin == Origin::Own) {
 		const bool isOwn = m_origin == Origin::Own;
 		const std::string id = isOwn ? levelIdOf(m_session->blueprint()) : campaignLevels()[m_levelIndex].id;
@@ -241,6 +286,9 @@ void App::finishSession() {
 			m_isRecord = m_progress.addResult(id, m_session->stars(), m_session->seconds());
 		}
 		save();
+	}
+	if (!m_session->hasCheated() && (!m_ghost || m_track.seconds() < m_ghost->seconds())) {
+		saveGhost();
 	}
 	openScreen(Screen::Won);
 }
@@ -252,6 +300,8 @@ std::string App::sessionTitle() const {
 		return std::to_string(m_levelIndex + 1) + " · " + tr(blueprint.name);
 	case Origin::Random:
 		return tr(blueprint.name) + " · " + blueprint.seed;
+	case Origin::Daily:
+		return tr("Maze of the day") + (" · " + m_day);
 	case Origin::Test:
 		return tr("Test · {}", blueprint.name);
 	case Origin::Own:
@@ -898,6 +948,7 @@ void App::update(double seconds) {
 	m_pending += seconds * m_cheats.speed / 100;
 	while (m_pending >= kStepSeconds) {
 		m_session->step(input, kStepSeconds);
+		m_track.record(*m_session);
 		m_pending -= kStepSeconds;
 		m_isFirePending = false;
 	}
@@ -978,7 +1029,9 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 		const bool showAll = m_screen == Screen::Review || m_cheats.has(Cheat::Map);
 		scene = buildMapScene(*m_session, m_mapLook, m_mapDistance, showAll ? MapScope::WithRest : MapScope::Discovered, m_time);
 	} else {
-		scene = buildPlayScene(*m_session, hint, m_progress.settings.view, m_pending / kStepSeconds, m_time);
+		const double clock = m_session->seconds() > 0 ? m_session->seconds() + m_pending : 0; // el fantasma sale a la vez que el jugador
+		const std::optional<Stance> ghost = m_ghost && m_progress.settings.showGhost ? m_ghost->stanceAt(clock) : std::nullopt;
+		scene = buildPlayScene(*m_session, hint, m_progress.settings.view, m_pending / kStepSeconds, m_time, ghost);
 	}
 	if (isMap) {
 		// Dónde está el jugador.

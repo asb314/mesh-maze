@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
 The full game: 3D mazes with corridors in all six directions. It has 42 levels with three stars each,
-twenty-one of them drawn by hand, random mazes in four difficulties and a level editor. It grew out of the
+twenty-one of them drawn by hand, random mazes in four difficulties, a maze of the day and a level editor. It grew out of the
 [web version](../README.md), which stays separate as a prototype.
 
 The game starts in English. For Spanish: "Options" → "Language".
@@ -126,6 +126,20 @@ and whether you have to escape with the [idol](#the-idol-and-the-escape) or find
 everything by hand, from size 3 to 12.
 
 The difficulties are in `src/core/difficulty.cpp`.
+
+### The maze of the day
+
+One random maze for each date, the same for everybody: easy on Mondays, medium until Thursday, hard on Fridays and
+Saturdays, and extreme on Sundays. You can play it as many times as you like. The game keeps your best time and counts
+the days in a row you have finished it. The date is the one on your computer. It is in `src/core/daily.cpp`.
+
+### The ghost
+
+From the second time you play a level, a translucent explorer runs along with you: it is you, in your best run. Its clock
+is yours, so if you see it ahead, you are losing. It touches nothing and nobody sees it. It is saved for the levels of the
+game, your own levels and the maze of the day, not for random mazes, which never come back. Runs with cheats are not saved, and
+neither are those over a quarter of an hour. If you change one of your levels, its ghost goes away. You can turn it off in
+Options. How it is recorded is in `src/core/ghost.cpp`.
 
 ### The level editor
 
@@ -598,8 +612,9 @@ commands are in `src/app/script.h`. A script makes no noise and does not touch t
 ## Things you might not expect
 
 - Progress and options are saved in `%APPDATA%\Mesh Maze\progress.txt`, as text. Deleting it starts from
-  zero; your own levels are separate. With `--data other/progress.txt`, both go to that folder. The file used
-  to be called `progreso.txt`: the game renames it by itself when it opens.
+  zero; your own levels and the ghosts are separate, in the `levels` and `ghosts` folders next to it. With
+  `--data other/progress.txt`, everything goes to that folder. The file used to be called `progreso.txt`: the
+  game renames it by itself when it opens.
 - The same seed gives the same maze as in the web version. A test guards this: if the generator changes, all
   the levels change. With guards or doors they do not match, because passages are opened and closed.
 - The game advances in fixed steps of 1/120 s, so it runs the same on any screen.

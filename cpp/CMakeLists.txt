@@ -20,6 +20,7 @@ add_library(mesh_maze_core STATIC
 	src/core/movement.cpp
 	src/core/difficulty.cpp
 	src/core/traveler.cpp
+	src/core/ghost.cpp
 	src/core/guard.cpp
 	src/core/character.cpp
 	src/core/spiderling.cpp
@@ -39,6 +40,7 @@ add_library(mesh_maze_core STATIC
 	src/core/lift.cpp
 	src/core/power.cpp
 	src/core/teleport.cpp
+	src/core/daily.cpp
 	src/core/decor.cpp
 	src/core/prop.cpp
 	src/core/language.cpp
@@ -60,6 +62,7 @@ add_executable(mesh_maze_tests
 	tests/maze_tests.cpp
 	tests/movement_tests.cpp
 	tests/session_tests.cpp
+	tests/ghost_tests.cpp
 	tests/guard_tests.cpp
 	tests/spider_tests.cpp
 	tests/weapon_tests.cpp
@@ -78,6 +81,7 @@ add_executable(mesh_maze_tests
 	tests/barrel_tests.cpp
 	tests/blueprint_tests.cpp
 	tests/editor_tests.cpp
+	tests/daily_tests.cpp
 	tests/decor_tests.cpp
 	tests/prop_tests.cpp
 	tests/progress_tests.cpp

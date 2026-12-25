@@ -57,6 +57,7 @@ constexpr int kSharpHeldHeight = 500; // el arma en la mano se ve mucho más de 
 // De qué color se tiñe lo verde de cada una, para que no salgan todas iguales. Es el truco de DOOM para distinguir a los
 // jugadores.
 constexpr Color3 kDyes[kFigureVariants] = {{0, 1, 0}, {0.2f, 0.45f, 1.1f}, {1, 0.6f, 0.1f}};
+constexpr Color3 kGhostDye = {0.6f, 1.1f, 1.3f};
 
 int wallModeOf(const Scene& scene) {
 	return scene.walls == WallView::Mesh ? PanelOnly : scene.walls == WallView::Doom ? Doom : Solid;
@@ -448,7 +449,7 @@ void Renderer::drawFigures(const Scene& scene, const Matrix& matrix, bool isOnFa
 		const Sheet sheet = sheetOf(*figure);
 		const Board board = placeBoard(*figure, m_sheets[static_cast<int>(sheet)].aspect, scene.camera.eye, scene.camera.look, scene.time);
 		const bool isDyed = figure->kind != FigureKind::Guard && figure->kind < FigureKind::Item;
-		const Color3 dye = isDyed ? kDyes[figure->variant % kFigureVariants] : kDyes[0];
+		const Color3 dye = figure->kind == FigureKind::Ghost ? kGhostDye : isDyed ? kDyes[figure->variant % kFigureVariants] : kDyes[0];
 		const auto rows = static_cast<float>(planOf(sheet).rows);
 		const auto columns = static_cast<float>(planOf(sheet).columns);
 		for (const int corner : {0, 1, 2, 0, 2, 3}) {

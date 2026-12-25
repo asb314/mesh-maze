@@ -656,9 +656,24 @@ void addHintPath(Scene& scene, const Maze& maze, const std::vector<int>& path, c
 	}
 }
 
+// El jugador de la mejor partida, medio transparente. De cerca se va borrando: al empezar están en el mismo sitio.
+void addGhost(Scene& scene, const Session& session, const Stance& stance) {
+	const double opacity = 0.45 * std::clamp((length(stance.position - scene.camera.eye) - 0.5) / 0.8, 0.0, 1.0);
+	if (opacity > 0) {
+		scene.figures.push_back({
+			.kind = FigureKind::Ghost,
+			.isFloating = !session.hasGravity(),
+			.stance = stance,
+			.opacity = opacity,
+		});
+	}
+}
+
 } // namespace
 
-Scene buildPlayScene(const Session& session, const std::vector<int>& hint, WallView view, double blend, double time) {
+Scene buildPlayScene(
+	const Session& session, const std::vector<int>& hint, WallView view, double blend, double time, const std::optional<Stance>& ghost
+) {
 	const Maze& maze = session.maze();
 	Scene scene;
 	scene.camera = {session.positionAt(blend), session.look()};
@@ -682,6 +697,9 @@ Scene buildPlayScene(const Session& session, const std::vector<int>& hint, WallV
 	addBarrels(scene, session);
 	scene.time = time;
 	addFigures(scene, session, blend, time);
+	if (ghost) {
+		addGhost(scene, session, *ghost);
+	}
 	addShooting(scene, session);
 	addSpiderlings(scene, session, blend, time);
 	if (!session.hasGravity()) {

@@ -10,6 +10,7 @@ namespace meshmaze {
 
 enum class FigureKind {
 	Guard, Explorer, Robot, Critter, Spider, Spiderling,
+	Ghost,	// el jugador, en su mejor partida (core/ghost.h)
 	Item,	// un arma, munición o un poder que nadie ha cogido; `variant` es su ItemKind (core/weapon.h)
 	Barrel, // uno de los que explotan; con `isInPain`, está ardiendo
 	Impact, // donde ha dado una bala; con `variant` 1, sangre

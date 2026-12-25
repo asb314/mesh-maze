@@ -92,6 +92,7 @@ Sheet sheetOf(const Figure& figure) {
 		return (isDead(figure) ? kDeaths : kGuards)[figure.variant % kFigureVariants];
 	}
 	case FigureKind::Explorer:
+	case FigureKind::Ghost:
 		return Sheet::Marine;
 	case FigureKind::Robot:
 		return Sheet::Walker;

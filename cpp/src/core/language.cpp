@@ -25,6 +25,8 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"Continue: level {}", "Continuar: nivel {}"},
 	{"Choose level", "Elegir nivel"},
 	{"Random maze", "Laberinto al azar"},
+	{"Maze of the day", "Laberinto del día"},
+	{"{} days in a row · Your longest streak: {}", "{} días seguidos · Tu mejor racha: {}"},
 	{"My levels", "Mis niveles"},
 	{"Options", "Opciones"},
 	{"How to play", "Cómo se juega"},
@@ -42,6 +44,7 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"Volume", "Volumen"},
 	{"Music", "Música"},
 	{"Music style", "Estilo de la música"},
+	{"Ghost of your best run", "Fantasma de tu mejor partida"},
 	{"Calm", "Tranquila"},
 	{"Look speed", "Velocidad al mirar"},
 	{"Invert up and down", "Arriba y abajo al revés"},
@@ -77,6 +80,7 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"You can also type the codes while you play, as in DOOM.", "También puedes escribir los códigos mientras juegas, como en DOOM."},
 	{"With cheats the level counts as finished, but crystals and time don't.", "Con trucos el nivel cuenta como terminado, pero no los cristales ni el tiempo."},
 	{"With cheats, only the exit star counts", "Con trucos solo cuenta la estrella de la salida"},
+	{"with cheats", "con trucos"},
 	{"Finished with cheats", "Terminado con trucos"},
 
 	// Laberinto al azar

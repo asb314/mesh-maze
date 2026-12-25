@@ -1,5 +1,6 @@
 #include "core/progress.h"
 
+#include "core/daily.h"
 #include "core/session.h"
 
 #include <algorithm>
@@ -14,14 +15,39 @@ LevelRecord Progress::recordOf(const std::string& levelId) const {
 	return found == levels.end() ? LevelRecord{} : found->second;
 }
 
-bool Progress::addResult(const std::string& levelId, unsigned stars, double seconds) {
-	LevelRecord& record = levels[levelId];
+namespace {
+
+bool addTo(LevelRecord& record, unsigned stars, double seconds) {
 	record.stars |= stars;
 	const bool isBest = record.bestSeconds == 0 || seconds < record.bestSeconds;
 	if (isBest) {
 		record.bestSeconds = seconds;
 	}
 	return isBest;
+}
+
+} // namespace
+
+bool Progress::addResult(const std::string& levelId, unsigned stars, double seconds) {
+	return addTo(levels[levelId], stars, seconds);
+}
+
+bool Progress::addDailyResult(const std::string& day, unsigned stars, double seconds) {
+	if (daily.day != day) {
+		daily.streak = isNextDay(daily.day, day) ? daily.streak + 1 : 1;
+		daily.bestStreak = std::max(daily.bestStreak, daily.streak);
+		daily.day = day;
+		daily.record = {};
+	}
+	return addTo(daily.record, stars, seconds);
+}
+
+LevelRecord Progress::dailyRecordOf(const std::string& day) const {
+	return daily.day == day ? daily.record : LevelRecord{};
+}
+
+int Progress::streakOn(const std::string& day) const {
+	return daily.day == day || isNextDay(daily.day, day) ? daily.streak : 0;
 }
 
 void Progress::markFinished(const std::string& levelId) {
@@ -63,6 +89,9 @@ std::string Progress::toText() const {
 	for (const auto& [id, record] : levels) {
 		text << "level " << id << ' ' << record.stars << ' ' << record.bestSeconds << '\n';
 	}
+	if (!daily.day.empty()) {
+		text << "daily " << daily.day << ' ' << daily.record.stars << ' ' << daily.record.bestSeconds << ' ' << daily.streak << ' ' << daily.bestStreak << '\n';
+	}
 	text << "language " << static_cast<int>(settings.language) << '\n';
 	text << "volume " << settings.volume << '\n';
 	text << "music " << settings.music << '\n';
@@ -73,6 +102,7 @@ std::string Progress::toText() const {
 	text << "keylights " << settings.keyLights << '\n';
 	text << "view " << static_cast<int>(settings.view) << '\n';
 	text << "map3d " << settings.is3dMap << '\n';
+	text << "ghost " << settings.showGhost << '\n';
 	text << "difficulty " << static_cast<int>(difficulty) << '\n';
 	text << "free " << freeMaze.size << ' ' << freeMaze.gravity << ' ' << freeMaze.longCorridors << ' '
 		 << static_cast<int>(freeMaze.material) << ' ' << freeMaze.guards << ' '
@@ -95,6 +125,14 @@ Progress Progress::fromText(const std::string& text) {
 			if (words >> id >> record.stars >> record.bestSeconds) {
 				record.stars &= StarExit | StarCrystals | StarTime;
 				progress.levels[id] = record;
+			}
+			continue;
+		}
+		if (name == "daily") {
+			DailyRecord daily;
+			if (words >> daily.day >> daily.record.stars >> daily.record.bestSeconds >> daily.streak >> daily.bestStreak) {
+				daily.record.stars &= StarExit | StarCrystals | StarTime;
+				progress.daily = daily;
 			}
 			continue;
 		}
@@ -127,6 +165,8 @@ Progress Progress::fromText(const std::string& text) {
 			settings.view = static_cast<WallView>(std::clamp(value, 0, kWallViewCount - 1));
 		} else if (name == "map3d") {
 			settings.is3dMap = value != 0;
+		} else if (name == "ghost") {
+			settings.showGhost = value != 0;
 		} else if (name == "difficulty") {
 			progress.difficulty = static_cast<Difficulty>(std::clamp(value, 0, kDifficultyCount - 1));
 		} else if (name == "free" && values.size() >= 4) {

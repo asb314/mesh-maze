@@ -7,8 +7,11 @@
 namespace meshmaze {
 
 // Lo que se ve desde dentro del laberinto. `blend` es el de Session::positionAt y `time`, los
-// segundos que lleva abierto el juego: mueve lo que gira o late. `hint` es el camino de la pista; vacío, si no se enseña.
-Scene buildPlayScene(const Session& session, const std::vector<int>& hint, WallView view, double blend, double time);
+// segundos que lleva abierto el juego: mueve lo que gira o late. `hint` es el camino de la pista; vacío, si no se enseña. `ghost`, dónde estaba el jugador en su
+// mejor partida.
+Scene buildPlayScene(
+	const Session& session, const std::vector<int>& hint, WallView view, double blend, double time, const std::optional<Stance>& ghost = {}
+);
 
 // Qué enseña el mapa: solo lo que ha descubierto el jugador; también lo demás, en gris (con el truco y al acabar), o todo
 // por igual (en el editor y detrás de los menús).

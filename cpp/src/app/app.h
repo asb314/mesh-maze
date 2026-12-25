@@ -8,6 +8,7 @@
 #include "app/notice_board.h"
 #include "audio/sound_player.h"
 #include "core/cheats.h"
+#include "core/ghost.h"
 #include "core/progress.h"
 #include "core/session.h"
 #include "render/canvas.h"
@@ -45,6 +46,7 @@ enum class Screen {
 enum class Origin {
 	Campaign,
 	Random,
+	Daily, // el laberinto del día
 	Own,
 	Test, // probar el nivel del editor
 };
@@ -87,6 +89,7 @@ private:
 	void updateAmbience();
 	void startLevel(int levelIndex);
 	void startFreeMaze();
+	void startDailyMaze();
 	void startOwnLevel();
 	void openEditor(const Blueprint& blueprint, const std::string& path);
 	bool saveEditor();
@@ -99,6 +102,9 @@ private:
 	void applySettings();
 	bool isMenuScreen() const;
 	bool isInControl() const;
+	std::string ghostPath() const;
+	void loadGhost();
+	void saveGhost() const;
 	std::string sessionTitle() const;
 	std::string nameControls(const std::string& text) const;
 	void drawEditor(int width, int height);
@@ -150,8 +156,11 @@ private:
 	std::string m_song; // la semilla de la música: la del último nivel jugado
 	std::unique_ptr<Session> m_session;	 // la partida; vacía mientras no se juega
 	std::unique_ptr<Session> m_backdrop; // el laberinto que gira detrás de los menús
+	GhostTrack m_track;					 // por dónde va la partida
+	std::optional<GhostTrack> m_ghost;	 // y por dónde fue la mejor, si está guardada
 	Origin m_origin = Origin::Campaign;
 	int m_levelIndex = -1;				 // con Origin::Campaign, qué nivel es; si no, -1
+	std::string m_day;					 // con Origin::Daily, de qué día es
 	std::string m_ownPath;				 // el fichero del nivel propio elegido
 	std::unique_ptr<EditorScreen> m_editor; // el editor; vacío si no se está cambiando ningún nivel
 	bool m_isQuitting = false;			 // al salir del editor hay que cerrar el juego

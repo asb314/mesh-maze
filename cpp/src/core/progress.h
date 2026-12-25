@@ -28,6 +28,7 @@ struct Settings {
 	WallView view = WallView::Mesh;
 	Language language = Language::English;
 	bool is3dMap = false; // el mapa, entero y en 3D; si no, por plantas
+	bool showGhost = true; // ver por dónde iba la mejor partida (ghost.h)
 };
 
 struct LevelRecord {
@@ -35,11 +36,20 @@ struct LevelRecord {
 	double bestSeconds = 0; // 0 si aún no se ha terminado
 };
 
+// El último laberinto del día terminado (daily.h), y cuántos días seguidos lleva.
+struct DailyRecord {
+	std::string day; // vacío si aún no ha terminado ninguno
+	LevelRecord record;
+	int streak = 0;
+	int bestStreak = 0;
+};
+
 // Lo que se guarda entre partidas. Es un texto con una cosa por línea, fácil de leer y de arreglar:
 //     level n01 7 23.4
 //     volume 7
 struct Progress {
 	std::map<std::string, LevelRecord> levels; // por Level::id
+	DailyRecord daily;
 	Settings settings;
 	Difficulty difficulty = Difficulty::Medium; // la de los laberintos al azar
 	// Con Difficulty::Custom, cómo los quiere el jugador.
@@ -49,6 +59,12 @@ struct Progress {
 	// Apunta una partida terminada: suma las estrellas y se queda con el mejor tiempo.
 	// Devuelve true si es un récord.
 	bool addResult(const std::string& levelId, unsigned stars, double seconds);
+	// Lo mismo, con el laberinto de ese día.
+	bool addDailyResult(const std::string& day, unsigned stars, double seconds);
+	// Lo hecho en el de ese día: nada, si el último terminado es otro.
+	LevelRecord dailyRecordOf(const std::string& day) const;
+	// Los días seguidos que lleva, vistos ese día: si ayer no terminó ninguno, ha perdido la cuenta.
+	int streakOn(const std::string& day) const;
 	// Apunta una partida terminada con trucos: abre el nivel siguiente, pero el tiempo no cuenta.
 	void markFinished(const std::string& levelId);
 	// El primer nivel está siempre abierto; los demás, al terminar el anterior o uno posterior. Los hechos a
