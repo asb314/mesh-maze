@@ -379,7 +379,7 @@ void addPicture(Shape& shape, int variant) {
 // El marco de un espejo, con una tabla detrás. El cristal va aparte (render/reflection.h): aquí solo se dejaría ver roto.
 void addMirror(Shape& shape, int variant) {
 	const MirrorShape glass = mirrorShapeOf(variant);
-	const bool isSecond = variant >= kMirrorShapes;
+	const bool isSecond = variant >= kMirrorShapes && variant != kWallMirror;
 	constexpr Color kFronts[] = {{0.72, 0.53, 0.22}, {0.36, 0.2, 0.1}, {0.62, 0.65, 0.7}}; // dorado, de madera y de plata
 	const Color frame = kFronts[(variant % kMirrorShapes + (isSecond ? 1 : 0)) % 3];
 	constexpr Color kBack = {0.13, 0.1, 0.08};

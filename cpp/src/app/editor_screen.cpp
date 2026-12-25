@@ -320,7 +320,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 				addButton({x + static_cast<float>(i) * (size + kGap), y, size, kSmallRow}, patrols[i], [this, patrol] { m_editor.setPatrol(patrol); }, guard.patrol == patrol);
 			}
 			y += kSmallRow + kSmallGap;
-			const char* kinds[] = {tr("Common"), tr("Spider"), tr("Shooter"), tr("Hunter"), tr("Boss")};
+			const char* kinds[] = {tr("Common"), tr("Spider"), tr("Shooter"), tr("Hunter"), tr("Boss"), tr("Wraith")};
 			static_assert(std::size(kinds) == kGuardKindCount);
 			for (int i = 0; i < kGuardKindCount; ++i) {
 				const auto kind = static_cast<GuardKind>(i);
@@ -849,8 +849,14 @@ std::string EditorScreen::helpText() const {
 	if (m_editor.tool == Tool::Lock && m_editor.lock == kTrapColor) {
 		return tr("Click near a side of the cell: from that wall, nails sweep the whole corridor every so often · Right button: remove");
 	}
-	if (m_editor.tool == Tool::Guard && !m_editor.character && m_editor.guard() < static_cast<int>(blueprint().guards.size()) && blueprint().guards[m_editor.guard()].kind == GuardKind::Boss) {
-		return tr("A boss: very tough, and it throws three balls of fire in a row. The exit is closed until it falls · Right button: remove");
+	if (m_editor.tool == Tool::Guard && !m_editor.character && m_editor.guard() < static_cast<int>(blueprint().guards.size())) {
+		const GuardKind kind = blueprint().guards[m_editor.guard()].kind;
+		if (kind == GuardKind::Boss) {
+			return tr("A boss: very tough, and it throws three balls of fire in a row. The exit is closed until it falls · Right button: remove");
+		}
+		if (kind == GuardKind::Wraith) {
+			return tr("A wraith: the player can only see it in the mirrors and the puddles, so put some around it · Right button: remove");
+		}
 	}
 	if (m_editor.tool == Tool::Lock && m_editor.lock > kAmbushColor) {
 		return tr("Click near a side of the cell: a window. In an outer wall it shows the landscape · Right button: remove");

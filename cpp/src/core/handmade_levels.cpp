@@ -1926,4 +1926,82 @@ MMMMMMMMMMM
 SSSSSSSSSSS
 )";
 
+// El salón de los espejos. Un salón con pilares y espejos en las cuatro paredes, y un espectro que da vueltas por el borde: se
+// cruza cuando los espejos lo enseñan al otro lado. Otro va y viene por el pasillo de la salida: antes de entrar hay que ver, en
+// los charcos y en el espejo de cada punta, si se aleja.
+const char* const kHallDrawing = R"(mesh-maze 1
+gravity: yes
+wraith 1: route 9,1,6 3,1,6 3,1,2 9,1,2
+wraith 2: route 2,1,7 10,1,7
+
+floor 1
++---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   | * |   |   |   | * |   |
++---+---+---+---+   +---+---+---+   +---+
+|   |   |                           |   |
++---+---+   +---+   +---+   +---+   +---+
+|   |   |   |   |   |   |   |   |   |   |
++---+---+   +---+   +---+   +---+   +---+
+| S                               1 |   |
++---+---+   +---+   +---+   +---+   +---+
+| E |   |   |   |   |   |   |   |   |   |
++   +---+   +---+   +---+   +---+   +---+
+|   |   |                               |
++   +---+---+---+---+---+   +---+---+   +
+|             2                       * |
++---+---+---+---+---+---+---+---+---+---+
+
+walls 1
+WWTTTTTTTW
+WWTTTTTTTW
+WWTTTTTTTW
+WWTTTTTTTW
+WWTTTTTTTW
+WWTTTTTTTT
+SSSSSSSSSS
+
+objects
+mirror 1,1,4 west 1
+mirror 2,1,4 north 2
+mirror 3,1,2 north 7
+mirror 4,1,2 north 7
+mirror 6,1,2 north 7
+mirror 7,1,2 north 7
+mirror 8,1,2 north 7
+mirror 9,1,2 east 7
+mirror 9,1,3 east 7
+mirror 9,1,4 east 7
+mirror 9,1,5 east 7
+mirror 10,1,6 east 7
+mirror 9,1,6 south 7
+mirror 8,1,6 south 7
+mirror 6,1,6 south 7
+mirror 5,1,6 south 7
+mirror 4,1,6 south 7
+mirror 3,1,6 south 7
+mirror 3,1,6 west 7
+mirror 3,1,5 west 7
+mirror 3,1,3 west 7
+mirror 3,1,2 west 7
+mirror 1,1,7 west 7
+mirror 3,1,7 south 7
+mirror 5,1,7 south 7
+mirror 7,1,7 south 7
+mirror 9,1,7 south 7
+mirror 10,1,7 east 7
+puddle 3,1,2 down 1
+puddle 7,1,2 down 3
+puddle 9,1,5 down 2
+puddle 5,1,4 down 1
+puddle 5,1,6 down 5
+puddle 6,1,7 down 3
+lamp 4,1,4 up 1
+lamp 6,1,4 up 1
+lamp 8,1,4 up 1
+vase 2,1,4 south 2
+
+characters
+robot 7,1,4
+)";
+
 } // namespace meshmaze

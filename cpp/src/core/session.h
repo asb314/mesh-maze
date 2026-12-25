@@ -42,7 +42,7 @@ enum class GameEvent {
 	AmbushSprung, PropBroken, FireballThrown, FireballBurst, Scorched, ShotDown, FriendJoined, FriendFired,
 	MedikitTaken, HeartTaken, ArmorTaken, SuitTaken, StrengthTaken, ItemLeft, ArmorBroken,
 	GuardsFighting, GuardStruck, NailsStuck, Nailed, NailedDown, Mauled, BossFallen,
-	AxeSwung, AxeStuck, PlasmaFired, RocketFired,
+	AxeSwung, AxeStuck, PlasmaFired, RocketFired, Clawed,
 };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita

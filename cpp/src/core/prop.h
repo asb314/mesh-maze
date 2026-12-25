@@ -26,8 +26,10 @@ inline constexpr double kPropDepth = 0.17;
 inline constexpr int kPictureCount = 8;
 inline constexpr int kFrameCount = 3;
 
-// Los espejos: tantas formas, cada una con dos marcos. En Prop::variant van juntos: forma + kMirrorShapes × marco.
+// Los espejos: tantas formas, cada una con dos marcos. En Prop::variant van juntos: forma + kMirrorShapes × marco. Y el último,
+// kWallMirror, ocupa la pared entera: solo lo hay donde alguien lo pone.
 inline constexpr int kMirrorShapes = 3;
+inline constexpr int kWallMirror = 2 * kMirrorShapes;
 struct MirrorShape { // su cristal, en celdas
 	double halfWidth;
 	double halfHeight;

@@ -111,7 +111,7 @@ void FloorMap::draw(Canvas& canvas, const Session& session, const std::vector<in
 	marks.wayColor = palette::kGold;
 	// Los vigilantes, solo cuando pasan por donde ya ha estado. El jugador, el último, para que nada lo tape.
 	for (const Guard& guard : session.guards()) {
-		if (guard.isAlive() && (showAll || session.hasVisited(maze.indexAt(guard.position())))) {
+		if (guard.isAlive() && (showAll || (!guard.isUnseen() && session.hasVisited(maze.indexAt(guard.position()))))) {
 			marks.arrows.push_back({guard.position(), guard.stanceAt(1).yaw, palette::kRed});
 		}
 	}

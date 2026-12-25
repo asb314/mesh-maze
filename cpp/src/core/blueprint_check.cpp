@@ -234,6 +234,13 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			minor.push_back({false, tr("There is a boss, but no weapon to bring it down, and the exit is closed until it falls"), boss->cell});
 		}
 	}
+	const auto wraith = std::find_if(blueprint.guards.begin(), blueprint.guards.end(), [](const GuardPlan& guard) { return guard.kind == GuardKind::Wraith; });
+	if (wraith != blueprint.guards.end()) {
+		const std::vector<Prop> props = propsOf(blueprint);
+		if (std::none_of(props.begin(), props.end(), [](const Prop& prop) { return isReflective(prop.kind); })) {
+			minor.push_back({false, tr("There is a wraith, but no mirror or puddle to see it in"), wraith->cell});
+		}
+	}
 	for (const TrapPlan& trap : blueprint.traps) {
 		if (trap.cell == layout.start) {
 			minor.push_back({false, tr("There is a nail trap at the start: nothing hurts the player there"), trap.cell});

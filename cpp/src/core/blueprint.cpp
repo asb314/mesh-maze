@@ -235,7 +235,7 @@ bool Blueprint::hasItem(ItemKind kind) const {
 }
 
 bool Blueprint::takesHearts() const {
-	return hasFires() || !traps.empty() || hasItem(ItemKind::Barrel) || hasItem(ItemKind::Launcher) || hasGuard(GuardKind::Spider) || hasGuard(GuardKind::Shooter) || hasGuard(GuardKind::Boss);
+	return hasFires() || !traps.empty() || hasItem(ItemKind::Barrel) || hasItem(ItemKind::Launcher) || hasGuard(GuardKind::Spider) || hasGuard(GuardKind::Shooter) || hasGuard(GuardKind::Boss) || hasGuard(GuardKind::Wraith);
 }
 
 int Blueprint::idolCell() const {

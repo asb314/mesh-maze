@@ -46,6 +46,7 @@ constexpr const char* kSpiderLegend = "# spider 1: like guard 1, but the one dra
 constexpr const char* kShooterLegend = "# shooter 1: like guard 1, but it throws balls of fire from afar.\n";
 constexpr const char* kHunterLegend = "# hunter 1: like guard 1, but when another one is after you, it cuts you off.\n";
 constexpr const char* kBossLegend = "# boss 1: like guard 1, but much tougher. The exit is closed until it falls.\n";
+constexpr const char* kWraithLegend = "# wraith 1: like guard 1, but it can only be seen in the mirrors and the puddles.\n";
 constexpr const char* kFogLegend = "# fog: . clear, ~ foggy: nobody sees far through it.\n";
 constexpr const char* kLightLegend = "# lights: . lit, - dim, x dark.\n";
 constexpr const char* kPropLegend =
@@ -63,7 +64,7 @@ constexpr const char* kFriendLegend = "# @ a friend, who waits for you there and
 constexpr const char* kCleverLegend = "# clever: with 'yes', the guards call each other and look for you when they lose you.\n";
 constexpr char kItemLetters[] = {'P', 'G', '!', 'O', 'R', 'I', 'N', 'M', '@', 'K', 'H', 'V', 'U', 'Q', 'X', 'Z', 'J'}; // en el orden de ItemKind
 static_assert(std::size(kItemLetters) == kItemKindCount);
-constexpr const char* kGuardNames[] = {"guard", "spider", "shooter", "hunter", "boss"}; // en el de GuardKind
+constexpr const char* kGuardNames[] = {"guard", "spider", "shooter", "hunter", "boss", "wraith"}; // en el de GuardKind
 static_assert(std::size(kGuardNames) == kGuardKindCount);
 constexpr char kLightLetters[] = {'.', '-', 'x'}; // en el orden de Light
 static_assert(std::size(kLightLetters) == kLightCount);
@@ -878,7 +879,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 		return std::any_of(blueprint.doors.begin(), blueprint.doors.end(), [&](const DoorPlan& door) { return door.isSecret && door.isCracked == isCracked && door.isAmbush == isAmbush; });
 	};
 	text << (hasPlainDoors ? kDoorLegend : "") << (hasWall(false, false) ? kSecretLegend : "") << (hasWall(true, false) ? kCrackLegend : "") << (hasWall(false, true) ? kAmbushLegend : "");
-	text << (blueprint.windows.empty() ? "" : kWindowLegend) << (blueprint.traps.empty() ? "" : kTrapLegend) << (blueprint.hasGuard(GuardKind::Spider) ? kSpiderLegend : "") << (blueprint.hasGuard(GuardKind::Shooter) ? kShooterLegend : "") << (blueprint.hasGuard(GuardKind::Hunter) ? kHunterLegend : "") << (blueprint.hasGuard(GuardKind::Boss) ? kBossLegend : "") << (blueprint.flashlight >= 0 ? kFlashlightLegend : "");
+	text << (blueprint.windows.empty() ? "" : kWindowLegend) << (blueprint.traps.empty() ? "" : kTrapLegend) << (blueprint.hasGuard(GuardKind::Spider) ? kSpiderLegend : "") << (blueprint.hasGuard(GuardKind::Shooter) ? kShooterLegend : "") << (blueprint.hasGuard(GuardKind::Hunter) ? kHunterLegend : "") << (blueprint.hasGuard(GuardKind::Boss) ? kBossLegend : "") << (blueprint.hasGuard(GuardKind::Wraith) ? kWraithLegend : "") << (blueprint.flashlight >= 0 ? kFlashlightLegend : "");
 	std::string levers;
 	for (int color = 0; color < kMaxDoors; ++color) {
 		levers += blueprint.locks[color].isLever ? std::string(" ") + static_cast<char>('a' + color) : "";

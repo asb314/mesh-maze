@@ -74,7 +74,9 @@ struct Scene {
 	std::vector<Figure> figures; // los vigilantes, los personajes, las armas y las chispas
 	std::vector<Mirror> mirrors; // los espejos y los charcos
 	bool hasReflections = true;	 // con false, un espejo es solo una chapa que brilla
-	std::optional<Figure> self;	 // el propio jugador, que solo se ve en ellos
+	// Lo que solo se ve en ellos: el propio jugador, y los espectros con su luz.
+	std::vector<Figure> reflectedFigures;
+	std::vector<GuardLight> reflectedLights;
 	// Al dibujar un reflejo, el plano de su espejo: lo que se separa de él un punto es `x·a + y·b + z·c + d`. Si no, ceros.
 	std::array<float, 4> mirrorPlane = {0, 0, 0, 0};
 	double time = 0;			 // segundos: mueve lo que flota

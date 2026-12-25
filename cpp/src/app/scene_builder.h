@@ -7,10 +7,17 @@
 namespace meshmaze {
 
 // Lo que se ve desde dentro del laberinto. `blend` es el de Session::positionAt y `time`, los
-// segundos que lleva abierto el juego: mueve lo que gira o late. `hint` es el camino de la pista; vacío, si no se enseña. `ghost`, dónde estaba el jugador en su
-// mejor partida.
+// segundos que lleva abierto el juego: mueve lo que gira o late. `hint` es el camino de la
+// pista; vacío, si no se enseña. `ghost`, dónde estaba el jugador en su mejor partida. Sin `hasReflections`, los espejos son
+// solo una chapa, y a los espectros se los ve un poco: si no, no habría cómo.
 Scene buildPlayScene(
-	const Session& session, const std::vector<int>& hint, WallView view, double blend, double time, const std::optional<Stance>& ghost = {}
+	const Session& session,
+	const std::vector<int>& hint,
+	WallView view,
+	bool hasReflections,
+	double blend,
+	double time,
+	const std::optional<Stance>& ghost = {}
 );
 
 // Qué enseña el mapa: solo lo que ha descubierto el jugador; también lo demás, en gris (con el truco y al acabar), o todo

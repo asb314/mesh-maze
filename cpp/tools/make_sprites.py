@@ -30,6 +30,7 @@ CAST = {
 	"monster_spider": ("spid", "abcdef" "h" "i"),
 	"character_friend": ("sswv", "abcd" "f" "g"),  # en vez del dolor, el disparo
 	"monster_colossus": ("cybr", "abcd" "f" "g"),
+	"monster_wraith": ("vile", "abcdef" "g" "q"),
 	"shot_rocket": ("misl", "a"),
 }
 SIDES = "12345"
@@ -42,6 +43,7 @@ DEATHS = {
 	"monster_soldier_death": ("skel", "mnopq", 80),
 	"monster_spider_death": ("spid", "jklmnopqr", 235),
 	"monster_colossus_death": ("cybr", "hijklmnop", 112),
+	"monster_wraith_death": ("vile", "rstuvwxyz", 86),
 }
 # Dibujos sueltos: lo que se coge, en el orden de ItemKind (core/weapon.h) y sin lo que se dibuja aparte; los de una chispa y los de la sangre; un
 # barril, con sus luces encendidas y apagadas, y cómo explota; y una bola de fuego, volando y al reventar.
@@ -120,10 +122,11 @@ def read_anchors(path):
 
 
 def find_sprite(folder, creature, frame, side):
-	"""El dibujo de un fotograma por un lado. Un fichero puede servir para dos: possa2a8 es el 2 y el 8, en espejo."""
+	"""El dibujo de un fotograma por un lado. Un fichero puede servir para dos: possa2a8 es el 2 y el 8, en espejo. Y si solo
+	hay uno para todos los lados, el 0, vale para cualquiera."""
 	for path in sorted(folder.glob(f"{creature}*.png")):
 		name = path.stem.lower()
-		if name[4:6] == frame + side:
+		if name[4:6] in (frame + side, frame + "0"):
 			return path, False
 		if name[6:8] == frame + side:
 			return path, True

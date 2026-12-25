@@ -29,11 +29,12 @@ enum class GuardKind {
 	Shooter, // un tirador: desde lejos, le lanza bolas de fuego (missile.h)
 	Hunter,	 // un cazador: cuando otro persigue al jugador, va a cortarle el paso (ver Session::callHunters)
 	Boss,	 // un jefe: aguanta mucho, ve de más lejos y lanza las bolas de tres en tres. Mientras vive, la salida está cerrada
+	Wraith,	 // un espectro: solo se le ve en los espejos y en los charcos. Quita un corazón
 };
-inline constexpr int kGuardKindCount = 5;
+inline constexpr int kGuardKindCount = 6;
 int healthOf(GuardKind kind);
 
-// Un vigilante: un monstruo con una luz roja que patrulla cerca de su sitio y persigue al jugador si lo ve. Hay cinco
+// Un vigilante: un monstruo con una luz roja que patrulla cerca de su sitio y persigue al jugador si lo ve. Hay seis
 // clases; lo que pasa al tocarlos lo decide Session::stepGuards.
 // Va por los mismos pasos que el jugador, trampillas incluidas, pero flota: ni cae ni choca. Las puertas
 // no lo paran, aunque cerradas sí le tapan la vista. Si oye un disparo, va a mirar. Si le da otro monstruo, se pelea con él y se
@@ -86,6 +87,8 @@ public:
 	GuardKind kind() const { return m_kind; }
 	bool isAlive() const { return m_health > 0; }
 	bool isInPain() const { return m_pain > 0; }
+	// Un espectro, menos cuando le dan y al caer: hay que buscarlo en los espejos.
+	bool isUnseen() const { return m_kind == GuardKind::Wraith && isAlive() && !isInPain(); }
 	bool isResting() const { return m_rest > 0; }
 	double secondsDead() const { return m_dead; }
 	const Vec3& position() const { return m_traveler.position(); }

@@ -10,8 +10,8 @@
 namespace meshmaze {
 
 // Los monstruos, por su aspecto: cada uno tiene su voz. Los tres primeros son vigilantes corrientes, y el coloso, un jefe.
-enum class Beast { Serpent, Worm, Brute, Trilobite, Soldier, Spider, Spiderling, Colossus };
-inline constexpr int kBeastCount = 8;
+enum class Beast { Serpent, Worm, Brute, Trilobite, Soldier, Spider, Spiderling, Colossus, Wraith };
+inline constexpr int kBeastCount = 9;
 inline constexpr int kPlainBeasts = 3;
 // El de un vigilante de la partida. El dibujo que le toca es el mismo (render/figure.h).
 Beast beastOf(const Session& session, std::size_t guard);

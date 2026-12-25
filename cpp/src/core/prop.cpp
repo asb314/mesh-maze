@@ -78,15 +78,16 @@ const char* nameProp(PropKind kind) {
 }
 
 int countVariants(PropKind kind) {
-	return kind == PropKind::Picture ? kPictureCount * kFrameCount : 6;
+	return kind == PropKind::Picture ? kPictureCount * kFrameCount : kind == PropKind::Mirror ? kWallMirror + 1 : 6;
 }
-static_assert(2 * kLampModels == 6 && 2 * kMirrorShapes == 6);
+static_assert(2 * kLampModels == 6);
 
 MirrorShape mirrorShapeOf(int variant) {
 	// Uno apaisado, uno de cuerpo entero y uno ovalado. Ninguno llega a donde pasan las tuberías.
 	constexpr MirrorShape kShapes[] = {{0.27, 0.165, 0.5}, {0.15, 0.27, 0.39}, {0.165, 0.2, 0.47, true}};
+	constexpr MirrorShape kWall = {0.46, 0.31, 0.37};
 	static_assert(std::size(kShapes) == kMirrorShapes);
-	return kShapes[variant % kMirrorShapes];
+	return variant == kWallMirror ? kWall : kShapes[variant % kMirrorShapes];
 }
 
 bool isFragile(PropKind kind, Material material) {
@@ -272,7 +273,7 @@ void placeReflections(std::vector<Prop>& props, const Maze& layout, const std::v
 	for (Prop& prop : props) {
 		// Como en placeFixtures, cada uno gasta los mismos números.
 		const bool isChosen = random.next() < kMirrorChance;
-		const int variant = random.below(countVariants(PropKind::Mirror));
+		const int variant = random.below(kWallMirror);
 		if (isChosen && prop.kind == PropKind::Picture) {
 			prop = {PropKind::Mirror, prop.cell, prop.wall, variant};
 		}

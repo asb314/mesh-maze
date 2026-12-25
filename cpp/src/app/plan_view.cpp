@@ -464,10 +464,10 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor, cons
 					canvas.fillRect({box.x - 0.16f * box.w, box.y + place * box.h, 1.32f * box.w, 0.12f * box.h}, palette::kRed);
 				}
 			}
-			// Un aro: dorado, el de un tirador; verde, el de un cazador; blanco y grueso, el de un jefe.
-			if (const GuardKind kind = plan.guards[i].kind; kind == GuardKind::Shooter || kind == GuardKind::Hunter || kind == GuardKind::Boss) {
+			// Un aro: dorado, el de un tirador; verde, el de un cazador; blanco y grueso, el de un jefe; de cristal, el de un espectro.
+			if (const GuardKind kind = plan.guards[i].kind; kind != GuardKind::Plain && kind != GuardKind::Spider) {
 				const float edge = (kind == GuardKind::Boss ? 0.24f : 0.13f) * box.w;
-				const Rgba& ring = kind == GuardKind::Shooter ? palette::kGold : kind == GuardKind::Hunter ? palette::kGreen : palette::kText;
+				const Rgba& ring = kind == GuardKind::Shooter ? palette::kGold : kind == GuardKind::Hunter ? palette::kGreen : kind == GuardKind::Wraith ? palette::kProps[static_cast<int>(PropKind::Mirror)] : palette::kText;
 				canvas.fillRect({box.x - edge, box.y - edge, box.w + 2 * edge, box.h + 2 * edge}, ring, box.w / 2 + edge);
 			}
 			canvas.fillRect(box, palette::kRed, box.w / 2);

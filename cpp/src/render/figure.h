@@ -10,9 +10,10 @@
 namespace meshmaze {
 
 enum class FigureKind {
-	Guard, Shooter, Hunter, Boss, Explorer, Robot, Critter, Spider, Spiderling,
+	Guard, Shooter, Hunter, Boss, Wraith, Explorer, Robot, Critter, Spider, Spiderling,
 	Friend, // el del jugador; con `isInPain`, está disparando
-	Ghost,	// el jugador, en su mejor partida (core/ghost.h)
+	Player, // el jugador, en un espejo
+	Ghost,	// y en su mejor partida (core/ghost.h)
 	Item,	// un arma, munición o un poder que nadie ha cogido; `variant` es su ItemKind (core/weapon.h)
 	Barrel, // uno de los que explotan; con `isInPain`, está ardiendo. Con `variant` 1, la explosión de un cohete
 	Impact, // donde ha dado una bala; con `variant` 1, sangre
@@ -52,8 +53,9 @@ enum class Sheet {
 	Serpent, Worm, Brute, Trilobite, Soldier, Explorer, Robot, Critter, Spider, Friend,
 	SerpentDeath, WormDeath, BruteDeath, TrilobiteDeath, SoldierDeath, SpiderDeath,
 	Items, Impacts, Barrel, Fireball, Pistol, Shotgun, Colossus, ColossusDeath, Axe, Plasma, Launcher, PlasmaBolt, Rocket,
+	Wraith, WraithDeath,
 };
-inline constexpr int kSheetCount = 29;
+inline constexpr int kSheetCount = 31;
 struct SheetPlan {
 	const char* file;
 	int columns;

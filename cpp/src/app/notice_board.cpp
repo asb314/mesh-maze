@@ -55,6 +55,8 @@ std::string describeHurt(Harm harm, int hearts) {
 		return trCount(hearts, "The nails got you! You have 1 heart left", "The nails got you! You have {} hearts left");
 	case Harm::Boss:
 		return trCount(hearts, "What a blow! You have 1 heart left", "What a blow! You have {} hearts left");
+	case Harm::Wraith:
+		return trCount(hearts, "Something you can't see! You have 1 heart left", "Something you can't see! You have {} hearts left");
 	default:
 		return trCount(hearts, "A bite! You have 1 heart left", "A bite! You have {} hearts left");
 	}

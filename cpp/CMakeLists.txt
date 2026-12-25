@@ -90,6 +90,7 @@ add_executable(mesh_maze_tests
 	tests/fight_tests.cpp
 	tests/trap_tests.cpp
 	tests/boss_tests.cpp
+	tests/wraith_tests.cpp
 	tests/escape_tests.cpp
 	tests/fire_tests.cpp
 	tests/fog_tests.cpp

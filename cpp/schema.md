@@ -30,7 +30,7 @@ cpp/
 | `maze.h` | `Maze`: crear el laberinto, buscar caminos, listar paredes y chocar con ellas |
 | `movement.h` | un instante de movimiento, volando (`stepFlight`) o andando (`stepWalk`) |
 | `traveler.h` | `Traveler`: quien se mueve solo de celda en celda, y en qué postura va; lo usan vigilantes, arañas pequeñas y personajes |
-| `guard.h` | `Guard`: un vigilante de cualquiera de las clases de `GuardKind` (normal, araña grande, tirador, cazador o jefe), con su ronda, lo que ve y oye, cómo persigue, cómo se pelea con otro (`duel`) y los tiros que aguanta |
+| `guard.h` | `Guard`: un vigilante de cualquiera de las clases de `GuardKind` (normal, araña grande, tirador, cazador, jefe o espectro), con su ronda, lo que ve y oye, cómo persigue, cómo se pelea con otro (`duel`) y los tiros que aguanta |
 | `missile.h` | `Missile`: algo que vuela y revienta: la bola de fuego de un tirador o de un jefe, o el plasma y los cohetes del jugador. Los mueve `Session::stepMissiles` |
 | `weapon.h` | `Weapon`: las armas y sus números, lo que se encuentra por el suelo (`ItemPlan`) y hasta dónde llega una bala (`traceShot`) |
 | `spiderling.h` | `Spiderling`: una araña pequeña: cómo sigue a su madre, se sube al jugador y huye de la linterna |
@@ -204,7 +204,7 @@ cpp/
 - Los reflejos: `Renderer::draw` dibuja primero, para cada espejo a la vista, el laberinto desde el otro lado del cristal, en
   una imagen aparte del tamaño de la pantalla. Como cada punto cae ahí donde caerá su reflejo, el espejo solo tiene que copiar
   los píxeles que ocupa. Los que están en el mismo plano, como los charcos de una planta, comparten imagen. El jugador no sale
-  en su propia vista, pero sí en esas (`Scene::self`). Un espejo es un objeto más (`Prop`); `Session::reflectors` da los que hay.
+  en su propia vista, ni los espectros (`Guard::isUnseen`) en ninguna, pero sí en esas (`Scene::reflectedFigures`). Un espejo es un objeto más (`Prop`); `Session::reflectors` da los que hay.
 - El mapa se descubre con la vista: en cada instante, `Discovery::look` sigue cuatro miradas repartidas por la pantalla,
   de celda en celda, hasta la primera pared o puerta cerrada, y apunta los lados que tocan. Con eso, `FloorMap` recorta
   el plano y se lo da a `PlanView`, y `buildMapScene` dibuja el mapa en 3D.
@@ -228,7 +228,7 @@ cpp/
 - `App` tiene los trucos (`Cheats`) y se los pasa a `Session`, que aplica los de la partida. La velocidad y el mapa
   entero los aplica `App`.
 - `progress.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Van por nombre
-  interno (`n01` a `n21`, generados; `h01` a `h34`, hechos a mano), así que se puede cambiar el orden. Los niveles
+  interno (`n01` a `n21`, generados; `h01` a `h35`, hechos a mano), así que se puede cambiar el orden. Los niveles
   propios van igual, con un número sacado de su contenido.
 - `ghosts/*.txt`: la mejor partida de cada laberinto: de cuál es y, en cada línea, el sitio y el giro en centésimas.
 - `recordings/*.txt`: las partidas grabadas: título, fecha, tiempo y estrellas; una orden por línea (`s` pasos, `t` giros, `k` dónde

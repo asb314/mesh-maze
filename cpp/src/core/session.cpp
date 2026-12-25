@@ -321,11 +321,12 @@ void Session::stepGuards(double seconds) {
 		if (breakArmor()) {
 			continue;
 		}
-		const int bite = isSpider(i) ? 1 : guard.kind() == GuardKind::Boss ? 2 : kMostHearts; // los demás lo atrapan
+		const bool isWraith = guard.kind() == GuardKind::Wraith;
+		const int bite = isSpider(i) || isWraith ? 1 : guard.kind() == GuardKind::Boss ? 2 : kMostHearts; // los demás lo atrapan
 		if (m_hearts > bite) {
 			// Pica y se queda un momento quieta: da tiempo a escapar.
 			m_hearts -= bite;
-			m_events.push_back(isSpider(i) ? GameEvent::Bitten : GameEvent::Mauled);
+			m_events.push_back(isSpider(i) ? GameEvent::Bitten : isWraith ? GameEvent::Clawed : GameEvent::Mauled);
 			guard.rest();
 		} else {
 			isCaught = true;
@@ -981,6 +982,9 @@ bool Session::isOnTarget() const {
 	const auto count = static_cast<int>(m_guards.size() + m_spiderlings.size() + m_barrels.size()); // los adornos no cuentan
 	const double reach = traitsOf(*held).reach;
 	return std::any_of(hits.begin(), hits.end(), [&](const Hit& hit) {
+		if (hit.target >= 0 && hit.target < static_cast<int>(m_guards.size()) && m_guards[hit.target].isUnseen()) {
+			return false; // la mira no delata a un espectro
+		}
 		return hit.target >= 0 && hit.target < count && (reach == 0 || length(hit.position - m_position) <= reach);
 	});
 }

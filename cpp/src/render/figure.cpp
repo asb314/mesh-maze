@@ -118,6 +118,8 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"weapon_launcher", 5, 1, 0, 0.93},
 		{"shot_plasma", 7, 1, 0, 0.4},
 		{"shot_rocket", 5, 1, 1, 0.2},
+		{"monster_wraith", 5, 8, 6, 0.95},
+		{"monster_wraith_death", 9, 1, 0, 0.85},
 	};
 	static_assert(std::size(kPlans) == kSheetCount);
 	return kPlans[static_cast<int>(sheet)];
@@ -140,12 +142,15 @@ Sheet sheetOf(const Figure& figure) {
 		return isDead(figure) ? Sheet::SoldierDeath : Sheet::Soldier;
 	case FigureKind::Boss:
 		return isDead(figure) ? Sheet::ColossusDeath : Sheet::Colossus;
+	case FigureKind::Wraith:
+		return isDead(figure) ? Sheet::WraithDeath : Sheet::Wraith;
 	case FigureKind::Missile: {
 		constexpr Sheet kMissiles[] = {Sheet::Fireball, Sheet::PlasmaBolt, Sheet::Rocket}; // en el orden de MissileKind
 		static_assert(std::size(kMissiles) == kMissileKindCount);
 		return kMissiles[figure.variant];
 	}
 	case FigureKind::Explorer:
+	case FigureKind::Player:
 	case FigureKind::Ghost:
 		return Sheet::Explorer;
 	case FigureKind::Friend:

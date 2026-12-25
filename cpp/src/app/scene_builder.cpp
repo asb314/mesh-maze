@@ -266,9 +266,9 @@ void addBarrels(Scene& scene, const Session& session) {
 }
 
 // La luz roja de un vigilante. Cuando persigue, late más deprisa.
-void addGuardLight(Scene& scene, const Guard& guard, const Vec3& position, double time) {
+Scene::GuardLight lightOf(const Guard& guard, const Vec3& position, double time) {
 	const double beat = 0.5 + 0.5 * std::sin(time * (guard.isChasing() ? 14 : 3));
-	scene.guardLights.push_back({position, guard.isChasing() ? 1.3 + 0.5 * beat : 0.8 + 0.2 * beat});
+	return {position, guard.isChasing() ? 1.3 + 0.5 * beat : 0.8 + 0.2 * beat};
 }
 
 // Un vigilante de lejos, en el mapa o a través de las paredes de la malla: un núcleo rojo con dos aros que giran.
@@ -511,12 +511,13 @@ void addShooting(Scene& scene, const Session& session) {
 }
 
 void addFigures(Scene& scene, const Session& session, double blend, double time) {
-	constexpr FigureKind kGuards[] = {FigureKind::Guard, FigureKind::Spider, FigureKind::Shooter, FigureKind::Hunter, FigureKind::Boss}; // en el orden de GuardKind
+	constexpr FigureKind kGuards[] = {FigureKind::Guard, FigureKind::Spider, FigureKind::Shooter, FigureKind::Hunter, FigureKind::Boss, FigureKind::Wraith}; // en el orden de GuardKind
 	static_assert(std::size(kGuards) == kGuardKindCount);
 	for (std::size_t i = 0; i < session.guards().size(); ++i) {
 		const Guard& guard = session.guards()[i];
 		const Stance stance = guard.stanceAt(blend);
-		scene.figures.push_back({
+		const bool isReflected = guard.isUnseen() && scene.hasReflections;
+		(isReflected ? scene.reflectedFigures : scene.figures).push_back({
 			.kind = kGuards[static_cast<int>(guard.kind())],
 			.variant = static_cast<int>(i),
 			.isFloating = !session.hasGravity(),
@@ -525,10 +526,11 @@ void addFigures(Scene& scene, const Session& session, double blend, double time)
 			.isGesturing = guard.isStriking() || (guard.kind() == GuardKind::Shooter || guard.kind() == GuardKind::Boss ? guard.isAiming() : guard.isChasing() && stance.stride < 0.5),
 			.isInPain = guard.isInPain(),
 			.light = roomLightAt(session, stance.position),
+			.opacity = guard.isUnseen() && !isReflected ? 0.25 : 1,
 			.age = guard.isAlive() ? -1 : guard.secondsDead(),
 		});
-		if (guard.isAlive()) {
-			addGuardLight(scene, guard, stance.position, time);
+		if (guard.isAlive() && (isReflected || !guard.isUnseen())) {
+			(isReflected ? scene.reflectedLights : scene.guardLights).push_back(lightOf(guard, stance.position, time));
 		}
 	}
 	if (const std::optional<Friend>& companion = session.companion()) {
@@ -850,13 +852,13 @@ void addSelf(Scene& scene, const Session& session, double blend) {
 	}
 	constexpr double kStrideSpeed = 1.2; // celdas por segundo a las que ya da pasos enteros
 	const double speed = length(session.positionAt(1) - session.positionAt(0)) / kStepSeconds;
-	scene.self = Figure{
-		.kind = FigureKind::Explorer,
+	scene.reflectedFigures.push_back({
+		.kind = FigureKind::Player,
 		.isFloating = !session.hasGravity(),
 		.stance = {.position = session.bodyAt(blend), .yaw = session.look().yaw, .walked = session.walked(), .stride = std::min(1.0, speed / kStrideSpeed)},
 		.isGesturing = session.isFlashing(),
 		.light = session.isFlashing() ? 1 : std::max(roomLightAt(session, session.position()), 0.12),
-	};
+	});
 }
 
 void addHintPath(Scene& scene, const Session& session, const std::vector<int>& path, const Vec3& offset, double lineWidth) {
@@ -887,10 +889,17 @@ void addGhost(Scene& scene, const Session& session, const Stance& stance) {
 } // namespace
 
 Scene buildPlayScene(
-	const Session& session, const std::vector<int>& hint, WallView view, double blend, double time, const std::optional<Stance>& ghost
+	const Session& session,
+	const std::vector<int>& hint,
+	WallView view,
+	bool hasReflections,
+	double blend,
+	double time,
+	const std::optional<Stance>& ghost
 ) {
 	const Maze& maze = session.maze();
 	Scene scene;
+	scene.hasReflections = hasReflections;
 	scene.camera = {session.positionAt(blend), session.look()};
 	scene.walls = view;
 	scene.mazeSize = maze.size;
@@ -942,7 +951,7 @@ Scene buildPlayScene(
 	addHintPath(scene, session, hint, kGuideOffset, 4);
 	if (view == WallView::Mesh) {
 		for (const Guard& guard : session.guards()) {
-			if (guard.isAlive()) {
+			if (guard.isAlive() && !guard.isUnseen()) {
 				addGuardMark(scene, guard, guard.stanceAt(blend).position, time); // aquí se ven a través de las paredes
 			}
 		}
@@ -1033,7 +1042,7 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 	}
 	// Los vigilantes solo salen en el mapa cuando pasan por lo ya explorado.
 	for (const Guard& guard : session.guards()) {
-		if (guard.isAlive() && (showAll || session.hasVisited(maze.indexAt(guard.position())))) {
+		if (guard.isAlive() && (showAll || (!guard.isUnseen() && session.hasVisited(maze.indexAt(guard.position()))))) {
 			addGuardMark(scene, guard, guard.position(), time);
 		}
 	}

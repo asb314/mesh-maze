@@ -92,6 +92,7 @@ TEST_CASE("Los gritos: cada clase de vigilante tiene la suya") {
 	CHECK(beastOfKind(GuardKind::Shooter) == Beast::Trilobite);
 	CHECK(beastOfKind(GuardKind::Hunter) == Beast::Soldier);
 	CHECK(beastOfKind(GuardKind::Spider) == Beast::Spider);
+	CHECK(beastOfKind(GuardKind::Wraith) == Beast::Wraith);
 	CHECK(cryFile(Beast::Soldier, Cry::Pain) == "soldier_pain");
 	CHECK_FALSE(hasCry(Beast::Spiderling, Cry::Idle));
 }

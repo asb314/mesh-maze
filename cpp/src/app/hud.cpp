@@ -249,7 +249,8 @@ std::string describeGuards(const Blueprint& blueprint) {
 	const auto count = [&](GuardKind kind) { return std::count_if(guards.begin(), guards.end(), [&](const GuardPlan& guard) { return guard.kind == kind; }); };
 	const auto spiders = count(GuardKind::Spider);
 	const auto bosses = count(GuardKind::Boss);
-	const auto others = static_cast<long long>(guards.size()) - spiders - bosses;
+	const auto wraiths = count(GuardKind::Wraith);
+	const auto others = static_cast<long long>(guards.size()) - spiders - bosses - wraiths;
 	const bool areClever = blueprint.cleverGuards;
 	std::string text;
 	if (others > 0) {
@@ -261,6 +262,9 @@ std::string describeGuards(const Blueprint& blueprint) {
 	}
 	if (bosses > 0) {
 		text += (text.empty() ? "" : " · ") + trCount(bosses, "1 boss", "{} bosses");
+	}
+	if (wraiths > 0) {
+		text += (text.empty() ? "" : " · ") + trCount(wraiths, "1 wraith", "{} wraiths");
 	}
 	return text;
 }
@@ -463,6 +467,9 @@ void drawGuardMarkers(Canvas& canvas, const Session& session, const Camera& came
 	const std::vector<int> steps = session.hasCompanion() ? stepsFrom(session.layout(), session.currentCell()) : std::vector<int>();
 	const Rgba& warning = palette::kItems[static_cast<int>(ItemKind::Friend)];
 	for (const Guard& guard : session.guards()) {
+		if (guard.isUnseen()) {
+			continue; // a un espectro hay que buscarlo en los espejos
+		}
 		const bool isNear = guard.isAlive() && !steps.empty() && steps[session.layout().indexAt(guard.position())] <= kFriendWarning;
 		if (guard.isFighting()) {
 			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("fighting"), palette::kGreen);

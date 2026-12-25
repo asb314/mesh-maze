@@ -41,6 +41,7 @@ CRIES = {
 	"spider_sight": ("dsspisit", 1), "spider_idle": ("dsbspact", 1), "spider_pain": ("dsdmpain", 0.9), "spider_death": ("dsspidth", 1),
 	"spiderling_death": ("dsbspdth", 1.7),
 	"colossus_sight": ("dscybsit", 1), "colossus_idle": ("dsdmact", 0.6), "colossus_pain": ("dsdmpain", 0.6), "colossus_death": ("dscybdth", 1.1),
+	"wraith_sight": ("dskntsit", 0.8), "wraith_idle": ("dsvilact", 1), "wraith_pain": ("dspopain", 0.65), "wraith_death": ("dspedth", 0.9),
 	"player_hurt": ("dsplpain", 1), "player_caught": ("dspldeth", 1),
 }
 # Lo mismo con el ruido de las cosas, más lo fuerte que suena cada uno. Un nombre repetido se toca varias veces seguidas.
