@@ -15,7 +15,7 @@ inline constexpr int kBeastCount = 8;
 inline constexpr int kPlainBeasts = 3;
 // El de un vigilante de la partida. El dibujo que le toca es el mismo (render/figure.h).
 Beast beastOf(const Session& session, std::size_t guard);
-const char* nameBeast(Beast beast); // como en los ficheros de assets/sprites y assets/sounds
+const char* nameBeast(Beast beast); // como en los ficheros de assets/sounds y, detrás de `monster_`, en los de assets/sprites
 
 // Lo que grita: al descubrir al jugador, de vez en cuando, cuando le dan y al morir.
 enum class Cry { Sight, Idle, Pain, Death };

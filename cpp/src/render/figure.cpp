@@ -89,35 +89,35 @@ std::array<Vec3, 4> cornersOf(const Vec3& base, const Vec3& right, const Vec3& u
 
 const SheetPlan& planOf(Sheet sheet) {
 	static constexpr SheetPlan kPlans[] = {
-		{"serpent", 5, 6, 4, 0.8},
-		{"worm", 5, 6, 4, 0.73},
-		{"brute", 5, 6, 4, 0.88},
-		{"trilobite", 5, 3, 1, 0.8},
-		{"soldier", 5, 8, 6, 0.82},
-		{"marine", 5, 5, 4, 0.7},
-		{"walker", 5, 7, 6, 0.34},
-		{"orb", 5, 3, 2, 0.32},
-		{"spider", 5, 8, 6, 0.57},
-		{"sailor", 5, 6, 4, 0.72},
-		{"serpent_death", 5, 1, 0, 0.79},
-		{"worm_death", 6, 1, 0, 0.73},
-		{"brute_death", 7, 1, 0, 0.87},
-		{"trilobite_death", 6, 1, 0, 0.89},
-		{"soldier_death", 5, 1, 0, 0.7},
-		{"spider_death", 9, 1, 0, 0.59},
+		{"monster_serpent", 5, 6, 4, 0.8},
+		{"monster_worm", 5, 6, 4, 0.73},
+		{"monster_brute", 5, 6, 4, 0.88},
+		{"monster_trilobite", 5, 3, 1, 0.8},
+		{"monster_soldier", 5, 8, 6, 0.82},
+		{"character_explorer", 5, 5, 4, 0.7},
+		{"character_robot", 5, 7, 6, 0.34},
+		{"character_critter", 5, 3, 2, 0.32},
+		{"monster_spider", 5, 8, 6, 0.57},
+		{"character_friend", 5, 6, 4, 0.72},
+		{"monster_serpent_death", 5, 1, 0, 0.79},
+		{"monster_worm_death", 6, 1, 0, 0.73},
+		{"monster_brute_death", 7, 1, 0, 0.87},
+		{"monster_trilobite_death", 6, 1, 0, 0.89},
+		{"monster_soldier_death", 5, 1, 0, 0.7},
+		{"monster_spider_death", 9, 1, 0, 0.59},
 		{"items", 14, 1, 0, 0.752},
 		{"impacts", 7, 1, 0, 0.19},
 		{"barrel", 6, 1, 0, 0.79},
-		{"fireball", 5, 1, 0, 0.48},
-		{"pistol", 5, 1, 0, 1.07},
-		{"shotgun", 6, 1, 0, 1.69},
-		{"colossus", 5, 6, 4, 0.88},
-		{"colossus_death", 9, 1, 0, 0.85},
-		{"axe", 5, 1, 0, 1.27},
-		{"plasma", 4, 1, 0, 0.99},
-		{"launcher", 5, 1, 0, 0.93},
-		{"plasma_bolt", 7, 1, 0, 0.4},
-		{"rocket", 5, 1, 1, 0.2},
+		{"shot_fireball", 5, 1, 0, 0.48},
+		{"weapon_pistol", 5, 1, 0, 1.07},
+		{"weapon_shotgun", 6, 1, 0, 1.69},
+		{"monster_colossus", 5, 6, 4, 0.88},
+		{"monster_colossus_death", 9, 1, 0, 0.85},
+		{"weapon_axe", 5, 1, 0, 1.27},
+		{"weapon_plasma", 4, 1, 0, 0.99},
+		{"weapon_launcher", 5, 1, 0, 0.93},
+		{"shot_plasma", 7, 1, 0, 0.4},
+		{"shot_rocket", 5, 1, 1, 0.2},
 	};
 	static_assert(std::size(kPlans) == kSheetCount);
 	return kPlans[static_cast<int>(sheet)];
@@ -147,13 +147,13 @@ Sheet sheetOf(const Figure& figure) {
 	}
 	case FigureKind::Explorer:
 	case FigureKind::Ghost:
-		return Sheet::Marine;
+		return Sheet::Explorer;
 	case FigureKind::Friend:
-		return Sheet::Sailor;
+		return Sheet::Friend;
 	case FigureKind::Robot:
-		return Sheet::Walker;
+		return Sheet::Robot;
 	case FigureKind::Critter:
-		return Sheet::Orb;
+		return Sheet::Critter;
 	case FigureKind::Item:
 		return Sheet::Items;
 	case FigureKind::Impact:

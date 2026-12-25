@@ -19,29 +19,29 @@ from PIL import Image, ImageDraw
 
 # Nombre de la lámina: criatura de Freedoom y sus fotogramas: al andar, del gesto y del dolor.
 CAST = {
-	"serpent": ("troo", "abcd" "e" "h"),
-	"worm": ("sarg", "abcd" "f" "h"),
-	"brute": ("boss", "abcd" "e" "h"),
-	"trilobite": ("head", "a" "d" "e"),
-	"soldier": ("skel", "abcdef" "h" "l"),
-	"marine": ("play", "abcd" "e"),
-	"walker": ("bspi", "abcdef" "a"),
-	"orb": ("skul", "ab" "c"),
-	"spider": ("spid", "abcdef" "h" "i"),
-	"sailor": ("sswv", "abcd" "f" "g"),  # en vez del dolor, el disparo
-	"colossus": ("cybr", "abcd" "f" "g"),
-	"rocket": ("misl", "a"),
+	"monster_serpent": ("troo", "abcd" "e" "h"),
+	"monster_worm": ("sarg", "abcd" "f" "h"),
+	"monster_brute": ("boss", "abcd" "e" "h"),
+	"monster_trilobite": ("head", "a" "d" "e"),
+	"monster_soldier": ("skel", "abcdef" "h" "l"),
+	"character_explorer": ("play", "abcd" "e"),
+	"character_robot": ("bspi", "abcdef" "a"),
+	"character_critter": ("skul", "ab" "c"),
+	"monster_spider": ("spid", "abcdef" "h" "i"),
+	"character_friend": ("sswv", "abcd" "f" "g"),  # en vez del dolor, el disparo
+	"monster_colossus": ("cybr", "abcd" "f" "g"),
+	"shot_rocket": ("misl", "a"),
 }
 SIDES = "12345"
 # Cómo caen las que se pueden matar: los fotogramas y lo más ancho que puede ser uno, para que quepa en el pasillo.
 DEATHS = {
-	"serpent_death": ("troo", "ijklm", 80),
-	"worm_death": ("sarg", "ijklmn", 80),
-	"brute_death": ("boss", "ijklmno", 78),
-	"trilobite_death": ("head", "ghijkl", 80),
-	"soldier_death": ("skel", "mnopq", 80),
-	"spider_death": ("spid", "jklmnopqr", 235),
-	"colossus_death": ("cybr", "hijklmnop", 112),
+	"monster_serpent_death": ("troo", "ijklm", 80),
+	"monster_worm_death": ("sarg", "ijklmn", 80),
+	"monster_brute_death": ("boss", "ijklmno", 78),
+	"monster_trilobite_death": ("head", "ghijkl", 80),
+	"monster_soldier_death": ("skel", "mnopq", 80),
+	"monster_spider_death": ("spid", "jklmnopqr", 235),
+	"monster_colossus_death": ("cybr", "hijklmnop", 112),
 }
 # Dibujos sueltos: lo que se coge, en el orden de ItemKind (core/weapon.h) y sin lo que se dibuja aparte; los de una chispa y los de la sangre; un
 # barril, con sus luces encendidas y apagadas, y cómo explota; y una bola de fuego, volando y al reventar.
@@ -49,8 +49,8 @@ THINGS = {
 	"items": ["pista0", "shota0", "ammoa0", "pinsa0", "pvisa0", "pmapa0", "media0", "heart", "arm1a0", "suita0", "pinva0", "axe", "plasa0", "launa0"],
 	"impacts": ["puffa0", "puffb0", "puffc0", "puffd0", "bludc0", "bludb0", "bluda0"],
 	"barrel": ["bar1a0", "bar1b0", "bexpc0", "mislb0", "mislc0", "misld0"],
-	"fireball": ["bal1a0", "bal1b0", "bal1c0", "bal1d0", "bal1e0"],
-	"plasma_bolt": ["plssa0", "plssb0", "plsea0", "plseb0", "plsec0", "plsed0", "plsee0"],
+	"shot_fireball": ["bal1a0", "bal1b0", "bal1c0", "bal1d0", "bal1e0"],
+	"shot_plasma": ["plssa0", "plssb0", "plsea0", "plseb0", "plsec0", "plsed0", "plsee0"],
 }
 # Dos cosas no son de Freedoom. Un corazón, del rojo más oscuro al blanco del brillo...
 HEART = """
@@ -91,10 +91,10 @@ AXE = [
 WIDEST_THING = 80
 # El arma en la mano. Cada fotograma puede llevar otro encima: el fogonazo.
 HELD = {
-	"pistol": ["pisga0", "pisgb0+pisfa0", "pisgd0", "pisgc0", "pisgb0"],
-	"shotgun": ["shtga0", "shtga0+shtfa0", "shtga0+shtfb0", "shtgb0", "shtgc0", "shtgd0"],
-	"plasma": ["plsga0", "plsfa0", "plsfb0", "plsgb0"],
-	"launcher": ["misga0", "misgb0+misfa0", "misgb0+misfb0", "misgb0+misfc0", "misgb0+misfd0"],
+	"weapon_pistol": ["pisga0", "pisgb0+pisfa0", "pisgd0", "pisgc0", "pisgb0"],
+	"weapon_shotgun": ["shtga0", "shtga0+shtfa0", "shtga0+shtfb0", "shtgb0", "shtgc0", "shtgd0"],
+	"weapon_plasma": ["plsga0", "plsfa0", "plsfb0", "plsgb0"],
+	"weapon_launcher": ["misga0", "misgb0+misfa0", "misgb0+misfb0", "misgb0+misfc0", "misgb0+misfd0"],
 }
 # El hacha, en cada fotograma: dónde está la mano, cuánto se inclina, en grados, y qué puño la coge.
 SWINGS = [
@@ -245,7 +245,7 @@ def main():
 		sheets[name] = [[cut_thing(folder, file) for file in files]]
 	for name, files in HELD.items():
 		sheets[name] = [[cut_held(folder, anchors, file) for file in files]]
-	sheets["axe"] = [[cut_swing(folder, *swing) for swing in SWINGS]]
+	sheets["weapon_axe"] = [[cut_swing(folder, *swing) for swing in SWINGS]]
 	for name, rows in sheets.items():
 		sheet, columns = make_sheet(rows)
 		sheet.save(output / f"{name}.png", optimize=True)

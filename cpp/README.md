@@ -533,10 +533,16 @@ Guards, spiders, characters, weapons and barrels are drawn as in DOOM: flat pict
 creature drawn from eight sides. The drawings are not the ones from DOOM, which are not free, but the ones from
 [Freedoom](https://freedoom.github.io), its free replacement. Only the axe and the extra heart are our own.
 
-They are in `assets/sprites`, one or two sheets per creature and one per weapon, plus the one of the barrels, and go
-inside the program when you build it. You can change them with any image editor that keeps the grid;
-`tools/make_sprites.py` explains it, and makes the sheets from a copy of Freedoom. Which one each creature uses, and
-its size, is in `src/render/figure.cpp`.
+They are in `assets/sprites`, and go inside the program when you build it. The name of each file starts with what it is:
+
+- `monster_`: a guard or a spider, like `monster_soldier.png`; with `_death` at the end, how it falls.
+- `character_`: the explorer, the robot, the critter and the friend.
+- `weapon_`: a weapon in your hand.
+- `shot_`: what flies: a fireball, plasma or a rocket.
+- `barrel.png` is the barrel and its explosion; `items.png`, everything you pick up; and `impacts.png`, sparks and blood.
+
+You can change them with any image editor that keeps the grid; `tools/make_sprites.py` explains it, and makes the sheets
+from a copy of Freedoom. Which one each creature uses, and its size, is in `src/render/figure.cpp`.
 
 ### Keys and doors
 

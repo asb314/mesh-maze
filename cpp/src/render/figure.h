@@ -45,8 +45,11 @@ struct Figure {
 // Cada hoja de assets/sprites es una rejilla de esos dibujos (ver tools/make_sprites.py, que las hace). Las de las
 // criaturas tienen una columna por lado (de frente, girada 45°, de lado, casi de espaldas y de espaldas) y una fila por
 // paso; detrás van el gesto y, en las que se pueden matar, el dolor. Las demás son una fila de dibujos sueltos.
+//
+// El nombre del fichero dice qué es: `monster_`, un vigilante o una araña, y con `_death`, cómo cae; `character_`, un personaje;
+// `weapon_`, un arma en la mano; y `shot_`, lo que vuela. Aparte van `barrel`, `items` (lo que se coge) e `impacts` (las chispas).
 enum class Sheet {
-	Serpent, Worm, Brute, Trilobite, Soldier, Marine, Walker, Orb, Spider, Sailor,
+	Serpent, Worm, Brute, Trilobite, Soldier, Explorer, Robot, Critter, Spider, Friend,
 	SerpentDeath, WormDeath, BruteDeath, TrilobiteDeath, SoldierDeath, SpiderDeath,
 	Items, Impacts, Barrel, Fireball, Pistol, Shotgun, Colossus, ColossusDeath, Axe, Plasma, Launcher, PlasmaBolt, Rocket,
 };

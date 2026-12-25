@@ -66,11 +66,12 @@ TEST_CASE("Las grabaciones están todas, y ninguna es demasiado larga") {
 
 TEST_CASE("Los gritos de un vigilante son los del monstruo que se dibuja") {
 	const auto drawnAs = [](FigureKind kind, int variant) { return std::string(planOf(sheetOf({.kind = kind, .variant = variant})).file); };
+	const auto fileOf = [](Beast beast) { return std::string("monster_") + nameBeast(beast); };
 	for (int variant = 0; variant < kFigureVariants; ++variant) {
-		CHECK(drawnAs(FigureKind::Guard, variant) == nameBeast(static_cast<Beast>(variant)));
+		CHECK(drawnAs(FigureKind::Guard, variant) == fileOf(static_cast<Beast>(variant)));
 	}
 	CHECK(kPlainBeasts == kFigureVariants);
-	CHECK(drawnAs(FigureKind::Shooter, 0) == nameBeast(Beast::Trilobite));
-	CHECK(drawnAs(FigureKind::Hunter, 0) == nameBeast(Beast::Soldier));
-	CHECK(drawnAs(FigureKind::Spider, 0) == nameBeast(Beast::Spider));
+	CHECK(drawnAs(FigureKind::Shooter, 0) == fileOf(Beast::Trilobite));
+	CHECK(drawnAs(FigureKind::Hunter, 0) == fileOf(Beast::Soldier));
+	CHECK(drawnAs(FigureKind::Spider, 0) == fileOf(Beast::Spider));
 }
