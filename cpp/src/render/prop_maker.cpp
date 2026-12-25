@@ -376,6 +376,49 @@ void addPicture(Shape& shape, int variant) {
 	}
 }
 
+// El marco de un espejo, con una tabla detrás. El cristal va aparte (render/reflection.h): aquí solo se dejaría ver roto.
+void addMirror(Shape& shape, int variant) {
+	const MirrorShape glass = mirrorShapeOf(variant);
+	const bool isSecond = variant >= kMirrorShapes;
+	constexpr Color kFronts[] = {{0.72, 0.53, 0.22}, {0.36, 0.2, 0.1}, {0.62, 0.65, 0.7}}; // dorado, de madera y de plata
+	const Color frame = kFronts[(variant % kMirrorShapes + (isSecond ? 1 : 0)) % 3];
+	constexpr Color kBack = {0.13, 0.1, 0.08};
+	constexpr double kBorder = 0.016;
+	constexpr double kDeep = 0.014; // la mitad del grosor del marco
+	const double width = glass.halfWidth;
+	const double height = glass.halfHeight;
+	if (!glass.isOval) {
+		shape.quad({-width, glass.middle - height, 0.002}, {width, glass.middle - height, 0.002}, {width, glass.middle + height, 0.002}, {-width, glass.middle + height, 0.002}, kBack);
+		for (const int side : {-1, 1}) {
+			shape.box({side * (width + kBorder), glass.middle, kDeep}, {kBorder, height + 2 * kBorder, kDeep}, 0, frame);
+			shape.box({0, glass.middle + side * (height + kBorder), kDeep}, {width, kBorder, kDeep * 0.9}, 0, shade(frame, 0.88));
+		}
+		if (isSecond) { // un remate arriba
+			shape.ball({0, glass.middle + height + 2 * kBorder, kDeep}, {0.05, 0.026, kDeep}, shade(frame, 1.1));
+		}
+		return;
+	}
+	// El ovalado: un aro de sección redondeada, con sus dos caras inclinadas.
+	constexpr int kSides = 36;
+	const auto rim = [&](int side, double beyond, double out) {
+		const double angle = 2 * kPi * side / kSides;
+		return Vec3{(width + beyond) * std::cos(angle), glass.middle + (height + beyond) * std::sin(angle), out};
+	};
+	for (int side = 0; side < kSides; ++side) {
+		const auto strip = [&](double from, double fromOut, double to, double toOut, const Color& color) {
+			shape.quad(rim(side, from, fromOut), rim(side + 1, from, fromOut), rim(side + 1, to, toOut), rim(side, to, toOut), color);
+		};
+		strip(-0.004, 0.006, 0.012, 2 * kDeep, shade(frame, 0.8));
+		strip(0.012, 2 * kDeep, 0.03, 0.002, frame);
+		shape.quad({0, glass.middle, 0.002}, {0, glass.middle, 0.002}, rim(side, 0, 0.002), rim(side + 1, 0, 0.002), kBack);
+	}
+	if (isSecond) {
+		for (int side = 0; side < kSides; side += 3) { // con cuentas alrededor
+			shape.ball(rim(side, 0.016, 2 * kDeep - 0.004), {0.011, 0.011, 0.008}, shade(frame, 1.15));
+		}
+	}
+}
+
 // Una alcantarilla en el suelo: una tapa redonda de hierro o una rejilla.
 void addDrain(Shape& shape, int variant) {
 	constexpr Color kIrons[] = {{0.36, 0.38, 0.4}, {0.45, 0.3, 0.2}, {0.3, 0.38, 0.32}};
@@ -569,10 +612,11 @@ void addWindow(Shape& shape, Material material, bool hasGlass) {
 	}
 }
 
-// Lo que queda en el suelo de un objeto roto: tablas o trozos de jarrón.
+// Lo que queda en el suelo de un objeto roto: tablas o trozos de jarrón o de espejo.
 void addScraps(Shape& shape, const Prop& prop, Random& random) {
-	const bool isVase = prop.kind == PropKind::Vase;
-	const Color color = isVase ? kVases[prop.variant % 3] : Color{0.55, 0.37, 0.2};
+	const bool isMirror = prop.kind == PropKind::Mirror;
+	const bool isVase = prop.kind == PropKind::Vase || isMirror;
+	const Color color = isMirror ? Color{0.72, 0.82, 0.86} : isVase ? kVases[prop.variant % 3] : Color{0.55, 0.37, 0.2};
 	const int count = isVase ? 11 : 8;
 	for (int i = 0; i < count; ++i) {
 		const double size = 0.5 + 0.5 * random.next();
@@ -594,8 +638,13 @@ std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& br
 		const bool isMetal = plan.materials[prop.cell] == Material::Metal; // bidones en vez de barriles, y cajas de chapa
 		Random random("objeto:" + std::to_string(prop.cell) + ":" + std::to_string(prop.variant)); // las hojas, distintas en cada uno
 		if (std::find(broken.begin(), broken.end(), prop) != broken.end()) {
-			addScraps(shape, prop, random);
-			continue;
+			if (prop.kind != PropKind::Mirror) {
+				addScraps(shape, prop, random);
+				continue;
+			}
+			if (!plan.layout.hasLink(prop.cell, Down)) { // el marco sigue colgado; los trozos, si hay suelo, en él
+				addScraps(shape, prop, random);
+			}
 		}
 		switch (prop.kind) {
 		case PropKind::Barrel:
@@ -619,6 +668,11 @@ std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& br
 		case PropKind::Picture:
 			addPicture(shape, prop.variant);
 			break;
+		case PropKind::Mirror:
+			addMirror(shape, prop.variant);
+			break;
+		case PropKind::Puddle:
+			break; // es solo agua: se dibuja con su reflejo (render/reflection.h)
 		case PropKind::Drain:
 			addDrain(shape, prop.variant);
 			break;

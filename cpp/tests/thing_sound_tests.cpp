@@ -83,6 +83,20 @@ TEST_CASE("El ruido de las cosas: lo que se rompe y lo que explota, cada uno el 
 	CHECK(std::count(sounds.begin(), sounds.end(), ThingSound::VaseBreak) == 1);
 }
 
+TEST_CASE("El ruido de las cosas: un espejo suena a vidrio") {
+	Blueprint plan = createCorridor();
+	plan.items = {{ItemKind::Pistol, 1}};
+	plan.props = {{PropKind::Mirror, 5, North, 0}};
+	Session session(plan);
+	REQUIRE(Bot(session).goTo(1));
+	ThingListener listener(session);
+	const Vec3 way = Vec3{5.5, 0.5, 0} - session.position();
+	session.turn(std::atan2(way[0], -way[2]) - session.look().yaw, -session.look().pitch);
+	const std::vector<ThingSound> sounds = listenFor(listener, session, 0.1, {.fire = true});
+	CHECK(std::count(sounds.begin(), sounds.end(), ThingSound::GlassBreak) == 1);
+	CHECK(std::count(sounds.begin(), sounds.end(), ThingSound::WoodBreak) == 0);
+}
+
 TEST_CASE("El ruido de las cosas: una bola de fuego, al salir y al reventar") {
 	Blueprint plan = createCorridor();
 	plan.guards = {{.cell = 5, .patrol = Patrol::Still, .kind = GuardKind::Shooter}};

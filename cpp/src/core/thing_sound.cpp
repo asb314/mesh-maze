@@ -100,7 +100,8 @@ std::vector<HeardThing> ThingListener::listen(const Session& session, const std:
 	for (std::size_t i = 0; i < before.brokenProps.size(); ++i) {
 		if (!before.brokenProps[i] && m_known.brokenProps[i]) {
 			const FragileProp& broken = session.fragileProps()[i];
-			addLoud(broken.prop.kind == PropKind::Vase ? ThingSound::VaseBreak : ThingSound::WoodBreak, broken.position, kBreakRange);
+			const PropKind kind = broken.prop.kind;
+			addLoud(kind == PropKind::Vase ? ThingSound::VaseBreak : kind == PropKind::Mirror ? ThingSound::GlassBreak : ThingSound::WoodBreak, broken.position, kBreakRange);
 		}
 	}
 	for (std::size_t i = 0; i < before.brokenWindows.size(); ++i) {

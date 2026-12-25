@@ -5,6 +5,7 @@
 #include "core/random.h"
 
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 #include <utility>
 
@@ -46,7 +47,7 @@ double chanceIn(const Maze& layout, int cell) {
 
 // Los planos van en el centro de la pared; el resto, en una esquina.
 bool isCentered(PropKind kind) {
-	return kind == PropKind::Picture || kind == PropKind::Shelf || kind == PropKind::Outlet || isLamp(kind) || fixedWallOf(kind) >= 0;
+	return kind == PropKind::Picture || kind == PropKind::Mirror || kind == PropKind::Shelf || kind == PropKind::Outlet || isLamp(kind) || fixedWallOf(kind) >= 0;
 }
 
 // ¿Hay pared también al otro lado de su esquina?
@@ -70,7 +71,7 @@ void prefer(std::vector<int>& walls, Condition isGood) {
 const char* nameProp(PropKind kind) {
 	const char* names[] = {
 		tr("Barrels"), tr("Crates"), tr("Plant"), tr("Vines"), tr("Vase"), tr("Bookshelf"), tr("Picture"),
-		tr("Sewer cover"), tr("Drainpipe"), tr("Lamp"), tr("Sconce"),
+		tr("Mirror"), tr("Puddle"), tr("Sewer cover"), tr("Drainpipe"), tr("Lamp"), tr("Sconce"),
 	};
 	static_assert(std::size(names) == kPropKindCount);
 	return names[static_cast<int>(kind)];
@@ -79,10 +80,17 @@ const char* nameProp(PropKind kind) {
 int countVariants(PropKind kind) {
 	return kind == PropKind::Picture ? kPictureCount * kFrameCount : 6;
 }
-static_assert(2 * kLampModels == 6);
+static_assert(2 * kLampModels == 6 && 2 * kMirrorShapes == 6);
+
+MirrorShape mirrorShapeOf(int variant) {
+	// Uno apaisado, uno de cuerpo entero y uno ovalado. Ninguno llega a donde pasan las tuberías.
+	constexpr MirrorShape kShapes[] = {{0.27, 0.165, 0.5}, {0.15, 0.27, 0.39}, {0.165, 0.2, 0.47, true}};
+	static_assert(std::size(kShapes) == kMirrorShapes);
+	return kShapes[variant % kMirrorShapes];
+}
 
 bool isFragile(PropKind kind, Material material) {
-	return kind == PropKind::Vase || ((kind == PropKind::Barrel || kind == PropKind::Crate) && material != Material::Metal);
+	return kind == PropKind::Vase || kind == PropKind::Mirror || ((kind == PropKind::Barrel || kind == PropKind::Crate) && material != Material::Metal);
 }
 
 std::vector<FragileProp> listFragile(const Maze& layout, const std::vector<Prop>& props, const std::vector<Material>& cells) {
@@ -100,6 +108,18 @@ std::vector<FragileProp> listFragile(const Maze& layout, const std::vector<Prop>
 	return fragile;
 }
 
+bool isOnMirror(const Maze& layout, const Prop& mirror, const Vec3& point) {
+	constexpr double kReach = 0.1; // lo que puede quedar por delante
+	const MirrorShape shape = mirrorShapeOf(mirror.variant);
+	const Cell cell = layout.cellOf(mirror.cell);
+	const int axis = axisOf(mirror.wall);
+	const Vec3 way = point - centerOf(cell);
+	const double across = way[axis == 0 ? 2 : 0] / shape.halfWidth;
+	const double above = (point[1] - cell[1] - shape.middle) / shape.halfHeight;
+	const bool isInside = shape.isOval ? across * across + above * above < 1 : std::abs(across) < 1 && std::abs(above) < 1;
+	return isInside && std::abs(0.5 - signOf(mirror.wall) * way[axis]) < kReach;
+}
+
 bool isLamp(PropKind kind) {
 	return kind == PropKind::Lamp || kind == PropKind::Sconce;
 }
@@ -108,8 +128,12 @@ bool isLit(const Prop& prop) {
 	return isLamp(prop.kind) && prop.variant < kLampModels;
 }
 
+bool isReflective(PropKind kind) {
+	return kind == PropKind::Mirror || kind == PropKind::Puddle;
+}
+
 int fixedWallOf(PropKind kind) {
-	return kind == PropKind::Lamp ? Up : kind == PropKind::Drain ? Down : -1;
+	return kind == PropKind::Lamp ? Up : kind == PropKind::Drain || kind == PropKind::Puddle ? Down : -1;
 }
 
 bool fitsProp(const Maze& layout, const Prop& prop) {
@@ -123,6 +147,7 @@ bool fitsProp(const Maze& layout, const Prop& prop) {
 	const bool hasFloor = !layout.hasLink(prop.cell, Down);
 	switch (prop.kind) {
 	case PropKind::Picture:
+	case PropKind::Mirror:
 	case PropKind::Sconce:
 		return true;
 	case PropKind::Vine:
@@ -235,6 +260,33 @@ void placeFixtures(
 			put(lampRoll < 0.14 ? PropKind::Lamp : PropKind::Sconce, cell, model + (isOff ? kLampModels : 0));
 		} else if (cells[cell] != Material::Wood && drainRoll < 0.18) {
 			put(drainRoll < 0.1 ? PropKind::Drain : PropKind::Outlet, cell, variant);
+		}
+	}
+}
+
+void placeReflections(std::vector<Prop>& props, const Maze& layout, const std::vector<Material>& cells, bool gravity, const std::string& seed) {
+	constexpr double kMirrorChance = 0.3; // de cada cuadro
+	Random random("reflejos:" + seed);
+	std::vector<bool> hasFloorProp(layout.links.size(), false);
+	std::vector<bool> isDripping(layout.links.size(), false);
+	for (Prop& prop : props) {
+		// Como en placeFixtures, cada uno gasta los mismos números.
+		const bool isChosen = random.next() < kMirrorChance;
+		const int variant = random.below(countVariants(PropKind::Mirror));
+		if (isChosen && prop.kind == PropKind::Picture) {
+			prop = {PropKind::Mirror, prop.cell, prop.wall, variant};
+		}
+		hasFloorProp[prop.cell] = hasFloorProp[prop.cell] || prop.wall == Down;
+		isDripping[prop.cell] = isDripping[prop.cell] || prop.kind == PropKind::Outlet;
+	}
+	for (int cell = 0; cell < layout.cellCount() && gravity; ++cell) {
+		const double roll = random.next();
+		const int variant = random.below(countVariants(PropKind::Puddle));
+		const bool isPlain = layout.linkCount(cell) == 0 || cell == layout.start || cell == layout.exit || cells[cell] == Material::Plain || cells[cell] == Material::Wood;
+		const double chance = isPlain ? 0 : isDripping[cell] ? 0.6 : cells[cell] == Material::Stone ? 0.12 : 0.05;
+		const Prop puddle = {PropKind::Puddle, cell, Down, variant};
+		if (roll < chance && !hasFloorProp[cell] && fitsProp(layout, puddle)) {
+			props.push_back(puddle);
 		}
 	}
 }

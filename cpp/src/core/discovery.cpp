@@ -23,7 +23,52 @@ double spreadOut(unsigned number, double step) {
 	return 2 * (place - std::floor(place)) - 1;
 }
 
+// Sigue una mirada de celda en celda, hasta que topa con algo. Cada vez que sale de una celda, llama a `cross` con la celda, el
+// lado por el que sale, a qué distancia y a qué celda pasa, o -1 si no hay por dónde. Si devuelve false, se acaba.
+template <typename Cross>
+void followGlance(const Maze& walls, bool gravity, const Vec3& eye, const Vec3& aim, Cross cross) {
+	// La mirada pasa de una celda a otra al cruzar un número entero en alguno de los ejes. `next` es a qué distancia
+	// cruza el siguiente de cada eje, y `stride`, lo que hay entre uno y otro.
+	int cell = walls.indexAt(eye);
+	const Cell from = walls.cellOf(cell);
+	Vec3 next;
+	Vec3 stride;
+	for (int axis = 0; axis < 3; ++axis) {
+		const bool isMoving = std::abs(aim[axis]) > 1e-9;
+		stride[axis] = isMoving ? 1 / std::abs(aim[axis]) : std::numeric_limits<double>::infinity();
+		next[axis] = isMoving ? (from[axis] + (aim[axis] > 0 ? 1 : 0) - eye[axis]) / aim[axis] : stride[axis];
+	}
+	while (true) {
+		const int axis = next[0] < next[1] ? (next[0] < next[2] ? 0 : 2) : (next[1] < next[2] ? 1 : 2);
+		const double distance = next[axis];
+		const int direction = axis * 2 + (aim[axis] > 0 ? 0 : 1);
+		const Vec3 point = eye + aim * distance;
+		int beyond = -1;
+		if (walls.hasLink(cell, direction) && !(gravity && axis == 1 && !isInHatch(point))) {
+			beyond = walls.neighborOf(cell, direction);
+		} else if (isInWindow(point, axis)) {
+			beyond = walls.beyondWindow(cell, direction);
+		}
+		if (!cross(cell, direction, distance, beyond) || beyond < 0) {
+			return;
+		}
+		cell = beyond;
+		next[axis] += stride[axis];
+	}
+}
+
 } // namespace
+
+bool isInSight(const Maze& walls, bool gravity, const Vec3& eye, const Vec3& point) {
+	const Vec3 way = point - eye;
+	const double range = length(way);
+	bool isReached = false;
+	followGlance(walls, gravity, eye, way * (1 / std::max(range, 1e-6)), [&](int, int, double distance, int) {
+		isReached = distance >= range; // aún no ha salido de la celda en la que está el punto
+		return !isReached;
+	});
+	return isReached;
+}
 
 void Discovery::enter(int cell) {
 	m_sides[cell] = (1 << kDirectionCount) - 1;
@@ -57,45 +102,25 @@ void Discovery::look(const Maze& walls, bool gravity, const Vec3& eye, const Loo
 			return distance < kReach[static_cast<int>(lights[cell])] || (isInBeam && distance < kBeamReach);
 		};
 
-		// La mirada pasa de una celda a otra al cruzar un número entero en alguno de los ejes. `next` es a qué distancia
-		// cruza el siguiente de cada eje, y `stride`, lo que hay entre uno y otro.
-		int cell = walls.indexAt(eye);
-		const Cell from = walls.cellOf(cell);
-		Vec3 next;
-		Vec3 stride;
 		double fog = 0; // la que lleva atravesada
 		double passed = 0;
-		for (int axis = 0; axis < 3; ++axis) {
-			const bool isMoving = std::abs(aim[axis]) > 1e-9;
-			stride[axis] = isMoving ? 1 / std::abs(aim[axis]) : std::numeric_limits<double>::infinity();
-			next[axis] = isMoving ? (from[axis] + (aim[axis] > 0 ? 1 : 0) - eye[axis]) / aim[axis] : stride[axis];
-		}
-		while (true) {
-			const int axis = next[0] < next[1] ? (next[0] < next[2] ? 0 : 2) : (next[1] < next[2] ? 1 : 2);
-			const double distance = next[axis];
+		followGlance(walls, gravity, eye, aim, [&](int cell, int direction, double distance, int beyond) {
 			fog += foggy[cell] ? distance - passed : 0;
 			passed = distance;
 			if (distance > kReach[0] || fog > kFogReach) {
-				break;
+				return false;
 			}
-			const int direction = axis * 2 + (aim[axis] > 0 ? 0 : 1);
 			if (isVisible(cell, distance)) {
 				m_sides[cell] |= static_cast<std::uint8_t>(1 << direction);
 			}
-			const Vec3 point = eye + aim * distance;
-			if (walls.hasLink(cell, direction) && !(gravity && axis == 1 && !isInHatch(point))) {
-				cell = walls.neighborOf(cell, direction);
-			} else if (const int beyond = walls.beyondWindow(cell, direction); beyond >= 0 && isInWindow(point, axis)) {
-				cell = beyond;
-			} else {
-				break;
+			if (beyond >= 0) {
+				m_insides[beyond] = true;
+				if (isVisible(beyond, distance)) {
+					m_sides[beyond] |= static_cast<std::uint8_t>(1 << oppositeOf(direction));
+				}
 			}
-			m_insides[cell] = true;
-			if (isVisible(cell, distance)) {
-				m_sides[cell] |= static_cast<std::uint8_t>(1 << oppositeOf(direction));
-			}
-			next[axis] += stride[axis];
-		}
+			return true;
+		});
 	}
 }
 

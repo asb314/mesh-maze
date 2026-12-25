@@ -67,9 +67,9 @@ cpp/
 | `recording.h` | `Recording`: una partida grabada, con su laberinto y todas las órdenes (`Order`) que se le dieron al jugador; `giveOrder` las cumple y `Playback` las repite. Todo lo que hace quien juega pasa por ahí |
 | `pilot.h` | los trucos que enseñan el camino: `steer`, hacia dónde va en cada momento el vuelo guiado (`Session::glide`), y `pointAlong`, hacia dónde señala la flecha (`Scene::addArrow`) |
 | `decor.h` | de qué es cada pared: las zonas (`paintCells`) y las grietas y tuberías (`dressPanels`) |
-| `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), dónde caben (`fitsProp`) y cómo se reparten solos: los sueltos (`placeProps`) y lámparas, apliques, alcantarillas y desagües (`placeFixtures`) |
+| `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), dónde caben (`fitsProp`) y cómo se reparten solos: los sueltos (`placeProps`) y lámparas, apliques, alcantarillas y desagües (`placeFixtures`), y espejos y charcos (`placeReflections`) |
 | `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`) y desde dónde se ve al jugador (`sightAt`) |
-| `discovery.h` | `Discovery`: lo que el jugador ha descubierto, pisándolo o viéndolo; es lo que sale en el mapa |
+| `discovery.h` | `Discovery`: lo que el jugador ha descubierto, pisándolo o viéndolo; es lo que sale en el mapa. También si se ve un punto desde otro (`isInSight`) |
 | `session.h` | `Session`: una partida, con jugador, cristales, llaves, puertas, secretos, ventanas, vigilantes, arañas y corazones, personajes, linterna, armas, barriles, reloj, pista y estrellas |
 | `hearing.h` | con qué fuerza llegan a cada oído los vigilantes y la salida, y cuánto eco hay |
 | `progress.h` | `Progress`: lo que se guarda entre partidas |
@@ -78,7 +78,9 @@ cpp/
 
 | Fichero | Qué hay |
 |---|---|
-| `render/gl.h` | carga de OpenGL, `ShaderProgram` y `VertexList` |
+| `render/gl.h` | carga de OpenGL, `ShaderProgram`, `VertexList` y `OffscreenCanvas`, para dibujar fuera de la ventana |
+| `render/camera.h` | `Camera`: desde dónde se mira, y en qué punto de la pantalla cae cada cosa (`viewProjectionOf`) |
+| `render/reflection.h` | los reflejos: dónde está cada espejo y cada charco (`Mirror`), la cámara al otro lado (`reflectedViewProjection`) y cuáles se dibujan (`listReflections`) |
 | `render/shaders.h` | los programas de la tarjeta gráfica (GLSL) |
 | `render/renderer.h` | `Scene`, lo que hay que dibujar, y `Renderer`, que lo dibuja en 3D |
 | `render/texture_maker.h` | ladrillo, piedra, metal, madera y azulejo, pintados con código |
@@ -199,6 +201,10 @@ cpp/
   dan afuera (`beyondWindow` da -1).
 - La pared de una ventana se dibuja en cuatro trozos alrededor del hueco (`cutPanel`). El hueco se dibuja aparte y dos
   veces: antes de las figuras, el paisaje, y después, el vidrio, que deja ver lo de detrás.
+- Los reflejos: `Renderer::draw` dibuja primero, para cada espejo a la vista, el laberinto desde el otro lado del cristal, en
+  una imagen aparte del tamaño de la pantalla. Como cada punto cae ahí donde caerá su reflejo, el espejo solo tiene que copiar
+  los píxeles que ocupa. Los que están en el mismo plano, como los charcos de una planta, comparten imagen. El jugador no sale
+  en su propia vista, pero sí en esas (`Scene::self`). Un espejo es un objeto más (`Prop`); `Session::reflectors` da los que hay.
 - El mapa se descubre con la vista: en cada instante, `Discovery::look` sigue cuatro miradas repartidas por la pantalla,
   de celda en celda, hasta la primera pared o puerta cerrada, y apunta los lados que tocan. Con eso, `FloorMap` recorta
   el plano y se lo da a `PlanView`, y `buildMapScene` dibuja el mapa en 3D.

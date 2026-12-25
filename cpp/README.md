@@ -42,10 +42,10 @@ pipes, which only appear in the other two views, are always in the same places i
 landmarks. In custom random mazes, the option is "Wall: By zones".
 
 There are also objects to remember places by, in the three views: barrels, crates, potted plants, vines,
-vases, bookshelves and pictures. Each kind of wall has its own (the plain ones, none), and they are more
-common at junctions and dead ends. None of the eight pictures is repeated until all of them are up, and then
-it has another frame. You do not bump into the objects, and they never hide a passage. Vases and wooden crates and barrels
-[break](#barrels-and-cracked-walls) if you shoot them.
+vases, bookshelves, pictures and [mirrors](#mirrors-and-puddles). Each kind of wall has its own (the plain ones, none), and
+they are more common at junctions and dead ends. None of the eight pictures is repeated until all of them are up, and then
+it has another frame. You do not bump into the objects, and they never hide a passage. Vases, mirrors and wooden crates and
+barrels [break](#barrels-and-cracked-walls) if you shoot them.
 
 Ceiling lamps and wall sconces come in three models each, lit or unlit: a few are broken, and the ones in dark
 areas are off. Sewer covers in the floor and drainpipes in the walls, dry or dripping, complete the set.
@@ -297,8 +297,8 @@ floor 2
 - For the [fog](#fog), a `fog 1` block per floor: `~` is foggy and `.` is not.
 - To place the objects yourself, an `objects` block with one per line: `picture 3,1,2 north 5` is the kind, the
   cell (column, floor and row), the wall and, if you want, the model. The kinds are `barrel`, `crate`, `plant`,
-  `vine`, `vase`, `shelf`, `picture`, `outlet` (a drainpipe) and `sconce`; and, with `down` and `up` instead of a
-  wall, `drain` (a sewer cover) and `lamp`. Models 1 to 3 of `sconce` and `lamp` are lit, and 4 to 6 are off. An
+  `vine`, `vase`, `shelf`, `picture`, `mirror`, `outlet` (a drainpipe) and `sconce`; and, with `down` and `up` instead of a
+  wall, `drain` (a sewer cover), `puddle` and `lamp`. Models 1 to 3 of `sconce` and `lamp` are lit, and 4 to 6 are off. An
   empty block means no objects; without the block, they are placed by themselves.
 - To place the harmless characters yourself, a `characters` block with one per line: `robot 3,1,2` is the kind and the
   cell. The kinds are `explorer`, `robot` and `critter`. As with the objects, an empty block means none.
@@ -479,7 +479,7 @@ random mazes with weapons. The wooden ones and the drums in bright colors are ha
 
 Vases and wooden crates and barrels break with a shot, or with a blast next to them, and leave their pieces on the floor.
 One in five has something inside: a box of ammunition or, where you can lose hearts, sometimes a medikit. In each maze it is
-always the same ones. They do not stop a bullet that was going to hit someone. Metal drums and crates do not break.
+always the same ones. A mirror breaks too, but there is nothing behind it. They do not stop a bullet that was going to hit someone. Metal drums and crates do not break.
 
 This is what the ones that explode do:
 
@@ -719,6 +719,22 @@ made by the generator, in level 27, from 35 to 49, in 51, 55 and in random mazes
   lights a little the cells with a window to the outside: there the guards see you from further away.
 
 Where they go in random mazes is in `src/core/window.cpp`; the landscape, in `kLandscape` (`src/render/shaders.h`).
+
+### Mirrors and puddles
+
+Some of the pictures on the walls are mirrors instead: wide, full-length or oval. They show what is in front of them, in the
+three views: the corridor behind you, a guard coming around the corner, and yourself. Where there is gravity there are also
+puddles, most of them under the drainpipes and on stone floors, and they reflect the walls and the ceiling.
+
+- They are only for looking: guards do not see you in a mirror, and stepping on a puddle makes no noise.
+- While you are invisible, you are not in the mirror either. Guards always are.
+- A shot in the glass breaks it, and so does a blast next to it. The frame stays on the wall.
+- A mirror seen in another mirror is plain silver.
+- Each reflection means drawing the maze once more, so there are three at most, the nearest ones; the others are plain
+  silver, or still water. If the game does not run smoothly, turn them off in "Options" → "Reflections".
+
+Where they go is in `placeReflections` (`src/core/prop.cpp`); how they are drawn, in `src/render/reflection.h`, and the glass
+and the water, in `kMirrorFragment` (`src/render/shaders.h`).
 
 ### Cheats
 

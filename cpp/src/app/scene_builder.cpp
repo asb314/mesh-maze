@@ -1,6 +1,7 @@
 #include "app/scene_builder.h"
 
 #include "app/palette.h"
+#include "core/recording.h"
 
 #include <algorithm>
 #include <array>
@@ -816,6 +817,48 @@ void addWindows(Scene& scene, const Session& session) {
 	}
 }
 
+// Los espejos y los charcos que están cerca. De los que están a la vista se dibuja el reflejo: hay que saber cuáles son, porque
+// cada uno es dibujar el laberinto otra vez.
+void addMirrors(Scene& scene, const Session& session) {
+	constexpr double kMirrorRange = 12;
+	constexpr double kReflectionRange = 9;
+	const Vec3& eye = scene.camera.eye;
+	for (const Prop& prop : session.reflectors()) {
+		Mirror mirror = mirrorOf(session.layout(), prop);
+		const double range = length(mirror.center - eye);
+		if (range > kMirrorRange || distanceTo(mirror, eye) <= 0) {
+			continue;
+		}
+		mirror.light = brightnessAt(session, prop.cell);
+		const std::vector<FragileProp>& fragile = session.fragileProps();
+		mirror.isBroken = std::any_of(fragile.begin(), fragile.end(), [&](const FragileProp& other) { return other.isBroken && other.prop == prop; });
+		// Basta con ver un trozo: se prueba con puntos repartidos por todo el cristal.
+		constexpr double kSpots[] = {-0.95, -0.5, 0, 0.5, 0.95};
+		for (const double along : kSpots) {
+			for (const double across : kSpots) {
+				mirror.isInSight = mirror.isInSight || (range < kReflectionRange && isInSight(session.walls(), session.hasGravity(), eye, pointOn(mirror, along, across)));
+			}
+		}
+		scene.mirrors.push_back(mirror);
+	}
+}
+
+// El jugador, para los espejos. Al que nadie puede ver tampoco se ve él.
+void addSelf(Scene& scene, const Session& session, double blend) {
+	if (session.isUnseen()) {
+		return;
+	}
+	constexpr double kStrideSpeed = 1.2; // celdas por segundo a las que ya da pasos enteros
+	const double speed = length(session.positionAt(1) - session.positionAt(0)) / kStepSeconds;
+	scene.self = Figure{
+		.kind = FigureKind::Explorer,
+		.isFloating = !session.hasGravity(),
+		.stance = {.position = session.bodyAt(blend), .yaw = session.look().yaw, .walked = session.walked(), .stride = std::min(1.0, speed / kStrideSpeed)},
+		.isGesturing = session.isFlashing(),
+		.light = session.isFlashing() ? 1 : std::max(roomLightAt(session, session.position()), 0.12),
+	};
+}
+
 void addHintPath(Scene& scene, const Session& session, const std::vector<int>& path, const Vec3& offset, double lineWidth) {
 	const Maze& maze = session.layout(); // sin puertas de color: el camino llega al otro lado de la primera
 	for (std::size_t i = 1; i < path.size(); ++i) {
@@ -860,6 +903,8 @@ Scene buildPlayScene(
 	addCrystals(scene, session, time, showEveryCell);
 	addDoors(scene, session);
 	addWindows(scene, session);
+	addMirrors(scene, session);
+	addSelf(scene, session, blend);
 	addKeys(scene, session, time, showEveryCell);
 	addTeleports(scene, session, time, showEveryCell);
 	if (!session.hasFlashlight()) {

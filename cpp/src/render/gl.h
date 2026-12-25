@@ -16,18 +16,28 @@
 	X(PFNGLACTIVETEXTUREPROC, glActiveTexture)             \
 	X(PFNGLATTACHSHADERPROC, glAttachShader)               \
 	X(PFNGLBINDBUFFERPROC, glBindBuffer)                   \
+	X(PFNGLBINDFRAMEBUFFERPROC, glBindFramebuffer)         \
+	X(PFNGLBINDRENDERBUFFERPROC, glBindRenderbuffer)       \
 	X(PFNGLBINDVERTEXARRAYPROC, glBindVertexArray)         \
+	X(PFNGLBLITFRAMEBUFFERPROC, glBlitFramebuffer)         \
 	X(PFNGLBUFFERDATAPROC, glBufferData)                   \
+	X(PFNGLCHECKFRAMEBUFFERSTATUSPROC, glCheckFramebufferStatus) \
 	X(PFNGLCOMPILESHADERPROC, glCompileShader)             \
 	X(PFNGLCREATEPROGRAMPROC, glCreateProgram)             \
 	X(PFNGLCREATESHADERPROC, glCreateShader)               \
 	X(PFNGLDELETEBUFFERSPROC, glDeleteBuffers)             \
+	X(PFNGLDELETEFRAMEBUFFERSPROC, glDeleteFramebuffers)   \
 	X(PFNGLDELETEPROGRAMPROC, glDeleteProgram)             \
+	X(PFNGLDELETERENDERBUFFERSPROC, glDeleteRenderbuffers) \
 	X(PFNGLDELETESHADERPROC, glDeleteShader)               \
 	X(PFNGLDELETEVERTEXARRAYSPROC, glDeleteVertexArrays)   \
 	X(PFNGLDRAWARRAYSINSTANCEDPROC, glDrawArraysInstanced) \
 	X(PFNGLENABLEVERTEXATTRIBARRAYPROC, glEnableVertexAttribArray) \
+	X(PFNGLFRAMEBUFFERRENDERBUFFERPROC, glFramebufferRenderbuffer) \
+	X(PFNGLFRAMEBUFFERTEXTURE2DPROC, glFramebufferTexture2D) \
 	X(PFNGLGENBUFFERSPROC, glGenBuffers)                   \
+	X(PFNGLGENFRAMEBUFFERSPROC, glGenFramebuffers)         \
+	X(PFNGLGENRENDERBUFFERSPROC, glGenRenderbuffers)       \
 	X(PFNGLGENERATEMIPMAPPROC, glGenerateMipmap)           \
 	X(PFNGLGENVERTEXARRAYSPROC, glGenVertexArrays)         \
 	X(PFNGLGETATTRIBLOCATIONPROC, glGetAttribLocation)     \
@@ -37,6 +47,7 @@
 	X(PFNGLGETSHADERIVPROC, glGetShaderiv)                 \
 	X(PFNGLGETUNIFORMLOCATIONPROC, glGetUniformLocation)   \
 	X(PFNGLLINKPROGRAMPROC, glLinkProgram)                 \
+	X(PFNGLRENDERBUFFERSTORAGEMULTISAMPLEPROC, glRenderbufferStorageMultisample) \
 	X(PFNGLSHADERSOURCEPROC, glShaderSource)               \
 	X(PFNGLTEXIMAGE3DPROC, glTexImage3D)                   \
 	X(PFNGLTEXSUBIMAGE3DPROC, glTexSubImage3D)             \
@@ -122,6 +133,39 @@ private:
 	GLuint m_buffer = 0;
 	int m_stride = 0; // números por vértice
 	int m_count = 0;
+};
+
+// Un sitio donde dibujar que no es la ventana. Lo dibujado se guarda en una de sus imágenes, para usarla luego como textura.
+class OffscreenCanvas {
+public:
+	explicit OffscreenCanvas(int imageCount);
+	~OffscreenCanvas();
+	OffscreenCanvas(const OffscreenCanvas&) = delete;
+	OffscreenCanvas& operator=(const OffscreenCanvas&) = delete;
+
+	// Lo que se dibuje a partir de ahora va aquí, y no a la ventana. Le da esas medidas, en píxeles.
+	void start(int width, int height);
+	// Guarda ese trozo en una de las imágenes, y vuelve a la ventana.
+	void finish(int image, int left, int bottom, int width, int height);
+
+	GLuint texture(int image) const { return m_images[image].texture; }
+	int width() const { return m_width; }
+	int height() const { return m_height; }
+
+private:
+	// Se dibuja con cuatro muestras por píxel, como en la ventana, y al guardarlo se hace la media: así los bordes salen suaves.
+	GLuint m_frame = 0;
+	GLuint m_color = 0;
+	GLuint m_depth = 0;
+	struct Image {
+		GLuint frame = 0;
+		GLuint texture = 0;
+		int width = 0; // las que tenía la última vez
+		int height = 0;
+	};
+	std::vector<Image> m_images;
+	int m_width = 0;
+	int m_height = 0;
 };
 
 } // namespace meshmaze

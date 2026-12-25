@@ -106,6 +106,7 @@ add_executable(mesh_maze_tests
 	tests/daily_tests.cpp
 	tests/decor_tests.cpp
 	tests/prop_tests.cpp
+	tests/reflection_tests.cpp
 	tests/progress_tests.cpp
 	tests/language_tests.cpp
 	tests/discovery_tests.cpp
@@ -120,8 +121,10 @@ add_executable(mesh_maze_tests
 	src/audio/metal_tune.cpp
 	src/audio/music.cpp
 	src/audio/synth.cpp
+	src/render/camera.cpp
 	src/render/figure.cpp
 	src/render/prop_maker.cpp
+	src/render/reflection.cpp
 	src/render/shape.cpp
 )
 target_link_libraries(mesh_maze_tests PRIVATE mesh_maze_core)
@@ -192,11 +195,13 @@ if(MESH_MAZE_BUILD_APP)
 		src/audio/music.cpp
 		src/audio/sound_player.cpp
 		src/audio/synth.cpp
+		src/render/camera.cpp
 		src/render/canvas.cpp
 		src/render/gl.cpp
 		src/render/figure.cpp
 		src/render/picture.cpp
 		src/render/prop_maker.cpp
+		src/render/reflection.cpp
 		src/render/renderer.cpp
 		src/render/shape.cpp
 		src/render/texture_maker.cpp

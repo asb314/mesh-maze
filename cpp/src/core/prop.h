@@ -12,8 +12,8 @@ namespace meshmaze {
 // Los objetos que adornan el laberinto. Como el resto de la decoración (decor.h), sirven de referencia: «he pasado
 // por el cuadro del barco» se recuerda mejor que un pasillo de ladrillo. Solo cambian algo las lámparas y los
 // apliques encendidos, que alumbran los sitios a oscuras (ver lightsOf, en blueprint.h).
-enum class PropKind { Barrel, Crate, Plant, Vine, Vase, Shelf, Picture, Drain, Outlet, Lamp, Sconce };
-inline constexpr int kPropKindCount = 11;
+enum class PropKind { Barrel, Crate, Plant, Vine, Vase, Shelf, Picture, Mirror, Puddle, Drain, Outlet, Lamp, Sconce };
+inline constexpr int kPropKindCount = 13;
 inline constexpr int kLampKindCount = 2; // las lámparas, que van las últimas
 const char* nameProp(PropKind kind); // en el idioma del jugador
 
@@ -25,6 +25,16 @@ inline constexpr double kPropDepth = 0.17;
 // dibujo + kPictureCount × marco.
 inline constexpr int kPictureCount = 8;
 inline constexpr int kFrameCount = 3;
+
+// Los espejos: tantas formas, cada una con dos marcos. En Prop::variant van juntos: forma + kMirrorShapes × marco.
+inline constexpr int kMirrorShapes = 3;
+struct MirrorShape { // su cristal, en celdas
+	double halfWidth;
+	double halfHeight;
+	double middle; // a qué altura está su centro
+	bool isOval = false;
+};
+MirrorShape mirrorShapeOf(int variant);
 
 // Las lámparas del techo y los apliques de la pared: tantos modelos, encendidos o apagados. En Prop::variant van
 // juntos: modelo, más kLampModels si está apagada.
@@ -43,14 +53,17 @@ struct Prop {
 
 int countVariants(PropKind kind);
 
-// ¿Se rompe de un tiro o con una explosión? Los barriles y las cajas, solo si son de madera: en las zonas de metal son
-// bidones y cajas de chapa.
+// ¿Se rompe de un tiro o con una explosión? Los jarrones y los espejos, siempre; los barriles y las cajas, solo si son de
+// madera: en las zonas de metal son bidones y cajas de chapa.
 bool isFragile(PropKind kind, Material material);
 
 bool isLamp(PropKind kind); // una lámpara o un aplique
 bool isLit(const Prop& prop); // y además encendido
 
-// Las lámparas van siempre en el techo y las alcantarillas en el suelo: esa «pared». Los demás eligen, y es -1.
+bool isReflective(PropKind kind); // un espejo o un charco: se dibujan con su reflejo (render/reflection.h)
+
+// Las lámparas van siempre en el techo, y las alcantarillas y los charcos, en el suelo: esa «pared». Los demás eligen, y
+// es -1.
 int fixedWallOf(PropKind kind);
 
 // ¿Se puede poner ahí? Hace falta la pared y, según la clase, el suelo en el que se apoya o el techo del que cuelga.
@@ -66,6 +79,8 @@ struct FragileProp {
 	Vec3 position; // a media altura de su celda
 	bool isBroken = false;
 };
+// ¿Está ese punto en el cristal del espejo? Vale también si está un poco por delante, que es donde acaban los tiros.
+bool isOnMirror(const Maze& layout, const Prop& mirror, const Vec3& point);
 std::vector<FragileProp> listFragile(const Maze& layout, const std::vector<Prop>& props, const std::vector<Material>& cells);
 
 // Reparte los objetos: cada material tiene los suyos, y hay más donde hacen más falta para orientarse, en los cruces
@@ -81,6 +96,10 @@ void placeFixtures(
 	const std::vector<Light>& lights,
 	const std::string& seed
 );
+
+// Y los reflejos: cambia algunos cuadros por espejos y, si hay gravedad, deja charcos en el suelo, sobre todo debajo de los
+// desagües. También va aparte, y detrás de los demás, por lo mismo.
+void placeReflections(std::vector<Prop>& props, const Maze& layout, const std::vector<Material>& cells, bool gravity, const std::string& seed);
 
 // Lo que brilla en las caras de cada panel: el resplandor de una lámpara encendida, o el suelo que quema.
 enum class Glow { None, Lamp, Fire }; // también en shaders.h

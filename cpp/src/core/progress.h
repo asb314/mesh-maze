@@ -27,6 +27,7 @@ struct Settings {
 	bool fullscreen = false;
 	bool keyLights = true; // enseñar en la partida las teclas por las que hay paso
 	WallView view = WallView::Mesh;
+	bool reflections = true; // en los espejos y los charcos; cada uno es dibujar el laberinto otra vez
 	Language language = Language::English;
 	bool is3dMap = false; // el mapa, entero y en 3D; si no, por plantas
 	bool showGhost = true; // ver por dónde iba la mejor partida (ghost.h)

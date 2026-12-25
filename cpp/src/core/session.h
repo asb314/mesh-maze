@@ -171,11 +171,15 @@ public:
 	bool needsFlashlight() const;
 	// Está a oscuras y sin linterna: los vigilantes solo lo descubren si pasan a su lado.
 	bool isHidden() const;
+	// Invisible, o volando con el truco: no se le ve ni en los espejos.
+	bool isUnseen() const { return hasPower(Power::Invisibility) || m_cheats.has(Cheat::Flight); }
 	bool isInFog() const { return m_blueprint.foggy[m_current]; }
 	const std::vector<Item>& items() const { return m_items; }
 	const std::vector<Barrel>& barrels() const { return m_barrels; }
-	// Los jarrones, las cajas y los barriles de adorno, que también se rompen.
+	// Los jarrones, las cajas, los barriles de adorno y los espejos, que también se rompen.
 	const std::vector<FragileProp>& fragileProps() const { return m_fragileProps; }
+	// Los espejos y los charcos, rotos o no.
+	const std::vector<Prop>& reflectors() const { return m_reflectors; }
 	// Las bolas de fuego, y lo que lanza el jugador que no da al instante.
 	const std::vector<Missile>& missiles() const { return m_missiles; }
 	const std::vector<Trap>& traps() const { return m_traps; }
@@ -217,6 +221,8 @@ public:
 	const Vec3& position() const { return m_position; }
 	// Posición intermedia entre el instante anterior (0) y el actual (1), para dibujar sin tirones.
 	Vec3 positionAt(double blend) const { return m_previous + (m_position - m_previous) * blend; }
+	// Dónde está su cuerpo, para dibujarlo: como en Stance, a media altura de la celda cuando pisa el suelo.
+	Vec3 bodyAt(double blend) const { return positionAt(blend) + Vec3{0, hasGravity() ? 0.5 - kWalkBody.below : 0, 0}; }
 
 	int currentCell() const { return m_current; }
 	bool hasVisited(int cell) const { return m_visited[cell]; }
@@ -289,6 +295,7 @@ private:
 	int breakGlassAlong(const Hit& hit, const Vec3& from, const Vec3& aim, double range);
 	void breakGlass(int cell, int direction);
 	void breakProp(FragileProp& prop);
+	void breakMirrorAt(const Vec3& point);
 	void stepBarrels(double seconds);
 	void explode(const Vec3& position);
 	void breakWall(Secret& secret);
@@ -345,6 +352,7 @@ private:
 	int m_leftItem = -1; // cuál tiene a mano y no le hace falta
 	std::vector<Barrel> m_barrels;
 	std::vector<FragileProp> m_fragileProps;
+	std::vector<Prop> m_reflectors;
 	std::vector<Missile> m_missiles;
 	std::vector<Trap> m_traps;
 	std::vector<Volley> m_volleys;

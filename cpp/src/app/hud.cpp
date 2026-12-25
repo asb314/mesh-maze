@@ -27,7 +27,7 @@ void drawMarker(Canvas& canvas, const Camera& camera, const Vec3& point, const c
 	char text[48];
 	std::snprintf(text, sizeof(text), "%s · %.1f", name, length(point - camera.eye));
 	const float width = std::max(104.0f, canvas.textWidth(text, 15) + 20);
-	const Matrix matrix = Renderer::viewProjection(camera, canvas.width() / Canvas::kHeight);
+	const Matrix matrix = viewProjectionOf(camera, canvas.width() / Canvas::kHeight);
 	auto [x, y, w] = projectPoint(matrix, point); // con w negativa está detrás de la cámara
 	// Margen: a los lados, media etiqueta; en vertical más, para que no la tapen el marcador ni las teclas.
 	const double sideLimit = 1 - (width + 26) / canvas.width();

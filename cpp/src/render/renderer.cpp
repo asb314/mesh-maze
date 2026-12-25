@@ -18,9 +18,6 @@ namespace meshmaze {
 
 namespace {
 
-// Solo se dibuja lo que está entre estas dos distancias.
-constexpr double kNear = 0.02;
-constexpr double kFar = 200;
 constexpr int kTextureSize = 512;
 
 // Los materiales con textura, en el orden de la pila. Los demás no tienen capa (-1).
@@ -229,7 +226,8 @@ Renderer::Renderer()
 	  m_solidProgram(std::string(shaders::kVersion) + shaders::kSolidVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kColorFragment),
 	  m_propProgram(std::string(shaders::kVersion) + shaders::kPropVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kPropFragment),
 	  m_figureProgram(std::string(shaders::kVersion) + shaders::kFigureVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kFigureFragment),
-	  m_paneProgram(std::string(shaders::kVersion) + shaders::kPaneVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kLandscape + shaders::kPaneFragment),
+	  m_paneProgram(std::string(shaders::kVersion) + shaders::kPaneVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kNoise + shaders::kLandscape + shaders::kPaneFragment),
+	  m_mirrorProgram(std::string(shaders::kVersion) + shaders::kMirrorVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kNoise + shaders::kMirrorFragment),
 	  m_walls(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}, {"layers", 2}, {"detail", 1}, {"glows", 2}, {"lightLow", 4}, {"lightHigh", 4}}),
 	  m_doors(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}}),
 	  m_lines(m_lineProgram, {{"from", 3}, {"to", 3}, {"color", 4}}, true),
@@ -237,6 +235,7 @@ Renderer::Renderer()
 	  m_solids(m_solidProgram, {{"position", 3}, {"color", 3}}),
 	  m_props(m_propProgram, {{"position", 3}, {"normal", 3}, {"color", 3}, {"light", 1}}),
 	  m_panes(m_paneProgram, {{"position", 3}, {"place", 2}, {"kind", 2}, {"light", 1}}),
+	  m_mirrors(m_mirrorProgram, {{"position", 3}, {"place", 2}}),
 	  m_boards(m_figureProgram, {{"position", 3}, {"uv", 2}, {"light", 2}, {"dye", 3}}) {
 	glEnable(GL_PROGRAM_POINT_SIZE); // deja que el sombreador elija el tamaño de cada punto
 	createTextures();
@@ -368,33 +367,6 @@ void Renderer::setFog(const Blueprint& plan, const std::vector<Light>& lights) {
 	glActiveTexture(GL_TEXTURE0);
 }
 
-// Junta en una sola matriz la posición de la cámara, hacia dónde mira y la perspectiva.
-Matrix Renderer::viewProjection(const Camera& camera, double aspect) {
-	const Basis basis = basisOf(camera.look);
-	const double scale = 1 / std::tan(kFieldOfView / 2);
-	const double depth = (kFar + kNear) / (kFar - kNear);
-	const double depthOffset = -2 * kFar * kNear / (kFar - kNear);
-	Matrix matrix;
-	for (int column = 0; column < 4; ++column) {
-		// Las tres primeras columnas giran; la cuarta desplaza hasta poner el ojo en el origen.
-		const auto pick = [&](const Vec3& axis) { return column < 3 ? axis[column] : -dot(axis, camera.eye); };
-		matrix[column * 4] = static_cast<float>(pick(basis.right) * scale / aspect);
-		matrix[column * 4 + 1] = static_cast<float>(pick(basis.up) * scale);
-		matrix[column * 4 + 2] = static_cast<float>(pick(basis.forward) * depth + (column == 3 ? depthOffset : 0));
-		matrix[column * 4 + 3] = static_cast<float>(pick(basis.forward));
-	}
-	return matrix;
-}
-
-Vec3 projectPoint(const Matrix& viewProjection, const Vec3& point) {
-	const auto project = [&](int row) {
-		return viewProjection[row] * point[0] + viewProjection[row + 4] * point[1] + viewProjection[row + 8] * point[2] + viewProjection[row + 12];
-	};
-	const double w = project(3);
-	const double away = std::max(std::abs(w), 1e-6);
-	return {project(0) / away, project(1) / away, w};
-}
-
 double flashlightAt(const Scene& scene, const Vec3& point) {
 	const Vec3 way = point - scene.camera.eye;
 	const double range = std::max(length(way), 1e-4);
@@ -458,6 +430,19 @@ void Renderer::setPanes(const std::vector<Scene::Pane>& panes) {
 	m_panes.setData(values.data(), values.size());
 }
 
+// Y con los espejos y los charcos. `place` es el punto, en celdas y contado desde el centro.
+void Renderer::setMirrors(const std::vector<Mirror>& mirrors) {
+	std::vector<float> values;
+	for (const Mirror& mirror : mirrors) {
+		for (const auto& [along, across] : {std::pair{-1, -1}, {1, -1}, {1, 1}, {-1, -1}, {1, 1}, {-1, 1}}) {
+			append(values, pointOn(mirror, along, across));
+			values.push_back(static_cast<float>(along * mirror.halfAlong));
+			values.push_back(static_cast<float>(across * mirror.halfAcross));
+		}
+	}
+	m_mirrors.setData(values.data(), values.size());
+}
+
 // Lo que comparten paredes y objetos: dónde están los ojos, hacia dónde va la linterna, las luces de los vigilantes y la
 // niebla.
 void Renderer::setLights(const ShaderProgram& program, const Scene& scene, bool hasFog) const {
@@ -480,6 +465,8 @@ void Renderer::setLights(const ShaderProgram& program, const Scene& scene, bool 
 	const Cell size = hasFog && scene.walls ? m_fogSize : Cell{0, 0, 0}; // en los mapas no hay
 	program.set("fogSize", toFloat(size[0]), toFloat(size[1]), toFloat(size[2]));
 	program.set("fog", 2);
+	const auto& [a, b, c, d] = scene.mirrorPlane;
+	program.set("mirrorPlane", a, b, c, d);
 }
 
 void Renderer::drawProps(const Scene& scene, const Matrix& matrix) {
@@ -604,11 +591,11 @@ void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode) {
 }
 
 // Todo lo que no son paredes: líneas, puntos y gemas.
-void Renderer::drawGuides(const Scene& scene, const Matrix& matrix, int width, int height, float lineScale, bool hasFog) {
+void Renderer::drawGuides(const Scene& scene, const Matrix& matrix, const Viewport& view, float lineScale, bool hasFog) {
 	for (const ShaderProgram* program : {&m_lineProgram, &m_pointProgram}) {
 		program->use();
 		program->setMatrix("viewProjection", matrix.data());
-		program->set("viewport", static_cast<float>(width), static_cast<float>(height));
+		program->set("viewport", static_cast<float>(view.width), static_cast<float>(view.height));
 		program->set("focus", static_cast<float>(scene.focus));
 		program->set("fade", static_cast<float>(scene.fade));
 		program->set("isRound", program == &m_pointProgram ? 1 : 0);
@@ -630,23 +617,63 @@ void Renderer::drawGuides(const Scene& scene, const Matrix& matrix, int width, i
 	glDrawArrays(GL_TRIANGLES, 0, m_solids.count());
 }
 
-void Renderer::draw(const Scene& scene, const Viewport& view, float lineScale) {
-	const auto& [left, bottom, width, height] = view;
-	const Matrix matrix = viewProjection(scene.camera, static_cast<double>(width) / height);
-	m_lines.setData(scene.lines.data(), scene.lines.size());
-	m_points.setData(scene.points.data(), scene.points.size());
-	m_solids.setData(scene.solids.data(), scene.solids.size());
-	setDoors(scene.doors);
-	setPanes(scene.panes);
-
-	glViewport(left, bottom, width, height);
-	glClearColor(0.02f, 0.025f, 0.045f, 1);
+// Los cristales y el agua. Cada uno con su reflejo, si lo tiene en `reflections`; si no, sin él.
+void Renderer::drawMirrors(const Scene& scene, const Matrix& matrix, const std::vector<Reflection>& reflections) {
+	const auto toFloat = [](double value) { return static_cast<float>(value); };
+	m_mirrorProgram.use();
+	m_mirrorProgram.setMatrix("viewProjection", matrix.data());
+	setLights(m_mirrorProgram, scene);
+	m_mirrorProgram.set("image", 0);
+	m_mirrors.bind();
+	glActiveTexture(GL_TEXTURE0);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+	for (int i = 0; i < static_cast<int>(scene.mirrors.size()); ++i) {
+		const Mirror& mirror = scene.mirrors[i];
+		if (distanceTo(mirror, scene.camera.eye) <= 0) {
+			continue; // se vería por detrás
+		}
+		const auto isIts = [&](const Reflection& reflection) { return std::find(reflection.mirrors.begin(), reflection.mirrors.end(), i) != reflection.mirrors.end(); };
+		const auto found = std::find_if(reflections.begin(), reflections.end(), isIts);
+		if (found != reflections.end()) {
+			glBindTexture(GL_TEXTURE_2D, m_reflections.texture(static_cast<int>(found - reflections.begin())));
+			m_mirrorProgram.set("imageSize", toFloat(m_reflections.width()), toFloat(m_reflections.height()));
+			const Viewport& zone = found->zone;
+			m_mirrorProgram.set("zone", zone.left + 0.5f, zone.bottom + 0.5f, zone.left + zone.width - 0.5f, zone.bottom + zone.height - 0.5f);
+		} else {
+			glBindTexture(GL_TEXTURE_2D, 0);
+			m_mirrorProgram.set("imageSize", 0.0f, 0.0f);
+		}
+		m_mirrorProgram.set("halfSize", toFloat(mirror.halfAlong), toFloat(mirror.halfAcross));
+		m_mirrorProgram.set("isWater", mirror.isWater ? 1 : 0);
+		m_mirrorProgram.set("isOval", mirror.isOval ? 1 : 0);
+		m_mirrorProgram.set("isBroken", mirror.isBroken ? 1 : 0);
+		m_mirrorProgram.set("number", toFloat(mirror.variant));
+		m_mirrorProgram.set("light", toFloat(mirror.light));
+		glDrawArrays(GL_TRIANGLES, 6 * i, 6);
+	}
 	glDisable(GL_BLEND);
-	glEnable(GL_DEPTH_TEST); // lo cercano tapa a lo lejano
-	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-	glScissor(left, bottom, width, height); // nada se sale del trozo
-	glEnable(GL_SCISSOR_TEST);
+}
 
+// Dibuja lo que se ve en un espejo: el laberinto, con el propio jugador, visto desde el otro lado.
+void Renderer::drawReflection(const Scene& scene, const Reflection& reflection, const Viewport& view, float lineScale) {
+	const Mirror& mirror = scene.mirrors[reflection.mirrors[0]];
+	Scene other = scene;
+	other.camera = reflectCamera(mirror, scene.camera);
+	other.mirrorPlane = {0, 0, 0, static_cast<float>(-mirror.side * mirror.center[mirror.axis])};
+	other.mirrorPlane[mirror.axis] = static_cast<float>(mirror.side);
+	std::erase_if(other.figures, [](const Figure& figure) { return figure.isOnFace; });
+	if (scene.self) {
+		other.figures.push_back(*scene.self);
+	}
+	glViewport(view.left, view.bottom, view.width, view.height);
+	glScissor(reflection.zone.left, reflection.zone.bottom, reflection.zone.width, reflection.zone.height); // lo demás no se va a ver
+	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+	// Un espejo dentro de otro no lleva reflejo: habría que dibujarlo todo otra vez, y otra...
+	drawWorld(other, reflectedViewProjection(mirror, scene.camera, static_cast<double>(view.width) / view.height), view, lineScale, {});
+}
+
+void Renderer::drawWorld(const Scene& scene, const Matrix& matrix, const Viewport& view, float lineScale, const std::vector<Reflection>& reflections) {
 	if (scene.walls == WallView::Mesh) {
 		// 1. Rayos X: todo el laberinto en rejilla, sumando colores y sin que nada tape a nada.
 		glDisable(GL_DEPTH_TEST);
@@ -654,7 +681,7 @@ void Renderer::draw(const Scene& scene, const Viewport& view, float lineScale) {
 		glBlendFunc(GL_ONE, GL_ONE);
 		drawWalls(scene, matrix, XRay);
 		glDisable(GL_BLEND);
-		drawGuides(scene, matrix, width, height, lineScale, false);
+		drawGuides(scene, matrix, view, lineScale, false);
 		// 2. Encima, medio opacas, solo las paredes que se ven de verdad. Para saber cuáles son, se
 		//    dibujan dos veces: la primera apunta la profundidad y la segunda pinta las más cercanas.
 		//    Así un hueco se distingue de una pared.
@@ -674,16 +701,49 @@ void Renderer::draw(const Scene& scene, const Viewport& view, float lineScale) {
 	if (scene.walls) {
 		// En la malla, solo los que se ven de verdad: a través de las paredes serían un lío.
 		drawProps(scene, matrix);
+		drawMirrors(scene, matrix, reflections);
 		drawPanes(scene, matrix, false);
 		drawFigures(scene, matrix, false);
 		drawPanes(scene, matrix, true);
 		drawFigures(scene, matrix, true);
 	}
-	drawGuides(scene, matrix, width, height, lineScale, true);
+	drawGuides(scene, matrix, view, lineScale, true);
+}
+
+void Renderer::draw(const Scene& scene, const Viewport& view, float lineScale) {
+	const auto& [left, bottom, width, height] = view;
+	m_lines.setData(scene.lines.data(), scene.lines.size());
+	m_points.setData(scene.points.data(), scene.points.size());
+	m_solids.setData(scene.solids.data(), scene.solids.size());
+	setDoors(scene.doors);
+	setPanes(scene.panes);
+	setMirrors(scene.mirrors);
+	glClearColor(0.02f, 0.025f, 0.045f, 1);
+	glDisable(GL_BLEND);
+	glEnable(GL_DEPTH_TEST); // lo cercano tapa a lo lejano
+
+	// Primero, los reflejos, cada uno en su imagen; luego, la vista de verdad, que los usa.
+	const std::vector<Reflection> reflections = scene.hasReflections ? listReflections(scene.mirrors, scene.camera, view) : std::vector<Reflection>{};
+	glEnable(GL_SCISSOR_TEST);
+	for (std::size_t i = 0; i < reflections.size(); ++i) {
+		const Viewport& zone = reflections[i].zone;
+		m_reflections.start(left + width, bottom + height);
+		drawReflection(scene, reflections[i], view, lineScale);
+		m_reflections.finish(static_cast<int>(i), zone.left, zone.bottom, zone.width, zone.height);
+	}
+	glDisable(GL_SCISSOR_TEST);
+
+	glViewport(left, bottom, width, height);
+	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+	glScissor(left, bottom, width, height); // nada se sale del trozo
+	glEnable(GL_SCISSOR_TEST);
+	const Matrix matrix = viewProjectionOf(scene.camera, static_cast<double>(width) / height);
+	drawWorld(scene, matrix, view, lineScale, reflections);
 	if (!scene.front.empty()) {
 		glClear(GL_DEPTH_BUFFER_BIT); // nada la tapa, pero sus caras se tapan entre ellas
 		m_solids.setData(scene.front.data(), scene.front.size());
 		m_solidProgram.use();
+		m_solidProgram.setMatrix("viewProjection", matrix.data());
 		setLights(m_solidProgram, scene, false);
 		m_solids.bind();
 		glDrawArrays(GL_TRIANGLES, 0, m_solids.count());

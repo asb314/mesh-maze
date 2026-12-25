@@ -21,6 +21,7 @@ uniform float nightVision;  // con la visión nocturna, la luz que hay como poco
 uniform float time;         // segundos
 uniform vec3 fogSize;       // las medidas del laberinto; con 0, no hay niebla
 uniform sampler3D fog;      // en cada celda, lo espesa que es y la luz que hay
+uniform vec4 mirrorPlane;   // en un reflejo, el plano de su espejo (Scene::mirrorPlane); si no, ceros
 uniform vec4 guards[6];     // vigilantes y lo que vuela: posición y fuerza de su luz; negativa, azul, y con 0 no hay (ver kMaxRedLights)
 
 const int XRAY = 0;
@@ -89,9 +90,10 @@ vec4 getFog(vec3 offset) {
 		float to = min(min(next.x, min(next.y, next.z)), range);
 		bool isInside = all(greaterThanEqual(cell, vec3(0.0))) && all(lessThan(cell, fogSize));
 		vec2 air = isInside ? texelFetch(fog, ivec3(cell), 0).rg : vec2(0.0);
-		if (air.x > 0.0) {
-			vec3 place = 0.5 * (from + to) * way;
-			vec3 point = eye + place;
+		vec3 place = 0.5 * (from + to) * way;
+		vec3 point = eye + place;
+		// En un reflejo, lo que hay entre el ojo y el espejo ya lo pone el propio espejo.
+		if (air.x > 0.0 && dot(mirrorPlane, vec4(point, 1.0)) >= 0.0) {
 			// Se mueve despacio, a jirones.
 			float wisp = sin(2.6 * point.x + 0.5 * time + 1.7 * sin(2.1 * point.z)) * sin(2.9 * point.z - 0.35 * time) + sin(4.0 * point.y + 1.3 * point.x + 0.3 * time);
 			float pass = exp(-air.x * FOG_THICKNESS * (1.0 + 0.22 * wisp) * (to - from));
@@ -598,19 +600,8 @@ void main() {
 }
 )";
 
-// ---------------------------------------------------------------------------------------------
-// Las ventanas: el paisaje y el vidrio
-// ---------------------------------------------------------------------------------------------
-
-// Lo que hay fuera. No es una imagen: se calcula el color de cada punto según hacia dónde se mira. Así se ve igual de
-// nítido de cerca que de lejos, y al moverse, lo cercano se desplaza más que lo lejano, como tras una ventana de verdad.
-inline constexpr const char* kLandscape = R"(
-uniform int sky; // los valores de Sky, en window.h
-
-const int SUNSET = 1;
-const int NIGHT = 2;
-const float GROUND = -3.0; // a qué altura está el suelo de fuera; el del laberinto es 0
-
+// Manchas al azar y vidrios rotos: lo que comparten las ventanas y los espejos.
+inline constexpr const char* kNoise = R"(
 float getNoise(vec2 cell) {
 	cell = fract(cell * vec2(0.1031, 0.1137));
 	cell += dot(cell, cell.yx + 33.33);
@@ -638,6 +629,35 @@ float getCloud(vec2 point) {
 	}
 	return total;
 }
+
+// En un vidrio roto, a qué distancia del centro llega cada pico, y entre uno y otro, hasta dónde se ha caído.
+float getTip(float number) {
+	float roll = getNoise(vec2(number, 7.0));
+	return mod(number, 2.0) < 0.5 ? 0.13 + 0.14 * roll : 0.25 + 0.1 * roll;
+}
+
+// Un agujero en forma de estrella: alrededor quedan los picos, pegados al marco. Da lo que falta desde un punto hasta el borde
+// del agujero, que dentro es negativo, y el número del pico.
+vec2 getShard(vec2 place) {
+	float turn = atan(place.y, place.x) / 6.2832 + 0.5;
+	turn = 22.0 * fract(turn + 0.03 * sin(18.85 * turn) + 0.012 * sin(43.98 * turn));
+	float edge = length(place) - mix(getTip(floor(turn)), getTip(mod(floor(turn) + 1.0, 22.0)), fract(turn));
+	return vec2(edge, floor(turn));
+}
+)";
+
+// ---------------------------------------------------------------------------------------------
+// Las ventanas: el paisaje y el vidrio
+// ---------------------------------------------------------------------------------------------
+
+// Lo que hay fuera. No es una imagen: se calcula el color de cada punto según hacia dónde se mira. Así se ve igual de
+// nítido de cerca que de lejos, y al moverse, lo cercano se desplaza más que lo lejano, como tras una ventana de verdad.
+inline constexpr const char* kLandscape = R"(
+uniform int sky; // los valores de Sky, en window.h
+
+const int SUNSET = 1;
+const int NIGHT = 2;
+const float GROUND = -3.0; // a qué altura está el suelo de fuera; el del laberinto es 0
 
 // Lo alta que es una cordillera hacia ese lado. `turn` es la dirección, en horizontal.
 float getRidge(vec2 turn, float detail) {
@@ -757,12 +777,6 @@ out vec4 fragment;
 
 const float BROKEN = 2.0;
 
-// En un vidrio roto, a qué distancia del centro llega cada pico, y entre uno y otro, hasta dónde se ha caído.
-float getTip(float number) {
-	float roll = getNoise(vec2(number, 7.0));
-	return mod(number, 2.0) < 0.5 ? 0.13 + 0.14 * roll : 0.25 + 0.1 * roll;
-}
-
 void main() {
 	float range = length(vOffset);
 	if (isGlass == 0) {
@@ -786,10 +800,7 @@ void main() {
 	float opacity = 0.06 + 0.16 * (1.0 - shine) + 0.35 * slant;
 	vec3 color = vec3(0.75, 0.88, 1.0) * (0.25 + 0.75 * room) * opacity + 0.35 * lamp;
 	if (vKind.y == BROKEN) {
-		// Un agujero en forma de estrella: alrededor quedan los picos, pegados al marco.
-		float turn = atan(vPlace.y, vPlace.x) / 6.2832 + 0.5;
-		turn = fract(turn + 0.03 * sin(18.85 * turn) + 0.012 * sin(43.98 * turn));
-		float edge = length(vPlace) - mix(getTip(floor(turn * 22.0)), getTip(mod(floor(turn * 22.0) + 1.0, 22.0)), fract(turn * 22.0));
+		float edge = getShard(vPlace).x;
 		if (edge < 0.0) {
 			discard;
 		}
@@ -797,6 +808,120 @@ void main() {
 		opacity += 0.1;
 	}
 	fragment = vec4(color, opacity) * getFog(vOffset).a;
+}
+)";
+
+// ---------------------------------------------------------------------------------------------
+// Los espejos y los charcos
+// ---------------------------------------------------------------------------------------------
+
+inline constexpr const char* kMirrorVertex = R"(
+in vec3 position;
+in vec2 place;  // punto, en celdas, contado desde el centro
+uniform mat4 viewProjection;
+uniform vec3 eye;
+out vec3 vOffset;
+out vec2 vPlace;
+
+void main() {
+	vOffset = position - eye;
+	vPlace = place;
+	gl_Position = viewProjection * vec4(position, 1.0);
+}
+)";
+
+// El reflejo ya está dibujado, en `image`, donde tiene que verse (ver render/reflection.h): cada punto coge el que cae en su
+// mismo píxel. Lo demás son los detalles del cristal o del agua.
+inline constexpr const char* kMirrorFragment = R"(
+in vec3 vOffset;
+in vec2 vPlace;
+uniform vec2 halfSize;
+uniform bool isWater;
+uniform bool isOval;
+uniform bool isBroken;
+uniform float number;   // cuál de los de su clase
+uniform float light;    // la que hay delante
+uniform sampler2D image;
+uniform vec2 imageSize; // en píxeles; con 0, no lleva reflejo
+uniform vec4 zone;      // el trozo de imagen que está dibujado: dos de sus esquinas
+out vec4 fragment;
+
+float getLight(float range) {
+	float room = roomLight(light, range);
+	float flashlight = flashlightAt(vOffset);
+	return mode == DOOM ? fadeDoomLight(room, flashlight) : min(fadeLight(room, flashlight, range), 1.2);
+}
+
+// El color de lo reflejado, cogido unos píxeles más allá. Sin reflejo, `plain`.
+vec3 getReflected(vec2 shift, vec3 plain) {
+	return imageSize.x > 0.0 ? texture(image, clamp(gl_FragCoord.xy + shift, zone.xy, zone.zw) / imageSize).rgb : plain;
+}
+
+vec4 getMirror(vec3 way, float range) {
+	vec2 margin = halfSize - abs(vPlace);
+	float border = isOval ? (1.0 - length(vPlace / halfSize)) * min(halfSize.x, halfSize.y) : min(margin.x, margin.y);
+	vec2 inward = normalize(vec2(dFdx(border), dFdy(border)) + 1e-9); // hacia dentro, en la pantalla
+	if (border < 0.0) {
+		discard;
+	}
+	// El borde va en bisel: enseña lo que hay un poco más allá.
+	float bevel = 1.0 - smoothstep(0.015, 0.018, border);
+	vec2 shift = 0.03 * bevel * inward;
+	float cut = 0.0;
+	if (isBroken) {
+		// Quedan los picos del borde, y cada uno ha quedado mirando hacia un lado.
+		vec2 shard = getShard(0.36 * vPlace / halfSize);
+		if (shard.x < 0.0) {
+			discard;
+		}
+		shift += 0.12 * vec2(getNoise(vec2(shard.y, 3.0)) - 0.5, getNoise(vec2(shard.y, 5.0)) - 0.5);
+		cut = 1.0 - smoothstep(0.002, 0.008, shard.x);
+	}
+	float lit = getLight(range);
+	// Sin reflejo, una chapa con una luz que resbala en diagonal.
+	float stripe = 1.7 * (vPlace.x + vPlace.y) + 0.5 * dot(way, vec3(1.0));
+	vec3 plain = vec3(0.36, 0.44, 0.5) * (0.7 + 0.5 * smoothstep(0.12, 0.3, abs(fract(stripe) - 0.5))) * lit;
+	vec3 color = getReflected(shift * imageSize.y / (0.5 + range), plain) * vec3(0.88, 0.95, 0.93);
+	// Con los años, el azogue se pica por los bordes.
+	float stain = smoothstep(0.5, 0.7, getCloud(11.0 * vPlace + 7.0 * number)) * (1.0 - smoothstep(0.0, 0.07, border));
+	color = mix(color, vec3(0.2, 0.18, 0.14) * lit, 0.75 * stain);
+	color += (0.05 * bevel + 0.5 * cut) * lit;
+	// La linterna, de frente, deslumbra.
+	vec3 across = normalize(cross(dFdx(vOffset), dFdy(vOffset)));
+	color += 0.5 * flashlightAt(vOffset) * pow(abs(dot(way, across)), 90.0);
+	return vec4(color, 1.0);
+}
+
+vec4 getWater(vec3 way, float range) {
+	vec2 place = vPlace / halfSize;
+	float turn = atan(place.y, place.x);
+	float rim = 0.86 + 0.07 * sin(2.0 * turn + 1.9 * number) + 0.05 * sin(3.0 * turn + 4.1 * number) + 0.02 * sin(7.0 * turn + number);
+	float shore = rim - length(place); // 0 en la orilla, y crece hacia dentro
+	if (shore < 0.0) {
+		discard;
+	}
+	// El agua nunca está quieta del todo. Y de cuando en cuando cae una gota, que hace un aro.
+	vec2 wave = 0.3 * vec2(sin(31.0 * vPlace.x + 1.3 * time + 2.0 * sin(17.0 * vPlace.y)), sin(27.0 * vPlace.y - 1.1 * time + 2.0 * sin(19.0 * vPlace.x)));
+	float beat = 0.35 * time + 0.37 * number;
+	vec2 spot = halfSize * (vec2(getNoise(vec2(floor(beat), number)), getNoise(vec2(number, floor(beat)))) - 0.5);
+	float gap = length(vPlace - spot) - 0.9 * fract(beat);
+	float ring = exp(-900.0 * gap * gap) * (1.0 - fract(beat));
+	wave += 2.5 * ring * normalize(vPlace - spot + 1e-4);
+	// Mirada desde arriba, deja ver el suelo; de refilón, es casi un espejo.
+	float slant = 1.0 - abs(way.y);
+	float share = 0.42 + 0.53 * slant * slant;
+	float lit = getLight(range);
+	vec3 color = share * getReflected(0.006 * wave * imageSize.y / (0.5 + range), vec3(0.2, 0.27, 0.32) * lit);
+	color += 0.1 * ring * lit;
+	color += (mode == PANEL ? 0.35 : 0.12) * vec3(0.4, 0.85, 1.0) * lit * (1.0 - smoothstep(0.02, 0.07, shore)); // la orilla
+	float opacity = 1.0 - 0.7 * (1.0 - share); // lo mojado queda más oscuro
+	return vec4(color, opacity) * smoothstep(0.0, 0.025, shore);
+}
+
+void main() {
+	float range = length(vOffset);
+	vec3 way = vOffset / max(range, 1e-4);
+	fragment = addFog(isWater ? getWater(way, range) : getMirror(way, range), vOffset, true);
 }
 )";
 

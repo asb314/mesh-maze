@@ -102,6 +102,7 @@ std::string Progress::toText() const {
 	text << "fullscreen " << settings.fullscreen << '\n';
 	text << "keylights " << settings.keyLights << '\n';
 	text << "view " << static_cast<int>(settings.view) << '\n';
+	text << "reflections " << settings.reflections << '\n';
 	text << "map3d " << settings.is3dMap << '\n';
 	text << "ghost " << settings.showGhost << '\n';
 	text << "difficulty " << static_cast<int>(difficulty) << '\n';
@@ -167,6 +168,8 @@ Progress Progress::fromText(const std::string& text) {
 			settings.keyLights = value != 0;
 		} else if (name == "view") {
 			settings.view = static_cast<WallView>(std::clamp(value, 0, kWallViewCount - 1));
+		} else if (name == "reflections") {
+			settings.reflections = value != 0;
 		} else if (name == "map3d") {
 			settings.is3dMap = value != 0;
 		} else if (name == "ghost") {

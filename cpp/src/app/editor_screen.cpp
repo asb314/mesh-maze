@@ -212,8 +212,8 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		}
 	} else if (m_editor.tool == Tool::Prop) {
 		const bool isAutomatic = !plan.props;
-		constexpr float kPropRow = 23; // con las de 27 no caben todas
-		constexpr float kPropGap = 3;
+		constexpr float kPropRow = 20; // con las de 27 no caben todas
+		constexpr float kPropGap = 2;
 		addButton({x, y, width, kPropRow}, tr("Automatic"), [this, isAutomatic] { m_editor.setOwnProps(isAutomatic); }, isAutomatic);
 		y += kPropRow + kPropGap + 2;
 		for (int i = 0; i < kPropKindCount - kLampKindCount; ++i) {
@@ -557,7 +557,7 @@ Camera EditorScreen::viewCamera() const {
 // y sus vecinas: así no salta a otra que esté detrás.
 int EditorScreen::pickCell(float x, float y) const {
 	const Maze& maze = blueprint().layout;
-	const Matrix matrix = Renderer::viewProjection(viewCamera(), m_view.w / m_view.h);
+	const Matrix matrix = viewProjectionOf(viewCamera(), m_view.w / m_view.h);
 	int best = -1;
 	double bestScore = 1e9;
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {

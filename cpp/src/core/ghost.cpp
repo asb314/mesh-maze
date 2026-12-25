@@ -21,10 +21,7 @@ constexpr double kPrecision = 100;
 } // namespace
 
 void GhostTrack::record(const Session& session) {
-	Vec3 position = session.position();
-	if (session.hasGravity()) {
-		position[1] += 0.5 - kWalkBody.below; // de los ojos a media altura de la celda, contando desde los pies
-	}
+	const Vec3 position = session.bodyAt(1);
 	// Si el reloj ha saltado, por una pista, el fantasma se queda quieto ese rato.
 	while (static_cast<double>(m_points.size()) * kPointSeconds <= session.seconds() && !isTooLong()) {
 		add(position, session.look().yaw);

@@ -1256,6 +1256,7 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 		const std::optional<Stance> ghost = m_ghost && m_progress.settings.showGhost && !m_replay ? m_ghost->stanceAt(clock) : std::nullopt;
 		scene = buildPlayScene(*m_session, hint, m_progress.settings.view, m_pending / kStepSeconds, m_time, ghost);
 		scene.camera.look = m_replay ? m_replayLook : scene.camera.look;
+		scene.hasReflections = m_progress.settings.reflections;
 		if (length(m_arrow) > 0) {
 			scene.addArrow(m_arrow, m_arrowColor);
 		}

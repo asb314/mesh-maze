@@ -1,0 +1,34 @@
+#include "render/camera.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace meshmaze {
+
+Matrix viewProjectionOf(const Camera& camera, double aspect) {
+	const Basis basis = basisOf(camera.look);
+	const double scale = 1 / std::tan(kFieldOfView / 2);
+	const double depth = (kFar + kNear) / (kFar - kNear);
+	const double depthOffset = -2 * kFar * kNear / (kFar - kNear);
+	Matrix matrix;
+	for (int column = 0; column < 4; ++column) {
+		// Las tres primeras columnas giran; la cuarta desplaza hasta poner el ojo en el origen.
+		const auto pick = [&](const Vec3& axis) { return column < 3 ? axis[column] : -dot(axis, camera.eye); };
+		matrix[column * 4] = static_cast<float>(pick(basis.right) * scale / aspect);
+		matrix[column * 4 + 1] = static_cast<float>(pick(basis.up) * scale);
+		matrix[column * 4 + 2] = static_cast<float>(pick(basis.forward) * depth + (column == 3 ? depthOffset : 0));
+		matrix[column * 4 + 3] = static_cast<float>(pick(basis.forward));
+	}
+	return matrix;
+}
+
+Vec3 projectPoint(const Matrix& viewProjection, const Vec3& point) {
+	const auto project = [&](int row) {
+		return viewProjection[row] * point[0] + viewProjection[row + 4] * point[1] + viewProjection[row + 8] * point[2] + viewProjection[row + 12];
+	};
+	const double w = project(3);
+	const double away = std::max(std::abs(w), 1e-6);
+	return {project(0) / away, project(1) / away, w};
+}
+
+} // namespace meshmaze

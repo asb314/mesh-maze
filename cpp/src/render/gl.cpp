@@ -113,4 +113,69 @@ void VertexList::setData(const float* values, std::size_t valueCount) {
 	m_count = static_cast<int>(valueCount) / m_stride;
 }
 
+namespace {
+
+void checkFrame() {
+	if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+		throw std::runtime_error("The graphics card cannot draw the reflections");
+	}
+}
+
+} // namespace
+
+OffscreenCanvas::OffscreenCanvas(int imageCount) : m_images(imageCount) {
+	glGenFramebuffers(1, &m_frame);
+	glGenRenderbuffers(1, &m_color);
+	glGenRenderbuffers(1, &m_depth);
+	for (Image& image : m_images) {
+		glGenFramebuffers(1, &image.frame);
+		glGenTextures(1, &image.texture);
+	}
+}
+
+OffscreenCanvas::~OffscreenCanvas() {
+	for (const Image& image : m_images) {
+		glDeleteTextures(1, &image.texture);
+		glDeleteFramebuffers(1, &image.frame);
+	}
+	glDeleteRenderbuffers(1, &m_depth);
+	glDeleteRenderbuffers(1, &m_color);
+	glDeleteFramebuffers(1, &m_frame);
+}
+
+void OffscreenCanvas::start(int width, int height) {
+	constexpr int kSamples = 4;
+	glBindFramebuffer(GL_FRAMEBUFFER, m_frame);
+	if (width == m_width && height == m_height) {
+		return;
+	}
+	m_width = width;
+	m_height = height;
+	glBindRenderbuffer(GL_RENDERBUFFER, m_color);
+	glRenderbufferStorageMultisample(GL_RENDERBUFFER, kSamples, GL_RGBA8, width, height);
+	glBindRenderbuffer(GL_RENDERBUFFER, m_depth);
+	glRenderbufferStorageMultisample(GL_RENDERBUFFER, kSamples, GL_DEPTH_COMPONENT24, width, height);
+	glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, m_color);
+	glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, m_depth);
+	checkFrame();
+}
+
+void OffscreenCanvas::finish(int image, int left, int bottom, int width, int height) {
+	Image& target = m_images[image];
+	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, target.frame);
+	if (target.width != m_width || target.height != m_height) {
+		target.width = m_width;
+		target.height = m_height;
+		glActiveTexture(GL_TEXTURE0);
+		glBindTexture(GL_TEXTURE_2D, target.texture);
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m_width, m_height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+		glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target.texture, 0);
+	}
+	const int right = left + width;
+	const int top = bottom + height;
+	glBlitFramebuffer(left, bottom, right, top, left, bottom, right, top, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
 } // namespace meshmaze

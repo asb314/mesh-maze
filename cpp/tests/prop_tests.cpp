@@ -66,14 +66,17 @@ TEST_CASE("Hay de todo, los mismos con la misma semilla, y los cuadros tardan en
 			CHECK(pictures.insert(prop.variant).second);
 		}
 	}
-	CHECK(static_cast<int>(counts.size()) == kPropKindCount - 4); // lámparas y alcantarillas van aparte
+	CHECK(static_cast<int>(counts.size()) == kPropKindCount - 6); // lámparas, alcantarillas y reflejos van aparte
 	CHECK(static_cast<int>(pictures.size()) > kPictureCount);
 	CHECK(props.size() * 2 < plan.layout.links.size()); // sin llenarlo todo: dejarían de servir de referencia
 
 	CHECK(placeProps(plan.layout, plan.materials, plan.seed) == props);
 	const std::vector<Prop> all = propsOf(plan);
 	REQUIRE(all.size() > props.size());
-	CHECK(std::equal(props.begin(), props.end(), all.begin())); // la instalación se añade detrás, sin mover nada
+	// La instalación y los charcos se añaden detrás, sin mover nada; solo algunos cuadros pasan a ser espejos.
+	CHECK(std::equal(props.begin(), props.end(), all.begin(), [](const Prop& before, const Prop& after) {
+		return before == after || (before.kind == PropKind::Picture && after == Prop{PropKind::Mirror, before.cell, before.wall, after.variant});
+	}));
 	CHECK(placeProps(plan.layout, std::vector<Material>(plan.materials.size(), Material::Plain), plan.seed).empty());
 }
 
@@ -156,11 +159,37 @@ TEST_CASE("Lámparas, apliques, alcantarillas y desagües salen solos, cada uno 
 			CHECK(lightsOf(plan) == plan.lights); // las que salen solas no cambian el nivel
 		}
 	}
-	for (const PropKind kind : {PropKind::Lamp, PropKind::Sconce, PropKind::Drain, PropKind::Outlet}) {
+	for (const PropKind kind : {PropKind::Lamp, PropKind::Sconce, PropKind::Drain, PropKind::Outlet, PropKind::Mirror, PropKind::Puddle}) {
 		CHECK(counts[kind] > 20);
 	}
 	CHECK(lit > 3 * off / 2);
 	CHECK(off > 20);
+}
+
+TEST_CASE("Los charcos, solo con gravedad, y nunca donde quema, sube un ascensor o hay un teletransporte") {
+	Blueprint plan = createBlueprint({"x", "", "", 8, "charcos", true, false, Material::Stone, 3});
+	const auto listPuddles = [&] {
+		std::vector<int> cells;
+		for (const Prop& prop : propsOf(plan)) {
+			if (prop.kind == PropKind::Puddle) {
+				cells.push_back(prop.cell);
+			}
+		}
+		return cells;
+	};
+	const std::vector<int> cells = listPuddles();
+	REQUIRE(cells.size() > 5);
+	for (const int cell : cells) {
+		CHECK_FALSE(plan.layout.hasLink(cell, Down));
+		CHECK(cell != plan.layout.start);
+		CHECK(cell != plan.layout.exit);
+	}
+	plan.burning[cells[0]] = true;
+	plan.lifts = {cells[1]};
+	plan.teleports[0] = {cells[2], cells[3]};
+	CHECK(listPuddles() == std::vector<int>(cells.begin() + 4, cells.end())); // los demás no cambian
+	plan.gravity = false;
+	CHECK(listPuddles().empty());
 }
 
 TEST_CASE("Una lámpara encendida alumbra su celda y un poco las de al lado; apagada, nada") {

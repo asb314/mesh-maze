@@ -257,10 +257,14 @@ void PlanView::drawProps(Canvas& canvas, const Maze& maze, int floor, const Mark
 		Rgba color = isOff ? palette::kLampOff : palette::kProps[static_cast<int>(prop.kind)];
 		color.a = (isLamp(prop.kind) ? marks.areLampsBright : marks.arePropsBright) ? 1 : 0.55f;
 		if (axisOf(prop.wall) == 1) {
-			// En medio de la celda: una lámpara, un círculo; una alcantarilla, un aro con una barra.
+			// En medio de la celda: una lámpara, un círculo; un charco, una mancha alargada; una alcantarilla, un aro con una barra.
 			const Rect rect = rectOf(cell);
 			const float size = m_side * (prop.kind == PropKind::Lamp ? 0.24f : 0.34f);
 			const Rect round = {rect.x + (m_side - size) / 2, rect.y + (m_side - size) / 2, size, size};
+			if (prop.kind == PropKind::Puddle) {
+				canvas.fillRect({round.x - size * 0.35f, round.y + size * 0.1f, size * 1.7f, size * 0.8f}, color, size * 0.4f);
+				continue;
+			}
 			canvas.fillRect(round, color, size / 2);
 			if (prop.kind == PropKind::Drain) {
 				const float edge = std::max(1.5f, size * 0.16f);
@@ -269,7 +273,7 @@ void PlanView::drawProps(Canvas& canvas, const Maze& maze, int floor, const Mark
 			}
 			continue;
 		}
-		const bool isFlat = prop.kind == PropKind::Vine || prop.kind == PropKind::Shelf || prop.kind == PropKind::Picture || prop.kind == PropKind::Outlet;
+		const bool isFlat = prop.kind == PropKind::Vine || prop.kind == PropKind::Shelf || prop.kind == PropKind::Picture || prop.kind == PropKind::Mirror || prop.kind == PropKind::Outlet;
 		const float deep = m_side * (isFlat ? 0.09f : 0.17f);
 		const float wide = m_side * (isFlat ? 0.38f : 0.17f);
 		const Rect rect = rectOf(cell);

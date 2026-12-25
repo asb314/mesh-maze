@@ -281,10 +281,13 @@ std::vector<Prop> propsOf(const Blueprint& blueprint) {
 	}
 	std::vector<Prop> props = placeProps(blueprint.layout, blueprint.materials, blueprint.seed);
 	placeFixtures(props, blueprint.layout, blueprint.materials, blueprint.lights, blueprint.seed);
-	// Ni en una ventana o un lanzaclavos, ni una alcantarilla debajo de un teletransporte. Donde quema el suelo, solo lo que cuelga.
+	placeReflections(props, blueprint.layout, blueprint.materials, blueprint.gravity, blueprint.seed);
+	// Ni en una ventana o un lanzaclavos, ni una alcantarilla o un charco debajo de un teletransporte o de un ascensor. Donde
+	// quema el suelo, solo lo que cuelga.
 	std::erase_if(props, [&](const Prop& prop) {
-		const bool isHanging = prop.kind == PropKind::Picture || isLamp(prop.kind);
-		return blueprint.findWindow(prop.cell, prop.wall) || blueprint.findTrap(prop.cell, prop.wall) || (prop.wall == Down && blueprint.hasTeleport(prop.cell)) || (blueprint.burning[prop.cell] && !isHanging);
+		const bool isHanging = prop.kind == PropKind::Picture || prop.kind == PropKind::Mirror || isLamp(prop.kind);
+		const bool isUnder = prop.wall == Down && (blueprint.hasTeleport(prop.cell) || (prop.kind == PropKind::Puddle && blueprint.hasLift(prop.cell)));
+		return blueprint.findWindow(prop.cell, prop.wall) || blueprint.findTrap(prop.cell, prop.wall) || isUnder || (blueprint.burning[prop.cell] && !isHanging);
 	});
 	return props;
 }

@@ -37,6 +37,22 @@ void stare(Session& session, double yaw, double pitch = 0, double seconds = 3) {
 
 } // namespace
 
+TEST_CASE("A la vista: se ve un punto si no hay pared, puerta ni techo en medio") {
+	const Maze maze = createBranch().layout;
+	const Vec3 eye = {0.5, 0.5, 0.5};
+	CHECK(isInSight(maze, true, eye, {0.6, 0.4, 0.1})); // en la misma celda
+	CHECK(isInSight(maze, true, eye, {6.9, 0.3, 0.7})); // al fondo del pasillo
+	CHECK(isInSight(maze, true, eye, {6.5, 0.5, 0.01})); // en su pared, por este lado
+	CHECK_FALSE(isInSight(maze, true, eye, {6.5, 0.5, -0.01}));
+	CHECK_FALSE(isInSight(maze, true, eye, {3.5, 0.5, 2.5})); // detrás de la esquina
+	CHECK(isInSight(maze, true, {3.5, 0.5, 0.5}, {3.5, 0.5, 2.5}));
+
+	Maze tower = createEmptyBlueprint({2, 2, 2}).layout;
+	setLink(tower, 0, Up, true);
+	CHECK(isInSight(tower, false, eye, {0.5, 1.5, 0.5}));
+	CHECK_FALSE(isInSight(tower, true, eye, {0.2, 1.5, 0.2})); // con gravedad, solo por la trampilla
+}
+
 TEST_CASE("El mapa se descubre con la vista, sin necesidad de pisar") {
 	Session session(createBranch());
 	const Discovery& discovery = session.discovery();

@@ -124,7 +124,7 @@ TEST_CASE("Escribir y volver a leer un nivel no cambia nada") {
 
 TEST_CASE("Luces, linterna y objetos se leen como están escritos, y si no se usan no salen en el fichero") {
 	const std::string plain = writeBlueprint(read(kSample));
-	for (const char* word : {"lights", "flashlight", "objects", "characters", "without a key", "lamp"}) {
+	for (const char* word : {"lights", "flashlight", "objects", "characters", "without a key", "lamp", "mirror"}) {
 		CHECK(plain.find(word) == std::string::npos); // así los ficheros de siempre siguen iguales, y conservan su récord
 	}
 	const std::string extra = "\nlights 2\nx-.\n...\n\nobjects\npicture 1,1,1 north 9\nshelf 3,2,2 east\n";
@@ -137,6 +137,10 @@ TEST_CASE("Luces, linterna y objetos se leen como están escritos, y si no se us
 	REQUIRE(plan.props);
 	CHECK(*plan.props == std::vector<Prop>{{PropKind::Picture, 0, North, 8}, {PropKind::Shelf, maze.indexOf({2, 1, 1}), East, 0}});
 	CHECK(read(writeBlueprint(plan)) == plan);
+	CHECK(writeBlueprint(plan).find("mirror") == std::string::npos); // ni estos, si no hay
+	const Blueprint shiny = read(std::string(kSample) + "\nobjects\nmirror 1,1,1 north 5\npuddle 1,1,1 down 2\n");
+	CHECK(*shiny.props == std::vector<Prop>{{PropKind::Mirror, 0, North, 4}, {PropKind::Puddle, 0, Down, 1}});
+	CHECK(read(writeBlueprint(shiny)) == shiny);
 	// Sin ninguno, que es distinto de repartirlos solos.
 	const Blueprint bare = read(std::string(kSample) + "\nobjects\n");
 	REQUIRE(bare.props);

@@ -211,6 +211,21 @@ TEST_CASE("Un cohete de cerca hiere también a quien lo lanza, y puede acabar co
 	CHECK(session.missiles().empty());
 }
 
+TEST_CASE("El plasma y los cohetes rompen el espejo en el que acaban") {
+	for (const ItemKind weapon : {ItemKind::Plasma, ItemKind::Launcher}) {
+		Blueprint plan = createRange(weapon, {});
+		plan.props = {{PropKind::Mirror, 9, East, 0}, {PropKind::Mirror, 5, North, 0}};
+		Session session(plan);
+		walkTo(session, 1.5);
+		session.takeEvents();
+		fire(session);
+		wait(session, 3);
+		CHECK(countEvents(session, GameEvent::PropBroken) == 1);
+		CHECK(session.fragileProps()[0].isBroken); // el del fondo del pasillo
+		CHECK_FALSE(session.fragileProps()[1].isBroken); // por delante de este solo ha pasado
+	}
+}
+
 TEST_CASE("Un cohete enciende los barriles, y si sale por una ventana se pierde") {
 	Blueprint plan = createRange(ItemKind::Launcher, {});
 	plan.items.push_back({ItemKind::Barrel, 8});

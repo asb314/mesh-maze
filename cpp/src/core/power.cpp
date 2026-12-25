@@ -93,6 +93,9 @@ void placeSupplies(Blueprint& blueprint, int count) {
 }
 
 std::optional<ItemKind> surpriseIn(const Blueprint& blueprint, const Prop& prop) {
+	if (prop.kind == PropKind::Mirror) {
+		return std::nullopt; // detrás no hay nada
+	}
 	Random random("sorpresa:" + std::to_string(prop.cell) + ":" + std::to_string(prop.wall) + ":" + blueprint.seed);
 	if (random.next() > 0.2) {
 		return std::nullopt;

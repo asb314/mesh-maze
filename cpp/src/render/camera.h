@@ -1,0 +1,40 @@
+#pragma once
+
+#include "core/look.h"
+
+#include <array>
+
+namespace meshmaze {
+
+// Desde dónde se dibuja, y hacia dónde.
+struct Camera {
+	Vec3 eye = {0, 0, 0};
+	Look look;
+};
+
+// Solo se dibuja lo que está entre estas dos distancias.
+inline constexpr double kNear = 0.02;
+inline constexpr double kFar = 200;
+
+// Matriz de 4 × 4 que lleva un punto del laberinto a la pantalla.
+using Matrix = std::array<float, 16>;
+
+// Junta en una sola matriz la posición de la cámara, hacia dónde mira y la perspectiva. `aspect` es lo ancha que es la vista
+// respecto a lo alta.
+Matrix viewProjectionOf(const Camera& camera, double aspect);
+
+// En qué punto de la pantalla cae un punto del laberinto: x e y, de -1 a 1, y la distancia hacia delante,
+// que es negativa si está detrás de la cámara.
+Vec3 projectPoint(const Matrix& viewProjection, const Vec3& point);
+
+// Un trozo de la ventana, en píxeles. `bottom` se cuenta desde abajo, como en OpenGL.
+struct Viewport {
+	int left = 0;
+	int bottom = 0;
+	int width = 1;
+	int height = 1;
+
+	bool operator==(const Viewport&) const = default;
+};
+
+} // namespace meshmaze

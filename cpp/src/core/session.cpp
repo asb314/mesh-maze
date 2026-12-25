@@ -183,7 +183,9 @@ void Session::placeGuards() {
 }
 
 void Session::placeThings(const CornerList& corners) {
-	m_fragileProps = listFragile(layout(), propsOf(m_blueprint), m_blueprint.materials);
+	const std::vector<Prop> props = propsOf(m_blueprint);
+	m_fragileProps = listFragile(layout(), props, m_blueprint.materials);
+	std::copy_if(props.begin(), props.end(), std::back_inserter(m_reflectors), [](const Prop& prop) { return isReflective(prop.kind); });
 	for (const Lock& lock : m_locks) {
 		m_leverPositions.push_back(standInCorner(layout(), lock.keyCell, corners[lock.keyCell]));
 	}
@@ -473,6 +475,9 @@ void Session::stepMissiles(double seconds) {
 		} else if (hit.target >= 0) {
 			m_barrels[hit.target].ignite();
 		}
+		if (hit.target < 0 && !hit.isOutside) {
+			breakMirrorAt(missile.position);
+		}
 		if (missile.kind != MissileKind::Rocket && length(missile.position - m_position) < kBurstNear) {
 			m_events.push_back(GameEvent::FireballBurst);
 		}
@@ -708,6 +713,9 @@ bool Session::strikeWith(Weapon weapon) {
 			hit.position = m_spiderlings[hit.target - guards].position() - Vec3{0, hasGravity() ? 0.4 : 0, 0}; // anda por el suelo
 		}
 		m_impacts.push_back({hit.position, isSpiderling || (hit.target >= 0 && hit.target < guards)});
+		if (hit.target < 0) {
+			breakMirrorAt(hit.position);
+		}
 	}
 	if (worst) {
 		m_events.push_back(*worst);
@@ -784,6 +792,15 @@ void Session::breakProp(FragileProp& prop) {
 		// Cae a medio camino del centro: a la vista y sin meterse en la pared.
 		const Vec3 center = centerOf(m_maze.cellOf(prop.prop.cell));
 		m_items.push_back({*kind, prop.prop.cell, center + (prop.position - center) * 0.5});
+	}
+}
+
+// Si un tiro acaba en un espejo, lo rompe. A los demás adornos basta con acercarse; un espejo es plano, y hay que darle.
+void Session::breakMirrorAt(const Vec3& point) {
+	for (FragileProp& fragile : m_fragileProps) {
+		if (fragile.prop.kind == PropKind::Mirror && isOnMirror(layout(), fragile.prop, point)) {
+			breakProp(fragile);
+		}
 	}
 }
 
@@ -922,11 +939,13 @@ std::vector<Target> Session::listTargets() const {
 	return targets;
 }
 
-// Y los adornos que se rompen. No cuentan los que quedan detrás: el jugador puede tener uno pegado a la espalda.
+// Y los adornos que se rompen. No cuentan los que quedan detrás: el jugador puede tener uno pegado a la espalda. Tampoco los
+// espejos, que van aparte (breakMirrorAt).
 std::vector<Target> Session::listBreakable(const Vec3& from, const Vec3& aim) const {
 	std::vector<Target> fragile;
 	for (const FragileProp& prop : m_fragileProps) {
-		fragile.push_back({prop.position, prop.isBroken || dot(prop.position - from, aim) <= 0 ? -1 : kFragileRadius});
+		const bool isOut = prop.isBroken || prop.prop.kind == PropKind::Mirror || dot(prop.position - from, aim) <= 0;
+		fragile.push_back({prop.position, isOut ? -1 : kFragileRadius});
 	}
 	return fragile;
 }

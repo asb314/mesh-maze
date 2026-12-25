@@ -3,12 +3,13 @@
 #include "core/blueprint.h"
 #include "core/decor.h"
 #include "core/light.h"
-#include "core/look.h"
 #include "core/maze.h"
 #include "core/progress.h"
 #include "core/window.h"
+#include "render/camera.h"
 #include "render/figure.h"
 #include "render/gl.h"
+#include "render/reflection.h"
 #include "render/texture_maker.h"
 
 #include <array>
@@ -18,14 +19,6 @@
 namespace meshmaze {
 
 using Color3 = std::array<float, 3>; // rojo, verde y azul, de 0 a 1
-
-// Matriz de 4 × 4 que lleva un punto del laberinto a la pantalla.
-using Matrix = std::array<float, 16>;
-
-struct Camera {
-	Vec3 eye = {0, 0, 0};
-	Look look;
-};
 
 inline constexpr int kMaxRedLights = 6; // hay otras tantas en shaders.h
 
@@ -79,6 +72,11 @@ struct Scene {
 	std::vector<Pane> panes;
 	Sky sky = Sky::Day;
 	std::vector<Figure> figures; // los vigilantes, los personajes, las armas y las chispas
+	std::vector<Mirror> mirrors; // los espejos y los charcos
+	bool hasReflections = true;	 // con false, un espejo es solo una chapa que brilla
+	std::optional<Figure> self;	 // el propio jugador, que solo se ve en ellos
+	// Al dibujar un reflejo, el plano de su espejo: lo que se separa de él un punto es `x·a + y·b + z·c + d`. Si no, ceros.
+	std::array<float, 4> mirrorPlane = {0, 0, 0, 0};
 	double time = 0;			 // segundos: mueve lo que flota
 
 	// Las doce aristas de una caja. `half` es la mitad de cada lado.
@@ -103,18 +101,6 @@ struct Scene {
 
 private:
 	void addTurnedBox(const Vec3& center, const Vec3& half, double angle, const Color3& color, double width);
-};
-
-// En qué punto de la pantalla cae un punto del laberinto: x e y, de -1 a 1, y la distancia hacia delante,
-// que es negativa si está detrás de la cámara.
-Vec3 projectPoint(const Matrix& viewProjection, const Vec3& point);
-
-// Un trozo de la ventana, en píxeles. `bottom` se cuenta desde abajo, como en OpenGL.
-struct Viewport {
-	int left = 0;
-	int bottom = 0;
-	int width = 1;
-	int height = 1;
 };
 
 // Cuánto alumbra la linterna un punto, de 0 a 1. La misma cuenta que en los sombreadores (flashlightAt, en
@@ -142,19 +128,21 @@ public:
 	// Borra la ventana y dibuja en ese trozo. `lineScale` son los píxeles por unidad de grosor.
 	void draw(const Scene& scene, const Viewport& view, float lineScale);
 
-	static Matrix viewProjection(const Camera& camera, double aspect);
-
 private:
 	void createTextures();
 	void createSheets();
 	void setDoors(const std::vector<Scene::Door>& doors);
 	void setPanes(const std::vector<Scene::Pane>& panes);
+	void setMirrors(const std::vector<Mirror>& mirrors);
 	void setLights(const ShaderProgram& program, const Scene& scene, bool hasFog = true) const;
 	void drawWalls(const Scene& scene, const Matrix& matrix, int mode);
 	void drawProps(const Scene& scene, const Matrix& matrix);
 	void drawPanes(const Scene& scene, const Matrix& matrix, bool isGlass);
 	void drawFigures(const Scene& scene, const Matrix& matrix, bool isOnFace);
-	void drawGuides(const Scene& scene, const Matrix& matrix, int width, int height, float lineScale, bool hasFog);
+	void drawGuides(const Scene& scene, const Matrix& matrix, const Viewport& view, float lineScale, bool hasFog);
+	void drawMirrors(const Scene& scene, const Matrix& matrix, const std::vector<Reflection>& reflections);
+	void drawReflection(const Scene& scene, const Reflection& reflection, const Viewport& view, float lineScale);
+	void drawWorld(const Scene& scene, const Matrix& matrix, const Viewport& view, float lineScale, const std::vector<Reflection>& reflections);
 
 	ShaderProgram m_wallProgram;
 	ShaderProgram m_lineProgram;
@@ -163,6 +151,7 @@ private:
 	ShaderProgram m_propProgram;
 	ShaderProgram m_figureProgram;
 	ShaderProgram m_paneProgram;
+	ShaderProgram m_mirrorProgram;
 	VertexList m_walls;
 	VertexList m_doors; // doce vértices por puerta: dos hojas de dos triángulos
 	VertexList m_lines;
@@ -170,6 +159,7 @@ private:
 	VertexList m_solids;
 	VertexList m_props;
 	VertexList m_panes; // dos triángulos por ventana
+	VertexList m_mirrors; // y por espejo o charco
 	VertexList m_boards; // las láminas de las figuras: seis vértices cada una
 	struct SheetTexture {
 		GLuint texture = 0;
@@ -182,6 +172,7 @@ private:
 	// La niebla: una imagen en 3D con un punto por celda. Sin ella, las medidas son 0.
 	GLuint m_fogMap = 0;
 	Cell m_fogSize = {0, 0, 0};
+	OffscreenCanvas m_reflections{kMostReflections}; // donde se dibujan los reflejos, cada uno en su imagen
 };
 
 } // namespace meshmaze

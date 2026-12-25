@@ -265,6 +265,9 @@ void App::buildOptionsMenu() {
 		{tr("View"), {}, nameView(settings.view), apply([](Settings& s, int step) {
 			 s.view = cycle(s.view, step, kWallViewCount);
 		 })},
+		{tr("Reflections"), {}, yesOrNo(settings.reflections), apply([](Settings& s, int) {
+			 s.reflections = !s.reflections;
+		 })},
 		{tr("Key lights"), {}, yesOrNo(settings.keyLights), apply([](Settings& s, int) {
 			 s.keyLights = !s.keyLights;
 		 })},
