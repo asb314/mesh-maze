@@ -1,4 +1,5 @@
 #include "bot.h"
+#include "core/blueprint_check.h"
 #include "core/blueprint_text.h"
 #include "core/editor.h"
 #include "core/fire.h"
@@ -188,4 +189,30 @@ TEST_CASE("Al azar, las celdas que queman van sueltas, lejos del inicio, y se cr
 		CHECK(session.hearts() == kHearts);
 	}
 	CHECK(placed >= 120);
+}
+
+TEST_CASE("Volando, más de cinco celdas seguidas que queman no se pueden cruzar, y el editor lo avisa") {
+	const auto isWarned = [](const Blueprint& plan) {
+		const std::vector<Problem> problems = checkBlueprint(plan);
+		return std::any_of(problems.begin(), problems.end(), [](const Problem& problem) { return problem.text.find("too much burning floor") != std::string::npos; });
+	};
+	CHECK_FALSE(isWarned(createCorridor(false, {1, 2, 3, 4, 5})));
+	Session five(createCorridor(false, {1, 2, 3, 4, 5}));
+	cross(five);
+	Blueprint plan = createCorridor(false, {1, 2, 3, 4, 5, 6});
+	CHECK(isWarned(plan));
+	Session six(plan);
+	six.turn(std::numbers::pi / 2 - six.look().yaw, 0);
+	for (int frame = 0; frame < 1200; ++frame) {
+		six.step({1, 0, false, false}, kFrame);
+	}
+	CHECK_FALSE(six.isFinished());
+	// Con un rodeo, no hay nada que avisar. Andando se puede saltar.
+	for (int x = 0; x < 7; ++x) {
+		setLink(plan.layout, 8 + x, East, true);
+	}
+	setLink(plan.layout, 0, South, true);
+	setLink(plan.layout, 7, South, true);
+	CHECK_FALSE(isWarned(plan));
+	CHECK_FALSE(isWarned(createCorridor(true, {1, 2, 3, 4, 5, 6})));
 }

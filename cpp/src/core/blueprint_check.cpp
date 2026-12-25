@@ -1,6 +1,7 @@
 #include "core/blueprint_check.h"
 
 #include "core/barrel.h"
+#include "core/fire.h"
 #include "core/language.h"
 #include "core/lock.h"
 #include "core/teleport.h"
@@ -40,6 +41,35 @@ std::vector<int> stepsWithKeys(const Blueprint& blueprint, Maze& maze) {
 // Lo que se tarda en cruzar una celda, como poco.
 constexpr double kCellSeconds = 0.6;
 
+// Volando no se puede saltar el fuego: con más celdas seguidas que estas, se pierden los tres corazones por el camino.
+constexpr int kMostBurning = 5;
+
+// ¿Se llega a esa celda sin pasar por demasiado fuego seguido?
+bool canCrossFire(const Maze& maze, const std::vector<bool>& burning, int target) {
+	std::vector<int> fewest(burning.size(), kMostBurning + 1); // con cuántas seguidas se llega a cada una, como poco
+	std::vector<int> queue = {maze.start};
+	fewest[maze.start] = 0;
+	const auto reach = [&](int cell, int from) {
+		const int count = burning[cell] ? fewest[from] + 1 : 0;
+		if (count < fewest[cell]) {
+			fewest[cell] = count;
+			queue.push_back(cell);
+		}
+	};
+	for (std::size_t i = 0; i < queue.size(); ++i) {
+		const int cell = queue[i];
+		for (int direction = 0; direction < kDirectionCount; ++direction) {
+			if (maze.hasLink(cell, direction)) {
+				reach(maze.neighborOf(cell, direction), cell);
+			}
+		}
+		if (const int beyond = maze.jumpFrom(cell); beyond >= 0) {
+			reach(beyond, cell);
+		}
+	}
+	return fewest[target] <= kMostBurning;
+}
+
 // ¿Se llega a la salida sin pasar por esa celda?
 bool canAvoid(Maze maze, int cell) {
 	for (int direction = 0; direction < kDirectionCount; ++direction) {
@@ -62,6 +92,16 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	const std::vector<int> steps = stepsFrom(layout, layout.start);
 	Maze withKeys = layout;
 	const std::vector<int> reachable = stepsWithKeys(blueprint, withKeys);
+	Maze closed = ground; // con todas las puertas cerradas, como al empezar
+	for (const LockPlan& lock : blueprint.locks) {
+		if (lock.hasDoor()) {
+			setLink(closed, lock.cell, lock.direction, false);
+		}
+	}
+	const Maze withPlainDoors = closed;
+	for (const DoorPlan& door : blueprint.doors) {
+		setLink(closed, door.cell, door.direction, false);
+	}
 	Maze withSecrets = blueprint.layout;
 	openTeleports(withSecrets, blueprint);
 	const Maze open = withSecrets;
@@ -109,6 +149,15 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		if (!pair.isWhole() && pair != TeleportPlan{}) {
 			minor.push_back({false, tr("The {} teleporter leads nowhere: it needs its pair", nameTeleport(color)), std::max(pair.one, pair.other)});
 		}
+		for (const int cell : {pair.one, pair.other}) {
+			if (pair.isWhole() && closed.linkCount(cell) == 0) {
+				minor.push_back({false, tr("The {} teleporter can leave the player shut in", nameTeleport(color)), cell});
+			}
+		}
+	}
+
+	if (!blueprint.gravity && reachable[layout.exit] < kUnreachable && !canCrossFire(withKeys, blueprint.burning, layout.exit)) {
+		minor.push_back({false, tr("There is too much burning floor in a row on the way to the exit"), layout.exit});
 	}
 
 	if (blueprint.flashlight >= 0 && withLuck[blueprint.flashlight] == kUnreachable) {
@@ -138,7 +187,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	}
 	for (const DoorPlan& door : blueprint.doors) {
 		const bool isDoomed = std::any_of(blueprint.items.begin(), blueprint.items.end(), [&](const ItemPlan& item) {
-			return item.kind == ItemKind::Barrel && isInBlast(layout, listBlastCells(layout, item.cell), door.cell, door.direction);
+			return item.kind == ItemKind::Barrel && isInBlast(closed, listBlastCells(closed, item.cell), door.cell, door.direction);
 		});
 		if (door.isCracked && !isDoomed) {
 			minor.push_back({false, tr("There is a cracked wall with no barrel next to it"), door.cell});

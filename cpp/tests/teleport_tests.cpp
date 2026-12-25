@@ -207,7 +207,8 @@ TEST_CASE("Al azar, unen callejones que están lejos, sin saltarse ninguna puert
 		level.teleports = kMaxTeleports;
 		const Blueprint plan = createBlueprint(level);
 		CHECK(createBlueprint(level).teleports == plan.teleports);
-		Maze closed = layoutWithoutSecrets(plan);
+		const Maze open = layoutWithoutSecrets(plan);
+		Maze closed = open;
 		for (const LockPlan& lock : plan.locks) {
 			if (lock.hasDoor()) {
 				setLink(closed, lock.cell, lock.direction, false);
@@ -225,7 +226,7 @@ TEST_CASE("Al azar, unen callejones que están lejos, sin saltarse ninguna puert
 			CHECK(steps < kUnreachable);
 			for (const int cell : {pair.one, pair.other}) {
 				CHECK(cells.insert(cell).second);
-				CHECK(closed.linkCount(cell) == 1);
+				CHECK(open.linkCount(cell) == 1); // nunca en medio del camino, delante de una puerta cerrada
 				CHECK(fitsTeleport(plan, cell));
 			}
 		}
@@ -233,8 +234,57 @@ TEST_CASE("Al azar, unen callejones que están lejos, sin saltarse ninguna puert
 		CHECK(readBlueprint(writeBlueprint(plan), error)); // cada cosa, en su celda
 		Session session(plan);
 		CHECK(session.hintPath().size() <= stepsFrom(plan.layout, 0).size());
+		CHECK(checkBlueprint(plan).empty());
 		REQUIRE(Bot(session).openDoors());
 		REQUIRE(Bot(session).sneakTo(session.maze().exit));
 	}
 	CHECK(placed >= 90);
+}
+
+TEST_CASE("Por un teletransporte no se pasa de largo: a quien entra, se lo lleva") {
+	// S . x . E, y la otra x en una celda sin ninguna salida: nunca se llega.
+	Blueprint plan = createEmptyBlueprint({5, 1, 2});
+	Maze& maze = plan.layout;
+	maze.start = 0;
+	maze.exit = 4;
+	for (int x = 0; x < 4; ++x) {
+		setLink(maze, x, East, true);
+	}
+	plan.teleports[0] = {2, 7};
+	CHECK(hasProblem(plan, "There is no way from the start to the exit"));
+	CHECK(hasProblem(plan, "The blue teleporter can leave the player shut in"));
+	// Si se puede volver a entrar en la otra, se aparece en la de en medio, y ya se sigue.
+	setLink(maze, 7, East, true);
+	CHECK(checkBlueprint(plan).empty());
+	Session session(plan);
+	CHECK(session.hintPath() == std::vector<int>{0, 1, 2, 7, 8, 7, 2, 3, 4});
+	REQUIRE(Bot(session).sneakTo(4));
+	CHECK(session.isFinished());
+}
+
+TEST_CASE("Si las dos bocas dan a la misma celda, la pista lleva a la buena") {
+	//  S . . x      Desde la celda 2 se entra en las dos. Entrando en la de abajo se sale por la de la derecha, y para
+	//      x        pasar a la salida hay que aparecer en la de abajo.
+	//      E
+	Blueprint plan = createEmptyBlueprint({4, 1, 3});
+	Maze& maze = plan.layout;
+	maze.start = 0;
+	const int low = maze.indexOf({2, 0, 1});
+	maze.exit = maze.indexOf({2, 0, 2});
+	for (int x = 0; x < 3; ++x) {
+		setLink(maze, x, East, true);
+	}
+	setLink(maze, 2, South, true);
+	setLink(maze, low, South, true);
+	plan.teleports[1] = {3, low};
+	Session session(plan);
+	CHECK(session.hintPath() == std::vector<int>{0, 1, 2, 3, low, maze.exit});
+	REQUIRE(Bot(session).goTo(maze.exit));
+	CHECK(session.isFinished());
+}
+
+TEST_CASE("Una boca cuya única salida es una puerta cerrada puede dejar encerrado") {
+	Blueprint plan = createShores(true);
+	plan.locks[0] = {plan.layout.indexOf({0, 0, 1}), East, 1};
+	CHECK(hasProblem(plan, "The blue teleporter can leave the player shut in"));
 }

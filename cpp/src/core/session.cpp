@@ -49,6 +49,8 @@ constexpr double kPlainDoorReach = 0.55; // se abren un poco antes: quien no las
 // Cuánto espera abierta una puerta sin llave cuando ya no hay nadie, y a cuántas celdas la oye el jugador moverse.
 constexpr double kDoorWait = 0.7;
 constexpr double kDoorEar = 3;
+// Cada cuánto miran el camino los exploradores que lo señalan.
+constexpr double kGuideSeconds = 0.2;
 // Lo que tarda en subir una puerta secreta, y desde dónde queda hueco para pasar por debajo.
 constexpr double kSecretSeconds = 1.3;
 constexpr double kSecretGap = 0.75;
@@ -551,10 +553,12 @@ double Session::pace() const {
 }
 
 void Session::stepCharacters(double seconds) {
+	m_guideWait = m_guideWait <= 0 ? kGuideSeconds : m_guideWait - seconds;
 	for (Character& character : m_characters) {
 		character.step(m_walls, m_position, seconds);
-		if (character.isMeeting() && character.kind() == CharacterKind::Explorer) {
-			// Señala lo mismo que la pista, pero solo el primer paso. Se mira cada vez, porque cambia al coger una llave.
+		if (character.isMeeting() && character.kind() == CharacterKind::Explorer && (m_guideWait <= 0 || !character.pointing())) {
+			// Señala lo mismo que la pista, pero solo el primer paso. Se mira cada poco, porque cambia al coger una llave; en cada
+			// instante sería mucho trabajo.
 			const std::vector<int> path = findNextPath(m_maze, m_locks, character.cell(), goal());
 			if (path.size() > 1) {
 				character.pointAt(centerOf(m_maze.cellOf(path[1])) - centerOf(m_maze.cellOf(path[0])));
@@ -648,7 +652,7 @@ void Session::enterCell(int cell) {
 	}
 	// Casi siempre son dos celdas vecinas, pero por una esquina se pueden cruzar dos pasos a la vez.
 	// Atravesando paredes no hay camino que buscar: se va derecho.
-	const std::vector<int> path = m_cheats.has(Cheat::Walls) ? std::vector<int>{m_current, cell} : findPath(m_maze, m_current, cell);
+	const std::vector<int> path = m_cheats.has(Cheat::Walls) ? std::vector<int>{m_current, cell} : findPath(m_walls, m_current, cell);
 	for (std::size_t i = 1; i < path.size(); ++i) {
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
 			if (m_maze.hasLink(path[i - 1], direction) && m_maze.neighborOf(path[i - 1], direction) == path[i]) {
@@ -656,10 +660,15 @@ void Session::enterCell(int cell) {
 				m_crossed[path[i]] |= static_cast<std::uint8_t>(1 << oppositeOf(direction));
 			}
 		}
-		m_visited[path[i]] = true;
-		m_discovery.enter(path[i]);
+		visit(path[i]);
 	}
+	visit(cell);
 	m_current = cell;
+}
+
+void Session::visit(int cell) {
+	m_visited[cell] = true;
+	m_discovery.enter(cell);
 }
 
 // Quien llega al medio de un teletransporte sale por el otro, mirando hacia donde se puede ir. Para volver tiene que salir
@@ -677,7 +686,8 @@ void Session::touchTeleports() {
 	m_previous = m_position; // sin camino en medio
 	m_walker.position = m_position;
 	m_walker.climbing = false;
-	enterCell(beyond);
+	visit(beyond);
+	m_current = beyond;
 	m_arrival = beyond;
 	m_jumpAge = 0;
 	lookAtOpening();
@@ -843,6 +853,13 @@ int Session::leverHere() const {
 	return found == m_locks.end() ? -1 : static_cast<int>(found - m_locks.begin());
 }
 
+// ¿Lo pillaría esa puerta al cerrarse? A la vuelta de la esquina ya no está a su lado, pero puede que aún la toque.
+bool Session::isInDoorway(const Door& door) const {
+	Maze closed = m_walls;
+	setLink(closed, door.cell, door.direction, false);
+	return hitsWall(closed, m_position, hasGravity() ? kWalkBody : kFlyBody);
+}
+
 // Las puertas sin llave se abren a quien se acerque: el jugador, un vigilante, un robot... Así, una que se mueve sola
 // avisa de que viene alguien.
 void Session::touchDoors(double seconds) {
@@ -854,6 +871,9 @@ void Session::touchDoors(double seconds) {
 		const bool isPushed = isNear(*this) || std::any_of(m_guards.begin(), m_guards.end(), isAliveNear) ||
 							  std::any_of(m_spiderlings.begin(), m_spiderlings.end(), isAliveNear) || std::any_of(m_characters.begin(), m_characters.end(), isNear);
 		door.wait = isPushed ? kDoorWait : door.wait - seconds;
+		if (door.isOpen && door.wait <= 0 && isInDoorway(door)) {
+			door.wait = kDoorWait;
+		}
 		if (door.isOpen != (door.wait > 0)) {
 			door.isOpen = !door.isOpen;
 			setLink(m_walls, door.cell, door.direction, door.isOpen);
@@ -872,6 +892,7 @@ void Session::push() {
 	if (const int lever = leverHere(); lever >= 0 && !m_locks[lever].isOpen) {
 		m_started = true; // puede estar al lado del inicio
 		m_locks[lever].hasKey = true;
+		m_lastLever = lever;
 		openLock(m_locks[lever]);
 		m_events.push_back(GameEvent::LeverPulled);
 		return;
@@ -923,7 +944,16 @@ int Session::foundSecrets() const {
 }
 
 std::vector<int> Session::hintPath() const {
-	return findNextPath(m_maze, m_locks, m_current, goal());
+	std::vector<int> path = findNextPath(m_maze, m_locks, m_current, goal());
+	// Si está entrando en un teletransporte, puede que lo mejor sea seguir y que se lo lleve.
+	if (const int beyond = m_maze.jumpFrom(m_current); beyond >= 0 && m_arrival != m_current) {
+		std::vector<int> onward = findNextPath(m_maze, m_locks, beyond, goal());
+		if (!onward.empty() && onward.size() < path.size()) {
+			onward.insert(onward.begin(), m_current);
+			return onward;
+		}
+	}
+	return path;
 }
 
 void Session::showHint() {

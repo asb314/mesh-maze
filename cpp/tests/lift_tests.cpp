@@ -101,6 +101,19 @@ TEST_CASE("Con las teclas de subir y bajar se le manda sin esperar, y no se salt
 	CHECK(feetOf(session) == doctest::Approx(0).epsilon(0.01));
 }
 
+TEST_CASE("Si el inicio tiene un ascensor, no se lleva a quien aún no se ha movido") {
+	Blueprint plan = createShaft();
+	plan.layout.start = plan.lifts[0];
+	Session session(plan);
+	play(session, 3);
+	CHECK(session.currentCell() == plan.layout.start);
+	CHECK(feetOf(session) < 0.1);
+	CHECK(session.seconds() == 0);
+	walkTo(session, 3 + kHatchCenter, kHatchCenter);
+	play(session, 3);
+	CHECK(feetOf(session) > 0.9);
+}
+
 TEST_CASE("El ascensor viene a la planta de quien se acerca") {
 	Blueprint plan = createShaft();
 	std::swap(plan.layout.start, plan.layout.exit); // ahora se empieza arriba

@@ -194,7 +194,7 @@ void addBarrels(Scene& scene, const Session& session) {
 			.age = isGone ? barrel.seconds : -1,
 		});
 		if (isGone) {
-			const double closeness = 1 - length(center - scene.camera.eye) / kBlastLightRange;
+			const double closeness = std::max(0.0, 1 - length(center - scene.camera.eye) / kBlastLightRange);
 			scene.flash = std::max(scene.flash, 1.6 * closeness * (1 - barrel.seconds / kBlastLight));
 		}
 	}
@@ -645,9 +645,10 @@ void addWindows(Scene& scene, const Session& session) {
 	}
 }
 
-void addHintPath(Scene& scene, const Maze& maze, const std::vector<int>& path, const Vec3& offset, double lineWidth) {
+void addHintPath(Scene& scene, const Session& session, const std::vector<int>& path, const Vec3& offset, double lineWidth) {
+	const Maze& maze = session.layout(); // sin puertas de color: el camino llega al otro lado de la primera
 	for (std::size_t i = 1; i < path.size(); ++i) {
-		if (!maze.areNeighbors(path[i - 1], path[i])) {
+		if (!maze.areLinked(path[i - 1], path[i])) {
 			continue; // un teletransporte: la línea acaba en uno y sigue en el otro
 		}
 		const Vec3 from = centerOf(maze.cellOf(path[i - 1])) + offset;
@@ -720,7 +721,7 @@ Scene buildPlayScene(
 			}
 		}
 	}
-	addHintPath(scene, maze, hint, kGuideOffset, 4);
+	addHintPath(scene, session, hint, kGuideOffset, 4);
 	if (view == WallView::Mesh) {
 		for (const Guard& guard : session.guards()) {
 			if (guard.isAlive()) {
@@ -789,6 +790,12 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 			addFrame(scene, session, secret.cell, secret.direction, 0.55, secret.isCracked ? palette::kCrack : palette::kSecret, 2.5);
 		}
 	}
+	// Los ascensores, un cuadrado amarillo entre las dos plantas.
+	for (const Lift& lift : session.lifts()) {
+		if (isSideShown(lift.cell, Up)) {
+			addFrame(scene, session, lift.cell, Up, 0.3, palette::kLiftEdge, 4);
+		}
+	}
 	// Las ventanas, pequeñas y de su color: con vidrio y sin él.
 	for (const Window& window : session.windows()) {
 		if (isSideShown(window.cell, window.direction)) {
@@ -850,7 +857,7 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 		}
 	}
 	if (session.isHintVisible()) {
-		addHintPath(scene, maze, session.hintPath(), {0, 0, 0}, 7);
+		addHintPath(scene, session, session.hintPath(), {0, 0, 0}, 7);
 	}
 	return scene;
 }

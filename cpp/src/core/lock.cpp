@@ -79,7 +79,8 @@ std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, 
 		std::size_t place = 1;
 		for (; place < path.size() && door == stage; ++place) {
 			for (std::size_t i = 0; i < stage; ++i) {
-				if (maze.joins(opened[i]->cell, opened[i]->direction, path[place - 1], path[place])) {
+				const bool isJump = maze.jumpFrom(path[place - 1]) == path[place];
+				if (!isJump && maze.joins(opened[i]->cell, opened[i]->direction, path[place - 1], path[place])) {
 					door = i;
 				}
 			}

@@ -36,7 +36,8 @@ bool fitsTeleport(const Blueprint& blueprint, int cell) {
 }
 
 void placeTeleports(Blueprint& blueprint, int count) {
-	Maze maze = layoutWithoutSecrets(blueprint);
+	const Maze open = layoutWithoutSecrets(blueprint);
+	Maze maze = open;
 	for (const LockPlan& lock : blueprint.locks) {
 		if (lock.hasDoor()) {
 			setLink(maze, lock.cell, lock.direction, false); // lo que queda al otro lado, como si no se llegara
@@ -46,7 +47,8 @@ void placeTeleports(Blueprint& blueprint, int count) {
 	std::vector<int> places;
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
 		const bool hasGuard = std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [&](const GuardPlan& guard) { return guard.cell == cell; });
-		if (maze.linkCount(cell) == 1 && fromStart[cell] >= kStartSteps && !hasGuard && !blueprint.isTaken(cell) && fitsTeleport(blueprint, cell)) {
+		// Sin salida de verdad: delante de una puerta cerrada, se llevaría a quien viene con la llave.
+		if (open.linkCount(cell) == 1 && fromStart[cell] >= kStartSteps && !hasGuard && !blueprint.isTaken(cell) && fitsTeleport(blueprint, cell)) {
 			places.push_back(cell);
 		}
 	}

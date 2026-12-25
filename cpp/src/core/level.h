@@ -21,6 +21,10 @@ inline constexpr int kMaxDoors = 3;
 inline constexpr int kMaxPlainDoors = 12;
 inline constexpr int kMaxSecrets = 5; // y de las secretas
 inline constexpr int kMaxTeleports = 3; // parejas, una por color (palette.h)
+// Los que se pueden pedir en un laberinto al azar. En el editor no hay tope.
+inline constexpr int kMaxFires = 9;
+inline constexpr int kMaxLifts = 5;
+inline constexpr int kMaxPowers = 3;
 
 // Los vigilantes que van al azar no hacen la ronda tan cerca del inicio.
 inline constexpr int kSafeSteps = 4;

@@ -284,6 +284,12 @@ TEST_CASE("Un fichero mal escrito dice qué pasa y en qué línea") {
 	CHECK(errorOf(replaced(kSample, "+   +-A-+---+", "+   +-A-+-A-+")).find("twice") != std::string::npos);
 	CHECK(errorOf(replaced(kSample, "E|", " E")).find("in place of a wall") != std::string::npos);
 	CHECK(errorOf(replaced(kSample, "  *|", "   *")).find("in place of a wall") != std::string::npos);
+	CHECK(errorOf(replaced(kSample, "a ^|", "a^^|")).find("two ways up") != std::string::npos);
+	// Una puerta que se ha escrito una columna más allá, o en la pared de fuera, no se pierde en silencio.
+	CHECK(errorOf(replaced(kSample, "+   +-A-+", "+   +--A+")).find("'A' is out of place") != std::string::npos);
+	CHECK(errorOf(replaced(kSample, "+   +-A-+", "+   A---+")).find("'A' is out of place") != std::string::npos);
+	CHECK(errorOf(replaced(kSample, "floor 1\n+---+---+", "floor 1\n+---+-D-+")).find("lead outside") != std::string::npos);
+	CHECK(errorOf(replaced(replaced(kSample, "|     1 |", "|    21 |"), "floor 1", "guard 2: still\n\nfloor 1")).find("two guards") != std::string::npos);
 	CHECK(errorOf(replaced(kSample, "3,2,1", "4,2,1")).find("outside") != std::string::npos);
 	CHECK(errorOf(replaced(kSample, "3,2,1", "3,2")).find("number") != std::string::npos);
 	CHECK(errorOf(replaced(kSample, "floor 2", "floor 3")).find("in order") != std::string::npos);

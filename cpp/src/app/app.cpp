@@ -241,6 +241,7 @@ void App::startSession(const Blueprint& blueprint) {
 	m_notices.start();
 	m_track = {};
 	loadGhost();
+	m_isFireHeld = false; // puede haber soltado el botón en el editor
 	m_pending = 0;
 	openScreen(Screen::Playing);
 }
@@ -384,7 +385,7 @@ void App::playEvents() {
 			break;
 		case GameEvent::LeverPulled:
 			m_sounds.play(Sound::Lever);
-			m_notices.showLever(m_session->locks()[m_session->leverHere()].color);
+			m_notices.showLever(m_session->locks()[m_session->lastLever()].color);
 			break;
 		case GameEvent::Teleported:
 			m_sounds.play(Sound::Teleport);

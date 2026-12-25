@@ -106,7 +106,8 @@ std::string Progress::toText() const {
 	text << "difficulty " << static_cast<int>(difficulty) << '\n';
 	text << "free " << freeMaze.size << ' ' << freeMaze.gravity << ' ' << freeMaze.longCorridors << ' '
 		 << static_cast<int>(freeMaze.material) << ' ' << freeMaze.guards << ' '
-		 << freeMaze.doors << ' ' << static_cast<int>(freeMaze.lighting) << ' ' << freeMaze.spiders << ' ' << freeMaze.plainDoors << ' ' << freeMaze.secrets << ' ' << freeMaze.weapons << ' ' << freeMaze.hasWindows << '\n';
+		 << freeMaze.doors << ' ' << static_cast<int>(freeMaze.lighting) << ' ' << freeMaze.spiders << ' ' << freeMaze.plainDoors << ' ' << freeMaze.secrets << ' ' << freeMaze.weapons << ' ' << freeMaze.hasWindows << ' '
+		 << freeMaze.levers << ' ' << freeMaze.teleports << ' ' << freeMaze.fires << ' ' << freeMaze.lifts << ' ' << freeMaze.hasIdol << ' ' << freeMaze.powers << '\n';
 	return text.str();
 }
 
@@ -170,19 +171,39 @@ Progress Progress::fromText(const std::string& text) {
 		} else if (name == "difficulty") {
 			progress.difficulty = static_cast<Difficulty>(std::clamp(value, 0, kDifficultyCount - 1));
 		} else if (name == "free" && values.size() >= 4) {
-			progress.freeMaze.size = std::clamp(value, 3, 12);
-			progress.freeMaze.gravity = values[1] != 0;
-			progress.freeMaze.longCorridors = values[2] != 0;
-			progress.freeMaze.material = static_cast<Material>(std::clamp(values[3], 0, kMaterialCount - 1));
-			// Los ficheros de versiones anteriores no traen lo que sigue.
-			progress.freeMaze.guards = values.size() > 4 ? std::clamp(values[4], 0, kMaxGuards) : 0;
-			progress.freeMaze.doors = values.size() > 5 ? std::clamp(values[5], 0, kMaxDoors) : 0;
-			progress.freeMaze.lighting = values.size() > 6 ? static_cast<Lighting>(std::clamp(values[6], 0, kLightingCount - 1)) : Lighting::Everywhere;
-			progress.freeMaze.spiders = values.size() > 7 ? std::clamp(values[7], 0, kMaxGuards - progress.freeMaze.guards) : 0;
-			progress.freeMaze.plainDoors = values.size() > 8 ? std::clamp(values[8], 0, kMaxPlainDoors) : 0;
-			progress.freeMaze.secrets = values.size() > 9 ? std::clamp(values[9], 0, kMaxSecrets) : 0;
-			progress.freeMaze.weapons = values.size() > 10 ? std::clamp(values[10], 0, kWeaponCount) : 0;
-			progress.freeMaze.hasWindows = values.size() <= 11 || values[11] != 0;
+			// Los ficheros de versiones anteriores no traen los últimos: se quedan como están.
+			std::size_t place = 0;
+			const auto read = [&](int& setting, int lowest, int highest) {
+				setting = place < values.size() ? std::clamp(values[place], lowest, highest) : setting;
+				++place;
+			};
+			const auto readFlag = [&](bool& setting) {
+				setting = place < values.size() ? values[place] != 0 : setting;
+				++place;
+			};
+			Level& level = progress.freeMaze;
+			int material = 0;
+			int lighting = 0;
+			read(level.size, 3, 12);
+			readFlag(level.gravity);
+			readFlag(level.longCorridors);
+			read(material, 0, kMaterialCount - 1);
+			read(level.guards, 0, kMaxGuards);
+			read(level.doors, 0, kMaxDoors);
+			read(lighting, 0, kLightingCount - 1);
+			read(level.spiders, 0, kMaxGuards - level.guards);
+			read(level.plainDoors, 0, kMaxPlainDoors);
+			read(level.secrets, 0, kMaxSecrets);
+			read(level.weapons, 0, kWeaponCount);
+			readFlag(level.hasWindows);
+			read(level.levers, 0, level.doors);
+			read(level.teleports, 0, kMaxTeleports);
+			read(level.fires, 0, kMaxFires);
+			read(level.lifts, 0, level.gravity ? kMaxLifts : 0);
+			readFlag(level.hasIdol);
+			read(level.powers, 0, kMaxPowers);
+			level.material = static_cast<Material>(material);
+			level.lighting = static_cast<Lighting>(lighting);
 		}
 	}
 	return progress;

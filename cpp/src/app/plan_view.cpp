@@ -204,7 +204,7 @@ void PlanView::drawTrail(Canvas& canvas, const Maze& maze, int floor, const std:
 	for (std::size_t i = 1; i < cells.size(); ++i) {
 		const Cell from = maze.cellOf(cells[i - 1]);
 		const Cell to = maze.cellOf(cells[i]);
-		if (from[1] == floor && to[1] == floor && maze.areNeighbors(cells[i - 1], cells[i])) {
+		if (from[1] == floor && to[1] == floor && maze.areLinked(cells[i - 1], cells[i])) {
 			const Rect a = rectOf({std::min(from[0], to[0]), floor, std::min(from[2], to[2])});
 			const float width = static_cast<float>(std::abs(from[0] - to[0])) * m_side + thickness;
 			const float height = static_cast<float>(std::abs(from[2] - to[2])) * m_side + thickness;

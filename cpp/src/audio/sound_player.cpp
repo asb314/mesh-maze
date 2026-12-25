@@ -152,6 +152,7 @@ std::vector<float> makeSamples(Sound sound) {
 		addNote(samples, 0.22, 831, 0.3, 0.1);
 		addNote(samples, 0.34, 988, 0.3, 0.1);
 		addNote(samples, 0.46, 1319, 0.8, 0.12);
+		limitPeaks(samples, 0.5f); // suele sonar a la vez que una explosión
 		break;
 	case Sound::Push: // una pared de verdad
 		addThud(samples, 0.1, 1.8);
@@ -284,6 +285,7 @@ std::vector<float> makeSamples(Sound sound) {
 		addNoise(samples, 0, 0.12, 0.12, 1);
 		addGrowl(samples, 210, 45, 0.95, 0.6);
 		addNoise(samples, 0.62, 0.3, 0.05, 1.6); // cae al suelo
+		limitPeaks(samples, 0.5f);
 		break;
 	case Sound::Win:
 		addNote(samples, 0, 523, 0.3, 0.16);

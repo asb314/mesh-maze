@@ -511,14 +511,27 @@ void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::s
 }
 
 void drawNotice(Canvas& canvas, const std::string& text, float y, float opacity) {
-	const float width = canvas.textWidth(text, 20) + 44;
+	const float room = canvas.width() - 64;
+	std::vector<std::string> lines = {text};
+	if (const std::size_t cut = text.rfind(' ', text.size() / 2); cut != std::string::npos && canvas.textWidth(text, 20) > room) {
+		lines = {text.substr(0, cut), text.substr(cut + 1)}; // no cabe: en dos líneas
+	}
+	float longest = 0;
+	for (const std::string& line : lines) {
+		longest = std::max(longest, canvas.textWidth(line, 20));
+	}
+	const float size = longest > room ? 20 * room / longest : 20; // y si ni así, más pequeño
+	const float width = std::min(longest, room) + 44;
+	const float extra = 26 * static_cast<float>(lines.size() - 1);
 	Rgba background = palette::kPanel;
 	Rgba color = palette::kText;
 	background.a *= opacity;
 	color.a *= opacity;
-	const Rect box = {(canvas.width() - width) / 2, y, width, 42};
+	const Rect box = {(canvas.width() - width) / 2, y - extra, width, 42 + extra};
 	canvas.fillRect(box, background, 12);
-	canvas.drawTextIn(box, text, 20, color);
+	for (std::size_t i = 0; i < lines.size(); ++i) {
+		canvas.drawTextIn({box.x, box.y + 26 * static_cast<float>(i), box.w, 42}, lines[i], size, color);
+	}
 }
 
 } // namespace meshmaze

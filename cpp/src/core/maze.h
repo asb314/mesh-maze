@@ -62,8 +62,10 @@ struct Maze {
 	bool joins(int index, int direction, int one, int other) const;
 	// Cuántos pasos salen de la celda. Con uno solo es un callejón sin salida.
 	int linkCount(int index) const;
-	// ¿Está una al lado de la otra? En un camino, dos seguidas que no lo están son un teletransporte.
+	// ¿Está una al lado de la otra?
 	bool areNeighbors(int one, int other) const;
+	// ¿Y con un paso en medio? En un camino, dos seguidas que no lo tienen son un teletransporte.
+	bool areLinked(int one, int other) const;
 
 	bool operator==(const Maze&) const = default;
 };
@@ -133,7 +135,8 @@ void setLink(Maze& maze, int cell, int direction, bool isOpen);
 inline constexpr int kUnreachable = 1'000'000;
 std::vector<int> stepsFrom(const Maze& maze, int from);
 
-// Camino más corto de una celda a otra, con las dos incluidas. Un teletransporte es un paso más. Vacío si no se puede llegar.
+// Camino más corto de una celda a otra, con las dos incluidas. Un teletransporte es un paso más, y no se puede pasar de
+// largo: para volver por el mismo hay que salir de su celda y entrar otra vez. Vacío si no se puede llegar.
 std::vector<int> findPath(const Maze& maze, int from, int to);
 
 // Todas las paredes, menos las que hay entre celdas sin ningún paso: ahí no se entra, y en la malla solo

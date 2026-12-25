@@ -55,6 +55,41 @@ TEST_CASE("Una puerta sin llave se abre al acercarse y se cierra al alejarse") {
 	REQUIRE(bot.goTo(0)); // y se vuelve igual
 }
 
+TEST_CASE("Una puerta sin llave no se cierra encima de quien se queda a la vuelta de la esquina") {
+	// Una sala de dos por dos, con la puerta entre las dos celdas de arriba y las de abajo abiertas.
+	for (const bool gravity : {false, true}) {
+		CAPTURE(gravity);
+		Blueprint plan = createEmptyBlueprint({2, 1, 3});
+		plan.gravity = gravity;
+		setLink(plan.layout, 0, East, true);
+		setLink(plan.layout, 0, South, true);
+		setLink(plan.layout, 1, South, true);
+		setLink(plan.layout, 2, East, true);
+		plan.doors = {{0, East}};
+		Session session(plan);
+		// Se acerca a la puerta y se va por el lado, pegado a la pared, hasta quedar en la esquina.
+		const auto goTo = [&](double x, double z) {
+			for (int frame = 0; frame < 600; ++frame) {
+				const double dx = x - session.position()[0];
+				const double dz = z - session.position()[2];
+				if (std::hypot(dx, dz) < 0.02) {
+					break;
+				}
+				session.turn(std::atan2(dx, -dz) - session.look().yaw, -session.look().pitch);
+				session.step({std::min(1.0, std::hypot(dx, dz) / 0.03), 0, false, false}, kFrame);
+			}
+		};
+		goTo(0.9, 0.5);
+		goTo(0.9, 1.08);
+		wait(session, 3);
+		const Vec3 before = session.position();
+		goTo(0.5, 1.5);
+		CHECK(length(session.position() - before) > 0.3); // no se ha quedado atrapado
+		wait(session, 1.5);
+		CHECK_FALSE(session.doors()[0].isOpen);
+	}
+}
+
 TEST_CASE("Cerrada tapa la vista de los vigilantes, que la abren al pasar") {
 	Blueprint plan = corridorPlan();
 	plan.layout.start = plan.layout.indexOf({0, 0, 1});

@@ -73,13 +73,14 @@ void NoticeBoard::start() {
 }
 
 void NoticeBoard::showCaught(Harm harm) {
-	m_harm = harm;
+	m_caughtBy = harm;
 	m_caughtLeft = kCaughtSeconds;
 }
 
 void NoticeBoard::showHurt(Harm harm) {
-	m_harm = harm;
+	m_hurtBy = harm;
 	m_hurtLeft = kHurtSeconds;
+	m_caughtLeft = 0; // manda lo último
 }
 
 void NoticeBoard::showCrack() {
@@ -171,10 +172,10 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 	// Del más urgente al menos.
 	if (m_caughtLeft > 0) {
 		flash(m_caughtLeft - kCaughtSeconds + 0.8, 0.6);
-		show(describeEnd(m_harm), m_caughtLeft);
+		show(describeEnd(m_caughtBy), m_caughtLeft);
 	} else if (m_hurtLeft > 0) {
 		flash(m_hurtLeft - kHurtSeconds + 0.5, 0.7);
-		show(describeHurt(m_harm, session.hearts()), m_hurtLeft);
+		show(describeHurt(m_hurtBy, session.hearts()), m_hurtLeft);
 	} else if (m_secretLeft > 0) {
 		show(tr("A secret is revealed! {} of {}", session.foundSecrets(), session.secrets().size()), m_secretLeft);
 	} else if (m_itemLeft > 0) {

@@ -655,7 +655,7 @@ Scene EditorScreen::buildScene(double time) const {
 	}
 	const auto addTrail = [&](const std::vector<int>& cells, const Color3& color) {
 		for (std::size_t i = 1; i < cells.size(); ++i) {
-			if (!maze.areNeighbors(cells[i - 1], cells[i])) {
+			if (!maze.areLinked(cells[i - 1], cells[i])) {
 				continue; // va por un teletransporte
 			}
 			scene.addLine(centerOf(maze.cellOf(cells[i - 1])), centerOf(maze.cellOf(cells[i])), color, 6);
@@ -796,13 +796,16 @@ void EditorScreen::drawStatus(Canvas& canvas, double time) {
 		text += " (" + tr("{} of {}", m_problem + 1, m_problems.size()) + ")";
 	}
 	canvas.fillRect({kMargin, m_problemRect.y + 7, 12, 12}, color, 6);
+	text = canvas.shorten(text, 17, room - 20);
 	canvas.drawText(text, 17, kMargin + 20, m_problemRect.y, color);
 	const bool isInView = m_view.contains(m_mouseX, m_mouseY);
 	const bool hasOptions = m_editor.tool >= Tool::Crystal || m_editor.tool == Tool::Hatch;
 	const char* keys = isInView	   ? tr("Drag the background: turn · Wheel: zoom")
 					   : hasOptions ? tr("Same number again: next option · Wheel: floor · F6: test from here")
 									: tr("Wheel: floor · F6: test from here");
-	canvas.drawText(keys, 15, m_width - kMargin, m_problemRect.y + 2, palette::kTextOff, Align::Right);
+	if (canvas.textWidth(text, 17) + canvas.textWidth(keys, 15) + 44 < room) { // si no caben los dos, importa más el fallo
+		canvas.drawText(keys, 15, m_width - kMargin, m_problemRect.y + 2, palette::kTextOff, Align::Right);
+	}
 }
 
 std::string EditorScreen::describe() const {

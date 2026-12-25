@@ -27,15 +27,9 @@ public:
 		return true;
 	}
 
-	// Un paso a una celda de al lado. Si le toca la del otro teletransporte, está ya en el suyo: tiene que salir para volver a
-	// entrar. False si se atasca o lo atrapan.
+	// Un paso a una celda de al lado. False si se atasca o lo atrapan.
 	bool stepTo(int next) {
-		const Maze& maze = m_session.maze();
-		const int here = m_session.currentCell();
-		for (int direction = 0; direction < kDirectionCount && !maze.areNeighbors(here, next); ++direction) {
-			next = maze.hasLink(here, direction) ? maze.neighborOf(here, direction) : next;
-		}
-		return m_session.hasGravity() ? walkTo(here, next) : flyTo(next);
+		return m_session.hasGravity() ? walkTo(m_session.currentCell(), next) : flyTo(next);
 	}
 
 	// Como goTo, pero esquivando a los vigilantes como quien los ve venir en la malla: da un rodeo si
@@ -253,29 +247,36 @@ private:
 	// hay. Solo cuentan los `ahead` próximos pasos: más allá, ya se habrá movido.
 	int stepAvoiding(int from, int goal, const std::vector<int>& gap, int ahead) const {
 		const Maze& maze = m_session.maze();
-		std::vector<int> first(maze.links.size(), -1);
-		std::vector<int> steps(maze.links.size(), 0);
-		std::vector<int> queue = {from};
+		// Cada celda, dos veces: entrando en ella andando o, desde `count`, apareciendo por un teletransporte.
+		const int count = maze.cellCount();
+		std::vector<int> first(2 * maze.links.size(), -1);
+		std::vector<int> steps(2 * maze.links.size(), 0);
+		std::vector<int> queue = {from + count};
 		for (std::size_t i = 0; i < queue.size(); ++i) {
+			const int place = queue[i];
+			const auto reach = [&](int next) {
+				if (first[next] < 0) {
+					first[next] = i == 0 ? next : first[place];
+					steps[next] = steps[place] + 1;
+					queue.push_back(next);
+				}
+			};
+			const int cell = place % count;
+			if (const int beyond = maze.jumpFrom(cell); beyond >= 0 && place < count) {
+				reach(beyond + count);
+				continue;
+			}
 			for (int direction = 0; direction < kDirectionCount; ++direction) {
-				const int next = maze.neighborOf(queue[i], direction);
-				if (!maze.hasLink(queue[i], direction) || next == from || first[next] >= 0) {
+				const int next = maze.neighborOf(cell, direction);
+				if (!maze.hasLink(cell, direction)) {
 					continue;
 				}
 				if (next == maze.exit && goal != maze.exit && !m_session.needsIdol()) {
 					continue; // por ahí no se pasa: se acabaría la partida
 				}
-				steps[next] = steps[queue[i]] + 1;
-				if (steps[next] <= ahead && gap[next] < 3) {
-					continue;
+				if (steps[place] + 1 > ahead || gap[next] >= 3) {
+					reach(next);
 				}
-				first[next] = queue[i] == from ? next : first[queue[i]];
-				queue.push_back(next);
-			}
-			if (const int beyond = maze.jumpFrom(queue[i]); beyond >= 0 && beyond != from && first[beyond] < 0) {
-				steps[beyond] = steps[queue[i]] + 1;
-				first[beyond] = queue[i] == from ? beyond : first[queue[i]];
-				queue.push_back(beyond);
 			}
 		}
 		return first[goal];

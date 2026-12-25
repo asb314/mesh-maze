@@ -14,31 +14,46 @@ constexpr double kCorridorBias = 0.8;
 // Con pasillos largos, probabilidad de seguir recto cuando se puede.
 constexpr double kStraightBias = 0.85;
 
-// Resultado de recorrer el laberinto desde una celda, de la más cercana a la más lejana.
+// Resultado de recorrer el laberinto desde una celda, de lo más cercano a lo más lejano.
 struct Search {
-	std::vector<int> order;	   // celdas, en el orden en que se alcanzan
-	std::vector<int> previous; // desde qué celda se llega a cada una
+	struct Stop {
+		int cell;
+		int previous;	// desde qué parada se llega; -1 en la primera
+		int steps;		// a cuántos pasos está
+		bool isWalkingIn; // ha entrado andando; si no, ha salido de un teletransporte, o empieza ahí
+	};
+	std::vector<Stop> stops;
+	std::vector<int> firstStop; // la primera parada en cada celda, o -1
 };
 
-// Búsqueda en anchura: primero las celdas a un paso, luego las que están a dos, etc.
+// Búsqueda en anchura: primero las celdas a un paso, luego las que están a dos, etc. A quien entra andando en un
+// teletransporte se lo lleva siempre: de esa celda solo se sale a pie si se ha aparecido en ella. Por eso cada una puede
+// tener dos paradas, una de cada manera.
 Search searchFrom(const Maze& maze, int from) {
-	Search search{{from}, std::vector<int>(maze.links.size(), -1)};
-	search.previous[from] = from;
-	for (std::size_t i = 0; i < search.order.size(); ++i) {
-		const int index = search.order[i];
-		for (int direction = 0; direction < kDirectionCount; ++direction) {
-			if (!maze.hasLink(index, direction)) {
-				continue;
-			}
-			const int neighbor = maze.neighborOf(index, direction);
-			if (search.previous[neighbor] < 0) {
-				search.previous[neighbor] = index;
-				search.order.push_back(neighbor);
-			}
+	Search search{{}, std::vector<int>(maze.links.size(), -1)};
+	std::vector<bool> isReached(2 * maze.links.size(), false);
+	const auto reach = [&](int cell, int previous, bool isWalkingIn) {
+		const std::size_t way = 2 * static_cast<std::size_t>(cell) + (isWalkingIn && maze.jumpFrom(cell) >= 0 ? 1 : 0);
+		if (isReached[way]) {
+			return;
 		}
-		if (const int beyond = maze.jumpFrom(index); beyond >= 0 && search.previous[beyond] < 0) {
-			search.previous[beyond] = index;
-			search.order.push_back(beyond);
+		isReached[way] = true;
+		if (search.firstStop[cell] < 0) {
+			search.firstStop[cell] = static_cast<int>(search.stops.size());
+		}
+		search.stops.push_back({cell, previous, previous < 0 ? 0 : search.stops[previous].steps + 1, isWalkingIn});
+	};
+	reach(from, -1, false);
+	for (int i = 0; i < static_cast<int>(search.stops.size()); ++i) {
+		const Search::Stop stop = search.stops[i]; // una copia: la lista crece
+		if (const int beyond = maze.jumpFrom(stop.cell); beyond >= 0 && stop.isWalkingIn) {
+			reach(beyond, i, false);
+			continue;
+		}
+		for (int direction = 0; direction < kDirectionCount; ++direction) {
+			if (maze.hasLink(stop.cell, direction)) {
+				reach(maze.neighborOf(stop.cell, direction), i, true);
+			}
 		}
 	}
 	return search;
@@ -95,6 +110,15 @@ int Maze::neighborOf(int index, int direction) const {
 bool Maze::joins(int index, int direction, int one, int other) const {
 	const int neighbor = neighborOf(index, direction);
 	return (one == index && other == neighbor) || (one == neighbor && other == index);
+}
+
+bool Maze::areLinked(int one, int other) const {
+	for (int direction = 0; direction < kDirectionCount; ++direction) {
+		if (hasLink(one, direction) && neighborOf(one, direction) == other) {
+			return true;
+		}
+	}
+	return false;
 }
 
 int Maze::beyondWindow(int index, int direction) const {
@@ -159,7 +183,7 @@ Maze generateMaze(const Cell& size, const std::string& seed, bool longCorridors)
 		active.push_back(neighbor);
 	}
 
-	maze.exit = searchFrom(maze, maze.start).order.back();
+	maze.exit = searchFrom(maze, maze.start).stops.back().cell;
 	return maze;
 }
 
@@ -180,7 +204,7 @@ void openLoops(Maze& maze, int count, const std::string& seed) {
 	Random random("bucles:" + seed);
 	// Si ya se llega al otro lado en unos pocos pasos, el atajo no aporta nada. Entre puertas los tramos
 	// son cortos, y se aceptan rodeos más pequeños.
-	const bool hasDoors = searchFrom(maze, maze.start).order.size() < maze.links.size();
+	const bool hasDoors = searchFrom(maze, maze.start).stops.size() < maze.links.size();
 	const std::size_t tooShort = hasDoors ? 4 : maze.longestSide();
 	// Se prueban paredes al azar. No todas sirven, y por eso hay un tope de intentos.
 	for (int attempt = 0; attempt < count * 60 && count > 0; ++attempt) {
@@ -197,27 +221,26 @@ void openLoops(Maze& maze, int count, const std::string& seed) {
 		--count;
 	}
 	if (!hasDoors) {
-		maze.exit = searchFrom(maze, maze.start).order.back();
+		maze.exit = searchFrom(maze, maze.start).stops.back().cell;
 	}
 }
 
 std::vector<int> stepsFrom(const Maze& maze, int from) {
 	const Search search = searchFrom(maze, from);
 	std::vector<int> steps(maze.links.size(), kUnreachable);
-	for (const int cell : search.order) {
-		steps[cell] = cell == from ? 0 : steps[search.previous[cell]] + 1;
+	for (std::size_t cell = 0; cell < steps.size(); ++cell) {
+		if (const int stop = search.firstStop[cell]; stop >= 0) {
+			steps[cell] = search.stops[stop].steps;
+		}
 	}
 	return steps;
 }
 
 std::vector<int> findPath(const Maze& maze, int from, int to) {
-	const std::vector<int> previous = searchFrom(maze, from).previous;
-	if (previous[to] < 0) {
-		return {};
-	}
-	std::vector<int> path = {to};
-	while (path.back() != from) {
-		path.push_back(previous[path.back()]);
+	const Search search = searchFrom(maze, from);
+	std::vector<int> path;
+	for (int stop = search.firstStop[to]; stop >= 0; stop = search.stops[stop].previous) {
+		path.push_back(search.stops[stop].cell);
 	}
 	std::reverse(path.begin(), path.end());
 	return path;

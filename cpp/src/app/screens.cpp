@@ -302,7 +302,14 @@ void App::buildFreeMazeMenu() {
 		{tr("Size"), {}, std::to_string(level.size), apply([](Level& l, int step) {
 			 l.size = std::clamp(l.size + step, 3, 12);
 		 })},
-		{tr("Gravity"), {}, yesOrNo(level.gravity), apply([](Level& l, int) { l.gravity = !l.gravity; })},
+		{tr("Gravity"), {}, yesOrNo(level.gravity), apply([](Level& l, int) {
+			 l.gravity = !l.gravity;
+			 l.lifts = l.gravity ? l.lifts : 0; // sin ella no hay ascensores
+		 })},
+		{tr("Lifts"), {}, std::to_string(level.lifts), apply([](Level& l, int step) {
+			 l.lifts = std::clamp(l.lifts + step, 0, kMaxLifts);
+			 l.gravity = l.gravity || l.lifts > 0;
+		 })},
 		{tr("Long corridors"), {}, yesOrNo(level.longCorridors), apply([](Level& l, int) {
 			 l.longCorridors = !l.longCorridors;
 		 })},
@@ -319,6 +326,11 @@ void App::buildFreeMazeMenu() {
 		 })},
 		{tr("Doors"), {}, std::to_string(level.doors), apply([](Level& l, int step) {
 			 l.doors = std::clamp(l.doors + step, 0, kMaxDoors);
+			 l.levers = std::min(l.levers, l.doors);
+		 })},
+		{tr("Doors with a lever"), {}, std::to_string(level.levers), apply([](Level& l, int step) {
+			 l.levers = std::clamp(l.levers + step, 0, kMaxDoors);
+			 l.doors = std::max(l.doors, l.levers); // son algunas de las de antes
 		 })},
 		{tr("Doors without a key"), {}, std::to_string(level.plainDoors), apply([](Level& l, int step) {
 			 l.plainDoors = std::clamp(l.plainDoors + step, 0, kMaxPlainDoors);
@@ -333,6 +345,16 @@ void App::buildFreeMazeMenu() {
 		{tr("Weapons"), {}, describeWeapons(level.weapons), apply([](Level& l, int step) {
 			 l.weapons = cycle(l.weapons, step, kWeaponCount + 1);
 		 })},
+		{tr("Teleporters"), {}, std::to_string(level.teleports), apply([](Level& l, int step) {
+			 l.teleports = std::clamp(l.teleports + step, 0, kMaxTeleports);
+		 })},
+		{tr("Burning floor"), {}, std::to_string(level.fires), apply([](Level& l, int step) {
+			 l.fires = std::clamp(l.fires + step, 0, kMaxFires);
+		 })},
+		{tr("Powers"), {}, std::to_string(level.powers), apply([](Level& l, int step) {
+			 l.powers = std::clamp(l.powers + step, 0, kMaxPowers);
+		 })},
+		{tr("Idol and escape"), {}, yesOrNo(level.hasIdol), apply([](Level& l, int) { l.hasIdol = !l.hasIdol; })},
 	};
 	if (m_progress.difficulty == Difficulty::Custom) {
 		items.insert(items.end(), details.begin(), details.end());
@@ -514,7 +536,11 @@ void App::drawScreen() {
 	case Screen::FreeMaze:
 		m_canvas.drawText(tr("Random maze"), 44, middle, 34, palette::kText, Align::Center);
 		m_canvas.drawText(describeDifficulty(m_progress.difficulty), 19, middle, 94, palette::kTextDim, Align::Center);
-		m_menu.placeRows(middle, 136, 560);
+		if (m_progress.difficulty == Difficulty::Custom) {
+			m_menu.placeTwoColumns(middle, 136, std::min(500.0f, m_canvas.width() / 2 - 20));
+		} else {
+			m_menu.placeRows(middle, 136, 560);
+		}
 		m_menu.drawRows(m_canvas);
 		break;
 	default:
@@ -619,7 +645,7 @@ void App::drawHelp() {
 		{"{up} · {down}", tr("Up and down. With gravity: ladder, or jump")},
 		{m_usesGamepad ? tr("Right stick") : tr("Mouse or arrows"), tr("Look around")},
 		{"{light}", tr("Flashlight. In the dark, with it off, guards only see you up close")},
-		{"{push}", tr("Push the wall in front of you: some are secret doors")},
+		{"{push}", tr("Pull a lever, or push the wall in front of you: some are secret doors")},
 		{"{fire} · {weapon}", tr("With a weapon: shoot, and change it. The noise attracts guards")},
 		{"{map}", tr("Map of what you have seen. You can walk with it open")},
 		{"{hint}", tr("Hint: shows the way for 8 seconds and adds 15 to the clock")},
@@ -637,7 +663,7 @@ void App::drawHelp() {
 	m_canvas.drawText(tr("With gravity, stepping on a hatch drops you to the floor below. It doesn't hurt."), 18, middle, y + 33, palette::kTextDim, Align::Center);
 	m_canvas.drawText(tr("Guards follow you if they see you in a straight line. If they touch you, you go back to the start."), 18, middle, y + 60, palette::kTextDim, Align::Center);
 	m_canvas.drawText(tr("A big spider's bite takes one of your three hearts. The little ones slow you down, and fear the flashlight."), 18, middle, y + 87, palette::kTextDim, Align::Center);
-	m_canvas.drawText(tr("Each door opens with the key of its color, which is always before it."), 18, middle, y + 114, palette::kTextDim, Align::Center);
+	m_canvas.drawText(tr("Each door opens with the key or the lever of its color, which is always before it."), 18, middle, y + 114, palette::kTextDim, Align::Center);
 	m_canvas.drawText(tr("Explorers, robots and critters do no harm, and explorers point to where you have to go next."), 18, middle, y + 141, palette::kTextDim, Align::Center);
 	m_menu.placeRows(middle, 644, 240);
 	m_menu.drawRows(m_canvas);

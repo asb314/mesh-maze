@@ -27,7 +27,7 @@ bool isInsideHatch(double value) {
 
 Vec3 standIn(const Maze& maze, int index) {
 	const Cell cell = maze.cellOf(index);
-	const double side = maze.hasLink(index, Down) ? 0.2 : 0.5;
+	const double side = maze.hasLink(index, Down) || maze.hasLift(index) ? 0.2 : 0.5; // ni sobre la trampilla ni sobre el ascensor
 	return {cell[0] + side, cell[1] + kWalkBody.below + kSkin, cell[2] + side};
 }
 

@@ -89,6 +89,15 @@ void Menu::placeRows(float centerX, float top, float width, float bottom) {
 	}
 }
 
+void Menu::placeTwoColumns(float centerX, float top, float width, float bottom) {
+	const int rows = (static_cast<int>(m_items.size()) + 1) / 2;
+	const float step = std::min(kRowHeight + kGap, (bottom - top) / static_cast<float>(std::max(rows, 1)));
+	for (int i = 0; i < static_cast<int>(m_items.size()); ++i) {
+		const float left = i < rows ? centerX - width - kGap / 2 : centerX + kGap / 2;
+		m_items[i].rect = {left, top + step * static_cast<float>(i % rows), width, step - kGap};
+	}
+}
+
 void Menu::placeCards(float centerX, float top, float cardWidth, float cardHeight) {
 	const auto columns = static_cast<float>(m_columns);
 	const float left = centerX - (columns * cardWidth + (columns - 1) * kGap) / 2;

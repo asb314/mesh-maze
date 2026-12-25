@@ -40,6 +40,17 @@ TEST_CASE("La salida se oye al acercarse, y por el lado por el que se llega") {
 	CHECK(behind.right == doctest::Approx(before.left));
 }
 
+TEST_CASE("La salida se oye por un teletransporte, aunque en línea recta esté lejos") {
+	Blueprint plan = createEmptyBlueprint({14, 1, 2});
+	plan.layout.start = 0;
+	plan.layout.exit = 13;
+	setLink(plan.layout, 0, East, true);
+	setLink(plan.layout, 12, East, true);
+	plan.teleports[0] = {1, 12};
+	const Session session(plan);
+	CHECK(totalOf(hearExit(session)) > 0.4); // a tres pasos
+}
+
 TEST_CASE("Una puerta cerrada calla la salida") {
 	Session session({"prueba", "", "", 4, "callada", false, false, Material::Plain, 3, 0, 1});
 	Bot bot(session);

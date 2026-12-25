@@ -20,7 +20,12 @@ Hearing hearFrom(const Session& session, const Maze& maze, const Vec3& point, do
 		return {};
 	}
 	const double steps = static_cast<double>(path.size()) - 1;
-	const double distance = std::max(length(point - session.position()), steps - 0.5);
+	// Por un teletransporte puede estar mucho más cerca que en línea recta.
+	bool isStraight = true;
+	for (std::size_t i = 1; i < path.size(); ++i) {
+		isStraight = isStraight && maze.jumpFrom(path[i - 1]) != path[i];
+	}
+	const double distance = std::max(isStraight ? length(point - session.position()) : 0, steps - 0.5);
 	if (distance >= range) {
 		return {};
 	}

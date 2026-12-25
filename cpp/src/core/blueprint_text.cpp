@@ -224,6 +224,7 @@ struct Reader {
 	std::optional<Block> props;
 	std::optional<Block> characters;
 	std::map<int, Line> patrols;	// la ronda de cada vigilante, sin interpretar aún
+	std::set<int> crowded;			// las celdas que ya tienen vigilante
 	std::set<int> spiders;			// cuáles de ellos son arañas
 	Line levers;					// las llaves que son palancas, sin interpretar aún
 	std::map<int, int> guardCells;	// en qué celda está dibujado cada uno
@@ -244,6 +245,7 @@ struct Reader {
 	void checkPlaces() const;
 	void putDoor(char letter, int cell, int direction, int line);
 	void readSide(char letter, int cell, int direction, int line);
+	void checkWalls(const Line& walls) const;
 	void putThing(char letter, int cell, int line);
 	void putHatch(char letter, int cell, int line);
 };
@@ -402,12 +404,25 @@ void Reader::readSide(char letter, int cell, int direction, int line) {
 			fail(line, tr("a window doesn't fit there: the ladder is against that wall"));
 		}
 		blueprint.windows.push_back(windowAt(blueprint.layout, cell, direction, letter == kGlassWindow));
-	} else if (!isBorder && isDoor(letter)) {
+	} else if (isBorder && isDoor(letter)) {
+		fail(line, tr("a door can't lead outside"));
+	} else if (isDoor(letter)) {
 		putDoor(letter, cell, direction, line);
 	} else if (!isBorder && letter == ' ') {
 		setLink(blueprint.layout, cell, direction, true);
-	} else if (!isDoor(letter) && (std::isalnum(static_cast<unsigned char>(letter)) || letter == '*' || letter == '!')) {
+	} else if (std::isalnum(static_cast<unsigned char>(letter)) || letter == '*' || letter == '!') {
 		fail(line, tr("'{}' is in place of a wall: it goes inside a cell", letter));
+	}
+}
+
+// En una línea de paredes, las puertas y las ventanas van en medio de cada tramo. En otro sitio no significan nada.
+void Reader::checkWalls(const Line& walls) const {
+	for (std::size_t i = 0; i < walls.text.size(); ++i) {
+		const char letter = walls.text[i];
+		const bool isMark = isDoor(letter) || letter == kGlassWindow || letter == kOpenWindow || letter == '*' || letter == '!' || std::isalnum(static_cast<unsigned char>(letter));
+		if (isMark && i % kCellWidth != kCellWidth / 2) {
+			fail(walls.number, tr("'{}' is out of place: it goes in the middle of the wall", letter));
+		}
 	}
 }
 
@@ -421,6 +436,9 @@ void Reader::putThing(char letter, int cell, int line) {
 	} else if (letter >= '1' && letter < '1' + kMaxGuards) {
 		if (!guardCells.emplace(letter - '0', cell).second) {
 			fail(line, tr("guard {} is there twice", letter));
+		}
+		if (!crowded.insert(cell).second) {
+			fail(line, tr("there are two guards in the same cell"));
 		}
 	} else if (letter == 'S') {
 		blueprint.layout.start = cell;
@@ -471,6 +489,9 @@ void Reader::putHatch(char letter, int cell, int line) {
 
 void Reader::readFloor(int floor, const Block& block) {
 	const Maze& maze = blueprint.layout;
+	for (std::size_t line = 0; line < block.lines.size(); line += 2) {
+		checkWalls(block.lines[line]);
+	}
 	for (int z = 0; z < maze.size[2]; ++z) {
 		const Line& cells = block.lines[2 * z + 1];
 		const Line& walls = block.lines[2 * z + 2]; // las de debajo de la fila
@@ -478,10 +499,12 @@ void Reader::readFloor(int floor, const Block& block) {
 			const int cell = maze.indexOf({x, floor, z});
 			const int column = x * kCellWidth + 1;
 			int things = 0; // una celda admite una sola cosa, además del vigilante y la subida
+			int hatches = 0;
 			for (int place = 0; place < kCellWidth - 1; ++place) {
 				const char letter = letterAt(cells.text, column + place);
 				if (letter == '^' || letter == kLift || isDoor(letter)) {
 					putHatch(letter, cell, cells.number);
+					++hatches;
 				} else if (letter != ' ') {
 					putThing(letter, cell, cells.number);
 					things += letter < '1' || letter > '9';
@@ -489,6 +512,9 @@ void Reader::readFloor(int floor, const Block& block) {
 			}
 			if (things > 1) {
 				fail(cells.number, tr("there are two things in the same cell"));
+			}
+			if (hatches > 1) {
+				fail(cells.number, tr("there are two ways up in the same cell"));
 			}
 
 			if (x == 0) {

@@ -175,6 +175,7 @@ TEST_CASE("Una palanca abre su puerta desde lejos, y solo si se tira de ella") {
 	CHECK(session.maze().hasLink(lock.cell, lock.direction));
 	CHECK(session.walls().hasLink(lock.cell, lock.direction));
 	CHECK(session.takeEvents() == std::vector<GameEvent>{GameEvent::LeverPulled});
+	CHECK(session.lastLever() == 0); // también después, cuando ya no está en su celda
 	CHECK(session.hintPath().back() == session.locks()[1].keyCell);
 	session.push(); // ya no hace nada: empuja la pared, si hay
 	const std::vector<GameEvent> events = session.takeEvents();

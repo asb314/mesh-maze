@@ -45,6 +45,7 @@ Blueprint describeKnown(const Session& session, bool showAll) {
 		}
 	}
 	for (TeleportPlan& pair : plan.teleports) {
+		pair = pair.isWhole() ? pair : TeleportPlan{}; // los que no tienen pareja, tampoco
 		for (const int cell : {pair.one, pair.other}) {
 			if (cell >= 0 && !isKnown(cell)) {
 				pair.remove(cell);
@@ -54,6 +55,7 @@ Blueprint describeKnown(const Session& session, bool showAll) {
 	if (session.hasFlashlight() || !isKnown(plan.flashlight)) {
 		plan.flashlight = -1;
 	}
+	plan.locks = {}; // las llaves sin puerta no están en la partida
 	for (const Lock& lock : session.locks()) {
 		LockPlan& known = plan.locks[lock.color];
 		known.keyCell = !lock.hasKey && isKnown(lock.keyCell) ? lock.keyCell : -1;

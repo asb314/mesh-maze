@@ -137,6 +137,8 @@ public:
 	int blockingLock() const { return m_blockingLock; }
 	// La puerta de la palanca que hay en su celda, haya tirado ya de ella o no; o -1.
 	int leverHere() const;
+	// La puerta de la última palanca de la que ha tirado, o -1.
+	int lastLever() const { return m_lastLever; }
 	// Dónde está esa palanca: en una esquina de su celda, a media altura.
 	const Vec3& leverPosition(int lock) const { return m_leverPositions[lock]; }
 	// Segundos desde el último teletransporte: con ellos se dibuja el destello.
@@ -209,6 +211,7 @@ private:
 	bool rideLifts(const PlayerInput& input, double seconds);
 	void fly(const PlayerInput& input, double seconds);
 	void enterCell(int cell);
+	void visit(int cell);
 	void touchTeleports();
 	void touchFire(double seconds);
 	void take(Item& item);
@@ -220,6 +223,7 @@ private:
 	void touchLocks(double seconds);
 	void openLock(Lock& lock);
 	void touchDoors(double seconds);
+	bool isInDoorway(const Door& door) const;
 	void raiseSecrets(double seconds);
 	void stepGuards(double seconds);
 	void stepSpiderlings(double seconds);
@@ -251,6 +255,8 @@ private:
 	int m_blockingLock = -1;
 	int m_arrival = -1; // la celda en la que ha aparecido, mientras no salga de ella
 	double m_jumpAge = 1e6;
+	int m_lastLever = -1;
+	double m_guideWait = 0; // lo que falta para que los exploradores vuelvan a mirar el camino
 	std::vector<Lift> m_lifts;
 	std::vector<int> m_liftCalls; // desde qué planta llama a cada uno (ver stepLift), estando en m_callCell
 	int m_callCell = -1;

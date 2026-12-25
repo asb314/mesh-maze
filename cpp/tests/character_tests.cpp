@@ -188,6 +188,7 @@ TEST_CASE("El explorador señala lo próximo que hace falta") {
 		close.step({-1, 0, false, false}, kFrame);
 	}
 	REQUIRE(close.locks()[0].hasKey);
+	wait(close, 0.3); // vuelve a mirar el camino cada poco
 	REQUIRE(pointing); // sigue a su lado
 	CHECK(*pointing == Vec3{1, 0, 0});
 }

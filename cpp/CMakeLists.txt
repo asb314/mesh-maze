@@ -94,6 +94,7 @@ add_executable(mesh_maze_tests
 	src/audio/metal_tune.cpp
 	src/audio/music.cpp
 	src/audio/synth.cpp
+	src/render/figure.cpp
 	src/render/prop_maker.cpp
 	src/render/shape.cpp
 )
@@ -128,7 +129,6 @@ if(MESH_MAZE_BUILD_APP)
 	# Las pruebas de los dibujos necesitan leer PNG.
 	target_sources(mesh_maze_tests PRIVATE
 		tests/figure_tests.cpp
-		src/render/figure.cpp
 		src/render/picture.cpp
 		${MESH_MAZE_SPRITES}
 	)

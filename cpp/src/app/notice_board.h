@@ -41,7 +41,8 @@ private:
 	double m_tipLeft = 0;
 	double m_caughtLeft = 0;
 	double m_hurtLeft = 0;
-	Harm m_harm = Harm::Guard; // lo último que se lo hizo
+	Harm m_caughtBy = Harm::Guard;
+	Harm m_hurtBy = Harm::Spider;
 	double m_fireLeft = 0;
 	bool m_hasBurned = false; // el suelo que quema, también solo la primera vez
 	double m_crackLeft = 0;
