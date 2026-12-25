@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
 The full game: 3D mazes with corridors in all six directions. It has 56 levels with three stars each,
-thirty-four of them drawn by hand, random mazes in four difficulties, a maze of the day and a level editor. It grew out of the
+thirty-five of them drawn by hand, and three difficulties; random mazes, a maze of the day and a level editor. It grew out of the
 [web version](../README.md), which stays separate as a prototype.
 
 The game starts in English. For Spanish: "Options" → "Language".
@@ -73,9 +73,31 @@ and the white arrow is you.
 
 What you have seen is worked out in `src/core/discovery.cpp`, and the floors are drawn in `src/app/floor_map.cpp`.
 
+### Difficulty
+
+The main menu has three difficulties for the levels of the game. The mazes are the same; what changes is who is in them:
+
+| | Calm | Normal | Nightmare |
+|---|---|---|---|
+| How far guards see, with light | 4 cells | 5 | 7 |
+| How fast they are | 15 % slower | | 15 % faster: you still outrun them, but barely |
+| Hearts, where you can lose them | 4 | 3 | 3 |
+| [Clever](#clever-guards) guards | in the last levels | in the last levels | in all of them |
+| The ones you bring down | stay down | stay down | get up after 20 seconds |
+
+- Each difficulty has its own stars, times and [ghosts](#the-ghost). A level you finish in one is open in the three.
+- The sign at the top left says which one you are playing, unless it is Normal. You can change it whenever you want: it
+  applies from the next level you start.
+- In Nightmare they get up at their place, and not while you are less than three cells away from it.
+  [The colossus](#the-colossus) stays down.
+- [Random mazes](#random-mazes) and the maze of the day have their own difficulties, and your own levels are played as Normal,
+  unless their [file](#my-levels) says otherwise.
+
+The numbers are in `src/core/skill.cpp`. A simulated player finishes all the levels in the three of them.
+
 ### The levels drawn by hand
 
-A generator makes 21 of the levels, and they introduce the rules. The other thirty-four are drawn by hand, and each
+A generator makes 21 of the levels, and they introduce the rules. The other thirty-five are drawn by hand, and each
 one is built around one idea:
 
 | Level | The idea |
@@ -295,7 +317,8 @@ floor 2
 - For the dark, a `lights 1` block per floor, also with one letter per cell: `.` lit, `-` dim and `x` dark. The
   floors without it are lit.
 - For the [burning floor](#burning-floor), a `ground 1` block per floor: `~` burns and `.` does not.
-- `clever: yes` makes the guards [clever](#clever-guards).
+- `clever: yes` makes the guards [clever](#clever-guards), and `skill: calm` or `skill: nightmare` changes the
+  [difficulty](#difficulty).
 - For the [fog](#fog), a `fog 1` block per floor: `~` is foggy and `.` is not.
 - To place the objects yourself, an `objects` block with one per line: `picture 3,1,2 north 5` is the kind, the
   cell (column, floor and row), the wall and, if you want, the model. The kinds are `barrel`, `crate`, `plant`,
@@ -348,7 +371,7 @@ They are monsters with a red light that patrol the corridors: a serpent, a worm 
 the same. They appear from level 16 on, except in 21, 22, 31, 33, 35, 37, 41, 45, 47, 55
 and 56, and in random mazes (from 0 to 3).
 
-- They see in a straight line, up to 5 cells; less if you are in the dark. When they spot you they stop for a
+- They see in a straight line, up to 5 cells, or what the [difficulty](#difficulty) says; less if you are in the dark. When they spot you they stop for a
   moment and then follow you, a little slower than you; on ladders, at half speed. If they lose sight of you for
   two and a half seconds, they go back to their round.
 - If they touch you, you go back to the start. You keep the crystals and what you have explored; the clock
@@ -365,7 +388,8 @@ To change their speed or their memory, see the top of `src/core/guard.cpp`.
 
 ### Clever guards
 
-From level 51 to the end, except in 55, and in half of the hard and extreme random mazes, the guards work as a team. The sign at the top
+From level 51 to the end, except in 55, in half of the hard and extreme random mazes, and in all the levels in
+[Nightmare](#difficulty), the guards work as a team. The sign at the top
 left says so. It goes for every kind of guard, spiders too.
 
 - When one spots you, it calls the others: those less than 10 steps away come to see.

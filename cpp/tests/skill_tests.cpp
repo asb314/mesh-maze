@@ -1,0 +1,235 @@
+// Las tres dificultades de la campaña.
+#include "bot.h"
+#include "core/blueprint_text.h"
+#include "core/cry.h"
+#include "core/progress.h"
+#include "core/recording.h"
+
+#include <doctest/doctest.h>
+
+#include <algorithm>
+#include <numbers>
+
+using namespace meshmaze;
+
+namespace {
+
+constexpr double kFrame = 1.0 / 120;
+constexpr PlayerInput kStay = {0.001, 0, false, false};
+constexpr Skill kSkills[] = {Skill::Calm, Skill::Normal, Skill::Nightmare};
+
+// Un pasillo recto de 14 celdas, con una pistola en la segunda y el vigilante en `guard`.
+Blueprint createCorridor(int guard, Skill skill, GuardKind kind = GuardKind::Plain) {
+	constexpr int kLength = 14;
+	Blueprint plan = createEmptyBlueprint({kLength, 1, 2});
+	for (int cell = 0; cell + 1 < kLength; ++cell) {
+		setLink(plan.layout, cell, East, true);
+	}
+	setLink(plan.layout, 1, South, true);
+	plan.layout.exit = kLength + 1;
+	plan.props = std::vector<Prop>{};
+	plan.characters = std::vector<CharacterPlan>{};
+	plan.guards = {{guard, Patrol::Still, {}, kind}};
+	plan.items = {{ItemKind::Pistol, 1}};
+	plan.skill = skill;
+	return plan;
+}
+
+void wait(Session& session, double seconds) {
+	for (double left = seconds; left > 0; left -= kFrame) {
+		session.step(kStay, kFrame);
+	}
+}
+
+// Coge la pistola, derriba al vigilante sin moverse del sitio y vuelve al inicio.
+void shootGuard(Session& session) {
+	Cheats cheats;
+	cheats.set(Cheat::God, true);
+	cheats.set(Cheat::Ammo, true);
+	session.setCheats(cheats);
+	REQUIRE(Bot(session).goTo(1));
+	session.takeOut(Weapon::Pistol);
+	session.turn(std::numbers::pi / 2 - session.look().yaw, 0);
+	for (int frame = 0; frame < 60 * 120 && session.guards()[0].isAlive(); ++frame) {
+		session.step({0.001, 0, false, false, true}, kFrame);
+	}
+	REQUIRE_FALSE(session.guards()[0].isAlive());
+	REQUIRE(Bot(session).goTo(0));
+}
+
+} // namespace
+
+TEST_CASE("Cada dificultad cambia lo lejos que ven los vigilantes") {
+	const int reaches[] = {4, 5, 7};
+	for (const Skill skill : kSkills) {
+		for (int distance = 3; distance <= 9; ++distance) {
+			CAPTURE(distance);
+			Session session(createCorridor(1 + distance, skill));
+			REQUIRE(Bot(session).stepTo(1));
+			wait(session, 0.1);
+			CHECK(session.isChased() == (distance <= reaches[static_cast<int>(skill)]));
+		}
+	}
+	// A oscuras, solo de cerca, en todas.
+	for (const Skill skill : kSkills) {
+		for (const int distance : {1, 2}) {
+			Blueprint plan = createCorridor(1 + distance, skill);
+			plan.lights.assign(plan.lights.size(), Light::Dark);
+			Session session(plan);
+			while (session.currentCell() == 0) {
+				session.step({1, 0, false, false}, kFrame);
+			}
+			wait(session, 2 * kFrame);
+			CHECK(session.isChased() == (distance == 1));
+		}
+	}
+}
+
+TEST_CASE("Cada dificultad cambia lo que corren los vigilantes, pero siempre se les puede dejar atrás") {
+	double walked[kSkillCount] = {};
+	for (const Skill skill : kSkills) {
+		Session session(createCorridor(5, skill));
+		REQUIRE(Bot(session).stepTo(1));
+		wait(session, 0.8); // lo descubre, se para un momento y arranca
+		const double from = session.guards()[0].position()[0];
+		wait(session, 0.8);
+		walked[static_cast<int>(skill)] = (from - session.guards()[0].position()[0]) / 0.8;
+	}
+	CHECK(walked[0] < walked[1] * 0.9);
+	CHECK(walked[2] > walked[1] * 1.1);
+	CHECK(walked[2] < 1.65); // el jugador anda a 1,7
+	CHECK(traitsOf(Skill::Normal).speed == 1);
+	CHECK(traitsOf(Skill::Normal).sight == 1);
+}
+
+TEST_CASE("En la más tranquila se empieza con un corazón más") {
+	for (const Skill skill : kSkills) {
+		Blueprint plan = createCorridor(6, skill, GuardKind::Spider);
+		Session session(plan);
+		const int full = skill == Skill::Calm ? kHearts + 1 : kHearts;
+		CHECK(session.fullHearts() == full);
+		CHECK(session.hearts() == full);
+		REQUIRE(Bot(session).goTo(3));
+		int bites = 0;
+		for (int frame = 0; frame < 60 * 120 && session.timesCaught() == 0; ++frame) {
+			session.step(kStay, kFrame);
+			const std::vector<GameEvent> events = session.takeEvents();
+			bites += static_cast<int>(std::count(events.begin(), events.end(), GameEvent::Bitten));
+		}
+		CHECK(bites == full - 1); // con el último, vuelta al principio
+		CHECK(session.hearts() == full);
+	}
+	// El corazón extra pone uno por encima, y un vigilante normal lo atrapa igual.
+	Blueprint plan = createCorridor(6, Skill::Calm);
+	plan.items = {{ItemKind::Heart, 1}};
+	Session session(plan);
+	REQUIRE(Bot(session).goTo(3));
+	CHECK(session.hearts() == kHearts + 2);
+	wait(session, 8);
+	CHECK(session.timesCaught() == 1);
+}
+
+TEST_CASE("En pesadilla, los que caen se levantan si el jugador no está cerca") {
+	for (const Skill skill : kSkills) {
+		CAPTURE(static_cast<int>(skill));
+		Session session(createCorridor(6, skill));
+		shootGuard(session);
+		CHECK(session.killCount() == 1);
+		wait(session, 12);
+		CHECK(session.killCount() == 1);
+		CryListener listener(session);
+		bool isHeard = false;
+		for (int frame = 0; frame < 15 * 120; ++frame) {
+			session.step(kStay, kFrame);
+			for (const HeardCry& cry : listener.listen(session, kFrame)) {
+				isHeard = isHeard || cry.cry == Cry::Sight;
+			}
+		}
+		const bool hasRisen = skill == Skill::Nightmare;
+		CHECK(session.guards()[0].isAlive() == hasRisen);
+		CHECK(session.killCount() == (hasRisen ? 0 : 1));
+		if (hasRisen) {
+			CHECK(isHeard); // gruñe al levantarse
+			CHECK(session.guards()[0].health() == healthOf(GuardKind::Plain));
+			CHECK(session.maze().indexAt(session.guards()[0].position()) == 6);
+		}
+	}
+	// Al lado de su sitio, no; en cuanto se aleja, sí.
+	Session session(createCorridor(6, Skill::Nightmare));
+	shootGuard(session);
+	REQUIRE(Bot(session).goTo(5));
+	wait(session, 30);
+	CHECK_FALSE(session.guards()[0].isAlive());
+	REQUIRE(Bot(session).goTo(1));
+	wait(session, 0.1);
+	CHECK(session.guards()[0].isAlive());
+}
+
+TEST_CASE("Un jefe no se levanta ni en pesadilla: la salida sigue abierta") {
+	Session session(createCorridor(6, Skill::Nightmare, GuardKind::Boss));
+	shootGuard(session);
+	wait(session, 30);
+	CHECK_FALSE(session.boss());
+	CHECK_FALSE(session.isExitClosed());
+}
+
+TEST_CASE("En pesadilla, todos los vigilantes son astutos") {
+	for (const Skill skill : kSkills) {
+		Blueprint plan = createCorridor(6, skill);
+		CHECK(plan.hasCleverGuards() == (skill == Skill::Nightmare));
+		plan.cleverGuards = true;
+		CHECK(plan.hasCleverGuards());
+	}
+}
+
+TEST_CASE("La dificultad va en el fichero, y la normal no se escribe") {
+	const std::string normal = writeBlueprint(createCorridor(6, Skill::Normal));
+	CHECK(normal.find("skill") == std::string::npos); // así, los niveles de antes conservan su récord
+	for (const Skill skill : kSkills) {
+		const Blueprint plan = createCorridor(6, skill);
+		std::string error;
+		const std::optional<Blueprint> read = readBlueprint(writeBlueprint(plan), error);
+		REQUIRE(read);
+		CHECK(read->skill == skill);
+		CHECK_FALSE(read->cleverGuards);
+		CHECK((levelIdOf(plan) == levelIdOf(createCorridor(6, Skill::Normal))) == (skill == Skill::Normal));
+
+		// Y con él, en las grabaciones.
+		Recording recording;
+		recording.title = "prueba";
+		recording.date = "2026-12-25";
+		recording.blueprint = plan;
+		recording.add(stepOrder(kStay));
+		const std::optional<Recording> loaded = Recording::fromText(recording.toText());
+		REQUIRE(loaded);
+		CHECK(Session(loaded->blueprint).fullHearts() == traitsOf(skill).hearts);
+	}
+	std::string wrong = normal;
+	wrong.insert(wrong.find("gravity:"), "skill: impossible\n");
+	std::string error;
+	CHECK_FALSE(readBlueprint(wrong, error));
+	CHECK(error.find("nightmare") != std::string::npos);
+}
+
+TEST_CASE("Cada dificultad tiene sus estrellas, pero los niveles se abren en todas") {
+	Progress progress;
+	progress.addResult(recordIdOf("n01", Skill::Normal), StarExit | StarTime, 20);
+	progress.addResult(recordIdOf("n01", Skill::Nightmare), StarExit, 35);
+	CHECK(progress.recordOf("n01").bestSeconds == 20); // los de antes de que hubiera dificultades son de la normal
+	CHECK(progress.starTotal() == 2);
+	CHECK(progress.nextLevel() == 1);
+	progress.skill = Skill::Nightmare;
+	CHECK(progress.starTotal() == 1);
+	CHECK(progress.campaignRecordOf(0).bestSeconds == 35);
+	progress.skill = Skill::Calm;
+	CHECK(progress.starTotal() == 0);
+	CHECK(progress.nextLevel() == 0);
+	CHECK(progress.isUnlocked(1));
+	CHECK_FALSE(progress.isUnlocked(2));
+
+	const Progress loaded = Progress::fromText(progress.toText());
+	CHECK(loaded.skill == Skill::Calm);
+	CHECK(loaded.recordOf(recordIdOf("n01", Skill::Nightmare)).bestSeconds == 35);
+	CHECK(Progress::fromText("volume 7\n").skill == Skill::Normal);
+	CHECK(Progress::fromText("skill 9\n").skill == Skill::Nightmare);
+}

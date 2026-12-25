@@ -83,7 +83,7 @@ std::vector<HeardCry> CryListener::listen(const Session& session, double seconds
 			if (!before.isHurting) {
 				add(beastOf(session, i), Cry::Pain, guard.position());
 			}
-		} else if (known.isChasing && !before.isChasing) {
+		} else if (!before.isAlive || (known.isChasing && !before.isChasing)) { // también al levantarse
 			add(beastOf(session, i), Cry::Sight, guard.position());
 		} else if (known.wait <= 0) {
 			add(beastOf(session, i), Cry::Idle, guard.position());

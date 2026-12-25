@@ -20,6 +20,8 @@ std::string formatTime(double seconds, bool withTenths = false);
 // Tres estrellas seguidas, encendidas las que se hayan ganado. `x` es su centro.
 void drawStars(Canvas& canvas, unsigned stars, float size, float x, float y);
 
+const char* nameSkill(Skill skill);
+
 // «2 vigilantes · 1 araña», o vacío si no hay.
 std::string describeGuards(const Blueprint& blueprint);
 

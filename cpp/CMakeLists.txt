@@ -19,6 +19,7 @@ add_library(mesh_maze_core STATIC
 	src/core/maze.cpp
 	src/core/movement.cpp
 	src/core/difficulty.cpp
+	src/core/skill.cpp
 	src/core/traveler.cpp
 	src/core/ghost.cpp
 	src/core/recording.cpp
@@ -81,6 +82,7 @@ add_executable(mesh_maze_tests
 	tests/weapon_tests.cpp
 	tests/character_tests.cpp
 	tests/difficulty_tests.cpp
+	tests/skill_tests.cpp
 	tests/cheats_tests.cpp
 	tests/lock_tests.cpp
 	tests/door_tests.cpp

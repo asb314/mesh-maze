@@ -47,6 +47,7 @@ constexpr const char* kShooterLegend = "# shooter 1: like guard 1, but it throws
 constexpr const char* kHunterLegend = "# hunter 1: like guard 1, but when another one is after you, it cuts you off.\n";
 constexpr const char* kBossLegend = "# boss 1: like guard 1, but much tougher. The exit is closed until it falls.\n";
 constexpr const char* kWraithLegend = "# wraith 1: like guard 1, but it can only be seen in the mirrors and the puddles.\n";
+constexpr const char* kSkillLegend = "# skill: calm or nightmare. Without it, normal.\n";
 constexpr const char* kFogLegend = "# fog: . clear, ~ foggy: nobody sees far through it.\n";
 constexpr const char* kLightLegend = "# lights: . lit, - dim, x dark.\n";
 constexpr const char* kPropLegend =
@@ -236,6 +237,15 @@ bool readYesOrNo(const std::string& text, int line, const std::string& complaint
 	return answer == 'y' || answer == 'Y';
 }
 
+Skill readSkill(const std::string& text, int line) {
+	for (int skill = 0; skill < kSkillCount; ++skill) {
+		if (text == fileNameOf(static_cast<Skill>(skill))) {
+			return static_cast<Skill>(skill);
+		}
+	}
+	fail(line, tr("skill is 'calm', 'normal' or 'nightmare'"));
+}
+
 int readNumber(const std::string& text, int line) {
 	const bool isNumber = !text.empty() && text.size() < 4 && std::all_of(text.begin(), text.end(), [](char letter) {
 		return letter >= '0' && letter <= '9';
@@ -356,6 +366,8 @@ void Reader::readValue(const std::string& name, const std::string& value, int li
 		const int number = readNumber(trim(name.substr(name.find(' '))), line);
 		patrols[number] = {line, value};
 		guardKinds[number] = static_cast<GuardKind>(found - kGuardNames);
+	} else if (name == "skill") {
+		blueprint.skill = readSkill(value, line);
 	} else if (name == "levers") {
 		levers = {line, value};
 	} else if (name == "escape") {
@@ -888,7 +900,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	text << (levers.empty() ? "" : kLeverLegend) << (hasTeleports ? kTeleportLegend : "") << (blueprint.lifts.empty() ? "" : kLiftLegend) << (blueprint.hasFires() ? kGroundLegend : "") << (blueprint.hasFog() ? kFogLegend : "");
 	const auto hasAny = [&](std::initializer_list<ItemKind> kinds) { return std::any_of(kinds.begin(), kinds.end(), [&](ItemKind kind) { return blueprint.hasItem(kind); }); };
 	text << (hasAny({ItemKind::Pistol, ItemKind::Shotgun, ItemKind::Ammo}) ? kItemLegend : "") << (hasAny({ItemKind::Axe, ItemKind::Plasma, ItemKind::Launcher}) ? kHeavyLegend : "") << (blueprint.hasItem(ItemKind::Barrel) ? kBarrelLegend : "");
-	text << (blueprint.hasItem(ItemKind::Friend) ? kFriendLegend : "") << (blueprint.cleverGuards ? kCleverLegend : "") << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasAny({ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Plan}) ? kPowerLegend : "");
+	text << (blueprint.hasItem(ItemKind::Friend) ? kFriendLegend : "") << (blueprint.cleverGuards ? kCleverLegend : "") << (blueprint.skill != Skill::Normal ? kSkillLegend : "") << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasAny({ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Plan}) ? kPowerLegend : "");
 	text << (hasAny({ItemKind::Medikit, ItemKind::Heart, ItemKind::Armor}) ? kMedicineLegend : "") << (hasAny({ItemKind::Suit, ItemKind::Strength}) ? kSuitLegend : "");
 	text << (isAllLit ? "" : kLightLegend) << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (hasMirrors ? kMirrorLegend : "") << (blueprint.characters ? kCharacterLegend : "");
 	text << "name: " << blueprint.name << '\n';
@@ -901,6 +913,9 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	text << "gravity: " << (blueprint.gravity ? "yes" : "no") << '\n';
 	if (blueprint.cleverGuards) {
 		text << "clever: yes\n";
+	}
+	if (blueprint.skill != Skill::Normal) {
+		text << "skill: " << fileNameOf(blueprint.skill) << '\n';
 	}
 	if (!levers.empty()) {
 		text << "levers:" << levers << '\n';

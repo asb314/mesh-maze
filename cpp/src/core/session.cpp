@@ -94,7 +94,7 @@ double speedOf(MissileKind kind) {
 } // namespace
 
 Session::Session(const Blueprint& blueprint)
-	: m_blueprint(blueprint), m_layout(layoutWithoutSecrets(blueprint)), m_maze(m_layout), m_lights(lightsOf(blueprint)), m_discovery(m_layout.cellCount()) {
+	: m_blueprint(blueprint), m_traits(traitsOf(blueprint.skill)), m_layout(layoutWithoutSecrets(blueprint)), m_maze(m_layout), m_lights(lightsOf(blueprint)), m_discovery(m_layout.cellCount()) {
 	for (int color = 0; color < kMaxDoors; ++color) {
 		const LockPlan& lock = blueprint.locks[color];
 		if (lock.hasDoor() && lock.hasKey()) {
@@ -112,6 +112,7 @@ Session::Session(const Blueprint& blueprint)
 		}
 	}
 	m_hasHearts = blueprint.takesHearts();
+	m_hearts = fullHearts();
 	if (hasGravity()) {
 		for (Maze* maze : {&m_layout, &m_maze, &m_walls}) {
 			markLifts(*maze, blueprint);
@@ -175,7 +176,7 @@ void Session::placeGuards() {
 			});
 		}
 		const std::string seed = "vigilante:" + std::to_string(i) + ":" + m_blueprint.seed;
-		m_guards.emplace_back(m_maze, plan.cell, zone, seed, plan.patrol == Patrol::Route, plan.kind);
+		m_guards.emplace_back(m_maze, plan.cell, zone, seed, plan.patrol == Patrol::Route, plan.kind, m_blueprint.skill);
 		for (int number = 0; number < kBroodSize && plan.kind == GuardKind::Spider; ++number) {
 			m_spiderlings.emplace_back(layout(), plan.cell, number);
 		}
@@ -293,9 +294,12 @@ void Session::step(const PlayerInput& input, double seconds) {
 
 void Session::stepGuards(double seconds) {
 	bool isCaught = false;
-	m_hearts = m_current == m_maze.start ? std::max(m_hearts, kHearts) : m_hearts;
+	m_hearts = m_current == m_maze.start ? std::max(m_hearts, fullHearts()) : m_hearts;
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
 		Guard& guard = m_guards[i];
+		if (canRise(guard)) {
+			guard.rise(m_maze);
+		}
 		if (guard.isFighting() && !m_guards[guard.rival()].isAlive()) {
 			guard.makePeace();
 		}
@@ -305,11 +309,11 @@ void Session::stepGuards(double seconds) {
 		}
 		if (guard.step(layout(), m_walls, hasGravity(), m_position, seconds, sightFrom(guard.position()))) {
 			m_events.push_back(GameEvent::GuardAlerted);
-			if (m_blueprint.cleverGuards) {
+			if (m_blueprint.hasCleverGuards()) {
 				makeNoise(m_current, kCallReach); // da la voz a los demás
 			}
 		}
-		if (const int trail = guard.takeTrail(); trail >= 0 && m_blueprint.cleverGuards) {
+		if (const int trail = guard.takeTrail(); trail >= 0 && m_blueprint.hasCleverGuards()) {
 			searchFrom(guard, trail);
 		}
 		if (guard.takeShot()) {
@@ -322,7 +326,7 @@ void Session::stepGuards(double seconds) {
 			continue;
 		}
 		const bool isWraith = guard.kind() == GuardKind::Wraith;
-		const int bite = isSpider(i) || isWraith ? 1 : guard.kind() == GuardKind::Boss ? 2 : kMostHearts; // los demás lo atrapan
+		const int bite = isSpider(i) || isWraith ? 1 : guard.kind() == GuardKind::Boss ? 2 : mostHearts(); // los demás lo atrapan
 		if (m_hearts > bite) {
 			// Pica y se queda un momento quieta: da tiempo a escapar.
 			m_hearts -= bite;
@@ -335,6 +339,14 @@ void Session::stepGuards(double seconds) {
 	if (isCaught) {
 		sendToStart(GameEvent::Caught);
 	}
+}
+
+// En la dificultad más alta, los que caen se levantan al cabo de un rato en su sitio, si el jugador no está cerca. Si se levantase
+// un jefe, se volvería a cerrar la salida.
+bool Session::canRise(const Guard& guard) const {
+	constexpr double kRiseDistance = 3;
+	const bool isDue = m_traits.riseSeconds > 0 && !guard.isAlive() && guard.secondsDead() > m_traits.riseSeconds;
+	return isDue && guard.kind() != GuardKind::Boss && length(centerOf(m_maze.cellOf(guard.home())) - m_position) > kRiseDistance;
 }
 
 // Mientras se pelea con otro, no hace caso al jugador: es la ocasión de pasar.
@@ -562,7 +574,7 @@ void Session::sendToStart(GameEvent reason) {
 	// De vuelta al principio. Los cristales, lo explorado y el reloj se quedan como estaban.
 	++m_timesCaught;
 	m_events.push_back(reason);
-	m_hearts = std::max(m_hearts, kHearts);
+	m_hearts = std::max(m_hearts, fullHearts());
 	m_heat = 0;
 	m_hasIdol = false; // vuelve a su sitio
 	m_missiles.clear();
@@ -1258,9 +1270,9 @@ void Session::touchThings() {
 bool Session::isNeeded(ItemKind kind) const {
 	switch (kind) {
 	case ItemKind::Medikit:
-		return m_hearts < kHearts;
+		return m_hearts < fullHearts();
 	case ItemKind::Heart:
-		return m_hearts < kMostHearts;
+		return m_hearts < mostHearts();
 	case ItemKind::Armor:
 		return !m_hasArmor;
 	default:
@@ -1322,7 +1334,7 @@ void Session::take(Item& item) {
 		m_events.push_back(GameEvent::MedikitTaken);
 		break;
 	case ItemKind::Heart: // los llena todos y pone uno más
-		m_hearts = kMostHearts;
+		m_hearts = mostHearts();
 		m_events.push_back(GameEvent::HeartTaken);
 		break;
 	case ItemKind::Armor:

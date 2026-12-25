@@ -454,7 +454,8 @@ private:
 		const Maze& maze = m_session.maze();
 		const int clear = sightAt(m_session.blueprint().lights[cell], m_session.isFlashlightOn());
 		for (const Guard& guard : m_session.guards()) {
-			const int sight = isFogBetween(m_session.blueprint(), maze.indexAt(guard.position()), cell) ? std::min(clear, kFogSight) : clear;
+			const int base = isFogBetween(m_session.blueprint(), maze.indexAt(guard.position()), cell) ? std::min(clear, kFogSight) : clear;
+			const auto sight = static_cast<int>(std::lround(base * traitsOf(m_session.blueprint().skill).sight));
 			if (guard.isAlive() && (canSee(maze, m_session.hasGravity(), maze.indexAt(guard.position()), cell, sight) ||
 									canSee(m_session.walls(), m_session.hasGravity(), maze.indexAt(guard.position()), cell, sight))) { // por una ventana
 				return true;

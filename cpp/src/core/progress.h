@@ -3,6 +3,7 @@
 #include "core/difficulty.h"
 #include "core/language.h"
 #include "core/level.h"
+#include "core/skill.h"
 
 #include <map>
 #include <string>
@@ -46,6 +47,9 @@ struct DailyRecord {
 	int bestStreak = 0;
 };
 
+// Con qué nombre se guarda lo hecho en un nivel de la campaña: `n01`, o `n01-nightmare` si no es la dificultad normal.
+std::string recordIdOf(const std::string& levelId, Skill skill);
+
 // Lo que se guarda entre partidas. Es un texto con una cosa por línea, fácil de leer y de arreglar:
 //     level n01 7 23.4
 //     volume 7
@@ -53,11 +57,14 @@ struct Progress {
 	std::map<std::string, LevelRecord> levels; // por Level::id
 	DailyRecord daily;
 	Settings settings;
+	Skill skill = Skill::Normal; // la de la campaña: cada una tiene sus propias estrellas y sus tiempos
 	Difficulty difficulty = Difficulty::Medium; // la de los laberintos al azar
 	// Con Difficulty::Custom, cómo los quiere el jugador.
 	Level freeMaze = {"libre", "Custom", "", 5, "", false, false, Material::Mixed, 3};
 
 	LevelRecord recordOf(const std::string& levelId) const;
+	// La de ese nivel de la campaña, en la dificultad elegida.
+	LevelRecord campaignRecordOf(int levelIndex) const;
 	// Apunta una partida terminada: suma las estrellas y se queda con el mejor tiempo.
 	// Devuelve true si es un récord.
 	bool addResult(const std::string& levelId, unsigned stars, double seconds);
@@ -69,10 +76,10 @@ struct Progress {
 	int streakOn(const std::string& day) const;
 	// Apunta una partida terminada con trucos: abre el nivel siguiente, pero el tiempo no cuenta.
 	void markFinished(const std::string& levelId);
-	// El primer nivel está siempre abierto; los demás, al terminar el anterior o uno posterior. Los hechos a
-	// mano no cierran el paso: con terminar el generado de antes, basta.
+	// El primer nivel está siempre abierto; los demás, al terminar el anterior o uno posterior, en cualquier dificultad. Los
+	// hechos a mano no cierran el paso: con terminar el generado de antes, basta.
 	bool isUnlocked(int levelIndex) const;
-	// Primer nivel sin terminar, o el último si están todos.
+	// Primer nivel sin terminar en la dificultad elegida, o el último si están todos.
 	int nextLevel() const;
 	int starTotal() const;
 

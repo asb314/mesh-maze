@@ -1,13 +1,14 @@
 #include "core/guard.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace meshmaze {
 
 namespace {
 
-// Celdas por segundo. El jugador vuela a 1,9 y anda a 1,7 (movement.cpp): corriendo se escapa.
+// Celdas por segundo, sin contar la dificultad. El jugador vuela a 1,9 y anda a 1,7 (movement.cpp): corriendo se escapa.
 constexpr double kPatrolSpeed = 0.9;
 constexpr double kChaseSpeed = 1.4;
 // Al descubrir al jugador se queda quieto un momento: es la ocasión de echar a correr.
@@ -66,8 +67,8 @@ bool canSee(const Maze& maze, bool gravity, int from, int to, int sight) {
 	return cell >= 0;
 }
 
-Guard::Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed, bool inOrder, GuardKind kind)
-	: m_home(home), m_zone(std::move(zone)), m_inOrder(inOrder), m_random(seed), m_kind(kind), m_health(healthOf(kind)) {
+Guard::Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed, bool inOrder, GuardKind kind, Skill skill)
+	: m_home(home), m_zone(std::move(zone)), m_inOrder(inOrder), m_random(seed), m_kind(kind), m_traits(traitsOf(skill)), m_health(healthOf(kind)) {
 	reset(maze);
 }
 
@@ -81,6 +82,13 @@ void Guard::reset(const Maze& maze) {
 	m_memory = 0;
 	m_rest = 0;
 	m_reload = 0;
+}
+
+void Guard::rise(const Maze& maze) {
+	m_health = healthOf(m_kind);
+	m_dead = 0;
+	m_pain = 0;
+	reset(maze);
 }
 
 // Vuelve a su ronda.
@@ -125,7 +133,7 @@ bool Guard::isStriking() const {
 }
 
 double Guard::chaseSpeed() const {
-	return m_kind == GuardKind::Boss ? kBossSpeed : kChaseSpeed;
+	return (m_kind == GuardKind::Boss ? kBossSpeed : kChaseSpeed) * m_traits.speed;
 }
 
 int Guard::takeTrail() {
@@ -259,7 +267,8 @@ bool Guard::look(const Maze& maze, bool gravity, const Vec3& player, double seco
 	const int playerCell = maze.indexAt(player);
 	// La celda de inicio es un refugio: ahí ni lo ve ni lo sigue.
 	const bool isSafe = playerCell == maze.start;
-	const int reach = m_kind == GuardKind::Boss && sight >= kGuardSight ? kBossSight : sight;
+	const int clear = m_kind == GuardKind::Boss && sight >= kGuardSight ? kBossSight : sight;
+	const auto reach = static_cast<int>(std::lround(clear * m_traits.sight));
 	m_seesPlayer = !isSafe && canSee(maze, gravity, maze.indexAt(position()), playerCell, reach);
 	if (m_seesPlayer) {
 		const bool isDiscovery = m_memory <= 0;
@@ -311,7 +320,8 @@ void Guard::move(const Maze& layout, bool gravity, const Vec3& player, double se
 		return;
 	}
 	const Vec3 goal = centerOf(layout.cellOf(m_target));
-	m_traveler.moveTo(layout, gravity, m_target, goal, (m_isCutting ? chaseSpeed() : m_isSearching ? kSearchSpeed : kPatrolSpeed) * seconds);
+	const double speed = m_isCutting ? chaseSpeed() : (m_isSearching ? kSearchSpeed : kPatrolSpeed) * m_traits.speed;
+	m_traveler.moveTo(layout, gravity, m_target, goal, speed * seconds);
 	if (position() == goal && isLooking() && !m_spots.empty()) {
 		m_target = m_spots.front();
 		m_spots.erase(m_spots.begin());

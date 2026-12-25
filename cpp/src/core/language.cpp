@@ -99,6 +99,12 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	// Laberinto al azar
 	{"Begin", "Empezar"},
 	{"Difficulty", "Dificultad"},
+	{"Normal", "Normal"},
+	{"Nightmare", "Pesadilla"},
+	{"Guards are slower and see less far, and you have one more heart", "Los vigilantes son más lentos y ven menos lejos, y tienes un corazón más"},
+	{"The mazes as they were meant to be", "Los laberintos, tal como se pensaron"},
+	{"Guards are faster, see further, work as a team and get up again", "Los vigilantes son más rápidos, ven más lejos, van en equipo y se vuelven a levantar"},
+	{"skill is 'calm', 'normal' or 'nightmare'", "skill es 'calm', 'normal' o 'nightmare'"},
 	{"Custom", "A mi gusto"},
 	{"Easy", "Fácil"},
 	{"Medium", "Media"},

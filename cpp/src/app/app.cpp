@@ -119,7 +119,9 @@ void App::save() const {
 void App::startLevel(int levelIndex) {
 	m_origin = Origin::Campaign;
 	m_levelIndex = levelIndex;
-	startSession(createBlueprint(campaignLevels()[levelIndex]));
+	Blueprint blueprint = createBlueprint(campaignLevels()[levelIndex]);
+	blueprint.skill = m_progress.skill;
+	startSession(blueprint);
 }
 
 void App::startFreeMaze() {
@@ -220,7 +222,7 @@ void App::startSession(const Blueprint& blueprint) {
 	m_track = {};
 	loadGhost();
 	m_recording = {};
-	m_recording.title = sessionTitle();
+	m_recording.title = titleWithSkill();
 	m_recording.date = today();
 	m_recording.blueprint = blueprint;
 	m_savedSteps = -1;
@@ -311,12 +313,17 @@ void App::restartSession() {
 	startSession(blueprint);
 }
 
+// Con qué nombre se guarda lo de este nivel de la campaña. La dificultad es la de la partida: la del menú puede haber cambiado.
+std::string App::campaignId() const {
+	return recordIdOf(campaignLevels()[m_levelIndex].id, m_session->blueprint().skill);
+}
+
 // Dónde se guarda el recorrido de la mejor partida de este laberinto. Vacío si no se guarda: los del azar no se repiten.
 std::string App::ghostPath() const {
 	if (m_savePath.empty() || m_origin == Origin::Random || m_origin == Origin::Test) {
 		return "";
 	}
-	const std::string name = m_origin == Origin::Campaign ? campaignLevels()[m_levelIndex].id : m_origin == Origin::Daily ? "daily" : levelIdOf(m_session->blueprint());
+	const std::string name = m_origin == Origin::Campaign ? campaignId() : m_origin == Origin::Daily ? "daily" : levelIdOf(m_session->blueprint());
 	return folderOf(m_savePath) + "ghosts/" + name + ".txt";
 }
 
@@ -340,7 +347,7 @@ void App::finishSession() {
 	}
 	if (m_origin == Origin::Campaign || m_origin == Origin::Own) {
 		const bool isOwn = m_origin == Origin::Own;
-		const std::string id = isOwn ? levelIdOf(m_session->blueprint()) : campaignLevels()[m_levelIndex].id;
+		const std::string id = isOwn ? levelIdOf(m_session->blueprint()) : campaignId();
 		if (m_session->hasCheated()) {
 			m_progress.markFinished(id);
 		} else {
@@ -372,6 +379,12 @@ std::string App::sessionTitle() const {
 		break;
 	}
 	return blueprint.name;
+}
+
+// El marcador lleva la dificultad en otra línea; en las grabaciones y al terminar, va con el título.
+std::string App::titleWithSkill() const {
+	const Skill skill = m_session->blueprint().skill;
+	return sessionTitle() + (m_replay || skill == Skill::Normal ? "" : std::string(" · ") + nameSkill(skill));
 }
 
 // Convierte lo que ha pasado en la partida en sonidos.

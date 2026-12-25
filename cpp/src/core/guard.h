@@ -2,6 +2,7 @@
 
 #include "core/maze.h"
 #include "core/random.h"
+#include "core/skill.h"
 #include "core/traveler.h"
 
 #include <algorithm>
@@ -42,8 +43,8 @@ int healthOf(GuardKind kind);
 class Guard {
 public:
 	// `home` es su sitio y `zone`, las celdas entre las que patrulla. Con `inOrder` las recorre una detrás de
-	// otra; si no, al azar, según `seed`.
-	Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed, bool inOrder = false, GuardKind kind = GuardKind::Plain);
+	// otra; si no, al azar, según `seed`. De `skill` depende lo que corre y lo lejos que ve.
+	Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed, bool inOrder = false, GuardKind kind = GuardKind::Plain, Skill skill = Skill::Normal);
 
 	// Avanza un instante. Devuelve true si acaba de descubrir al jugador. `layout` es el laberinto con las
 	// puertas abiertas, por donde se mueve, y `maze`, tal como está ahora, lo que le deja ver. `sight` es a cuántas
@@ -54,6 +55,8 @@ public:
 	void rest(double seconds = kGuardRest);
 	// Vuelve a su sitio y se olvida del jugador. Las heridas no se le curan, y los muertos se quedan donde están.
 	void reset(const Maze& maze);
+	// El que había caído se levanta en su sitio, como nuevo.
+	void rise(const Maze& maze);
 	// Ha oído un disparo en esa celda: si no tiene nada mejor que hacer, va a ver.
 	void hear(const Maze& layout, int cell);
 	// Un cazador va a esa celda, a esperar al jugador. Si ya lo ve, prefiere ir a por él.
@@ -85,6 +88,7 @@ public:
 	std::vector<int> spots() const;									   // y ahí es donde le queda por mirar
 	bool isAiming() const { return m_aim > 0; }						   // está a punto de lanzar una bola
 	GuardKind kind() const { return m_kind; }
+	int home() const { return m_home; }
 	bool isAlive() const { return m_health > 0; }
 	bool isInPain() const { return m_pain > 0; }
 	// Un espectro, menos cuando le dan y al caer: hay que buscarlo en los espejos.
@@ -128,6 +132,7 @@ private:
 	double m_anger = 0; // segundos que le quedan de enfado
 	double m_blow = 0;	// y los que faltan para su próximo golpe
 	GuardKind m_kind;
+	SkillTraits m_traits;
 	int m_health;
 	double m_pain = 0; // segundos que le quedan parado por el último tiro
 	double m_dead = 0; // los que lleva muerto

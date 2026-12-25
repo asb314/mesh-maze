@@ -120,9 +120,12 @@ public:
 	const std::vector<Spiderling>& spiderlings() const { return m_spiderlings; }
 	// Cuántas lleva encima el jugador. Cada una lo frena un poco.
 	int clingingCount() const;
-	// Lo que le queda de vida, hasta kMostHearts. Solo importa si hay algo que la quite.
+	// Lo que le queda de vida. Solo importa si hay algo que la quite.
 	int hearts() const { return m_hearts; }
-	bool hasHearts() const { return m_hasHearts || m_hearts > kHearts; }
+	bool hasHearts() const { return m_hasHearts || m_hearts > fullHearts(); }
+	// Con los que empieza, según la dificultad, y los que puede llegar a tener.
+	int fullHearts() const { return m_traits.hearts; }
+	int mostHearts() const { return fullHearts() + 1; }
 	// Lleva una armadura: el próximo golpe se lo lleva ella.
 	bool hasArmor() const { return m_hasArmor; }
 	// Lo que se ha calentado, de 0 a 1, por estar donde quema el suelo. Al llegar a 1 pierde un corazón.
@@ -274,6 +277,7 @@ private:
 	void stepGuards(double seconds);
 	void callHunters(double seconds);
 	void searchFrom(Guard& guard, int trail);
+	bool canRise(const Guard& guard) const;
 	void duel(std::size_t number, double seconds);
 	void strike(int struck, int striker, int damage);
 	void throwFireball(int thrower, const Vec3& target);
@@ -309,6 +313,7 @@ private:
 	Light lightHere() const { return m_lights[m_current]; }
 
 	Blueprint m_blueprint;
+	SkillTraits m_traits;
 	Maze m_layout;
 	Maze m_maze;
 	Maze m_walls;
@@ -339,7 +344,7 @@ private:
 	std::vector<Crystal> m_crystals;
 	std::vector<Guard> m_guards;
 	std::vector<Spiderling> m_spiderlings; // seguidas las de cada madre, en el orden de m_guards
-	int m_hearts = kHearts;
+	int m_hearts;
 	bool m_hasArmor = false;
 	std::vector<Character> m_characters;
 	std::optional<Friend> m_friend;

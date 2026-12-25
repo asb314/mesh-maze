@@ -64,7 +64,9 @@ TEST_CASE("Todos los niveles: una partida grabada sale igual al repetirla, tambi
 	for (std::size_t i = 0; i < campaignLevels().size(); ++i) {
 		const Level& level = campaignLevels()[i];
 		CAPTURE(level.name);
-		const Recording recording = playWildly(createBlueprint(level), 40, i % 2 == 0 ? Cheats{} : strong);
+		Blueprint blueprint = createBlueprint(level);
+		blueprint.skill = static_cast<Skill>(i % kSkillCount); // de paso, las tres dificultades
+		const Recording recording = playWildly(blueprint, 40, i % 2 == 0 ? Cheats{} : strong);
 		Session first(recording.blueprint);
 		REQUIRE(replay(recording, first));
 		CHECK(first.seconds() == recording.seconds);

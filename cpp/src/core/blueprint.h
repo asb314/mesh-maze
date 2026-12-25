@@ -6,6 +6,7 @@
 #include "core/light.h"
 #include "core/maze.h"
 #include "core/prop.h"
+#include "core/skill.h"
 #include "core/weapon.h"
 
 #include <array>
@@ -119,6 +120,7 @@ struct Blueprint {
 	std::array<TeleportPlan, kMaxTeleports> teleports; // uno por color, como las puertas (teleport.h)
 	std::vector<GuardPlan> guards;
 	bool cleverGuards = false;	 // se avisan unos a otros y buscan al jugador si lo pierden (search.h)
+	Skill skill = Skill::Normal; // la dificultad con la que se juega
 	std::vector<ItemPlan> items; // lo que hay por el suelo: armas, munición, barriles que explotan, poderes...
 	int escapeSeconds = 0;		 // los que hay para salir después de coger el ídolo; 0, según lo lejos que esté (escape.h)
 	std::optional<std::vector<CharacterPlan>> characters; // los personajes, igual que los objetos (ver charactersOf)
@@ -137,6 +139,8 @@ struct Blueprint {
 	// El lanzaclavos que sale de la pared de ese lado de esa celda, hacia dentro o hacia la de detrás; o nullptr.
 	const TrapPlan* findTrap(int cell, int direction) const;
 	bool hasGuard(GuardKind kind) const;
+	// ¿Son astutos los vigilantes, por el plano o por la dificultad?
+	bool hasCleverGuards() const { return cleverGuards || traitsOf(skill).areClever; }
 	// ¿Se encuentra algún arma?
 	bool hasWeapons() const;
 	bool usesAmmo() const; // y alguna es de fuego

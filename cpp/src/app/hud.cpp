@@ -244,6 +244,12 @@ void drawStars(Canvas& canvas, unsigned stars, float size, float x, float y) {
 	}
 }
 
+const char* nameSkill(Skill skill) {
+	const char* names[] = {tr("Calm"), tr("Normal"), tr("Nightmare")};
+	static_assert(std::size(names) == kSkillCount);
+	return names[static_cast<int>(skill)];
+}
+
 std::string describeGuards(const Blueprint& blueprint) {
 	const std::vector<GuardPlan>& guards = blueprint.guards;
 	const auto count = [&](GuardKind kind) { return std::count_if(guards.begin(), guards.end(), [&](const GuardPlan& guard) { return guard.kind == kind; }); };
@@ -251,7 +257,7 @@ std::string describeGuards(const Blueprint& blueprint) {
 	const auto bosses = count(GuardKind::Boss);
 	const auto wraiths = count(GuardKind::Wraith);
 	const auto others = static_cast<long long>(guards.size()) - spiders - bosses - wraiths;
-	const bool areClever = blueprint.cleverGuards;
+	const bool areClever = blueprint.hasCleverGuards();
 	std::string text;
 	if (others > 0) {
 		text = areClever ? trCount(others, "1 clever guard", "{} clever guards") : trCount(others, "1 guard", "{} guards");
@@ -274,7 +280,9 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 	const float middle = canvas.width() / 2;
 	const std::string title = canvas.shorten(fullTitle, 20, middle - 130); // sin llegar al reloj
 
-	std::string rules = session.hasGravity() ? tr("With gravity") : tr("Flying");
+	const Skill skill = session.blueprint().skill;
+	std::string rules = skill == Skill::Normal ? "" : std::string(nameSkill(skill)) + " · ";
+	rules += session.hasGravity() ? tr("With gravity") : tr("Flying");
 	if (const std::string guards = describeGuards(session.blueprint()); !guards.empty()) {
 		rules += " · " + guards;
 	}
@@ -324,7 +332,7 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 		left -= 8;
 	}
 	// Los corazones, si hay arañas o barriles que los quiten, y la armadura, si la lleva.
-	const int hearts = session.hasHearts() ? std::max(kHearts, session.hearts()) : 0;
+	const int hearts = session.hasHearts() ? std::max(session.fullHearts(), session.hearts()) : 0;
 	if (hearts > 0 || session.hasArmor()) {
 		const float width = static_cast<float>(hearts) * 30 + (session.hasArmor() ? 38 : 0) + 14;
 		left -= width;

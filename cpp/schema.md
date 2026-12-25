@@ -62,6 +62,7 @@ cpp/
 | `editor.h` | `Editor`: lo que hace cada herramienta del editor de niveles, deshacer y rehacer |
 | `blueprint_check.h` | revisa un plano: si se puede terminar y qué sobra o falta |
 | `difficulty.h` | `Difficulty` y `createRandomLevel`: inventa un laberinto al azar de una dificultad |
+| `skill.h` | `Skill`: las tres dificultades de la campaña, y qué cambia en cada una (`traitsOf`). La lleva el plano (`Blueprint::skill`) |
 | `daily.h` | el laberinto del día: la fecha como texto, qué dificultad toca (`difficultyOf`) y su receta (`createDailyLevel`) |
 | `ghost.h` | `GhostTrack`: el recorrido de una partida, diez puntos por segundo, para verlo después como un fantasma |
 | `recording.h` | `Recording`: una partida grabada, con su laberinto y todas las órdenes (`Order`) que se le dieron al jugador; `giveOrder` las cumple y `Playback` las repite. Todo lo que hace quien juega pasa por ahí |
@@ -72,7 +73,7 @@ cpp/
 | `discovery.h` | `Discovery`: lo que el jugador ha descubierto, pisándolo o viéndolo; es lo que sale en el mapa. También si se ve un punto desde otro (`isInSight`) |
 | `session.h` | `Session`: una partida, con jugador, cristales, llaves, puertas, secretos, ventanas, vigilantes, arañas y corazones, personajes, linterna, armas, barriles, reloj, pista y estrellas |
 | `hearing.h` | con qué fuerza llegan a cada oído los vigilantes y la salida, y cuánto eco hay |
-| `progress.h` | `Progress`: lo que se guarda entre partidas |
+| `progress.h` | `Progress`: lo que se guarda entre partidas. Las estrellas y los tiempos de la campaña, por dificultad (`recordIdOf`) |
 
 ## render, audio y app
 
@@ -228,8 +229,8 @@ cpp/
 - `App` tiene los trucos (`Cheats`) y se los pasa a `Session`, que aplica los de la partida. La velocidad y el mapa
   entero los aplica `App`.
 - `progress.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Van por nombre
-  interno (`n01` a `n21`, generados; `h01` a `h35`, hechos a mano), así que se puede cambiar el orden. Los niveles
-  propios van igual, con un número sacado de su contenido.
+  interno (`n01` a `n21`, generados; `h01` a `h35`, hechos a mano), así que se puede cambiar el orden, y con la dificultad detrás si no es la
+  normal (`n01-nightmare`). Los niveles propios van igual, con un número sacado de su contenido.
 - `ghosts/*.txt`: la mejor partida de cada laberinto: de cuál es y, en cada línea, el sitio y el giro en centésimas.
 - `recordings/*.txt`: las partidas grabadas: título, fecha, tiempo y estrellas; una orden por línea (`s` pasos, `t` giros, `k` dónde
   tiene que estar...); y, desde `level`, el laberinto, escrito como los niveles.

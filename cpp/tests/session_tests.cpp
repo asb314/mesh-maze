@@ -3,7 +3,11 @@
 #include "doctest/doctest.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <iterator>
 #include <set>
+#include <sstream>
+#include <string>
 
 using namespace meshmaze;
 
@@ -66,7 +70,69 @@ bool leave(Session& session) {
 	return isBeside ? Bot(session).goTo(exit) : Bot(session).sneakTo(exit);
 }
 
+// En las otras dos dificultades, los vigilantes están en otro sitio a cada momento y en algunos niveles el camino de siempre no vale.
+// Aquí hay uno que sí: las celdas por las que pasa, `wait` para esperar medio segundo y `open` para abrir la puerta de al lado.
+struct Walkthrough {
+	std::string level;
+	Skill skill;
+	std::string steps;
+};
+const Walkthrough kWalkthroughs[] = {
+	{"h05", Skill::Calm, "2,0,1 4,0,0 7,0,0 4,0,0 2,0,1 2,0,4 5,0,4 7,0,3 9,0,2 7,1,2 6,1,4 3,1,4 2,1,3 4,1,4 7,1,4 7,1,1 5,1,0 2,1,0 2,1,3 4,1,4 open 4,1,6"},
+	{"h05", Skill::Nightmare, "2,0,3 4,0,4 7,0,4 4,0,4 2,0,3 2,0,0 5,0,0 7,0,1 9,0,2 7,1,2 wait wait wait wait 8,1,0 5,1,0 2,1,0 2,1,3 4,1,4 open 4,1,6"},
+	{"h13", Skill::Nightmare, "2,0,2 5,0,2 8,0,2 8,0,5 8,1,5 8,1,2 5,1,2 2,1,2 0,1,3 0,1,5"},
+	{"h16", Skill::Nightmare, "0,0,2 1,0,3 wait wait wait wait 0,0,1 wait wait wait wait 2,0,0 5,0,0 7,0,1 9,0,2 7,0,3"},
+	{"h20", Skill::Calm, "3,1,2 4,1,0 7,1,0 8,0,1 6,0,0 3,0,0 wait 2,0,2 0,0,2 3,0,2 6,0,2 8,0,1 7,1,0 4,1,0 3,1,2 1,1,3 0,1,3"},
+	{"h20", Skill::Nightmare, "3,1,2 4,1,0 7,1,0 8,0,1 7,0,1 8,1,1 6,0,1 4,0,2 1,0,2 0,0,2 3,0,2 4,0,0 6,0,1 8,1,1 6,1,0 4,1,1 2,1,2 0,1,3"},
+	{"h24", Skill::Calm, "0,0,0 0,0,3 wait 2,0,4 5,0,4 8,0,4 8,0,1 6,0,0 3,0,0 2,0,0 open 1,0,1"},
+	{"h26", Skill::Nightmare, "0,0,1 wait wait wait wait 1,0,0 3,0,1 5,0,0 8,0,0 10,0,1 9,0,3 6,0,3"},
+	{"h27", Skill::Calm, "2,0,1 4,0,0 7,0,0 10,0,0 9,0,2 6,0,2 3,0,2 0,0,2 1,0,4 4,0,4 7,0,4 10,0,4 10,0,6 wait 10,0,4 9,0,5 wait wait wait wait 9,0,6 6,0,6 3,0,6 0,0,6"},
+	{"h27", Skill::Nightmare, "2,0,1 4,0,0 7,0,0 10,0,0 9,0,2 6,0,2 3,0,2 0,0,2 wait wait wait wait 1,0,4 wait 4,0,4 wait wait wait wait 7,0,4 10,0,4 9,0,6 6,0,6 3,0,6 0,0,6"},
+	{"h31", Skill::Calm, "2,0,2 3,0,1 1,0,2 2,0,0 wait wait wait wait 4,0,1 7,0,1 8,0,2"},
+	{"h35", Skill::Nightmare, "2,0,4 4,0,5 6,0,6 3,0,6 0,0,6 0,0,4"},
+};
+
+bool play(Session& session, const std::string& steps) {
+	Bot bot(session);
+	std::istringstream words(steps);
+	for (std::string word; words >> word;) {
+		if (word == "wait") {
+			for (int frame = 0; frame < 60; ++frame) {
+				session.step({0.001, 0, false, false}, 1.0 / 120);
+			}
+			continue;
+		}
+		Cell cell;
+		if (word == "open" ? !bot.openDoors() : std::sscanf(word.c_str(), "%d,%d,%d", &cell[0], &cell[1], &cell[2]) != 3 || !bot.goTo(session.maze().indexOf(cell))) {
+			return false;
+		}
+	}
+	return session.timesCaught() == 0;
+}
+
+// Con esa dificultad se puede llegar a la salida, aunque lo atrapen por el camino.
+void checkCampaign(Skill skill) {
+	for (const Level& level : campaignLevels()) {
+		CAPTURE(level.name);
+		Blueprint blueprint = createBlueprint(level);
+		blueprint.skill = skill;
+		Session session(blueprint);
+		const auto isIt = [&](const Walkthrough& plan) { return plan.level == level.id && plan.skill == skill; };
+		const auto* plan = std::find_if(std::begin(kWalkthroughs), std::end(kWalkthroughs), isIt);
+		CHECK((plan != std::end(kWalkthroughs) ? play(session, plan->steps) : reachDoorstep(session, level) && leave(session)));
+		CHECK(session.isFinished());
+	}
+}
+
 } // namespace
+
+TEST_CASE("Tranquila: la campaña se puede terminar") {
+	checkCampaign(Skill::Calm);
+}
+
+TEST_CASE("Pesadilla: la campaña se puede terminar") {
+	checkCampaign(Skill::Nightmare);
+}
 
 TEST_CASE("Todos los niveles se pueden terminar con las tres estrellas") {
 	std::set<std::string> ids;

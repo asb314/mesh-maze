@@ -119,10 +119,12 @@ private:
 	void applySettings();
 	bool isMenuScreen() const;
 	bool isInControl() const;
+	std::string campaignId() const;
 	std::string ghostPath() const;
 	void loadGhost();
 	void saveGhost() const;
 	std::string sessionTitle() const;
+	std::string titleWithSkill() const;
 	std::string nameControls(const std::string& text) const;
 	void drawEditor(int width, int height);
 	Camera drawWorld(int width, int height, const std::vector<int>& hint);

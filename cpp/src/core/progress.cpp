@@ -10,9 +10,17 @@
 
 namespace meshmaze {
 
+std::string recordIdOf(const std::string& levelId, Skill skill) {
+	return skill == Skill::Normal ? levelId : levelId + '-' + fileNameOf(skill);
+}
+
 LevelRecord Progress::recordOf(const std::string& levelId) const {
 	const auto found = levels.find(levelId);
 	return found == levels.end() ? LevelRecord{} : found->second;
+}
+
+LevelRecord Progress::campaignRecordOf(int levelIndex) const {
+	return recordOf(recordIdOf(campaignLevels()[levelIndex].id, skill));
 }
 
 namespace {
@@ -60,15 +68,20 @@ bool Progress::isUnlocked(int levelIndex) const {
 	while (previous >= 0 && all[previous].drawing) {
 		--previous;
 	}
-	return previous < 0 || std::any_of(all.begin() + previous, all.end(), [this](const Level& level) {
-		return (recordOf(level.id).stars & StarExit) != 0;
-	});
+	const auto isFinished = [this](const Level& level) {
+		unsigned stars = 0;
+		for (int any = 0; any < kSkillCount; ++any) {
+			stars |= recordOf(recordIdOf(level.id, static_cast<Skill>(any))).stars;
+		}
+		return (stars & StarExit) != 0;
+	};
+	return previous < 0 || std::any_of(all.begin() + previous, all.end(), isFinished);
 }
 
 int Progress::nextLevel() const {
 	const int count = static_cast<int>(campaignLevels().size());
 	for (int i = 0; i < count; ++i) {
-		if (recordOf(campaignLevels()[i].id).stars == 0) {
+		if (campaignRecordOf(i).stars == 0) {
 			return i;
 		}
 	}
@@ -77,8 +90,8 @@ int Progress::nextLevel() const {
 
 int Progress::starTotal() const {
 	int total = 0;
-	for (const Level& level : campaignLevels()) {
-		total += std::popcount(recordOf(level.id).stars);
+	for (int i = 0; i < static_cast<int>(campaignLevels().size()); ++i) {
+		total += std::popcount(campaignRecordOf(i).stars);
 	}
 	return total;
 }
@@ -105,6 +118,7 @@ std::string Progress::toText() const {
 	text << "reflections " << settings.reflections << '\n';
 	text << "map3d " << settings.is3dMap << '\n';
 	text << "ghost " << settings.showGhost << '\n';
+	text << "skill " << static_cast<int>(skill) << '\n';
 	text << "difficulty " << static_cast<int>(difficulty) << '\n';
 	text << "free " << freeMaze.size << ' ' << freeMaze.gravity << ' ' << freeMaze.longCorridors << ' '
 		 << static_cast<int>(freeMaze.material) << ' ' << freeMaze.guards << ' '
@@ -174,6 +188,8 @@ Progress Progress::fromText(const std::string& text) {
 			settings.is3dMap = value != 0;
 		} else if (name == "ghost") {
 			settings.showGhost = value != 0;
+		} else if (name == "skill") {
+			progress.skill = static_cast<Skill>(std::clamp(value, 0, kSkillCount - 1));
 		} else if (name == "difficulty") {
 			progress.difficulty = static_cast<Difficulty>(std::clamp(value, 0, kDifficultyCount - 1));
 		} else if (name == "free" && values.size() >= 4) {

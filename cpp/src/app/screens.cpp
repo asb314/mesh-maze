@@ -51,6 +51,16 @@ const char* describeDifficulty(Difficulty difficulty) {
 	return texts[static_cast<int>(difficulty)];
 }
 
+const char* describeSkill(Skill skill) {
+	const char* texts[] = {
+		tr("Guards are slower and see less far, and you have one more heart"),
+		tr("The mazes as they were meant to be"),
+		tr("Guards are faster, see further, work as a team and get up again"),
+	};
+	static_assert(std::size(texts) == kSkillCount);
+	return texts[static_cast<int>(skill)];
+}
+
 std::string describeRecord(const LevelRecord& record) {
 	if (record.bestSeconds > 0) {
 		return formatTime(record.bestSeconds, true);
@@ -133,6 +143,11 @@ void App::buildMenu() {
 		m_menu.setItems({
 			{first, [this, next] { startLevel(next); }},
 			{tr("Choose level"), open(Screen::Levels)},
+			{tr("Difficulty"), {}, nameSkill(m_progress.skill), [this](int step) {
+				 m_progress.skill = cycle(m_progress.skill, step, kSkillCount);
+				 save();
+				 buildMenu();
+			 }},
 			{tr("Random maze"), open(Screen::FreeMaze)},
 			{tr("Maze of the day"), [this] { startDailyMaze(); }},
 			{tr("My levels"), [this] {
@@ -663,7 +678,9 @@ void App::drawScreen() {
 void App::drawTitle() {
 	const float middle = m_canvas.width() / 2;
 	m_canvas.drawText("MESH MAZE", 84, middle, 44, palette::kText, Align::Center);
-	m_canvas.drawText(tr("A maze in all three dimensions"), 22, middle, 152, palette::kTextDim, Align::Center);
+	const bool isOnSkill = static_cast<bool>(m_menu.items()[m_menu.selected()].change); // el único ajuste que hay aquí
+	const char* subtitle = isOnSkill ? describeSkill(m_progress.skill) : tr("A maze in all three dimensions");
+	m_canvas.drawText(subtitle, 22, middle, 152, palette::kTextDim, Align::Center);
 	m_menu.placeRows(middle, 206, 360, 626);
 	m_menu.drawRows(m_canvas);
 	const int total = static_cast<int>(campaignLevels().size()) * 3;
@@ -673,12 +690,13 @@ void App::drawTitle() {
 
 void App::drawLevels() {
 	const float middle = m_canvas.width() / 2;
-	m_canvas.drawText(tr("Choose level"), 44, middle, 40, palette::kText, Align::Center);
+	const std::string skill = m_progress.skill == Skill::Normal ? "" : std::string(" · ") + nameSkill(m_progress.skill);
+	m_canvas.drawText(tr("Choose level") + skill, 44, middle, 40, palette::kText, Align::Center);
 	m_menu.placeCards(middle, 96, 146, 46);
 	for (int i = 0; i < static_cast<int>(m_menu.items().size()); ++i) {
 		const MenuItem& item = m_menu.items()[i];
 		const Rect& rect = item.rect;
-		const LevelRecord record = m_progress.recordOf(campaignLevels()[i].id);
+		const LevelRecord record = m_progress.campaignRecordOf(i);
 		const float cardMiddle = rect.x + rect.w / 2;
 		m_canvas.fillRect(rect, i == m_menu.selected() ? palette::kButtonSelected : palette::kButton, 12);
 		const Rgba& color = item.enabled ? palette::kText : palette::kTextOff;
@@ -806,7 +824,7 @@ void App::drawWon() {
 	m_canvas.fillRect({card.x - 3, card.y - 3, card.w + 6, card.h + 6}, palette::kGold, 19);
 	m_canvas.fillRect(card, palette::kDark, 16);
 	m_canvas.drawText(tr("You reached the exit!"), 38, middle, 78, palette::kGold, Align::Center);
-	std::string title = sessionTitle();
+	std::string title = titleWithSkill();
 	if (const int times = session.timesCaught(); times > 0) {
 		title += " · " + trCount(times, "caught once", "caught {} times");
 	}
