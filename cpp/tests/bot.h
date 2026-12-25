@@ -62,18 +62,20 @@ public:
 			}
 			const int here = m_session.currentCell();
 			// Si lleva mucho esperando se arriesga más: mira solo los próximos pasos y se conforma con que no
-			// lo vean, aunque pase cerca. Invisible, solo cuida de no chocarse.
+			// lo vean, aunque pase cerca. Invisible, solo cuida de no chocarse; y si no queda otra, pasa corriendo por delante.
 			const bool isUnseen = m_session.hasPower(Power::Invisibility);
+			const bool isRunning = waited > 16;
 			const bool isBold = waited > 8 || isUnseen || (isQuiet && !m_session.isChased());
 			if (isBold) {
 				for (std::size_t i = 0; i < gap.size(); ++i) {
-					gap[i] = gap[i] <= (isUnseen ? 0 : 1) || isSeen(static_cast<int>(i)) ? std::min(gap[i], 2) : std::max(gap[i], 3);
+					gap[i] = gap[i] <= (isUnseen || isRunning ? 0 : 1) || (!isRunning && isSeen(static_cast<int>(i))) ? std::min(gap[i], 2) : std::max(gap[i], 3);
 				}
 			}
 			int next = stepAvoiding(here, goal, gap, isBold ? 3 : 6);
 			if (next < 0) {
 				next = here;
 				const std::vector<bool>& burning = m_session.blueprint().burning;
+				waited += 0.2;
 				int safest = burning[here] ? -1 : gap[here]; // donde quema no se espera: a donde sea
 				for (int direction = 0; direction < kDirectionCount; ++direction) {
 					const int side = maze.hasLink(here, direction) ? maze.neighborOf(here, direction) : here;
@@ -140,7 +142,7 @@ public:
 			for (const Secret& secret : m_session.secrets()) {
 				const int beyond = maze.neighborOf(secret.cell, secret.direction);
 				for (const auto& [cell, way] : {std::pair{secret.cell, secret.direction}, {beyond, oppositeOf(secret.direction)}}) {
-					if (!secret.isFound && !secret.isCracked && side < 0 && !findPath(maze, m_session.currentCell(), cell).empty()) {
+					if (!secret.isFound && !secret.isCracked && !secret.isAmbush && side < 0 && !findPath(maze, m_session.currentCell(), cell).empty()) {
 						side = cell;
 						direction = way;
 					}
@@ -148,7 +150,7 @@ public:
 			}
 			if (side < 0) {
 				const std::vector<Secret>& secrets = m_session.secrets();
-				return std::all_of(secrets.begin(), secrets.end(), [](const Secret& secret) { return secret.isFound || secret.isCracked; });
+				return std::all_of(secrets.begin(), secrets.end(), [](const Secret& secret) { return secret.isFound || secret.isCracked || secret.isAmbush; });
 			}
 			if (!sneakTo(side)) {
 				return false;

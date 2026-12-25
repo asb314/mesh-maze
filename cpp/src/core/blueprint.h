@@ -57,12 +57,13 @@ struct DoorPlan {
 	int direction = East;
 	bool isSecret = false; // parece una pared hasta que la empujan (secret.h); nunca en un suelo o un techo
 	bool isCracked = false; // de las secretas, la que no se empuja: es una pared agrietada, y la tira una explosión (barrel.h)
+	bool isAmbush = false;	// y esta se abre sola, cuando el jugador coge lo que tiene más cerca (ambush.h)
 
 	bool operator==(const DoorPlan&) const = default;
 };
 
 // La que tapa ese paso, dicha siempre igual: se vea desde el lado que se vea.
-DoorPlan doorAt(const Maze& maze, int cell, int direction, bool isSecret = false, bool isCracked = false);
+DoorPlan doorAt(const Maze& maze, int cell, int direction, bool isSecret = false, bool isCracked = false, bool isAmbush = false);
 
 // Una ventana en esa pared (window.h). Nunca en un suelo o un techo.
 struct WindowPlan {

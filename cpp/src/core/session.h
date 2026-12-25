@@ -36,6 +36,7 @@ enum class GameEvent {
 	DoorMoved, SecretFound, WallPushed, WeaponTaken, AmmoTaken, WeaponChanged, PistolFired, ShotgunFired, GunEmpty, EnemyHurt, EnemyKilled,
 	GlassBroken, CrackPushed, Exploded, Blasted, BlownUp, LeverPulled, Teleported, Burned, BurnedUp, LiftMoved,
 	IdolTaken, ExitBlocked, EscapeTick, TimeOut, InvisibilityTaken, NightVisionTaken, PlanTaken, PowerEnded,
+	AmbushSprung,
 };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita
@@ -131,7 +132,9 @@ public:
 	// Las puertas sin llave.
 	const std::vector<Door>& doors() const { return m_doors; }
 	const std::vector<Secret>& secrets() const { return m_secrets; }
+	// Los secretos encontrados, y los que hay. Las emboscadas no cuentan: no hay que buscarlas.
 	int foundSecrets() const;
+	int secretCount() const;
 	const std::vector<Window>& windows() const { return m_windows; }
 	// Puerta cerrada que el jugador tiene delante sin su llave, o -1.
 	int blockingLock() const { return m_blockingLock; }
@@ -225,6 +228,7 @@ private:
 	void touchDoors(double seconds);
 	bool isInDoorway(const Door& door) const;
 	void raiseSecrets(double seconds);
+	void spring(int cell);
 	void stepGuards(double seconds);
 	void stepSpiderlings(double seconds);
 	void sendToStart(GameEvent reason);

@@ -1,5 +1,6 @@
 #include "core/session.h"
 
+#include "core/ambush.h"
 #include "core/escape.h"
 
 #include <algorithm>
@@ -33,6 +34,7 @@ constexpr double kBarrelRadius = 0.17;
 // Puntos de vida que quita una explosión: a un vigilante lo mata, y a una araña grande casi.
 constexpr int kBlastDamage = 6;
 constexpr double kBlastClose = 0.8; // más cerca que esto, al jugador le quita dos corazones en vez de uno
+constexpr int kAmbushNoise = 12;	// a cuántos pasos oye al jugador quien lo esperaba detrás de una pared
 constexpr int kBlastNoise = 20;		// a cuántos pasos se oye
 constexpr double kBarrelNotice = 4; // desde donde se avisa de lo que hace un barril
 // Lo que pasa entre dos chasquidos cuando no queda munición.
@@ -78,7 +80,7 @@ Session::Session(const Blueprint& blueprint)
 	m_walls = m_maze;
 	for (const DoorPlan& door : blueprint.doors) {
 		if (door.isSecret) {
-			m_secrets.push_back({.cell = door.cell, .direction = door.direction, .isCracked = door.isCracked});
+			m_secrets.push_back({.cell = door.cell, .direction = door.direction, .isCracked = door.isCracked, .isAmbush = door.isAmbush, .trigger = door.isAmbush ? triggerOf(blueprint, door) : -1});
 		} else {
 			m_doors.push_back({door.cell, door.direction});
 			setLink(m_walls, door.cell, door.direction, false);
@@ -714,6 +716,7 @@ void Session::touchThings() {
 		if (!crystal.taken && length(m_position - centerOf(m_maze.cellOf(crystal.cell))) < kReach) {
 			crystal.taken = true;
 			m_events.push_back(GameEvent::CrystalTaken);
+			spring(crystal.cell);
 		}
 	}
 	if (!m_hasFlashlight && length(m_position - centerOf(m_maze.cellOf(m_blueprint.flashlight))) < kReach) {
@@ -739,6 +742,7 @@ void Session::touchThings() {
 
 void Session::take(Item& item) {
 	item.taken = true;
+	spring(item.cell);
 	const auto start = [&](Power power, GameEvent event) {
 		m_powerLeft[static_cast<int>(power)] = kPowerSeconds[static_cast<int>(power)];
 		m_events.push_back(event);
@@ -824,6 +828,9 @@ void Session::touchLocks(double seconds) {
 		if (!lock.hasKey && (isAtKey || m_cheats.has(Cheat::Keys))) {
 			lock.hasKey = true;
 			m_events.push_back(GameEvent::KeyTaken);
+			if (isAtKey) {
+				spring(lock.keyCell);
+			}
 		}
 		if (lock.isOpen) {
 			lock.openness = std::min(1.0, lock.openness + seconds / kDoorSeconds);
@@ -895,6 +902,7 @@ void Session::push() {
 		m_lastLever = lever;
 		openLock(m_locks[lever]);
 		m_events.push_back(GameEvent::LeverPulled);
+		spring(m_locks[lever].keyCell);
 		return;
 	}
 	// La primera pared de su celda a la que se llega yendo recto hacia donde mira. Mire arriba o abajo, da igual.
@@ -916,13 +924,23 @@ void Session::push() {
 	const auto found = std::find_if(m_secrets.begin(), m_secrets.end(), [&](const Secret& secret) {
 		return m_layout.joins(secret.cell, secret.direction, m_current, m_layout.neighborOf(m_current, direction));
 	});
-	if (found == m_secrets.end()) {
+	if (found == m_secrets.end() || found->isAmbush) {
 		m_events.push_back(GameEvent::WallPushed);
 	} else if (found->isCracked) {
 		m_events.push_back(GameEvent::CrackPushed);
 	} else if (!found->isFound) {
 		found->isFound = true;
 		m_events.push_back(GameEvent::SecretFound);
+	}
+}
+
+// El jugador ha cogido lo que hay en esa celda: se abren las paredes que lo esperaban.
+void Session::spring(int cell) {
+	for (Secret& secret : m_secrets) {
+		if (secret.isAmbush && !secret.isFound && secret.trigger == cell) {
+			secret.isFound = true;
+			m_events.push_back(GameEvent::AmbushSprung);
+		}
 	}
 }
 
@@ -935,12 +953,19 @@ void Session::raiseSecrets(double seconds) {
 		secret.openness = std::min(1.0, secret.openness + seconds / kSecretSeconds);
 		if (secret.openness >= kSecretGap && !m_layout.hasLink(secret.cell, secret.direction)) {
 			openSecret(secret);
+			if (secret.isAmbush) {
+				makeNoise(m_current, kAmbushNoise); // sale a por él
+			}
 		}
 	}
 }
 
 int Session::foundSecrets() const {
-	return static_cast<int>(std::count_if(m_secrets.begin(), m_secrets.end(), [](const Secret& secret) { return secret.isFound; }));
+	return static_cast<int>(std::count_if(m_secrets.begin(), m_secrets.end(), [](const Secret& secret) { return secret.isFound && !secret.isAmbush; }));
+}
+
+int Session::secretCount() const {
+	return static_cast<int>(std::count_if(m_secrets.begin(), m_secrets.end(), [](const Secret& secret) { return !secret.isAmbush; }));
 }
 
 std::vector<int> Session::hintPath() const {

@@ -1,5 +1,6 @@
 #include "core/blueprint.h"
 
+#include "core/ambush.h"
 #include "core/barrel.h"
 #include "core/blueprint_text.h"
 #include "core/decor.h"
@@ -145,9 +146,9 @@ std::vector<CharacterPlan> placeCharacters(const Blueprint& blueprint) {
 
 } // namespace
 
-DoorPlan doorAt(const Maze& maze, int cell, int direction, bool isSecret, bool isCracked) {
+DoorPlan doorAt(const Maze& maze, int cell, int direction, bool isSecret, bool isCracked, bool isAmbush) {
 	const bool isHere = signOf(direction) > 0;
-	return {isHere ? cell : maze.neighborOf(cell, direction), isHere ? direction : oppositeOf(direction), isSecret, isCracked};
+	return {isHere ? cell : maze.neighborOf(cell, direction), isHere ? direction : oppositeOf(direction), isSecret, isCracked, isAmbush};
 }
 
 WindowPlan windowAt(const Maze& maze, int cell, int direction, bool hasGlass) {
@@ -412,6 +413,7 @@ Blueprint createBlueprint(const Level& level) {
 		placeIdol(blueprint);
 	}
 	placePowers(blueprint, level.powers);
+	placeAmbushes(blueprint, level.ambushes);
 	return blueprint;
 }
 

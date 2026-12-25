@@ -347,6 +347,10 @@ void App::playEvents() {
 			m_sounds.play(Sound::Secret);
 			m_notices.showSecret();
 			break;
+		case GameEvent::AmbushSprung:
+			m_sounds.play(Sound::Ambush);
+			m_notices.showAmbush();
+			break;
 		case GameEvent::WallPushed:
 			m_sounds.play(Sound::Push);
 			break;

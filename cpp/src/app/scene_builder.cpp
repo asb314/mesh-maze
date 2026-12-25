@@ -787,7 +787,7 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 	// Las secretas, cuando se han encontrado. Con el truco del mapa, todas. Una agrietada, en cuanto se ve.
 	for (const Secret& secret : session.secrets()) {
 		if (showAll || secret.isFound || (secret.isCracked && isSideShown(secret.cell, secret.direction))) {
-			addFrame(scene, session, secret.cell, secret.direction, 0.55, secret.isCracked ? palette::kCrack : palette::kSecret, 2.5);
+			addFrame(scene, session, secret.cell, secret.direction, 0.55, secret.isCracked ? palette::kCrack : secret.isAmbush ? palette::kAmbush : palette::kSecret, 2.5);
 		}
 	}
 	// Los ascensores, un cuadrado amarillo entre las dos plantas.

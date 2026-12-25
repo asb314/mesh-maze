@@ -53,12 +53,13 @@ inline constexpr Color3 kLid = {0.36f, 0.38f, 0.4f};
 inline constexpr Color3 kPlainDoor = {0.72f, 0.55f, 0.36f};
 inline constexpr Color3 kSecret = {1.0f, 0.42f, 0.72f}; // y las secretas
 inline constexpr Color3 kCrack = {0.86f, 0.3f, 0.12f}; // las paredes agrietadas
+inline constexpr Color3 kAmbush = {0.75f, 0.08f, 0.2f}; // y las de las emboscadas
 
 inline constexpr Color3 kGlass = {0.5f, 0.85f, 1.0f}; // las ventanas, con vidrio
 inline constexpr Color3 kOpenWindow = {0.42f, 0.55f, 0.95f}; // y sin él
 
 inline constexpr Rgba lockRgba(int lock) { // también vale con kNoColor y los que siguen (editor.h)
-	const Color3 others[] = {kPlainDoor, kSecret, kCrack, kGlass, kOpenWindow};
+	const Color3 others[] = {kPlainDoor, kSecret, kCrack, kAmbush, kGlass, kOpenWindow};
 	const Color3& color = lock < kMaxDoors ? kLocks[lock] : others[lock - kMaxDoors];
 	return {color[0], color[1], color[2]};
 }

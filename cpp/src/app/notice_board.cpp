@@ -87,6 +87,10 @@ void NoticeBoard::showCrack() {
 	m_crackLeft = kSecretSeconds;
 }
 
+void NoticeBoard::showAmbush() {
+	m_ambushLeft = kHurtSeconds;
+}
+
 void NoticeBoard::showFlashlight() {
 	m_flashlightLeft = kTipSeconds;
 }
@@ -152,6 +156,7 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	m_flashlightLeft -= seconds;
 	m_secretLeft -= seconds;
 	m_crackLeft -= seconds;
+	m_ambushLeft -= seconds;
 	m_weaponLeft -= seconds;
 	m_emptyLeft -= seconds;
 	m_leverLeft -= seconds;
@@ -176,8 +181,10 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 	} else if (m_hurtLeft > 0) {
 		flash(m_hurtLeft - kHurtSeconds + 0.5, 0.7);
 		show(describeHurt(m_hurtBy, session.hearts()), m_hurtLeft);
+	} else if (m_ambushLeft > 0) {
+		show(tr("An ambush! A wall is opening"), m_ambushLeft);
 	} else if (m_secretLeft > 0) {
-		show(tr("A secret is revealed! {} of {}", session.foundSecrets(), session.secrets().size()), m_secretLeft);
+		show(tr("A secret is revealed! {} of {}", session.foundSecrets(), session.secretCount()), m_secretLeft);
 	} else if (m_itemLeft > 0) {
 		show(describeItem(m_item), m_itemLeft);
 	} else if (m_closedLeft > 0 && session.needsIdol()) {

@@ -185,10 +185,12 @@ void EditorScreen::place(float width) {
 
 void EditorScreen::placeToolOptions(float x, float y, float width) {
 	const Blueprint& plan = blueprint();
+	// Las listas largas van más apretadas, para que quepan.
+	const bool isLong = m_editor.tool == Tool::Crystal || m_editor.tool == Tool::Lock;
 	const auto addSample = [&](const std::string& label, const Rgba& color, bool isOn, std::function<void()> press) {
-		addButton({x, y, width, kRow}, label, std::move(press), isOn);
+		addButton({x, y, width, isLong ? kSmallRow : kRow}, label, std::move(press), isOn);
 		m_buttons.back().color = color;
-		y += kRow + kGap;
+		y += isLong ? kSmallRow + kSmallGap : kRow + kGap;
 	};
 	if (m_editor.tool == Tool::Hatch) {
 		addSample(tr("Way up"), palette::kPlanHatch, m_editor.way == kLadderWay, [this] { m_editor.way = kLadderWay; });
@@ -242,12 +244,6 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 			y += 27 + kGap;
 		}
 	} else if (m_editor.tool == Tool::Crystal) {
-		// Más apretada que las demás, para que quepa.
-		const auto addSample = [&](const char* label, const Rgba& color, bool isOn, std::function<void()> press) {
-			addButton({x, y, width, kSmallRow}, label, std::move(press), isOn);
-			m_buttons.back().color = color;
-			y += kSmallRow + kSmallGap;
-		};
 		addSample(tr("Crystal"), palette::kCyan, !m_editor.item, [this] { m_editor.item.reset(); });
 		const char* names[] = {
 			nameWeapon(Weapon::Pistol), nameWeapon(Weapon::Shotgun), tr("Ammunition"), tr("Explosive barrel"), tr("Idol: final escape"), tr("Invisibility"), tr("Night vision"), tr("Floor plan"),
@@ -263,7 +259,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		}
 	} else if (m_editor.tool == Tool::Lock) {
 		for (int color = 0; color < kLockOptionCount; ++color) {
-			const char* others[] = {tr("no key"), tr("secret"), tr("cracked"), tr("window"), tr("no glass")};
+			const char* others[] = {tr("no key"), tr("secret"), tr("cracked"), tr("ambush"), tr("window"), tr("no glass")};
 			static_assert(kMaxDoors + std::size(others) == kLockOptionCount);
 			const char* name = color < kMaxDoors ? nameLock(color) : others[color - kMaxDoors];
 			addSample(name, palette::lockRgba(color), m_editor.lock == color, [this, color] { m_editor.lock = color; });
@@ -777,7 +773,10 @@ std::string EditorScreen::helpText() const {
 	if (m_editor.tool == Tool::Crystal && m_editor.item == ItemKind::Idol) {
 		return tr("Click: the exit stays closed until someone takes it, and then the clock runs down. There is only one · Right button: remove");
 	}
-	if (m_editor.tool == Tool::Lock && m_editor.lock > kCrackColor) {
+	if (m_editor.tool == Tool::Lock && m_editor.lock == kAmbushColor) {
+		return tr("Click near a side of the cell: a wall that opens when the player takes the nearest thing · Right button: remove");
+	}
+	if (m_editor.tool == Tool::Lock && m_editor.lock > kAmbushColor) {
 		return tr("Click near a side of the cell: a window. In an outer wall it shows the landscape · Right button: remove");
 	}
 	return textOf(m_editor.tool).help;

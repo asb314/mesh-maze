@@ -54,6 +54,7 @@ struct Level {
 	int lifts = 0; // ascensores, en lugar de escaleras; solo con gravedad
 	bool hasIdol = false; // hay que coger el ídolo y salir corriendo (escape.h)
 	int powers = 0;		  // los que hay por el suelo (power.h)
+	int ambushes = 0;	  // vigilantes que esperan detrás de una pared (ambush.h); cuentan para kMaxGuards
 	// Si está hecho a mano, su dibujo (handmade_levels.h). Entonces solo cuentan el nombre y el consejo.
 	const char* drawing = nullptr;
 };

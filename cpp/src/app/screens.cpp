@@ -318,11 +318,18 @@ void App::buildFreeMazeMenu() {
 		 })},
 		{tr("Guards"), {}, std::to_string(level.guards), apply([](Level& l, int step) {
 			 l.guards = std::clamp(l.guards + step, 0, kMaxGuards);
-			 l.spiders = std::min(l.spiders, kMaxGuards - l.guards); // entre todos, no más de tres
+			 l.ambushes = std::min(l.ambushes, kMaxGuards - l.guards); // entre todos, no más de tres
+			 l.spiders = std::min(l.spiders, kMaxGuards - l.guards - l.ambushes);
 		 })},
 		{tr("Spiders"), {}, std::to_string(level.spiders), apply([](Level& l, int step) {
 			 l.spiders = std::clamp(l.spiders + step, 0, kMaxGuards);
 			 l.guards = std::min(l.guards, kMaxGuards - l.spiders);
+			 l.ambushes = std::min(l.ambushes, kMaxGuards - l.spiders - l.guards);
+		 })},
+		{tr("Guards in ambush"), {}, std::to_string(level.ambushes), apply([](Level& l, int step) {
+			 l.ambushes = std::clamp(l.ambushes + step, 0, kMaxGuards);
+			 l.guards = std::min(l.guards, kMaxGuards - l.ambushes);
+			 l.spiders = std::min(l.spiders, kMaxGuards - l.ambushes - l.guards);
 		 })},
 		{tr("Doors"), {}, std::to_string(level.doors), apply([](Level& l, int step) {
 			 l.doors = std::clamp(l.doors + step, 0, kMaxDoors);
@@ -735,7 +742,7 @@ void App::drawWon() {
 		count += (count.empty() ? "" : " · ") + text;
 		isAll = isAll && done == static_cast<int>(total);
 	};
-	if (const std::size_t secrets = session.secrets().size(); secrets > 0) {
+	if (const int secrets = session.secretCount(); secrets > 0) {
 		addCount(tr("Secrets: {} of {}", session.foundSecrets(), secrets), session.foundSecrets(), secrets);
 	}
 	if (const std::size_t guards = session.guards().size(); guards > 0 && (session.blueprint().hasWeapons() || session.killCount() > 0)) {

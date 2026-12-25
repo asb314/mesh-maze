@@ -26,5 +26,6 @@ extern const char* const kIslandsDrawing;
 extern const char* const kForgeDrawing;
 extern const char* const kTempleDrawing;
 extern const char* const kArchiveDrawing;
+extern const char* const kBaitDrawing;
 
 } // namespace meshmaze

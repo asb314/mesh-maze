@@ -19,6 +19,7 @@ public:
 	void start();
 	void showCaught(Harm harm); // lo ha mandado al principio
 	void showHurt(Harm harm);	// le ha quitado corazones
+	void showAmbush();
 	void showCrack();			   // ha empujado una pared agrietada
 	void showFlashlight(); // acaba de coger la linterna
 	void showSecret();	   // ha encontrado una puerta secreta
@@ -46,6 +47,7 @@ private:
 	double m_fireLeft = 0;
 	bool m_hasBurned = false; // el suelo que quema, también solo la primera vez
 	double m_crackLeft = 0;
+	double m_ambushLeft = 0;
 	double m_flashlightLeft = 0;
 	double m_secretLeft = 0;
 	double m_weaponLeft = 0;

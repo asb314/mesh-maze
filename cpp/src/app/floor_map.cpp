@@ -69,7 +69,7 @@ Blueprint describeKnown(const Session& session, bool showAll) {
 	}
 	for (const Secret& secret : session.secrets()) {
 		if (showAll || secret.isFound || (secret.isCracked && isSideKnown(secret.cell, secret.direction))) {
-			plan.doors.push_back({secret.cell, secret.direction, true, secret.isCracked});
+			plan.doors.push_back({secret.cell, secret.direction, true, secret.isCracked, secret.isAmbush});
 		}
 	}
 	plan.windows.clear();

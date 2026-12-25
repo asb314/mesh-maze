@@ -1,5 +1,6 @@
 #include "core/blueprint_check.h"
 
+#include "core/ambush.h"
 #include "core/barrel.h"
 #include "core/fire.h"
 #include "core/language.h"
@@ -191,6 +192,13 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		});
 		if (door.isCracked && !isDoomed) {
 			minor.push_back({false, tr("There is a cracked wall with no barrel next to it"), door.cell});
+			break;
+		}
+	}
+
+	for (const DoorPlan& door : blueprint.doors) {
+		if (door.isAmbush && triggerOf(blueprint, door) < 0) {
+			minor.push_back({false, tr("There is an ambush wall, but nothing to take that would open it"), door.cell});
 			break;
 		}
 	}

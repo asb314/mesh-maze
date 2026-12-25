@@ -12,6 +12,8 @@ struct Secret {
 	bool isFound = false;
 	double openness = 0; // de 0 a 1: cuánto ha subido
 	bool isCracked = false; // es una pared agrietada: no sube, cae de golpe con una explosión
+	bool isAmbush = false;	// no se puede empujar: sube sola cuando el jugador coge lo que hay en la celda `trigger` (ambush.h)
+	int trigger = -1;
 };
 
 // Reparte puertas secretas por un laberinto que aún no tiene: cada una es un atajo entre dos celdas vecinas que andando

@@ -154,6 +154,16 @@ std::vector<float> makeSamples(Sound sound) {
 		addNote(samples, 0.46, 1319, 0.8, 0.12);
 		limitPeaks(samples, 0.5f); // suele sonar a la vez que una explosión
 		break;
+	case Sound::Ambush: // piedra que sube deprisa y, detrás, alguien que gruñe
+		for (int push = 0; push < 6; ++push) {
+			addNote(samples, 0.1 * push, 48 + 6 * (push * 4 % 3), 0.18, 0.2);
+		}
+		addNoise(samples, 0, 0.7, 0.05, 1.6);
+		addNote(samples, 0.05, 311, 0.5, 0.12);
+		addNote(samples, 0.05, 220, 0.6, 0.14);
+		addGrowl(samples, 120, 70, 1.1, 0.4);
+		limitPeaks(samples, 0.6f);
+		break;
 	case Sound::Push: // una pared de verdad
 		addThud(samples, 0.1, 1.8);
 		addNote(samples, 0, 92, 0.12, 0.2);

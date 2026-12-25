@@ -1469,4 +1469,33 @@ xxxxxxxx.
 xxxxxxxx.
 )";
 
+// El cebo. La llave, uno de los cristales y la pistola abren una pared al cogerlos, y detrás de cada una hay un vigilante.
+// Las dos primeras están en una vuelta: se puede salir por cualquier lado. La pistola, en un rincón: hay que usarla.
+const char* const kBaitDrawing = R"(mesh-maze 1
+gravity: yes
+guard 1: still
+guard 2: still
+guard 3: still
+
+floor 1
++---+---+---+---+---+---+-=-+---+---+
+| *     |         a         |   |   |
++---+   +   +---+-&-+---+   +---+---+
+|   |   |   |   | 1 |   |   |   |   |
++---+   +   +---+---+---+   +---+---+
+= S                         A     E |
++---+   +   +---+---+---+   +   +---+
+| 3 |   |   |   | 2 |   |   |   |   |
++-&-+   +   +---+-&-+---+   +   +---+
+| P     |         *         |     * |
++---+---+---+---+---+---+-=-+---+---+
+
+walls 1
+WWBBBBBSS
+WWBBBBBSS
+WWBBBBBSS
+WWBBBBBSS
+WWBBBBBSS
+)";
+
 } // namespace meshmaze

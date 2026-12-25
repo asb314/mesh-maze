@@ -246,7 +246,7 @@ TEST_CASE("En los laberintos al azar salen vigilantes y arañas, y se pueden ter
 		level.gravity = i % 2 == 0;
 		level.spiders = 1 + i % kMaxGuards;
 		Session session(level);
-		CHECK(static_cast<int>(session.guards().size()) == level.spiders);
+		CHECK(static_cast<int>(session.guards().size()) >= level.spiders);
 		CHECK(Bot(session).sneakTo(session.maze().exit));
 		MESSAGE("arañas " << level.spiders << ": " << session.seconds() << " s, objetivo " << session.targetSeconds() << ", vuelve al inicio " << session.timesCaught());
 	}

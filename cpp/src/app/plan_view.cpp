@@ -412,7 +412,7 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor, cons
 		}
 	}
 	for (const DoorPlan& door : plan.doors) {
-		drawDoor(canvas, maze, floor, door.cell, door.direction, palette::lockRgba(door.isCracked ? kCrackColor : door.isSecret ? kSecretColor : kNoColor));
+		drawDoor(canvas, maze, floor, door.cell, door.direction, palette::lockRgba(door.isCracked ? kCrackColor : door.isAmbush ? kAmbushColor : door.isSecret ? kSecretColor : kNoColor));
 	}
 	for (std::size_t i = 0; i < plan.guards.size(); ++i) {
 		if (isHere(plan.guards[i].cell)) {

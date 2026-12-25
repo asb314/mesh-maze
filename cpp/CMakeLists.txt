@@ -25,6 +25,7 @@ add_library(mesh_maze_core STATIC
 	src/core/character.cpp
 	src/core/spiderling.cpp
 	src/core/weapon.cpp
+	src/core/ambush.cpp
 	src/core/barrel.cpp
 	src/core/blueprint.cpp
 	src/core/blueprint_text.cpp
@@ -78,6 +79,7 @@ add_executable(mesh_maze_tests
 	tests/lift_tests.cpp
 	tests/power_tests.cpp
 	tests/teleport_tests.cpp
+	tests/ambush_tests.cpp
 	tests/barrel_tests.cpp
 	tests/blueprint_tests.cpp
 	tests/editor_tests.cpp
