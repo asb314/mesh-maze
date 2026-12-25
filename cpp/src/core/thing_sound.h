@@ -1,0 +1,51 @@
+#pragma once
+
+#include "core/hearing.h"
+#include "core/session.h"
+
+#include <vector>
+
+namespace meshmaze {
+
+// Lo que suena al moverse, romperse o arder. Cada uno tiene su grabación en assets/sounds.
+enum class ThingSound {
+	DoorOpen, DoorClose, // las que no llevan llave
+	GateOpen,			 // una de color
+	LiftStart, LiftStop,
+	WallSlide, WallFall, // una pared secreta que sube y una agrietada que cae
+	WoodBreak, VaseBreak, GlassBreak,
+	Explosion, FireballThrow, FireballBurst,
+};
+inline constexpr int kThingSoundCount = 13;
+const char* thingFile(ThingSound sound);
+
+struct HeardThing {
+	ThingSound sound = ThingSound::DoorOpen;
+	Hearing hearing;
+};
+
+// Escucha las cosas del laberinto: compara cómo están ahora con cómo estaban, igual que CryListener con los monstruos.
+class ThingListener {
+public:
+	explicit ThingListener(const Session& session) : m_known(look(session)) {}
+
+	// Hay que llamarla en cada fotograma, con lo que acaba de pasar. Devuelve los sonidos que empiezan ahora y llegan hasta
+	// el jugador.
+	std::vector<HeardThing> listen(const Session& session, const std::vector<GameEvent>& events);
+
+private:
+	struct Known {
+		std::vector<bool> openDoors;
+		std::vector<bool> openLocks;
+		std::vector<bool> movingLifts;
+		std::vector<bool> openSecrets;
+		std::vector<bool> brokenProps;
+		std::vector<bool> brokenWindows;
+		std::vector<bool> blownBarrels;
+	};
+	static Known look(const Session& session);
+
+	Known m_known;
+};
+
+} // namespace meshmaze

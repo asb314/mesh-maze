@@ -33,6 +33,7 @@ constexpr double kGuardRadius = 0.3;
 constexpr double kSpiderRadius = 0.42;
 constexpr double kSpiderlingRadius = 0.17;
 constexpr double kBarrelRadius = 0.17;
+constexpr double kFragileRadius = 0.13;
 // Puntos de vida que quita una explosión: a un vigilante lo mata, y a una araña grande casi.
 constexpr int kBlastDamage = 6;
 constexpr double kBlastClose = 0.8; // más cerca que esto, al jugador le quita dos corazones en vez de uno
@@ -162,6 +163,7 @@ void Session::placeGuards() {
 }
 
 void Session::placeThings(const CornerList& corners) {
+	m_fragileProps = listFragile(layout(), propsOf(m_blueprint), m_blueprint.materials);
 	for (const Lock& lock : m_locks) {
 		m_leverPositions.push_back(standInCorner(layout(), lock.keyCell, corners[lock.keyCell]));
 	}
@@ -488,6 +490,8 @@ void Session::shoot() {
 			m_guards[number].hurt(1);
 			isKill = isKill || (wasAlive && !m_guards[number].isAlive());
 			isWound = true;
+		} else if (hit.target >= 0 && number >= m_guards.size() + m_spiderlings.size() + m_barrels.size()) {
+			breakProp(m_fragileProps[number - m_guards.size() - m_spiderlings.size() - m_barrels.size()]);
 		} else if (hit.target >= 0 && number >= m_guards.size() + m_spiderlings.size()) {
 			m_barrels[number - m_guards.size() - m_spiderlings.size()].ignite();
 		} else if (hit.target >= 0) {
@@ -516,6 +520,18 @@ void Session::breakGlass(int cell, int direction) {
 			window.glass = Window::Glass::Broken;
 			m_events.push_back(GameEvent::GlassBroken);
 		}
+	}
+}
+
+void Session::breakProp(FragileProp& prop) {
+	if (prop.isBroken) {
+		return; // otro perdigón del mismo tiro
+	}
+	prop.isBroken = true;
+	m_events.push_back(GameEvent::PropBroken);
+	for (int puff = 0; puff < 4; ++puff) {
+		const Vec3 place = {0.06 * (puff % 2 ? 1 : -1), -0.1 - 0.09 * puff, 0.06 * (puff / 2 ? 1 : -1)}; // de media altura al suelo
+		m_impacts.push_back({prop.position + place, false, -0.03 * puff});
 	}
 }
 
@@ -566,6 +582,11 @@ void Session::explode(const Barrel& barrel) {
 	}
 	if (isKill || isWound) {
 		m_events.push_back(isKill ? GameEvent::EnemyKilled : GameEvent::EnemyHurt);
+	}
+	for (FragileProp& prop : m_fragileProps) {
+		if (isReached(prop.position)) {
+			breakProp(prop);
+		}
 	}
 	for (Barrel& other : m_barrels) {
 		if (isInside(other.cell)) { // al de al lado, siempre: esté en la esquina que esté
@@ -631,6 +652,12 @@ std::vector<Hit> Session::traceWeapon(Weapon weapon) const {
 	for (const Barrel& barrel : m_barrels) {
 		targets.push_back({barrel.position, barrel.state == Barrel::State::Whole ? kBarrelRadius : kNobody});
 	}
+	// Los adornos van aparte: ni paran una bala que iba a dar a alguien, ni se les perdona la puntería.
+	std::vector<Target> fragile;
+	for (const FragileProp& prop : m_fragileProps) {
+		const bool isAhead = dot(prop.position - m_position, basisOf(m_look).forward) > 0; // puede tener uno pegado a la espalda
+		fragile.push_back({prop.position, prop.isBroken || !isAhead ? kNobody : kFragileRadius});
+	}
 	const WeaponTraits& traits = traitsOf(weapon);
 	std::vector<Hit> hits;
 	for (int pellet = 0; pellet < traits.pellets; ++pellet) {
@@ -639,6 +666,11 @@ std::vector<Hit> Session::traceWeapon(Weapon weapon) const {
 		const double rise = traits.pellets > 1 ? 0.25 * (pellet * 5 % traits.pellets - traits.pellets / 2) : 0;
 		const Vec3 aim = basisOf({m_look.yaw + side * traits.spread, m_look.pitch + rise * traits.spread}).forward;
 		hits.push_back(traceShot(m_walls, hasGravity(), m_position, aim, targets, traits.help));
+		if (hits.back().target < 0) {
+			Hit hit = traceShot(m_walls, hasGravity(), m_position, aim, fragile);
+			hit.target += hit.target < 0 ? 0 : static_cast<int>(targets.size()); // detrás de los demás
+			hits.back() = hit;
+		}
 	}
 	return hits;
 }
@@ -649,7 +681,8 @@ bool Session::isOnTarget() const {
 		return false;
 	}
 	const std::vector<Hit> hits = traceWeapon(*held);
-	return std::any_of(hits.begin(), hits.end(), [](const Hit& hit) { return hit.target >= 0; });
+	const auto count = static_cast<int>(m_guards.size() + m_spiderlings.size() + m_barrels.size()); // los adornos no cuentan
+	return std::any_of(hits.begin(), hits.end(), [&](const Hit& hit) { return hit.target >= 0 && hit.target < count; });
 }
 
 // Van a mirar los vigilantes que estén a esos pasos de la celda, o menos. Las puertas no paran el ruido.

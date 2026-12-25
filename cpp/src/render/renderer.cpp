@@ -292,8 +292,8 @@ void Renderer::setPanels(
 	m_walls.setData(values.data(), values.size());
 }
 
-void Renderer::setProps(const Blueprint& plan) {
-	const std::vector<float> values = buildProps(plan);
+void Renderer::setProps(const Blueprint& plan, const std::vector<Prop>& broken) {
+	const std::vector<float> values = buildProps(plan, broken);
 	m_props.setData(values.data(), values.size());
 }
 

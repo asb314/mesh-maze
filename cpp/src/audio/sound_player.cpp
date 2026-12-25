@@ -16,9 +16,11 @@ constexpr int kRate = kAudioRate;
 constexpr int kPairBytes = 2 * sizeof(float); // un valor por oído
 constexpr double kTurn = 2 * std::numbers::pi;
 constexpr int kEchoCount = 4; // veces que rebota cada sonido
+constexpr double kCracklesPerSecond = 11; // los chasquidos del fuego
+constexpr double kCrackleFade = 0.997;		// y lo que queda de uno un valor después: se apagan en unas centésimas
 // Las grabaciones vienen al máximo. Las voces, algo por encima de lo demás, para que se entiendan.
 constexpr double kSpeechLoudness = 0.6;
-constexpr double kCryLoudness = 0.45;
+constexpr double kNoiseLoudness = 0.45;
 
 // Suma a la onda una nota que empieza en `start` segundos y se va apagando.
 void addNote(std::vector<float>& samples, double start, double frequency, double seconds, double loudness) {
@@ -120,12 +122,6 @@ std::vector<float> makeSamples(Sound sound) {
 		addNote(samples, 0.07, 1480, 0.12, 0.14);
 		addNote(samples, 0.14, 1760, 0.4, 0.16);
 		break;
-	case Sound::Door:
-		addThud(samples, 0.5, 2.4);
-		addNote(samples, 0, 147, 0.4, 0.2);
-		addNote(samples, 0.12, 220, 0.4, 0.18);
-		addNote(samples, 0.24, 294, 0.5, 0.18);
-		break;
 	case Sound::Locked:
 		addThud(samples, 0.12, 2);
 		addNote(samples, 0, 196, 0.1, 0.18);
@@ -141,12 +137,6 @@ std::vector<float> makeSamples(Sound sound) {
 		for (int tap = 0; tap < 9; ++tap) {
 			addNote(samples, 0.035 * tap + 0.012 * (tap % 3), 2300 + 260 * (tap * 5 % 4), 0.018, 0.07);
 		}
-		break;
-	case Sound::Creak: // una puerta sin llave: chirría un poco y golpea al llegar
-		for (int turn = 0; turn < 6; ++turn) {
-			addNote(samples, 0.028 * turn, 310 + 34 * turn, 0.05, 0.05);
-		}
-		addThud(samples, 0.22, 1.3);
 		break;
 	case Sound::Secret: // piedra que se arrastra y, encima, cuatro notas que suben
 		for (int push = 0; push < 9; ++push) {
@@ -177,24 +167,6 @@ std::vector<float> makeSamples(Sound sound) {
 		addThud(samples, 0.03, 1.2);
 		addNote(samples, 0.01, 2100, 0.03, 0.07);
 		break;
-	case Sound::Shot: // un chasquido, el cuerpo del disparo y su cola
-		addNoise(samples, 0, 0.03, 0.9, 0.5);
-		addNoise(samples, 0, 0.16, 0.25, 0.9);
-		addNoise(samples, 0, 0.35, 0.05, 1.6);
-		addNote(samples, 0, 130, 0.09, 0.3);
-		limitPeaks(samples, 0.7f);
-		break;
-	case Sound::Blast: // más grave y más largo; y luego carga: atrás y adelante
-		addNoise(samples, 0, 0.05, 0.8, 0.5);
-		addNoise(samples, 0, 0.35, 0.16, 1.5);
-		addNoise(samples, 0, 0.8, 0.035, 3.2);
-		addNote(samples, 0, 72, 0.22, 0.45);
-		addNoise(samples, 0.36, 0.06, 0.5, 0.3);
-		addNote(samples, 0.36, 900, 0.03, 0.08);
-		addNoise(samples, 0.62, 0.07, 0.4, 0.35);
-		addNote(samples, 0.63, 640, 0.04, 0.09);
-		limitPeaks(samples, 0.8f);
-		break;
 	case Sound::Empty:
 		addNoise(samples, 0, 0.02, 0.8, 0.25);
 		addNote(samples, 0, 1500, 0.025, 0.08);
@@ -216,68 +188,12 @@ std::vector<float> makeSamples(Sound sound) {
 			addNote(samples, 0.055 * bullet, 1250 + 180 * (bullet % 2), 0.05, 0.08);
 		}
 		break;
-	case Sound::Glass: // el golpe y los trozos, que caen tintineando
-		addNoise(samples, 0, 0.12, 0.95, 0.4);
-		for (int shard = 0; shard < 14; ++shard) {
-			const double start = 0.02 + 0.045 * shard + 0.02 * (shard * 5 % 3);
-			addNote(samples, start, 2300 + 370 * (shard * 7 % 11), 0.09, 0.06);
-			addNoise(samples, start, 0.03, 0.95, 0.1);
-		}
-		break;
-	case Sound::Explosion: // el estallido, un retumbar largo y los cascotes que caen
-		addNoise(samples, 0, 0.09, 0.7, 0.7);
-		addNoise(samples, 0, 0.5, 0.12, 2.2);
-		addNoise(samples, 0, 1.5, 0.025, 5.5);
-		addNote(samples, 0, 46, 0.6, 0.6);
-		for (int stone = 0; stone < 9; ++stone) {
-			const double start = 0.35 + 0.09 * stone + 0.05 * (stone * 5 % 3);
-			addNoise(samples, start, 0.07, 0.14, 0.5 - 0.04 * stone);
-		}
-		limitPeaks(samples, 0.75f);
-		break;
-	case Sound::Lever: // la palanca, que cae con un golpe, y la puerta, que se abre lejos
-		addNoise(samples, 0, 0.05, 0.3, 0.4);
-		addNote(samples, 0, 420, 0.05, 0.1);
-		addNoise(samples, 0.14, 0.12, 0.12, 1.1);
-		addNote(samples, 0.14, 175, 0.12, 0.2);
-		for (int step = 0; step < 3; ++step) {
-			addNote(samples, 0.42 + 0.12 * step, 147 + 73.5 * step, 0.45, 0.11);
-		}
-		addNoise(samples, 0.42, 0.5, 0.04, 1.3);
-		break;
 	case Sound::Teleport: // un remolino de notas que suben muy deprisa, y un golpe de aire al llegar
 		for (int note = 0; note < 12; ++note) {
 			addNote(samples, 0.022 * note, 260 * std::pow(1.19, note), 0.16, 0.05 + 0.004 * note);
 		}
 		addNoise(samples, 0.2, 0.35, 0.1, 0.9);
 		addNote(samples, 0.28, 1568, 0.4, 0.07);
-		break;
-	case Sound::Burn: // un siseo, y un quejido como el de la picadura
-		addNoise(samples, 0, 0.55, 0.85, 0.28);
-		addNoise(samples, 0.05, 0.3, 0.4, 0.3);
-		addNote(samples, 0.03, 208, 0.25, 0.2);
-		addNote(samples, 0.1, 147, 0.35, 0.18);
-		break;
-	case Sound::Fireball: // una llamarada que sale disparada
-		addNoise(samples, 0, 0.12, 0.35, 0.5);
-		addNoise(samples, 0.05, 0.6, 0.18, 1.2);
-		addNote(samples, 0, 185, 0.22, 0.2);
-		addNote(samples, 0.08, 139, 0.3, 0.16);
-		limitPeaks(samples, 0.5f);
-		break;
-	case Sound::Burst: // y se deshace contra la pared
-		addNoise(samples, 0, 0.05, 0.4, 0.6);
-		addNoise(samples, 0.02, 0.35, 0.12, 0.5);
-		addThud(samples, 0.12, 1.2);
-		limitPeaks(samples, 0.35f);
-		break;
-	case Sound::Lift: // el tirón del motor y su zumbido
-		addThud(samples, 0.1, 1.6);
-		for (int turn = 0; turn < 16; ++turn) {
-			addNote(samples, 0.055 * turn, 98 + 3 * (turn % 2), 0.12, 0.07);
-			addNote(samples, 0.055 * turn, 196, 0.1, 0.025);
-		}
-		addNoise(samples, 0, 0.9, 0.06, 0.35);
 		break;
 	case Sound::Idol: // un gong, y la piedra que se abre a lo lejos
 		for (int part = 0; part < 5; ++part) {
@@ -337,9 +253,9 @@ SoundPlayer::SoundPlayer() : m_airRandom("aire") {
 		channel = {SDL_CreateAudioStream(&format, nullptr), makeSamples(static_cast<Sound>(sound))};
 		SDL_BindAudioStream(m_device, channel.stream);
 	}
-	for (SDL_AudioStream*& cry : m_cries) {
-		cry = SDL_CreateAudioStream(&stereo, nullptr);
-		SDL_BindAudioStream(m_device, cry);
+	for (SDL_AudioStream*& lane : m_lanes) {
+		lane = SDL_CreateAudioStream(&stereo, nullptr);
+		SDL_BindAudioStream(m_device, lane);
 	}
 	m_speech = SDL_CreateAudioStream(&stereo, nullptr);
 	SDL_BindAudioStream(m_device, m_speech);
@@ -358,8 +274,8 @@ SoundPlayer::~SoundPlayer() {
 	for (const Channel& channel : m_channels) {
 		SDL_DestroyAudioStream(channel.stream);
 	}
-	for (SDL_AudioStream* cry : m_cries) {
-		SDL_DestroyAudioStream(cry);
+	for (SDL_AudioStream* lane : m_lanes) {
+		SDL_DestroyAudioStream(lane);
 	}
 	SDL_DestroyAudioStream(m_speech);
 	SDL_DestroyAudioStream(m_ambience);
@@ -382,7 +298,7 @@ void SoundPlayer::playRecording(const std::string& name, const Hearing& hearing,
 	if (m_device == 0) {
 		return;
 	}
-	const double loudness = isSpeech ? kSpeechLoudness : kCryLoudness;
+	const double loudness = isSpeech ? kSpeechLoudness : kNoiseLoudness;
 	std::vector<float> samples = findRecording(name);
 	std::vector<float> stereo;
 	stereo.reserve(2 * samples.size());
@@ -392,9 +308,9 @@ void SoundPlayer::playRecording(const std::string& name, const Hearing& hearing,
 		stereo.push_back(static_cast<float>(sample * hearing.right));
 		sample *= static_cast<float>((hearing.left + hearing.right) / 2); // como le llega al eco
 	}
-	SDL_AudioStream* stream = isSpeech ? m_speech : m_cries[m_nextCry];
+	SDL_AudioStream* stream = isSpeech ? m_speech : m_lanes[m_nextLane];
 	if (!isSpeech) {
-		m_nextCry = (m_nextCry + 1) % m_cries.size();
+		m_nextLane = (m_nextLane + 1) % m_lanes.size();
 	}
 	SDL_ClearAudioStream(stream);
 	SDL_PutAudioStreamData(stream, stereo.data(), static_cast<int>(stereo.size() * sizeof(float)));
@@ -479,7 +395,7 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 
 	constexpr double kSilence = 0.001;
 	const auto isQuiet = [](const Ambience& a) {
-		return std::max({a.guards.left, a.guards.right, a.exit.left, a.exit.right, a.echo}) < kSilence;
+		return std::max({a.guards.left, a.guards.right, a.exit.left, a.exit.right, a.fire.left, a.fire.right, a.echo}) < kSilence;
 	};
 	if (isQuiet(ambience) && isQuiet(m_current) && m_urgency < kSilence && m_echoLeft <= 0) {
 		return;
@@ -499,6 +415,8 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 		approach(m_current.guards.right, ambience.guards.right);
 		approach(m_current.exit.left, ambience.exit.left);
 		approach(m_current.exit.right, ambience.exit.right);
+		approach(m_current.fire.left, ambience.fire.left);
+		approach(m_current.fire.right, ambience.fire.right);
 		approach(m_current.echo, ambience.echo);
 		approach(m_urgency, ambience.isChased ? 1 : 0);
 
@@ -523,8 +441,14 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 		m_air[1] += (m_air[0] - m_air[1]) * 0.03;
 		const double air = 0.2 * m_air[1] * m_current.echo * (0.7 + 0.3 * std::sin(kTurn * 0.13 * m_exitTime));
 
-		const double left = hum * m_current.guards.left + song * m_current.exit.left + air + m_echo[0][m_echoAt];
-		const double right = hum * m_current.guards.right + song * m_current.exit.right + air + m_echo[1][m_echoAt];
+		// El suelo que quema: un soplo grave que tiembla y, a cada poco, un chasquido.
+		const double noise = m_airRandom.next() * 2 - 1;
+		m_flame += (noise - m_flame) * 0.02;
+		m_crackle = m_airRandom.next() < kCracklesPerSecond / kRate ? 0.4 + 0.6 * m_airRandom.next() : m_crackle * kCrackleFade;
+		const double fire = 1.1 * m_flame * (0.75 + 0.25 * std::sin(kTurn * 2.3 * m_exitTime)) + 0.35 * noise * m_crackle * m_crackle;
+
+		const double left = hum * m_current.guards.left + song * m_current.exit.left + fire * m_current.fire.left + air + m_echo[0][m_echoAt];
+		const double right = hum * m_current.guards.right + song * m_current.exit.right + fire * m_current.fire.right + air + m_echo[1][m_echoAt];
 		samples.push_back(static_cast<float>(left));
 		samples.push_back(static_cast<float>(right));
 		m_echo[0][m_echoAt] = 0;

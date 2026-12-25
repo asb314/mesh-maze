@@ -13,22 +13,22 @@
 namespace meshmaze {
 
 enum class Sound {
-	MenuMove, MenuPick, Step, Landing, Crystal, Hint, Win, Alert, Caught, Key, Door, Locked, Bite, Skitter, Creak, Switch, Secret, Push,
-	Shot, Blast, Empty, Draw, Weapon, Ammo, Glass, Explosion, Lever, Teleport, Burn, Lift,
-	Idol, Tick, Power, PowerEnd, Friend, Ambush, Fireball, Burst,
+	MenuMove, MenuPick, Step, Landing, Crystal, Hint, Win, Alert, Caught, Key, Locked, Bite, Skitter, Switch, Secret, Push,
+	Empty, Draw, Weapon, Ammo, Teleport, Idol, Tick, Power, PowerEnd, Friend, Ambush,
 };
-inline constexpr int kSoundCount = static_cast<int>(Sound::Burst) + 1; // Burst tiene que seguir siendo el último
+inline constexpr int kSoundCount = static_cast<int>(Sound::Ambush) + 1; // Ambush tiene que seguir siendo el último
 
 // Lo que suena sin parar alrededor del jugador (ver core/hearing.h).
 struct Ambience {
 	Hearing guards; // el zumbido de los vigilantes
 	bool isChased = false; // más agudo y más rápido
 	Hearing exit; // el canto de la salida
+	Hearing fire; // el crepitar del suelo que quema
 	double echo = 0; // cuánto resuena el sitio, de 0 a 1
 };
 
-// Los sonidos del juego. Casi todos se calculan al arrancar; las voces de las personas y los gritos de los monstruos son
-// grabaciones (assets/sounds).
+// Los sonidos del juego. Los avisos y el ambiente se calculan; las voces, los gritos, los disparos, las puertas y lo que se
+// rompe son grabaciones (assets/sounds).
 // Si el equipo no tiene sonido, play() no hace nada.
 class SoundPlayer {
 public:
@@ -63,8 +63,8 @@ private:
 
 	std::map<std::string, std::vector<float>> m_recordings; // las que ya han sonado alguna vez, listas para tocar
 	SDL_AudioStream* m_speech = nullptr;
-	std::array<SDL_AudioStream*, 5> m_cries = {}; // los gritos se los van turnando
-	std::size_t m_nextCry = 0;
+	std::array<SDL_AudioStream*, 8> m_lanes = {}; // las demás grabaciones se los van turnando
+	std::size_t m_nextLane = 0;
 
 	// El ambiente no tiene final: se va calculando poco antes de que suene.
 	SDL_AudioStream* m_ambience = nullptr;
@@ -75,6 +75,8 @@ private:
 	double m_exitTime = 0; // segundos que lleva calculados el canto de la salida
 	std::array<double, 2> m_air = {0, 0}; // último valor del rumor del aire, a medio suavizar y suavizado
 	Random m_airRandom;
+	double m_flame = 0; // el fuego: su soplo y lo que queda del último chasquido
+	double m_crackle = 0;
 	// El eco que está por llegar, un anillo por oído: m_echoAt es el valor que toca ahora.
 	std::array<std::vector<float>, 2> m_echo;
 	std::size_t m_echoAt = 0;

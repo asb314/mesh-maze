@@ -2,6 +2,7 @@
 #include "core/cry.h"
 #include "core/language.h"
 #include "core/talk.h"
+#include "core/thing_sound.h"
 #include "render/figure.h"
 
 #include "doctest/doctest.h"
@@ -24,7 +25,10 @@ std::uint32_t readNumber(std::span<const unsigned char> file, std::size_t at, in
 }
 
 std::set<std::string> listRecordings() {
-	std::set<std::string> names = {"player_hurt", "player_caught"};
+	std::set<std::string> names = {"player_hurt", "player_caught", "pistol", "shotgun", "lever", "flame"};
+	for (int sound = 0; sound < kThingSoundCount; ++sound) {
+		names.insert(thingFile(static_cast<ThingSound>(sound)));
+	}
 	for (int beast = 0; beast < kBeastCount; ++beast) {
 		for (int cry = 0; cry < kCryCount; ++cry) {
 			if (hasCry(static_cast<Beast>(beast), static_cast<Cry>(cry))) {

@@ -1,10 +1,14 @@
-"""Prepara las grabaciones de assets/sounds: las voces de las personas y los gritos de los monstruos.
+"""Prepara las grabaciones de assets/sounds: las voces de las personas, los gritos de los monstruos y el ruido de las cosas.
 
-Uso: python make_sounds.py <carpeta con los ds*.wav de Freedoom> <carpeta con las voces de Piper> <carpeta de salida>
+Uso: python make_sounds.py <carpeta con los ds*.wav de Freedoom> <carpeta con los bfh1_*.ogg> <carpeta con las voces de Piper>
+	<carpeta de salida>
 Necesita ffmpeg y piper-tts (https://github.com/OHF-Voice/piper1-gpl). Solo hace falta para cambiar una frase o un grito:
 las grabaciones ya hechas van en el repositorio.
 
-- Los gritos son los de Freedoom (https://freedoom.github.io), algunos más graves o más agudos.
+- Los gritos, los disparos, las puertas y los ascensores son los de Freedoom (https://freedoom.github.io), algunos más graves
+  o más agudos.
+- Lo que se rompe es de «75 CC0 breaking / falling / hit sfx», de rubberduck
+  (https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx).
 - Las voces no son de nadie que haya grabado estas frases: las dice un programa, Piper, con voces de uso libre. Las frases
   se leen de src/core/talk.cpp y su traducción, de src/core/language.cpp.
 """
@@ -13,7 +17,6 @@ import ctypes
 import re
 import subprocess
 import sys
-import wave
 from pathlib import Path
 
 import numpy as np
@@ -39,18 +42,26 @@ CRIES = {
 	"spiderling_death": ("dsbspdth", 1.7),
 	"player_hurt": ("dsplpain", 1), "player_caught": ("dspldeth", 1),
 }
+# Lo mismo con el ruido de las cosas, más lo fuerte que suena cada uno. Un nombre repetido se toca varias veces seguidas.
+NOISES = {
+	"pistol": ("dspistol", 1, 0.32), "shotgun": ("dsshotgn", 1, 0.4), "explosion": ("dsbarexp", 1, 0.45),
+	"door_open": ("dsbdopn", 1, 0.16), "door_close": ("dsbdcls", 1, 0.16), "gate_open": ("dsdoropn", 1, 0.22),
+	"lift_start": ("dspstart", 1, 0.22), "lift_stop": ("dspstop", 1, 0.22), "lever": ("dsswtchn", 1, 0.25),
+	"wall_slide": ("dsstnmov dsstnmov dsstnmov dsstnmov", 1, 0.25), "wall_fall": ("bfh1_rock_breaking_02", 0.8, 0.35),
+	"wood_break": ("bfh1_wood_breaking_04 bfh1_wood_falling_01", 0.9, 0.3), "vase_break": ("bfh1_breaking_01", 1, 0.28),
+	"glass_break": ("bfh1_glass_breaking_06", 1, 0.28),
+	"fireball_throw": ("dsfirsht", 1.2, 0.2), "fireball_burst": ("dsfirxpl", 1, 0.25), "flame": ("dsflamst", 1, 0.25),
+}
 LONGEST = 2.4  # segundos; lo que sobra se apaga poco a poco
 
 
-def read_wav(path, speed):
-	"""Lee un wav cualquiera, a RATE muestras por segundo y tocado a esa velocidad."""
-	with wave.open(str(path)) as file:
-		rate = file.getframerate()
-	command = ["ffmpeg", "-v", "error", "-i", str(path), "-af", f"asetrate={round(rate * speed)},aresample={RATE}", "-ac", "1", "-f", "f32le", "-"]
+def read_sound(path, speed):
+	"""Lee un sonido cualquiera, a RATE muestras por segundo y tocado a esa velocidad."""
+	command = ["ffmpeg", "-v", "error", "-i", str(path), "-af", f"aresample=48000,asetrate={round(48000 * speed)},aresample={RATE}", "-ac", "1", "-f", "f32le", "-"]
 	return np.frombuffer(subprocess.run(command, check=True, capture_output=True).stdout, np.float32)
 
 
-def polish(samples):
+def polish(samples, loudness=0.3):
 	"""Quita el silencio de los lados, iguala el volumen y suaviza los bordes, para que no chasqueen."""
 	samples = samples - np.mean(samples)
 	# Con margen: una «s» o una «c» del principio suenan muy flojas, y sin ellas la frase no se entiende.
@@ -64,7 +75,7 @@ def polish(samples):
 	# El volumen se mide en el trozo más fuerte, de una décima. Los picos que aun así sobresalen se aplastan.
 	window = np.ones(RATE // 10) / (RATE // 10)
 	strongest = np.sqrt(np.max(np.convolve(samples**2, window, "same")))
-	return 0.9 * np.tanh(samples * (0.3 / strongest) / 0.9)
+	return 0.9 * np.tanh(samples * (loudness / strongest) / 0.9)
 
 
 def write_wav(path, samples):
@@ -93,10 +104,13 @@ def load_piper():
 
 
 def main():
-	doom, voices, output = map(Path, sys.argv[1:4])
+	doom, breaks, voices, output = map(Path, sys.argv[1:5])
 	output.mkdir(parents=True, exist_ok=True)
 	for name, (source, speed) in CRIES.items():
-		write_wav(output / f"{name}.wav", polish(read_wav(doom / f"{source}.wav", speed)))
+		write_wav(output / f"{name}.wav", polish(read_sound(doom / f"{source}.wav", speed)))
+	for name, (sources, speed, loudness) in NOISES.items():
+		files = [doom / f"{source}.wav" if source.startswith("ds") else breaks / f"{source}.ogg" for source in sources.split()]
+		write_wav(output / f"{name}.wav", polish(np.concatenate([read_sound(file, speed) for file in files]), loudness))
 
 	piper = load_piper()
 	loaded = {}

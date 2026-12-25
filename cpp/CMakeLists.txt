@@ -43,6 +43,7 @@ add_library(mesh_maze_core STATIC
 	src/core/friend.cpp
 	src/core/talk.cpp
 	src/core/cry.cpp
+	src/core/thing_sound.cpp
 	src/core/lift.cpp
 	src/core/power.cpp
 	src/core/teleport.cpp
@@ -102,6 +103,8 @@ add_executable(mesh_maze_tests
 	tests/hearing_tests.cpp
 	tests/talk_tests.cpp
 	tests/cry_tests.cpp
+	tests/thing_sound_tests.cpp
+	tests/fragile_tests.cpp
 	tests/music_tests.cpp
 	src/audio/calm_tune.cpp
 	src/audio/metal_tune.cpp

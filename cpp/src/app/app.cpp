@@ -242,6 +242,7 @@ void App::startSession(const Blueprint& blueprint) {
 	m_notices.start();
 	m_talk = {};
 	m_cries.emplace(*m_session);
+	m_things.emplace(*m_session);
 	m_track = {};
 	loadGhost();
 	m_isFireHeld = false; // puede haber soltado el botón en el editor
@@ -317,7 +318,7 @@ std::string App::sessionTitle() const {
 // Convierte lo que ha pasado en la partida en sonidos.
 void App::playEvents(double seconds) {
 	const std::vector<GameEvent> events = m_session->takeEvents();
-	playVoices(events, seconds);
+	playRecordings(events, seconds);
 	for (const GameEvent event : events) {
 		switch (event) {
 		case GameEvent::Step:
@@ -338,12 +339,6 @@ void App::playEvents(double seconds) {
 			break;
 		case GameEvent::KeyTaken:
 			m_sounds.play(Sound::Key);
-			break;
-		case GameEvent::DoorOpened:
-			m_sounds.play(Sound::Door);
-			break;
-		case GameEvent::DoorMoved:
-			m_sounds.play(Sound::Creak);
 			break;
 		case GameEvent::DoorBlocked:
 			m_sounds.play(Sound::Locked);
@@ -369,40 +364,40 @@ void App::playEvents(double seconds) {
 		case GameEvent::WeaponChanged:
 			m_sounds.play(Sound::Draw);
 			break;
-		case GameEvent::PistolFired:
-			m_sounds.play(Sound::Shot);
-			break;
-		case GameEvent::ShotgunFired:
-			m_sounds.play(Sound::Blast);
-			break;
 		case GameEvent::GunEmpty:
 			m_sounds.play(Sound::Empty);
 			m_notices.showEmpty();
-			break;
-		case GameEvent::GlassBroken:
-			m_sounds.play(Sound::Glass);
 			break;
 		case GameEvent::CrackPushed:
 			m_sounds.play(Sound::Push);
 			m_notices.showCrack();
 			break;
-		case GameEvent::Exploded:
-			m_sounds.play(Sound::Explosion);
-			break;
 		case GameEvent::Blasted:
 			m_notices.showHurt(Harm::Blast);
 			break;
 		case GameEvent::LeverPulled:
-			m_sounds.play(Sound::Lever);
 			m_notices.showLever(m_session->locks()[m_session->lastLever()].color);
 			break;
 		case GameEvent::Teleported:
 			m_sounds.play(Sound::Teleport);
 			m_notices.showTeleport();
 			break;
+		case GameEvent::PropBroken:
+			showBrokenProps();
+			break;
 		case GameEvent::EnemyHurt:
 		case GameEvent::EnemyKilled:
-			break; // ya grita él: playVoices
+		case GameEvent::PistolFired:
+		case GameEvent::ShotgunFired:
+		case GameEvent::FriendFired:
+		case GameEvent::DoorOpened:
+		case GameEvent::DoorMoved:
+		case GameEvent::LiftMoved:
+		case GameEvent::GlassBroken:
+		case GameEvent::Exploded:
+		case GameEvent::FireballThrown:
+		case GameEvent::FireballBurst:
+			break; // esto solo suena: playRecordings
 		case GameEvent::GuardAlerted:
 			m_sounds.play(Sound::Alert);
 			break;
@@ -423,31 +418,18 @@ void App::playEvents(double seconds) {
 			openScreen(Screen::Playing);
 			break;
 		case GameEvent::Burned:
-			m_sounds.play(Sound::Burn);
 			m_notices.showHurt(Harm::Fire);
 			break;
 		case GameEvent::BurnedUp:
-			m_sounds.play(Sound::Burn);
 			m_notices.showCaught(Harm::Fire);
 			openScreen(Screen::Playing);
 			break;
-		case GameEvent::FireballThrown:
-			m_sounds.play(Sound::Fireball);
-			break;
-		case GameEvent::FireballBurst:
-			m_sounds.play(Sound::Burst);
-			break;
 		case GameEvent::Scorched:
-			m_sounds.play(Sound::Burn);
 			m_notices.showHurt(Harm::Fireball);
 			break;
 		case GameEvent::ShotDown:
-			m_sounds.play(Sound::Burn);
 			m_notices.showCaught(Harm::Fireball);
 			openScreen(Screen::Playing);
-			break;
-		case GameEvent::LiftMoved:
-			m_sounds.play(Sound::Lift);
 			break;
 		case GameEvent::IdolTaken:
 			m_sounds.play(Sound::Idol);
@@ -483,9 +465,6 @@ void App::playEvents(double seconds) {
 			}
 			m_notices.showItem(ItemKind::Friend);
 			break;
-		case GameEvent::FriendFired:
-			m_sounds.play(Sound::Shot);
-			break;
 		case GameEvent::PowerEnded:
 			m_sounds.play(Sound::PowerEnd);
 			break;
@@ -493,8 +472,19 @@ void App::playEvents(double seconds) {
 	}
 }
 
-// Las voces de las personas y los gritos de los monstruos.
-void App::playVoices(const std::vector<GameEvent>& events, double seconds) {
+// Los que se han roto dejan sus trozos en el suelo.
+void App::showBrokenProps() {
+	std::vector<Prop> broken;
+	for (const FragileProp& fragile : m_session->fragileProps()) {
+		if (fragile.isBroken) {
+			broken.push_back(fragile.prop);
+		}
+	}
+	m_renderer.setProps(m_session->blueprint(), broken);
+}
+
+// Las voces de las personas, los gritos de los monstruos y el ruido de las cosas.
+void App::playRecordings(const std::vector<GameEvent>& events, double seconds) {
 	if (const std::optional<Speech> speech = m_talk.listen(*m_session, events, seconds)) {
 		m_notices.showSpeech(speech->phrase);
 		if (m_progress.settings.voices) {
@@ -504,11 +494,26 @@ void App::playVoices(const std::vector<GameEvent>& events, double seconds) {
 	for (const HeardCry& cry : m_cries->listen(*m_session, seconds)) {
 		m_sounds.playRecording(cryFile(cry.beast, cry.cry), cry.hearing);
 	}
-	// El jugador también se queja.
+	for (const HeardThing& thing : m_things->listen(*m_session, events)) {
+		m_sounds.playRecording(thingFile(thing.sound), thing.hearing);
+	}
+	// Lo que suena junto al jugador, y sus quejas.
 	const auto has = [&](std::initializer_list<GameEvent> wanted) {
 		return std::find_first_of(events.begin(), events.end(), wanted.begin(), wanted.end()) != events.end();
 	};
-	constexpr Hearing kOwn = {0.6, 0.6};
+	constexpr Hearing kOwn = {0.65, 0.65};
+	if (has({GameEvent::PistolFired, GameEvent::FriendFired})) {
+		m_sounds.playRecording("pistol", kOwn);
+	}
+	if (has({GameEvent::ShotgunFired})) {
+		m_sounds.playRecording("shotgun", kOwn);
+	}
+	if (has({GameEvent::LeverPulled})) {
+		m_sounds.playRecording("lever", kOwn);
+	}
+	if (has({GameEvent::Burned, GameEvent::BurnedUp, GameEvent::Scorched, GameEvent::ShotDown})) {
+		m_sounds.playRecording("flame", kOwn);
+	}
 	if (has({GameEvent::Caught, GameEvent::BlownUp, GameEvent::BurnedUp, GameEvent::ShotDown})) {
 		m_sounds.playRecording("player_caught", kOwn);
 	} else if (has({GameEvent::Bitten, GameEvent::Blasted, GameEvent::Burned, GameEvent::Scorched})) {
@@ -523,6 +528,7 @@ void App::updateAmbience() {
 		ambience.guards = hearGuards(*m_session);
 		ambience.isChased = m_session->isChased();
 		ambience.exit = hearExit(*m_session);
+		ambience.fire = hearFire(*m_session);
 		ambience.echo = measureEcho(*m_session);
 	}
 	m_sounds.updateAmbience(ambience);

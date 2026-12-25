@@ -81,6 +81,25 @@ int countVariants(PropKind kind) {
 }
 static_assert(2 * kLampModels == 6);
 
+bool isFragile(PropKind kind, Material material) {
+	return kind == PropKind::Vase || ((kind == PropKind::Barrel || kind == PropKind::Crate) && material != Material::Metal);
+}
+
+std::vector<FragileProp> listFragile(const Maze& layout, const std::vector<Prop>& props, const std::vector<Material>& cells) {
+	std::vector<FragileProp> fragile;
+	for (const Prop& prop : props) {
+		if (!isFragile(prop.kind, cells[prop.cell])) {
+			continue;
+		}
+		const int axis = axisOf(prop.wall);
+		Vec3 position = centerOf(layout.cellOf(prop.cell));
+		position[axis] += signOf(prop.wall) * (0.5 - kPropDepth / 2);
+		position[axis == 0 ? 2 : 0] += placeAlong(layout, prop);
+		fragile.push_back({prop, position});
+	}
+	return fragile;
+}
+
 bool isLamp(PropKind kind) {
 	return kind == PropKind::Lamp || kind == PropKind::Sconce;
 }

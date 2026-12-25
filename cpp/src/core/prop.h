@@ -43,6 +43,10 @@ struct Prop {
 
 int countVariants(PropKind kind);
 
+// ¿Se rompe de un tiro o con una explosión? Los barriles y las cajas, solo si son de madera: en las zonas de metal son
+// bidones y cajas de chapa.
+bool isFragile(PropKind kind, Material material);
+
 bool isLamp(PropKind kind); // una lámpara o un aplique
 bool isLit(const Prop& prop); // y además encendido
 
@@ -55,6 +59,14 @@ bool fitsProp(const Maze& layout, const Prop& prop);
 // En qué punto de su pared va: 0 es el centro y ±0,5, las esquinas (+ hacia +x o +z). Cada pared tiene su esquina:
 // así los objetos de una celda no se pisan.
 double placeAlong(const Maze& layout, const Prop& prop);
+
+// Uno de los que se rompen, en una partida.
+struct FragileProp {
+	Prop prop;
+	Vec3 position; // a media altura de su celda
+	bool isBroken = false;
+};
+std::vector<FragileProp> listFragile(const Maze& layout, const std::vector<Prop>& props, const std::vector<Material>& cells);
 
 // Reparte los objetos: cada material tiene los suyos, y hay más donde hacen más falta para orientarse, en los cruces
 // y en los callejones sin salida. Una misma semilla los pone siempre en los mismos sitios.

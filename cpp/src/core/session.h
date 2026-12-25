@@ -38,7 +38,7 @@ enum class GameEvent {
 	DoorMoved, SecretFound, WallPushed, WeaponTaken, AmmoTaken, WeaponChanged, PistolFired, ShotgunFired, GunEmpty, EnemyHurt, EnemyKilled,
 	GlassBroken, CrackPushed, Exploded, Blasted, BlownUp, LeverPulled, Teleported, Burned, BurnedUp, LiftMoved,
 	IdolTaken, ExitBlocked, EscapeTick, TimeOut, InvisibilityTaken, NightVisionTaken, PlanTaken, PowerEnded,
-	AmbushSprung, FireballThrown, FireballBurst, Scorched, ShotDown, FriendJoined, FriendFired,
+	AmbushSprung, PropBroken, FireballThrown, FireballBurst, Scorched, ShotDown, FriendJoined, FriendFired,
 };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita
@@ -160,6 +160,8 @@ public:
 	bool isInFog() const { return m_blueprint.foggy[m_current]; }
 	const std::vector<Item>& items() const { return m_items; }
 	const std::vector<Barrel>& barrels() const { return m_barrels; }
+	// Los jarrones, las cajas y los barriles de adorno, que también se rompen.
+	const std::vector<FragileProp>& fragileProps() const { return m_fragileProps; }
 	const std::vector<Fireball>& fireballs() const { return m_fireballs; }
 	// ¿Tiene cerca y a la vista un barril entero, y un arma? Conviene decirle lo que pasa si le da.
 	bool isByBarrel() const;
@@ -247,6 +249,7 @@ private:
 	void shoot();
 	std::vector<Hit> traceWeapon(Weapon weapon) const;
 	void breakGlass(int cell, int direction);
+	void breakProp(FragileProp& prop);
 	void stepBarrels(double seconds);
 	void explode(const Barrel& barrel);
 	void breakWall(Secret& secret);
@@ -300,6 +303,7 @@ private:
 
 	std::vector<Item> m_items;
 	std::vector<Barrel> m_barrels;
+	std::vector<FragileProp> m_fragileProps;
 	std::vector<Fireball> m_fireballs;
 	std::array<bool, kWeaponCount> m_hasWeapon = {};
 	std::array<int, kWeaponCount> m_ammo = {};

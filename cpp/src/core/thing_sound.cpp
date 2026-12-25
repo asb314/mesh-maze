@@ -1,0 +1,126 @@
+#include "core/thing_sound.h"
+
+#include <algorithm>
+#include <iterator>
+#include <limits>
+#include <utility>
+
+namespace meshmaze {
+
+namespace {
+
+// Hasta dónde se oyen. Una puerta o un ascensor, por los pasillos; un golpe fuerte llega en línea recta, aunque haya paredes.
+constexpr double kDoorRange = 8;
+constexpr double kBreakRange = 10;
+constexpr double kBlastRange = 16;
+
+// El centro de una puerta o de una pared, un poco del lado de su celda.
+Vec3 centerOfPanel(const Session& session, int cell, int direction) {
+	Vec3 center = centerOf(session.layout().cellOf(cell));
+	center[axisOf(direction)] += 0.45 * signOf(direction);
+	return center;
+}
+
+template <typename Things, typename Test>
+std::vector<bool> check(const Things& things, Test test) {
+	std::vector<bool> marks;
+	std::transform(things.begin(), things.end(), std::back_inserter(marks), test);
+	return marks;
+}
+
+} // namespace
+
+const char* thingFile(ThingSound sound) {
+	static constexpr const char* kFiles[] = {
+		"door_open", "door_close", "gate_open", "lift_start", "lift_stop", "wall_slide", "wall_fall", "wood_break", "vase_break", "glass_break",
+		"explosion", "fireball_throw", "fireball_burst",
+	};
+	static_assert(std::size(kFiles) == kThingSoundCount);
+	return kFiles[static_cast<int>(sound)];
+}
+
+ThingListener::Known ThingListener::look(const Session& session) {
+	return {
+		.openDoors = check(session.doors(), [](const Door& door) { return door.isOpen; }),
+		.openLocks = check(session.locks(), [](const Lock& lock) { return lock.isOpen; }),
+		.movingLifts = check(session.lifts(), [](const Lift& lift) { return lift.isMoving(); }),
+		.openSecrets = check(session.secrets(), [](const Secret& secret) { return secret.openness > 0; }),
+		.brokenProps = check(session.fragileProps(), [](const FragileProp& prop) { return prop.isBroken; }),
+		.brokenWindows = check(session.windows(), [](const Window& window) { return window.glass == Window::Glass::Broken; }),
+		.blownBarrels = check(session.barrels(), [](const Barrel& barrel) { return barrel.state == Barrel::State::Gone; }),
+	};
+}
+
+std::vector<HeardThing> ThingListener::listen(const Session& session, const std::vector<GameEvent>& events) {
+	const Known before = std::exchange(m_known, look(session));
+	std::vector<HeardThing> sounds;
+	const auto add = [&](ThingSound sound, const Hearing& hearing) {
+		if (!isSilent(hearing)) {
+			sounds.push_back({sound, hearing});
+		}
+	};
+	const auto addNear = [&](ThingSound sound, const Vec3& point) { add(sound, hearPoint(session, session.layout(), point, kDoorRange)); };
+	const auto addLoud = [&](ThingSound sound, const Vec3& point, double range) { add(sound, hearStraight(session, point, range)); };
+
+	for (std::size_t i = 0; i < before.openDoors.size(); ++i) {
+		if (before.openDoors[i] != m_known.openDoors[i]) {
+			const Door& door = session.doors()[i];
+			addNear(door.isOpen ? ThingSound::DoorOpen : ThingSound::DoorClose, centerOfPanel(session, door.cell, door.direction));
+		}
+	}
+	for (std::size_t i = 0; i < before.openLocks.size(); ++i) {
+		if (!before.openLocks[i] && m_known.openLocks[i]) {
+			const Lock& lock = session.locks()[i];
+			const Hearing hearing = hearPoint(session, session.layout(), centerOfPanel(session, lock.cell, lock.direction), kDoorRange);
+			// Con una palanca se abre desde lejos: algo se tiene que oír, para saber que ha funcionado.
+			add(ThingSound::GateOpen, {std::max(hearing.left, 0.3), std::max(hearing.right, 0.3)});
+		}
+	}
+	for (std::size_t i = 0; i < before.movingLifts.size(); ++i) {
+		if (before.movingLifts[i] != m_known.movingLifts[i]) {
+			const Lift& lift = session.lifts()[i];
+			const Vec3 bottom = centerOf(session.layout().cellOf(lift.cell));
+			addNear(lift.isMoving() ? ThingSound::LiftStart : ThingSound::LiftStop, bottom + Vec3{0, lift.height, 0});
+		}
+	}
+	for (std::size_t i = 0; i < before.openSecrets.size(); ++i) {
+		if (!before.openSecrets[i] && m_known.openSecrets[i]) {
+			const Secret& secret = session.secrets()[i];
+			addLoud(secret.isCracked ? ThingSound::WallFall : ThingSound::WallSlide, centerOfPanel(session, secret.cell, secret.direction), kBreakRange);
+		}
+	}
+	for (std::size_t i = 0; i < before.brokenProps.size(); ++i) {
+		if (!before.brokenProps[i] && m_known.brokenProps[i]) {
+			const FragileProp& broken = session.fragileProps()[i];
+			addLoud(broken.prop.kind == PropKind::Vase ? ThingSound::VaseBreak : ThingSound::WoodBreak, broken.position, kBreakRange);
+		}
+	}
+	for (std::size_t i = 0; i < before.brokenWindows.size(); ++i) {
+		if (!before.brokenWindows[i] && m_known.brokenWindows[i]) {
+			const Window& window = session.windows()[i];
+			addLoud(ThingSound::GlassBreak, centerOfPanel(session, window.cell, window.direction), kBreakRange);
+		}
+	}
+	for (std::size_t i = 0; i < before.blownBarrels.size(); ++i) {
+		if (!before.blownBarrels[i] && m_known.blownBarrels[i]) {
+			addLoud(ThingSound::Explosion, session.barrels()[i].position, kBlastRange);
+		}
+	}
+	// Las bolas de fuego aparecen y desaparecen: lo que pasa se sabe por los sucesos, y dónde, por la más reciente.
+	const auto addFireball = [&](GameEvent event, ThingSound sound, auto ageOf) {
+		if (std::find(events.begin(), events.end(), event) == events.end()) {
+			return;
+		}
+		const std::vector<Fireball>& balls = session.fireballs();
+		const auto newest = std::min_element(balls.begin(), balls.end(), [&](const Fireball& a, const Fireball& b) { return ageOf(a) < ageOf(b); });
+		if (newest != balls.end()) {
+			addLoud(sound, newest->position, kBreakRange);
+		}
+	};
+	constexpr double kNever = std::numeric_limits<double>::infinity();
+	addFireball(GameEvent::FireballThrown, ThingSound::FireballThrow, [](const Fireball& ball) { return ball.isFlying() ? ball.age : kNever; });
+	addFireball(GameEvent::FireballBurst, ThingSound::FireballBurst, [](const Fireball& ball) { return ball.isFlying() ? kNever : ball.burstAge; });
+	return sounds;
+}
+
+} // namespace meshmaze

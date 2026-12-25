@@ -10,8 +10,18 @@ namespace {
 // Más lejos de estas celdas de camino no se oye nada.
 constexpr double kGuardRange = 9;
 constexpr double kExitRange = 10;
+constexpr double kFireRange = 5;
 // Lo que se carga a un oído un sonido que viene justo de su lado. Con 1, el otro no oiría nada.
 constexpr double kSideShare = 0.85;
+
+// Reparte un sonido que llega con esa fuerza y viene desde `source`.
+Hearing shareOut(const Session& session, double loudness, const Vec3& source) {
+	const Vec3 way = source - session.position();
+	const Vec3 right = basisOf(session.look()).right;
+	const double side = kSideShare * dot(way, right) / std::max(length(way), 0.3); // -1 izquierda, 1 derecha
+	// Con raíces, la fuerza total es la misma venga de donde venga.
+	return {loudness * std::sqrt((1 - side) / 2), loudness * std::sqrt((1 + side) / 2)};
+}
 
 } // namespace
 
@@ -32,12 +42,12 @@ Hearing hearPoint(const Session& session, const Maze& maze, const Vec3& point, d
 	}
 	const double loudness = std::pow(1 - distance / range, 2);
 	// De dónde viene: del propio punto si está al lado; si no, de la primera puerta del camino.
-	const Vec3 source = steps <= 1 ? point : centerOf(maze.cellOf(path[1]));
-	const Vec3 way = source - session.position();
-	const Vec3 right = basisOf(session.look()).right;
-	const double side = kSideShare * dot(way, right) / std::max(length(way), 0.3); // -1 izquierda, 1 derecha
-	// Con raíces, la fuerza total es la misma venga de donde venga.
-	return {loudness * std::sqrt((1 - side) / 2), loudness * std::sqrt((1 + side) / 2)};
+	return shareOut(session, loudness, steps <= 1 ? point : centerOf(maze.cellOf(path[1])));
+}
+
+Hearing hearStraight(const Session& session, const Vec3& point, double range) {
+	const double distance = length(point - session.position());
+	return distance >= range ? Hearing{} : shareOut(session, std::pow(1 - distance / range, 2), point);
 }
 
 Hearing hearGuards(const Session& session) {
@@ -57,6 +67,22 @@ Hearing hearGuards(const Session& session) {
 Hearing hearExit(const Session& session) {
 	const Maze& maze = session.maze();
 	return hearPoint(session, maze, centerOf(maze.cellOf(session.goal())), kExitRange);
+}
+
+Hearing hearFire(const Session& session) {
+	const std::vector<bool>& burning = session.blueprint().burning;
+	if (std::find(burning.begin(), burning.end(), true) == burning.end()) {
+		return {};
+	}
+	const Maze& layout = session.layout();
+	const std::vector<int> steps = stepsFrom(layout, session.currentCell());
+	int nearest = -1;
+	for (int cell = 0; cell < layout.cellCount(); ++cell) {
+		if (burning[cell] && (nearest < 0 || steps[cell] < steps[nearest])) {
+			nearest = cell;
+		}
+	}
+	return hearPoint(session, layout, centerOf(layout.cellOf(nearest)), kFireRange);
 }
 
 double measureEcho(const Session& session) {

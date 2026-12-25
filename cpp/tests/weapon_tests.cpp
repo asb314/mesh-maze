@@ -226,7 +226,9 @@ TEST_CASE("Cuatro tiros de pistola tumban a un vigilante, y ya no atrapa a nadie
 TEST_CASE("La escopeta mata de un tiro a quien esté al lado, y de lejos no") {
 	for (const auto& [cell, isKill] : {std::pair{4, true}, {8, false}}) {
 		CAPTURE(cell);
-		Session session(createRange({ItemKind::Pistol, ItemKind::Shotgun}, {cell}, false, 10));
+		Blueprint plan = createRange({ItemKind::Pistol, ItemKind::Shotgun}, {cell}, false, 10);
+		plan.props = std::vector<Prop>{}; // al romperse levantan polvo, y aquí se cuentan los perdigones
+		Session session(plan);
 		collect(session, 2);
 		session.takeEvents();
 		fire(session);

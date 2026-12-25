@@ -44,7 +44,8 @@ landmarks. In custom random mazes, the option is "Wall: By zones".
 There are also objects to remember places by, in the three views: barrels, crates, potted plants, vines,
 vases, bookshelves and pictures. Each kind of wall has its own (the plain ones, none), and they are more
 common at junctions and dead ends. None of the eight pictures is repeated until all of them are up, and then
-it has another frame. You do not bump into the objects, and they never hide a passage.
+it has another frame. You do not bump into the objects, and they never hide a passage. Vases and wooden crates and barrels
+[break](#barrels-and-cracked-walls) if you shoot them.
 
 Ceiling lamps and wall sconces come in three models each, lit or unlit: a few are broken, and the ones in dark
 areas are off. Sewer covers in the floor and drainpipes in the walls, dry or dripping, complete the set.
@@ -400,6 +401,11 @@ The numbers of each weapon are in `src/core/weapon.cpp`; what a shot does, in `s
 The dark metal barrels with a red and yellow shield explode with a single shot. They are in levels 26 and 30, and in the
 random mazes with weapons. The wooden ones and the drums in bright colors are harmless: they are only objects.
 
+Vases and wooden crates and barrels break with a shot, or with a blast next to them, and leave their pieces on the floor.
+There is nothing inside. They do not stop a bullet that was going to hit someone. Metal drums and crates do not break.
+
+This is what the ones that explode do:
+
 - The blast reaches the cell of the barrel and the ones next to it, if no wall is in between. It kills guards and little
   spiders, and takes 6 of the 8 hits of a big spider.
 - **It hurts you too**: next to the barrel it takes two of your three hearts and, up to a cell and a half away, one. With
@@ -642,6 +648,7 @@ Headphones are recommended: the sound helps you find your way.
   on the screen. "Options" → "Voices" silences them, and then you only read it.
 - Each monster has its own voice. It roars when it sees you, growls now and then, complains when it is hit and cries out
   when it dies. You hear it from the side it would come from.
+- Doors, lifts, secret walls and fireballs also sound from where they are. The floor that burns crackles, a few cells away.
 - "Options" → "Music style" changes the kind of music: heavy metal, which is the one it starts with, thrash metal (faster),
   doom metal (slow and heavy) or calm, long chords in the background. In the first three each level has its own song,
   always the same.
@@ -649,10 +656,12 @@ Headphones are recommended: the sound helps you find your way.
 No music is recorded. The game plays the strings, the amplifiers and the drums itself. The riffs are ours, written as text at
 the top of `src/audio/metal_tune.cpp`: adding one takes one line, and the comment there explains the letters.
 
-The voices and the cries are recordings, in `assets/sounds`, and go inside the program when you build it. Nobody has read
-the phrases aloud: a program, [Piper](https://github.com/OHF-Voice/piper1-gpl), says them. The cries come from
-[Freedoom](https://freedoom.github.io), like the drawings. `tools/make_sounds.py` makes them all: run it again if you change
-a phrase in `src/core/talk.cpp` or its translation. All the other sounds are computed when the game starts.
+The voices, the cries, the shots and what moves, breaks or burns are recordings, in `assets/sounds`, and go inside the
+program when you build it. Nobody has read the phrases aloud: a program,
+[Piper](https://github.com/OHF-Voice/piper1-gpl), says them. What breaks comes from a [pack by
+rubberduck](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx), and the rest, from
+[Freedoom](https://freedoom.github.io), like the drawings. `tools/make_sounds.py` makes them all: run it again if you
+change a phrase in `src/core/talk.cpp` or its translation. All the other sounds are computed when the game starts.
 
 ## Build
 
@@ -716,8 +725,9 @@ commands are in `src/app/script.h`. A script makes no noise and does not touch t
 - The same seed gives the same maze as in the web version. A test guards this: if the generator changes, all
   the levels change. With guards or doors they do not match, because passages are opened and closed.
 - The game advances in fixed steps of 1/120 s, so it runs the same on any screen.
-- The textures of the walls, the objects and the sounds have no files: the code computes them at startup. The landscape is
-  computed too, as it is drawn. The only images are the ones of the creatures, the weapons and the barrels.
+- The textures of the walls, the objects and the music have no files: the code computes them. The landscape is computed too,
+  as it is drawn. The only images are the ones of the creatures, the weapons and the barrels, and the only recordings, the
+  ones in `assets/sounds`.
 - The text uses the Windows fonts (Segoe UI).
 - It has only been tested on Windows. It needs a graphics card with OpenGL 3.3.
 

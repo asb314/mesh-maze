@@ -17,12 +17,18 @@ inline bool isSilent(const Hearing& hearing) {
 // Cómo se oye algo que está en ese punto y llega hasta `range` pasos, siguiendo los de `maze`.
 Hearing hearPoint(const Session& session, const Maze& maze, const Vec3& point, double range);
 
+// Un golpe tan fuerte que atraviesa las paredes: llega en línea recta, hasta `range` celdas.
+Hearing hearStraight(const Session& session, const Vec3& point, double range);
+
 // Cómo se oye a los vigilantes desde donde está el jugador. El sonido no atraviesa paredes: viene por
 // los pasillos. Así, suena fuerte el que puede llegar pronto, y por el lado por el que llegaría.
 Hearing hearGuards(const Session& session);
 
 // Lo mismo con la salida, que suena cuando ya queda poco camino. Una puerta cerrada la calla.
 Hearing hearExit(const Session& session);
+
+// Y con el suelo que quema: crepita el trozo que esté más cerca.
+Hearing hearFire(const Session& session);
 
 // Cuánto resuena el sitio en el que está el jugador: 0 en un recodo y 1 en un pasillo recto muy largo.
 double measureEcho(const Session& session);

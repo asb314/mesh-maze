@@ -13,6 +13,7 @@
 #include "core/progress.h"
 #include "core/session.h"
 #include "core/talk.h"
+#include "core/thing_sound.h"
 #include "render/canvas.h"
 #include "render/renderer.h"
 
@@ -89,7 +90,8 @@ private:
 	bool handleEditorEvent(const SDL_Event& event);
 	void answerEditor();
 	void playEvents(double seconds);
-	void playVoices(const std::vector<GameEvent>& events, double seconds);
+	void showBrokenProps();
+	void playRecordings(const std::vector<GameEvent>& events, double seconds);
 	void updateAmbience();
 	void startLevel(int levelIndex);
 	void startFreeMaze();
@@ -177,7 +179,8 @@ private:
 	CheatCodeReader m_codeReader;
 	NoticeBoard m_notices;
 	Talk m_talk;							// quién habla
-	std::optional<CryListener> m_cries; // y quién grita
+	std::optional<CryListener> m_cries;		// quién grita
+	std::optional<ThingListener> m_things; // y qué puertas, ascensores y objetos suenan
 	int m_band = 0;						 // alto de las bandas de arriba y abajo, en píxeles (ver draw)
 	double m_pending = 0;				 // tiempo que aún no se ha simulado (ver update)
 	std::set<SDL_Scancode> m_heldKeys;

@@ -169,10 +169,11 @@ void addPlant(Shape& shape, int variant, Random& random) {
 }
 
 // Un jarrón grande con una franja pintada.
+constexpr Color kVases[] = {{0.76, 0.42, 0.24}, {0.86, 0.85, 0.8}, {0.16, 0.42, 0.46}};
+
 void addVase(Shape& shape, int variant) {
-	constexpr Color kBodies[] = {{0.76, 0.42, 0.24}, {0.86, 0.85, 0.8}, {0.16, 0.42, 0.46}};
 	constexpr Color kBands[] = {{0.16, 0.1, 0.08}, {0.15, 0.3, 0.62}, {0.9, 0.7, 0.25}};
-	const Color body = kBodies[variant % 3];
+	const Color body = kVases[variant % 3];
 	const Color band = kBands[variant % 3];
 	const bool isSlim = variant >= 3; // de cuello largo
 	const double top = isSlim ? 0.42 : 0.3;
@@ -568,9 +569,22 @@ void addWindow(Shape& shape, Material material, bool hasGlass) {
 	}
 }
 
+// Lo que queda en el suelo de un objeto roto: tablas o trozos de jarrón.
+void addScraps(Shape& shape, const Prop& prop, Random& random) {
+	const bool isVase = prop.kind == PropKind::Vase;
+	const Color color = isVase ? kVases[prop.variant % 3] : Color{0.55, 0.37, 0.2};
+	const int count = isVase ? 11 : 8;
+	for (int i = 0; i < count; ++i) {
+		const double size = 0.5 + 0.5 * random.next();
+		const Vec3 half = isVase ? Vec3{0.026 * size, 0.004, 0.017 * size} : Vec3{0.085 * size, 0.006, 0.016};
+		const Vec3 center = {0.28 * (random.next() - 0.5), 0.008 + 0.004 * i, 0.09 + 0.17 * random.next()}; // unos encima de otros
+		shape.box(center, half, kPi * random.next(), shade(color, 0.7 + 0.4 * random.next()));
+	}
+}
+
 } // namespace
 
-std::vector<float> buildProps(const Blueprint& plan) {
+std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& broken) {
 	std::vector<float> values;
 	const std::vector<Light> lights = lightsOf(plan);
 	for (const Prop& prop : propsOf(plan)) {
@@ -579,6 +593,10 @@ std::vector<float> buildProps(const Blueprint& plan) {
 		Shape glass(values, frameOf(plan.layout, prop), {isLit(prop) ? kOwnLight : light});
 		const bool isMetal = plan.materials[prop.cell] == Material::Metal; // bidones en vez de barriles, y cajas de chapa
 		Random random("objeto:" + std::to_string(prop.cell) + ":" + std::to_string(prop.variant)); // las hojas, distintas en cada uno
+		if (std::find(broken.begin(), broken.end(), prop) != broken.end()) {
+			addScraps(shape, prop, random);
+			continue;
+		}
 		switch (prop.kind) {
 		case PropKind::Barrel:
 			addBarrels(shape, prop.variant, isMetal);

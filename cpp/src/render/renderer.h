@@ -131,8 +131,8 @@ public:
 		const std::vector<PanelLight>& lights,
 		const std::vector<PanelGlow>& glows
 	);
-	// Lo mismo con sus objetos: barriles, plantas, cuadros...
-	void setProps(const Blueprint& plan);
+	// Lo mismo con sus objetos: barriles, plantas, cuadros... Hay que repetirlo cuando se rompe alguno.
+	void setProps(const Blueprint& plan, const std::vector<Prop>& broken = {});
 	// Y con la niebla. `lights` es la luz que hay de verdad en cada celda.
 	void setFog(const Blueprint& plan, const std::vector<Light>& lights);
 	// Borra la ventana y dibuja en ese trozo. `lineScale` son los píxeles por unidad de grosor.
