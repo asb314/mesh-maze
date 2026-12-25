@@ -25,13 +25,13 @@ const WeaponTraits& traitsOf(Weapon weapon);
 // Lo que hay por el suelo. Las armas, en el orden de Weapon; una caja lleva munición para las dos; y los barriles no se
 // cogen: explotan (barrel.h). Después, el ídolo que abre la salida (escape.h), dos poderes que duran un rato (power.h) y el
 // plano, que enseña el mapa entero. Y un amigo, que espera ahí a que el jugador lo recoja (friend.h).
-enum class ItemKind { Pistol, Shotgun, Ammo, Barrel, Idol, Invisibility, NightVision, Plan, Friend };
-inline constexpr int kItemKindCount = 9;
+enum class ItemKind { Pistol, Shotgun, Ammo, Barrel, Idol, Invisibility, NightVision, Plan, Friend, Medikit, Heart, Armor, Suit, Strength };
+inline constexpr int kItemKindCount = 14;
 inline bool isWeapon(ItemKind kind) {
 	return kind == ItemKind::Pistol || kind == ItemKind::Shotgun;
 }
 inline bool isPower(ItemKind kind) {
-	return kind >= ItemKind::Invisibility && kind <= ItemKind::Plan;
+	return (kind >= ItemKind::Invisibility && kind <= ItemKind::Plan) || kind == ItemKind::Suit || kind == ItemKind::Strength;
 }
 // Solo puede haber uno en cada nivel.
 inline bool isUnique(ItemKind kind) {

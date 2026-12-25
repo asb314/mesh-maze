@@ -1,5 +1,6 @@
 #include "app/editor_screen.h"
 
+#include "app/hud.h"
 #include "app/palette.h"
 #include "app/scene_builder.h"
 #include "core/language.h"
@@ -133,6 +134,7 @@ void EditorScreen::place(float width) {
 	m_width = width;
 	m_buttons.clear();
 	m_labels.clear();
+	m_iconName = {};
 	const Maze& maze = blueprint().layout;
 
 	// Arriba: el nombre y las órdenes.
@@ -187,7 +189,7 @@ void EditorScreen::place(float width) {
 void EditorScreen::placeToolOptions(float x, float y, float width) {
 	const Blueprint& plan = blueprint();
 	// Las listas largas van más apretadas, para que quepan.
-	const bool isLong = m_editor.tool == Tool::Crystal || m_editor.tool == Tool::Lock;
+	const bool isLong = m_editor.tool == Tool::Lock;
 	const auto addSample = [&](const std::string& label, const Rgba& color, bool isOn, std::function<void()> press) {
 		addButton({x, y, width, isLong ? kSmallRow : kRow}, label, std::move(press), isOn);
 		m_buttons.back().color = color;
@@ -246,15 +248,32 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 			y += kSmallRow + kGap;
 		}
 	} else if (m_editor.tool == Tool::Crystal) {
-		addSample(tr("Crystal"), palette::kCyan, !m_editor.item, [this] { m_editor.item.reset(); });
+		// Son muchas para una lista: van en una rejilla, con su dibujo.
+		constexpr int kColumns = 4;
+		constexpr float kIconRow = 36;
+		const float size = (width - (kColumns - 1) * kGap) / kColumns;
+		int slot = 0;
+		const auto addIcon = [&](const char* name, bool isOn, std::function<void()> press, std::function<void(Canvas&, const Rect&)> icon) {
+			const Rect rect = {x + static_cast<float>(slot % kColumns) * (size + kGap), y + static_cast<float>(slot / kColumns) * (kIconRow + kGap), size, kIconRow};
+			addButton(rect, name, std::move(press), isOn);
+			m_buttons.back().icon = std::move(icon);
+			++slot;
+		};
+		addIcon(tr("Crystal"), !m_editor.item, [this] { m_editor.item.reset(); }, [](Canvas& canvas, const Rect& rect) { canvas.drawTextIn(rect, "◆", 26, palette::kCyan); });
 		const char* names[] = {
 			nameWeapon(Weapon::Pistol), nameWeapon(Weapon::Shotgun), tr("Ammunition"), tr("Explosive barrel"), tr("Idol: final escape"), tr("Invisibility"), tr("Night vision"), tr("Floor plan"), tr("Friend"),
+			tr("Medikit"), tr("Extra heart"), tr("Armor"), tr("Protective suit"), tr("Strength"),
 		};
 		static_assert(std::size(names) == kItemKindCount);
 		for (int i = 0; i < kItemKindCount; ++i) {
 			const auto kind = static_cast<ItemKind>(i);
-			addSample(names[i], palette::kItems[i], m_editor.item == kind, [this, kind] { m_editor.item = kind; });
+			addIcon(names[i], m_editor.item == kind, [this, kind] { m_editor.item = kind; }, [kind](Canvas& canvas, const Rect& rect) {
+				drawItemIcon(canvas, rect.x + (rect.w - 30) / 2, rect.y + rect.h / 2, kind, palette::kItems[static_cast<int>(kind)]);
+			});
 		}
+		y += static_cast<float>((slot + kColumns - 1) / kColumns) * (kIconRow + kGap);
+		m_iconName = {x, y, width, 24};
+		y += 26;
 		if (plan.idolCell() >= 0) {
 			const std::string time = plan.escapeSeconds == 0 ? tr("automatic") : tr("{} s", plan.escapeSeconds);
 			addButton({x, y + 4, width, kSmallRow}, tr("Escape") + (": " + time), [this] { m_editor.changeEscape(); }, false);
@@ -714,17 +733,25 @@ Scene EditorScreen::buildScene(double time) const {
 void EditorScreen::draw(Canvas& canvas, double time) {
 	m_time = time;
 	m_plan.draw(canvas, blueprint(), m_floor, m_marks);
+	const Button* named = nullptr;
 	for (const Button& button : m_buttons) {
 		canvas.fillRect(button.rect, button.isOn ? palette::kButtonSelected : palette::kButton, 7);
 		const Rgba& color = button.isEnabled ? palette::kText : palette::kTextOff;
 		const float size = std::min(17.0f, button.rect.h * 0.7f);
-		if (button.color.a > 0) {
+		if (button.icon) {
+			button.icon(canvas, button.rect);
+			const bool isHovered = button.rect.contains(m_mouseX, m_mouseY);
+			named = isHovered || (button.isOn && !named) ? &button : named;
+		} else if (button.color.a > 0) {
 			constexpr float kMark = 9;
 			canvas.fillRect({button.rect.x + kMark, button.rect.y + (button.rect.h - kMark) / 2, kMark, kMark}, button.color, 3);
 			canvas.drawText(button.label, size, button.rect.x + 34, button.rect.y + (button.rect.h - 1.35f * size) / 2, color);
 		} else {
 			canvas.drawTextIn(button.rect, button.label, size, color);
 		}
+	}
+	if (named) {
+		canvas.drawTextIn(m_iconName, named->label, 17, palette::kText);
 	}
 	for (const Label& label : m_labels) {
 		if (label.rect.w < 50) {
@@ -800,6 +827,17 @@ std::string EditorScreen::helpText() const {
 	}
 	if (m_editor.tool == Tool::Crystal && m_editor.item == ItemKind::Friend) {
 		return tr("Click: a friend who waits there, and then goes with the player and stuns whoever chases them. There is only one · Right button: remove");
+	}
+	if (m_editor.tool == Tool::Crystal && m_editor.item >= ItemKind::Medikit) {
+		const char* uses[] = {
+			tr("Click: it gives one heart back. While the player has them all, it stays there · Right button: remove"),
+			tr("Click: it fills the hearts and adds one more, until it is lost. Best well hidden · Right button: remove"),
+			tr("Click: it takes one blow for the player, even from a guard, and breaks · Right button: remove"),
+			tr("Click: for 30 seconds the floor doesn't burn the player · Right button: remove"),
+			tr("Click: for 20 seconds each bullet counts for four · Right button: remove"),
+		};
+		static_assert(static_cast<int>(ItemKind::Medikit) + std::size(uses) == kItemKindCount);
+		return uses[static_cast<int>(*m_editor.item) - static_cast<int>(ItemKind::Medikit)];
 	}
 	if (m_editor.tool == Tool::Lock && m_editor.lock == kAmbushColor) {
 		return tr("Click near a side of the cell: a wall that opens when the player takes the nearest thing · Right button: remove");

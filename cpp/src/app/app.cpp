@@ -513,6 +513,33 @@ void App::playEvents(double seconds) {
 			m_sounds.play(Sound::Power);
 			m_notices.showItem(ItemKind::Plan);
 			break;
+		case GameEvent::MedikitTaken:
+			m_sounds.play(Sound::Heal);
+			m_notices.showItem(ItemKind::Medikit);
+			break;
+		case GameEvent::HeartTaken:
+			m_sounds.play(Sound::Power);
+			m_notices.showItem(ItemKind::Heart);
+			break;
+		case GameEvent::ArmorTaken:
+			m_sounds.play(Sound::Armor);
+			m_notices.showItem(ItemKind::Armor);
+			break;
+		case GameEvent::SuitTaken:
+			m_sounds.play(Sound::Power);
+			m_notices.showItem(ItemKind::Suit);
+			break;
+		case GameEvent::StrengthTaken:
+			m_sounds.play(Sound::Power);
+			m_notices.showItem(ItemKind::Strength);
+			break;
+		case GameEvent::ItemLeft:
+			m_notices.showLeftItem();
+			break;
+		case GameEvent::ArmorBroken:
+			m_sounds.play(Sound::ArmorBreak);
+			m_notices.showBrokenArmor();
+			break;
 		case GameEvent::FriendJoined:
 			if (!m_progress.settings.voices) {
 				m_sounds.play(Sound::Friend); // ya que no habla, silba

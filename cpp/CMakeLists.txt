@@ -92,6 +92,7 @@ add_executable(mesh_maze_tests
 	tests/friend_tests.cpp
 	tests/lift_tests.cpp
 	tests/power_tests.cpp
+	tests/supply_tests.cpp
 	tests/teleport_tests.cpp
 	tests/ambush_tests.cpp
 	tests/barrel_tests.cpp

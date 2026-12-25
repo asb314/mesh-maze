@@ -208,6 +208,12 @@ bool Blueprint::hasItem(ItemKind kind) const {
 	return std::any_of(items.begin(), items.end(), [&](const ItemPlan& item) { return item.kind == kind; });
 }
 
+bool Blueprint::takesHearts() const {
+	return hasFires() || hasItem(ItemKind::Barrel) || std::any_of(guards.begin(), guards.end(), [](const GuardPlan& guard) {
+		return guard.kind == GuardKind::Spider || guard.kind == GuardKind::Shooter;
+	});
+}
+
 int Blueprint::idolCell() const {
 	const auto found = std::find_if(items.begin(), items.end(), [](const ItemPlan& item) { return item.kind == ItemKind::Idol; });
 	return found == items.end() ? -1 : found->cell;
@@ -427,6 +433,7 @@ Blueprint createBlueprint(const Level& level) {
 	if (level.hasFriend) {
 		placeFriend(blueprint);
 	}
+	placeSupplies(blueprint, level.supplies);
 	return blueprint;
 }
 

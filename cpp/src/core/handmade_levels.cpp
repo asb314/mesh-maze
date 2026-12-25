@@ -1672,4 +1672,91 @@ SSSSSSSSSSS
 SSSSSSSSSSS
 )";
 
+// El horno. Casi todo el camino quema, y un traje aguanta treinta segundos: da para pasar, o para ir a por los cristales del
+// fondo. En medio hay una celda fresca, con un botiquín. El corazón de más, detrás de una puerta secreta, antes de entrar.
+const char* const kFurnaceDrawing = R"(mesh-maze 1
+gravity: yes
+
+floor 1
++---+---+-=-+---+---+---+---+---+---+
+| *         |           |           |
++   +---+   +   +---+   +   +---+   +
+| U |   |   =   |   |   |   |   |   |
++---+---+   +   +---+   +   +---+   +
+= S             |   | K     |   | E =
++---+   +---+   +---+---+   +---+---+
+| H ?   |   |   | * |   |   |   |   |
++---+   +---+   +   +---+   +---+---+
+|   | U |   |                 * |   |
++---+---+---+---+---+---+---+---+---+
+
+walls 1
+BBBMMMMMS
+BBBMMMMMS
+BBBMMMMMS
+BBBMMMMMS
+BBBMMMMMS
+
+lights 1
+...-----.
+...-----.
+...-----.
+...-----.
+...-----.
+
+ground 1
+...~~~~~.
+...~.~~..
+...~..~..
+...~~.~..
+...~~~~~.
+)";
+
+// La carga. Diez balas para tres vigilantes, a cuatro cada uno: solo bastan con la fuerza, que se coge lo último y se gasta corriendo hacia la
+// sala. Quien no quiera disparar tiene una puerta secreta que da la vuelta por abajo.
+const char* const kChargeDrawing = R"(mesh-maze 1
+gravity: yes
+guard 1: still
+shooter 2: still
+hunter 3: still
+
+floor 1
++---+-=-+---+---+---+---+---+---+---+---+
+| V   K     |   |   | * |   |   |   |   |
++---+---+   +---+---+   +---+---+---+---+
+|   |   |   |             2     |   |   |
++---+---+   +   +---+   +---+   +---+---+
+= S   P     D             1           E =
++---+---+   +   +---+   +---+   +---+   +
+|   |   |   |             3     |   |   |
++---+---+   +---+---+---+---+---+---+   +
+| Q   *     ?             *             |
++---+---+---+---+---+---+---+---+---+---+
+
+walls 1
+WWWSSSSSMM
+WWWSSSSSMM
+WWWSSSSSMM
+WWWSSSSSMM
+WWWMMMMMMM
+
+objects
+crate 1,1,1 north 1
+crate 3,1,1 east 2
+barrel 3,1,1 north 1
+vase 1,1,3 south 1
+picture 3,1,2 west 3
+lamp 3,1,3 up 1
+lamp 6,1,3 up 2
+sconce 4,1,2 north 1
+sconce 4,1,4 south 1
+sconce 8,1,2 north 1
+sconce 8,1,4 south 1
+vase 8,1,2 east 2
+vase 8,1,4 east 3
+vase 2,1,5 south 3
+lamp 10,1,5 up 1
+barrel 9,1,5 north 2
+)";
+
 } // namespace meshmaze

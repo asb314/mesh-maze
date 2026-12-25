@@ -221,6 +221,27 @@ std::vector<float> makeSamples(Sound sound) {
 		addNote(samples, 0.12, 587, 0.25, 0.1);
 		addNote(samples, 0.24, 392, 0.5, 0.11);
 		break;
+	case Sound::Heal: // dos notas suaves que suben
+		addNote(samples, 0, 523, 0.25, 0.12);
+		addNote(samples, 0.1, 659, 0.25, 0.12);
+		addNote(samples, 0.2, 1047, 0.5, 0.12);
+		break;
+	case Sound::Armor: // las hebillas, y un golpe en la chapa
+		addNoise(samples, 0, 0.05, 0.5, 0.35);
+		addNoise(samples, 0.11, 0.05, 0.5, 0.35);
+		addNote(samples, 0.2, 392, 0.3, 0.12);
+		addNote(samples, 0.2, 1031, 0.2, 0.06);
+		break;
+	case Sound::ArmorBreak: // una chapa que se parte: tonos que no casan entre sí, y los trozos al caer
+		addNoise(samples, 0, 0.18, 0.5, 0.8);
+		for (const double tone : {311.0, 487.0, 743.0, 1151.0, 1733.0}) {
+			addNote(samples, 0, tone, 0.45, 0.09);
+		}
+		for (int piece = 0; piece < 4; ++piece) {
+			addNote(samples, 0.22 + 0.09 * piece, 1400 + 330 * (piece * 3 % 4), 0.09, 0.06);
+		}
+		limitPeaks(samples, 0.7f);
+		break;
 	case Sound::Friend: // un silbido de saludo: sube, y otra vez, más arriba
 		addNote(samples, 0, 784, 0.18, 0.12);
 		addNote(samples, 0.14, 1047, 0.3, 0.12);

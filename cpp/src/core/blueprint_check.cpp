@@ -157,7 +157,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		}
 	}
 
-	if (!blueprint.gravity && reachable[layout.exit] < kUnreachable && !canCrossFire(withKeys, blueprint.burning, layout.exit)) {
+	if (!blueprint.gravity && !blueprint.hasItem(ItemKind::Suit) && reachable[layout.exit] < kUnreachable && !canCrossFire(withKeys, blueprint.burning, layout.exit)) {
 		minor.push_back({false, tr("There is too much burning floor in a row on the way to the exit"), layout.exit});
 	}
 
@@ -176,13 +176,35 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 
 	for (const ItemPlan& item : blueprint.items) {
 		if (item.kind != ItemKind::Barrel && item.kind != ItemKind::Idol && withLuck[item.cell] == kUnreachable) {
-			minor.push_back({false, isPower(item.kind) ? tr("There is a power that can't be reached") : item.kind == ItemKind::Friend ? tr("There is a friend who can't be reached") : tr("There is a weapon or a box of ammunition that can't be reached"), item.cell});
+			minor.push_back({false, isPower(item.kind) ? tr("There is a power that can't be reached") : item.kind >= ItemKind::Medikit ? tr("There is a medikit, a heart or an armor that can't be reached") : item.kind == ItemKind::Friend ? tr("There is a friend who can't be reached") : tr("There is a weapon or a box of ammunition that can't be reached"), item.cell});
 			break; // con una basta: al arreglarla se verá la siguiente
 		}
 	}
 	for (const ItemPlan& item : blueprint.items) {
 		if (!blueprint.hasWeapons() && (item.kind == ItemKind::Barrel || item.kind == ItemKind::Ammo)) {
 			minor.push_back({false, item.kind == ItemKind::Barrel ? tr("There are barrels, but no weapon to shoot them") : tr("There is ammunition, but no weapon"), item.cell});
+			break;
+		}
+	}
+	// Lo que no serviría de nada.
+	const auto findUse = [&](ItemKind kind) -> const char* {
+		switch (kind) {
+		case ItemKind::Medikit:
+		case ItemKind::Heart:
+			return blueprint.takesHearts() ? nullptr : tr("There is a medikit or a heart, but nothing takes hearts away");
+		case ItemKind::Armor:
+			return blueprint.guards.empty() && !blueprint.hasItem(ItemKind::Barrel) ? tr("There is an armor, but nothing to protect the player from") : nullptr;
+		case ItemKind::Suit:
+			return blueprint.hasFires() ? nullptr : tr("There is a protective suit, but the floor doesn't burn anywhere");
+		case ItemKind::Strength:
+			return blueprint.hasWeapons() ? nullptr : tr("There is strength, but no weapon to use it with");
+		default:
+			return nullptr;
+		}
+	};
+	for (const ItemPlan& item : blueprint.items) {
+		if (const char* complaint = findUse(item.kind)) {
+			minor.push_back({false, complaint, item.cell});
 			break;
 		}
 	}

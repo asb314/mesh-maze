@@ -226,6 +226,33 @@ public:
 		});
 	}
 
+	// Va por esas celdas y, en cada una, dispara a quien vea hasta que no quede nadie a la vista. True si no queda ninguno.
+	bool fight(const std::vector<Cell>& cells) {
+		for (const Cell& cell : cells) {
+			if (!goTo(m_session.maze().indexOf(cell))) {
+				return false;
+			}
+			for (int quiet = 0; quiet < 90; ++quiet) {
+				const Guard* nearest = nullptr;
+				for (const Guard& guard : m_session.guards()) {
+					const bool isInView = guard.isAlive() && canSee(m_session.walls(), m_session.hasGravity(), m_session.currentCell(), m_session.maze().indexAt(guard.position()), 10);
+					if (isInView && (!nearest || length(guard.position() - m_session.position()) < length(nearest->position() - m_session.position()))) {
+						nearest = &guard;
+					}
+				}
+				if (nearest) {
+					face(nearest->position()[0], nearest->position()[2]);
+					quiet = 0;
+				}
+				m_session.step({.fire = nearest != nullptr}, kFrame);
+				if (m_session.timesCaught() > 0 || m_session.seconds() > 120) {
+					return false;
+				}
+			}
+		}
+		return std::none_of(m_session.guards().begin(), m_session.guards().end(), [](const Guard& guard) { return guard.isAlive(); });
+	}
+
 private:
 	static constexpr double kFrame = 1.0 / 120;
 
@@ -393,6 +420,13 @@ inline const std::vector<Cell> kCompanyPlan = {
 	{2, 0, 0}, {2, 0, 1}, {2, 0, 0}, {10, 0, 0}, {10, 0, 1}, {8, 0, 1}, {10, 0, 1},
 	{0, 0, 2}, {0, 0, 3}, {2, 0, 3}, {0, 0, 3}, {0, 0, 4}, {10, 0, 4}, {10, 0, 5}, {8, 0, 5}, {10, 0, 5}, {10, 0, 6}, {1, 0, 6},
 };
+
+// «El horno» (h28): el corazón, el traje y, sin parar, los cristales del fondo.
+inline const std::vector<Cell> kFurnacePlan = {{0, 0, 0}, {1, 0, 3}, {1, 0, 4}, {4, 0, 3}, {7, 0, 4}};
+
+// «La carga» (h29): la armadura, la pistola y el cristal de abajo; lo último, la fuerza, y a la sala.
+inline const std::vector<Cell> kChargePlan = {{0, 0, 0}, {1, 0, 2}, {0, 0, 4}};
+inline const std::vector<Cell> kChargeRooms = {{3, 0, 2}, {5, 0, 2}, {6, 0, 2}};
 
 // Y «La alarma» (h26): se deja ver en el cruce y, mientras lo buscan por allí, da la vuelta por abajo hasta la salida.
 inline const std::vector<Cell> kAlarmPlan = {

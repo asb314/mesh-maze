@@ -52,9 +52,11 @@ constexpr const char* kCharacterLegend = "# characters: explorer, robot or critt
 constexpr const char* kIdolLegend = "# R the idol: the exit opens when someone takes it, and then the clock runs down.\n";
 constexpr const char* kEscapeLegend = "# escape: the seconds to get out with it; without this line, the game works them out.\n";
 constexpr const char* kPowerLegend = "# I invisibility and N night vision, for a while; M the map of the whole level.\n";
+constexpr const char* kMedicineLegend = "# K a medikit, H an extra heart, V an armor that takes one hit.\n";
+constexpr const char* kSuitLegend = "# U a suit against the burning floor and Q four times the strength, for a while.\n";
 constexpr const char* kFriendLegend = "# @ a friend, who waits for you there and then goes with you.\n";
 constexpr const char* kCleverLegend = "# clever: with 'yes', the guards call each other and look for you when they lose you.\n";
-constexpr char kItemLetters[] = {'P', 'G', '!', 'O', 'R', 'I', 'N', 'M', '@'}; // en el orden de ItemKind
+constexpr char kItemLetters[] = {'P', 'G', '!', 'O', 'R', 'I', 'N', 'M', '@', 'K', 'H', 'V', 'U', 'Q'}; // en el orden de ItemKind
 static_assert(std::size(kItemLetters) == kItemKindCount);
 constexpr const char* kGuardNames[] = {"guard", "spider", "shooter", "hunter"}; // en el de GuardKind
 static_assert(std::size(kGuardNames) == kGuardKindCount);
@@ -860,8 +862,9 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	const bool hasTeleports = std::any_of(blueprint.teleports.begin(), blueprint.teleports.end(), [](const TeleportPlan& pair) { return pair != TeleportPlan{}; });
 	text << (levers.empty() ? "" : kLeverLegend) << (hasTeleports ? kTeleportLegend : "") << (blueprint.lifts.empty() ? "" : kLiftLegend) << (blueprint.hasFires() ? kGroundLegend : "") << (blueprint.hasFog() ? kFogLegend : "");
 	text << (blueprint.hasWeapons() || blueprint.hasItem(ItemKind::Ammo) ? kItemLegend : "") << (blueprint.hasItem(ItemKind::Barrel) ? kBarrelLegend : "");
-	const bool hasPowers = std::any_of(blueprint.items.begin(), blueprint.items.end(), [](const ItemPlan& item) { return isPower(item.kind); });
-	text << (blueprint.hasItem(ItemKind::Friend) ? kFriendLegend : "") << (blueprint.cleverGuards ? kCleverLegend : "") << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasPowers ? kPowerLegend : "");
+	const auto hasAny = [&](std::initializer_list<ItemKind> kinds) { return std::any_of(kinds.begin(), kinds.end(), [&](ItemKind kind) { return blueprint.hasItem(kind); }); };
+	text << (blueprint.hasItem(ItemKind::Friend) ? kFriendLegend : "") << (blueprint.cleverGuards ? kCleverLegend : "") << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasAny({ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Plan}) ? kPowerLegend : "");
+	text << (hasAny({ItemKind::Medikit, ItemKind::Heart, ItemKind::Armor}) ? kMedicineLegend : "") << (hasAny({ItemKind::Suit, ItemKind::Strength}) ? kSuitLegend : "");
 	text << (isAllLit ? "" : kLightLegend) << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (blueprint.characters ? kCharacterLegend : "");
 	text << "name: " << blueprint.name << '\n';
 	if (!blueprint.tip.empty()) {

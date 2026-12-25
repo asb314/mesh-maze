@@ -26,6 +26,7 @@ TEST_CASE("Lo guardado se lee igual") {
 	progress.freeMaze.lifts = 3;
 	progress.freeMaze.hasIdol = true;
 	progress.freeMaze.powers = 1;
+	progress.freeMaze.supplies = 5;
 
 	const Progress loaded = Progress::fromText(progress.toText());
 	CHECK(loaded.toText() == progress.toText());
@@ -50,6 +51,7 @@ TEST_CASE("Lo guardado se lee igual") {
 	CHECK(loaded.freeMaze.lifts == 3);
 	CHECK(loaded.freeMaze.hasIdol);
 	CHECK(loaded.freeMaze.powers == 1);
+	CHECK(loaded.freeMaze.supplies == 5);
 	// Ficheros de versiones anteriores, sin luces, sin puertas o sin vigilantes.
 	CHECK(Progress::fromText("free 7 1 0 2 3 1\n").freeMaze.lighting == Lighting::Everywhere);
 	CHECK(Progress::fromText("free 7 1 0 2 3\n").freeMaze.guards == 3);

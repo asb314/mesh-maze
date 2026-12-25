@@ -23,6 +23,12 @@ bool reachDoorstep(Session& session, const Level& level) {
 	if (level.id == "h26" || level.id == "h27") {
 		return bot.follow(level.id == "h26" ? kAlarmPlan : kCompanyPlan);
 	}
+	if (level.id == "h28") {
+		return bot.goTo(findItem(session, ItemKind::Suit)) && bot.follow({{8, 0, 1}});
+	}
+	if (level.id == "h29") {
+		return bot.openSecrets() && bot.follow({{9, 0, 3}}); // sin disparar, por la puerta secreta
+	}
 	if (level.id == "h21" && !bot.goTo(findItem(session, ItemKind::Invisibility))) {
 		return false; // sin ella no se pasa por delante de los centinelas
 	}
@@ -62,6 +68,14 @@ TEST_CASE("Todos los niveles se pueden terminar con las tres estrellas") {
 		}
 		if (level.id == "h21") {
 			REQUIRE(fullBot.goTo(findItem(full, ItemKind::Invisibility)));
+		}
+		if (level.id == "h28") {
+			REQUIRE(fullBot.openSecrets());
+			REQUIRE(fullBot.follow(kFurnacePlan));
+		}
+		if (level.id == "h29") {
+			REQUIRE(fullBot.follow(kChargePlan));
+			REQUIRE(fullBot.fight(kChargeRooms));
 		}
 		REQUIRE(fullBot.openDoors());
 		REQUIRE(fullBot.openSecrets());

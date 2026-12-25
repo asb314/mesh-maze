@@ -128,6 +128,8 @@ struct Blueprint {
 	// ¿Se encuentra algún arma?
 	bool hasWeapons() const;
 	bool hasItem(ItemKind kind) const;
+	// ¿Hay algo que quite corazones? Un vigilante normal, no: al que toca lo atrapa.
+	bool takesHearts() const;
 	int idolCell() const; // dónde está el ídolo, o -1 si no lo hay
 	bool hasTeleport(int cell) const;
 	bool hasLift(int cell) const;

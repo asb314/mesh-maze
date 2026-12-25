@@ -49,7 +49,7 @@ cpp/
 | `thing_sound.h` | `ThingListener`: lo mismo con las puertas, los ascensores, las paredes que se mueven, lo que se rompe y lo que explota |
 | `lift.h` | `Lift`: un ascensor durante la partida, cómo lleva a quien va encima (`stepLift`), dónde caben y cómo se reparten solos (`placeLifts`) |
 | `escape.h` | la huida con el ídolo: cuánto tiempo se da y dónde se pone (`placeIdol`). La cuenta atrás la lleva `Session::stepEscape` |
-| `power.h` | `Power`: los poderes que duran un rato, cuánto duran y cómo se reparten solos (`placePowers`) |
+| `power.h` | `Power`: los poderes que duran un rato, cuánto duran y cómo se reparten solos (`placePowers`); y lo que ayuda a aguantar (botiquín, corazón extra, armadura, traje y fuerza): cómo se reparte (`placeSupplies`) y qué guardan las cajas y las vasijas (`surpriseIn`) |
 | `fire.h` | el suelo que quema: cuánto se aguanta, dónde cabe y cómo se reparte solo (`placeFires`) |
 | `lock.h` | `Lock`: una puerta de color y su llave o su palanca, dónde se ponen, qué hace falta abrir y el camino entero a la salida |
 | `cheats.h` | `Cheats`: qué trucos están puestos, y los códigos que los ponen |
@@ -98,7 +98,7 @@ cpp/
 | `app/screens.cpp` | los menús de `App` |
 | `app/replay_screens.cpp` | las grabaciones, en `App`: guardarlas, la lista y verlas |
 | `app/menu.h` | `Menu`: lista de opciones con teclado y ratón |
-| `app/editor_screen.h` | `EditorScreen`: la pantalla del editor, con sus botones, el ratón y el teclado |
+| `app/editor_screen.h` | `EditorScreen`: la pantalla del editor, con sus botones (las cosas del suelo, en una rejilla de dibujos), el ratón y el teclado |
 | `app/plan_view.h` | `PlanView`: el plano de una planta, y qué celda hay bajo el ratón; lo usan el editor y el mapa |
 | `app/floor_map.h` | `FloorMap`: el mapa por plantas de la partida, con lo que el jugador ha descubierto |
 | `app/level_library.h` | `LevelLibrary`: la carpeta de «Mis niveles» |
@@ -173,6 +173,11 @@ cpp/
   es una pared: `Session` le dice a `stepWalk` a qué altura está la que haya debajo del jugador.
 - El ídolo, los poderes y el plano son cosas del suelo (`ItemKind`), como las armas. Mientras falta el ídolo, `Session::goal()` es
   su celda; después, la salida. La pista, la etiqueta, los exploradores y el canto de la salida van a donde diga.
+- El botiquín, el corazón extra, la armadura, el traje y la fuerza son también cosas del suelo. `Session::isNeeded` dice si hace falta
+  cogerlas ya, y si no, se quedan. El traje y la fuerza duran un rato, como los poderes (`Power`). Todo golpe pregunta antes a
+  `breakArmor`, menos el calor del suelo. Los corazones cuentan si hay algo que los quite (`Blueprint::takesHearts`).
+- Lo que guarda una caja no está en el plano: `surpriseIn` lo saca de su sitio y de la semilla, así que es siempre lo mismo. Al
+  romperla (`Session::breakProp`) pasa a ser una cosa del suelo más, con su propio punto (`Item::position`) en vez del centro de la celda.
 - El amigo es, en el plano, una cosa más de las que se cogen (`ItemKind::Friend`): así el fichero, el editor y las
   comprobaciones ya saben de él. En la partida es `Session::companion()`; `stepFriend` le dice a quién ve y, cuando dispara,
   deja aturdido a ese vigilante (`Guard::rest`).
@@ -213,7 +218,7 @@ cpp/
 - `App` tiene los trucos (`Cheats`) y se los pasa a `Session`, que aplica los de la partida. La velocidad y el mapa
   entero los aplica `App`.
 - `progress.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Van por nombre
-  interno (`n01` a `n21`, generados; `h01` a `h27`, hechos a mano), así que se puede cambiar el orden. Los niveles
+  interno (`n01` a `n21`, generados; `h01` a `h29`, hechos a mano), así que se puede cambiar el orden. Los niveles
   propios van igual, con un número sacado de su contenido.
 - `ghosts/*.txt`: la mejor partida de cada laberinto: de cuál es y, en cada línea, el sitio y el giro en centésimas.
 - `recordings/*.txt`: las partidas grabadas: título, fecha, tiempo y estrellas; una orden por línea (`s` pasos, `t` giros, `k` dónde
@@ -225,7 +230,7 @@ cpp/
 - **SDL3**: ventana, teclado, ratón, mando y sonido.
 - **SDL3_ttf**: convertir texto en imágenes.
 - **libpng**: leer los dibujos de las figuras; SDL3_ttf ya la necesitaba.
-- **Freedoom**: esos dibujos, libres (licencia BSD).
+- **Freedoom**: esos dibujos, libres (licencia BSD). El corazón es nuestro: lo dibuja `make_sprites.py`.
 - **OpenGL 3.3**: dibujo en 3D; lo trae el controlador de la tarjeta gráfica.
 - **CPack** (viene con CMake): hace el ZIP. Lleva las licencias de las DLL, que son de MSYS2.
 - **doctest**: pruebas; va incluido en `third_party/`.

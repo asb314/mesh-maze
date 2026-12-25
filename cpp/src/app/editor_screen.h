@@ -66,6 +66,7 @@ private:
 		bool isOn = false;
 		bool isEnabled = true;
 		Rgba color = {0, 0, 0, 0}; // una muestra a la izquierda; transparente, sin ella
+		std::function<void(Canvas&, const Rect&)> icon = {}; // en vez del nombre, un dibujo; el nombre sale en m_iconName
 	};
 
 	void addButton(const Rect& rect, const std::string& label, std::function<void()> press, bool isOn = false, bool isEnabled = true);
@@ -129,6 +130,7 @@ private:
 		std::string text;
 	};
 	std::vector<Label> m_labels;
+	Rect m_iconName = {}; // debajo de los dibujos: el nombre del que tiene el ratón encima o, si no, del elegido
 };
 
 } // namespace meshmaze

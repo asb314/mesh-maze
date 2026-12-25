@@ -27,7 +27,9 @@ public:
 	void showWeapon(Weapon weapon); // un arma nueva
 	void showEmpty();				// ha apretado el gatillo sin munición
 	void showLever(int color);		// ha tirado de la palanca que abre la puerta de ese color
-	void showItem(ItemKind kind);	// ha cogido el ídolo, un poder o el plano
+	void showItem(ItemKind kind);	// ha cogido el ídolo, un poder, una armadura...
+	void showLeftItem();			// está encima de algo que ahora no le hace falta
+	void showBrokenArmor();
 	void showClosedExit();			// ha llegado a la salida sin el ídolo
 	void showTeleport();			// acaba de aparecer en otro sitio
 	void showSpeech(Phrase phrase);	// lo que acaba de decir alguien; sale aparte, encima de los avisos
@@ -56,6 +58,9 @@ private:
 	Weapon m_weapon = Weapon::Pistol;
 	double m_itemLeft = 0;
 	ItemKind m_item = ItemKind::Idol;
+	double m_leftLeft = 0;
+	bool m_hasLeft = false; // también se explica solo la primera vez
+	double m_armorLeft = 0;
 	double m_closedLeft = 0;
 	double m_emptyLeft = 0;
 	double m_leverLeft = 0;

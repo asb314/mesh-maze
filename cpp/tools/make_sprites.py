@@ -42,11 +42,34 @@ DEATHS = {
 # Dibujos sueltos: lo que se coge, en el orden de ItemKind (core/weapon.h) y sin lo que se dibuja aparte; los de una chispa y los de la sangre; un
 # barril, con sus luces encendidas y apagadas, y cómo explota; y una bola de fuego, volando y al reventar.
 THINGS = {
-	"items": ["pista0", "shota0", "ammoa0", "pinsa0", "pvisa0", "pmapa0"],
+	"items": ["pista0", "shota0", "ammoa0", "pinsa0", "pvisa0", "pmapa0", "media0", "heart", "arm1a0", "suita0", "pinva0"],
 	"impacts": ["puffa0", "puffb0", "puffc0", "puffd0", "bludc0", "bludb0", "bluda0"],
 	"barrel": ["bar1a0", "bar1b0", "bexpc0", "mislb0", "mislc0", "misld0"],
 	"fireball": ["bal1a0", "bal1b0", "bal1c0", "bal1d0", "bal1e0"],
 }
+# El único que no es de Freedoom: un corazón, del rojo más oscuro al blanco del brillo.
+HEART = """
+...22222.....22222...
+..2333332...2333332..
+.234444332.233333322.
+23455544332333333321.
+234555543333333333221
+234555433333333333221
+234444333333333333221
+233443333333333332221
+.2333333333333333221.
+.2233333333333332221.
+..22333333333332221..
+...223333333332221...
+....2233333332221....
+.....22333332221.....
+......223332221......
+.......2232221.......
+........22221........
+.........221.........
+..........1..........
+"""
+HEART_COLORS = {"1": (74, 6, 10), "2": (132, 10, 16), "3": (204, 22, 28), "4": (246, 74, 70), "5": (255, 196, 188)}
 # Lo más ancho que puede ser uno: una explosión tiene que caber en el pasillo.
 WIDEST_THING = 80
 # El arma en la mano. Cada fotograma puede llevar otro encima: el fogonazo.
@@ -89,6 +112,19 @@ def cut(path, is_mirrored, anchors):
 		left = -left - image.width
 	box = image.getchannel("A").point(lambda value: 255 if value > 127 else 0).getbbox()
 	return image.crop(box), left + box[0]
+
+
+def cut_thing(folder, name):
+	"""Un dibujo suelto, centrado."""
+	if name != "heart":
+		return shrink(cut(folder / f"{name}.png", False, {}), WIDEST_THING)
+	rows = HEART.split()
+	image = Image.new("RGBA", (max(map(len, rows)), len(rows)))
+	for y, row in enumerate(rows):
+		for x, shade in enumerate(row):
+			if shade != ".":
+				image.putpixel((x, y), (*HEART_COLORS[shade], 255))
+	return image, -(image.width // 2)
 
 
 def cut_held(folder, anchors, names):
@@ -142,7 +178,7 @@ def main():
 	for name, (creature, frames, widest) in DEATHS.items():
 		sheets[name] = [[shrink(cut(*find_sprite(folder, creature, frame, "0"), anchors), widest) for frame in frames]]
 	for name, files in THINGS.items():
-		sheets[name] = [[shrink(cut(folder / f"{file}.png", False, {}), WIDEST_THING) for file in files]]
+		sheets[name] = [[cut_thing(folder, file) for file in files]]
 	for name, files in HELD.items():
 		sheets[name] = [[cut_held(folder, anchors, file) for file in files]]
 	for name, rows in sheets.items():

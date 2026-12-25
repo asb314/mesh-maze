@@ -21,7 +21,7 @@ constexpr double kMostTilt = 0.45;
 constexpr double kPull = 0.14;
 constexpr double kHoverHeight = 0.28; // a lo que vuela un bicho sobre el suelo
 constexpr double kSmallSize = 0.36;	  // una araña pequeña, respecto a su madre
-constexpr double kPowerSize = 0.65;	  // un poder, respecto a las armas: en la hoja van muy grandes
+constexpr double kPowerSize = 0.65;	  // los poderes y las provisiones, respecto a las armas: en la hoja van muy grandes
 // Las que van en la cara del jugador: a qué distancia del ojo, lo que mide ahí media pantalla de alto y lo que ellas.
 constexpr double kFaceDistance = 0.25;
 constexpr double kFaceHalf = 0.19;
@@ -30,6 +30,7 @@ constexpr double kDeathFrame = 0.12; // segundos que dura cada dibujo al caer
 constexpr double kPuffFrame = 0.07;	 // y los de una chispa
 constexpr int kPuffFrames = 4;		 // los de la sangre van detrás, en la misma hoja
 constexpr double kItemHeight = 0.16; // a lo que flota sobre el suelo un arma sin dueño
+constexpr double kItemMiddle = 0.17; // y, sin gravedad, lo que le queda por debajo del centro de su celda
 // Un barril: lo que mide, y sus dibujos. Los dos primeros son él, con las luces encendidas y apagadas; el resto, la explosión.
 constexpr double kBarrelHeight = 0.4;
 constexpr int kBarrelFrames = 2;
@@ -83,7 +84,7 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"trilobite_death", 6, 1, 0, 0.89},
 		{"soldier_death", 5, 1, 0, 0.7},
 		{"spider_death", 9, 1, 0, 0.59},
-		{"items", 6, 1, 0, 0.44},
+		{"items", 11, 1, 0, 0.752},
 		{"impacts", 7, 1, 0, 0.19},
 		{"barrel", 6, 1, 0, 0.79},
 		{"fireball", 5, 1, 0, 0.48},
@@ -139,8 +140,9 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 	Board board;
 
 	if (figure.kind == FigureKind::Item) {
-		// Están en el orden de ItemKind, pero sin el barril y el ídolo, que se dibujan de otra forma.
-		board.column = figure.variant - (figure.variant > static_cast<int>(ItemKind::Idol) ? 2 : 0);
+		// Están en el orden de ItemKind, pero sin el barril, el ídolo y el amigo, que se dibujan de otra forma.
+		const auto kind = static_cast<ItemKind>(figure.variant);
+		board.column = figure.variant - (kind > ItemKind::Friend ? 3 : kind > ItemKind::Idol ? 2 : 0);
 	} else if (figure.kind == FigureKind::Barrel) {
 		// Sus luces parpadean: despacio y, cuando arde, muy deprisa.
 		const int blink = static_cast<int>(time * (figure.isInPain ? 24 : 1.5)) % kBarrelFrames;
@@ -196,7 +198,7 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 	}
 	const Vec3 up = Vec3{0, std::cos(tilt), 0} + ahead * std::sin(tilt);
 
-	const bool isLargeItem = figure.kind == FigureKind::Item && isPower(static_cast<ItemKind>(figure.variant));
+	const bool isLargeItem = figure.kind == FigureKind::Item && figure.variant > static_cast<int>(ItemKind::Ammo);
 	const double height = plan.height * (figure.kind == FigureKind::Spiderling ? kSmallSize : isLargeItem ? kPowerSize : 1);
 	// Con gravedad la celda se pisa por abajo; sin ella, la figura flota en medio.
 	const double hover = figure.kind == FigureKind::Critter ? kHoverHeight : figure.kind == FigureKind::Item ? kItemHeight : 0;
@@ -204,7 +206,7 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 	const double bob = isStill ? 0 : 0.025 * std::sin(time * 2.2 + 5 * stance.position[0] + 3 * stance.position[2]);
 	const double lift = bob + (figure.isFloating ? 0 : hover - 0.5);
 	// Un barril entero y una bola ocupan solo la parte de abajo de su dibujo: al flotar, lo que va en medio son ellos.
-	const double middle = isDead(figure) ? height / 2 : figure.kind == FigureKind::Barrel ? kBarrelHeight / 2 : figure.kind == FigureKind::Fireball ? kBallHeight / 2 : height / 2;
+	const double middle = isDead(figure) ? height / 2 : figure.kind == FigureKind::Barrel ? kBarrelHeight / 2 : figure.kind == FigureKind::Fireball ? kBallHeight / 2 : figure.kind == FigureKind::Item ? kItemMiddle : height / 2;
 	const Vec3 base = stance.position + Vec3{0, lift, 0} - up * (figure.isFloating ? middle : 0);
 	board.corners = cornersOf(base, right, up, height * aspect, height);
 	for (Vec3& corner : board.corners) {

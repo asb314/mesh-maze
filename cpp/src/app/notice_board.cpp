@@ -62,6 +62,16 @@ std::string describeItem(ItemKind kind) {
 		return tr("Nobody can see you for a while. Don't shoot, and don't bump into them");
 	case ItemKind::NightVision:
 		return tr("You can see in the dark for a while");
+	case ItemKind::Medikit:
+		return tr("A medikit: you get one heart back");
+	case ItemKind::Heart:
+		return tr("One more heart than usual! If you lose it, there won't be another");
+	case ItemKind::Armor:
+		return tr("An armor: it takes the next blow for you, even if a guard catches you");
+	case ItemKind::Suit:
+		return tr("The floor can't burn you for a while");
+	case ItemKind::Strength:
+		return tr("Four times the strength for a while: one shot brings a guard down");
 	case ItemKind::Friend:
 		return tr("A friend! They warn you of the guards nearby and, every so often, stop the one chasing you");
 	default:
@@ -126,6 +136,16 @@ void NoticeBoard::showItem(ItemKind kind) {
 	m_itemLeft = kSecretSeconds;
 }
 
+void NoticeBoard::showLeftItem() {
+	m_leftLeft = m_hasLeft ? m_leftLeft : kHurtSeconds;
+	m_hasLeft = true;
+}
+
+void NoticeBoard::showBrokenArmor() {
+	m_armorLeft = kHurtSeconds;
+	m_itemLeft = 0; // si la acababa de coger, ya no importa lo que hace
+}
+
 void NoticeBoard::showClosedExit() {
 	m_closedLeft = kSecretSeconds;
 }
@@ -174,6 +194,8 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	m_emptyLeft -= seconds;
 	m_leverLeft -= seconds;
 	m_itemLeft -= seconds;
+	m_leftLeft -= seconds;
+	m_armorLeft -= seconds;
 	m_closedLeft -= seconds;
 	m_teleportLeft -= seconds;
 	m_codeLeft -= seconds;
@@ -201,12 +223,16 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 	} else if (m_hurtLeft > 0) {
 		flash(m_hurtLeft - kHurtSeconds + 0.5, 0.7);
 		show(describeHurt(m_hurtBy, session.hearts()), m_hurtLeft);
+	} else if (m_armorLeft > 0) {
+		show(tr("Your armor took the blow, and it is broken. Run!"), m_armorLeft);
 	} else if (m_ambushLeft > 0) {
 		show(tr("An ambush! A wall is opening"), m_ambushLeft);
 	} else if (m_secretLeft > 0) {
 		show(tr("A secret is revealed! {} of {}", session.foundSecrets(), session.secretCount()), m_secretLeft);
 	} else if (m_itemLeft > 0) {
 		show(describeItem(m_item), m_itemLeft);
+	} else if (m_leftLeft > 0) {
+		show(tr("You don't need it now: it stays here for later"), m_leftLeft);
 	} else if (m_closedLeft > 0 && session.needsIdol()) {
 		show(tr("The exit is closed: bring the idol"), m_closedLeft);
 	} else if (m_leverLeft > 0) {

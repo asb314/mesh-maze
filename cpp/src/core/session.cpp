@@ -5,6 +5,7 @@
 #include "core/ambush.h"
 #include "core/escape.h"
 #include "core/fog.h"
+#include "core/power.h"
 #include "core/search.h"
 
 #include <algorithm>
@@ -38,6 +39,7 @@ constexpr double kBarrelRadius = 0.17;
 constexpr double kFragileRadius = 0.13;
 // Puntos de vida que quita una explosión: a un vigilante lo mata, y a una araña grande casi.
 constexpr int kBlastDamage = 6;
+constexpr double kShatterReach = 2; // a los que están así de cerca, la armadura los aturde al romperse: suelen venir varios juntos
 constexpr double kBlastClose = 0.8; // más cerca que esto, al jugador le quita dos corazones en vez de uno
 // A los cazadores se les dice cada poco a dónde ir: a esos pasos por delante del jugador.
 constexpr double kCallSeconds = 0.4;
@@ -100,7 +102,7 @@ Session::Session(const Blueprint& blueprint)
 			setLink(m_walls, door.cell, door.direction, false);
 		}
 	}
-	m_hasFires = blueprint.hasFires();
+	m_hasHearts = blueprint.takesHearts();
 	if (hasGravity()) {
 		for (Maze* maze : {&m_layout, &m_maze, &m_walls}) {
 			markLifts(*maze, blueprint);
@@ -162,7 +164,6 @@ void Session::placeGuards() {
 		}
 		const std::string seed = "vigilante:" + std::to_string(i) + ":" + m_blueprint.seed;
 		m_guards.emplace_back(m_maze, plan.cell, zone, seed, plan.patrol == Patrol::Route, plan.kind);
-		m_hasShooters = m_hasShooters || plan.kind == GuardKind::Shooter;
 		for (int number = 0; number < kBroodSize && plan.kind == GuardKind::Spider; ++number) {
 			m_spiderlings.emplace_back(layout(), plan.cell, number);
 		}
@@ -178,7 +179,7 @@ void Session::placeThings(const CornerList& corners) {
 		if (item.kind == ItemKind::Barrel) {
 			m_barrels.push_back({item.cell, standInCorner(layout(), item.cell, corners[item.cell])});
 		} else {
-			m_items.push_back({item.kind, item.cell});
+			m_items.push_back({item.kind, item.cell, centerOf(m_maze.cellOf(item.cell))});
 			if (item.kind == ItemKind::Friend) {
 				m_friend.emplace(layout(), item.cell);
 			}
@@ -273,7 +274,7 @@ void Session::step(const PlayerInput& input, double seconds) {
 
 void Session::stepGuards(double seconds) {
 	bool isCaught = false;
-	m_hearts = m_current == m_maze.start ? kHearts : m_hearts;
+	m_hearts = m_current == m_maze.start ? std::max(m_hearts, kHearts) : m_hearts;
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
 		Guard& guard = m_guards[i];
 		if (guard.step(layout(), m_walls, hasGravity(), m_position, seconds, sightFrom(guard.position()))) {
@@ -289,6 +290,9 @@ void Session::stepGuards(double seconds) {
 			throwFireball(guard.position());
 		}
 		if (isSafe() || !guard.touches(m_position)) {
+			continue;
+		}
+		if (breakArmor()) {
 			continue;
 		}
 		if (isSpider(i) && m_hearts > 1) {
@@ -391,7 +395,7 @@ void Session::stepFireballs(double seconds) {
 		}
 	}
 	std::erase_if(m_fireballs, [](const Fireball& ball) { return ball.burstAge > kBurstSeconds; });
-	if (isHit) {
+	if (isHit && !breakArmor()) {
 		loseHearts(1, GameEvent::Scorched, GameEvent::ShotDown);
 	}
 }
@@ -400,7 +404,7 @@ void Session::sendToStart(GameEvent reason) {
 	// De vuelta al principio. Los cristales, lo explorado y el reloj se quedan como estaban.
 	++m_timesCaught;
 	m_events.push_back(reason);
-	m_hearts = kHearts;
+	m_hearts = std::max(m_hearts, kHearts);
 	m_heat = 0;
 	m_hasIdol = false; // vuelve a su sitio
 	m_fireballs.clear();
@@ -502,7 +506,7 @@ void Session::shoot() {
 		const auto number = static_cast<std::size_t>(std::max(hit.target, 0));
 		if (hit.target >= 0 && number < m_guards.size()) {
 			const bool wasAlive = m_guards[number].isAlive();
-			m_guards[number].hurt(1);
+			m_guards[number].hurt(hasPower(Power::Strength) ? kStrength : 1);
 			isKill = isKill || (wasAlive && !m_guards[number].isAlive());
 			isWound = true;
 		} else if (hit.target >= 0 && number >= m_guards.size() + m_spiderlings.size() + m_barrels.size()) {
@@ -547,6 +551,11 @@ void Session::breakProp(FragileProp& prop) {
 	for (int puff = 0; puff < 4; ++puff) {
 		const Vec3 place = {0.06 * (puff % 2 ? 1 : -1), -0.1 - 0.09 * puff, 0.06 * (puff / 2 ? 1 : -1)}; // de media altura al suelo
 		m_impacts.push_back({prop.position + place, false, -0.03 * puff});
+	}
+	if (const std::optional<ItemKind> kind = surpriseIn(m_blueprint, prop.prop)) {
+		// Cae a medio camino del centro: a la vista y sin meterse en la pared.
+		const Vec3 center = centerOf(m_maze.cellOf(prop.prop.cell));
+		m_items.push_back({*kind, prop.prop.cell, center + (prop.position - center) * 0.5});
 	}
 }
 
@@ -609,7 +618,7 @@ void Session::explode(const Barrel& barrel) {
 		}
 	}
 	makeNoise(barrel.cell, kBlastNoise);
-	if (!isSafe() && isReached(m_position)) {
+	if (!isSafe() && isReached(m_position) && !breakArmor()) {
 		loseHearts(length(m_position - barrel.position) < kBlastClose ? 2 : 1, GameEvent::Blasted, GameEvent::BlownUp);
 	}
 }
@@ -622,6 +631,21 @@ void Session::loseHearts(int count, GameEvent reason, GameEvent lastReason) {
 	} else {
 		sendToStart(lastReason);
 	}
+}
+
+// La armadura se lleva el golpe en su lugar, si la tiene. Al romperse aturde a los que están al lado: da tiempo a escapar.
+bool Session::breakArmor() {
+	if (!m_hasArmor) {
+		return false;
+	}
+	m_hasArmor = false;
+	for (Guard& guard : m_guards) {
+		if (guard.isAlive() && length(guard.position() - m_position) < kShatterReach) {
+			guard.rest();
+		}
+	}
+	m_events.push_back(GameEvent::ArmorBroken);
+	return true;
 }
 
 // Una pared agrietada cae de golpe, entre una nube de polvo.
@@ -915,7 +939,7 @@ void Session::touchTeleports() {
 void Session::touchFire(double seconds) {
 	const auto isCarried = [&](const Lift& lift) { return isAboard(m_walls, lift, m_position); };
 	const bool isTouching = !hasGravity() || m_cheats.has(Cheat::Walls) || (m_walker.grounded && std::none_of(m_lifts.begin(), m_lifts.end(), isCarried));
-	if (!m_blueprint.burning[m_current] || !isTouching || isSafe()) {
+	if (!m_blueprint.burning[m_current] || !isTouching || isSafe() || hasPower(Power::Suit)) {
 		m_heat = std::max(0.0, m_heat - seconds / kCoolSeconds);
 		return;
 	}
@@ -940,12 +964,21 @@ void Session::touchThings() {
 		m_events.push_back(GameEvent::FlashlightTaken);
 		spring(m_blueprint.flashlight);
 	}
-	for (Item& item : m_items) {
-		if (item.taken || length(m_position - centerOf(m_maze.cellOf(item.cell))) >= kReach) {
+	int left = -1;
+	for (std::size_t i = 0; i < m_items.size(); ++i) {
+		if (m_items[i].taken || length(m_position - m_items[i].position) >= kReach) {
 			continue;
 		}
-		take(item);
+		if (isNeeded(m_items[i].kind)) {
+			take(m_items[i]);
+		} else {
+			left = static_cast<int>(i);
+		}
 	}
+	if (left >= 0 && left != m_leftItem) {
+		m_events.push_back(GameEvent::ItemLeft); // solo al llegar
+	}
+	m_leftItem = left;
 	const bool isAtExit = m_current == m_maze.exit;
 	if (isAtExit && !needsIdol()) {
 		m_finished = true;
@@ -954,6 +987,20 @@ void Session::touchThings() {
 		m_events.push_back(GameEvent::ExitBlocked); // solo al llegar
 	}
 	m_isAtClosedExit = isAtExit;
+}
+
+// Lo que no le serviría se queda en su sitio, para cuando le haga falta.
+bool Session::isNeeded(ItemKind kind) const {
+	switch (kind) {
+	case ItemKind::Medikit:
+		return m_hearts < kHearts;
+	case ItemKind::Heart:
+		return m_hearts < kMostHearts;
+	case ItemKind::Armor:
+		return !m_hasArmor;
+	default:
+		return true;
+	}
 }
 
 void Session::take(Item& item) {
@@ -1001,6 +1048,24 @@ void Session::take(Item& item) {
 	case ItemKind::Friend:
 		m_friend->join();
 		m_events.push_back(GameEvent::FriendJoined);
+		break;
+	case ItemKind::Medikit:
+		++m_hearts;
+		m_events.push_back(GameEvent::MedikitTaken);
+		break;
+	case ItemKind::Heart: // los llena todos y pone uno más
+		m_hearts = kMostHearts;
+		m_events.push_back(GameEvent::HeartTaken);
+		break;
+	case ItemKind::Armor:
+		m_hasArmor = true;
+		m_events.push_back(GameEvent::ArmorTaken);
+		break;
+	case ItemKind::Suit:
+		start(Power::Suit, GameEvent::SuitTaken);
+		break;
+	case ItemKind::Strength:
+		start(Power::Strength, GameEvent::StrengthTaken);
 		break;
 	}
 }

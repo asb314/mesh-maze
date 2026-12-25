@@ -3,8 +3,10 @@
 #include "app/palette.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <functional>
+#include <initializer_list>
 
 namespace meshmaze {
 
@@ -125,6 +127,12 @@ void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time) {
 	}
 	const Vec3 side = {std::cos(time), 0, std::sin(time)};
 	const Vec3 up = {0, 1, 0};
+	// Una línea quebrada, en un plano que gira.
+	const auto trace = [&](std::initializer_list<std::array<double, 2>> points, const Color3& ink) {
+		for (const std::array<double, 2>* point = points.begin() + 1; point != points.end(); ++point) {
+			scene.addLine(base + side * point[-1][0] + up * point[-1][1], base + side * point[0][0] + up * point[0][1], ink, 3);
+		}
+	};
 	if (kind == ItemKind::Invisibility) { // una esfera: tres aros
 		const Vec3 across = {-side[2], 0, side[0]};
 		scene.addRing(base, side * 0.13, up * 0.13, color, 3);
@@ -140,13 +148,34 @@ void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time) {
 		return;
 	}
 	if (kind == ItemKind::Plan) { // una hoja con un camino pintado
-		const Vec3 corners[] = {{-0.13, -0.1, 0}, {0.13, -0.1, 0}, {0.13, 0.1, 0}, {-0.13, 0.1, 0}, {-0.13, -0.1, 0}};
-		const Vec3 way[] = {{-0.08, -0.05, 0}, {-0.08, 0.03, 0}, {0.02, 0.03, 0}, {0.02, -0.04, 0}, {0.08, -0.04, 0}};
-		const auto onSheet = [&](const Vec3& point) { return base + side * point[0] + up * point[1]; };
-		for (int i = 1; i < 5; ++i) {
-			scene.addLine(onSheet(corners[i - 1]), onSheet(corners[i]), color, 3);
-			scene.addLine(onSheet(way[i - 1]), onSheet(way[i]), palette::kHint, 3);
-		}
+		trace({{-0.13, -0.1}, {0.13, -0.1}, {0.13, 0.1}, {-0.13, 0.1}, {-0.13, -0.1}}, color);
+		trace({{-0.08, -0.05}, {-0.08, 0.03}, {0.02, 0.03}, {0.02, -0.04}, {0.08, -0.04}}, palette::kHint);
+		return;
+	}
+	if (kind == ItemKind::Medikit) { // un maletín con su asa y su cruz
+		trace({{-0.12, -0.09}, {0.12, -0.09}, {0.12, 0.07}, {-0.12, 0.07}, {-0.12, -0.09}}, color);
+		trace({{-0.04, 0.07}, {-0.04, 0.11}, {0.04, 0.11}, {0.04, 0.07}}, color);
+		trace({{0, -0.06}, {0, 0.04}}, palette::kCross);
+		trace({{-0.05, -0.01}, {0.05, -0.01}}, palette::kCross);
+		return;
+	}
+	if (kind == ItemKind::Heart) {
+		trace({{0, -0.12}, {-0.12, 0.01}, {-0.12, 0.07}, {-0.07, 0.11}, {-0.02, 0.09}, {0, 0.06}, {0.02, 0.09}, {0.07, 0.11}, {0.12, 0.07}, {0.12, 0.01}, {0, -0.12}}, color);
+		return;
+	}
+	if (kind == ItemKind::Armor) { // un peto, con sus hombreras
+		trace({{-0.05, 0.1}, {-0.15, 0.1}, {-0.15, 0.03}, {-0.09, 0.02}, {-0.07, -0.12}, {0.07, -0.12}, {0.09, 0.02}, {0.15, 0.03}, {0.15, 0.1}, {0.05, 0.1}, {0, 0.05}, {-0.05, 0.1}}, color);
+		return;
+	}
+	if (kind == ItemKind::Suit) { // el casco, los brazos y las piernas
+		scene.addRing(base + up * 0.14, side * 0.055, up * 0.055, color, 3);
+		trace({{-0.06, 0.08}, {-0.13, -0.05}, {-0.08, -0.06}, {-0.06, -0.01}, {-0.07, -0.2}, {-0.01, -0.2}, {0, -0.08}, {0.01, -0.2}, {0.07, -0.2}, {0.06, -0.01}, {0.08, -0.06}, {0.13, -0.05}, {0.06, 0.08}, {-0.06, 0.08}}, color);
+		return;
+	}
+	if (kind == ItemKind::Strength) { // una esfera con un rayo dentro
+		scene.addRing(base, side * 0.13, up * 0.13, color, 3);
+		scene.addRing(base, side * 0.13, Vec3{-side[2], 0, side[0]} * 0.13, color, 3);
+		trace({{0.03, 0.09}, {-0.04, 0}, {0.03, 0}, {-0.03, -0.09}}, palette::kHint);
 		return;
 	}
 	const auto at = [&](double x, double y) { return base + side * x + Vec3{0, y, 0}; };
@@ -169,18 +198,17 @@ void addItems(Scene& scene, const Session& session, WallView view, double time) 
 		if (item.taken || item.kind == ItemKind::Friend) { // el amigo es una figura más
 			continue;
 		}
-		const Vec3 center = centerOf(session.maze().cellOf(item.cell));
 		if (item.kind == ItemKind::Idol) {
-			addIdol(scene, center, lightAt(scene, session, item.cell, center));
+			addIdol(scene, item.position, lightAt(scene, session, item.cell, item.position));
 		} else if (view == WallView::Mesh) {
-			addItemMark(scene, center, item.kind, time);
+			addItemMark(scene, item.position, item.kind, time);
 		} else {
 			scene.figures.push_back({
 				.kind = FigureKind::Item,
 				.variant = static_cast<int>(item.kind),
 				.isFloating = !session.hasGravity(),
-				.stance = {.position = center},
-				.light = std::max(brightnessAt(session, item.cell), isPower(item.kind) ? 1 : 0.25), // a oscuras se adivina; un poder brilla
+				.stance = {.position = item.position},
+				.light = std::max(brightnessAt(session, item.cell), isPower(item.kind) || item.kind == ItemKind::Heart ? 1 : 0.25), // a oscuras se adivina; un poder brilla
 				.age = 0,
 			});
 		}

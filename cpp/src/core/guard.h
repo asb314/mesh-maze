@@ -44,7 +44,7 @@ public:
 	// celdas descubre al jugador: menos si está a oscuras (ver sightAt, en light.h).
 	bool step(const Maze& layout, const Maze& maze, bool gravity, const Vec3& player, double seconds, int sight = kGuardSight);
 	// Se olvida del jugador y se queda quieto un rato, sin tocar a nadie. Lo hace una araña después de picar, y a cualquiera si le
-	// da el amigo del jugador.
+	// da el amigo del jugador o si se rompe a su lado la armadura.
 	void rest(double seconds = kGuardRest);
 	// Vuelve a su sitio y se olvida del jugador. Las heridas no se le curan, y los muertos se quedan donde están.
 	void reset(const Maze& maze);

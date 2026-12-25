@@ -39,11 +39,13 @@ enum class GameEvent {
 	GlassBroken, CrackPushed, Exploded, Blasted, BlownUp, LeverPulled, Teleported, Burned, BurnedUp, LiftMoved,
 	IdolTaken, ExitBlocked, EscapeTick, TimeOut, InvisibilityTaken, NightVisionTaken, PlanTaken, PowerEnded,
 	AmbushSprung, PropBroken, FireballThrown, FireballBurst, Scorched, ShotDown, FriendJoined, FriendFired,
+	MedikitTaken, HeartTaken, ArmorTaken, SuitTaken, StrengthTaken, ItemLeft, ArmorBroken,
 };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita
-// dos y, algo más lejos, uno. También los quita quedarse donde quema el suelo. En el inicio se cura.
+// dos y, algo más lejos, uno. También los quita quedarse donde quema el suelo. En el inicio se cura; con un botiquín, uno.
 inline constexpr int kHearts = 3;
+inline constexpr int kMostHearts = kHearts + 1; // con el corazón extra; si lo pierde, no vuelve a salir
 
 struct Crystal {
 	int cell = 0;
@@ -54,6 +56,7 @@ struct Crystal {
 struct Item {
 	ItemKind kind = ItemKind::Pistol;
 	int cell = 0;
+	Vec3 position; // en medio de su celda o, si estaba dentro de una caja, donde ha caído
 	bool taken = false;
 };
 
@@ -111,9 +114,11 @@ public:
 	const std::vector<Spiderling>& spiderlings() const { return m_spiderlings; }
 	// Cuántas lleva encima el jugador. Cada una lo frena un poco.
 	int clingingCount() const;
-	// Lo que le queda de vida, hasta kHearts. Solo importa si hay algo que la quite.
+	// Lo que le queda de vida, hasta kMostHearts. Solo importa si hay algo que la quite.
 	int hearts() const { return m_hearts; }
-	bool hasHearts() const { return !m_spiderlings.empty() || !m_barrels.empty() || m_hasFires || m_hasShooters; }
+	bool hasHearts() const { return m_hasHearts || m_hearts > kHearts; }
+	// Lleva una armadura: el próximo golpe se lo lleva ella.
+	bool hasArmor() const { return m_hasArmor; }
 	// Lo que se ha calentado, de 0 a 1, por estar donde quema el suelo. Al llegar a 1 pierde un corazón.
 	double heat() const { return m_heat; }
 	const std::vector<Lift>& lifts() const { return m_lifts; }
@@ -231,10 +236,12 @@ private:
 	void touchTeleports();
 	void touchFire(double seconds);
 	void take(Item& item);
+	bool isNeeded(ItemKind kind) const;
 	void takeIdol();
 	void stepEscape(double seconds);
 	void stepPowers(double seconds);
 	void loseHearts(int count, GameEvent reason, GameEvent lastReason);
+	bool breakArmor();
 	void touchThings();
 	void touchLocks(double seconds);
 	void openLock(Lock& lock);
@@ -285,8 +292,7 @@ private:
 	std::vector<Lift> m_lifts;
 	std::vector<int> m_liftCalls; // desde qué planta llama a cada uno (ver stepLift), estando en m_callCell
 	int m_callCell = -1;
-	bool m_hasShooters = false;
-	bool m_hasFires = false;
+	bool m_hasHearts = false; // hay algo que los quita
 	double m_heat = 0;
 	double m_callWait = 0; // lo que falta para volver a avisar a los cazadores
 	int m_lastCell = -1;   // en qué celda estaba el jugador antes que en esta
@@ -299,6 +305,7 @@ private:
 	std::vector<Guard> m_guards;
 	std::vector<Spiderling> m_spiderlings; // seguidas las de cada madre, en el orden de m_guards
 	int m_hearts = kHearts;
+	bool m_hasArmor = false;
 	std::vector<Character> m_characters;
 	std::optional<Friend> m_friend;
 	int m_timesCaught = 0;
@@ -307,6 +314,7 @@ private:
 	bool m_hasUsedFlashlight = false;
 
 	std::vector<Item> m_items;
+	int m_leftItem = -1; // cuál tiene a mano y no le hace falta
 	std::vector<Barrel> m_barrels;
 	std::vector<FragileProp> m_fragileProps;
 	std::vector<Fireball> m_fireballs;

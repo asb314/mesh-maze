@@ -60,6 +60,8 @@ const std::vector<Level>& campaignLevels() {
 		{.id = "h24", .name = "The pincer", .tip = "When one chases you, the hunters wait for you up ahead. Turn back, or go around the block.", .drawing = kPincerDrawing},
 		{.id = "h25", .name = "The marsh", .tip = "Nobody sees far through the fog. The guard in the middle watches both streets: cross where it is thick.", .drawing = kMarshDrawing},
 		{.id = "h27", .name = "Good company", .tip = "Pick up your friend first. They stun whoever chases you, and then you can walk past; wait for them to reload.", .drawing = kCompanyDrawing},
+		{.id = "h28", .name = "The furnace", .tip = "The floor burns almost all the way. A suit lasts thirty seconds: put it on when you are ready, and don't stop.", .drawing = kFurnaceDrawing},
+		{.id = "h29", .name = "The charge", .tip = "Ten bullets are not enough for three guards. With the violet sphere each one counts for four, but not for long.", .drawing = kChargeDrawing},
 		{.id = "h26", .name = "The alarm", .tip = "These call each other, and look for you when they lose you. While they look in one place, there is nobody in the others.", .drawing = kAlarmDrawing},
 		{.id = "n18", .name = "The vault", .tip = "If they catch you, you keep the keys and the doors stay open.", .size = 7, .seed = "n18b", .material = Material::Mixed, .crystals = 4, .guards = 2, .doors = 3, .secrets = 3, .cleverGuards = true},
 		{.id = "h07", .name = "The mirror", .tip = "Upstairs is the same as downstairs. Learn the way where nobody is watching.", .drawing = kMirrorDrawing},

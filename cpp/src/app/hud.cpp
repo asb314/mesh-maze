@@ -166,6 +166,32 @@ void drawItemIcon(Canvas& canvas, float x, float y, ItemKind kind, const Rgba& c
 		fill(10, -9, 10, 9, 4);
 		fill(5, 1, 20, 11, 4);
 		break;
+	case ItemKind::Medikit: // un maletín con su asa y su cruz
+		fill(10, -12, 10, 5, 2);
+		fill(3, -8, 24, 18, 3);
+		canvas.fillRect({x + 13 * size, y - 5 * size, 4 * size, 12 * size}, palette::kDark);
+		canvas.fillRect({x + 9 * size, y - 1 * size, 12 * size, 4 * size}, palette::kDark);
+		break;
+	case ItemKind::Heart:
+		canvas.drawTextIn({x, y - 15 * size, 30 * size, 30 * size}, "♥", 30 * size, color);
+		break;
+	case ItemKind::Armor: // las hombreras y el peto, con su cuello
+		fill(2, -10, 26, 8, 3);
+		fill(7, -9, 16, 19, 3);
+		canvas.fillRect({x + 11 * size, y - 10 * size, 8 * size, 5 * size}, palette::kDark, 2 * size);
+		break;
+	case ItemKind::Suit: // el casco con su visera, los brazos, el cuerpo y las piernas
+		fill(10, -14, 10, 9, 4);
+		canvas.fillRect({x + 12 * size, y - 11 * size, 6 * size, 3 * size}, palette::kDark, size);
+		fill(6, -4, 18, 8, 3);
+		fill(9, -4, 12, 11, 2);
+		fill(9, 6, 5, 7, 1);
+		fill(16, 6, 5, 7, 1);
+		break;
+	case ItemKind::Strength: // una esfera con lo que multiplica
+		fill(3, -12, 24, 24, 12);
+		canvas.drawTextIn({x + 3 * size, y - 12 * size, 24 * size, 24 * size}, "×" + std::to_string(kStrength), 16 * size, palette::kDark);
+		break;
 	case ItemKind::Plan: // una hoja con un camino
 		fill(3, -10, 24, 20, 2);
 		canvas.fillRect({x + 7 * size, y - 5 * size, 3 * size, 11 * size}, palette::kDark);
@@ -267,12 +293,17 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 		}
 		left -= 8;
 	}
-	// Y los corazones, si hay arañas o barriles que los quiten.
-	if (session.hasHearts()) {
-		left -= kHearts * 30 + 14;
-		canvas.fillRect({left, 12, kHearts * 30 + 14, 58}, palette::kPanel, 10);
-		for (int i = 0; i < kHearts; ++i) {
+	// Los corazones, si hay arañas o barriles que los quiten, y la armadura, si la lleva.
+	const int hearts = session.hasHearts() ? std::max(kHearts, session.hearts()) : 0;
+	if (hearts > 0 || session.hasArmor()) {
+		const float width = static_cast<float>(hearts) * 30 + (session.hasArmor() ? 38 : 0) + 14;
+		left -= width;
+		canvas.fillRect({left, 12, width, 58}, palette::kPanel, 10);
+		for (int i = 0; i < hearts; ++i) {
 			canvas.drawText("♥", 26, left + 22 + static_cast<float>(i) * 30, 21, i < session.hearts() ? palette::kRed : palette::kTextOff, Align::Center);
+		}
+		if (session.hasArmor()) {
+			drawItemIcon(canvas, left + width - 41, 41, ItemKind::Armor, palette::kItems[static_cast<int>(ItemKind::Armor)], 1);
 		}
 	}
 }
@@ -325,8 +356,8 @@ void drawGauge(Canvas& canvas, float top, ItemKind kind, double part) {
 
 // Los poderes, con lo que les queda, y el amigo, con lo que lleva recargado.
 void drawPowers(Canvas& canvas, const Session& session) {
-	const Rgba veils[] = {{0.55f, 0.65f, 1.0f, 0.13f}, {0.05f, 0.8f, 0.2f, 0.16f}}; // en el orden de Power
-	const ItemKind kinds[] = {ItemKind::Invisibility, ItemKind::NightVision};
+	const Rgba veils[] = {{0.55f, 0.65f, 1.0f, 0.13f}, {0.05f, 0.8f, 0.2f, 0.16f}, {1.0f, 0.6f, 0.2f, 0.09f}, {0.8f, 0.15f, 1.0f, 0.11f}}; // en el orden de Power
+	const ItemKind kinds[] = {ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Suit, ItemKind::Strength};
 	static_assert(std::size(veils) == kPowerCount && std::size(kinds) == kPowerCount);
 	float top = 78;
 	for (int i = 0; i < kPowerCount; ++i) {
