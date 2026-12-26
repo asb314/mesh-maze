@@ -20,6 +20,7 @@ crystals and beating the target time. They can be won in different runs.
 | Mouse or arrows | right stick | look around |
 | `E` | right stick, pressed in | pull a [lever](#levers), or push the wall in front of you: some are [secret doors](#secret-doors) |
 | Left button or `Ctrl` | `RT` | shoot, once you find a [weapon](#weapons) |
+| Right button or `Z`, held | D-pad up, held | look closer: things look three times nearer, and you aim more slowly. For what is far away, like a [camera](#security-cameras) |
 | `Q` or the wheel | `LT` | change weapon; `5` to `9` pick one: pistol, shotgun, axe, plasma rifle and rocket launcher |
 | `R` | left stick, pressed in | throw a [bottle](#bottles), if you have any |
 | `F` or `1` | `RB` | flashlight, on and off |

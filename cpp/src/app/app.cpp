@@ -20,6 +20,8 @@ namespace meshmaze {
 namespace {
 
 constexpr double kMouseTurn = 0.0024; // radianes por punto de ratón, con la velocidad en 5
+constexpr double kZoom = 3;			  // cuánto se acerca la vista con el botón derecho
+constexpr double kZoomSeconds = 0.15; // y lo que tarda
 constexpr double kKeyTurn = 2;		  // radianes por segundo con las flechas
 constexpr double kStickTurn = 2.8;	  // y con la palanca a tope, con la velocidad en 5
 
@@ -27,7 +29,7 @@ constexpr double kStickTurn = 2.8;	  // y con la palanca a tope, con la velocida
 SDL_Scancode keyOfButton(SDL_GamepadButton button, bool isMenu) {
 	switch (button) {
 	case SDL_GAMEPAD_BUTTON_DPAD_UP:
-		return SDL_SCANCODE_UP;
+		return isMenu ? SDL_SCANCODE_UP : SDL_SCANCODE_Z;
 	case SDL_GAMEPAD_BUTTON_DPAD_DOWN:
 		return SDL_SCANCODE_DOWN;
 	case SDL_GAMEPAD_BUTTON_DPAD_LEFT:
@@ -265,7 +267,8 @@ void App::prepareSession(const Blueprint& blueprint) {
 	m_notices.start();
 	listenAnew();
 	m_turn = {};
-	m_isFireHeld = false; // puede haber soltado el botón en el editor
+	m_isFireHeld = m_isZoomHeld = false; // puede haber soltado el botón en el editor
+	m_zoom = 0;
 	m_pending = 0;
 	openScreen(Screen::Playing);
 }
@@ -794,7 +797,7 @@ void App::handleEvent(const SDL_Event& event) {
 	case SDL_EVENT_WINDOW_FOCUS_LOST:
 		// Al cambiar de ventana se pausa, y se sueltan las teclas: su «soltar» ya no llegaría.
 		m_heldKeys.clear();
-		m_isFireHeld = false;
+		m_isFireHeld = m_isZoomHeld = false;
 		if (m_editor) {
 			m_editor->releaseMouse();
 		}
@@ -845,10 +848,13 @@ void App::handleEvent(const SDL_Event& event) {
 		} else if (isInControl() && event.button.button == SDL_BUTTON_LEFT) {
 			m_isFireHeld = true;
 			m_isFirePending = true;
+		} else if (event.button.button == SDL_BUTTON_RIGHT) {
+			m_isZoomHeld = true;
 		}
 		break;
 	case SDL_EVENT_MOUSE_BUTTON_UP:
 		m_isFireHeld = m_isFireHeld && event.button.button != SDL_BUTTON_LEFT;
+		m_isZoomHeld = m_isZoomHeld && event.button.button != SDL_BUTTON_RIGHT;
 		break;
 	case SDL_EVENT_MOUSE_WHEEL:
 		if (m_screen == Screen::Map && isInControl()) {
@@ -1139,12 +1145,16 @@ void App::handleMouseMove(const SDL_MouseMotionEvent& motion) {
 // Gira la cabeza o, en el mapa en 3D, el laberinto entero.
 void App::look(double yaw, double pitch) {
 	if (isInControl()) {
-		m_turn.yaw += yaw;
-		m_turn.pitch += pitch;
+		m_turn.yaw += yaw / zoomFactor(); // de cerca se apunta más despacio
+		m_turn.pitch += pitch / zoomFactor();
 	} else {
 		m_mapLook.yaw += yaw;
 		m_mapLook.pitch = std::clamp(m_mapLook.pitch + pitch, -1.55, 1.55);
 	}
+}
+
+double App::zoomFactor() const {
+	return 1 + (kZoom - 1) * m_zoom * m_zoom * (3 - 2 * m_zoom); // arranca y para con suavidad
 }
 
 // Cada paso positivo acerca el mapa un 12 %.
@@ -1242,6 +1252,8 @@ void App::update(double seconds) {
 	if (isMenuScreen()) {
 		return;
 	}
+	const bool isClosing = m_screen == Screen::Playing && (m_isZoomHeld || m_heldKeys.contains(SDL_SCANCODE_Z));
+	m_zoom = std::clamp(m_zoom + (isClosing ? 1 : -1) * seconds / kZoomSeconds, 0.0, 1.0);
 
 	if (m_replay) {
 		updateReplay(seconds);
@@ -1358,6 +1370,10 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 		const std::optional<Stance> ghost = m_ghost && m_progress.settings.showGhost && !m_replay ? m_ghost->stanceAt(clock) : std::nullopt;
 		scene = buildPlayScene(*m_session, hint, m_progress.settings.view, m_progress.settings.reflections, m_pending / kStepSeconds, m_time, ghost);
 		scene.camera.look = m_replay ? m_replayLook : scene.camera.look;
+		scene.camera.zoom = zoomFactor();
+		for (Figure& figure : scene.figures) {
+			figure.stance.position[1] -= figure.kind == FigureKind::Held ? 0.8 * m_zoom : 0; // el arma se baja, para que no tape
+		}
 		if (length(m_arrow) > 0) {
 			scene.addArrow(m_arrow, m_arrowColor);
 		}
@@ -1405,7 +1421,7 @@ void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 		drawKeyLights(m_canvas, *m_session, hint, moveLabels(m_gamepad, m_usesGamepad));
 		drawTools(m_canvas, *m_session, m_progress.settings.view, toolLabels(m_gamepad, m_usesGamepad));
 	}
-	drawWeapons(m_canvas, *m_session, weaponLabels(m_gamepad, m_usesGamepad));
+	drawWeapons(m_canvas, *m_session, weaponLabels(m_gamepad, m_usesGamepad), camera);
 	drawNotices();
 }
 

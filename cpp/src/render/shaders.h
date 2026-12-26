@@ -1156,6 +1156,7 @@ uniform mat4 viewProjection;
 uniform vec2 viewport;
 uniform float focus;
 uniform float fade;
+uniform float zoom;
 uniform vec3 eye;
 out vec3 vColor;
 out vec3 vOffset;
@@ -1163,7 +1164,7 @@ out vec3 vOffset;
 void main() {
 	vOffset = position - eye;
 	gl_Position = viewProjection * vec4(position, 1.0);
-	gl_PointSize = max(2.0, color.a * viewport.y / max(gl_Position.w, 0.01));
+	gl_PointSize = max(2.0, zoom * color.a * viewport.y / max(gl_Position.w, 0.01));
 	vColor = color.rgb * clamp(exp(-fade * (gl_Position.w - focus)), 0.08, 1.3);
 }
 )";

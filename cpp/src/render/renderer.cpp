@@ -23,6 +23,12 @@ constexpr int kTextureSize = 512;
 // Los materiales con textura, en el orden de la pila. Los demás no tienen capa (-1).
 constexpr Material kTextured[] = {Material::Brick, Material::Stone, Material::Metal, Material::Wood, Material::Tile};
 
+// Para lo que va pegado a la pantalla, que no se acerca con lo demás.
+Matrix plainMatrixOf(Camera camera, const Viewport& view) {
+	camera.zoom = 1;
+	return viewProjectionOf(camera, static_cast<double>(view.width) / view.height);
+}
+
 float layerOf(Material material) {
 	for (std::size_t layer = 0; layer < std::size(kTextured); ++layer) {
 		if (kTextured[layer] == material) {
@@ -604,7 +610,7 @@ void Renderer::drawGuides(const Scene& scene, const Matrix& matrix, const Viewpo
 		program->use();
 		program->setMatrix("viewProjection", matrix.data());
 		program->set("viewport", static_cast<float>(view.width), static_cast<float>(view.height));
-		program->set("focus", static_cast<float>(scene.focus));
+		program->set("focus", static_cast<float>(scene.focus * scene.camera.zoom)); // lo que se acerca, se ve como si estuviera más cerca
 		program->set("fade", static_cast<float>(scene.fade));
 		program->set("isRound", program == &m_pointProgram ? 1 : 0);
 		setLights(*program, scene, hasFog);
@@ -614,6 +620,7 @@ void Renderer::drawGuides(const Scene& scene, const Matrix& matrix, const Viewpo
 	m_lines.bind();
 	glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, m_lines.count());
 	m_pointProgram.use();
+	m_pointProgram.set("zoom", static_cast<float>(scene.camera.zoom));
 	m_points.bind();
 	glDrawArrays(GL_POINTS, 0, m_points.count());
 
@@ -715,7 +722,7 @@ void Renderer::drawWorld(const Scene& scene, const Matrix& matrix, const Viewpor
 		drawPanes(scene, matrix, false);
 		drawFigures(scene, matrix, false);
 		drawPanes(scene, matrix, true);
-		drawFigures(scene, matrix, true);
+		drawFigures(scene, plainMatrixOf(scene.camera, view), true);
 	}
 	drawGuides(scene, matrix, view, lineScale, true);
 }
@@ -748,12 +755,13 @@ void Renderer::draw(const Scene& scene, const Viewport& view, float lineScale) {
 	glScissor(left, bottom, width, height); // nada se sale del trozo
 	glEnable(GL_SCISSOR_TEST);
 	const Matrix matrix = viewProjectionOf(scene.camera, static_cast<double>(width) / height);
+	const Matrix plainMatrix = plainMatrixOf(scene.camera, view);
 	drawWorld(scene, matrix, view, lineScale, reflections);
 	if (!scene.front.empty()) {
 		glClear(GL_DEPTH_BUFFER_BIT); // nada la tapa, pero sus caras se tapan entre ellas
 		m_solids.setData(scene.front.data(), scene.front.size());
 		m_solidProgram.use();
-		m_solidProgram.setMatrix("viewProjection", matrix.data());
+		m_solidProgram.setMatrix("viewProjection", plainMatrix.data());
 		setLights(m_solidProgram, scene, false);
 		m_solids.bind();
 		glDrawArrays(GL_TRIANGLES, 0, m_solids.count());

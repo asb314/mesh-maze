@@ -49,7 +49,7 @@ void drawMarker(Canvas& canvas, const Camera& camera, const Vec3& point, const c
 
 // El punto de mira: un punto y, alrededor, cuatro rayas (la pistola) o dos corchetes que abarcan lo que abre el disparo
 // (la escopeta). Rojo, si ahora le daría a alguien; gris, sin munición. Al disparar se abre, y al acertar sale un aspa.
-void drawSight(Canvas& canvas, const Session& session, Weapon weapon) {
+void drawSight(Canvas& canvas, const Session& session, Weapon weapon, const Camera& camera) {
 	const float middleX = canvas.width() / 2;
 	const float middleY = Canvas::kHeight / 2;
 	const auto kick = static_cast<float>(10 * std::max(0.0, 1 - session.secondsSinceShot() / 0.25));
@@ -64,7 +64,7 @@ void drawSight(Canvas& canvas, const Session& session, Weapon weapon) {
 	paint(0, 0, 3, 3, color);
 	const WeaponTraits& traits = traitsOf(weapon);
 	const double halfFan = traits.spread * (traits.pellets - 1) / 2;
-	const auto reach = static_cast<float>(std::tan(halfFan) / std::tan(kFieldOfView / 2) * Canvas::kHeight / 2);
+	const auto reach = static_cast<float>(std::tan(halfFan) / halfViewOf(camera) * Canvas::kHeight / 2);
 	for (const float side : {-1.0f, 1.0f}) {
 		if (reach > 0) {
 			paint(side * (reach + kick), 0, 2.5f, 44, color);
@@ -730,7 +730,7 @@ std::array<std::string, 3> weaponLabels(const Gamepad& gamepad, bool useGamepad)
 	return {nameControls("{fire}", gamepad, useGamepad), nameControls("{weapon}", gamepad, useGamepad), nameControls("{throw}", gamepad, useGamepad)};
 }
 
-void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::string, 3>& labels) {
+void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::string, 3>& labels, const Camera& camera) {
 	if (session.hasBottle()) {
 		drawBottles(canvas, session, labels[2]);
 	}
@@ -738,7 +738,7 @@ void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::s
 	if (!held) {
 		return;
 	}
-	drawSight(canvas, session, *held);
+	drawSight(canvas, session, *held, camera);
 
 	// La que lleva en la mano, a lo ancho; las demás se reparten el resto del sitio, que en una ventana estrecha no hay más.
 	constexpr float kSlot = 84;

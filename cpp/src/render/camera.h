@@ -10,7 +10,11 @@ namespace meshmaze {
 struct Camera {
 	Vec3 eye = {0, 0, 0};
 	Look look;
+	double zoom = 1; // con 2 se ve el doble de cerca, y la mitad de lo de alrededor
 };
+
+// Lo que se ve hacia arriba desde el centro de la pantalla, a una celda de distancia.
+double halfViewOf(const Camera& camera);
 
 // Solo se dibuja lo que está entre estas dos distancias.
 inline constexpr double kNear = 0.02;

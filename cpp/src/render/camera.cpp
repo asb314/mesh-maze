@@ -5,9 +5,13 @@
 
 namespace meshmaze {
 
+double halfViewOf(const Camera& camera) {
+	return std::tan(kFieldOfView / 2) / camera.zoom;
+}
+
 Matrix viewProjectionOf(const Camera& camera, double aspect) {
 	const Basis basis = basisOf(camera.look);
-	const double scale = 1 / std::tan(kFieldOfView / 2);
+	const double scale = 1 / halfViewOf(camera);
 	const double depth = (kFar + kNear) / (kFar - kNear);
 	const double depthOffset = -2 * kFar * kNear / (kFar - kNear);
 	Matrix matrix;

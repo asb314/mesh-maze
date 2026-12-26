@@ -32,7 +32,7 @@ TEST_CASE("Un reflejo cae en la pantalla justo donde caería el punto reflejado"
 		CAPTURE(wall);
 		const Mirror mirror = mirrorAt(wall);
 		for (int turn = 0; turn < 40; ++turn) {
-			const Camera camera = {{between(2.1, 2.9), between(2.1, 2.9), between(2.1, 2.9)}, {between(-4, 4), between(-1.4, 1.4)}};
+			const Camera camera = {{between(2.1, 2.9), between(2.1, 2.9), between(2.1, 2.9)}, {between(-4, 4), between(-1.4, 1.4)}, turn % 2 == 0 ? 1 : between(1, 3)};
 			REQUIRE(distanceTo(mirror, camera.eye) > 0);
 			const Matrix straight = viewProjectionOf(camera, 1.6);
 			const Matrix reflected = reflectedViewProjection(mirror, camera, 1.6);

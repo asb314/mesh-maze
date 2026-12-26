@@ -89,6 +89,7 @@ private:
 	SDL_FPoint toCanvas(float x, float y) const;
 	void handleButton(SDL_GamepadButton button, bool isDown);
 	void readSticks(double seconds);
+	double zoomFactor() const; // cuántas veces más cerca se ve ahora
 	void look(double yaw, double pitch);
 	void zoomMap(double steps);
 	PlayerInput readInput() const;
@@ -251,6 +252,8 @@ private:
 
 	bool m_usesGamepad = false;							// lo último que se ha tocado es el mando
 	bool m_isFireHeld = false;							// el botón izquierdo del ratón, pulsado durante la partida
+	bool m_isZoomHeld = false;							// y el derecho
+	double m_zoom = 0;									// de 0, como siempre, a 1, lo más cerca
 	bool m_isFirePending = false;						// un clic tan corto que aún no ha llegado a la partida
 	bool m_isTriggerHeld = false;						// el gatillo izquierdo del mando
 	SDL_Scancode m_stickKey = SDL_SCANCODE_UNKNOWN; // flecha hacia la que apunta la palanca izquierda
