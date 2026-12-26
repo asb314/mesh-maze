@@ -235,6 +235,7 @@ void Session::turn(double yaw, double pitch) {
 
 void Session::step(const PlayerInput& input, double seconds) {
 	m_previous = m_position;
+	m_previousSink = m_sink;
 	if (m_finished) {
 		return;
 	}
@@ -267,6 +268,7 @@ void Session::step(const PlayerInput& input, double seconds) {
 	}
 	m_jumpAge += seconds;
 	touchTeleports();
+	wade(seconds);
 	touchFire(seconds);
 	breathe(seconds);
 	touchThings();
@@ -593,6 +595,7 @@ void Session::sendToStart(GameEvent reason) {
 	m_hearts = std::max(m_hearts, fullHearts());
 	m_heat = 0;
 	m_air = 1;
+	m_sink = m_previousSink = 0;
 	m_hasIdol = false; // vuelve a su sitio
 	m_missiles.clear();
 	for (Item& item : m_items) {
@@ -717,8 +720,8 @@ void Session::launch(Weapon weapon) {
 		.kind = weapon == Weapon::Launcher ? MissileKind::Rocket : MissileKind::Plasma,
 		.thrower = std::nullopt,
 		.damage = damageOf(weapon),
-		.position = m_position,
-		.previous = m_position,
+		.position = positionAt(1),
+		.previous = positionAt(1),
 		.direction = basisOf(m_look).forward,
 	});
 }
@@ -734,8 +737,8 @@ void Session::throwBottle() {
 		.kind = MissileKind::Bottle,
 		.thrower = std::nullopt,
 		.damage = 0,
-		.position = m_position,
-		.previous = m_position,
+		.position = positionAt(1),
+		.previous = positionAt(1),
 		.direction = basisOf(m_look).forward,
 	});
 	m_events.push_back(GameEvent::BottleThrown);
@@ -758,8 +761,8 @@ bool Session::strikeWith(Weapon weapon) {
 	bool isStuck = false;
 	std::optional<GameEvent> worst; // un solo suceso por disparo, aunque den varios perdigones
 	for (Hit hit : traceWeapon(weapon)) {
-		const Vec3 way = hit.position - m_position;
-		isStuck = breakGlassAlong(hit, m_position, way * (1 / std::max(length(way), 1e-6)), reach > 0 ? reach : kEndless) > 0 || isStuck;
+		const Vec3 way = hit.position - positionAt(1);
+		isStuck = breakGlassAlong(hit, positionAt(1), way * (1 / std::max(length(way), 1e-6)), reach > 0 ? reach : kEndless) > 0 || isStuck;
 		if (hit.isOutside || (reach > 0 && length(way) > reach)) {
 			continue;
 		}
@@ -975,7 +978,7 @@ void Session::openSecret(const Secret& secret) {
 	for (Maze* maze : {&m_layout, &m_maze, &m_walls}) {
 		setLink(*maze, secret.cell, secret.direction, true);
 	}
-	const bool isWet = m_blueprint.flooded[secret.cell] || m_blueprint.flooded[m_layout.neighborOf(secret.cell, secret.direction)];
+	const bool isWet = isDeep(m_blueprint.waters[secret.cell]) || isDeep(m_blueprint.waters[m_layout.neighborOf(secret.cell, secret.direction)]);
 	setLink(m_roads, secret.cell, secret.direction, !isWet);
 }
 
@@ -1014,9 +1017,10 @@ std::vector<Target> Session::listBreakable(const Vec3& from, const Vec3& aim) co
 
 // Dónde daría cada bala si disparase ahora.
 std::vector<Hit> Session::traceWeapon(Weapon weapon) const {
+	const Vec3 eye = positionAt(1);
 	const std::vector<Target> targets = listTargets();
 	// Los adornos van aparte: ni paran una bala que iba a dar a alguien, ni se les perdona la puntería.
-	const std::vector<Target> fragile = listBreakable(m_position, basisOf(m_look).forward);
+	const std::vector<Target> fragile = listBreakable(eye, basisOf(m_look).forward);
 	const WeaponTraits& traits = traitsOf(weapon);
 	std::vector<Hit> hits;
 	for (int pellet = 0; pellet < traits.pellets; ++pellet) {
@@ -1024,9 +1028,9 @@ std::vector<Hit> Session::traceWeapon(Weapon weapon) const {
 		const double side = pellet - (traits.pellets - 1) / 2.0;
 		const double rise = traits.pellets > 1 ? 0.25 * (pellet * 5 % traits.pellets - traits.pellets / 2) : 0;
 		const Vec3 aim = basisOf({m_look.yaw + side * traits.spread, m_look.pitch + rise * traits.spread}).forward;
-		hits.push_back(traceShot(m_walls, hasGravity(), m_position, aim, targets, traits.help));
+		hits.push_back(traceShot(m_walls, hasGravity(), eye, aim, targets, traits.help));
 		if (hits.back().target < 0) {
-			Hit hit = traceShot(m_walls, hasGravity(), m_position, aim, fragile);
+			Hit hit = traceShot(m_walls, hasGravity(), eye, aim, fragile);
 			hit.target += hit.target < 0 ? 0 : static_cast<int>(targets.size()); // detrás de los demás
 			hits.back() = hit;
 		}
@@ -1137,19 +1141,27 @@ void Session::walk(const PlayerInput& input, double seconds) {
 			platform = std::max(platform, height);
 		}
 	}
-	m_walker = stepWalk(m_walls, before, pace() * direction[0], pace() * direction[2], input.up && !isCarried, input.down, seconds, platform);
+	const double speed = pace() * (1 - (1 - kWadePace) * m_sink); // el agua frena
+	m_walker = stepWalk(m_walls, before, speed * direction[0], speed * direction[2], input.up && !isCarried, input.down, seconds, platform);
 	m_position = m_walker.position;
 
 	// Ruidos: un paso cada cierta distancia, tanto por el suelo como por la escalera.
 	if (m_walker.grounded && !before.grounded && before.fallSpeed < -1) {
-		m_events.push_back(GameEvent::Landed);
+		const bool isWet = isShallow(m_blueprint.waters[m_maze.indexAt(m_position)]);
+		m_events.push_back(isWet ? GameEvent::Splashed : GameEvent::Landed);
+		if (isWet) {
+			makeNoise(m_maze.indexAt(m_position), kPlungeNoise);
+		}
 	}
 	if (m_walker.grounded || m_walker.climbing) {
 		m_stepDistance += length(m_position - before.position);
 	}
 	if (m_stepDistance > kStrideLength) {
 		m_stepDistance = 0;
-		m_events.push_back(GameEvent::Step);
+		m_events.push_back(isWading() ? GameEvent::Waded : GameEvent::Step);
+		if (isWading()) {
+			makeNoise(m_current, kWadeNoise);
+		}
 	}
 }
 
@@ -1315,18 +1327,27 @@ void Session::touchTeleports() {
 	m_events.push_back(GameEvent::Teleported);
 }
 
-// Se calienta donde quema el suelo, si lo pisa, y se enfría en lo demás.
+// Al entrar en un estanque se hunde poco a poco, y al salir, igual.
+void Session::wade(double seconds) {
+	const double change = seconds / kWadeSeconds;
+	m_sink = std::clamp(isWading() ? m_sink + change : m_sink - change, 0.0, 1.0);
+}
+
+// Se calienta donde quema el suelo, si lo pisa, o en el agua tóxica, y se enfría en lo demás.
 void Session::touchFire(double seconds) {
 	const auto isCarried = [&](const Lift& lift) { return isAboard(m_walls, lift, m_position); };
 	const bool isTouching = !hasGravity() || m_cheats.has(Cheat::Walls) || (m_walker.grounded && std::none_of(m_lifts.begin(), m_lifts.end(), isCarried));
-	if (!m_blueprint.burning[m_current] || !isTouching || isSafe() || hasPower(Power::Suit)) {
+	const bool isInPoison = isToxic(m_blueprint.waters[m_current]) && (isInWater() || isWading());
+	const bool isOnFire = m_blueprint.burning[m_current] && isTouching;
+	if ((!isInPoison && !isOnFire) || isSafe() || hasPower(Power::Suit)) {
 		m_heat = std::max(0.0, m_heat - seconds / kCoolSeconds);
 		return;
 	}
-	m_heat += seconds / kHeatSeconds;
+	m_isPoisoned = isInPoison;
+	m_heat += seconds / (isInPoison ? kToxicSeconds : kHeatSeconds);
 	if (m_heat >= 1) {
 		m_heat = 0;
-		loseHearts(1, GameEvent::Burned, GameEvent::BurnedUp);
+		loseHearts(1, isInPoison ? GameEvent::Poisoned : GameEvent::Burned, isInPoison ? GameEvent::Dissolved : GameEvent::BurnedUp);
 	}
 }
 

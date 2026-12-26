@@ -77,6 +77,22 @@ Mirror mirrorOf(const Maze& layout, const Prop& prop) {
 	return mirror;
 }
 
+Mirror pondIn(const Maze& layout, const std::vector<Water>& waters, int cell) {
+	Mirror mirror;
+	mirror.axis = 1;
+	mirror.center = centerOf(layout.cellOf(cell)) - Vec3{0, 0.5 - kWaterDepth, 0};
+	mirror.halfAlong = 0.5;
+	mirror.halfAcross = 0.5;
+	mirror.isWater = true;
+	mirror.isPond = true;
+	mirror.isToxic = isToxic(waters[cell]);
+	constexpr int kSides[] = {East, West, South, North};
+	for (std::size_t i = 0; i < mirror.shores.size(); ++i) {
+		mirror.shores[i] = layout.hasLink(cell, kSides[i]) && waters[layout.neighborOf(cell, kSides[i])] != waters[cell];
+	}
+	return mirror;
+}
+
 Vec3 pointOn(const Mirror& mirror, double along, double across) {
 	Vec3 point = mirror.center;
 	point[mirror.axis == 0 ? 2 : 0] += along * mirror.halfAlong;

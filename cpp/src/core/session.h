@@ -44,12 +44,12 @@ enum class GameEvent {
 	MedikitTaken, HeartTaken, ArmorTaken, SuitTaken, StrengthTaken, ItemLeft, ArmorBroken,
 	GuardsFighting, GuardStruck, NailsStuck, Nailed, NailedDown, Mauled, BossFallen,
 	AxeSwung, AxeStuck, PlasmaFired, RocketFired, Clawed,
-	Splashed, Surfaced, Drowning, Drowned,
+	Splashed, Surfaced, Drowning, Drowned, Waded, Poisoned, Dissolved,
 	BottlesTaken, BottleThrown, BottleBroken,
 };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita
-// dos y, algo más lejos, uno. También los quitan los clavos, quedarse donde quema el suelo o sin aire bajo el agua y un jefe, dos de cada vez. En el
+// dos y, algo más lejos, uno. También los quitan los clavos, quedarse donde quema el suelo, en el agua tóxica o sin aire bajo el agua y un jefe, dos de cada vez. En el
 // inicio se cura; con un botiquín, uno.
 inline constexpr int kHearts = 3;
 inline constexpr int kMostHearts = kHearts + 1; // con el corazón extra; si lo pierde, no vuelve a salir
@@ -133,11 +133,15 @@ public:
 	int mostHearts() const { return fullHearts() + 1; }
 	// Lleva una armadura: el próximo golpe se lo lleva ella.
 	bool hasArmor() const { return m_hasArmor; }
-	// Lo que se ha calentado, de 0 a 1, por estar donde quema el suelo. Al llegar a 1 pierde un corazón.
+	// Lo que se ha calentado, de 0 a 1, por estar donde quema el suelo, o lo envenenado que está si lo último que ha tocado es
+	// agua tóxica. Al llegar a 1 pierde un corazón.
 	double heat() const { return m_heat; }
+	bool isPoisoned() const { return m_isPoisoned && m_heat > 0; }
 	// ¿Está bajo el agua? Y el aire que le queda, de 0 a 1. Sin aire va perdiendo corazones.
-	bool isInWater() const { return m_blueprint.flooded[m_current]; }
+	bool isInWater() const { return isDeep(m_blueprint.waters[m_current]); }
 	double air() const { return m_air; }
+	// ¿Anda por un estanque, con los pies en el suelo?
+	bool isWading() const { return hasGravity() && m_walker.grounded && isShallow(m_blueprint.waters[m_current]) && !m_cheats.has(Cheat::Walls) && !m_cheats.has(Cheat::Flight); }
 	const std::vector<Lift>& lifts() const { return m_lifts; }
 	// ¿Falta por coger el ídolo? Mientras, la salida está cerrada.
 	bool needsIdol() const { return m_idol >= 0 && !m_hasIdol; }
@@ -232,8 +236,9 @@ public:
 
 	const Look& look() const { return m_look; }
 	const Vec3& position() const { return m_position; }
-	// Posición intermedia entre el instante anterior (0) y el actual (1), para dibujar sin tirones.
-	Vec3 positionAt(double blend) const { return m_previous + (m_position - m_previous) * blend; }
+	// Dónde tiene los ojos: su posición, algo más abajo si anda por un estanque. Es una intermedia entre la del instante anterior
+	// (0) y la del actual (1), para dibujar sin tirones.
+	Vec3 positionAt(double blend) const { return m_previous + (m_position - m_previous) * blend - Vec3{0, kWadeDepth * (m_previousSink + (m_sink - m_previousSink) * blend), 0}; }
 	// Dónde está su cuerpo, para dibujarlo: como en Stance, a media altura de la celda cuando pisa el suelo.
 	Vec3 bodyAt(double blend) const { return positionAt(blend) + Vec3{0, hasGravity() ? 0.5 - kWalkBody.below : 0, 0}; }
 
@@ -273,6 +278,7 @@ private:
 	void visit(int cell);
 	void touchTeleports();
 	void touchFire(double seconds);
+	void wade(double seconds);
 	void breathe(double seconds);
 	void take(Item& item);
 	bool isNeeded(ItemKind kind) const;
@@ -349,6 +355,9 @@ private:
 	int m_callCell = -1;
 	bool m_hasHearts = false; // hay algo que los quita
 	double m_heat = 0;
+	bool m_isPoisoned = false; // lo último que lo ha calentado es agua tóxica
+	double m_sink = 0;		   // lo hundido que está en un estanque, de 0 a 1
+	double m_previousSink = 0;
 	double m_air = 1;
 	int m_bottles = 0;
 	double m_choke = 0; // segundos que lleva sin aire desde el último corazón perdido

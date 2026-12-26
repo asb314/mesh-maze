@@ -684,12 +684,24 @@ void addSparks(Scene& scene, const Session& session, double time) {
 	}
 }
 
-// Burbujas que suben por el agua, y las del jugador, que echa el aire.
+// Burbujas que suben por el agua, y las del jugador, que echa el aire. En un estanque tóxico, solo asoman.
 void addBubbles(Scene& scene, const Session& session, double time) {
 	const auto addBubble = [&](const Vec3& place, double light, double size) { scene.addPoint(place, scale(palette::kBubble, light), size); };
 	for (int cell = 0; cell < session.layout().cellCount(); ++cell) {
+		const Water water = session.blueprint().waters[cell];
 		const Vec3 floor = centerOf(session.layout().cellOf(cell)) - Vec3{0, 0.5, 0};
-		if (!session.blueprint().flooded[cell] || length(floor - scene.camera.eye) > kSparkRange) {
+		if (water == Water::None || water == Water::Pond || length(floor - scene.camera.eye) > kSparkRange) {
+			continue;
+		}
+		if (water == Water::ToxicPond) {
+			for (int bubble = 0; bubble < 4; ++bubble) {
+				const double turn = 0.7 * time + 0.27 * bubble + 0.31 * cell;
+				const double age = turn - std::floor(turn);
+				const double angle = 2.4 * bubble + 4.3 * std::floor(turn);
+				const double reach = 0.1 + 0.26 * std::abs(std::sin(5.0 * angle));
+				const double size = age < 0.85 ? 0.008 + 0.022 * age : 0; // crece y, de golpe, revienta
+				scene.addPoint(floor + Vec3{reach * std::cos(angle), 0.01 + 0.5 * size, reach * std::sin(angle)}, scale(palette::kToxic, 0.75 + 0.25 * age), size);
+			}
 			continue;
 		}
 		const double light = std::max(0.2, brightnessOf(session.lights()[cell]));
@@ -879,23 +891,42 @@ void addMirrors(Scene& scene, const Session& session) {
 	constexpr double kMirrorRange = 12;
 	constexpr double kReflectionRange = 9;
 	const Vec3& eye = scene.camera.eye;
-	for (const Prop& prop : session.reflectors()) {
-		Mirror mirror = mirrorOf(session.layout(), prop);
+	const auto add = [&](Mirror mirror, int cell) {
 		const double range = length(mirror.center - eye);
 		if (range > kMirrorRange || distanceTo(mirror, eye) <= 0) {
-			continue;
+			return;
 		}
-		mirror.light = brightnessAt(session, prop.cell);
-		const std::vector<FragileProp>& fragile = session.fragileProps();
-		mirror.isBroken = std::any_of(fragile.begin(), fragile.end(), [&](const FragileProp& other) { return other.isBroken && other.prop == prop; });
-		// Basta con ver un trozo: se prueba con puntos repartidos por todo el cristal.
+		mirror.light = brightnessAt(session, cell);
+		// Basta con ver un trozo: se prueba con puntos repartidos por todo el cristal. El agua tóxica es opaca, y no refleja.
 		constexpr double kSpots[] = {-0.95, -0.5, 0, 0.5, 0.95};
 		for (const double along : kSpots) {
 			for (const double across : kSpots) {
-				mirror.isInSight = mirror.isInSight || (range < kReflectionRange && isInSight(session.walls(), session.hasGravity(), eye, pointOn(mirror, along, across)));
+				mirror.isInSight = mirror.isInSight || (!mirror.isToxic && range < kReflectionRange && isInSight(session.walls(), session.hasGravity(), eye, pointOn(mirror, along, across)));
 			}
 		}
 		scene.mirrors.push_back(mirror);
+	};
+	for (const Prop& prop : session.reflectors()) {
+		Mirror mirror = mirrorOf(session.layout(), prop);
+		const std::vector<FragileProp>& fragile = session.fragileProps();
+		mirror.isBroken = std::any_of(fragile.begin(), fragile.end(), [&](const FragileProp& other) { return other.isBroken && other.prop == prop; });
+		add(mirror, prop.cell);
+	}
+	for (int cell = 0; cell < session.layout().cellCount(); ++cell) {
+		if (isShallow(session.blueprint().waters[cell])) {
+			add(pondIn(session.layout(), session.blueprint().waters, cell), cell);
+		}
+	}
+}
+
+// Los que están en un estanque, hundidos: el suelo les tapa los pies.
+void sinkFigures(std::vector<Figure>& figures, const Session& session) {
+	for (Figure& figure : figures) {
+		const Vec3 inside = {figure.stance.position[0], std::max(0.0, figure.stance.position[1]), figure.stance.position[2]};
+		const bool isStanding = !figure.isFloating && !figure.isOnFace && figure.kind != FigureKind::Item && figure.kind != FigureKind::Player && figure.kind != FigureKind::Ghost;
+		if (isStanding && isShallow(session.blueprint().waters[session.layout().indexAt(inside)])) {
+			figure.stance.position[1] -= kWadeDepth;
+		}
 	}
 }
 
@@ -985,6 +1016,8 @@ Scene buildPlayScene(
 	addTraps(scene, session, blend);
 	addShooting(scene, session);
 	addSpiderlings(scene, session, blend, time);
+	sinkFigures(scene.figures, session);
+	sinkFigures(scene.reflectedFigures, session);
 	if (!session.hasGravity()) {
 		addThreads(scene, session, blend);
 	}
@@ -1135,8 +1168,10 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 		if (session.blueprint().burning[index]) {
 			scene.addPoint(from - Vec3{0, 0.3, 0}, shade(palette::kFire), 0.2);
 		}
-		if (session.blueprint().flooded[index]) {
-			scene.addPoint(from, shade(palette::kWater), 0.34);
+		if (const Water water = session.blueprint().waters[index]; isShallow(water)) {
+			scene.addPoint(from - Vec3{0, 0.3, 0}, shade(palette::waterColor(water)), 0.2);
+		} else if (isDeep(water)) {
+			scene.addPoint(from, shade(palette::waterColor(water)), 0.34);
 		}
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
 			if (!maze.hasLink(index, direction) || !(showAll || discovery.hasSeen(index, direction))) {

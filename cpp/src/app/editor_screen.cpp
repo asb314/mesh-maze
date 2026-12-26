@@ -189,7 +189,7 @@ void EditorScreen::place(float width) {
 void EditorScreen::placeToolOptions(float x, float y, float width) {
 	const Blueprint& plan = blueprint();
 	// Las listas largas van más apretadas, para que quepan.
-	const bool isLong = m_editor.tool == Tool::Lock;
+	const bool isLong = m_editor.tool == Tool::Lock || m_editor.tool == Tool::Hatch;
 	const auto addSample = [&](const std::string& label, const Rgba& color, bool isOn, std::function<void()> press) {
 		addButton({x, y, width, isLong ? kSmallRow : kRow}, label, std::move(press), isOn);
 		m_buttons.back().color = color;
@@ -204,7 +204,13 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 			addSample(tr("Teleporter {}", i + 1), {color[0], color[1], color[2]}, m_editor.way == way, [this, way] { m_editor.way = way; });
 		}
 		addSample(tr("Burning floor"), {palette::kFire[0], palette::kFire[1], palette::kFire[2]}, m_editor.way == kFireWay, [this] { m_editor.way = kFireWay; });
-		addSample(tr("Water"), {palette::kWater[0], palette::kWater[1], palette::kWater[2]}, m_editor.way == kWaterWay, [this] { m_editor.way = kWaterWay; });
+		const char* const kWaters[] = {tr("Water"), tr("Pond"), tr("Toxic pond"), tr("Toxic water")}; // en el orden de Water
+		static_assert(std::size(kWaters) == kWaterCount - 1);
+		for (int i = 0; i < kWaterCount - 1; ++i) {
+			const Color3& color = palette::waterColor(static_cast<Water>(i + 1));
+			const int way = kWaterWay + i;
+			addSample(kWaters[i], {color[0], color[1], color[2]}, m_editor.way == way, [this, way] { m_editor.way = way; });
+		}
 	} else if (m_editor.tool == Tool::Exit) {
 		addSample(tr("The exit"), palette::kGold, !m_editor.putsSecretExit, [this] { m_editor.putsSecretExit = false; });
 		addSample(tr("Secret exit"), {palette::kSecret[0], palette::kSecret[1], palette::kSecret[2]}, m_editor.putsSecretExit, [this] { m_editor.putsSecretExit = true; });
@@ -803,8 +809,17 @@ std::string EditorScreen::helpText() const {
 	if (m_editor.tool == Tool::Hatch && m_editor.way == kFireWay) {
 		return tr("Click, or drag: the floor burns. One cell can be crossed; two in a row cost a heart · Right button: remove");
 	}
-	if (m_editor.tool == Tool::Hatch && m_editor.way == kWaterWay) {
-		return tr("Click, or drag: water up to the ceiling. The player swims, for as long as the air lasts, and guards don't go in · Right button: remove");
+	if (m_editor.tool == Tool::Hatch && m_editor.way >= kWaterWay) {
+		switch (m_editor.water()) {
+		case Water::Pond:
+			return tr("Click, or drag: water up to the knees. It slows the player down, and the guards nearby hear the splashing · Right button: remove");
+		case Water::ToxicPond:
+			return tr("Click, or drag: toxic water up to the knees. Two cells can be crossed; three in a row cost a heart · Right button: remove");
+		case Water::ToxicDeep:
+			return tr("Click, or drag: toxic water up to the ceiling. Leave a protective suit before it · Right button: remove");
+		default:
+			return tr("Click, or drag: water up to the ceiling. The player swims, for as long as the air lasts, and guards don't go in · Right button: remove");
+		}
 	}
 	if (m_editor.tool == Tool::Exit && m_editor.putsSecretExit) {
 		return tr("Click, or drag: another way to finish, with no sign that leads to it. Hide it behind a secret door · Right button: remove");
@@ -912,7 +927,7 @@ std::string EditorScreen::describe() const {
 	text += " pasos=" + std::to_string(links / 2) + " cristales=" + std::to_string(plan.crystals.size()) + " vigilantes=" + std::to_string(plan.guards.size());
 	text += " armas=" + std::to_string(plan.items.size()) + " personajes=" + (plan.characters ? std::to_string(plan.characters->size()) : std::string("solos"));
 	text += " objetos=" + (plan.props ? std::to_string(plan.props->size()) : std::string("solos"));
-	text += " puertas=" + std::to_string(plan.doors.size()) + " oscuras=" + std::to_string(std::count(plan.lights.begin(), plan.lights.end(), Light::Dark)) + " linterna=" + std::to_string(plan.flashlight) + " niebla=" + std::to_string(std::count(plan.foggy.begin(), plan.foggy.end(), true)) + " agua=" + std::to_string(std::count(plan.flooded.begin(), plan.flooded.end(), true));
+	text += " puertas=" + std::to_string(plan.doors.size()) + " oscuras=" + std::to_string(std::count(plan.lights.begin(), plan.lights.end(), Light::Dark)) + " linterna=" + std::to_string(plan.flashlight) + " niebla=" + std::to_string(std::count(plan.foggy.begin(), plan.foggy.end(), true)) + " agua=" + std::to_string(std::count_if(plan.waters.begin(), plan.waters.end(), [](Water water) { return water != Water::None; }));
 	text += " cambios=" + std::to_string(hasChanges()) + " fallos=" + std::to_string(m_problems.size()) + " nombre=" + plan.name;
 	return text;
 }

@@ -346,10 +346,10 @@ void Renderer::setProps(const Blueprint& plan, const std::vector<Prop>& broken) 
 }
 
 void Renderer::setFog(const Blueprint& plan, const std::vector<Light>& lights) {
-	const bool isEmpty = !plan.hasFog() && !plan.hasWater();
+	const bool isEmpty = !plan.hasFog() && !plan.hasDeepWater();
 	m_fogSize = isEmpty ? Cell{0, 0, 0} : plan.layout.size;
 	const Cell size = isEmpty ? Cell{1, 1, 1} : plan.layout.size;
-	std::vector<std::uint8_t> values(3 * static_cast<std::size_t>(size[0]) * size[1] * size[2], 0); // lo espesa que es, la luz y si hay agua
+	std::vector<std::uint8_t> values(3 * static_cast<std::size_t>(size[0]) * size[1] * size[2], 0); // lo espesa que es, la luz y si hay agua: 255, o la mitad si es tóxica
 	if (!isEmpty) {
 		const std::vector<double> fog = thickenFog(plan);
 		for (int cell = 0; cell < plan.layout.cellCount(); ++cell) {
@@ -357,7 +357,7 @@ void Renderer::setFog(const Blueprint& plan, const std::vector<Light>& lights) {
 			const std::size_t at = 3 * (place[0] + size[0] * (place[1] + static_cast<std::size_t>(size[1]) * place[2]));
 			values[at] = static_cast<std::uint8_t>(std::lround(255 * fog[cell]));
 			values[at + 1] = static_cast<std::uint8_t>(std::lround(255 * brightnessOf(lights[cell])));
-			values[at + 2] = plan.flooded[cell] ? 255 : 0;
+			values[at + 2] = plan.waters[cell] == Water::Deep ? 255 : plan.waters[cell] == Water::ToxicDeep ? 128 : 0;
 		}
 	}
 	glActiveTexture(GL_TEXTURE2);
@@ -650,6 +650,9 @@ void Renderer::drawMirrors(const Scene& scene, const Matrix& matrix, const std::
 		}
 		m_mirrorProgram.set("halfSize", toFloat(mirror.halfAlong), toFloat(mirror.halfAcross));
 		m_mirrorProgram.set("isWater", mirror.isWater ? 1 : 0);
+		m_mirrorProgram.set("isPond", mirror.isPond ? 1 : 0);
+		m_mirrorProgram.set("isToxic", mirror.isToxic ? 1 : 0);
+		m_mirrorProgram.set("shores", mirror.shores[0] ? 1.0f : 0.0f, mirror.shores[1] ? 1.0f : 0.0f, mirror.shores[2] ? 1.0f : 0.0f, mirror.shores[3] ? 1.0f : 0.0f);
 		m_mirrorProgram.set("isOval", mirror.isOval ? 1 : 0);
 		m_mirrorProgram.set("isBroken", mirror.isBroken ? 1 : 0);
 		m_mirrorProgram.set("number", toFloat(mirror.variant));

@@ -236,7 +236,7 @@ bool Blueprint::hasItem(ItemKind kind) const {
 }
 
 bool Blueprint::takesHearts() const {
-	return hasFires() || hasWater() || !traps.empty() || hasItem(ItemKind::Barrel) || hasItem(ItemKind::Launcher) || hasGuard(GuardKind::Spider) || hasGuard(GuardKind::Shooter) || hasGuard(GuardKind::Boss) || hasGuard(GuardKind::Wraith);
+	return hasFires() || hasDeepWater() || hasToxicWater() || !traps.empty() || hasItem(ItemKind::Barrel) || hasItem(ItemKind::Launcher) || hasGuard(GuardKind::Spider) || hasGuard(GuardKind::Shooter) || hasGuard(GuardKind::Boss) || hasGuard(GuardKind::Wraith);
 }
 
 int Blueprint::idolCell() const {
@@ -261,7 +261,15 @@ bool Blueprint::hasFog() const {
 }
 
 bool Blueprint::hasWater() const {
-	return std::find(flooded.begin(), flooded.end(), true) != flooded.end();
+	return std::any_of(waters.begin(), waters.end(), [](Water water) { return water != Water::None; });
+}
+
+bool Blueprint::hasDeepWater() const {
+	return std::any_of(waters.begin(), waters.end(), isDeep);
+}
+
+bool Blueprint::hasToxicWater() const {
+	return std::any_of(waters.begin(), waters.end(), isToxic);
 }
 
 bool Blueprint::isTaken(int cell) const {
@@ -288,11 +296,15 @@ std::vector<Prop> propsOf(const Blueprint& blueprint) {
 	placeFixtures(props, blueprint.layout, blueprint.materials, blueprint.lights, blueprint.seed);
 	placeReflections(props, blueprint.layout, blueprint.materials, blueprint.gravity, blueprint.seed);
 	// Ni en la salida secreta, ni en una ventana o un lanzaclavos, ni una alcantarilla o un charco debajo de un teletransporte o de un ascensor. Donde
-	// quema el suelo, solo lo que cuelga, y bajo el agua, las lámparas y las enredaderas.
+	// quema el suelo o el agua es tóxica, solo lo que cuelga; en un estanque, también las plantas; y bajo el agua, las lámparas y las enredaderas.
 	std::erase_if(props, [&](const Prop& prop) {
 		const bool isHanging = prop.kind == PropKind::Picture || prop.kind == PropKind::Mirror || isLamp(prop.kind);
 		const bool isUnder = prop.wall == Down && (blueprint.hasTeleport(prop.cell) || (prop.kind == PropKind::Puddle && blueprint.hasLift(prop.cell)));
-		return prop.cell == blueprint.secretExit || blueprint.findWindow(prop.cell, prop.wall) || blueprint.findTrap(prop.cell, prop.wall) || isUnder || (blueprint.burning[prop.cell] && !isHanging) || (blueprint.flooded[prop.cell] && !isLamp(prop.kind) && prop.kind != PropKind::Vine);
+		const Water water = blueprint.waters[prop.cell];
+		const bool isDrowned = isDeep(water) && !isLamp(prop.kind) && prop.kind != PropKind::Vine;
+		const bool isWet = water == Water::Pond && !isHanging && prop.kind != PropKind::Vine && prop.kind != PropKind::Plant;
+		const bool isRuined = (blueprint.burning[prop.cell] || water == Water::ToxicPond) && !isHanging;
+		return prop.cell == blueprint.secretExit || blueprint.findWindow(prop.cell, prop.wall) || blueprint.findTrap(prop.cell, prop.wall) || isUnder || isDrowned || isWet || isRuined;
 	});
 	return props;
 }
@@ -320,7 +332,8 @@ std::vector<Light> lightsOf(const Blueprint& blueprint) {
 	Maze open = maze; // con sus ventanas
 	openWindows(open, blueprint);
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		lights[cell] = blueprint.burning[cell] && lights[cell] == Light::Dark ? Light::Dim : lights[cell];
+		const bool isGlowing = blueprint.burning[cell] || isToxic(blueprint.waters[cell]);
+		lights[cell] = isGlowing && lights[cell] == Light::Dark ? Light::Dim : lights[cell];
 		for (const int direction : {East, West, South, North}) {
 			const bool isOutside = open.hasWindow(cell, direction) && open.beyondWindow(cell, direction) < 0;
 			lights[cell] = isOutside && lights[cell] == Light::Dark ? Light::Dim : lights[cell];
@@ -348,7 +361,7 @@ std::vector<CharacterPlan> charactersOf(const Blueprint& blueprint) {
 }
 
 bool fitsCharacter(const Blueprint& blueprint, int cell) {
-	return !blueprint.isTaken(cell) && !blueprint.burning[cell] && !blueprint.flooded[cell] && !(blueprint.gravity && blueprint.layout.hasLink(cell, Down));
+	return !blueprint.isTaken(cell) && !blueprint.burning[cell] && blueprint.waters[cell] == Water::None && !(blueprint.gravity && blueprint.layout.hasLink(cell, Down));
 }
 
 Maze groundOf(const Blueprint& blueprint, const CharacterPlan& character) {
@@ -434,7 +447,7 @@ Blueprint createBlueprint(const Level& level) {
 	blueprint.lights = paintLights(maze, level.lighting, level.seed);
 	blueprint.burning.assign(maze.links.size(), false);
 	blueprint.foggy.assign(maze.links.size(), false);
-	blueprint.flooded.assign(maze.links.size(), false);
+	blueprint.waters.assign(maze.links.size(), Water::None);
 	blueprint.doors = placeDoors(blueprint, level.plainDoors);
 	blueprint.crystals = placeCrystals(blueprint, level.crystals);
 	blueprint.guards = placeGuards(maze, guards);
@@ -472,6 +485,8 @@ Blueprint createBlueprint(const Level& level) {
 	placeSupplies(blueprint, level.supplies);
 	placeWater(blueprint, level.pools);
 	placeBottles(blueprint, level.bottles);
+	placePonds(blueprint, level.toxicPonds, Water::ToxicPond);
+	placePonds(blueprint, level.ponds, Water::Pond);
 	return blueprint;
 }
 
@@ -484,7 +499,7 @@ Blueprint createEmptyBlueprint(const Cell& size) {
 	blueprint.lights.assign(blueprint.layout.links.size(), Light::Lit);
 	blueprint.burning.assign(blueprint.layout.links.size(), false);
 	blueprint.foggy.assign(blueprint.layout.links.size(), false);
-	blueprint.flooded.assign(blueprint.layout.links.size(), false);
+	blueprint.waters.assign(blueprint.layout.links.size(), Water::None);
 	return blueprint;
 }
 

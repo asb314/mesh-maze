@@ -44,7 +44,7 @@ cpp/
 | `trap.h` | `Trap` y `Volley`: un lanzaclavos durante la partida y una salva suya, por dónde pasa (`listTrapLine`), dónde caben y cómo se reparten solos (`placeTraps`). Los mueve `Session::stepTraps` |
 | `teleport.h` | los teletransportes: cómo unen dos celdas de un laberinto (`openTeleports`), dónde caben y cómo se reparten solos (`placeTeleports`) |
 | `fog.h` | la niebla: si la hay entre dos celdas (`isFogBetween`), lo espesa que es en cada una para dibujarla y cómo se reparte sola (`placeFog`) |
-| `water.h` | el agua: cuánto dura el aire, dónde cabe, por dónde se saldría (`findSpill`), los caminos que quitan de en medio los vigilantes (`closeWater`) y cómo se reparte sola (`placeWater`) |
+| `water.h` | el agua: cuánto dura el aire, lo que frenan los estanques y a dónde llega su ruido, lo que se aguanta en la tóxica, dónde cabe cada una (`fitsWater`), por dónde se saldría (`findSpill`), los caminos que quitan de en medio los vigilantes (`closeWater`) y cómo se reparten solos los rincones inundados (`placeWater`) y los estanques (`placePonds`) |
 | `friend.h` | `Friend`: el amigo que acompaña al jugador: cómo lo sigue, cuándo dispara, y dónde se pone solo (`placeFriend`) |
 | `talk.h` | `Talk`: qué dicen el amigo y los exploradores, y cuándo. Mira la partida desde fuera |
 | `cry.h` | `CryListener`: qué monstruo grita y por dónde se le oye; también mira desde fuera |
@@ -73,7 +73,7 @@ cpp/
 | `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`) y desde dónde se ve al jugador (`sightAt`) |
 | `discovery.h` | `Discovery`: lo que el jugador ha descubierto, pisándolo o viéndolo; es lo que sale en el mapa. También si se ve un punto desde otro (`isInSight`) |
 | `session.h` | `Session`: una partida, con jugador, cristales, llaves, puertas, secretos, ventanas, vigilantes, arañas y corazones, personajes, linterna, armas, barriles, reloj, pista y estrellas |
-| `hearing.h` | con qué fuerza llegan a cada oído los vigilantes y la salida, y cuánto eco hay |
+| `hearing.h` | con qué fuerza llegan a cada oído los vigilantes, la salida, el suelo que quema y el agua tóxica, y cuánto eco hay |
 | `progress.h` | `Progress`: lo que se guarda entre partidas. Las estrellas y los tiempos de la campaña, por dificultad (`recordIdOf`), y qué niveles ocultos se han encontrado (`isListed`) |
 
 ## render, audio y app
@@ -199,9 +199,13 @@ cpp/
 - `Blueprint::foggy` dice en qué celdas hay niebla. `Session::sightFrom` acorta con ella la vista de los vigilantes, y
   `Discovery::look`, la del mapa. Para dibujarla, `Renderer::setFog` sube a la tarjeta una imagen en 3D con un punto por
   celda, y `getFog`, en `shaders.h`, suma la que hay entre el ojo y cada píxel, celda a celda.
-- `Blueprint::flooded` dice en cuáles hay agua, hasta el techo. Allí `Session::step` llama a `swim` en vez de a `walk`, y
+- `Blueprint::waters` dice en cuáles hay agua y de qué clase (`Water`): hasta el techo o un estanque, limpia o tóxica. Si llega al techo (`isDeep`), `Session::step` llama a `swim` en vez de a `walk`, y
   `breathe` lleva el aire. Los vigilantes y sus crías andan por `Session::m_roads`, que es `layout()` sin los pasos al agua. Se
   dibuja con la niebla: es el tercer valor de la misma imagen en 3D, y `getFog` pone también el brillo de la superficie.
+- Un estanque (`isShallow`) está a ras de suelo y no cambia la altura de nada: quien se mete se dibuja hundido, para que el
+  suelo le tape los pies (`sinkFigures`), y al jugador se le bajan los ojos (`Session::positionAt`). El agua limpia es un espejo tumbado más
+  (`pondIn`, en `render/reflection.h`), una por celda. La tóxica también, sin reflejo; `findGlows` tiñe de verde las paredes de al lado, y
+  el daño lo lleva `touchFire`, como el del suelo que quema.
 - `Blueprint::burning` dice en qué celdas quema el suelo. El calor lo lleva `Session::touchFire`, y el dibujo del suelo
   sale del mismo sitio que el resplandor de las lámparas (`findGlows`).
 - Las ventanas van en `Blueprint::windows`, dichas siempre desde el mismo lado (`windowAt`), como las puertas. `openWindows`

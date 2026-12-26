@@ -238,7 +238,7 @@ TEST_CASE("En los laberintos aleatorios hay botellas si hay quien las oiga") {
 		CHECK(checkBlueprint(plan).empty());
 		withBottles += count > 0;
 		for (const ItemPlan& item : plan.items) {
-			CHECK((item.kind != ItemKind::Bottles || !plan.flooded[item.cell]));
+			CHECK((item.kind != ItemKind::Bottles || !isDeep(plan.waters[item.cell])));
 		}
 	}
 	CHECK(withBottles >= 8);

@@ -358,7 +358,9 @@ void App::buildFreeMazeMenu() {
 		 })},
 		{tr("Gravity"), {}, yesOrNo(level.gravity), apply([](Level& l, int) {
 			 l.gravity = !l.gravity;
-			 l.lifts = l.gravity ? l.lifts : 0; // sin ella no hay ascensores
+			 if (!l.gravity) { // sin ella no hay ascensores ni estanques
+				 l.lifts = l.ponds = l.toxicPonds = 0;
+			 }
 		 })},
 		{tr("Lifts"), {}, std::to_string(level.lifts), apply([](Level& l, int step) {
 			 l.lifts = std::clamp(l.lifts + step, 0, kMaxLifts);
@@ -425,6 +427,14 @@ void App::buildFreeMazeMenu() {
 		 })},
 		{tr("Flooded corners"), {}, std::to_string(level.pools), apply([](Level& l, int step) {
 			 l.pools = std::clamp(l.pools + step, 0, kMaxPools);
+		 })},
+		{tr("Ponds"), {}, std::to_string(level.ponds), apply([](Level& l, int step) {
+			 l.ponds = std::clamp(l.ponds + step, 0, kMaxPonds);
+			 l.gravity = l.gravity || l.ponds > 0;
+		 })},
+		{tr("Toxic ponds"), {}, std::to_string(level.toxicPonds), apply([](Level& l, int step) {
+			 l.toxicPonds = std::clamp(l.toxicPonds + step, 0, kMaxPonds);
+			 l.gravity = l.gravity || l.toxicPonds > 0;
 		 })},
 		{tr("Nail traps"), {}, std::to_string(level.traps), apply([](Level& l, int step) {
 			 l.traps = std::clamp(l.traps + step, 0, kMaxTraps);

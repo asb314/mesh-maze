@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/blueprint.h"
 #include "core/maze.h"
 #include "core/prop.h"
 #include "render/camera.h"
@@ -21,6 +22,9 @@ struct Mirror {
 	double halfAlong = 0; // la mitad de lo que mide a lo largo: en z si el eje es x y, si no, en x
 	double halfAcross = 0; // y a lo alto o, en el suelo, en z
 	bool isWater = false;
+	bool isPond = false;  // la celda entera de un estanque
+	bool isToxic = false; // y de agua tóxica
+	std::array<bool, 4> shores = {}; // en qué lados se acaba, en el orden East, West, South, North
 	bool isOval = false;
 	bool isBroken = false;
 	int variant = 0;  // cuál de los de su clase: cambia la forma de un charco
@@ -28,6 +32,9 @@ struct Mirror {
 	bool isInSight = false; // no hay nada entre él y el jugador
 };
 Mirror mirrorOf(const Maze& layout, const Prop& prop);
+
+// El agua de la celda de un estanque. Se acaba donde se pueda pasar a una celda que no la tiene; en lo demás llega a la pared.
+Mirror pondIn(const Maze& layout, const std::vector<Water>& waters, int cell);
 
 // El punto del cristal que está a esa parte (de -1 a 1) de su centro, a lo largo y a lo alto.
 Vec3 pointOn(const Mirror& mirror, double along, double across);

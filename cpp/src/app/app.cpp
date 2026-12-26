@@ -261,7 +261,9 @@ void App::prepareSession(const Blueprint& blueprint) {
 		looks[i].detail = isPlain ? Detail::None : looks[i].detail;
 	}
 	const std::vector<PanelLight> lights = lightPanels(m_session->layout(), panels, m_session->lights(), blueprint.gravity);
-	m_renderer.setPanels(panels, looks, lights, findGlows(layout, panels, propsOf(blueprint), blueprint.burning));
+	std::vector<bool> toxic;
+	std::transform(blueprint.waters.begin(), blueprint.waters.end(), std::back_inserter(toxic), [](Water water) { return water == Water::ToxicPond; });
+	m_renderer.setPanels(panels, looks, lights, findGlows(layout, panels, propsOf(blueprint), blueprint.burning, toxic));
 	m_renderer.setProps(blueprint);
 	m_renderer.setFog(blueprint, m_session->lights());
 	m_mapLook = {0.55, mapPitchFor(m_session->maze())};
@@ -513,8 +515,18 @@ void App::playEvents(double seconds) {
 			m_notices.showCaught(Harm::Fire);
 			openScreen(Screen::Playing);
 			break;
+		case GameEvent::Poisoned:
+			m_notices.showHurt(Harm::Toxic);
+			break;
+		case GameEvent::Dissolved:
+			m_notices.showCaught(Harm::Toxic);
+			openScreen(Screen::Playing);
+			break;
 		case GameEvent::Splashed:
 			m_sounds.play(Sound::Splash);
+			break;
+		case GameEvent::Waded:
+			m_sounds.play(Sound::Wade);
 			break;
 		case GameEvent::Surfaced:
 			m_sounds.play(m_session->air() < 0.6 ? Sound::Gasp : Sound::Splash);
@@ -680,12 +692,12 @@ void App::playRecordings(const std::vector<GameEvent>& events, double seconds) {
 	if (has({GameEvent::LeverPulled})) {
 		m_sounds.playRecording("lever", kOwn);
 	}
-	if (has({GameEvent::Burned, GameEvent::BurnedUp, GameEvent::Scorched, GameEvent::ShotDown})) {
+	if (has({GameEvent::Burned, GameEvent::BurnedUp, GameEvent::Poisoned, GameEvent::Dissolved, GameEvent::Scorched, GameEvent::ShotDown})) {
 		m_sounds.playRecording("flame", kOwn);
 	}
-	if (has({GameEvent::Caught, GameEvent::BlownUp, GameEvent::BurnedUp, GameEvent::ShotDown, GameEvent::NailedDown, GameEvent::Drowned})) {
+	if (has({GameEvent::Caught, GameEvent::BlownUp, GameEvent::BurnedUp, GameEvent::ShotDown, GameEvent::NailedDown, GameEvent::Drowned, GameEvent::Dissolved})) {
 		m_sounds.playRecording("player_caught", kOwn);
-	} else if (has({GameEvent::Bitten, GameEvent::Blasted, GameEvent::Burned, GameEvent::Scorched, GameEvent::Nailed, GameEvent::Mauled, GameEvent::Clawed})) {
+	} else if (has({GameEvent::Bitten, GameEvent::Blasted, GameEvent::Burned, GameEvent::Scorched, GameEvent::Nailed, GameEvent::Mauled, GameEvent::Clawed, GameEvent::Poisoned})) {
 		m_sounds.playRecording("player_hurt", kOwn);
 	}
 }
@@ -699,6 +711,7 @@ void App::updateAmbience() {
 		ambience.isChased = m_session->isChased();
 		ambience.exit = hearExit(*m_session);
 		ambience.fire = hearFire(*m_session);
+		ambience.toxic = hearToxicWater(*m_session);
 		ambience.isUnderwater = m_session->isInWater();
 		ambience.echo = ambience.isUnderwater ? 0 : measureEcho(*m_session);
 	}

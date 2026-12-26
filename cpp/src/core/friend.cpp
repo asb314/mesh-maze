@@ -99,7 +99,7 @@ void placeFriend(Blueprint& blueprint) {
 	std::vector<int> others;
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
 		const bool hasGuard = std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [cell](const GuardPlan& guard) { return guard.cell == cell; });
-		if (steps[cell] >= kNearest && steps[cell] <= kFarthest && !hasGuard && !blueprint.isTaken(cell) && !blueprint.burning[cell] && !blueprint.flooded[cell]) {
+		if (steps[cell] >= kNearest && steps[cell] <= kFarthest && !hasGuard && !blueprint.isTaken(cell) && !blueprint.burning[cell] && blueprint.waters[cell] == Water::None) {
 			(maze.linkCount(cell) == 1 ? deadEnds : others).push_back(cell);
 		}
 	}

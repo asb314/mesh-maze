@@ -21,7 +21,7 @@ Places listPlaces(const Blueprint& blueprint, const Maze& maze) {
 	const std::vector<int> steps = stepsFrom(maze, maze.start);
 	Places places;
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		if (steps[cell] < kUnreachable && !blueprint.isTaken(cell) && !blueprint.burning[cell] && !blueprint.flooded[cell]) {
+		if (steps[cell] < kUnreachable && !blueprint.isTaken(cell) && !blueprint.burning[cell] && blueprint.waters[cell] == Water::None) {
 			(maze.linkCount(cell) == 1 ? places.deadEnds : places.others).push_back(cell);
 		}
 	}

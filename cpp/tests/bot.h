@@ -591,8 +591,8 @@ private:
 	}
 
 	bool walkOrSwimTo(int from, int to) {
-		const std::vector<bool>& flooded = m_session.blueprint().flooded;
-		return flooded[from] || flooded[to] ? swimTo(from, to) : walkTo(from, to);
+		const std::vector<Water>& waters = m_session.blueprint().waters;
+		return isDeep(waters[from]) || isDeep(waters[to]) ? swimTo(from, to) : walkTo(from, to);
 	}
 
 	// Para cambiar de piso se pone antes a la altura de la trampilla: es estrecha.
@@ -605,7 +605,7 @@ private:
 									  repeat([&] { return PlayerInput{0, 0, isUp, !isUp}; }, [&] { return m_session.currentCell() == to && (m_session.isInWater() || feet() >= cell[1]); }))) {
 			return false;
 		}
-		if (m_session.blueprint().flooded[to]) {
+		if (isDeep(m_session.blueprint().waters[to])) {
 			return flyTo(to);
 		}
 		const double x = cell[0] + 0.2;

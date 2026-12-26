@@ -10,7 +10,7 @@
 namespace meshmaze {
 
 // Lo que le ha hecho daño.
-enum class Harm { Guard, Spider, Blast, Fire, Fireball, Nails, Boss, Wraith, Water, Clock }; // Clock: se le ha acabado el tiempo con el ídolo
+enum class Harm { Guard, Spider, Blast, Fire, Toxic, Fireball, Nails, Boss, Wraith, Water, Clock }; // Clock: se le ha acabado el tiempo con el ídolo
 
 // Los avisos que salen durante la partida: el consejo del nivel, una puerta cerrada, la linterna, un truco...
 // Lleva la cuenta de cuánto le queda a cada uno y enseña solo el más urgente.
@@ -52,8 +52,12 @@ private:
 	Harm m_hurtBy = Harm::Spider;
 	double m_fireLeft = 0;
 	bool m_hasBurned = false; // el suelo que quema, también solo la primera vez
+	double m_toxicLeft = 0;
+	bool m_hasBeenPoisoned = false; // y el agua tóxica, los estanques y la que llega al techo, igual
+	double m_pondLeft = 0;
+	bool m_hasWaded = false;
 	double m_waterLeft = 0;
-	bool m_hasDived = false; // y el agua, igual
+	bool m_hasDived = false;
 	double m_crackLeft = 0;
 	double m_ambushLeft = 0;
 	double m_flashlightLeft = 0;

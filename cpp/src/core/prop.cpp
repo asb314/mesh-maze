@@ -292,7 +292,7 @@ void placeReflections(std::vector<Prop>& props, const Maze& layout, const std::v
 	}
 }
 
-std::vector<PanelGlow> findGlows(const Maze& layout, const std::vector<Panel>& panels, const std::vector<Prop>& props, const std::vector<bool>& burning) {
+std::vector<PanelGlow> findGlows(const Maze& layout, const std::vector<Panel>& panels, const std::vector<Prop>& props, const std::vector<bool>& burning, const std::vector<bool>& toxic) {
 	std::vector<Glow> sides(layout.links.size() * kDirectionCount, Glow::None); // cada lado de cada celda
 	for (const Prop& prop : props) {
 		if (isLit(prop)) {
@@ -302,6 +302,13 @@ std::vector<PanelGlow> findGlows(const Maze& layout, const std::vector<Panel>& p
 	for (int cell = 0; cell < layout.cellCount(); ++cell) {
 		if (burning[cell]) {
 			sides[cell * kDirectionCount + Down] = Glow::Fire;
+		}
+		if (toxic[cell]) {
+			sides[cell * kDirectionCount + Down] = Glow::Toxic;
+			for (const int direction : {East, West, South, North}) {
+				Glow& side = sides[cell * kDirectionCount + direction];
+				side = side == Glow::None ? Glow::ToxicWall : side; // un aplique brilla más
+			}
 		}
 	}
 	std::vector<PanelGlow> glows;

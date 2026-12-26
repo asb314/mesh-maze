@@ -113,13 +113,14 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 			}
 			const float shade = marks.reachable[cell] ? 0.36f : 0.13f;
 			canvas.fillRect(rectOf({x, floor, z}), toRgba(palette::kMaterials[static_cast<int>(plan.materials[cell])], shade));
-			if (plan.burning[cell]) {
+			const Water water = plan.waters[cell];
+			if (plan.burning[cell] || isShallow(water)) { // lo que está en el suelo, sin llegar a las paredes
 				const float edge = m_side * 0.1f;
 				const Rect rect = rectOf({x, floor, z});
-				canvas.fillRect({rect.x + edge, rect.y + edge, m_side - 2 * edge, m_side - 2 * edge}, toRgba(palette::kFire, 1, 0.5f), edge);
+				canvas.fillRect({rect.x + edge, rect.y + edge, m_side - 2 * edge, m_side - 2 * edge}, toRgba(plan.burning[cell] ? palette::kFire : palette::waterColor(water), 1, 0.5f), edge);
 			}
-			if (plan.flooded[cell]) {
-				canvas.fillRect(rectOf({x, floor, z}), toRgba(palette::kWater, 1, 0.45f));
+			if (isDeep(water)) {
+				canvas.fillRect(rectOf({x, floor, z}), toRgba(palette::waterColor(water), 1, 0.45f));
 			}
 			if (plan.foggy[cell]) {
 				canvas.fillRect(rectOf({x, floor, z}), toRgba(palette::kFog, 1, 0.42f));

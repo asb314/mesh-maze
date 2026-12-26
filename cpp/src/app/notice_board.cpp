@@ -32,6 +32,8 @@ std::string describeEnd(Harm harm) {
 		return tr("Too close to the blast! Back to the start, with your crystals");
 	case Harm::Fire:
 		return tr("The floor has burned you! Back to the start, with your crystals");
+	case Harm::Toxic:
+		return tr("The toxic water has finished you off! Back to the start, with your crystals");
 	case Harm::Fireball:
 		return tr("Shot down! Back to the start, with your crystals");
 	case Harm::Nails:
@@ -51,6 +53,8 @@ std::string describeHurt(Harm harm, int hearts) {
 		return trCount(hearts, "The blast got you! You have 1 heart left", "The blast got you! You have {} hearts left");
 	case Harm::Fire:
 		return trCount(hearts, "You are burning! You have 1 heart left", "You are burning! You have {} hearts left");
+	case Harm::Toxic:
+		return trCount(hearts, "The water is poisoning you! You have 1 heart left", "The water is poisoning you! You have {} hearts left");
 	case Harm::Fireball:
 		return trCount(hearts, "A ball of fire! You have 1 heart left", "A ball of fire! You have {} hearts left");
 	case Harm::Nails:
@@ -221,15 +225,25 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	if (session.clingingCount() > 0) {
 		m_broodLeft -= seconds;
 	}
-	if (session.heat() > 0 && !m_hasBurned) {
+	if (session.heat() > 0 && !session.isPoisoned() && !m_hasBurned) {
 		m_hasBurned = true;
 		m_fireLeft = kSecretSeconds;
+	}
+	if (session.isPoisoned() && !m_hasBeenPoisoned) {
+		m_hasBeenPoisoned = true;
+		m_toxicLeft = kSecretSeconds;
+	}
+	if (session.isWading() && !session.isPoisoned() && !m_hasWaded && !session.guards().empty()) {
+		m_hasWaded = true;
+		m_pondLeft = kSecretSeconds;
 	}
 	if (session.isInWater() && !m_hasDived) {
 		m_hasDived = true;
 		m_waterLeft = kTipSeconds;
 	}
 	m_fireLeft -= seconds;
+	m_toxicLeft -= seconds;
+	m_pondLeft -= seconds;
 	m_waterLeft -= seconds;
 	m_tipLeft -= seconds;
 	m_caughtLeft -= seconds;
@@ -308,6 +322,10 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("You have the flashlight · {light}: turn it on and off"), m_flashlightLeft);
 	} else if (m_fireLeft > 0) {
 		show(session.hasGravity() ? tr("The floor burns here! Don't stop, or jump over it") : tr("The floor burns here! Don't stop"), m_fireLeft);
+	} else if (m_toxicLeft > 0) {
+		show(tr("Toxic water! Get out quickly: it eats your hearts away"), m_toxicLeft);
+	} else if (m_pondLeft > 0) {
+		show(tr("The water slows you down, and the guards nearby hear you splash"), m_pondLeft);
 	} else if (m_waterLeft > 0 && session.isInWater()) {
 		show(tr("You swim where you look, and nobody sees you down here. Watch your air!"), m_waterLeft);
 	} else if (m_teleportLeft > 0) {

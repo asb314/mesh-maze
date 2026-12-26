@@ -31,7 +31,7 @@ Blueprint createSiphon(bool gravity, int length = 8) {
 		setLink(maze, indexOf(x, 0), Up, true);
 	}
 	for (int x = 2; x <= last; ++x) {
-		plan.flooded[indexOf(x, 0)] = true;
+		plan.waters[indexOf(x, 0)] = Water::Deep;
 	}
 	maze.start = indexOf(0, 1);
 	maze.exit = indexOf(length - 1, 1);
@@ -172,7 +172,7 @@ TEST_CASE("Un vigilante no se mete en el agua ni ve al que está dentro") {
 	REQUIRE(session.isInWater());
 	for (int frame = 0; frame < 6 / kFrame; ++frame) {
 		session.step({0, 0, false, true}, kFrame);
-		CHECK_FALSE(plan.flooded[plan.layout.indexAt(session.guards()[0].position())]);
+		CHECK_FALSE(isDeep(plan.waters[plan.layout.indexAt(session.guards()[0].position())]));
 	}
 	CHECK(session.timesCaught() == 0);
 	CHECK_FALSE(session.isChased());
@@ -185,11 +185,11 @@ TEST_CASE("El agua se escribe y se lee, y no puede estar en el inicio") {
 	CHECK(text.find("\nwater 1\n") != std::string::npos);
 	const auto copy = readBlueprint(text, error);
 	REQUIRE(copy);
-	CHECK(copy->flooded == plan.flooded);
+	CHECK(copy->waters == plan.waters);
 	CHECK(writeBlueprint(*copy) == text);
 	CHECK(writeBlueprint(createEmptyBlueprint({3, 1, 3})).find("water") == std::string::npos);
 
-	plan.flooded[plan.layout.start] = true;
+	plan.waters[plan.layout.start] = Water::Deep;
 	CHECK_FALSE(readBlueprint(writeBlueprint(plan), error));
 	CHECK(error.find("water") != std::string::npos);
 }
@@ -202,7 +202,7 @@ TEST_CASE("Avisa de por dónde se saldría el agua, del vigilante mojado y de cu
 	for (const bool gravity : {true, false}) {
 		Blueprint plan = createSiphon(gravity);
 		CHECK_FALSE(complains(plan, "run out of here"));
-		plan.flooded[plan.layout.indexOf({3, 0, 0})] = false;
+		plan.waters[plan.layout.indexOf({3, 0, 0})] = Water::None;
 		CHECK(complains(plan, "run out of here") == gravity); // sin ella se queda donde está
 	}
 	Blueprint wet = createSiphon(true);
@@ -220,7 +220,7 @@ TEST_CASE("El tramo más largo que se da por bueno se cruza sin perder ningún c
 	for (const bool gravity : {true, false}) {
 		CAPTURE(gravity);
 		const Blueprint plan = createSiphon(gravity, kMostSwum + 4);
-		REQUIRE(std::count(plan.flooded.begin(), plan.flooded.end(), true) == kMostSwum);
+		REQUIRE(std::count(plan.waters.begin(), plan.waters.end(), Water::Deep) == kMostSwum);
 		Session session(plan);
 		REQUIRE(Bot(session).goTo(plan.layout.exit));
 		CHECK(session.hearts() == kHearts);
@@ -252,22 +252,22 @@ TEST_CASE("Los laberintos aleatorios inundan rincones de los que no se sale el a
 		level.pools = 3;
 		const Blueprint plan = createBlueprint(level);
 		pools += plan.hasWater();
-		CHECK(createBlueprint(level).flooded == plan.flooded);
+		CHECK(createBlueprint(level).waters == plan.waters);
 		CHECK(findSpill(plan) < 0);
 		CHECK(checkBlueprint(plan).empty());
-		CHECK_FALSE(plan.flooded[plan.layout.exit]);
+		CHECK_FALSE(isDeep(plan.waters[plan.layout.exit]));
 		for (const GuardPlan& guard : plan.guards) {
-			CHECK_FALSE(plan.flooded[guard.cell]);
+			CHECK_FALSE(isDeep(plan.waters[guard.cell]));
 			const std::vector<bool> zone = patrolZone(plan, guard);
 			for (int cell = 0; cell < plan.layout.cellCount(); ++cell) {
-				CHECK_FALSE((zone[cell] && plan.flooded[cell]));
+				CHECK_FALSE((zone[cell] && isDeep(plan.waters[cell])));
 			}
 		}
 		for (const Prop& prop : propsOf(plan)) {
-			CHECK((!plan.flooded[prop.cell] || isLamp(prop.kind) || prop.kind == PropKind::Vine));
+			CHECK((!isDeep(plan.waters[prop.cell]) || isLamp(prop.kind) || prop.kind == PropKind::Vine));
 		}
 		for (const CharacterPlan& character : charactersOf(plan)) {
-			CHECK_FALSE(plan.flooded[character.cell]);
+			CHECK_FALSE(isDeep(plan.waters[character.cell]));
 		}
 	}
 	CHECK(pools >= 9);
@@ -286,7 +286,7 @@ TEST_CASE("En el editor, el agua se pinta arrastrando y apaga el suelo que quema
 	};
 	paint(kFireWay, false);
 	paint(kWaterWay, false);
-	CHECK(std::count(plan.flooded.begin(), plan.flooded.end(), true) == 4);
+	CHECK(std::count(plan.waters.begin(), plan.waters.end(), Water::Deep) == 4);
 	CHECK_FALSE(plan.hasFires());
 	paint(kFireWay, false); // y al revés
 	CHECK(std::count(plan.burning.begin(), plan.burning.end(), true) == 4);
@@ -297,5 +297,5 @@ TEST_CASE("En el editor, el agua se pinta arrastrando y apaga el suelo que quema
 	CHECK_FALSE(plan.hasWater());
 	editor.press({plan.layout.start, -1}, false);
 	editor.release();
-	CHECK_FALSE(plan.flooded[plan.layout.start]);
+	CHECK_FALSE(isDeep(plan.waters[plan.layout.start]));
 }

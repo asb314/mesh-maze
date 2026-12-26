@@ -385,14 +385,17 @@ void drawHeat(Canvas& canvas, const Session& session) {
 	const float reach = Canvas::kHeight * (0.2f + 0.5f * heat);
 	for (int strip = 0; strip < kStrips && heat > 0; ++strip) {
 		const float part = static_cast<float>(strip) / kStrips;
-		canvas.fillRect({0, Canvas::kHeight - reach * (1 - part), canvas.width(), reach / kStrips + 0.5f}, {1.0f, 0.25f, 0.03f, 0.75f * heat * part * part});
+		Rgba color = session.isPoisoned() ? Rgba{0.3f, 0.85f, 0.05f} : Rgba{1.0f, 0.25f, 0.03f};
+		color.a = 0.75f * heat * part * part;
+		canvas.fillRect({0, Canvas::kHeight - reach * (1 - part), canvas.width(), reach / kStrips + 0.5f}, color);
 	}
 }
 
 void drawAir(Canvas& canvas, const Session& session) {
 	const auto air = static_cast<float>(session.air());
 	if (session.isInWater()) {
-		canvas.fillRect({0, 0, canvas.width(), Canvas::kHeight}, {0.0f, 0.12f, 0.2f, 0.16f + 0.5f * std::max(0.0f, 0.25f - air)});
+		const bool isGreen = isToxic(session.blueprint().waters[session.currentCell()]);
+		canvas.fillRect({0, 0, canvas.width(), Canvas::kHeight}, {isGreen ? 0.05f : 0.0f, isGreen ? 0.2f : 0.12f, isGreen ? 0.0f : 0.2f, 0.16f + 0.5f * std::max(0.0f, 0.25f - air)});
 	}
 	if (!session.isInWater() && air >= 1) {
 		return;

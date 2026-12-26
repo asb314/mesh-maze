@@ -10,7 +10,7 @@ namespace {
 // Más lejos de estas celdas de camino no se oye nada.
 constexpr double kGuardRange = 9;
 constexpr double kExitRange = 10;
-constexpr double kFireRange = 5;
+constexpr double kFireRange = 5; // y el agua tóxica
 // Lo que se carga a un oído un sonido que viene justo de su lado. Con 1, el otro no oiría nada.
 constexpr double kSideShare = 0.85;
 
@@ -21,6 +21,20 @@ Hearing shareOut(const Session& session, double loudness, const Vec3& source) {
 	const double side = kSideShare * dot(way, right) / std::max(length(way), 0.3); // -1 izquierda, 1 derecha
 	// Con raíces, la fuerza total es la misma venga de donde venga.
 	return {loudness * std::sqrt((1 - side) / 2), loudness * std::sqrt((1 + side) / 2)};
+}
+
+// Cómo se oye la celda más cercana de las que cumplen `isSource`. Tiene que haber alguna.
+template <typename Test>
+Hearing hearNearest(const Session& session, Test isSource) {
+	const Maze& layout = session.layout();
+	const std::vector<int> steps = stepsFrom(layout, session.currentCell());
+	int nearest = -1;
+	for (int cell = 0; cell < layout.cellCount(); ++cell) {
+		if (isSource(cell) && (nearest < 0 || steps[cell] < steps[nearest])) {
+			nearest = cell;
+		}
+	}
+	return hearPoint(session, layout, centerOf(layout.cellOf(nearest)), kFireRange);
 }
 
 } // namespace
@@ -70,19 +84,11 @@ Hearing hearExit(const Session& session) {
 }
 
 Hearing hearFire(const Session& session) {
-	const std::vector<bool>& burning = session.blueprint().burning;
-	if (std::find(burning.begin(), burning.end(), true) == burning.end()) {
-		return {};
-	}
-	const Maze& layout = session.layout();
-	const std::vector<int> steps = stepsFrom(layout, session.currentCell());
-	int nearest = -1;
-	for (int cell = 0; cell < layout.cellCount(); ++cell) {
-		if (burning[cell] && (nearest < 0 || steps[cell] < steps[nearest])) {
-			nearest = cell;
-		}
-	}
-	return hearPoint(session, layout, centerOf(layout.cellOf(nearest)), kFireRange);
+	return session.blueprint().hasFires() ? hearNearest(session, [&](int cell) { return session.blueprint().burning[cell]; }) : Hearing{};
+}
+
+Hearing hearToxicWater(const Session& session) {
+	return session.blueprint().hasToxicWater() ? hearNearest(session, [&](int cell) { return isToxic(session.blueprint().waters[cell]); }) : Hearing{};
 }
 
 double measureEcho(const Session& session) {

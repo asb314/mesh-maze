@@ -73,6 +73,10 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 	if (level.guards + level.spiders + level.ambushes > 0) {
 		level.bottles = random.below(recipe.hazards + 2);
 	}
+	if (level.gravity) {
+		level.ponds = random.below(recipe.hazards + 1);
+		level.toxicPonds = random.below(recipe.hazards + 1);
+	}
 	return level;
 }
 

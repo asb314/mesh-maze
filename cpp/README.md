@@ -162,7 +162,7 @@ explode](#barrels-and-cracked-walls), and one of the secret doors is a cracked w
 simulated player who does not know the maze: the shortest and the longest runs are quite far from it. Chance also
 decides how many of the locked doors open with a [lever](#levers) instead of a key and, except in the easy ones, how
 many pairs of [teleporters](#teleporters), how many cells with a [burning floor](#burning-floor), how many [nail traps](#nail-traps), how many
-[lifts](#lifts), banks of [fog](#fog) and [flooded corners](#water) there are, whether there are [bottles](#bottles) to throw, how many of the guards are [shooters or
+[lifts](#lifts), banks of [fog](#fog), [flooded corners](#water), [ponds](#ponds) and [toxic ponds](#toxic-water) there are, whether there are [bottles](#bottles) to throw, how many of the guards are [shooters or
 hunters](#shooters-and-hunters), whether you have to escape with the [idol](#the-idol-and-the-escape) or find some
 [powers](#powers) or [medikits and the like](#medikits-armor-and-strength), and whether someone waits for you in an
 [ambush](#ambushes). In half of the hard and extreme ones, the guards are [clever](#clever-guards), and sometimes a
@@ -220,7 +220,7 @@ the maze is 2D.
 | Key | Tool | Left button | Right button |
 |---|---|---|---|
 | `1` | Passages | dragging opens a corridor; a click next to a wall removes it or puts it back | dragging closes it |
-| `2` | Ways up, floor | opens the way to the floor above, with a ladder or a lift; or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or floods the cell with [water](#water) | closes the way; removes the teleporter, the fire or the water |
+| `2` | Ways up, floor | opens the way to the floor above, with a ladder or a lift; or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water) | closes the way; removes the teleporter, the fire or the water |
 | `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
 | `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength) or a [friend](#a-friend): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss or wraith; explorers, robots and critters: adds or drags one | removes it |
@@ -323,8 +323,8 @@ floor 2
 - For the [burning floor](#burning-floor), a `ground 1` block per floor: `~` burns and `.` does not.
 - `clever: yes` makes the guards [clever](#clever-guards), and `skill: calm` or `skill: nightmare` changes the
   [difficulty](#difficulty).
-- For the [fog](#fog), a `fog 1` block per floor: `~` is foggy and `.` is not. And for the [water](#water), a `water 1` block, with
-  the same letters.
+- For the [fog](#fog), a `fog 1` block per floor: `~` is foggy and `.` is not. And for the [water](#water), a `water 1` block:
+  `~` is flooded up to the ceiling and `-` is a [pond](#ponds); and if it is [toxic](#toxic-water), `X` and `x`.
 - To place the objects yourself, an `objects` block with one per line: `picture 3,1,2 north 5` is the kind, the
   cell (column, floor and row), the wall and, if you want, the model. The kinds are `barrel`, `crate`, `plant`,
   `vine`, `vase`, `shelf`, `picture`, `mirror`, `outlet` (a drainpipe) and `sconce`; and, with `down` and `up` instead of a
@@ -387,6 +387,33 @@ above (up to 3, or 4 with "Custom").
 
 The rules are in `src/core/water.h` and `water.cpp`, and `swim` and `breathe` (`src/core/session.cpp`); how it is drawn, in the
 same place as the fog.
+
+### Ponds
+
+In a pond the water only comes up to your knees. There are some in random mazes with gravity (up to 3, or 4 with "Custom").
+
+- You wade slowly, at two thirds of your pace, and splash. The guards up to five steps away hear it and come to look. Jumping in is
+  louder: eight steps.
+- So choose: quick and noisy, or the long way round. Out of the water nobody hears your steps.
+- Guards cross the ponds without a second thought, and so does your [friend](#a-friend). Explorers, robots and critters go
+  around them.
+- They reflect everything, like the [puddles](#mirrors-and-puddles), [wraiths](#wraiths) included.
+
+### Toxic water
+
+It is green and glows in the dark, and you hear it bubble a few cells away. It takes your hearts, like the [burning
+floor](#burning-floor), but more slowly.
+
+- The edges of the screen turn green while it poisons you. You lose a heart every two and a half seconds, so two cells in a row
+  can be crossed without a scratch, if you do not stop. Three can not.
+- It may be a pond, which you can also jump over, or reach the ceiling. Then you have to dive in it, and your air runs out too.
+- With a [protective suit](#medikits-armor-and-strength) it does nothing to you, and you can breathe in it.
+- Guards do not mind it, so it is no place to hide.
+- The random mazes with gravity have ponds of up to two cells (up to 3 ponds, or 4 with "Custom"). In your own levels, the editor warns
+  you if there is too much of it in a row and no suit.
+
+The rules of both are with the rest of the water; `wade` and `touchFire` (`src/core/session.cpp`) apply them. They are drawn by
+`getPond` and `getToxic` (`src/render/shaders.h`).
 
 ### Guards
 
@@ -740,7 +767,8 @@ As in DOOM and Quake, some things on the floor help you to hold out. They are in
   behind a secret door in levels 45 and 58 and, in random mazes, in the dead end that is furthest out of your way.
 - **The armor** takes the next blow for you, whatever it is: a guard that catches you, a bite, a ball of fire, some nails or a blast.
   Then it breaks, and stuns the guards less than two cells away for two and a half seconds. It does not help with the burning floor.
-- **The protective suit** lets you walk on the [burning floor](#burning-floor) and breathe under [water](#water) for 30 seconds.
+- **The protective suit** lets you walk on the [burning floor](#burning-floor), breathe under [water](#water) and get into the
+  [toxic one](#toxic-water) for 30 seconds.
 - **The strength**, a purple sphere, makes each hit count for four, for 20 seconds: a guard goes down with one bullet, and a
   big spider, with two. It does nothing to a blast.
 - What you do not need yet stays where it is: a medikit with all your hearts, or a second armor.
@@ -824,7 +852,7 @@ Some of the pictures on the walls are mirrors instead: wide, full-length or oval
 three views: the corridor behind you, a guard coming around the corner, and yourself, in white armor. Where there is gravity there are also
 puddles, most of them under the drainpipes and on stone floors, and they reflect the walls and the ceiling.
 
-- They are only for looking: guards do not see you in a mirror, and stepping on a puddle makes no noise.
+- They are only for looking: guards do not see you in a mirror, and stepping on a puddle makes no noise; wading through a [pond](#ponds) does.
 - While you are invisible, you are not in the mirror either. Guards always are, and the [wraiths](#wraiths) are nowhere else.
 - There is one more, as big as the whole wall. It is only in level 55 and wherever you put it with the editor.
 - A shot in the glass breaks it, and so does a blast next to it. The frame stays on the wall.
@@ -883,7 +911,8 @@ Headphones are recommended: the sound helps you find your way.
   on the screen. "Options" → "Voices" silences them, and then you only read it.
 - Each monster has its own voice. It roars when it sees you, growls now and then, complains when it is hit and cries out
   when it dies. You hear it from the side it would come from.
-- Doors, lifts, secret walls, fireballs and nail traps also sound from where they are. The floor that burns crackles, a few cells away.
+- Doors, lifts, secret walls, fireballs and nail traps also sound from where they are. The floor that burns crackles and the
+  toxic water bubbles, a few cells away.
 - Under water there are only bubbles, and the music comes through muffled.
 - "Options" → "Music style" changes the kind of music: heavy metal, which is the one it starts with, thrash metal (faster),
   doom metal (slow and heavy) or calm, long chords in the background. In the first three each level has its own song,

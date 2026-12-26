@@ -97,6 +97,13 @@ struct TeleportPlan {
 	bool operator==(const TeleportPlan&) const = default;
 };
 
+// El agua de una celda (water.h): hasta el techo o, en un estanque, hasta la rodilla. Y puede ser tóxica.
+enum class Water : std::uint8_t { None, Deep, Pond, ToxicPond, ToxicDeep }; // en el orden de sus letras, en blueprint_text.cpp
+inline constexpr int kWaterCount = 5;
+inline bool isDeep(Water water) { return water == Water::Deep || water == Water::ToxicDeep; }
+inline bool isShallow(Water water) { return water == Water::Pond || water == Water::ToxicPond; }
+inline bool isToxic(Water water) { return water == Water::ToxicPond || water == Water::ToxicDeep; }
+
 // El plano de un nivel: todo lo que hay y dónde está, antes de empezar a jugar. De aquí sale una partida
 // (Session), venga de una receta (Level), de un fichero (blueprint_text.h) o del editor (editor.h).
 struct Blueprint {
@@ -109,7 +116,7 @@ struct Blueprint {
 	std::vector<Light> lights;		 // y cuánta luz tiene
 	std::vector<bool> burning;		 // en cuáles quema el suelo (fire.h)
 	std::vector<bool> foggy;		 // y en cuáles hay niebla (fog.h)
-	std::vector<bool> flooded;		 // o agua hasta el techo (water.h)
+	std::vector<Water> waters;		 // y en cuáles agua, y de qué clase (water.h)
 	std::vector<int> lifts;			 // de cuáles se sube en ascensor, y no por una escalera (lift.h)
 	int secretExit = -1;			 // la otra salida, escondida, o -1 si no la hay; en la campaña lleva a un nivel oculto (level.h)
 	int flashlight = -1;			 // dónde está la linterna, o -1 si se lleva desde el principio
@@ -155,6 +162,8 @@ struct Blueprint {
 	bool hasFires() const;
 	bool hasFog() const;
 	bool hasWater() const;
+	bool hasDeepWater() const;
+	bool hasToxicWater() const;
 	// ¿Hay algo en medio de esa celda? El inicio, la salida, un cristal, una llave, la linterna, un arma...
 	bool isTaken(int cell) const;
 	bool operator==(const Blueprint&) const = default;

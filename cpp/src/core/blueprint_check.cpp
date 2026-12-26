@@ -171,8 +171,16 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	if (!blueprint.gravity && !blueprint.hasItem(ItemKind::Suit) && reachable[layout.exit] < kUnreachable && !canCross(withKeys, blueprint.burning, kMostBurning, layout.exit)) {
 		minor.push_back({false, tr("There is too much burning floor in a row on the way to the exit"), layout.exit});
 	}
-	if (!blueprint.hasItem(ItemKind::Suit) && reachable[layout.exit] < kUnreachable && !canCross(withKeys, blueprint.flooded, kMostSwum, layout.exit)) {
+	const auto canWade = [&](bool (*isHarmful)(Water), int most) {
+		std::vector<bool> cells;
+		std::transform(blueprint.waters.begin(), blueprint.waters.end(), std::back_inserter(cells), isHarmful);
+		return blueprint.hasItem(ItemKind::Suit) || reachable[layout.exit] == kUnreachable || canCross(withKeys, cells, most, layout.exit);
+	};
+	if (!canWade(isDeep, kMostSwum)) {
 		minor.push_back({false, tr("There is too much water in a row on the way to the exit: the air runs out"), layout.exit});
+	}
+	if (!canWade(isToxic, kMostToxic)) {
+		minor.push_back({false, tr("There is too much toxic water in a row on the way to the exit"), layout.exit});
 	}
 	if (const int cell = findSpill(blueprint); cell >= 0) {
 		minor.push_back({false, tr("The water would run out of here: flood the cells next to it and below it too, or close the way"), cell});
@@ -229,7 +237,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		case ItemKind::Armor:
 			return blueprint.guards.empty() && !blueprint.hasItem(ItemKind::Barrel) ? tr("There is an armor, but nothing to protect the player from") : nullptr;
 		case ItemKind::Suit:
-			return blueprint.hasFires() || blueprint.hasWater() ? nullptr : tr("There is a protective suit, but no burning floor or water");
+			return blueprint.hasFires() || blueprint.hasDeepWater() || blueprint.hasToxicWater() ? nullptr : tr("There is a protective suit, but no burning floor or water");
 		case ItemKind::Strength:
 			return blueprint.hasWeapons() ? nullptr : tr("There is strength, but no weapon to use it with");
 		case ItemKind::Bottles:
@@ -273,7 +281,8 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	const auto wraith = std::find_if(blueprint.guards.begin(), blueprint.guards.end(), [](const GuardPlan& guard) { return guard.kind == GuardKind::Wraith; });
 	if (wraith != blueprint.guards.end()) {
 		const std::vector<Prop> props = propsOf(blueprint);
-		if (std::none_of(props.begin(), props.end(), [](const Prop& prop) { return isReflective(prop.kind); })) {
+		const bool hasPond = std::find(blueprint.waters.begin(), blueprint.waters.end(), Water::Pond) != blueprint.waters.end();
+		if (!hasPond && std::none_of(props.begin(), props.end(), [](const Prop& prop) { return isReflective(prop.kind); })) {
 			minor.push_back({false, tr("There is a wraith, but no mirror or puddle to see it in"), wraith->cell});
 		}
 	}
@@ -297,7 +306,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			serious.push_back({true, tr("Guard {} is at the start", number), guard.cell});
 			continue;
 		}
-		if (blueprint.flooded[guard.cell]) {
+		if (isDeep(blueprint.waters[guard.cell])) {
 			minor.push_back({false, tr("Guard {} is under water, and guards don't swim", number), guard.cell});
 			continue;
 		}

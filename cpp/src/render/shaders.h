@@ -73,6 +73,7 @@ const vec3 FOG_COLOR = vec3(0.4, 0.44, 0.5);
 const float FOG_THICKNESS = 1.5; // con la que queda detrás de una celda, menos de la cuarta parte
 
 const vec3 WATER_COLOR = vec3(0.04, 0.27, 0.36);
+const vec3 TOXIC_COLOR = vec3(0.13, 0.5, 0.03); // la tóxica, que además tiene luz propia
 const float WATER_THICKNESS = 0.4; // a tres celdas ya se ve mal
 
 vec3 waterTint; // cómo tiñe el agua lo que está dentro: lo deja puesto getFog
@@ -100,30 +101,33 @@ vec4 getFog(vec3 offset) {
 	vec3 next = (0.5 * side + 0.5 + side * (cell - eye)) * stride; // a qué distancia cambia de celda en cada eje
 	float from = 0.0;
 	bool wasWet = false;
+	bool wasToxic = false;
 	vec3 face = vec3(0.0); // por qué cara ha entrado en la celda
 	for (int i = 0; i < 40 && from < range && total.a > 0.01; ++i) {
 		float to = min(min(next.x, min(next.y, next.z)), range);
 		bool isInside = all(greaterThanEqual(cell, vec3(0.0))) && all(lessThan(cell, fogSize));
 		vec3 air = isInside ? texelFetch(fog, ivec3(cell), 0).rgb : vec3(0.0);
 		bool isWet = air.z > 0.0;
+		bool isToxic = isWet && air.z < 0.75;
 		vec3 place = 0.5 * (from + to) * way;
 		vec3 point = eye + place;
 		// En un reflejo, lo que hay entre el ojo y el espejo ya lo pone el propio espejo.
 		if ((air.x > 0.0 || isWet || wasWet) && dot(mirrorPlane, vec4(point, 1.0)) >= 0.0) {
-			float lit = max(air.y, nightVision) + 0.6 * flash + 0.7 * flashlightAt(place);
+			float lit = max(air.y, max(nightVision, isToxic ? 0.75 : 0.0)) + 0.6 * flash + 0.7 * flashlightAt(place);
 			// La superficie brilla a ondas, y más cuanto más de refilón se mira. El margen es para que no salga encima de una pared.
 			if (i > 0 && isWet != wasWet && from < range - 0.004) {
 				vec3 at = eye + from * way;
 				float slant = 1.0 - abs(dot(way, face));
 				float share = 0.14 + 0.6 * slant * slant * slant;
 				float ripple = getRipple(face.y > 0.5 ? at.xz : face.x > 0.5 ? at.zy : at.xy);
-				total.rgb += total.a * lit * (share * vec3(0.22, 0.48, 0.58) + 0.3 * ripple * vec3(0.55, 0.9, 1.0));
+				bool isGreen = isToxic || wasToxic; // al salir, la celda en la que está ya es otra
+				total.rgb += total.a * (isGreen ? max(lit, 0.75) : lit) * (share * (isGreen ? vec3(0.3, 0.6, 0.1) : vec3(0.22, 0.48, 0.58)) + 0.3 * ripple * (isGreen ? vec3(0.7, 1.0, 0.3) : vec3(0.55, 0.9, 1.0)));
 				total.a *= 1.0 - share;
 			}
 			// La niebla se mueve despacio, a jirones.
 			float wisp = sin(2.6 * point.x + 0.5 * time + 1.7 * sin(2.1 * point.z)) * sin(2.9 * point.z - 0.35 * time) + sin(4.0 * point.y + 1.3 * point.x + 0.3 * time);
 			float pass = exp(-(isWet ? WATER_THICKNESS : air.x * FOG_THICKNESS * (1.0 + 0.22 * wisp)) * (to - from));
-			vec3 light = (isWet ? WATER_COLOR : FOG_COLOR) * lit;
+			vec3 light = (isToxic ? TOXIC_COLOR : isWet ? WATER_COLOR : FOG_COLOR) * lit;
 			for (int j = 0; j < 6; ++j) {
 				light += 0.5 * guardGlow(guards[j], length(guards[j].xyz - point));
 			}
@@ -135,11 +139,12 @@ vec4 getFog(vec3 offset) {
 		cell += isNext * side;
 		from = to;
 		wasWet = isWet;
+		wasToxic = isToxic;
 		face = isNext;
 	}
 	if (wasWet) {
 		vec3 end = eye + offset;
-		waterTint = vec3(0.62, 0.94, 1.0) * (0.85 + 0.7 * getRipple(end.xz + 0.55 * end.y));
+		waterTint = (wasToxic ? vec3(0.62, 1.0, 0.35) : vec3(0.62, 0.94, 1.0)) * (0.85 + 0.7 * getRipple(end.xz + 0.55 * end.y));
 	}
 	total.rgb *= mode == PANEL ? 0.55 : 1.0; // en la malla todo es más oscuro
 	return total;
@@ -237,6 +242,8 @@ const vec3 PINK = vec3(1.0, 0.42, 0.72);
 // Los valores de Glow.
 const float LAMP_GLOW = 1.0;
 const float FIRE_GLOW = 2.0;
+const float TOXIC_GLOW = 3.0;
+const float TOXIC_WALL_GLOW = 4.0;
 // Cuánto tapa en la malla cada pared visible lo que tiene detrás: 0 nada, 1 todo.
 const float PANEL_OPACITY = 0.4;
 
@@ -378,6 +385,11 @@ vec3 lightLamp() {
 	return (vGlow == LAMP_GLOW ? 1.0 : 0.0) * LAMP_COLOR * 1.1 * exp(-5.0 * reach) * smoothstep(0.62, 0.2, reach);
 }
 
+// La luz verde del agua tóxica: tiñe la pared que tiene al lado, más cuanto más abajo.
+vec3 lightToxic() {
+	return (vGlow == TOXIC_WALL_GLOW ? 1.0 : 0.0) * vec3(0.24, 0.72, 0.06) * exp(-3.2 * panelPoint().y) * (0.9 + 0.1 * sin(1.7 * time + 5.0 * panelPoint().x));
+}
+
 // El suelo que quema: placas oscuras y, por las grietas que quedan entre ellas, el fuego, que late. Las placas salen de
 // repartir puntos: cada una es la zona que tiene más cerca el suyo, y la grieta, donde dos puntos quedan a la misma distancia.
 vec3 lightFire() {
@@ -517,7 +529,7 @@ vec4 getPaint() {
 	float flashlight = flashlightAt(vOffset);
 	if (mode == XRAY) {
 		float strength = 0.6 * grid(4.0) + 1.3 * grid(1.0) + 0.8 * cracks;
-		vec3 paint = vGlow == FIRE_GLOW ? vec3(1.0, 0.35, 0.05) : vColor;
+		vec3 paint = vGlow == FIRE_GLOW ? vec3(1.0, 0.35, 0.05) : vGlow == TOXIC_GLOW ? vec3(0.4, 1.0, 0.1) : vColor;
 		vec3 color = isIn(exitCell, 0.02) ? GOLD * exp(-0.12 * range) : isIn(secretCell, 0.02) ? PINK * exp(-0.12 * range) : paint * exp(-0.4 * range) * min(room + flashlight, 1.3);
 		return vec4(color * strength, 1.0);
 	}
@@ -531,7 +543,7 @@ vec4 getPaint() {
 	float beam = smoothstep(0.02, 0.05, min(margin.x, margin.y));
 
 	if (mode == PANEL) {
-		vec3 color = lightExit(vec3(0.8), vColor * frontLight) + lightGuards() + lightLamp();
+		vec3 color = lightExit(vec3(0.8), vColor * frontLight) + lightGuards() + lightLamp() + 0.6 * lightToxic();
 		float lines = vLayer < 0 ? grid(4.0) : max(joints(), grid(1.0));
 		lines = max(max(lines, 0.6 * getGap()), 1.6 * cracks);
 		lines = max(lines, 1.0 - smoothstep(0.0, 0.03, hole)); // el borde del boquete
@@ -549,7 +561,7 @@ vec4 getPaint() {
 		color = isPlain ? vColor * (0.8 - 0.3 * grid(4.0)) : getTextured(skin, range);
 		lit = color * (isPlain ? frontLight : light);
 	}
-	lit = lightExit(color, lit) + (0.25 + color) * (lightGuards() + lightLamp());
+	lit = lightExit(color, lit) + (0.25 + color) * (lightGuards() + lightLamp() + lightToxic());
 	lit *= 1.0 - 0.75 * getGap();
 	lit *= 1.0 - 0.92 * cracks;
 	lit *= 0.35 + 0.65 * smoothstep(0.0, 0.05, hole); // lo roto queda más oscuro
@@ -871,6 +883,9 @@ in vec3 vOffset;
 in vec2 vPlace;
 uniform vec2 halfSize;
 uniform bool isWater;
+uniform bool isPond;  // la celda entera de un estanque
+uniform bool isToxic; // y de agua tóxica
+uniform vec4 shores;  // con 1, en ese lado se acaba: +x, -x, +z, -z
 uniform bool isOval;
 uniform bool isBroken;
 uniform float number;   // cuál de los de su clase
@@ -952,10 +967,60 @@ vec4 getWater(vec3 way, float range) {
 	return vec4(color, opacity) * smoothstep(0.0, 0.025, shore);
 }
 
+// Lo que queda hasta la orilla, que ondula. Lo que no es orilla no cuenta: el agua sigue en la celda de al lado o llega a la pared.
+float getShore(vec2 place) {
+	vec4 gaps = vec4(0.5 - vPlace.x, 0.5 + vPlace.x, 0.5 - vPlace.y, 0.5 + vPlace.y) + 9.0 * (1.0 - shores);
+	float gap = min(min(gaps.x, gaps.y), min(gaps.z, gaps.w));
+	// En una esquina con orilla a los dos lados, redondeada.
+	vec2 corner = max(0.22 - vec2(min(gaps.x, gaps.y), min(gaps.z, gaps.w)), 0.0);
+	gap = min(gap, 0.22 - length(corner));
+	return gap - 0.045 - 0.018 * sin(13.0 * (place.x + place.y)) - 0.012 * sin(23.0 * (place.x - place.y) + 1.0);
+}
+
+// Un estanque: refleja más que un charco y se ve más hondo.
+vec4 getPond(vec3 way, float range) {
+	vec2 place = (vOffset + eye).xz; // la del laberinto: así el dibujo sigue de una celda a otra
+	float shore = getShore(place);
+	if (shore < 0.0) {
+		discard;
+	}
+	float lit = getLight(range);
+	vec2 wave = 0.5 * vec2(sin(15.0 * place.x + 1.2 * time + 2.0 * sin(9.0 * place.y)), sin(14.0 * place.y - 1.0 * time + 2.0 * sin(11.0 * place.x)));
+	wave += 0.4 * vec2(sin(37.0 * place.y + 1.9 * time), sin(33.0 * place.x - 1.7 * time));
+	float slant = 1.0 - abs(way.y);
+	float share = 0.38 + 0.57 * slant * slant;
+	vec3 color = share * getReflected(0.007 * wave * imageSize.y / (0.5 + range), vec3(0.2, 0.3, 0.36) * lit);
+	color += (1.0 - share) * vec3(0.03, 0.17, 0.2) * lit; // el fondo
+	color += 0.16 * getRipple(place) * vec3(0.55, 0.9, 1.0) * lit * smoothstep(0.0, 0.15, shore);
+	color += (mode == PANEL ? 0.4 : 0.16) * vec3(0.5, 0.85, 0.95) * lit * (1.0 - smoothstep(0.015, 0.05, shore));
+	return vec4(color, 0.9) * smoothstep(0.0, 0.025, shore);
+}
+
+// El agua tóxica: una papilla espesa que se revuelve despacio y brilla sola. Son nubes de ruido, torcidas por otras que se mueven;
+// donde una clara toca a una oscura queda una veta.
+vec4 getToxic(float range) {
+	vec2 place = (vOffset + eye).xz;
+	float shore = getShore(place);
+	if (shore < 0.0) {
+		discard;
+	}
+	vec2 drift = vec2(getCloud(2.2 * place + vec2(0.11, 0.05) * time), getCloud(2.2 * place + vec2(7.3, 2.9) - vec2(0.06, 0.1) * time));
+	float thick = getCloud(3.1 * place + 2.6 * drift + 0.04 * time);
+	float fine = getCloud(11.0 * place + 3.0 * drift - 0.09 * time);
+	float vein = exp(-28.0 * abs(thick - 0.5));
+	vec3 color = mix(vec3(0.03, 0.16, 0.01), vec3(0.2, 0.62, 0.05), smoothstep(0.25, 0.78, thick + 0.3 * (fine - 0.5)));
+	color += vec3(0.3, 0.55, 0.08) * vein * (0.5 + fine);
+	color *= 0.92 + 0.08 * sin(2.0 * time + 6.0 * sin(place.x) + 5.0 * place.y);
+	color += vec3(0.35, 0.7, 0.1) * (1.0 - smoothstep(0.01, 0.045, shore)); // la espuma de la orilla
+	// De lejos se apaga un poco, para que no parezca pegada a la pantalla.
+	color *= (0.55 + 0.45 / (1.0 + 0.02 * range * range)) * (mode == PANEL ? 0.8 : 1.0);
+	return vec4(color, 1.0) * smoothstep(0.0, 0.02, shore);
+}
+
 void main() {
 	float range = length(vOffset);
 	vec3 way = vOffset / max(range, 1e-4);
-	fragment = addFog(isWater ? getWater(way, range) : getMirror(way, range), vOffset, true);
+	fragment = addFog(isToxic ? getToxic(range) : isPond ? getPond(way, range) : isWater ? getWater(way, range) : getMirror(way, range), vOffset, true);
 }
 )";
 

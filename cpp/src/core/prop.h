@@ -103,12 +103,12 @@ void placeFixtures(
 // desagües. También va aparte, y detrás de los demás, por lo mismo.
 void placeReflections(std::vector<Prop>& props, const Maze& layout, const std::vector<Material>& cells, bool gravity, const std::string& seed);
 
-// Lo que brilla en las caras de cada panel: el resplandor de una lámpara encendida, o el suelo que quema.
-enum class Glow { None, Lamp, Fire }; // también en shaders.h
+// Lo que brilla en las caras de cada panel: el resplandor de una lámpara encendida, el suelo que quema o un estanque tóxico.
+enum class Glow { None, Lamp, Fire, Toxic, ToxicWall }; // también en shaders.h; el agua tóxica da luz a las paredes que tiene al lado
 struct PanelGlow {
 	Glow low = Glow::None; // la cara que da a la celda de menor coordenada
 	Glow high = Glow::None; // la otra
 };
-std::vector<PanelGlow> findGlows(const Maze& layout, const std::vector<Panel>& panels, const std::vector<Prop>& props, const std::vector<bool>& burning);
+std::vector<PanelGlow> findGlows(const Maze& layout, const std::vector<Panel>& panels, const std::vector<Prop>& props, const std::vector<bool>& burning, const std::vector<bool>& toxic);
 
 } // namespace meshmaze

@@ -263,6 +263,13 @@ std::vector<float> makeSamples(Sound sound) {
 		}
 		limitPeaks(samples, 0.5f);
 		break;
+	case Sound::Wade: // un paso por el agua: el pie que entra y el que sale
+		addNoise(samples, 0, 0.16, 0.12, 0.45);
+		addNoise(samples, 0.09, 0.28, 0.22, 0.4);
+		addNote(samples, 0.1, 610, 0.05, 0.035);
+		addNote(samples, 0.17, 880, 0.04, 0.025);
+		limitPeaks(samples, 0.3f);
+		break;
 	case Sound::Gasp: // sale a la superficie y coge aire
 		addNoise(samples, 0, 0.35, 0.2, 0.6);
 		addNoise(samples, 0.18, 0.55, 0.45, 0.35);
@@ -434,6 +441,16 @@ void SoundPlayer::addEcho(const std::vector<float>& samples) {
 	}
 }
 
+double SoundPlayer::Bubble::next(Random& random, double rate, double length, double lowest, double highest) {
+	age += 1.0 / kRate;
+	if (age > length && random.next() < rate / kRate) {
+		age = 0;
+		tone = lowest + (highest - lowest) * random.next();
+	}
+	phase = std::fmod(phase + tone * (1 + 0.42 * age / length) / kRate, 1.0);
+	return age < length ? std::sin(kTurn * phase) * std::sin(std::numbers::pi * age / length) : 0;
+}
+
 void SoundPlayer::updateAmbience(const Ambience& ambience) {
 	if (!m_ambience) {
 		return;
@@ -445,7 +462,7 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 
 	constexpr double kSilence = 0.001;
 	const auto isQuiet = [](const Ambience& a) {
-		return std::max({a.guards.left, a.guards.right, a.exit.left, a.exit.right, a.fire.left, a.fire.right, a.echo, a.isUnderwater ? 1.0 : 0.0}) < kSilence;
+		return std::max({a.guards.left, a.guards.right, a.exit.left, a.exit.right, a.fire.left, a.fire.right, a.toxic.left, a.toxic.right, a.echo, a.isUnderwater ? 1.0 : 0.0}) < kSilence;
 	};
 	if (isQuiet(ambience) && isQuiet(m_current) && m_urgency < kSilence && m_depth < kSilence && m_echoLeft <= 0) {
 		return;
@@ -467,6 +484,8 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 		approach(m_current.exit.right, ambience.exit.right);
 		approach(m_current.fire.left, ambience.fire.left);
 		approach(m_current.fire.right, ambience.fire.right);
+		approach(m_current.toxic.left, ambience.toxic.left);
+		approach(m_current.toxic.right, ambience.toxic.right);
 		approach(m_current.echo, ambience.echo);
 		approach(m_urgency, ambience.isChased ? 1 : 0);
 		approach(m_depth, ambience.isUnderwater ? 1 : 0);
@@ -501,17 +520,13 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 		// Bajo el agua: un rumor muy grave y, a cada poco, una burbuja, que sube de tono según sale.
 		m_rumble[0] += (noise - m_rumble[0]) * 0.012;
 		m_rumble[1] += (m_rumble[0] - m_rumble[1]) * 0.012;
-		m_bubbleAge += 1.0 / kRate;
-		if (m_bubbleAge > 0.07 && m_airRandom.next() < 5.0 / kRate) {
-			m_bubbleAge = 0;
-			m_bubbleTone = 260 + 420 * m_airRandom.next();
-		}
-		m_bubblePhase = std::fmod(m_bubblePhase + m_bubbleTone * (1 + 6 * m_bubbleAge) / kRate, 1.0);
-		const double bubble = m_bubbleAge < 0.07 ? 0.06 * std::sin(kTurn * m_bubblePhase) * std::sin(std::numbers::pi * m_bubbleAge / 0.07) : 0;
+		const double bubble = 0.06 * m_bubble.next(m_airRandom, 5, 0.07, 260, 680);
+		// El agua tóxica: burbujas gordas que revientan, sobre un siseo muy flojo.
+		const double slime = 0.3 * m_slimeBubble.next(m_airRandom, 7, 0.11, 95, 260) + 0.02 * noise + 1.2 * m_rumble[1];
 		const double water = m_depth * (2.6 * m_rumble[1] * (0.8 + 0.2 * std::sin(kTurn * 0.4 * m_exitTime)) + bubble);
 
-		const double left = hum * m_current.guards.left + song * m_current.exit.left + fire * m_current.fire.left + air + water + m_echo[0][m_echoAt];
-		const double right = hum * m_current.guards.right + song * m_current.exit.right + fire * m_current.fire.right + air + water + m_echo[1][m_echoAt];
+		const double left = hum * m_current.guards.left + song * m_current.exit.left + fire * m_current.fire.left + slime * m_current.toxic.left + air + water + m_echo[0][m_echoAt];
+		const double right = hum * m_current.guards.right + song * m_current.exit.right + fire * m_current.fire.right + slime * m_current.toxic.right + air + water + m_echo[1][m_echoAt];
 		samples.push_back(static_cast<float>(left));
 		samples.push_back(static_cast<float>(right));
 		m_echo[0][m_echoAt] = 0;
