@@ -9,6 +9,7 @@
 #include "core/water.h"
 
 #include <algorithm>
+#include <iterator>
 
 namespace meshmaze {
 
@@ -38,6 +39,30 @@ std::vector<int> stepsWithKeys(const Blueprint& blueprint, Maze& maze) {
 			return steps;
 		}
 	}
+}
+
+// Cierra las emboscadas que no se abren nunca, y las devuelve: no hay nada que las abra, o está detrás de otra de ellas. Se
+// empieza con todas cerradas, y se van abriendo las que tienen a mano lo suyo.
+std::vector<DoorPlan> closeStuckAmbushes(const Blueprint& blueprint, Maze& maze) {
+	std::vector<DoorPlan> stuck;
+	std::copy_if(blueprint.doors.begin(), blueprint.doors.end(), std::back_inserter(stuck), [](const DoorPlan& door) { return door.isAmbush; });
+	for (const DoorPlan& door : stuck) {
+		setLink(maze, door.cell, door.direction, false);
+	}
+	bool hasChanged = true;
+	while (hasChanged && !stuck.empty()) {
+		Maze withKeys = maze;
+		const std::vector<int> steps = stepsWithKeys(blueprint, withKeys);
+		hasChanged = std::erase_if(stuck, [&](const DoorPlan& door) {
+			const int trigger = triggerOf(blueprint, door);
+			const bool opens = trigger >= 0 && steps[trigger] < kUnreachable;
+			if (opens) {
+				setLink(maze, door.cell, door.direction, true);
+			}
+			return opens;
+		}) > 0;
+	}
+	return stuck;
 }
 
 // Lo que se tarda en cruzar una celda, como poco.
@@ -109,6 +134,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	}
 	Maze withSecrets = blueprint.layout;
 	openTeleports(withSecrets, blueprint);
+	const std::vector<DoorPlan> stuckAmbushes = closeStuckAmbushes(blueprint, withSecrets);
 	const Maze open = withSecrets;
 	const std::vector<int> withLuck = stepsWithKeys(blueprint, withSecrets);
 
@@ -273,11 +299,10 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		}
 	}
 
-	for (const DoorPlan& door : blueprint.doors) {
-		if (door.isAmbush && triggerOf(blueprint, door) < 0) {
-			minor.push_back({false, tr("There is an ambush wall, but nothing to take that would open it"), door.cell});
-			break;
-		}
+	if (!stuckAmbushes.empty()) {
+		const DoorPlan& door = stuckAmbushes[0];
+		const char* reason = triggerOf(blueprint, door) < 0 ? tr("There is an ambush wall, but nothing to take that would open it") : tr("There is an ambush wall that never opens: what would open it can't be reached");
+		minor.push_back({false, reason, door.cell});
 	}
 
 	const auto boss = std::find_if(blueprint.guards.begin(), blueprint.guards.end(), [](const GuardPlan& guard) { return guard.kind == GuardKind::Boss; });

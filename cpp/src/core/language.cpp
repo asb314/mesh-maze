@@ -656,6 +656,7 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"a secret door goes in a wall, not in a floor", "una puerta secreta va en una pared, no en un suelo"},
 	{"an ambush goes in a wall, not in a floor", "una emboscada va en una pared, no en un suelo"},
 	{"There is an ambush wall, but nothing to take that would open it", "Hay una pared de emboscada, pero nada que coger que la abra"},
+	{"There is an ambush wall that never opens: what would open it can't be reached", "Hay una pared de emboscada que no se abre nunca: no se llega a lo que la abriría"},
 	{"a cracked wall can't be a floor", "una pared agrietada no puede ser un suelo"},
 	{"a window doesn't fit there: the ladder is against that wall", "ahí no cabe una ventana: en esa pared está la escalera"},
 	{"there is a window in that wall", "en esa pared hay una ventana"},

@@ -133,7 +133,7 @@ TEST_CASE("Lo que queda encerrado detrás de la pared no la abre, y sí la linte
 	CHECK(session.secrets()[0].isFound);
 	plan.locks[0] = {};
 	CHECK(triggerOf(plan, wall) == -1);
-	CHECK(checkBlueprint(plan).size() == 1);
+	CHECK(checkBlueprint(plan).size() == 2); // la pared, que no se abre, y el cristal, que no se puede coger
 
 	plan = createTrap(false);
 	plan.flashlight = 4;
@@ -156,6 +156,46 @@ TEST_CASE("Lo que queda encerrado detrás de la pared no la abre, y sí la linte
 	REQUIRE(Bot(distant).goTo(18));
 	play(distant, 4);
 	CHECK(distant.guards()[0].position()[2] < 1); // ya está en el pasillo
+}
+
+TEST_CASE("Dos emboscadas que se esperan una a otra no se abren nunca, y la revisión lo dice") {
+	// Un pasillo, y debajo dos cuartos cerrados. En cada uno hay algo, y la pared de uno la abre lo del otro.
+	//     S . . . . . . E
+	//           &   &
+	//           *   *
+	Blueprint plan = createEmptyBlueprint({8, 1, 2});
+	Maze& maze = plan.layout;
+	maze.start = 0;
+	maze.exit = 7;
+	for (int x = 0; x < 7; ++x) {
+		setLink(maze, x, East, true);
+	}
+	const int one = maze.indexOf({3, 0, 1});
+	const int other = maze.indexOf({5, 0, 1});
+	setLink(maze, 3, South, true);
+	setLink(maze, 5, South, true);
+	plan.doors = {doorAt(maze, 3, South, true, false, true), doorAt(maze, 5, South, true, false, true)};
+	plan.crystals = {one, other};
+	plan.props = std::vector<Prop>{};
+	plan.characters = std::vector<CharacterPlan>{};
+	REQUIRE(triggerOf(plan, plan.doors[0]) == other);
+	REQUIRE(triggerOf(plan, plan.doors[1]) == one);
+	const auto listTexts = [&] {
+		std::string all;
+		for (const Problem& problem : checkBlueprint(plan)) {
+			CHECK_FALSE(problem.isSerious);
+			all += problem.text + "\n";
+		}
+		return all;
+	};
+	CHECK(listTexts().find("never opens") != std::string::npos);
+	CHECK(listTexts().find("rystal") != std::string::npos); // y los cristales no se pueden coger
+
+	// Con algo a mano en el pasillo, salta la primera, y lo de detrás abre la otra.
+	plan.crystals.push_back(1);
+	REQUIRE(triggerOf(plan, plan.doors[0]) == 1);
+	REQUIRE(triggerOf(plan, plan.doors[1]) == one);
+	CHECK(listTexts() == "");
 }
 
 TEST_CASE("Con el truco de las llaves no salta ninguna emboscada") {

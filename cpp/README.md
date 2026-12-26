@@ -994,6 +994,7 @@ three guards in all). In random mazes with locked doors, you never have to walk 
 - You have a second or so while the wall goes up: decide which way to run before you take the bait.
 - It opens only once, and stays open. If you get caught, whoever was behind it goes back there.
 - They do not count as secrets. The map shows them in dark red once they have opened.
+- The editor warns about one that never opens: there is nothing to take, or it is behind another ambush that waits for this one.
 
 What opens each one, and where they go in random mazes, is in `src/core/ambush.cpp`; how they open, in `spring`
 (`src/core/session.cpp`).
