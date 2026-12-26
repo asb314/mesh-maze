@@ -7,6 +7,7 @@
 #include "core/language.h"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 
 namespace meshmaze {
@@ -983,19 +984,34 @@ void App::drawHelp() {
 void App::drawCheats() {
 	const float middle = m_canvas.width() / 2;
 	m_canvas.drawText(tr("Cheats"), 44, middle, 54, palette::kText, Align::Center);
-	// Qué hace el elegido y cómo ponerlo sin salir de la partida.
-	std::string text;
-	if (const int selected = m_menu.selected(); selected < kCheatCount) {
-		const auto cheat = static_cast<Cheat>(selected);
-		std::string code = codeOf(cheat);
-		std::transform(code.begin(), code.end(), code.begin(), [](char letter) { return static_cast<char>(letter - 'a' + 'A'); });
-		text = std::string(describeCheat(cheat)) + " · " + tr("Code: {}", code);
-	} else if (selected == kCheatCount) {
-		text = tr("Slower gives you more time to react");
+	// Una tabla: el nombre y si está puesto, que son el menú; su código y qué hace.
+	constexpr float kRowWidth = 400;
+	constexpr float kCodeWidth = 112;
+	constexpr float kTextSize = 17;
+	std::array<std::string, kCheatCount + 1> texts; // el último, el de la velocidad
+	float widest = 0;
+	for (int i = 0; i <= kCheatCount; ++i) {
+		texts[i] = i < kCheatCount ? describeCheat(static_cast<Cheat>(i)) : tr("Slower gives you more time to react");
+		widest = std::max(widest, m_canvas.textWidth(texts[i], kTextSize));
 	}
-	m_canvas.drawText(text, 19, middle, 116, palette::kTextDim, Align::Center);
-	m_menu.placeRows(middle, 162, 560, 622);
+	const float room = m_canvas.width() - 60 - kRowWidth - 24 - kCodeWidth;
+	const float size = kTextSize * std::min(1.0f, room / widest); // en una ventana estrecha, letra más pequeña
+	const float left = middle - (kRowWidth + 24 + kCodeWidth + std::min(widest, room)) / 2;
+	m_menu.placeRows(left + kRowWidth / 2, 124, kRowWidth, 610);
 	m_menu.drawRows(m_canvas);
+	for (int i = 0; i <= kCheatCount; ++i) {
+		const Rect& row = m_menu.items()[i].rect;
+		const Rgba& color = i == m_menu.selected() ? palette::kText : palette::kTextDim;
+		const auto draw = [&](const std::string& text, float letter, float x, const Rgba& tint) {
+			m_canvas.drawText(text, letter, x, row.y + (row.h - 1.35f * letter) / 2, tint);
+		};
+		if (i < kCheatCount) {
+			std::string code = codeOf(static_cast<Cheat>(i));
+			std::transform(code.begin(), code.end(), code.begin(), [](char letter) { return static_cast<char>(letter - 'a' + 'A'); });
+			draw(code, kTextSize, left + kRowWidth + 24, palette::kGold);
+		}
+		draw(texts[i], size, left + kRowWidth + 24 + kCodeWidth, color);
+	}
 	m_canvas.drawText(tr("You can also type the codes while you play, as in DOOM."), 17, middle, 628, palette::kTextDim, Align::Center);
 	m_canvas.drawText(tr("With cheats the level counts as finished, but crystals and time don't."), 17, middle, 654, palette::kTextDim, Align::Center);
 }

@@ -119,7 +119,6 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"Play any level, in any order", "Juega cualquier nivel, en el orden que quieras"},
 	{"All the weapons, and they never run out", "Todas las armas, y no se quedan sin munición"},
 	{"Slower gives you more time to react", "Más despacio da más tiempo para reaccionar"},
-	{"Code: {}", "Código: {}"},
 	{"{}: on", "{}: sí"},
 	{"{}: off", "{}: no"},
 	{"cheats", "trucos"},

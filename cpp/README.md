@@ -1133,8 +1133,8 @@ and the water, in `kMirrorFragment` (`src/render/shaders.h`).
 
 ### Cheats
 
-They are in "Options" → "Cheats", from the main menu or in the middle of a run. You can also type their codes
-while you play, without opening anything, as in DOOM. Typing a code again turns the cheat off.
+They are in "Options" → "Cheats", from the main menu or in the middle of a run, in a list with their codes and what each
+one does. You can also type the codes while you play, without opening anything, as in DOOM. Typing a code again turns the cheat off.
 
 | Cheat | Code | What it does |
 |---|---|---|
