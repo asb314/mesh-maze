@@ -278,6 +278,8 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"Bad neighbors", "Malos vecinos"},
 	{"The woodcutter", "El leñador"},
 	{"The demolition", "La demolición"},
+	{"The gardens", "Los jardines"},
+	{"Splash on one side of the pond and go in by the other. The green water takes hearts, and fountains give them back.", "Chapotea por un lado del estanque y entra por el otro. El agua verde quita corazones, y las fuentes los devuelven."},
 	{"The wine cellar", "La bodega"},
 	{"The guards go where a bottle breaks. In the dark, keep the light off, step aside and let them walk past.", "Los vigilantes van a donde se rompe una botella. A oscuras, no enciendas la linterna, apártate y deja que pasen de largo."},
 	{"The cistern", "La cisterna"},

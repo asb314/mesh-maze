@@ -2171,6 +2171,136 @@ crate 7,2,3 north 1
 sconce 2,2,4 west 1
 )";
 
+// Los jardines. Un estanque con un pozo en medio, al que se llega por los cuatro lados, y dos vigilantes que dan vueltas y lo cruzan: se
+// chapotea por un lado y, mientras van a mirar, se entra por otro. Abajo, el desagüe es un anillo con agua tóxica en charcos de dos
+// celdas, y la llave está al fondo. El otro pozo está lleno hasta el techo y guarda un cristal: para él es el traje, aunque sin él
+// también se llega, a costa de los corazones que devuelven las fuentes.
+const char* const kGardensDrawing = R"(mesh-maze 1
+gravity: yes
+clever: yes
+guard 1: route 4,2,1 8,2,1 8,2,2 6,2,2 3,2,2 1,2,3 1,2,1
+guard 2: route 7,2,4 5,2,4 5,2,6 9,2,6 9,2,3 7,2,3
+
+floor 1
++---+---+---+---+---+---+---+---+---+
+|   |         a                 |   |
++---+   +---+---+---+---+---+   +---+
+|   |   |   |   |   |   |   |   |   |
++---+   +---+---+---+---+---+   +---+
+|   |              ^          * |   |
++---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |  ^        |
++---+---+---+---+---+---+---+---+   +
+|   |   |   |   |   |   |   |   | * |
++---+---+---+---+---+---+---+---+---+
+
+floor 2
++---+-=-+---+---+---+---+-=-+---+---+
+|             1   W             | E |
++   +---+-:-+---+   +---+-:-+   +   +
+|   |                       |   |   |
++   +---+   +   +   +   +   +   +-A-+
+=                                   |
++   +---+   +   +   +   +   +---+   +
+|   |   |                 2   * |   =
++   +---+---+   +   +---+---+---+   +
+|   | U |   |   |   |   |   |   |   |
++   +   +---+   +   +---+   +---+   +
+| S             |         W         |
++---+---+---+---+---+---+---+---+---+
+
+walls 1
+MMMMMMMMM
+MMMMMMMMM
+MMMMMMMMM
+SSSSSSSSS
+SSSSSSSSS
+SSSSSSSSS
+
+walls 2
+BBBBBBBBB
+BBSSSSSBB
+BSSSSSSBB
+BBSSSSSSB
+BBBBBBSBB
+BBBBBBBBB
+
+lights 1
+.xxxxxxx.
+.xxxxxxx.
+.xxxxxxx.
+.........
+......xxx
+......xxx
+
+water 1
+.x...xx..
+.x.....x.
+..xx.xx..
+.........
+......XXX
+........X
+
+water 2
+.........
+..-----..
+..--.--..
+..------.
+.........
+.........
+
+objects
+plant 1,2,1 west 1
+plant 1,2,4 west 2
+plant 1,2,6 south 3
+plant 4,2,6 east 2
+plant 5,2,6 west 1
+plant 8,2,1 east 3
+plant 9,2,6 east 1
+plant 9,2,2 east 2
+plant 2,2,2 north 3
+plant 3,2,4 south 1
+plant 7,2,2 east 2
+vase 2,2,2 west 2
+vine 1,2,2 west 1
+vine 4,2,5 west 2
+vine 5,2,5 east 3
+vine 9,2,5 east 1
+vine 6,2,2 north 2
+vine 3,2,4 west 3
+vine 6,2,4 south 1
+vine 7,2,5 west 2
+vine 4,2,1 north 1
+sconce 4,2,2 north 2
+sconce 7,2,4 south 2
+sconce 2,2,5 north 1
+sconce 8,2,4 north 2
+sconce 9,2,5 west 2
+lamp 3,2,1 up 1
+lamp 7,2,1 up 1
+lamp 1,2,3 up 1
+lamp 3,2,6 up 1
+lamp 7,2,6 up 1
+lamp 8,2,3 up 1
+lamp 4,2,4 up 2
+lamp 6,2,2 up 2
+outlet 4,1,3 north 1
+outlet 3,1,3 south 5
+outlet 2,1,1 north 2
+outlet 6,1,1 south 4
+outlet 8,1,2 east 1
+barrel 2,1,3 south 2
+barrel 8,1,3 south 1
+crate 5,1,1 south 2
+drain 2,1,3 down 4
+drain 8,1,1 down 5
+sconce 4,1,1 north 3
+sconce 5,1,3 north 6
+lamp 8,1,3 up 5
+)";
+
 // El nivel oculto, al que se llega por la salida secreta del aljibe. Es el laberinto de ladrillo de un salvapantallas de los años noventa:
 // una sola planta, sin vigilantes, y una rata. El cristal más escondido está detrás de una puerta secreta.
 const char* const kSaverDrawing = R"(mesh-maze 1
