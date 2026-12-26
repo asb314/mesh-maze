@@ -2800,4 +2800,151 @@ puddle 10,2,5 down 4
 puddle 7,2,6 down 6
 )";
 
+// El laboratorio. La careta está al otro lado de una nube corta, que se cruza sin respirar. Después, el gas es el camino: los
+// vigilantes lo cruzan sin notarlo, pero dentro tampoco ven. Por fuera se va antes y se ve bien, y ellos también ven.
+const char* const kLaboratoryDrawing = R"(mesh-maze 1
+gravity: yes
+name: The laboratory
+tip: The gas chokes you, not the guards, but nobody sees through it. Hold your breath to reach the mask, and hide in the clouds.
+seed: h43
+clever: yes
+guard 1: route 5,1,1 5,1,4 11,1,4 11,1,1
+guard 2: route 9,2,3 4,2,3 4,2,6 9,2,6
+
+floor 1
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |             1                ^|
++---+---+---+---+   +---+---+---+---+---+   +---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+   +---+---+---+---+---+   +---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+   +---+---+---+---+---+   +---+
+|   |   |   |   |                           |   |
++---+---+---+---+   +---+---+   +---+---+---+---+
+|   |   |   |   |   |   |*      |   |   |   |   |
++---+---+---+---+   +---+---+---+---+---+---+---+
+|*  |   |   |   |   |   |   |   |   |   |   |   |
++   +---+---+---+   +---+---+---+---+---+---+---+
+|S                   m  |   |   |  ^    A    E  |
++---+---+---+---+---+---+---+---+---+---+---+---+
+
+floor 2
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |               |
++---+---+---+---+---+---+---+---+   +---+---+   +
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+   +---+---+   +
+|   |*                              |   |   |   |
++---+   +   +   +---+---+---+---+   +---+---+   +
+|   |           |   |   |   |   | 2 |   |   |*  |
++---+   +   +   +---+---+---+---+   +---+---+---+
+|   |a          |   |   |   |   |   |   |   |   |
++---+   +   +   +---+---+---+---+   +---+---+---+
+|   |                               |   |   |   |
++---+---+---+---+---+---+---+---+   +---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+
+
+walls 1
+TTTTTTTTTTTT
+TTTTTTTTTTTT
+TTTTTTTTTTTT
+MMMMMMMMMMMM
+MMMMMMMMMMMM
+TTTTTTTTTTTT
+TTTTTTTTTTTT
+
+walls 2
+MMMMMTTTTTTT
+MMMMMTTTTTTT
+MMMMMTTTTTTT
+MMMMMTTTTTTT
+MMMMMTTTTTTT
+MMMMMTTTTTTT
+MMMMMTTTTTTT
+
+lights 1
+............
+............
+............
+.....-----..
+............
+............
+............
+
+lights 2
+-----.......
+-----.......
+-----.......
+-----.......
+-----.......
+-----.......
+-----.......
+
+gas 1
+............
+............
+............
+.....vvvvv..
+......vv....
+............
+..yy........
+
+gas 2
+............
+............
+.gggg.......
+.ggg........
+.ggg........
+.gggg.......
+............
+
+objects
+crate 6,1,1 south 2
+crate 11,1,1 north 2
+crate 9,2,2 east 1
+crate 12,2,2 east 1
+crate 3,2,3 north 3
+barrel 5,1,4 west 6
+crate 7,1,5 west 3
+crate 2,2,5 west 6
+barrel 3,2,6 south 3
+crate 4,2,6 south 1
+crate 6,1,7 south 2
+crate 9,1,7 west 2
+crate 11,1,7 north 1
+sconce 5,1,1 north 3
+sconce 8,1,1 north 1
+sconce 9,1,1 south 3
+drain 10,1,1 down 2
+lamp 9,2,1 up 1
+sconce 11,2,1 north 3
+outlet 11,1,2 east 2
+outlet 9,2,2 west 4
+sconce 12,2,2 west 2
+lamp 11,1,3 up 2
+sconce 8,2,3 south 1
+outlet 9,2,3 east 1
+outlet 7,1,4 north 5
+outlet 9,1,4 south 5
+drain 4,2,4 down 5
+lamp 7,1,5 up 3
+outlet 8,1,5 east 6
+lamp 2,2,5 up 4
+outlet 4,2,5 east 1
+lamp 5,1,6 up 1
+sconce 5,2,6 south 6
+lamp 6,2,6 up 3
+sconce 3,1,7 south 1
+sconce 9,1,7 north 2
+puddle 6,1,1 down 4
+puddle 11,1,2 down 1
+puddle 6,2,3 down 6
+puddle 9,2,3 down 2
+puddle 7,1,4 down 1
+puddle 9,1,4 down 6
+puddle 8,1,5 down 4
+puddle 6,1,7 down 2
+)";
+
 } // namespace meshmaze

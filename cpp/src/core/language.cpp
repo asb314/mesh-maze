@@ -311,6 +311,8 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"The river goes round and round: ride it, and count your air. Nobody gets out until everybody is with you.", "El río da vueltas y más vueltas: déjate llevar, y cuenta el aire. No sale nadie hasta que estéis todos."},
 	{"The prison", "La prisión"},
 	{"The cameras take turns to look down each corridor. Wait inside a cell until they look away, and don't leave without the prisoner.", "Las cámaras miran por turnos a cada pasillo. Espera dentro de una celda a que miren a otro lado, y no te vayas sin quien está preso."},
+	{"The laboratory", "El laboratorio"},
+	{"The gas chokes you, not the guards, but nobody sees through it. Hold your breath to reach the mask, and hide in the clouds.", "El gas te ahoga a ti y no a los vigilantes, pero nadie ve a través de él. Aguanta la respiración hasta la careta, y escóndete en las nubes."},
 	{"The gardens", "Los jardines"},
 	{"Splash on one side of the pond and go in by the other. The green water takes hearts, and fountains give them back.", "Chapotea por un lado del estanque y entra por el otro. El agua verde quita corazones, y las fuentes los devuelven."},
 	{"The wine cellar", "La bodega"},

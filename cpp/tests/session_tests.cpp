@@ -109,6 +109,8 @@ const Walkthrough kWalkthroughs[] = {
 	{"h41", Skill::Calm, "3,1,6 4,0,5 6,1,5 5,1,6 6,0,5 8,0,4 8,0,1 6,1,1 5,1,0 6,0,1 wait wait wait wait 8,1,3 9,1,5 10,1,5 9,1,5 9,1,2 10,1,0 10,1,1"},
 	{"h41", Skill::Nightmare, "3,1,6 4,0,5 6,1,5 5,1,6 6,0,5 8,0,4 8,0,1 6,1,1 5,1,0 6,0,1 8,0,2 9,1,3 9,1,6 10,1,5 11,1,5 11,1,2 10,1,0 10,1,1"},
 	{"h42", Skill::Nightmare, "3,0,3 6,0,3 6,0,6 3,0,6 0,0,6 2,1,6 2,1,3 0,1,3 3,1,3 6,1,3 9,1,3 11,1,2 11,0,0 9,0,0 6,0,0 6,0,3 3,0,3 1,0,2 wait wait wait wait wait wait wait wait wait wait wait wait 3,0,3 6,0,3 9,0,3 10,0,3 open 11,0,3 11,0,6"},
+	{"h43", Skill::Calm, "wait wait wait wait wait wait wait wait wait 0,0,5 2,0,6 5,0,6 4,0,4 6,0,3 6,0,4 8,0,3 10,0,2 11,0,0 11,1,2 11,1,3 11,1,0 8,1,0 7,1,2 wait wait wait wait 4,1,2 1,1,2 2,1,3 1,1,5 4,1,5 7,1,5 8,0,6 9,0,6 open 11,0,6"},
+	{"h43", Skill::Nightmare, "0,0,5 2,0,6 4,0,5 4,0,2 6,0,3 6,0,4 8,0,3 10,0,2 9,0,0 11,1,0 11,1,3 11,1,0 8,1,0 7,1,2 4,1,2 1,1,2 1,1,5 4,1,5 7,1,5 8,0,6 9,0,6 open 11,0,6"},
 };
 
 // Con esa dificultad se puede llegar a la salida, aunque lo atrapen por el camino.

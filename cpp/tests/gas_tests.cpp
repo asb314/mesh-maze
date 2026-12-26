@@ -266,6 +266,29 @@ TEST_CASE("Ponerse la careta se graba con la partida") {
 	CHECK(again.maskShare() == session.maskShare());
 }
 
+TEST_CASE("En la campaña hay gas en el laboratorio, y en ningún otro nivel. Sin la careta no se sale con la llave, y con ella no cuesta nada") {
+	for (const Level& level : campaignLevels()) {
+		CAPTURE(level.name);
+		const Blueprint plan = createBlueprint(level);
+		CHECK(plan.hasGas() == (level.id == "h43"));
+		CHECK(plan.hasItem(ItemKind::Mask) == plan.hasGas());
+		if (!plan.hasGas()) {
+			continue;
+		}
+		Blueprint empty = plan;
+		empty.guards.clear();
+		for (const bool usesMask : {false, true}) {
+			CAPTURE(usesMask);
+			Session session(empty);
+			Bot bot(session);
+			bot.usesMask = usesMask;
+			const bool hasArrived = bot.goTo(session.locks()[0].keyCell) && bot.goTo(session.maze().exit);
+			CHECK(hasArrived == usesMask);
+			CHECK((session.hearts() == session.fullHearts() && session.timesCaught() == 0) == usesMask);
+		}
+	}
+}
+
 TEST_CASE("El gas de los laberintos al azar deja llegar a la careta y a la salida") {
 	int lying = 0;
 	int worn = 0;
