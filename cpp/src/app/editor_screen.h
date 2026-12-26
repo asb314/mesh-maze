@@ -11,6 +11,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -25,8 +26,8 @@ public:
 	// Lo que pide a App, que es quien puede hacerlo.
 	enum class Request { None, Save, Test, Fly, Leave }; // Fly: probarlo con el vuelo guiado
 
-	// `path` es el fichero del nivel, o vacío si es nuevo.
-	EditorScreen(const Blueprint& blueprint, const std::string& path);
+	// `path` es el fichero del nivel, o vacío si es nuevo. `copiedBlock`, lo que se copió la última vez.
+	EditorScreen(const Blueprint& blueprint, const std::string& path, const std::optional<Blueprint>& copiedBlock);
 
 	void handleKey(SDL_Scancode key, bool isCtrl, bool isShift);
 	void handleText(const std::string& text);
@@ -43,6 +44,7 @@ public:
 	bool hasChanges() const { return m_editor.hasChanges(); }
 	const Blueprint& blueprint() const { return m_editor.blueprint(); }
 	const std::string& path() const { return m_path; }
+	const std::optional<Blueprint>& copiedBlock() const { return m_editor.copiedBlock(); }
 	// El nivel para probarlo; con F6, empezando en la celda que señalaba el ratón.
 	Blueprint testBlueprint() const;
 	// Avisa de cómo ha ido el guardado: dónde ha quedado, o vacío si no se ha podido.
@@ -74,6 +76,8 @@ private:
 	void placeSettings(float x, float y, float width);
 	void selectTool(int tool);
 	void selectFloor(int floor);
+	void copySelection(bool isCut);
+	void startPasting();
 	void showCell(int cell);
 	void showNextProblem();
 	void requestTest(bool isFromHere);
@@ -85,6 +89,8 @@ private:
 	Spot spotAt(float x, float y) const;
 	int pickCell(float x, float y) const;
 	void refresh();
+	void fillMarks(PlanView::Marks& marks, const Blueprint& plan) const;
+	bool isPlacingBlock() const { return m_editor.isPasting() && m_marks.hover.cell >= 0; }
 	std::string helpText() const;
 	void drawStatus(Canvas& canvas, double time);
 	void drawField(Canvas& canvas, const Rect& rect, Field field, const std::string& value, const char* hint, double time);

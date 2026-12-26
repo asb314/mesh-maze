@@ -17,6 +17,8 @@ namespace {
 constexpr float kMargin = 12;
 constexpr float kGap = 4;
 constexpr float kRow = 30;
+constexpr float kToolRow = 27; // las herramientas
+constexpr float kToolGap = 3;
 constexpr float kSmallRow = 23; // en las listas más largas
 constexpr float kSmallGap = 2;
 constexpr float kTop = 54;		// donde acaba la barra de arriba
@@ -44,6 +46,7 @@ ToolText textOf(Tool tool) {
 		{tr("Walls"), tr("Click, or drag: what the walls of the cell are made of · Right button: plain")},
 		{tr("Objects"), tr("Click near a wall: put it there; on one already there, the next model · Drag: one per cell · Right button: remove")},
 		{tr("Light"), tr("Click, or drag: how much light there is · Right button: lit")},
+		{tr("Copy, paste"), tr("Drag: choose a piece of the floor, to copy it, cut it or empty it · Right button: forget it")},
 	};
 	static_assert(std::size(texts) == kToolCount);
 	return texts[static_cast<int>(tool)];
@@ -61,10 +64,23 @@ void removeLastLetter(std::string& text) {
 
 } // namespace
 
-EditorScreen::EditorScreen(const Blueprint& blueprint, const std::string& path) : m_editor(blueprint), m_path(path) {
+EditorScreen::EditorScreen(const Blueprint& blueprint, const std::string& path, const std::optional<Blueprint>& copiedBlock) : m_editor(blueprint), m_path(path) {
+	m_editor.setCopiedBlock(copiedBlock);
 	m_floor = blueprint.layout.cellOf(blueprint.layout.start)[1];
 	m_look.pitch = mapPitchFor(blueprint.layout) - 0.2;
 	refresh();
+}
+
+// Lo que se dibuja de un plano además de lo que lleva escrito: su luz, lo que se pone solo y adónde se llega.
+void EditorScreen::fillMarks(PlanView::Marks& marks, const Blueprint& plan) const {
+	Maze open = plan.layout; // contando con los secretos
+	openTeleports(open, plan);
+	const std::vector<int> steps = stepsFrom(open, open.start);
+	marks.props = propsOf(plan);
+	marks.lights = lightsOf(plan);
+	marks.characters = charactersOf(plan);
+	marks.reachable.resize(steps.size());
+	std::transform(steps.begin(), steps.end(), marks.reachable.begin(), [](int count) { return count < kUnreachable; });
 }
 
 // Rehace lo que depende del plano, si ha cambiado.
@@ -81,18 +97,12 @@ void EditorScreen::refresh() {
 		if (m_marks.hover.cell >= plan.layout.cellCount()) {
 			m_marks.hover = {};
 		}
-		Maze open = plan.layout; // contando con los secretos
-		openTeleports(open, plan);
-		const std::vector<int> steps = stepsFrom(open, open.start);
-		m_marks.props = propsOf(plan);
-		m_marks.lights = m_preview->plannedLights();
-		m_marks.characters = charactersOf(plan);
-		m_marks.reachable.resize(steps.size());
-		std::transform(steps.begin(), steps.end(), m_marks.reachable.begin(), [](int count) { return count < kUnreachable; });
+		fillMarks(m_marks, plan);
 	}
 
 	m_marks.wayOut = m_isWayShown ? m_wayOut : std::vector<int>{};
 	m_marks.hoverColor = m_editor.tool == Tool::Lock ? palette::lockRgba(m_editor.lock) : palette::kText;
+	m_marks.selection = isPlacingBlock() ? m_editor.pasteArea(m_marks.hover.cell) : m_editor.isPasting() ? std::nullopt : m_editor.selection();
 	m_marks.arePropsBright = m_editor.tool == Tool::Prop;
 	m_marks.areLampsBright = m_editor.tool == Tool::Light;
 	m_marks.areCharactersBright = m_editor.tool == Tool::Guard;
@@ -156,9 +166,9 @@ void EditorScreen::place(float width) {
 	const float leftWidth = 172;
 	float y = kTop;
 	for (int tool = 0; tool < kToolCount; ++tool) {
-		const std::string label = std::to_string((tool + 1) % 10) + "  " + textOf(static_cast<Tool>(tool)).name;
-		addButton({kMargin, y, leftWidth, 29}, label, [this, tool] { selectTool(tool); }, static_cast<int>(m_editor.tool) == tool);
-		y += 29 + kGap;
+		const std::string key = tool < kNumberedToolCount ? std::to_string((tool + 1) % 10) : "B";
+		addButton({kMargin, y, leftWidth, kToolRow}, key + "  " + textOf(static_cast<Tool>(tool)).name, [this, tool] { selectTool(tool); }, static_cast<int>(m_editor.tool) == tool);
+		y += kToolRow + kToolGap;
 	}
 	placeToolOptions(kMargin, y + 8, leftWidth);
 
@@ -300,6 +310,20 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 			const char* name = color < kMaxDoors ? nameLock(color) : others[color - kMaxDoors];
 			addSample(name, palette::lockRgba(color), m_editor.lock == color, [this, color] { m_editor.lock = color; });
 		}
+	} else if (m_editor.tool == Tool::Block) {
+		const auto addOrder = [&](const char* label, bool isEnabled, std::function<void()> press, bool isOn = false) {
+			addButton({x, y, width, kRow}, label, std::move(press), isOn, isEnabled);
+			y += kRow + kGap;
+		};
+		const bool hasSelection = m_editor.selection().has_value();
+		const bool hasCopy = m_editor.copiedBlock().has_value();
+		addOrder(tr("Copy · Ctrl+C"), hasSelection, [this] { copySelection(false); });
+		addOrder(tr("Cut · Ctrl+X"), hasSelection, [this] { copySelection(true); });
+		addOrder(tr("Empty the piece · Del"), hasSelection, [this] { m_editor.wipeSelection(); });
+		y += 10;
+		addOrder(tr("Paste · Ctrl+V"), hasCopy, [this] { m_editor.isPasting() ? m_editor.stopPasting() : m_editor.startPasting(); }, m_editor.isPasting());
+		addOrder(tr("Turn · R"), m_editor.isPasting(), [this] { m_editor.turnCopy(); });
+		addOrder(tr("Mirror · M"), m_editor.isPasting(), [this] { m_editor.mirrorCopy(); });
 	} else if (m_editor.tool == Tool::Guard) {
 		// Dos listas en una: los vigilantes, con la ronda del elegido, y los inofensivos. Va más apretada, para que quepa.
 		const auto addTitle = [&](const char* title) {
@@ -396,7 +420,26 @@ void EditorScreen::placeSettings(float x, float y, float width) {
 
 void EditorScreen::selectTool(int tool) {
 	m_editor.release();
+	m_editor.stopPasting();
 	m_editor.tool = static_cast<Tool>(tool);
+}
+
+void EditorScreen::copySelection(bool isCut) {
+	if (!m_editor.copySelection()) {
+		notify(tr("First press B, and drag to choose what to copy"), palette::kGold);
+		return;
+	}
+	if (isCut) {
+		m_editor.wipeSelection();
+	}
+	notify(isCut ? tr("Cut. Ctrl+V to paste it") : tr("Copied. Ctrl+V to paste it"), palette::kGreen);
+}
+
+void EditorScreen::startPasting() {
+	m_editor.startPasting();
+	if (!m_editor.isPasting()) {
+		notify(tr("First press B, and drag to choose what to copy"), palette::kGold);
+	}
 }
 
 void EditorScreen::selectFloor(int floor) {
@@ -515,10 +558,14 @@ void EditorScreen::handleKey(SDL_Scancode key, bool isCtrl, bool isShift) {
 			showCell(m_editor.redo());
 		} else if (key == SDL_SCANCODE_S) {
 			m_request = Request::Save;
+		} else if (key == SDL_SCANCODE_C || key == SDL_SCANCODE_X) {
+			copySelection(key == SDL_SCANCODE_X);
+		} else if (key == SDL_SCANCODE_V) {
+			startPasting();
 		}
 		return;
 	}
-	if (key >= SDL_SCANCODE_1 && key < SDL_SCANCODE_1 + kToolCount) { // el 0 va detrás del 9: es la décima
+	if (key >= SDL_SCANCODE_1 && key < SDL_SCANCODE_1 + kNumberedToolCount) { // el 0 va detrás del 9: es la décima
 		const int tool = key - SDL_SCANCODE_1;
 		if (static_cast<int>(m_editor.tool) == tool) {
 			m_editor.chooseNextOption(); // como en DOOM, repetir el número cambia entre las del mismo sitio
@@ -548,7 +595,23 @@ void EditorScreen::handleKey(SDL_Scancode key, bool isCtrl, bool isShift) {
 		requestFlight();
 		break;
 	case SDL_SCANCODE_ESCAPE:
-		m_request = Request::Leave;
+		if (m_editor.isPasting()) {
+			m_editor.stopPasting();
+		} else {
+			m_request = Request::Leave;
+		}
+		break;
+	case SDL_SCANCODE_B:
+		selectTool(static_cast<int>(Tool::Block));
+		break;
+	case SDL_SCANCODE_DELETE:
+		m_editor.wipeSelection();
+		break;
+	case SDL_SCANCODE_R:
+	case SDL_SCANCODE_M:
+		if (m_editor.isPasting()) {
+			key == SDL_SCANCODE_R ? m_editor.turnCopy() : m_editor.mirrorCopy();
+		}
 		break;
 	default:
 		break;
@@ -738,6 +801,11 @@ Scene EditorScreen::buildScene(double time) const {
 	if (maze.size[1] > 1) {
 		scene.addBox({center[0], m_floor + 0.5, center[2]}, {center[0], 0.5, center[2]}, palette::kFloorFrame, 2);
 	}
+	if (m_marks.selection) {
+		const BlockArea& area = *m_marks.selection;
+		const Vec3 half = {area.width / 2.0, 0.5, area.depth / 2.0};
+		scene.addBox(Vec3{static_cast<double>(area.corner[0]), static_cast<double>(area.corner[1]), static_cast<double>(area.corner[2])} + half, half, palette::kNearby, 3);
+	}
 	if (m_marks.hover.cell >= 0) {
 		scene.addCube(centerOf(maze.cellOf(m_marks.hover.cell)), 0.4, 0, palette::kNearby, 2.5);
 	}
@@ -746,7 +814,14 @@ Scene EditorScreen::buildScene(double time) const {
 
 void EditorScreen::draw(Canvas& canvas, double time) {
 	m_time = time;
-	m_plan.draw(canvas, blueprint(), m_floor, m_marks);
+	if (isPlacingBlock() && !m_editor.isDrawing()) { // antes de pegarlo se ve ya cómo quedaría
+		const Blueprint shown = m_editor.pastedAt(m_marks.hover.cell);
+		PlanView::Marks marks = m_marks;
+		fillMarks(marks, shown);
+		m_plan.draw(canvas, shown, m_floor, marks);
+	} else {
+		m_plan.draw(canvas, blueprint(), m_floor, m_marks);
+	}
 	const Button* named = nullptr;
 	for (const Button& button : m_buttons) {
 		canvas.fillRect(button.rect, button.isOn ? palette::kButtonSelected : palette::kButton, 7);
@@ -806,6 +881,9 @@ std::string EditorScreen::helpText() const {
 	const std::vector<GuardPlan>& guards = blueprint().guards;
 	if (m_marks.guard >= 0 && guards[m_marks.guard].patrol == Patrol::Route) {
 		return tr("Click: add a stop to its route · Right button: remove it · Drag the guard: move it");
+	}
+	if (m_editor.isPasting()) {
+		return tr("Click: paste it here, as many times as you like · R: turn it · M: mirror it · Right button: stop pasting");
 	}
 	if (m_editor.tool == Tool::Hatch && m_editor.way == kLiftWay) {
 		return tr("Click: a lift to the floor above. It needs floor under it, and only moves with gravity · Right button: close the way");
@@ -919,7 +997,7 @@ void EditorScreen::drawStatus(Canvas& canvas, double time) {
 	text = canvas.shorten(text, 17, room - 20);
 	canvas.drawText(text, 17, kMargin + 20, m_problemRect.y, color);
 	const bool isInView = m_view.contains(m_mouseX, m_mouseY);
-	const bool hasOptions = m_editor.tool >= Tool::Exit || m_editor.tool == Tool::Hatch;
+	const bool hasOptions = (m_editor.tool >= Tool::Exit && m_editor.tool != Tool::Block) || m_editor.tool == Tool::Hatch;
 	const char* keys = isInView	   ? tr("Drag the background: turn · Wheel: zoom")
 					   : hasOptions ? tr("Same number again: next option · Wheel: floor · F6: test from here")
 									: tr("Wheel: floor · F6: test from here");

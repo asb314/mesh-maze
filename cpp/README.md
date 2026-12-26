@@ -264,6 +264,7 @@ the maze is 2D.
 | `8` | Walls | what the walls of that cell are made of | makes them plain |
 | `9` | Objects | puts one against the wall you click next to; on one already there, changes the model | removes it |
 | `0` | Light | lit, dim, dark, [flickering](#failing-lamps) or [fog](#fog); also by dragging. With "Flashlight", the cell where the player finds it. With the lamps and sconces, as with the objects | lit; removes the fog, the flashlight or the lamp |
+| `B` | Copy, paste | dragging chooses a [piece of the floor](#copying-and-pasting) | forgets it, or stops pasting |
 
 Pressing the number of the current tool again goes to its next option: the next wall, object, door color, weapon...
 
@@ -292,6 +293,24 @@ Pressing the number of the current tool again goes to its next option: the next 
   Click on it to see where. An unfinished level can be saved, but not played.
 - `Ctrl+Z` and `Ctrl+Y` undo and redo up to 200 steps; `Ctrl+S` saves.
 - "Random passages" makes a new maze without touching the rest: a good starting point.
+
+#### Copying and pasting
+
+With the `B` tool, drag to choose a rectangle of the floor. `Ctrl+C` copies it, `Ctrl+X` cuts it and `Del` empties it.
+
+After `Ctrl+V`, the piece goes with the mouse, and the plan already shows how it would look. Each click leaves a copy; `R` turns it a quarter
+and `M` mirrors it. The right button or `Esc` stop pasting.
+
+- It takes the passages, doors without key, windows, nail traps, walls, light, fog, water, fire, crushers, crystals and the rest of the
+  items. Objects and harmless characters too, once they are yours ("Automatic" is off).
+- There are things it never takes, because there is only one of each or they are counted: the start, the exits, the colored doors and their
+  keys, teleporters, guards, the flashlight, the idol and the friend. Pasting on top of them leaves them where they are. The ways up don't
+  go either.
+- The passages that lead out of the piece are not copied, and those around the place where you paste it don't change. What falls outside the
+  level is lost.
+- You can paste in another level: open it after copying, without closing the game.
+
+It is in `src/core/block.cpp`.
 
 ### My levels
 

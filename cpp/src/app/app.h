@@ -227,6 +227,7 @@ private:
 	std::string m_day;					 // con Origin::Daily, de qué día es
 	std::string m_ownPath;				 // el fichero del nivel propio elegido
 	std::unique_ptr<EditorScreen> m_editor; // el editor; vacío si no se está cambiando ningún nivel
+	std::optional<Blueprint> m_copiedBlock; // lo último que se copió en el editor: se puede pegar en otro nivel
 	bool m_isQuitting = false;			 // al salir del editor hay que cerrar el juego
 	int m_page = 0;						 // las listas de ficheros van por páginas
 	bool m_isRemoving = false;			 // se ha pulsado «Borrar» una vez: falta confirmarlo

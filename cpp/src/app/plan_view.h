@@ -1,9 +1,11 @@
 #pragma once
 
+#include "core/block.h"
 #include "core/editor.h"
 #include "core/session.h"
 #include "render/canvas.h"
 
+#include <optional>
 #include <vector>
 
 namespace meshmaze {
@@ -23,6 +25,7 @@ public:
 	struct Marks {
 		Spot hover;					  // lo que señala el ratón
 		Rgba hoverColor = {1, 1, 1};  // de qué color se marca
+		std::optional<BlockArea> selection; // el trozo elegido, o el sitio en el que se va a pegar
 		std::vector<Light> lights;	  // la luz de cada celda, contando las lámparas
 		std::vector<bool> reachable;  // celdas a las que se llega; las demás salen apagadas
 		int guard = -1;				  // vigilante del que se enseña la ronda
@@ -67,6 +70,7 @@ private:
 	void drawCurrent(Canvas& canvas, const Rect& cell, int direction) const;
 	void drawTraps(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
 	void drawThings(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
+	void drawSelection(Canvas& canvas, const Maze& maze, int floor, const BlockArea& area) const;
 	void drawHover(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;
 
 	Rect m_area;

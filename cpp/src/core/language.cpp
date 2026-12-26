@@ -500,6 +500,18 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 
 	// Editor: herramientas
 	{"Passages", "Pasos"},
+	{"Copy, paste", "Copiar, pegar"},
+	{"Drag: choose a piece of the floor, to copy it, cut it or empty it · Right button: forget it", "Arrastrar: elige un trozo de la planta, para copiarlo, cortarlo o vaciarlo · Botón derecho: olvidarlo"},
+	{"Click: paste it here, as many times as you like · R: turn it · M: mirror it · Right button: stop pasting", "Clic: pegarlo aquí, las veces que quieras · R: girarlo · M: reflejarlo · Botón derecho: dejar de pegar"},
+	{"Copy · Ctrl+C", "Copiar · Ctrl+C"},
+	{"Cut · Ctrl+X", "Cortar · Ctrl+X"},
+	{"Empty the piece · Del", "Vaciar trozo · Supr"},
+	{"Paste · Ctrl+V", "Pegar · Ctrl+V"},
+	{"Turn · R", "Girar · R"},
+	{"Mirror · M", "Reflejar · M"},
+	{"First press B, and drag to choose what to copy", "Primero pulsa B, y arrastra para elegir lo que quieres copiar"},
+	{"Copied. Ctrl+V to paste it", "Copiado. Ctrl+V para pegarlo"},
+	{"Cut. Ctrl+V to paste it", "Cortado. Ctrl+V para pegarlo"},
 	{"Ways up, floor", "Subidas, suelo"},
 	{"Way up", "Subida"},
 	{"Lift", "Ascensor"},

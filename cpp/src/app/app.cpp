@@ -158,7 +158,7 @@ void App::startOwnLevel() {
 }
 
 void App::openEditor(const Blueprint& blueprint, const std::string& path) {
-	m_editor = std::make_unique<EditorScreen>(blueprint, path);
+	m_editor = std::make_unique<EditorScreen>(blueprint, path, m_copiedBlock);
 	openScreen(Screen::Editor);
 }
 
@@ -171,6 +171,7 @@ bool App::saveEditor() {
 // Vuelve a la ficha del nivel. Si es nuevo y no se ha guardado, a la lista.
 void App::closeEditor() {
 	m_ownPath = m_editor->path();
+	m_copiedBlock = m_editor->copiedBlock();
 	m_editor.reset();
 	if (m_isQuitting) {
 		m_isRunning = false;

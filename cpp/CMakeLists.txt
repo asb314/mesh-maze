@@ -32,6 +32,7 @@ add_library(mesh_maze_core STATIC
 	src/core/weapon.cpp
 	src/core/ambush.cpp
 	src/core/barrel.cpp
+	src/core/block.cpp
 	src/core/blueprint.cpp
 	src/core/blueprint_text.cpp
 	src/core/blueprint_check.cpp
@@ -121,6 +122,7 @@ add_executable(mesh_maze_tests
 	tests/ambush_tests.cpp
 	tests/arsenal_tests.cpp
 	tests/barrel_tests.cpp
+	tests/block_tests.cpp
 	tests/blueprint_tests.cpp
 	tests/editor_tests.cpp
 	tests/daily_tests.cpp

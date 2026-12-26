@@ -66,6 +66,7 @@ cpp/
 | `blueprint.h` | `Blueprint`: el plano de un nivel, con todo en su sitio. Sale de una receta, de un fichero o del editor |
 | `blueprint_text.h` | el plano como texto dibujado: escribirlo y leerlo |
 | `editor.h` | `Editor`: lo que hace cada herramienta del editor de niveles, deshacer y rehacer |
+| `block.h` | Un trozo de una planta: copiarlo, girarlo, reflejarlo, pegarlo y vaciarlo. Es un `Blueprint` pequeño, sin inicio ni salida |
 | `blueprint_check.h` | revisa un plano: si se puede terminar y qué sobra o falta |
 | `difficulty.h` | `Difficulty` y `createRandomLevel`: inventa un laberinto al azar de una dificultad |
 | `skill.h` | `Skill`: las tres dificultades de la campaña, y qué cambia en cada una (`traitsOf`). La lleva el plano (`Blueprint::skill`) |
@@ -133,6 +134,8 @@ cpp/
   a `Editor` como un trazo: `press`, `drag` y `release`. `Editor` no sabe de ventanas; por eso se prueba solo.
 - Para deshacer se guarda el plano entero antes de cada trazo. Ocupa unos pocos kilobytes.
 - La revisión, la vista 3D, el camino a la salida y la ronda de los vigilantes se calculan del plano cada vez que cambia.
+- Copiar, pegar, girar y reflejar son la misma función, `transfer` (`core/block.cpp`): solo cambia a qué celda va cada una y hacia
+  dónde queda cada dirección. Lo que lleve un plano nuevo y se pueda copiar, hay que ponerlo ahí y en `emptyCell`.
 - Lo que no puede hacer solo (guardar, probar, salir) se lo pide a `App` con un `Request`.
 
 ## Datos

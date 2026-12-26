@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/block.h"
 #include "core/blueprint.h"
 
 #include <optional>
@@ -8,8 +9,9 @@
 
 namespace meshmaze {
 
-enum class Tool { Passage, Hatch, Start, Exit, Crystal, Guard, Lock, Material, Prop, Light };
-inline constexpr int kToolCount = 10;
+enum class Tool { Passage, Hatch, Start, Exit, Crystal, Guard, Lock, Material, Prop, Light, Block };
+inline constexpr int kToolCount = 11;
+inline constexpr int kNumberedToolCount = 10; // las que se eligen con un número; Tool::Block, con la B
 
 // Con Tool::Hatch: una subida con escalera o con ascensor, los teletransportes, por parejas de un color, el suelo que quema,
 // las clases de agua, en el orden de Water, las prensas y las corrientes.
@@ -81,6 +83,22 @@ public:
 	void release();
 	bool isDrawing() const { return m_isDrawing; }
 
+	// Con Tool::Block, el ratón elige un trozo de una planta, para copiarlo o vaciarlo. Mientras se pega, el trozo copiado va con
+	// el ratón, cada clic lo deja y el botón derecho termina.
+	std::optional<BlockArea> selection() const; // vacío si no hay ninguno
+	bool copySelection();						// false si no hay ninguno
+	void wipeSelection();
+	const std::optional<Blueprint>& copiedBlock() const { return m_block; }
+	void setCopiedBlock(const std::optional<Blueprint>& block) { m_block = block; } // de otro nivel
+	void startPasting();
+	void stopPasting() { m_isPasting = false; }
+	bool isPasting() const { return tool == Tool::Block && m_isPasting; }
+	void turnCopy();
+	void mirrorCopy();
+	// Lo que ocuparía, con el centro en esa celda, y cómo quedaría el plano.
+	BlockArea pasteArea(int cell) const;
+	Blueprint pastedAt(int cell) const;
+
 	// Cambios que no se hacen con el ratón.
 	void setPatrol(Patrol patrol); // al vigilante elegido
 	// Pasa a la siguiente opción de la herramienta: otra pared, otro objeto, más o menos luz...
@@ -123,7 +141,6 @@ private:
 	void applyLock(const Spot& spot);
 	void applyWindow(const Spot& spot);
 	void applyTrap(const Spot& spot);
-	bool fitsHere(const Prop& other) const;
 	void applyProp(const Spot& spot);
 	void applyLight(const Spot& spot);
 	Prop chosenProp() const;
@@ -151,6 +168,11 @@ private:
 	int m_guard = 0;
 	int m_movingEnd = -1; // el teletransporte que mueve el trazo: 0, el primero de la pareja; 1, el segundo; -1, pone uno
 	int m_movingCharacter = -1; // el personaje que mueve el trazo, o -1 si pone uno
+
+	std::optional<BlockArea> m_selection;
+	int m_corner = 0; // la celda por la que se empezó a elegir
+	std::optional<Blueprint> m_block; // lo copiado
+	bool m_isPasting = false;
 };
 
 } // namespace meshmaze

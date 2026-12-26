@@ -123,6 +123,43 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 	return -1;
 }
 
+// ¿Cabe ese objeto, contando con las ventanas y los lanzaclavos?
+bool fitsHere(const Blueprint& plan, const Prop& other) {
+	return fitsProp(plan.layout, other) && !plan.findWindow(other.cell, other.wall) && !plan.findTrap(other.cell, other.wall);
+}
+
+// Quita lo que ya no cabe donde está, después de cualquier cambio.
+void dropMisfits(Blueprint& plan) {
+	std::erase_if(plan.windows, [&](const WindowPlan& other) { return !fitsWindow(plan, other.cell, other.direction); });
+	std::erase_if(plan.traps, [&](const TrapPlan& other) { return !fitsTrap(plan, other.cell, other.direction); });
+	for (TeleportPlan& pair : plan.teleports) {
+		for (const int cell : {pair.one, pair.other}) {
+			if (cell >= 0 && !fitsTeleport(plan, cell)) {
+				pair.remove(cell); // le han abierto una trampilla debajo
+			}
+		}
+	}
+	std::erase_if(plan.lifts, [&](int cell) { return !fitsLift(plan, cell); });
+	plan.escapeSeconds = plan.idolCell() < 0 ? 0 : plan.escapeSeconds;
+	for (int cell = 0; cell < plan.layout.cellCount(); ++cell) {
+		plan.burning[cell] = plan.burning[cell] && fitsFire(plan, cell);
+		plan.waters[cell] = fitsWater(plan, cell, plan.waters[cell]) ? plan.waters[cell] : Water::None;
+		plan.currents[cell] = isDeep(plan.waters[cell]) ? plan.currents[cell] : -1;
+		plan.crushers[cell] = plan.crushers[cell] && fitsCrusher(plan, cell);
+	}
+	std::erase_if(plan.items, [&](const ItemPlan& other) {
+		return (other.kind == ItemKind::Fountain && wallOfFountain(plan, other.cell) < 0) || (other.kind == ItemKind::Camera && !fitsCamera(plan, other.cell));
+	});
+	if (plan.props) {
+		// Los objetos que se han quedado sin pared, sin suelo o sin techo desaparecen.
+		std::erase_if(*plan.props, [&](const Prop& other) { return !fitsHere(plan, other); });
+	}
+	if (plan.characters) {
+		// Y los personajes que se han quedado sin suelo, o a los que se les ha puesto algo encima.
+		std::erase_if(*plan.characters, [&](const CharacterPlan& other) { return !fitsCharacter(plan, other.cell); });
+	}
+}
+
 } // namespace
 
 // ---------------------------------------------------------------------------------------------
@@ -135,34 +172,7 @@ void Editor::begin() {
 }
 
 void Editor::commit() {
-	std::erase_if(m_blueprint.windows, [&](const WindowPlan& other) { return !fitsWindow(m_blueprint, other.cell, other.direction); });
-	std::erase_if(m_blueprint.traps, [&](const TrapPlan& other) { return !fitsTrap(m_blueprint, other.cell, other.direction); });
-	for (TeleportPlan& pair : m_blueprint.teleports) {
-		for (const int cell : {pair.one, pair.other}) {
-			if (cell >= 0 && !fitsTeleport(m_blueprint, cell)) {
-				pair.remove(cell); // le han abierto una trampilla debajo
-			}
-		}
-	}
-	std::erase_if(m_blueprint.lifts, [&](int cell) { return !fitsLift(m_blueprint, cell); });
-	m_blueprint.escapeSeconds = m_blueprint.idolCell() < 0 ? 0 : m_blueprint.escapeSeconds;
-	for (int cell = 0; cell < m_blueprint.layout.cellCount(); ++cell) {
-		m_blueprint.burning[cell] = m_blueprint.burning[cell] && fitsFire(m_blueprint, cell);
-		m_blueprint.waters[cell] = fitsWater(m_blueprint, cell, m_blueprint.waters[cell]) ? m_blueprint.waters[cell] : Water::None;
-		m_blueprint.currents[cell] = isDeep(m_blueprint.waters[cell]) ? m_blueprint.currents[cell] : -1;
-		m_blueprint.crushers[cell] = m_blueprint.crushers[cell] && fitsCrusher(m_blueprint, cell);
-	}
-	std::erase_if(m_blueprint.items, [&](const ItemPlan& other) {
-		return (other.kind == ItemKind::Fountain && wallOfFountain(m_blueprint, other.cell) < 0) || (other.kind == ItemKind::Camera && !fitsCamera(m_blueprint, other.cell));
-	});
-	if (m_blueprint.props) {
-		// Los objetos que se han quedado sin pared, sin suelo o sin techo desaparecen.
-		std::erase_if(*m_blueprint.props, [&](const Prop& other) { return !fitsHere(other); });
-	}
-	if (m_blueprint.characters) {
-		// Y los personajes que se han quedado sin suelo, o a los que se les ha puesto algo encima.
-		std::erase_if(*m_blueprint.characters, [&](const CharacterPlan& other) { return !fitsCharacter(m_blueprint, other.cell); });
-	}
+	dropMisfits(m_blueprint);
 	if (m_blueprint == m_before) {
 		return;
 	}
@@ -201,6 +211,11 @@ void Editor::press(const Spot& spot, bool isErasing) {
 	if (m_isDrawing || spot.cell < 0) {
 		return;
 	}
+	if (tool == Tool::Block && isErasing) {
+		m_selection = isPasting() ? m_selection : std::nullopt;
+		stopPasting();
+		return;
+	}
 	begin();
 	m_isDrawing = true;
 	m_isErasing = isErasing;
@@ -219,6 +234,11 @@ void Editor::press(const Spot& spot, bool isErasing) {
 	m_movingEnd = putsTeleports() ? findTeleport(spot.cell) : -1;
 	m_isMovingDoor = tool == Tool::Lock && spot.direction >= 0;
 	m_spot = spot;
+	if (tool == Tool::Block && !m_isPasting) {
+		m_corner = spot.cell;
+		m_selection = areaBetween(m_blueprint.layout.cellOf(spot.cell), m_blueprint.layout.cellOf(spot.cell));
+		return;
+	}
 	if (tool != Tool::Passage) {
 		apply(spot); // los pasos esperan a ver si se arrastra
 	}
@@ -229,9 +249,14 @@ void Editor::drag(const Spot& spot) {
 	if (!m_isDrawing || spot.cell < 0 || spot == m_spot) {
 		return;
 	}
+	if (tool == Tool::Block && !m_isPasting) {
+		m_selection = areaBetween(m_blueprint.layout.cellOf(m_corner), m_blueprint.layout.cellOf(spot.cell));
+		m_spot = spot;
+		return;
+	}
 	++m_revision;
 	const bool isMoving = tool == Tool::Start || tool == Tool::Exit || tool == Tool::Guard || tool == Tool::Lock || (tool == Tool::Light && light == LightOption::Flashlight) ||
-						  putsTeleports();
+						  putsTeleports() || tool == Tool::Block;
 	if (isMoving && !m_isErasing) {
 		// Lo que se lleva con el ratón no debe borrar aquello por lo que pasa: se vuelve a como estaba todo
 		// y se pone en el sitio nuevo.
@@ -347,6 +372,9 @@ void Editor::apply(const Spot& spot) {
 		break;
 	case Tool::Light:
 		applyLight(spot);
+		break;
+	case Tool::Block:
+		pasteBlock(plan, *m_block, pasteArea(cell).corner);
 		break;
 	}
 }
@@ -609,11 +637,6 @@ void Editor::applyTrap(const Spot& spot) {
 	}
 }
 
-// ¿Cabe ese objeto, contando con las ventanas y los lanzaclavos?
-bool Editor::fitsHere(const Prop& other) const {
-	return fitsProp(m_blueprint.layout, other) && !m_blueprint.findWindow(other.cell, other.wall) && !m_blueprint.findTrap(other.cell, other.wall);
-}
-
 // El objeto que toca poner, sin decidir aún dónde.
 Prop Editor::chosenProp() const {
 	if (tool != Tool::Light) {
@@ -663,7 +686,7 @@ void Editor::applyProp(const Spot& spot) {
 			}
 			mine.variant = nextVariantOf(*found);
 		}
-		if (fitsHere(mine)) {
+		if (fitsHere(m_blueprint, mine)) {
 			*found = mine;
 			m_blueprint.props = props;
 		}
@@ -671,7 +694,7 @@ void Editor::applyProp(const Spot& spot) {
 	}
 	for (const int wall : {North, West, South, East, Up, Down}) {
 		mine.wall = wall;
-		if ((isAnyWall || side == wall) && fitsHere(mine)) {
+		if ((isAnyWall || side == wall) && fitsHere(m_blueprint, mine)) {
 			// Uno distinto del último de su clase, para que no salgan todos iguales.
 			const auto last = std::find_if(props.rbegin(), props.rend(), [&](const Prop& other) {
 				return other.kind == mine.kind && isLit(other) == isLit(mine);
@@ -730,6 +753,61 @@ void Editor::removeThings(int cell) {
 			other.removeKey();
 		}
 	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// Copiar y pegar
+// ---------------------------------------------------------------------------------------------
+
+std::optional<BlockArea> Editor::selection() const {
+	const Cell& size = m_blueprint.layout.size;
+	const auto fits = [&](const BlockArea& area) { // al cambiar las medidas, o al deshacerlo, puede quedarse fuera
+		return area.corner[0] + area.width <= size[0] && area.corner[1] < size[1] && area.corner[2] + area.depth <= size[2];
+	};
+	return tool == Tool::Block && m_selection && fits(*m_selection) ? m_selection : std::nullopt;
+}
+
+bool Editor::copySelection() {
+	const std::optional<BlockArea> area = selection();
+	if (area) {
+		m_block = copyBlock(m_blueprint, *area);
+	}
+	return area.has_value();
+}
+
+void Editor::wipeSelection() {
+	if (const std::optional<BlockArea> area = selection()) {
+		begin();
+		wipeBlock(m_blueprint, *area);
+		commit();
+	}
+}
+
+void Editor::startPasting() {
+	release();
+	tool = Tool::Block;
+	m_isPasting = m_block.has_value();
+}
+
+void Editor::turnCopy() {
+	m_block = m_block ? std::optional(turnBlock(*m_block)) : std::nullopt;
+}
+
+void Editor::mirrorCopy() {
+	m_block = m_block ? std::optional(mirrorBlock(*m_block)) : std::nullopt;
+}
+
+BlockArea Editor::pasteArea(int cell) const {
+	const Cell& size = m_block->layout.size;
+	const Cell middle = m_blueprint.layout.cellOf(cell);
+	return {{middle[0] - (size[0] - 1) / 2, middle[1], middle[2] - (size[2] - 1) / 2}, size[0], size[2]};
+}
+
+Blueprint Editor::pastedAt(int cell) const {
+	Blueprint plan = m_blueprint;
+	pasteBlock(plan, *m_block, pasteArea(cell).corner);
+	dropMisfits(plan);
+	return plan;
 }
 
 // ---------------------------------------------------------------------------------------------

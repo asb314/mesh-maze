@@ -163,6 +163,9 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 			drawArrow(canvas, arrow);
 		}
 	}
+	if (marks.selection) {
+		drawSelection(canvas, maze, floor, *marks.selection);
+	}
 	drawHover(canvas, maze, floor, marks);
 }
 
@@ -532,6 +535,28 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor, cons
 			canvas.drawTextIn(box, std::to_string(i + 1), box.w * 0.72f, palette::kDark);
 		}
 	}
+}
+
+// Un marco alrededor del trozo. Lo que se sale del nivel no se dibuja.
+void PlanView::drawSelection(Canvas& canvas, const Maze& maze, int floor, const BlockArea& area) const {
+	const int left = std::max(area.corner[0], 0);
+	const int top = std::max(area.corner[2], 0);
+	const int right = std::min(area.corner[0] + area.width, maze.size[0]);
+	const int bottom = std::min(area.corner[2] + area.depth, maze.size[2]);
+	if (area.corner[1] != floor || left >= right || top >= bottom) {
+		return;
+	}
+	const Rect first = rectOf({left, floor, top});
+	const Rect all = {first.x, first.y, m_side * static_cast<float>(right - left), m_side * static_cast<float>(bottom - top)};
+	Rgba color = palette::kCyan;
+	color.a = 0.1f;
+	canvas.fillRect(all, color);
+	color.a = 0.95f;
+	constexpr float kEdge = 3;
+	canvas.fillRect({all.x - kEdge, all.y - kEdge, all.w + 2 * kEdge, kEdge}, color);
+	canvas.fillRect({all.x - kEdge, all.y + all.h, all.w + 2 * kEdge, kEdge}, color);
+	canvas.fillRect({all.x - kEdge, all.y, kEdge, all.h}, color);
+	canvas.fillRect({all.x + all.w, all.y, kEdge, all.h}, color);
 }
 
 void PlanView::drawHover(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const {

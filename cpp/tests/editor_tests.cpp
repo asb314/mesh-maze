@@ -594,7 +594,7 @@ TEST_CASE("Miles de órdenes al azar nunca dejan un plano imposible") {
 		for (int step = 0; step < 3000; ++step) {
 			const int count = editor.blueprint().layout.cellCount();
 			const auto anySpot = [&] { return Spot{random.below(count), random.below(kDirectionCount + 1) - 1}; };
-			const int choice = random.below(27);
+			const int choice = random.below(30);
 			if (choice == 0) {
 				editor.resize({2 + random.below(6), 1 + random.below(3), 2 + random.below(6)});
 			} else if (choice == 1) {
@@ -607,6 +607,16 @@ TEST_CASE("Miles de órdenes al azar nunca dejan un plano imposible") {
 				editor.chooseNextOption();
 			} else if (choice == 26) {
 				editor.setOwnCharacters(random.below(2) == 0);
+			} else if (choice == 27) { // copiar, o cortar, lo que se haya elegido con Tool::Block
+				editor.tool = Tool::Block;
+				if (editor.copySelection() && random.below(3) == 0) {
+					editor.wipeSelection();
+				}
+			} else if (choice == 28) {
+				editor.startPasting();
+				random.below(2) == 0 ? editor.turnCopy() : editor.mirrorCopy();
+			} else if (choice == 29) {
+				editor.stopPasting();
 			} else if (choice < 5) {
 				editor.undo();
 			} else if (choice < 7) {
