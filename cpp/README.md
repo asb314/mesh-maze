@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
-The full game: 3D mazes with corridors in all six directions. It has 63 levels with three stars each,
-forty-two of them drawn by hand, three difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day
+The full game: 3D mazes with corridors in all six directions. It has 63 mazes in seven [levels](#levels-and-mazes), with three
+stars each, forty-two of them drawn by hand; three difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day
 and a level editor. It grew out of the [web version](../README.md), which stays separate as a prototype.
 
 The game starts in English. For Spanish: "Options" → "Language".
@@ -29,6 +29,8 @@ crystals and beating the target time. They can be won in different runs.
 | `V` or `4` | `X` | change how you see the walls: as a mesh, solid or DOOM style |
 | `X` | D-pad down | [gas mask](#toxic-gas), on and off, once you have one |
 | `Esc` | `Start` | pause |
+| `F2` | | save the game (also in the pause menu) |
+| `F3` | | load a [saved game](#saved-games) |
 | `F11` | | full screen |
 
 The four tools are in the bar at the bottom right, in the order of their numbers, and it shows which ones are on. The gas mask
@@ -39,7 +41,7 @@ The gamepad letters are the Xbox ones. Any gamepad that SDL recognizes will do; 
 game open, and if it is unplugged in the middle of a run, the game pauses. The texts in the game name keys
 or buttons depending on which you touched last.
 
-From level 6 on, the maze is split into zones, each with its own walls: brick, stone, metal, wood or tile.
+From L1M06 on, the maze is split into zones, each with its own walls: brick, stone, metal, wood or tile.
 A zone is one connected piece, so if the walls change, you have moved to another part. In the mesh view you
 tell them apart by the pattern of the lines, and on the map, by the color of the floor. The cracks and
 pipes, which only appear in the other two views, are always in the same places in each level and serve as
@@ -56,6 +58,18 @@ areas are off. Sewer covers in the floor and drainpipes in the walls, dry or dri
 
 In some levels you fly in all directions. In others there is gravity: you walk, the vertical passages are
 hatches with a ladder, and stepping on one makes you fall, without damage. And under some of them there is [water](#water).
+
+### Levels and mazes
+
+As DOOM had episodes of nine maps, the mazes of the game are in levels of ten. Each maze has its name: `L3M06` is the sixth
+maze of level 3 (in Spanish, `N3L06`: nivel 3, laberinto 6). The last level has three, and the [hidden one](#the-secret-exit).
+In the rest of this page, "level" also means just one of those mazes.
+
+"Choose level" shows one level at a time: `Page Up` and `Page Down` change it (on the gamepad, `LB` and `RB`), and so do the arrows
+when you go past the first or the last maze. You can look at the ones that are still locked, to see what comes next.
+
+The number depends only on the order in `src/core/level.cpp`. The progress and the saved games go by the id of each maze, so
+nothing is lost if one is added in the middle.
 
 ### The map
 
@@ -92,7 +106,7 @@ violet dots to the right of the time, always in that order. They can be won in d
 With [cheats](#cheats) there are none.
 
 The first one is only offered where it can be done. A search over thousands of runs found a way in all the levels with guards but
-eight: 32, 41, 44, 48, 49, 51, 55 and 63. In Nightmare it did not find one in levels 19 and 43 either.
+eight: L4M02, L5M01, L5M04, L5M08, L5M09, L6M01, L6M05 and L7M03. In Nightmare it did not find one in L2M09 and L5M03 either.
 
 ### Difficulty
 
@@ -121,50 +135,50 @@ The numbers are in `src/core/skill.cpp`. A simulated player finishes all the lev
 A generator makes 21 of the levels, and they introduce the rules. The other forty-two are drawn by hand, and each
 one is built around one idea:
 
-| Level | The idea |
+| Maze | The idea |
 |---|---|
-| 4 · Six ways | the exit is in sight, behind a wall; one of the six corridors goes around it |
-| 6 · The well | falling is the shortcut, but the bottom is a dead end: you have to grab the ladder in time |
-| 9 · The blackout | everything is dark, and the flashlight is at the end of the first corridor |
-| 17 · The museum | the guard always makes the same round, and there are corners to hide in |
-| 19 · The avenue | three streets to cross while their guards are at the far end |
-| 20 · The shadows | in the dark the guards cannot see you, unless you turn on the flashlight |
-| 22 · The web | the maze is a spider web, with the spider in the middle; there is always another way around it |
-| 24 · The sewers | three manholes in a dark street lead to the sewers; behind each door, the guard loses sight of you |
-| 25 · The manor | the guard walks around the rooms, and you walk inside the walls |
-| 27 · The lookout | from the start you see the exit through two windows, but the way in is on the other side; the guard sees you through them too |
-| 29 · The barracks | three guards sleep in the dark around the key: pass between them, or draw them out with a shot |
-| 30 · The powder keg | one shot from the start of a dark corridor kills the guard asleep at the end and opens the way to the exit |
-| 32 · The sentries | they do not move and they block the way: you have to lure them |
-| 34 · The lobby | three doors in the first room; each floor brings you back to it with the next key |
-| 35 · The control room | three levers open doors from afar, and you watch them open through the windows |
-| 36 · The islands | four places that only the teleporters join; you see the exit from the start, and it is the last one you reach |
-| 37 · The forge | the floor burns: straight on over the hot cells, jumping, or the long way around; two lifts go up and down |
-| 38 · The temple | the exit is shut next to the start, and the idol that opens it is at the far end: you learn the way there, and run it back |
-| 39 · The archive | a power for each place: the sphere, for the hall with two still guards, and the goggles, for the dark floor |
-| 40 · The bait | the key, a crystal and the pistol each open a wall when you take them, with a guard behind |
-| 41 · Crossfire | two shooters shut in behind an opening, at the end of the two corridors you have to walk: you go from corner to corner, between one ball and the next |
-| 42 · The pincer | the key is at the far end and its door, next to the start; one guard chases you and two hunters wait for you on the way back |
-| 43 · The marsh | a guard in the middle watches two streets at once, and you can only cross them unseen where the fog is thick |
-| 44 · Good company | a single corridor with a guard in each stretch: you only get past with your [friend](#a-friend), hiding while they reload |
-| 45 · The furnace | the floor burns almost everywhere; a [suit](#medikits-armor-and-strength) lasts 30 seconds, so you put it on when you are ready, and do not stop |
-| 46 · The charge | three guards and ten bullets: put the armor on, take the strength last, and go in; or look for the way around |
-| 47 · The gallery | [nails](#nail-traps) sweep two long corridors and a hall: you run right behind them, from niche to niche |
-| 48 · Bad neighbors | a guard and a shooter in the only corridor: make the ball hit the guard, and walk past while [they fight](#when-they-fight-each-other) |
-| 49 · The woodcutter | an [axe](#weapons), three guards and a lot of dark: you get next to each one before it reacts, or wait for it around a corner |
-| 50 · The demolition | a [rocket launcher](#weapons): the short way is behind two [cracked walls](#barrels-and-cracked-walls), with the guardroom in between; the long way is swept by nails |
-| 51 · The alarm | three clever guards: if one sees you, they all come, and the way to the exit is left free for whoever goes around |
-| 53 · The mirror | both floors are the same: you learn the way downstairs, with no guards |
-| 54 · The heist | a bit of everything, with an optional door |
-| 55 · The hall of mirrors | two [wraiths](#wraiths) that only the mirrors and the puddles show: you look for them there before each step, and find yourself too |
-| 56 · The cistern | two guards walk around it, and everything below is [flooded](#water): you dive for the key, which is in a room with no doors, and come up next to the exit |
-| 57 · The wine cellar | two guards stand still in the only way: you throw [bottles](#bottles) to move the first one, and to make the second one walk past you in the dark |
-| 58 · The gardens | a [pond](#ponds) with a well in the middle, and two guards who come when you splash. Down there, among [toxic water](#toxic-water), is the key. There are two [fountains](#fountains), and a suit |
-| 59 · The factory | the [lamps fail](#failing-lamps) in the workshop, a row of [crushers](#crushers) leads to a lever, and its door [closes by itself](#timed-doors). Upstairs, let the guard see you from the other side of the crusher, or break a [bottle](#bottles) under it |
-| 60 · The mine | an underground river that [goes round and round](#currents) links two galleries, and there are three [people to rescue](#people-to-rescue) |
-| 61 · The prison | three [cameras](#security-cameras) and two clever guards: you go from cell to cell while they look away, find the key and take the [prisoner](#people-to-rescue) out |
-| 62 · The laboratory | the [gas mask](#toxic-gas) is on the other side of a short cloud. Then the clouds are the way: the guards walk through them, but they can not see in there either |
-| 63 · The lair | the last one: a hall with pillars, and [the colossus](#the-colossus) in front of the exit |
+| L1M04 · Six ways | the exit is in sight, behind a wall; one of the six corridors goes around it |
+| L1M06 · The well | falling is the shortcut, but the bottom is a dead end: you have to grab the ladder in time |
+| L1M09 · The blackout | everything is dark, and the flashlight is at the end of the first corridor |
+| L2M07 · The museum | the guard always makes the same round, and there are corners to hide in |
+| L2M09 · The avenue | three streets to cross while their guards are at the far end |
+| L2M10 · The shadows | in the dark the guards cannot see you, unless you turn on the flashlight |
+| L3M02 · The web | the maze is a spider web, with the spider in the middle; there is always another way around it |
+| L3M04 · The sewers | three manholes in a dark street lead to the sewers; behind each door, the guard loses sight of you |
+| L3M05 · The manor | the guard walks around the rooms, and you walk inside the walls |
+| L3M07 · The lookout | from the start you see the exit through two windows, but the way in is on the other side; the guard sees you through them too |
+| L3M09 · The barracks | three guards sleep in the dark around the key: pass between them, or draw them out with a shot |
+| L3M10 · The powder keg | one shot from the start of a dark corridor kills the guard asleep at the end and opens the way to the exit |
+| L4M02 · The sentries | they do not move and they block the way: you have to lure them |
+| L4M04 · The lobby | three doors in the first room; each floor brings you back to it with the next key |
+| L4M05 · The control room | three levers open doors from afar, and you watch them open through the windows |
+| L4M06 · The islands | four places that only the teleporters join; you see the exit from the start, and it is the last one you reach |
+| L4M07 · The forge | the floor burns: straight on over the hot cells, jumping, or the long way around; two lifts go up and down |
+| L4M08 · The temple | the exit is shut next to the start, and the idol that opens it is at the far end: you learn the way there, and run it back |
+| L4M09 · The archive | a power for each place: the sphere, for the hall with two still guards, and the goggles, for the dark floor |
+| L4M10 · The bait | the key, a crystal and the pistol each open a wall when you take them, with a guard behind |
+| L5M01 · Crossfire | two shooters shut in behind an opening, at the end of the two corridors you have to walk: you go from corner to corner, between one ball and the next |
+| L5M02 · The pincer | the key is at the far end and its door, next to the start; one guard chases you and two hunters wait for you on the way back |
+| L5M03 · The marsh | a guard in the middle watches two streets at once, and you can only cross them unseen where the fog is thick |
+| L5M04 · Good company | a single corridor with a guard in each stretch: you only get past with your [friend](#a-friend), hiding while they reload |
+| L5M05 · The furnace | the floor burns almost everywhere; a [suit](#medikits-armor-and-strength) lasts 30 seconds, so you put it on when you are ready, and do not stop |
+| L5M06 · The charge | three guards and ten bullets: put the armor on, take the strength last, and go in; or look for the way around |
+| L5M07 · The gallery | [nails](#nail-traps) sweep two long corridors and a hall: you run right behind them, from niche to niche |
+| L5M08 · Bad neighbors | a guard and a shooter in the only corridor: make the ball hit the guard, and walk past while [they fight](#when-they-fight-each-other) |
+| L5M09 · The woodcutter | an [axe](#weapons), three guards and a lot of dark: you get next to each one before it reacts, or wait for it around a corner |
+| L5M10 · The demolition | a [rocket launcher](#weapons): the short way is behind two [cracked walls](#barrels-and-cracked-walls), with the guardroom in between; the long way is swept by nails |
+| L6M01 · The alarm | three clever guards: if one sees you, they all come, and the way to the exit is left free for whoever goes around |
+| L6M03 · The mirror | both floors are the same: you learn the way downstairs, with no guards |
+| L6M04 · The heist | a bit of everything, with an optional door |
+| L6M05 · The hall of mirrors | two [wraiths](#wraiths) that only the mirrors and the puddles show: you look for them there before each step, and find yourself too |
+| L6M06 · The cistern | two guards walk around it, and everything below is [flooded](#water): you dive for the key, which is in a room with no doors, and come up next to the exit |
+| L6M07 · The wine cellar | two guards stand still in the only way: you throw [bottles](#bottles) to move the first one, and to make the second one walk past you in the dark |
+| L6M08 · The gardens | a [pond](#ponds) with a well in the middle, and two guards who come when you splash. Down there, among [toxic water](#toxic-water), is the key. There are two [fountains](#fountains), and a suit |
+| L6M09 · The factory | the [lamps fail](#failing-lamps) in the workshop, a row of [crushers](#crushers) leads to a lever, and its door [closes by itself](#timed-doors). Upstairs, let the guard see you from the other side of the crusher, or break a [bottle](#bottles) under it |
+| L6M10 · The mine | an underground river that [goes round and round](#currents) links two galleries, and there are three [people to rescue](#people-to-rescue) |
+| L7M01 · The prison | three [cameras](#security-cameras) and two clever guards: you go from cell to cell while they look away, find the key and take the [prisoner](#people-to-rescue) out |
+| L7M02 · The laboratory | the [gas mask](#toxic-gas) is on the other side of a short cloud. Then the clouds are the way: the guards walk through them, but they can not see in there either |
+| L7M03 · The lair | the last one: a hall with pillars, and [the colossus](#the-colossus) in front of the exit |
 
 You can leave them for later: finishing the generated ones is enough to go on.
 
@@ -234,19 +248,29 @@ While you watch one:
 
 What is recorded and how it is repeated is in `src/core/recording.cpp`; the screens, in `src/app/replay_screens.cpp`.
 
-### Leaving a run half-way
+### Saved games
 
-"Save and exit", in the pause menu, keeps the run as it is, and "Resume your game", in the main menu, goes on with it. Closing the
-window in the middle of a run saves it too.
+`F2`, or "Save game" in the pause menu, saves the game as it is at that moment, and `F3`, or "Load game", opens the list. The name
+is automatic: the maze, the date and the time, as in `L3M05 · The manor · 2026-12-26 17:26:53`.
 
-- There is only one: when you leave another run half-way, it takes the place of the first. Runs under 10 seconds are not kept, so
-  you can take a look at a level without losing yours.
+- There are up to ten. With ten already, the game asks which one to replace, and starts on the oldest.
+- They are in order: by maze and, for the same maze, by date. The random mazes, the maze of the day and your own levels go after
+  the ones of the game.
+- `Del` deletes one, if you press it twice (on the gamepad, `X`).
+- You can load one as many times as you want, also from the middle of another game. Finishing the maze does not delete it.
+- Each one is a text file in the `saves` folder, next to the progress: `L3M05_2026-12-26T17-26-53.txt`. The date is in ISO 8601, except
+  for the colons of the time, which Windows does not allow in a name; inside the file it is complete.
+
+Besides those ten, the run you leave is saved by itself: with "Save and exit", in the pause menu, when you close the window in the
+middle of it, or when you load another game. "Resume your game", in the main menu, goes on with it.
+
+- There is only one, in `saved-game.txt`: when you leave another run, it takes the place of the first. Runs under 10 seconds are not
+  kept, so you can take a look at a level without losing yours.
 - When you reach the exit, it goes away.
-- It is a [recording](#recordings), in `saved-game.txt`, next to the progress. To go on, the game plays it again in an instant, up to where
-  you left it. If the rules have changed in a new version, the maze starts again from the beginning.
-- Runs over an hour cannot be kept, and neither can the tests of the editor.
 
-It is in `src/app/replay_screens.cpp`.
+A saved game is a [recording](#recordings) that has not finished. To go on, the game plays it again in an instant, up to where you
+left it, and stays paused. If the rules have changed in a new version, the maze starts again from the beginning. Runs over an hour
+cannot be saved, and neither can the tests of the editor. It is in `src/app/save_screens.cpp`.
 
 ### The level editor
 
@@ -426,22 +450,22 @@ only change its name, it does not.
 ### Darkness and the flashlight
 
 Some corridors are dim, and others have no light at all: you only see what is right next to you and what shines
-by itself, like the exit, the crystals, the keys and the guards. They are in levels 9, 12, 18, 20, 22, 24, 25, 29,
-30, 49, from 56 to 58, from 60 to 62 and from 37 to 39, and in some random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
+by itself, like the exit, the crystals, the keys and the guards. They are in L1M09, L2M02, L2M08, L2M10, L3M02, L3M04, L3M05, L3M09,
+L3M10, L5M09, from L6M06 to L6M08, from L6M10 to L7M02 and from 37 to 39, and in some random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
 
 - The flashlight (`F`) lights where you look. It has no battery: use it as much as you like.
-- In level 9 you have to find it first. In the rest you always carry it.
+- In L1M09 you have to find it first. In the rest you always carry it.
 - It has a price: with it on, guards see you from as far as in the light, 5 cells. With it off, they see you from
   3 cells in dim light and from only 1 in the dark. When you are in the dark with it off, a sign above the tool
   bar says "hidden".
-- In level 24, and in your own levels, there are lamps in the dark areas. Under one, guards see you as in the light.
+- In L3M04, and in your own levels, there are lamps in the dark areas. Under one, guards see you as in the light.
 - The map also shows the dark areas, dimmer.
 
 How bright each kind of cell is, and how far guards see in it, is in `src/core/light.cpp`.
 
 ### Failing lamps
 
-As in DOOM, in some places the lights go on and off. They are in level 59 and in some random mazes; in "Custom", with "Light: Flickering".
+As in DOOM, in some places the lights go on and off. They are in L6M09 and in some random mazes; in "Custom", with "Light: Flickering".
 
 - All of them go out at once, stay out for a couple of seconds, and glow weakly for a moment before they come back: that is
   your warning.
@@ -455,7 +479,7 @@ The rhythm is in `src/core/light.h`, and `stepLights` (`src/core/session.cpp`) f
 
 ### Fog
 
-Some corridors are full of fog. It is in level 43 and in random mazes, in banks of a few cells.
+Some corridors are full of fog. It is in L5M03 and in random mazes, in banks of a few cells.
 
 - Nobody sees far through it, neither you nor the guards: with fog anywhere between you, they only see you from 2
   cells. Inside it, a sign above the tool bar says "hidden".
@@ -468,7 +492,7 @@ in `getFog` (`src/render/shaders.h`).
 
 ### Toxic gas
 
-Some corridors are full of toxic gas: green, yellow or violet. It is in level 62 and in random mazes, in up to four
+Some corridors are full of toxic gas: green, yellow or violet. It is in L7M02 and in random mazes, in up to four
 clouds of a few cells. The three colors do the same.
 
 - Without a mask, you cough and lose a heart every 1.6 seconds. Two cells in a row, or three when you fly, can be crossed without a scratch
@@ -487,7 +511,7 @@ inside the mask, by `kMaskFragment` (both in `src/render/shaders.h`).
 
 ### Water
 
-Some corridors are flooded up to the ceiling. They are in levels 56, 58 and 60 and in random mazes, in corners that you enter only from
+Some corridors are flooded up to the ceiling. They are in L6M06, L6M08 and L6M10 and in random mazes, in corners that you enter only from
 above (up to 3, or 4 with "Custom").
 
 - In the water you swim where you look, up and down too, with gravity and without it: you weigh nothing and go slower than
@@ -505,7 +529,7 @@ same place as the fog.
 
 ### Currents
 
-In some flooded corridors the water flows, and carries you along even if you do nothing: the river in level 60, for example. In random mazes, some of the flooded corners
+In some flooded corridors the water flows, and carries you along even if you do nothing: the river in L6M10, for example. In random mazes, some of the flooded corners
 have a current; with "Custom" you choose how many.
 
 - Streaks of foam show where it goes, and on the map there are arrows. You hear it rush from up to five steps away, also from
@@ -521,7 +545,7 @@ costs, `Maze::effortOf`.
 
 ### Ponds
 
-In a pond the water only comes up to your knees. There is a big one in level 58, and some in random mazes with gravity (up to 3, or 4 with "Custom").
+In a pond the water only comes up to your knees. There is a big one in L6M08, and some in random mazes with gravity (up to 3, or 4 with "Custom").
 
 - You wade slowly, at two thirds of your pace, and splash. The guards up to five steps away hear it and come to look. Jumping in is
   louder: eight steps.
@@ -532,7 +556,7 @@ In a pond the water only comes up to your knees. There is a big one in level 58,
 
 ### Toxic water
 
-It is in level 58, green and glowing in the dark, and you hear it bubble a few cells away. It takes your hearts, like the [burning
+It is in L6M08, green and glowing in the dark, and you hear it bubble a few cells away. It takes your hearts, like the [burning
 floor](#burning-floor), but more slowly.
 
 - The edges of the screen turn green while it poisons you. You lose a heart every two and a half seconds, so two cells in a row
@@ -548,7 +572,7 @@ The rules of ponds and toxic water are with those of the rest of the water; `wad
 
 ### Fountains
 
-A stone lion spits water into a basin. There are fountains in level 58 and on the walls of random mazes, mostly at the crossings (up to 2, or 4 with "Custom").
+A stone lion spits water into a basin. There are fountains in L6M08 and on the walls of random mazes, mostly at the crossings (up to 2, or 4 with "Custom").
 
 - You hear the water fall from up to nine steps away, from the side you would reach it by. So they help you find your way, even in the
   dark.
@@ -560,8 +584,8 @@ Where they go is in `src/core/fountain.cpp`; how they are made, in `addFountain`
 ### Guards
 
 They are monsters with a red light that patrol the corridors: a serpent, a worm and an armored brute. These three do
-the same. They appear from level 16 on, except in 21, 22, 31, 33, 35, 37, 41, 45, 47, 55
-and 63, and in random mazes (from 0 to 3).
+the same. They appear from L2M06 on, except in L3M01, L3M02, L4M01, L4M03, L4M05, L4M07, L5M01, L5M05, L5M07, L6M05
+and L7M03, and in random mazes (from 0 to 3).
 
 - They see in a straight line, up to 5 cells, or what the [difficulty](#difficulty) says; less if you are in the dark. When they spot you they stop for a
   moment and then follow you, a little slower than you; on ladders, at half speed. If they lose sight of you for
@@ -580,7 +604,7 @@ To change their speed or their memory, see the top of `src/core/guard.cpp`.
 
 ### Clever guards
 
-From level 51 to the end, except in 55, in half of the hard and extreme random mazes, and in all the levels in
+From L6M01 to the end, except in 55, in half of the hard and extreme random mazes, and in all the levels in
 [Nightmare](#difficulty), the guards work as a team. The sign at the top
 left says so. It goes for every kind of guard, spiders too.
 
@@ -595,8 +619,8 @@ Where they look is in `src/core/search.cpp`, and how many places and how far the
 
 ### Shooters and hunters
 
-Two other kinds of guard. They chase and catch you like the rest, and each one does something more. They are in levels 41,
-42, 46 and 48, and in random mazes some of the guards are one or the other.
+Two other kinds of guard. They chase and catch you like the rest, and each one does something more. They are in L5M01,
+L5M02, L5M06 and L5M08, and in random mazes some of the guards are one or the other.
 
 - **Shooters** look like a big blue insect without legs. When they see you, they stop, glow for less than a second and
   throw a ball of fire where you are. It is faster than you, but it goes straight: step aside, or turn a corner.
@@ -626,7 +650,7 @@ The fights are in `duel` and `strike` (`src/core/session.cpp`), and how each one
 
 ### The colossus
 
-The boss: a machine on three legs, as tall as the corridor, in level 63. In your own levels you can put one too. The exit is
+The boss: a machine on three legs, as tall as the corridor, in L7M03. In your own levels you can put one too. The exit is
 closed until it falls.
 
 - It holds out 30 hits, seven times as many as a guard, and shooting it does not stop it. The bar at the top shows what it has left.
@@ -640,7 +664,7 @@ Its numbers are at the top of `src/core/guard.h` and `guard.cpp`.
 ### Wraiths
 
 A pale thing, all bones, with a single white eye, that you can only see in a [mirror or a puddle](#mirrors-and-puddles). There are
-two in level 55, and you can put them in your own levels.
+two in L6M05, and you can put them in your own levels.
 
 - Look for it where it is reflected, and work out where it stands. Its red light is only there too. Nothing else gives it
   away: not the map, nor the signs on the screen, nor the crosshair, nor the walls of the mesh view. But you do hear it.
@@ -654,7 +678,7 @@ What it takes is in `src/core/session.cpp`, and when it hides, in `Guard::isUnse
 ### Spiders
 
 A big spider patrols, sees and chases like a guard, but it does not send you back to the start: it bites. Four little
-ones go with it. They are in levels 21 and 22, and in some random mazes: up to three, counting the guards.
+ones go with it. They are in L3M01 and L3M02, and in some random mazes: up to three, counting the guards.
 
 - You have three hearts, at the top of the screen. Each bite takes one, and then the spider stops for two and a half
   seconds, so that you can get away. With the third bite you go back to the start, as with a guard.
@@ -670,9 +694,9 @@ The bites are in `src/core/session.cpp`, and how the little ones move, in `src/c
 
 ### Weapons
 
-There is a pistol in levels 26, 27, 30, 40, 46 and 61, a pistol and a shotgun in level 29, an axe in level 49, a rocket launcher in
-level 50, and a pistol, a shotgun and a plasma rifle in level 63. Random mazes have one, two or all five. You pick them up, and the
-boxes of ammunition, by passing over them. You never need to use them to finish a level, except in levels 49 and 63.
+There is a pistol in L3M06, L3M07, L3M10, L4M10, L5M06 and L7M01, a pistol and a shotgun in L3M09, an axe in L5M09, a rocket launcher in
+L5M10, and a pistol, a shotgun and a plasma rifle in L7M03. Random mazes have one, two or all five. You pick them up, and the
+boxes of ammunition, by passing over them. You never need to use them to finish a level, except in L5M09 and L7M03.
 
 | | Each shot | Ready again in | Heard from | It comes with | Each box adds |
 |---|---|---|---|---|---|
@@ -707,7 +731,7 @@ The numbers of each weapon are in `src/core/weapon.cpp`; what a shot does, in `s
 
 ### Bottles
 
-As in Thief, you can throw something so that the guards go somewhere else. There are bottles, two in each place, in levels 57, 59 and 61 and in
+As in Thief, you can throw something so that the guards go somewhere else. There are bottles, two in each place, in L6M07, L6M09 and L7M01 and in
 random mazes with guards (in up to 4 places). The number you have left is at the bottom left, and `R` throws one.
 
 - It flies straight to where you look and breaks on the first thing it hits. It goes through windows, and breaks their glass.
@@ -721,7 +745,7 @@ How far they are heard is in `src/core/missile.h`; what they do, in `throwBottle
 
 ### Barrels and cracked walls
 
-The dark metal barrels with a red and yellow shield explode with a single shot. They are in levels 26, 30 and 63, and in the
+The dark metal barrels with a red and yellow shield explode with a single shot. They are in L3M06, L3M10 and L7M03, and in the
 random mazes with weapons. The wooden ones and the drums in bright colors are harmless: they are only objects.
 
 Vases and wooden crates and barrels break with a shot, or with a blast next to them, and leave their pieces on the floor.
@@ -736,8 +760,8 @@ This is what the ones that explode do:
   none left, you go back to the start. The hearts come back when you step on the starting cell.
 - A barrel sets off the ones in the next cells, one after another. It also breaks the windows around.
 - It is louder than any weapon: it is heard from 20 steps away, and the guards go to look where the barrel was.
-- **Cracked walls** fall when a barrel or a rocket explodes next to them, and leave a hole to walk through. They are in levels 30
-  and 50, and one in each random maze that has weapons and secret doors. Pushing them does nothing.
+- **Cracked walls** fall when a barrel or a rocket explodes next to them, and leave a hole to walk through. They are in L3M10
+  and L5M10, and one in each random maze that has weapons and secret doors. Pushing them does nothing.
 - They count as [secret doors](#secret-doors): behind them there is a shortcut or a crystal, and you never need them to
   reach the exit. The map shows them in dark orange as soon as you see them.
 
@@ -760,7 +784,7 @@ How many there are is in `src/core/blueprint.cpp`; how they behave, in `src/core
 
 ### A friend
 
-In level 44 and in some random mazes with guards, someone waits for you: a sailor with a red beret. Go up to them and
+In L5M04 and in some random mazes with guards, someone waits for you: a sailor with a red beret. Go up to them and
 they come with you.
 
 - They walk behind you and step into a corner to let you pass. If they fall behind, for example when you take a
@@ -776,7 +800,7 @@ How they behave is in `src/core/friend.cpp`, and the times, in `friend.h`.
 
 ### People to rescue
 
-In levels 60 and 61 and in some random mazes with guards there are up to three people trapped, in orange overalls and a yellow helmet. **The exit stays closed
+In L6M10 and L7M01 and in some random mazes with guards there are up to three people trapped, in orange overalls and a yellow helmet. **The exit stays closed
 until they are all with you**. A counter at the top left says how many you have.
 
 - They shout for help when you are up to 7 steps away, and the marker, the hint and the arrow lead you to the nearest one. Go up to
@@ -811,13 +835,13 @@ from a copy of Freedoom. Which one each creature uses, and its size, is in `src/
 ### Keys and doors
 
 There are violet, orange and white doors, and each one opens with the key of its color. They appear from
-level 29 on, except in 30, 37, 38, 39, 41, from 43 to 51, 53, 55, 57, 59, 60 and 63, and in random mazes (from 0 to 3).
+L3M09 on, except in L3M10, L4M07, L4M08, L4M09, L5M01, from L5M03 to L6M01, L6M03, L6M05, L6M07, L6M09, L6M10 and L7M03, and in random mazes (from 0 to 3).
 
 - You pick up keys by passing over them. If you have its key, a door opens by itself when you get close, and
   it never closes again.
 - The key of a door is always before it, so you cannot get locked in.
 - The only doors with a key are the ones on the way to the exit: you have to open them all. The exception is the
-  white door in level 54, which only hides a crystal.
+  white door in L6M04, which only hides a crystal.
 - The top of the screen shows which keys you have. The key light that leads to a closed door is hollow, with a
   border of the door's color, and the map shows the keys and the doors you have seen.
 - The hint leads to the next thing you need: the key, its door or the exit.
@@ -829,7 +853,7 @@ always a way around.
 ### Nail traps
 
 As in Quake, some walls shoot nails: a metal plate with holes, which sends a volley down the whole corridor every few seconds. They
-are in levels 47, 50 and 63, and in random mazes (up to 5).
+are in L5M07, L5M10 and L7M03, and in random mazes (up to 5).
 
 - **They warn you**: the holes click and glow red for a moment before they shoot. Cross right after.
 - Stepping aside does not help, because the nails fill the corridor. Turning a corner does. They are faster than you.
@@ -843,7 +867,7 @@ How often they shoot is at the top of `src/core/trap.h`; where they go in random
 ### Crushers
 
 As in DOOM, some ceilings come down: a block of iron with a yellow and black edge, which drops every few seconds and goes back up
-slowly. They are in level 59 and in random mazes (up to 3, or 5 with "Custom").
+slowly. They are in L6M09 and in random mazes (up to 3, or 5 with "Custom").
 
 - **They warn you**: the block shakes and creaks for a moment before it drops. The stripes on the floor show where it lands, also
   when it is up.
@@ -859,7 +883,7 @@ How long each part takes is at the top of `src/core/crusher.h`; what it does to 
 
 ### Security cameras
 
-In level 61 and in some random mazes with guards there are up to four cameras on the ceiling. They do not hurt you, but they call the ones who do.
+In L7M01 and in some random mazes with guards there are up to four cameras on the ceiling. They do not hurt you, but they call the ones who do.
 
 - A camera looks along each corridor that leaves its cell, one after another: a little over 2 seconds each. **While it turns, it sees
   nothing.** In a dead end it looks at the wall half of the time.
@@ -876,7 +900,7 @@ Its times are at the top of `src/core/security_camera.h`; what it sees, in `isSe
 
 ### Levers
 
-Some of those doors open with a lever instead of a key. They are in levels 35 and 59, and in some random mazes.
+Some of those doors open with a lever instead of a key. They are in L4M05 and L6M09, and in some random mazes.
 
 - Stand next to the lever and pull it with `E`. The door of its color opens at once, wherever it is, and never closes again,
   unless it is a [timed one](#timed-doors).
@@ -889,7 +913,7 @@ A lever is a `Lock` with `isLever` (`src/core/lock.h`); `push` (`src/core/sessio
 ### Timed doors
 
 As in DOOM, some levers open their door only for a while: you pull, you run and you get there before it closes. They are in
-level 59 and in random mazes with levers.
+L6M09 and in random mazes with levers.
 
 - The door has a clock drawn on it, and so does its lever at the top of the screen and on the map.
 - Next to the lever, the game says how many seconds you have. Once pulled, it counts them down and ticks, and the lever goes
@@ -903,7 +927,7 @@ The time is set in `setTimer` (`src/core/lock.cpp`), and `runTimer` (`src/core/s
 ### Teleporters
 
 Rings of light that rise from the floor, blue, lime or pink: you go into one and come out of the other one of its color.
-They are in level 36 and in random mazes (up to 3 pairs).
+They are in L4M06 and in random mazes (up to 3 pairs).
 
 - You cannot walk past one in a corridor. To go back, leave its cell and enter it again.
 - Nobody else uses them: with a guard behind you, they are the way to lose it. You do not carry the noise with you either.
@@ -914,7 +938,7 @@ What they do is in `touchTeleports` (`src/core/session.cpp`); where they go in r
 
 ### Burning floor
 
-Dark slabs with fire in the cracks. They are in levels 37, 38 and 45, and in random mazes (up to 6 cells,
+Dark slabs with fire in the cracks. They are in L4M07, L4M08 and L5M05, and in random mazes (up to 6 cells,
 or 9 with "Custom").
 
 - Standing on it heats you up: the bottom of the screen glows red. After one second it takes one of your three hearts, and
@@ -930,7 +954,7 @@ The heat is in `touchFire` (`src/core/session.cpp`); where it goes in random maz
 
 ### Lifts
 
-A platform with a yellow edge, instead of a ladder. They are in levels 37 and 38, and in random mazes with
+A platform with a yellow edge, instead of a ladder. They are in L4M07 and L4M08, and in random mazes with
 gravity (up to 3, or 5 with "Custom").
 
 - It comes to your floor by itself when you get close. Stand on it, and after half a second it leaves for the other one.
@@ -942,7 +966,7 @@ How they move is in `src/core/lift.cpp`.
 
 ### The idol and the escape
 
-In level 38, and in some random mazes, the exit is shut: dark and still. You need the golden idol, which stands on a pedestal
+In L4M08, and in some random mazes, the exit is shut: dark and still. You need the golden idol, which stands on a pedestal
 somewhere else.
 
 - The label that shows where the exit is points to the idol first, and so do the hint and the explorers.
@@ -954,7 +978,7 @@ The countdown is in `stepEscape` (`src/core/session.cpp`); where the idol goes i
 
 ### Powers
 
-They are on the floor, like the weapons, and you pick them up by passing over them. They are in level 39 and in random mazes
+They are on the floor, like the weapons, and you pick them up by passing over them. They are in L4M09 and in random mazes
 (up to 3).
 
 - **The dark sphere** makes you invisible for 20 seconds. Guards still hear your shots, see their flash, and catch you if you
@@ -967,12 +991,12 @@ How long they last, and where they go in random mazes, is in `src/core/power.h` 
 
 ### Medikits, armor and strength
 
-As in DOOM and Quake, some things on the floor help you to hold out. They are in levels 45, 46, 47, 58, 60 and 63, and in random mazes (up to
+As in DOOM and Quake, some things on the floor help you to hold out. They are in L5M05, L5M06, L5M07, L6M08, L6M10 and L7M03, and in random mazes (up to
 6), but only those that are of some use there.
 
 - **The medikit** gives you back one heart.
 - **The extra heart** fills them all and adds one more. When you lose that one, it does not come back. It is well hidden:
-  behind a secret door in levels 45 and 63 and, in random mazes, in the dead end that is furthest out of your way.
+  behind a secret door in L5M05 and L7M03 and, in random mazes, in the dead end that is furthest out of your way.
 - **The armor** takes the next blow for you, whatever it is: a guard that catches you, a bite, a ball of fire, some nails or a blast.
   Then it breaks, and stuns the guards less than two cells away for two and a half seconds. It does not help with the burning floor.
 - **The protective suit** lets you walk on the [burning floor](#burning-floor), breathe under [water](#water) and in the [toxic
@@ -988,7 +1012,7 @@ Where they go in random mazes, and what is inside the crates, is in `src/core/po
 ### Doors without a key
 
 They are made of wood or metal, like the walls around them. In a hatch they are a lid: a manhole cover or some
-planks. They are in levels 23, 24, 25, 29, 46 and 63, and in random mazes (up to 12).
+planks. They are in L3M03, L3M04, L3M05, L3M09, L5M06 and L7M03, and in random mazes (up to 12).
 
 - They open by themselves when anyone gets close, and close behind them. Stepping on a lid makes you fall.
 - Closed, they block the view: go through one, and the guard loses sight of you.
@@ -999,7 +1023,7 @@ How they open is in `touchDoors` (`src/core/session.cpp`); where they go, in `sr
 ### Secret doors
 
 As in DOOM, some walls are doors. Stand in front of one and push it with `E`: it goes up into the ceiling and stays
-open. They are in levels 25, 28, 31, 33, 45, 46, 52, 56 and 63, and in random mazes (up to 5).
+open. They are in L3M05, L3M08, L4M01, L4M03, L5M05, L5M06, L6M02, L6M06 and L7M03, and in random mazes (up to 5).
 
 - **How to spot one**: it does not quite fit, and leaves a thin slit all around, just inside its edges. In the solid
   and DOOM views the slit is dark; in the mesh view, a brighter line. It also has no cracks, pipes or objects.
@@ -1028,7 +1052,7 @@ Which level leads to which is in `Level::hiddenBehind` (`src/core/level.h`): do 
 ### Ambushes
 
 Some things are bait: when you take them, a wall near by goes up into the ceiling, and whoever was waiting behind it comes
-for you. They are in level 40 and in random mazes, next to a key, a lever or a crystal (up to 3, and never with more than
+for you. They are in L4M10 and in random mazes, next to a key, a lever or a crystal (up to 3, and never with more than
 three guards in all). In random mazes with locked doors, you never have to walk past an open one to finish.
 
 - **How to spot one**: like a [secret door](#secret-doors), the wall does not quite fit. Pushing it does nothing.
@@ -1044,7 +1068,7 @@ What opens each one, and where they go in random mazes, is in `src/core/ambush.c
 
 Some walls have a window. The ones in the outer walls show a landscape: mountains, woods and lakes. The others show another
 part of the maze, one that takes a while to reach. Some have no glass: they are just an opening. They are in every level
-made by the generator, in level 27, from 35 to 49, in 51, from 56 to 59, in 63 and in random mazes; "Custom" can turn them off.
+made by the generator, in L3M07, from L4M05 to L5M09, in L6M01, from L6M06 to L6M09, in L7M03 and in random mazes; "Custom" can turn them off.
 
 - Nobody goes through a window, with or without glass.
 - **You see through them, and so do the guards**: one that spots you through a window comes for you the long way around.
@@ -1063,7 +1087,7 @@ puddles, most of them under the drainpipes and on stone floors, and they reflect
 
 - They are only for looking: guards do not see you in a mirror, and stepping on a puddle makes no noise; wading through a [pond](#ponds) does.
 - While you are invisible, you are not in the mirror either. Guards always are, and the [wraiths](#wraiths) are nowhere else.
-- There is one more, as big as the whole wall. It is only in level 55 and wherever you put it with the editor.
+- There is one more, as big as the whole wall. It is only in L6M05 and wherever you put it with the editor.
 - A shot in the glass breaks it, and so does a blast next to it. The frame stays on the wall.
 - A mirror seen in another mirror is plain silver.
 - Each reflection means drawing the maze once more, so there are three at most, the nearest ones; the others are plain

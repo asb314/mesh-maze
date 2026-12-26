@@ -49,6 +49,7 @@ enum class Screen {
 	Cheats,
 	Recordings,	  // la lista de partidas grabadas
 	OneRecording, // una de ellas: verla o borrarla
+	Saves,		  // las partidas guardadas: seguir una o, si no caben más, elegir cuál se sustituye
 };
 
 // De dónde ha salido el laberinto que se está jugando.
@@ -61,8 +62,8 @@ enum class Origin {
 };
 
 // Junta todas las piezas: recibe el teclado, el ratón y el mando, avanza la partida y manda dibujar.
-// Está en tres ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús) y replay_screens.cpp (las
-// grabaciones). El editor de niveles va aparte, en EditorScreen.
+// Está en cuatro ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), replay_screens.cpp (las
+// grabaciones) y save_screens.cpp (las partidas guardadas). El editor de niveles va aparte, en EditorScreen.
 class App {
 public:
 	// `savePath` es el fichero del progreso; los niveles propios van en una carpeta a su lado. Vacío, no se
@@ -102,6 +103,8 @@ private:
 	void showBrokenProps();
 	void playRecordings(const std::vector<GameEvent>& events, double seconds);
 	void updateAmbience();
+	static SDL_DateTime now();
+	static std::string today();
 	void startLevel(int levelIndex);
 	void startFreeMaze();
 	void startDailyMaze();
@@ -125,7 +128,7 @@ private:
 	bool isMenuScreen() const;
 	bool isInControl() const;
 	std::string campaignId() const;
-	std::vector<int> listedLevels() const;
+	std::vector<int> listedLevels(int chapter) const;
 	std::string ghostPath() const;
 	void loadGhost();
 	void saveGhost() const;
@@ -142,6 +145,8 @@ private:
 	// screens.cpp
 	void openScreen(Screen screen);
 	void openAside(Screen screen);
+	void openChapter(int chapter, int maze);
+	bool moveInLevels(int columns, int rows);
 	void buildMenu();
 	void buildOptionsMenu();
 	void buildCheatsMenu();
@@ -183,13 +188,28 @@ private:
 	void buildOneRecordingMenu();
 	void drawRecordings();
 	void drawOneRecording();
+
+	// save_screens.cpp
+	std::string sourceOf() const;
+	bool canSaveGame() const;
+	Recording sealGame() const;
+	MenuItem saveItem();
+	MenuItem loadItem();
+	void saveGame();
+	void storeGame();
 	std::string savedGamePath() const;
 	void readSavedGame();
-	std::string sourceOf() const;
 	bool canKeepSession() const;
 	void keepSession();
-	bool readSource(const std::string& source);
 	void resumeGame();
+	bool readSource(const std::string& source);
+	bool resumeFrom(const std::optional<Recording>& saved);
+	std::vector<const RecordingFile*> listSaves() const;
+	void openSaves(bool isReplacing);
+	void buildSavesMenu();
+	void pickSave(const std::string& path);
+	void removeSave();
+	void drawSaves();
 
 	static constexpr int kFileColumns = 5; // las casillas de «Mis niveles» y de «Grabaciones»
 
@@ -201,9 +221,10 @@ private:
 	Progress m_progress;
 	LevelLibrary m_library;
 	RecordingLibrary m_recordings;
+	RecordingLibrary m_saves; // las partidas guardadas, que son grabaciones sin acabar
 
 	Screen m_screen = Screen::Title;
-	Screen m_optionsFrom = Screen::Title; // a dónde se vuelve desde Opciones y Ayuda
+	Screen m_optionsFrom = Screen::Title; // a dónde se vuelve desde Opciones, Ayuda y las partidas guardadas
 	Menu m_menu;
 	bool m_isRunning = true;
 	double m_time = 0;		 // segundos desde que se abrió el juego
@@ -216,7 +237,10 @@ private:
 	std::optional<GhostTrack> m_ghost;	 // y por dónde fue la mejor, si está guardada
 	Look m_turn;						 // lo que hay que girar la cabeza antes del próximo paso
 	Recording m_recording;				 // la partida, que se va grabando sola
-	int m_savedSteps = -1;				 // por qué paso iba cuando se guardó en un fichero
+	int m_savedSteps = -1;				 // por qué paso iba cuando se guardó la grabación
+	int m_gameSteps = -1;				 // y cuando se guardó la partida
+	bool m_isReplacingSave = false;		 // la lista de partidas es para elegir cuál se sustituye
+	std::string m_removingPath;			 // la que se borra si se vuelve a pulsar
 	std::optional<Recording> m_savedGame; // la partida a medias, si hay: solo lo que sale en el menú
 	std::optional<Playback> m_replay;	 // la grabación que se está viendo, si se está viendo alguna
 	std::unique_ptr<Session> m_kept;	 // mientras tanto, la partida que se acaba de jugar
@@ -234,6 +258,7 @@ private:
 	int m_raisedRevision = -1; // de qué cambio del nivel que se edita son las paredes subidas; -1, si son de una partida
 	std::optional<Blueprint> m_copiedBlock; // lo último que se copió en el editor: se puede pegar en otro nivel
 	bool m_isQuitting = false;			 // al salir del editor hay que cerrar el juego
+	int m_chapter = 0;					 // qué nivel, de diez laberintos, se ve en «Elegir nivel»
 	int m_page = 0;						 // las listas de ficheros van por páginas
 	bool m_isRemoving = false;			 // se ha pulsado «Borrar» una vez: falta confirmarlo
 	bool m_isMazeSaved = false;			 // el laberinto al azar ya está en «Mis niveles»

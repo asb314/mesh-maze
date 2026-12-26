@@ -62,7 +62,7 @@ cpp/
 | `lock.h` | `Lock`: una puerta de color y su llave o su palanca, dónde se ponen, cuánto está abierta la que tiene tiempo (`setTimer`), qué hace falta abrir y el camino entero a la salida |
 | `cheats.h` | `Cheats`: qué trucos están puestos, y los códigos que los ponen |
 | `language.h` | `tr`: los textos del juego en el idioma elegido, y sus traducciones |
-| `level.h` | `Level`, la receta de un nivel, y la lista de los del juego. Los ocultos (`hiddenBehind`) van al final, y `levelAfter` dice cuál sigue a cada uno. `exposedFrom` marca los que no se pueden pasar sin ser visto |
+| `level.h` | `Level`, la receta de un nivel, y la lista de los del juego. Los ocultos (`hiddenBehind`) van al final, y `levelAfter` dice cuál sigue a cada uno. `exposedFrom` marca los que no se pueden pasar sin ser visto. Cada elemento es un laberinto; en el juego van en niveles de diez (`kMazesPerChapter`, `chapterOf`), y `numberOf` les da el nombre: `N3L06` |
 | `handmade_levels.h` | los dibujos de los niveles hechos a mano, cada uno con su idea explicada en el `.cpp` |
 | `blueprint.h` | `Blueprint`: el plano de un nivel, con todo en su sitio. Sale de una receta, de un fichero o del editor |
 | `blueprint_text.h` | el plano como texto dibujado: escribirlo y leerlo |
@@ -108,13 +108,14 @@ cpp/
 | `app/app.h` | `App`: pantalla actual, entrada, partida y ajustes |
 | `app/gamepad.h` | `Gamepad`: el mando, y el nombre de cada tecla o botón para los textos |
 | `app/screens.cpp` | los menús de `App` |
-| `app/replay_screens.cpp` | las grabaciones, en `App`: guardarlas, la lista y verlas; y dejar la partida a medias (`keepSession`) y seguirla (`resumeGame`) |
+| `app/replay_screens.cpp` | las grabaciones, en `App`: guardarlas, la lista y verlas |
+| `app/save_screens.cpp` | las partidas guardadas, en `App`: guardar (`saveGame`), la lista de diez y cargar; y la que se queda a medias al salir (`keepSession`, `resumeGame`) |
 | `app/menu.h` | `Menu`: lista de opciones con teclado y ratón |
 | `app/editor_screen.h` | `EditorScreen`: la pantalla del editor, con sus botones (las cosas del suelo, en una rejilla de dibujos), el ratón y el teclado |
 | `app/plan_view.h` | `PlanView`: el plano de una planta, y qué celda hay bajo el ratón; lo usan el editor y el mapa |
 | `app/floor_map.h` | `FloorMap`: el mapa por plantas de la partida, con lo que el jugador ha descubierto |
 | `app/level_library.h` | `LevelLibrary`: la carpeta de «Mis niveles» |
-| `app/recording_library.h` | `RecordingLibrary`: la carpeta de «Grabaciones» |
+| `app/recording_library.h` | `RecordingLibrary`: una carpeta de partidas, la de «Grabaciones» o la de las guardadas |
 | `app/text_file.h` | leer y guardar ficheros de texto, y lo que comparten esas dos carpetas |
 | `app/scene_builder.h` | convierte la partida en una `Scene`, desde dentro o como mapa |
 | `app/hud.h` | marcador, teclas encendidas, barra de herramientas, armas y mira, y etiquetas de la salida y los vigilantes |
@@ -279,7 +280,9 @@ cpp/
 - `ghosts/*.txt`: la mejor partida de cada laberinto: de cuál es y, en cada línea, el sitio y el giro en centésimas.
 - `recordings/*.txt`: las partidas grabadas: título, fecha, tiempo y estrellas; una orden por línea (`s` pasos, `t` giros, `k` dónde
   tiene que estar...); y, desde `level`, el laberinto, escrito como los niveles.
-- `saved-game.txt`: la partida a medias, si hay. Es una grabación con una línea más, `source`, que dice de qué nivel es (`App::sourceOf`).
+- `saves/*.txt`: las partidas guardadas, diez como mucho. Son grabaciones sin acabar, con una línea más, `source`, que dice de qué
+  laberinto es cada una (`App::sourceOf`). El orden de la lista sale de ahí y de la fecha, no del nombre del fichero.
+- `saved-game.txt`: igual, la que se quedó a medias al salir, si hay.
 - `levels/*.txt`: un nivel propio por fichero, siempre en inglés. El formato está en el README.
 
 ## Dependencias

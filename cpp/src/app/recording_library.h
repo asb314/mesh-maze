@@ -18,7 +18,7 @@ struct RecordingFile {
 	std::int64_t savedAt = 0;
 };
 
-// La carpeta de «Grabaciones»: un fichero de texto por partida (ver Recording::toText).
+// Una carpeta de partidas, con un fichero de texto por cada una (ver Recording::toText): la de «Grabaciones» o la de las guardadas.
 class RecordingLibrary {
 public:
 	// Con la carpeta vacía no se guarda nada.
@@ -27,11 +27,14 @@ public:
 	const std::string& folder() const { return m_folder; }
 	const std::vector<RecordingFile>& files() const { return m_files; }
 	void refresh();
+	bool isEmpty() const; // sin leerlas
 
-	// Devuelve dónde queda, o vacío si no se ha podido.
-	std::string save(const Recording& recording);
+	// Devuelve dónde queda, o vacío si no se ha podido. Sin nombre, le pone el título y la fecha.
+	std::string save(const Recording& recording, std::string name = "");
 	std::optional<Recording> load(const std::string& path) const;
 	void remove(const std::string& path);
+	// Al abrirla se ha visto que no vale, aunque la cabecera se entendiera.
+	void markUnreadable(const std::string& path);
 	const RecordingFile* find(const std::string& path) const;
 
 private:

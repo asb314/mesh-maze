@@ -65,15 +65,6 @@ int countKeys(const Session& session) {
 	return static_cast<int>(std::count_if(locks.begin(), locks.end(), [](const Lock& lock) { return lock.hasKey; }));
 }
 
-// La fecha de hoy, donde está el jugador.
-std::string today() {
-	SDL_Time now = 0;
-	SDL_DateTime date = {};
-	SDL_GetCurrentTime(&now);
-	SDL_TimeToDateTime(now, &date, true);
-	return nameDay(date.year, date.month, date.day);
-}
-
 // Las celdas que salen en el mapa.
 int countKnown(const Session& session) {
 	int count = 0;
@@ -87,7 +78,7 @@ int countKnown(const Session& session) {
 
 App::App(SDL_Window* window, const std::string& savePath)
 	: m_window(window), m_savePath(savePath), m_library(savePath.empty() ? "" : folderOf(savePath) + "levels/"),
-	  m_recordings(savePath.empty() ? "" : folderOf(savePath) + "recordings/") {
+	  m_recordings(savePath.empty() ? "" : folderOf(savePath) + "recordings/"), m_saves(savePath.empty() ? "" : folderOf(savePath) + "saves/") {
 	if (!savePath.empty()) {
 		m_progress = Progress::fromText(loadText(savePath).value_or(""));
 	}
@@ -138,6 +129,20 @@ void App::startFreeMaze() {
 	m_isMazeSaved = false;
 	save();
 	startSession(createBlueprint(difficulty == Difficulty::Custom ? custom : createRandomLevel(difficulty, seed)));
+}
+
+// La fecha y la hora de donde está el jugador.
+SDL_DateTime App::now() {
+	SDL_Time time = 0;
+	SDL_DateTime date = {};
+	SDL_GetCurrentTime(&time);
+	SDL_TimeToDateTime(time, &date, true);
+	return date;
+}
+
+std::string App::today() {
+	const SDL_DateTime date = now();
+	return nameDay(date.year, date.month, date.day);
 }
 
 void App::startDailyMaze() {
@@ -226,7 +231,7 @@ void App::startSession(const Blueprint& blueprint) {
 	m_recording.title = titleWithSkill();
 	m_recording.date = today();
 	m_recording.blueprint = blueprint;
-	m_savedSteps = -1;
+	m_savedSteps = m_gameSteps = -1;
 	command(cheatsOrder(m_cheats));
 }
 
@@ -933,7 +938,7 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 		return;
 	}
 	// Al dejar la tecla pulsada se repite: borrar o deshacer, sí; entrar y salir de una prueba, no.
-	const bool isSwitch = key == SDL_SCANCODE_F5 || key == SDL_SCANCODE_F6 || key == SDL_SCANCODE_F7 || key == SDL_SCANCODE_F8 || key == SDL_SCANCODE_ESCAPE || key == SDL_SCANCODE_TAB;
+	const bool isSwitch = key == SDL_SCANCODE_F2 || key == SDL_SCANCODE_F3 || key == SDL_SCANCODE_F5 || key == SDL_SCANCODE_F6 || key == SDL_SCANCODE_F7 || key == SDL_SCANCODE_F8 || key == SDL_SCANCODE_ESCAPE || key == SDL_SCANCODE_TAB;
 	if (isRepeat && isSwitch) {
 		return;
 	}
@@ -959,17 +964,34 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 		goBack();
 		return;
 	}
+	// Guardar y cargar, con las teclas de DOOM.
+	const bool isInGame = m_screen == Screen::Playing || m_screen == Screen::Map || m_screen == Screen::Paused;
+	if (key == SDL_SCANCODE_F2 && isInGame) {
+		saveGame();
+		return;
+	}
+	if (key == SDL_SCANCODE_F3 && (m_screen == Screen::Title || (isInGame && !m_replay && m_origin != Origin::Test))) {
+		openSaves(false);
+		return;
+	}
 
 	if (isMenuScreen()) {
 		bool isMove = false;
+		const auto move = [this](int columns, int rows) { return m_screen == Screen::Levels ? moveInLevels(columns, rows) : m_menu.move(columns, rows); };
 		if (key == SDL_SCANCODE_UP) {
-			isMove = m_menu.move(0, -1);
+			isMove = move(0, -1);
 		} else if (key == SDL_SCANCODE_DOWN) {
-			isMove = m_menu.move(0, 1);
+			isMove = move(0, 1);
 		} else if (key == SDL_SCANCODE_LEFT) {
-			isMove = m_menu.move(-1, 0);
+			isMove = move(-1, 0);
 		} else if (key == SDL_SCANCODE_RIGHT) {
-			isMove = m_menu.move(1, 0);
+			isMove = move(1, 0);
+		} else if (m_screen == Screen::Levels && (key == SDL_SCANCODE_PAGEUP || key == SDL_SCANCODE_PAGEDOWN)) {
+			openChapter(m_chapter + (key == SDL_SCANCODE_PAGEUP ? -1 : 1), 0);
+			isMove = true;
+		} else if (m_screen == Screen::Saves && key == SDL_SCANCODE_DELETE && !isRepeat) {
+			removeSave();
+			isMove = true;
 		} else if ((key == SDL_SCANCODE_RETURN || key == SDL_SCANCODE_KP_ENTER) && !isRepeat && m_menu.pick()) {
 			m_sounds.play(Sound::MenuPick);
 		}
@@ -1131,6 +1153,7 @@ void App::goBack() {
 		break;
 	case Screen::Options:
 	case Screen::Help:
+	case Screen::Saves:
 		openScreen(m_optionsFrom);
 		break;
 	case Screen::Cheats:
@@ -1238,6 +1261,14 @@ void App::handleButton(SDL_GamepadButton button, bool isDown) {
 	}
 	const bool isPad = button >= SDL_GAMEPAD_BUTTON_DPAD_UP && button <= SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
 	const SDL_Scancode key = keyOfButton(button, isMenu || (m_replay && isPad)); // al ver una grabación, la cruceta cambia la velocidad
+	if (m_screen == Screen::Levels && (button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER || button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) {
+		handleKey(button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ? SDL_SCANCODE_PAGEUP : SDL_SCANCODE_PAGEDOWN, false);
+		return;
+	}
+	if (m_screen == Screen::Saves && button == SDL_GAMEPAD_BUTTON_WEST) {
+		handleKey(SDL_SCANCODE_DELETE, false);
+		return;
+	}
 	m_heldKeys.insert(key);
 	handleKey(key, false);
 }

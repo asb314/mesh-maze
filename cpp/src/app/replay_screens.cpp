@@ -3,8 +3,6 @@
 
 #include "app/hud.h"
 #include "app/palette.h"
-#include "app/text_file.h"
-#include "core/blueprint_text.h"
 #include "core/language.h"
 
 #include <algorithm>
@@ -19,7 +17,6 @@ constexpr double kSpeeds[] = {0.25, 0.5, 1, 2, 4, 8};
 constexpr const char* kSpeedNames[] = {"× ¼", "× ½", "× 1", "× 2", "× 4", "× 8"};
 constexpr int kNormalSpeed = 2;
 constexpr double kLeapSeconds = 10;
-constexpr double kLeastKeptSeconds = 10; // las más cortas no se quedan a medias
 // El ratón se apuntó a tirones, los de los fotogramas de entonces: la vista los suaviza en este tiempo.
 constexpr double kLookSeconds = 0.03;
 
@@ -48,109 +45,6 @@ void App::saveRecording() {
 		m_savedSteps = m_recording.steps;
 	}
 	buildMenu();
-}
-
-// ---------------------------------------------------------------------------------------------
-// Dejarla a medias y seguir otro día
-// ---------------------------------------------------------------------------------------------
-
-// Una partida a medias es una grabación: para seguirla se juega sola, de un tirón, hasta donde se dejó. Solo hay una.
-std::string App::savedGamePath() const {
-	return m_savePath.empty() ? "" : folderOf(m_savePath) + "saved-game.txt";
-}
-
-void App::readSavedGame() {
-	m_savedGame = Recording::readHeader(loadText(savedGamePath(), kMaxSavedBytes).value_or(""));
-}
-
-// De qué laberinto es la partida: «campaign h41-nightmare», «daily 2026-12-26»... Lo lee readSource.
-std::string App::sourceOf() const {
-	switch (m_origin) {
-	case Origin::Campaign:
-		return "campaign " + campaignId();
-	case Origin::Random:
-		return "random " + m_session->blueprint().seed;
-	case Origin::Daily:
-		return "daily " + m_day;
-	case Origin::Own:
-		return "own " + levelIdOf(m_session->blueprint());
-	case Origin::Test:
-		break;
-	}
-	return "";
-}
-
-// Las muy cortas no: mirar un nivel un momento no borra la que había a medias.
-bool App::canKeepSession() const {
-	return m_session && !m_replay && !m_session->isFinished() && m_origin != Origin::Test && m_session->seconds() >= kLeastKeptSeconds && !m_recording.isTooLong() &&
-		   !m_savePath.empty();
-}
-
-void App::keepSession() {
-	if (!canKeepSession()) {
-		return;
-	}
-	Recording kept = m_recording;
-	kept.seconds = m_session->seconds();
-	kept.stars = 0;
-	kept.source = sourceOf();
-	kept.seal(*m_session);
-	saveText(savedGamePath(), kept.toText());
-}
-
-// Deja la partida apuntada al nivel de donde salió. False si no se entiende, o si ese nivel ya no está.
-bool App::readSource(const std::string& source) {
-	const std::size_t space = source.find(' ');
-	const std::string kind = source.substr(0, space);
-	const std::string name = space == std::string::npos ? "" : source.substr(space + 1);
-	m_levelIndex = -1;
-	if (kind == "campaign") {
-		const std::vector<Level>& levels = campaignLevels();
-		const auto level = std::find_if(levels.begin(), levels.end(), [&](const Level& other) { return other.id == name.substr(0, name.find('-')); });
-		m_origin = Origin::Campaign;
-		m_levelIndex = level == levels.end() ? -1 : static_cast<int>(level - levels.begin());
-		return m_levelIndex >= 0;
-	}
-	if (kind == "daily") {
-		m_origin = Origin::Daily;
-		m_day = name;
-		return true;
-	}
-	m_origin = kind == "own" ? Origin::Own : Origin::Random;
-	return kind == "own" || kind == "random";
-}
-
-void App::resumeGame() {
-	const std::optional<Recording> saved = Recording::fromText(loadText(savedGamePath(), kMaxSavedBytes).value_or(""));
-	if (!saved || !readSource(saved->source)) {
-		SDL_RemovePath(savedGamePath().c_str());
-		openScreen(Screen::Title);
-		return;
-	}
-	m_isMazeSaved = false;
-	m_library.refresh(); // al acabar uno propio se vuelve a la lista
-	startSession(saved->blueprint);
-	m_session = std::make_unique<Session>(saved->blueprint); // sin los trucos de ahora, que startSession ya ha puesto
-	Playback playback(*saved);
-	bool isSame = true;
-	while (const Order* order = isSame ? playback.next() : nullptr) {
-		isSame = giveOrder(*m_session, *order);
-		if (order->kind == Order::Kind::Step) {
-			m_track.record(*m_session);
-		}
-	}
-	if (!isSame) { // el juego ha cambiado desde entonces, y esas órdenes ya no llevan al mismo sitio
-		startSession(saved->blueprint);
-		m_notices.showCode(tr("The game has changed since you left this maze: it starts again"));
-		return;
-	}
-	m_recording.orders = saved->orders;
-	m_recording.steps = saved->steps;
-	command(cheatsOrder(m_cheats)); // los de ahora, no los de entonces
-	m_session->takeEvents();		// lo de en medio no suena
-	listenAnew();
-	showBrokenProps();
-	openScreen(Screen::Paused); // para situarse antes de que se mueva nadie
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -76,12 +76,18 @@ TEST_CASE("El juego empieza en inglés, y cambiar de idioma cambia los textos") 
 	CHECK(Progress().settings.language == Language::English);
 	CHECK(Progress::fromText("volume 7\n").settings.language == Language::English); // un progreso de antes
 	CHECK(tr("Play") == std::string("Play"));
-	CHECK(tr("Continue: level {}", 3) == "Continue: level 3");
+	CHECK(tr("Level {}", 3) == "Level 3");
+	CHECK(numberOf(0) == "L1M01");
+	CHECK(numberOf(25) == "L3M06"); // los dos números empiezan en 1
 	CHECK(trCount(1, "1 guard", "{} guards") == "1 guard");
 
 	const InSpanish spanish;
 	CHECK(tr("Play") == std::string("Jugar"));
-	CHECK(tr("Continue: level {}", 3) == "Continuar: nivel 3");
+	CHECK(tr("Level {}", 3) == "Nivel 3");
+	CHECK(numberOf(0) == "N1L01");
+	CHECK(numberOf(9) == "N1L10");
+	CHECK(numberOf(10) == "N2L01");
+	CHECK(numberOf(25) == "N3L06");
 	CHECK(trCount(2, "1 guard", "{} guards") == "2 vigilantes");
 	CHECK(tr("nothing like this") == std::string("nothing like this")); // sin traducir, se queda como está
 	CHECK(checkBlueprint(createEmptyBlueprint({4, 1, 4}))[0].text == "No hay camino del inicio a la salida");

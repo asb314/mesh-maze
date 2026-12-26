@@ -33,7 +33,10 @@ bool Menu::move(int columns, int rows) {
 		change(columns);
 		return true;
 	}
-	const int target = m_selected + columns + rows * m_columns;
+	int target = m_selected + columns + rows * m_columns;
+	while (m_columns == 1 && target >= 0 && target < static_cast<int>(m_items.size()) && !m_items[target].enabled) {
+		target += rows; // en una lista, las que no se pueden elegir se saltan
+	}
 	if (target < 0 || target >= static_cast<int>(m_items.size()) || !m_items[target].enabled) {
 		return false;
 	}

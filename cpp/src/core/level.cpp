@@ -103,7 +103,7 @@ int levelAfter(int levelIndex, bool byTheSecretExit) {
 }
 
 std::string numberOf(int levelIndex) {
-	return campaignLevels()[levelIndex].isHidden() ? "?" : std::to_string(levelIndex + 1);
+	return tr("L{}M{:02}", chapterOf(levelIndex) + 1, levelIndex % kMazesPerChapter + 1);
 }
 
 } // namespace meshmaze

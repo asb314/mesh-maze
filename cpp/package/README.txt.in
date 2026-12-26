@@ -19,6 +19,7 @@ KEYS
 	H                  hint (adds 15 seconds)
 	V                  walls as a mesh, solid or DOOM style
 	Esc                pause; from there, or at the end, you can save a recording of your run
+	F2, F3             save the game, and load one: there is room for ten
 	F11                full screen
 	An Xbox-style gamepad works too.
 
@@ -26,7 +27,7 @@ LANGUAGE / IDIOMA
 	The game starts in English. Para ponerlo en español: Options, Language.
 
 YOUR FILES
-	Progress, recordings and your own levels are in %APPDATA%\Mesh Maze. Delete that folder and this one to remove
+	Progress, saved games, recordings and your own levels are in %APPDATA%\Mesh Maze. Delete that folder and this one to remove
 	everything.
 
 IT NEEDS

@@ -210,6 +210,7 @@ if(MESH_MAZE_BUILD_APP)
 		src/app/floor_map.cpp
 		src/app/recording_library.cpp
 		src/app/replay_screens.cpp
+		src/app/save_screens.cpp
 		src/app/scene_builder.cpp
 		src/app/screens.cpp
 		src/app/script.cpp

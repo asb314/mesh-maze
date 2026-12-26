@@ -105,7 +105,14 @@ const std::vector<Level>& campaignLevels();
 // Qué nivel va después de ese, o -1 si no hay más. Por la salida secreta se va al oculto, y de este, al que seguía a aquel.
 int levelAfter(int levelIndex, bool byTheSecretExit);
 
-// Con qué número sale en la lista: el suyo o, si es oculto, «?».
+// En el juego van por niveles de diez laberintos, como los episodios de DOOM, que tenían nueve mapas. Cada elemento de
+// campaignLevels es uno de esos laberintos.
+inline constexpr int kMazesPerChapter = 10;
+inline int chapterOf(int levelIndex) { // desde 0
+	return levelIndex / kMazesPerChapter;
+}
+
+// Cómo se llama: «N3L06» es el sexto laberinto del tercer nivel. En inglés, «L3M06».
 std::string numberOf(int levelIndex);
 
 } // namespace meshmaze

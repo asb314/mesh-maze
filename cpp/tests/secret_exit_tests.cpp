@@ -143,11 +143,9 @@ TEST_CASE("Cada nivel oculto está detrás de una salida secreta, y al final de 
 		if (levels[i].isHidden()) {
 			++hidden;
 			CHECK(createBlueprint(levels[indexOf(levels[i].hiddenBehind)]).secretExit >= 0);
-			CHECK(numberOf(i) == "?");
 			CHECK(levelAfter(i, false) == indexOf(levels[i].hiddenBehind) + 1); // se sigue por donde se iba
 		} else {
 			CHECK(hidden == 0);
-			CHECK(numberOf(i) == std::to_string(i + 1));
 		}
 	}
 	CHECK(hidden == 1);

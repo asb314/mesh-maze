@@ -19,14 +19,20 @@ void RecordingLibrary::refresh() {
 	std::stable_sort(m_files.begin(), m_files.end(), [](const RecordingFile& a, const RecordingFile& b) { return a.savedAt > b.savedAt; });
 }
 
-std::string RecordingLibrary::save(const Recording& recording) {
+bool RecordingLibrary::isEmpty() const {
+	return listTexts(m_folder).empty();
+}
+
+std::string RecordingLibrary::save(const Recording& recording, std::string name) {
 	if (m_folder.empty()) {
 		return "";
 	}
 	SDL_CreateDirectory(m_folder.c_str());
-	std::string name = makeFileName(recording.title);
-	if (!name.ends_with(recording.date)) { // el laberinto del día ya la lleva
-		name += "-" + recording.date;
+	if (name.empty()) {
+		name = makeFileName(recording.title);
+		if (!name.ends_with(recording.date)) { // el laberinto del día ya la lleva
+			name += "-" + recording.date;
+		}
 	}
 	const std::string path = findFreePath(m_folder, name);
 	return saveText(path, recording.toText()) ? path : "";
@@ -39,6 +45,14 @@ std::optional<Recording> RecordingLibrary::load(const std::string& path) const {
 void RecordingLibrary::remove(const std::string& path) {
 	SDL_RemovePath(path.c_str());
 	refresh();
+}
+
+void RecordingLibrary::markUnreadable(const std::string& path) {
+	for (RecordingFile& file : m_files) {
+		if (file.path == path) {
+			file.header.reset();
+		}
+	}
 }
 
 const RecordingFile* RecordingLibrary::find(const std::string& path) const {

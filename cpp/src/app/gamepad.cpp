@@ -123,6 +123,7 @@ std::string nameControls(std::string text, const Gamepad& gamepad, bool useGamep
 		{"{pause}", "Esc", SDL_GAMEPAD_BUTTON_START},
 		{"{select}", tr("Enter"), SDL_GAMEPAD_BUTTON_SOUTH},
 		{"{back}", "Esc", SDL_GAMEPAD_BUTTON_EAST},
+		{"{delete}", tr("Del"), SDL_GAMEPAD_BUTTON_WEST},
 		{"{look}", tr("Mouse"), SDL_GAMEPAD_BUTTON_INVALID},
 	};
 	for (const ControlName& control : controls) {
