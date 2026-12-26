@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <stdexcept>
 
 namespace meshmaze {
@@ -117,13 +118,14 @@ namespace {
 
 void checkFrame() {
 	if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-		throw std::runtime_error("The graphics card cannot draw the reflections");
+		throw std::runtime_error("The graphics card cannot draw outside the window");
 	}
 }
 
 } // namespace
 
 OffscreenCanvas::OffscreenCanvas(int imageCount) : m_images(imageCount) {
+	glGetIntegerv(GL_MAX_SAMPLES, &m_mostSamples);
 	glGenFramebuffers(1, &m_frame);
 	glGenRenderbuffers(1, &m_color);
 	glGenRenderbuffers(1, &m_depth);
@@ -143,18 +145,19 @@ OffscreenCanvas::~OffscreenCanvas() {
 	glDeleteFramebuffers(1, &m_frame);
 }
 
-void OffscreenCanvas::start(int width, int height) {
-	constexpr int kSamples = 4;
+void OffscreenCanvas::start(int width, int height, int samples) {
+	samples = std::min(samples, m_mostSamples);
 	glBindFramebuffer(GL_FRAMEBUFFER, m_frame);
-	if (width == m_width && height == m_height) {
+	if (width == m_width && height == m_height && samples == m_samples) {
 		return;
 	}
+	m_samples = samples;
 	m_width = width;
 	m_height = height;
 	glBindRenderbuffer(GL_RENDERBUFFER, m_color);
-	glRenderbufferStorageMultisample(GL_RENDERBUFFER, kSamples, GL_RGBA8, width, height);
+	glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_RGBA8, width, height);
 	glBindRenderbuffer(GL_RENDERBUFFER, m_depth);
-	glRenderbufferStorageMultisample(GL_RENDERBUFFER, kSamples, GL_DEPTH_COMPONENT24, width, height);
+	glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_DEPTH_COMPONENT24, width, height);
 	glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, m_color);
 	glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, m_depth);
 	checkFrame();

@@ -143,8 +143,9 @@ public:
 	OffscreenCanvas(const OffscreenCanvas&) = delete;
 	OffscreenCanvas& operator=(const OffscreenCanvas&) = delete;
 
-	// Lo que se dibuje a partir de ahora va aquí, y no a la ventana. Le da esas medidas, en píxeles.
-	void start(int width, int height);
+	// Lo que se dibuje a partir de ahora va aquí, y no a la ventana. Le da esas medidas, en píxeles, y con varias muestras en cada uno: al
+	// guardarlo se hace la media, y así los bordes salen suaves. Con 0, sin eso. Si la tarjeta no da para tantas, las que pueda.
+	void start(int width, int height, int samples);
 	// Guarda ese trozo en una de las imágenes, y vuelve a la ventana.
 	void finish(int image, int left, int bottom, int width, int height);
 
@@ -153,7 +154,6 @@ public:
 	int height() const { return m_height; }
 
 private:
-	// Se dibuja con cuatro muestras por píxel, como en la ventana, y al guardarlo se hace la media: así los bordes salen suaves.
 	GLuint m_frame = 0;
 	GLuint m_color = 0;
 	GLuint m_depth = 0;
@@ -166,6 +166,8 @@ private:
 	std::vector<Image> m_images;
 	int m_width = 0;
 	int m_height = 0;
+	int m_samples = 0;
+	int m_mostSamples = 0;
 };
 
 } // namespace meshmaze

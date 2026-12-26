@@ -84,6 +84,9 @@ App::App(SDL_Window* window, const std::string& savePath, bool isLocal)
 		m_scores = ScoreTable::fromText(loadText(scoresPath()).value_or(""));
 	}
 	applySettings();
+	if (!m_progress.settings.fullscreen) {
+		resizeWindow();
+	}
 	openScreen(Screen::Title);
 }
 
@@ -93,7 +96,7 @@ void App::applySettings() {
 	m_sounds.setVolume(m_progress.settings.volume);
 	m_sounds.setMusicVolume(m_progress.settings.music);
 	m_sounds.setMusic(m_progress.settings.musicStyle, m_song);
-	SDL_SetWindowFullscreen(m_window, m_progress.settings.fullscreen);
+	applyGraphics();
 }
 
 void App::save() const {
@@ -894,6 +897,11 @@ void App::handleEvent(const SDL_Event& event) {
 			m_isRunning = false;
 		}
 		break;
+	case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+		if (m_screen == Screen::Graphics) {
+			buildMenu(); // dice cuánto mide
+		}
+		break;
 	case SDL_EVENT_WINDOW_FOCUS_LOST:
 		// Al cambiar de ventana se pausa, y se sueltan las teclas: su «soltar» ya no llegaría.
 		m_heldKeys.clear();
@@ -1241,6 +1249,7 @@ void App::goBack() {
 		m_newScore.reset();
 		break;
 	case Screen::Cheats:
+	case Screen::Graphics:
 		openScreen(Screen::Options);
 		break;
 	case Screen::OwnLevel:
@@ -1445,8 +1454,11 @@ void App::update(double seconds) {
 	updateAmbience();
 	readSticks(seconds);
 	play(seconds);
-	if (m_company) {
+	// Una vez por paso como mucho: a más fotogramas por segundo no hay nada nuevo que contar.
+	m_sendWait = std::max(m_sendWait - seconds, -kStepSeconds);
+	if (m_company && m_sendWait <= 0) {
 		m_company->send();
+		m_sendWait += kStepSeconds;
 	}
 }
 
@@ -1513,10 +1525,18 @@ void App::draw() {
 	height = std::min(height, width * 3 / 4);
 	m_band = (fullHeight - height) / 2;
 
+	countFrame();
 	if (m_editor && !m_session) {
 		drawEditor(width, height);
-		return;
+	} else {
+		drawGame(width, height);
 	}
+	if (m_progress.settings.showFps && m_framesPerSecond > 0) {
+		drawFps();
+	}
+}
+
+void App::drawGame(int width, int height) {
 	// El camino lo enseñan la pista, en el suelo y en las teclas encendidas, y la flecha del truco. Buscarlo cuesta: se hace una
 	// vez para todos.
 	const bool hasHint = isInControl() && m_session->isHintVisible();
@@ -1588,7 +1608,7 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 		const std::optional<Stance> ghost = m_ghost && m_progress.settings.showGhost && !m_replay ? m_ghost->stanceAt(clock) : std::nullopt;
 		scene = buildPlayScene(*m_session, hint, m_progress.settings.view, m_progress.settings.reflections, m_pending / kStepSeconds, m_time, ghost);
 		scene.camera.look = shownLook();
-		scene.camera.zoom = zoomFactor();
+		scene.camera.zoom = zoomFactor() * std::tan(kFieldOfView / 2) / std::tan(m_progress.settings.fieldOfView * std::numbers::pi / 360);
 		for (Figure& figure : scene.figures) {
 			figure.stance.position[1] -= figure.kind == FigureKind::Held ? 0.8 * m_zoom : 0; // el arma se baja, para que no tape
 		}

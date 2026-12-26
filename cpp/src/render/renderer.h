@@ -113,6 +113,13 @@ private:
 // shaders.h).
 double flashlightAt(const Scene& scene, const Vec3& point);
 
+// Cómo se dibuja: lo que se elige en Opciones, Gráficos.
+struct DrawQuality {
+	double scale = 1; // a cuántos píxeles, por cada uno de los que ocupa: con 0.5, la mitad a lo ancho y a lo alto
+	int samples = 4;  // por píxel, para suavizar los bordes
+	double gamma = 1; // con más de 1, lo oscuro se aclara
+};
+
 // Dibuja el mundo en 3D. Los menús y el texto van aparte, en Canvas.
 class Renderer {
 public:
@@ -131,6 +138,7 @@ public:
 	void setProps(const Blueprint& plan, const std::vector<Prop>& broken = {});
 	// Y con la niebla. `lights` es la luz que hay de verdad en cada celda.
 	void setFog(const Blueprint& plan, const std::vector<Light>& lights); // y el agua
+	void setQuality(const DrawQuality& quality) { m_quality = quality; }
 	// Borra la ventana y dibuja en ese trozo. `lineScale` son los píxeles por unidad de grosor.
 	void draw(const Scene& scene, const Viewport& view, float lineScale);
 
@@ -158,6 +166,7 @@ private:
 	ShaderProgram m_figureProgram;
 	ShaderProgram m_paneProgram;
 	ShaderProgram m_mirrorProgram;
+	ShaderProgram m_screenProgram;
 	VertexList m_walls;
 	VertexList m_doors; // doce vértices por puerta: dos hojas de dos triángulos
 	VertexList m_lines;
@@ -179,6 +188,9 @@ private:
 	GLuint m_fogMap = 0;
 	Cell m_fogSize = {0, 0, 0};
 	OffscreenCanvas m_reflections{kMostReflections}; // donde se dibujan los reflejos, cada uno en su imagen
+	OffscreenCanvas m_picture{1};					 // y la vista entera, antes de llevarla a la ventana
+	GLuint m_empty = 0;								 // para dibujar algo que no necesita vértices
+	DrawQuality m_quality;
 };
 
 } // namespace meshmaze

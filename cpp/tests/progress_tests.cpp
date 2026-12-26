@@ -13,6 +13,15 @@ TEST_CASE("Lo guardado se lee igual") {
 	progress.settings.showGhost = false;
 	progress.settings.reflections = false;
 	progress.settings.hasFriendlyFire = false;
+	progress.settings.windowWidth = 1600;
+	progress.settings.windowHeight = 900;
+	progress.settings.resolution = 70;
+	progress.settings.smoothing = 0;
+	progress.settings.brightness = 8;
+	progress.settings.fieldOfView = 90;
+	progress.settings.vsync = false;
+	progress.settings.frameLimit = 144;
+	progress.settings.showFps = true;
 	progress.difficulty = Difficulty::Hard;
 	progress.freeMaze.size = 9;
 	progress.freeMaze.gravity = true;
@@ -37,6 +46,15 @@ TEST_CASE("Lo guardado se lee igual") {
 	CHECK(loaded.settings.musicStyle == MusicStyle::Thrash);
 	CHECK_FALSE(loaded.settings.voices);
 	CHECK_FALSE(loaded.settings.hasFriendlyFire);
+	CHECK(loaded.settings.windowWidth == 1600);
+	CHECK(loaded.settings.windowHeight == 900);
+	CHECK(loaded.settings.resolution == 70);
+	CHECK(loaded.settings.smoothing == 0);
+	CHECK(loaded.settings.brightness == 8);
+	CHECK(loaded.settings.fieldOfView == 90);
+	CHECK_FALSE(loaded.settings.vsync);
+	CHECK(loaded.settings.frameLimit == 144);
+	CHECK(loaded.settings.showFps);
 	CHECK(Progress::fromText("music 5\n").settings.musicStyle == MusicStyle::Heavy); // los ficheros de antes de que hubiera estilos
 	CHECK(loaded.settings.view == WallView::Doom);
 	CHECK(loaded.settings.is3dMap);
@@ -136,4 +154,18 @@ TEST_CASE("Los niveles hechos a mano no cierran el paso a los que van detrás") 
 	}
 	// Los del final, uno detrás del otro, se abren a la vez.
 	CHECK(progress.isUnlocked(static_cast<int>(levels.size()) - 2));
+}
+
+TEST_CASE("Los gráficos que no valen se cambian por lo más parecido") {
+	const Settings settings = Progress::fromText("resolution 3\nsmoothing 7\nframelimit 9999\nfieldofview 400\nbrightness -4\nwindow 12\n").settings;
+	CHECK(settings.resolution == 50);
+	CHECK(settings.smoothing == 8);
+	CHECK(settings.frameLimit == 240);
+	CHECK(settings.fieldOfView == kWidestView);
+	CHECK(settings.brightness == 0);
+	CHECK(settings.windowWidth == 1280); // hacen falta los dos números
+
+	CHECK(stepIn(kResolutions, 100, -1) == 90);
+	CHECK(stepIn(kResolutions, 50, -1) == 50); // no da la vuelta
+	CHECK(stepIn(kFrameLimits, 0, 1) == 30);
 }

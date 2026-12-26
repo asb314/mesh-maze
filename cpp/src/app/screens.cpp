@@ -272,6 +272,9 @@ void App::buildMenu() {
 	case Screen::Cheats:
 		buildCheatsMenu();
 		break;
+	case Screen::Graphics:
+		buildGraphicsMenu();
+		break;
 	case Screen::Won:
 		buildWonMenu();
 		break;
@@ -362,6 +365,7 @@ void App::buildOptionsMenu() {
 		{tr("Language"), {}, kLanguageNames[static_cast<int>(settings.language)], apply([](Settings& s, int step) {
 			 s.language = cycle(s.language, step, kLanguageCount);
 		 })},
+		{tr("Graphics"), [this] { openScreen(Screen::Graphics); }},
 		{tr("Volume"), {}, std::to_string(settings.volume), apply([](Settings& s, int step) {
 			 s.volume = std::clamp(s.volume + step, 0, 10);
 		 })},
@@ -383,17 +387,11 @@ void App::buildOptionsMenu() {
 		{tr("View"), {}, nameView(settings.view), apply([](Settings& s, int step) {
 			 s.view = cycle(s.view, step, kWallViewCount);
 		 })},
-		{tr("Reflections"), {}, yesOrNo(settings.reflections), apply([](Settings& s, int) {
-			 s.reflections = !s.reflections;
-		 })},
 		{tr("Key lights"), {}, yesOrNo(settings.keyLights), apply([](Settings& s, int) {
 			 s.keyLights = !s.keyLights;
 		 })},
 		{tr("Ghost of your best run"), {}, yesOrNo(settings.showGhost), apply([](Settings& s, int) {
 			 s.showGhost = !s.showGhost;
-		 })},
-		{tr("Full screen"), {}, yesOrNo(settings.fullscreen), apply([](Settings& s, int) {
-			 s.fullscreen = !s.fullscreen;
 		 })},
 	};
 	if (!isTogether()) { // en compañía no valen
@@ -843,6 +841,9 @@ void App::drawScreen() {
 		break;
 	case Screen::Cheats:
 		drawCheats();
+		break;
+	case Screen::Graphics:
+		drawGraphics();
 		break;
 	case Screen::FreeMaze:
 		m_canvas.drawText(tr("Random maze"), 44, middle, 34, palette::kText, Align::Center);

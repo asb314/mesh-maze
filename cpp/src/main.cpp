@@ -77,8 +77,16 @@ void saveShot(SDL_Window* window, const std::string& path) {
 	SDL_DestroySurface(image);
 }
 
+// Espera lo que falte para el próximo fotograma. `next` es cuándo toca, y lo lleva quien llama.
+void waitForFrame(Uint64& next, double frameSeconds) {
+	const Uint64 now = SDL_GetTicksNS();
+	next = std::max(next + static_cast<Uint64>(frameSeconds * 1e9), now);
+	SDL_DelayPrecise(next - now);
+}
+
 void runGame(SDL_Window* window, const Arguments& arguments) {
 	App app(window, arguments.dataPath, arguments.isLocal);
+	Uint64 next = 0;
 	Uint64 previous = SDL_GetTicksNS();
 	while (app.isRunning()) {
 		SDL_Event event;
@@ -90,11 +98,16 @@ void runGame(SDL_Window* window, const Arguments& arguments) {
 		app.update(std::min(0.1, static_cast<double>(now - previous) / 1e9));
 		previous = now;
 		app.draw();
-		SDL_GL_SwapWindow(window); // enseña lo dibujado y espera al siguiente refresco de la pantalla
+		SDL_GL_SwapWindow(window); // enseña lo dibujado y, si se ha elegido, espera al siguiente refresco de la pantalla
+		if (app.frameLimit() > 0) {
+			waitForFrame(next, 1.0 / app.frameLimit());
+		}
 		if (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) {
 			SDL_Delay(50); // minimizada no hay refresco al que esperar: así no gasta procesador
 		}
 	}
+	app.rememberWindow();
+	app.save();
 }
 
 void runScript(SDL_Window* window, const Arguments& arguments) {
@@ -123,10 +136,7 @@ void runScript(SDL_Window* window, const Arguments& arguments) {
 		app.update(kFrameSeconds);
 		app.draw();
 		if (app.needsRealTime()) {
-			const auto frame = static_cast<Uint64>(kFrameSeconds * 1e9);
-			const Uint64 now = SDL_GetTicksNS();
-			next = std::max(next + frame, now);
-			SDL_DelayPrecise(next - now);
+			waitForFrame(next, kFrameSeconds);
 		}
 	}
 	if (glGetError() != GL_NO_ERROR) {
@@ -152,9 +162,7 @@ void run(const Arguments& arguments) {
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
-	SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1); // bordes suaves
-	SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 4);
+	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0); // el laberinto se dibuja aparte (Renderer::draw): a la ventana solo llega la imagen
 	const SDL_WindowFlags flags =
 		SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (isScript ? SDL_WINDOW_HIDDEN : 0);
 	const std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)> window(
@@ -169,7 +177,6 @@ void run(const Arguments& arguments) {
 	if (!context || !loadGl()) {
 		fail("A graphics card with OpenGL 3.3 is needed");
 	}
-	SDL_GL_SetSwapInterval(isScript ? 0 : 1);
 	if (isScript) {
 		runScript(window.get(), arguments);
 	} else {

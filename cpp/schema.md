@@ -111,7 +111,7 @@ cpp/
 | `render/camera.h` | `Camera`: desde dónde se mira, y en qué punto de la pantalla cae cada cosa (`viewProjectionOf`) |
 | `render/reflection.h` | los reflejos: dónde está cada espejo y cada charco (`Mirror`), la cámara al otro lado (`reflectedViewProjection`) y cuáles se dibujan (`listReflections`) |
 | `render/shaders.h` | los programas de la tarjeta gráfica (GLSL) |
-| `render/renderer.h` | `Scene`, lo que hay que dibujar, y `Renderer`, que lo dibuja en 3D |
+| `render/renderer.h` | `Scene`, lo que hay que dibujar, y `Renderer`, que lo dibuja en 3D: primero en una imagen aparte, según `DrawQuality`, y luego en la ventana |
 | `render/texture_maker.h` | ladrillo, piedra, metal, madera y azulejo, pintados con código |
 | `render/prop_maker.h` | la forma de cada objeto, de cada fuente y del marco de cada ventana, con triángulos (`buildProps`) |
 | `render/figure.h` | los vigilantes, las arañas, los personajes, las armas, los barriles y las chispas: qué hoja de dibujos usa cada uno, y qué dibujo toca y dónde se pone (`placeBoard`) |
@@ -128,6 +128,7 @@ cpp/
 | `app/app.h` | `App`: pantalla actual, entrada, partida y ajustes |
 | `app/gamepad.h` | `Gamepad`: el mando, y el nombre de cada tecla o botón para los textos |
 | `app/screens.cpp` | los menús de `App` |
+| `app/graphics_screen.cpp` | Opciones, Gráficos, en `App`: la ventana, la resolución, los fotogramas por segundo... |
 | `app/replay_screens.cpp` | las grabaciones, en `App`: guardarlas, la lista y verlas |
 | `app/score_screens.cpp` | los nombres y las puntuaciones, en `App`: pedir el nombre al acabar (`openResult`, `acceptName`) y ver las tablas |
 | `app/save_screens.cpp` | las partidas guardadas, en `App`: guardar (`saveGame`), la lista de diez y cargar; y la que se queda a medias al salir (`keepSession`, `resumeGame`) |

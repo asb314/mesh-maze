@@ -31,7 +31,7 @@ crystals and beating the target time. They can be won in different runs.
 | `Esc` | `Start` | pause |
 | `F2` | | save the game (also in the pause menu) |
 | `F3` | | load a [saved game](#saved-games) |
-| `F11` | | full screen |
+| `F11` | | full screen (also in [Graphics](#graphics)) |
 
 The four tools are in the bar at the bottom right, in the order of their numbers, and it shows which ones are on. The gas mask
 is the fifth one, only in the levels where there is gas, and it is dim until you find it.
@@ -1197,7 +1197,7 @@ puddles, most of them under the drainpipes and on stone floors, and they reflect
 - A shot in the glass breaks it, and so does a blast next to it. The frame stays on the wall.
 - A mirror seen in another mirror is plain silver.
 - Each reflection means drawing the maze once more, so there are three at most, the nearest ones; the others are plain
-  silver, or still water. If the game does not run smoothly, turn them off in "Options" → "Reflections".
+  silver, or still water. If the game does not run smoothly, turn them off in "Options" → "Graphics".
 
 Where they go is in `placeReflections` (`src/core/prop.cpp`); how they are drawn, in `src/render/reflection.h`, and the glass
 and the water, in `kMirrorFragment` (`src/render/shaders.h`).
@@ -1266,6 +1266,31 @@ program when you build it. Nobody has read the phrases aloud: a program,
 rubberduck](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx), and the rest, from
 [Freedoom](https://freedoom.github.io), like the drawings. `tools/make_sounds.py` makes them all: run it again if you
 change a phrase in `src/core/talk.cpp` or its translation. All the other sounds are computed when the game starts.
+
+### Graphics
+
+"Options" → "Graphics". From the pause menu you see the maze behind while you change them.
+
+| Setting | What it does |
+|---|---|
+| Screen | in a window, or full screen, which is also `F11`. Full screen does not change the resolution of the monitor, so switching to another program is instant |
+| Window size | the usual ones that fit on your screen. You can also drag the edges, and it opens the next time as you left it |
+| Resolution | how many pixels the maze is drawn with, out of a hundred of those it takes up: from 50 to 150. Texts and menus are always sharp |
+| Smooth edges | samples per pixel (MSAA): none, 2, 4 or 8 |
+| Reflections | in [mirrors and puddles](#mirrors-and-puddles) |
+| Brightness | with less than 5, darker; with more, dark places are easier to see |
+| Field of view | degrees from top to bottom, from 50 to 95. The usual 75 are about 107 from side to side on a 16:9 screen. If moving makes you dizzy, try more |
+| V-Sync | waits for the screen to show each frame. Without it the image can tear, but it answers a bit sooner |
+| Frame limit | frames per second at most. With 30, a laptop gets less hot and the battery lasts longer |
+| Show the fps | the frames per second, at the top left |
+
+If the game does not run smoothly, lower the resolution first: at half, the graphics card has a quarter of the pixels to paint.
+
+These only change what you see: guards, distances and times are the same. In a game [with other people](#playing-together), each
+computer has its own.
+
+The maze is drawn on an image apart, with the chosen pixels, and then stretched over the window (`Renderer::draw`). The menu is in
+`src/app/graphics_screen.cpp`.
 
 ## Build
 

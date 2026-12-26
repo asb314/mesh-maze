@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cstdlib>
 #include <iomanip>
 #include <sstream>
 
@@ -130,6 +131,12 @@ int Progress::mostStars() const {
 	return total;
 }
 
+int stepIn(std::span<const int> choices, int value, int step) {
+	const auto nearest = std::min_element(choices.begin(), choices.end(), [value](int one, int other) { return std::abs(one - value) < std::abs(other - value); });
+	const auto place = nearest - choices.begin() + step;
+	return choices[static_cast<std::size_t>(std::clamp<std::ptrdiff_t>(place, 0, std::ssize(choices) - 1))];
+}
+
 std::string Progress::toText() const {
 	std::ostringstream text;
 	text << std::fixed << std::setprecision(2);
@@ -157,6 +164,14 @@ std::string Progress::toText() const {
 	text << "keylights " << settings.keyLights << '\n';
 	text << "view " << static_cast<int>(settings.view) << '\n';
 	text << "reflections " << settings.reflections << '\n';
+	text << "window " << settings.windowWidth << ' ' << settings.windowHeight << '\n';
+	text << "resolution " << settings.resolution << '\n';
+	text << "smoothing " << settings.smoothing << '\n';
+	text << "brightness " << settings.brightness << '\n';
+	text << "fieldofview " << settings.fieldOfView << '\n';
+	text << "vsync " << settings.vsync << '\n';
+	text << "framelimit " << settings.frameLimit << '\n';
+	text << "showfps " << settings.showFps << '\n';
 	text << "map3d " << settings.is3dMap << '\n';
 	text << "ghost " << settings.showGhost << '\n';
 	text << "skill " << static_cast<int>(skill) << '\n';
@@ -245,6 +260,23 @@ Progress Progress::fromText(const std::string& text) {
 			settings.view = static_cast<WallView>(std::clamp(value, 0, kWallViewCount - 1));
 		} else if (name == "reflections") {
 			settings.reflections = value != 0;
+		} else if (name == "window" && values.size() >= 2) {
+			settings.windowWidth = std::clamp(values[0], 100, 20000);
+			settings.windowHeight = std::clamp(values[1], 100, 20000);
+		} else if (name == "resolution") {
+			settings.resolution = stepIn(kResolutions, value, 0);
+		} else if (name == "smoothing") {
+			settings.smoothing = stepIn(kSmoothings, value, 0);
+		} else if (name == "brightness") {
+			settings.brightness = std::clamp(value, 0, 10);
+		} else if (name == "fieldofview") {
+			settings.fieldOfView = std::clamp(value, kNarrowestView, kWidestView);
+		} else if (name == "vsync") {
+			settings.vsync = value != 0;
+		} else if (name == "framelimit") {
+			settings.frameLimit = stepIn(kFrameLimits, value, 0);
+		} else if (name == "showfps") {
+			settings.showFps = value != 0;
 		} else if (name == "map3d") {
 			settings.is3dMap = value != 0;
 		} else if (name == "ghost") {

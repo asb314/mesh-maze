@@ -6,6 +6,7 @@
 #include "core/skill.h"
 
 #include <map>
+#include <span>
 #include <string>
 
 namespace meshmaze {
@@ -33,7 +34,25 @@ struct Settings {
 	bool is3dMap = false; // el mapa, entero y en 3D; si no, por plantas
 	bool showGhost = true; // ver por dónde iba la mejor partida (ghost.h)
 	bool hasFriendlyFire = true; // en las partidas en compañía que cree: los disparos también hieren a las demás personas
+	// Los gráficos.
+	int windowWidth = 1280; // de la ventana, cuando no está a pantalla completa
+	int windowHeight = 720;
+	int resolution = 100;	  // a cuántos píxeles se dibuja el laberinto, de cada cien que ocupa
+	int smoothing = 4;		  // muestras por píxel, para que los bordes salgan suaves; 0, ninguna
+	int brightness = 5;		  // de 0 a 10; con 5 no se cambia nada
+	int fieldOfView = 75;	  // en grados, de arriba abajo; solo es para verlo: en la partida no cambia nada
+	bool vsync = true;		  // esperar a la pantalla para enseñar cada fotograma
+	int frameLimit = 0;		  // fotogramas por segundo, como mucho; 0, sin límite
+	bool showFps = false;
 };
+// Lo que se puede elegir de lo que no vale cualquier número.
+inline constexpr int kResolutions[] = {50, 60, 70, 80, 90, 100, 125, 150};
+inline constexpr int kSmoothings[] = {0, 2, 4, 8};
+inline constexpr int kFrameLimits[] = {0, 30, 60, 120, 144, 240};
+inline constexpr int kNarrowestView = 50;
+inline constexpr int kWidestView = 95;
+// El que está `step` puestos más allá en una de esas listas. Si `value` no está, se cuenta desde el más parecido.
+int stepIn(std::span<const int> choices, int value, int step);
 
 struct LevelRecord {
 	unsigned stars = 0;	   // suma de Star (session.h)

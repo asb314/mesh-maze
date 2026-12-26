@@ -239,6 +239,7 @@ Renderer::Renderer()
 	  m_figureProgram(std::string(shaders::kVersion) + shaders::kFigureVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kFigureFragment),
 	  m_paneProgram(std::string(shaders::kVersion) + shaders::kPaneVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kNoise + shaders::kLandscape + shaders::kPaneFragment),
 	  m_mirrorProgram(std::string(shaders::kVersion) + shaders::kMirrorVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kNoise + shaders::kMirrorFragment),
+	  m_screenProgram(std::string(shaders::kVersion) + shaders::kScreenVertex, std::string(shaders::kVersion) + shaders::kScreenFragment),
 	  m_walls(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}, {"layers", 2}, {"detail", 1}, {"glows", 2}, {"lightLow", 4}, {"lightHigh", 4}}),
 	  m_doors(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}}),
 	  m_lines(m_lineProgram, {{"from", 3}, {"to", 3}, {"color", 4}}, true),
@@ -251,6 +252,7 @@ Renderer::Renderer()
 	glEnable(GL_PROGRAM_POINT_SIZE); // deja que el sombreador elija el tamaño de cada punto
 	createTextures();
 	createSheets();
+	glGenVertexArrays(1, &m_empty);
 	glGenTextures(1, &m_fogMap);
 	setFog({}, {});
 }
@@ -577,6 +579,7 @@ void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode) {
 	m_wallProgram.set("colorMap", 0);
 	m_wallProgram.set("normalMap", 1);
 	m_wallProgram.set("jointReach", toFloat(kJointReach));
+	m_wallProgram.set("lineWidth", toFloat(m_quality.scale));
 	glActiveTexture(GL_TEXTURE1);
 	glBindTexture(GL_TEXTURE_2D_ARRAY, m_normalMap);
 	glActiveTexture(GL_TEXTURE0);
@@ -730,8 +733,12 @@ void Renderer::drawWorld(const Scene& scene, const Matrix& matrix, const Viewpor
 	drawGuides(scene, matrix, view, lineScale, true);
 }
 
-void Renderer::draw(const Scene& scene, const Viewport& view, float lineScale) {
+// Primero en una imagen aparte, con los píxeles que se hayan elegido. Luego esa imagen se lleva a su sitio en la ventana, estirada o encogida.
+void Renderer::draw(const Scene& scene, const Viewport& place, float lineScale) {
+	const auto toPixels = [this](int size) { return std::max(1, static_cast<int>(std::lround(size * m_quality.scale))); };
+	const Viewport view = {0, 0, toPixels(place.width), toPixels(place.height)};
 	const auto& [left, bottom, width, height] = view;
+	lineScale *= static_cast<float>(m_quality.scale);
 	m_lines.setData(scene.lines.data(), scene.lines.size());
 	m_points.setData(scene.points.data(), scene.points.size());
 	m_solids.setData(scene.solids.data(), scene.solids.size());
@@ -747,12 +754,13 @@ void Renderer::draw(const Scene& scene, const Viewport& view, float lineScale) {
 	glEnable(GL_SCISSOR_TEST);
 	for (std::size_t i = 0; i < reflections.size(); ++i) {
 		const Viewport& zone = reflections[i].zone;
-		m_reflections.start(left + width, bottom + height);
+		m_reflections.start(width, height, m_quality.samples);
 		drawReflection(scene, reflections[i], view, lineScale);
 		m_reflections.finish(static_cast<int>(i), zone.left, zone.bottom, zone.width, zone.height);
 	}
 	glDisable(GL_SCISSOR_TEST);
 
+	m_picture.start(width, height, m_quality.samples);
 	glViewport(left, bottom, width, height);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	glScissor(left, bottom, width, height); // nada se sale del trozo
@@ -770,6 +778,19 @@ void Renderer::draw(const Scene& scene, const Viewport& view, float lineScale) {
 		glDrawArrays(GL_TRIANGLES, 0, m_solids.count());
 	}
 	glDisable(GL_SCISSOR_TEST);
+	m_picture.finish(0, left, bottom, width, height);
+
+	glClear(GL_COLOR_BUFFER_BIT);
+	glViewport(place.left, place.bottom, place.width, place.height);
+	glDisable(GL_BLEND);
+	glDisable(GL_DEPTH_TEST);
+	m_screenProgram.use();
+	m_screenProgram.set("gamma", static_cast<float>(m_quality.gamma));
+	m_screenProgram.set("picture", 0);
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, m_picture.texture(0));
+	glBindVertexArray(m_empty);
+	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 }
 
 } // namespace meshmaze

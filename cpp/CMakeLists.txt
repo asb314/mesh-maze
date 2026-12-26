@@ -247,6 +247,7 @@ if(MESH_MAZE_BUILD_APP)
 		src/app/save_screens.cpp
 		src/app/score_screens.cpp
 		src/app/company_screens.cpp
+		src/app/graphics_screen.cpp
 		src/app/scene_builder.cpp
 		src/app/screens.cpp
 		src/app/script.cpp

@@ -247,6 +247,7 @@ uniform int crack;       // 1, una pared agrietada; 2, el boquete que deja al ca
 uniform sampler2DArray colorMap;  // color y brillo
 uniform sampler2DArray normalMap; // relieve y distancia a la junta más cercana
 uniform float jointReach;         // la distancia que en normalMap vale 1
+uniform float lineWidth;          // los píxeles que mide aquí uno de la ventana (DrawQuality::scale)
 out vec4 fragment;
 
 const int CRACK = 1;
@@ -267,14 +268,19 @@ const float FAILING_LAMP_GLOW = 5.0;
 // Cuánto tapa en la malla cada pared visible lo que tiene detrás: 0 nada, 1 todo.
 const float PANEL_OPACITY = 0.4;
 
+// Una línea fina, a `gap` píxeles de su centro: 1 encima y 0 fuera. A menos resolución no puede ser más fina que un píxel: se hace más tenue,
+// y así desde lejos se ve igual.
+float drawLine(float gap) {
+	return min(lineWidth, 1.0) * (1.0 - clamp(gap / max(lineWidth, 1.0) - 0.4, 0.0, 1.0));
+}
+
 // Cuadrícula de `divisions` × `divisions` líneas finas: 1 sobre una línea y 0 fuera.
 float grid(float divisions) {
 	vec2 scaled = vUv * divisions;
 	vec2 pixel = max(fwidth(scaled), 1e-5);
 	vec2 gap = abs(fract(scaled - 0.5) - 0.5) / pixel;
-	float line = 1.0 - clamp(min(gap.x, gap.y) - 0.4, 0.0, 1.0);
 	// De lejos las líneas se juntan: se pasa a su media, para que no parpadeen.
-	return mix(line, 0.2, smoothstep(0.25, 0.7, max(pixel.x, pixel.y)));
+	return mix(drawLine(min(gap.x, gap.y)), 0.2, smoothstep(0.25, 0.7, lineWidth * max(pixel.x, pixel.y)));
 }
 
 // ¿Es una cara de esa celda? Por dentro o, con algo de margen, también por fuera.
@@ -317,8 +323,7 @@ vec2 panelPoint() {
 float joints() {
 	float pixel = max(max(fwidth(vUv.x), fwidth(vUv.y)), 0.002);
 	float gap = texture(normalMap, vec3(panelPoint(), vLayer)).a * jointReach;
-	float line = 1.0 - clamp(gap / pixel - 0.4, 0.0, 1.0);
-	return mix(line, 0.2, smoothstep(0.02, 0.07, pixel)); // de lejos, su media, como en grid()
+	return mix(drawLine(gap / pixel), 0.2, smoothstep(0.02, 0.07, lineWidth * pixel)); // de lejos, su media, como en grid()
 }
 
 // Lo único que delata a una puerta secreta: no encaja del todo, y deja una rendija cerca del borde. 1 en la rendija.
@@ -1244,6 +1249,27 @@ void main() {
 	vec2 beyond = fromCenter - box.zw * 0.5 + radius;
 	float distance = length(max(beyond, 0.0)) + min(max(beyond.x, beyond.y), 0.0) - radius;
 	fragment = vec4(color.rgb, color.a * clamp(0.5 - distance, 0.0, 1.0));
+}
+)";
+
+// La vista ya dibujada, de su imagen a la ventana (ver Renderer::draw).
+inline constexpr const char* kScreenVertex = R"(
+out vec2 vPoint; // de 0 a 1
+
+void main() {
+	vPoint = vec2(gl_VertexID / 2, gl_VertexID % 2);
+	gl_Position = vec4(vPoint * 2.0 - 1.0, 0.0, 1.0);
+}
+)";
+
+inline constexpr const char* kScreenFragment = R"(
+in vec2 vPoint;
+uniform sampler2D picture;
+uniform float gamma; // el brillo: con más de 1, lo oscuro se aclara mucho y lo claro casi nada
+out vec4 fragment;
+
+void main() {
+	fragment = vec4(pow(texture(picture, vPoint).rgb, vec3(1.0 / gamma)), 1.0);
 }
 )";
 

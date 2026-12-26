@@ -50,6 +50,7 @@ enum class Screen {
 	Editor,
 	EditorExit, // salir del editor con cambios sin guardar
 	Cheats,
+	Graphics, // la ventana, la resolución... Se abre desde Options, como los trucos
 	Recordings,	  // la lista de partidas grabadas
 	OneRecording, // una de ellas: verla o borrarla
 	Saves,		  // las partidas guardadas: seguir una o, si no caben más, elegir cuál se sustituye
@@ -72,9 +73,9 @@ enum class Origin {
 };
 
 // Junta todas las piezas: recibe el teclado, el ratón y el mando, avanza la partida y manda dibujar.
-// Está en seis ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), replay_screens.cpp (las
-// grabaciones), save_screens.cpp (las partidas guardadas), score_screens.cpp (los nombres y las puntuaciones) y company_screens.cpp (jugar
-// con otras personas). El editor de niveles va aparte, en EditorScreen.
+// Está en siete ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), replay_screens.cpp (las
+// grabaciones), save_screens.cpp (las partidas guardadas), score_screens.cpp (los nombres y las puntuaciones) company_screens.cpp (jugar
+// con otras personas) y graphics_screen.cpp (los ajustes de la pantalla). El editor de niveles va aparte, en EditorScreen.
 class App {
 public:
 	// `savePath` es el fichero del progreso; los niveles propios van en una carpeta a su lado. Vacío, no se
@@ -88,6 +89,9 @@ public:
 
 	bool isRunning() const { return m_isRunning; }
 	// Hay alguien al otro lado: un guion no puede ir más deprisa que el reloj.
+	void rememberWindow(); // al cerrar, antes de guardar
+	void save() const;
+	int frameLimit() const { return m_progress.settings.frameLimit; } // fotogramas por segundo, como mucho; 0, sin límite
 	bool needsRealTime() const { return m_company || m_finder || m_networkTest; }
 	// Estado en una línea, para las pruebas con guion.
 	std::string describe() const;
@@ -138,7 +142,6 @@ private:
 	void finishSession();
 	void restartSession();
 	void goBack();
-	void save() const;
 	void applySettings();
 	void play(double seconds);
 	Look shownLook() const;
@@ -155,6 +158,7 @@ private:
 	std::string sessionTitle() const;
 	std::string titleWithSkill() const;
 	std::string nameControls(const std::string& text) const;
+	void drawGame(int width, int height);
 	void drawEditor(int width, int height);
 	Camera drawWorld(int width, int height, const std::vector<int>& hint);
 	void turnArrow(const std::vector<int>& way);
@@ -252,6 +256,15 @@ private:
 	void buildScoresMenu();
 	void drawScores();
 	void drawScoreRows(const std::vector<Score>& scores, int marked, float top);
+
+	// graphics_screen.cpp
+	void applyGraphics();
+	void resizeWindow();
+	void changeWindowSize(int step);
+	void countFrame();
+	void buildGraphicsMenu();
+	void drawGraphics();
+	void drawFps();
 
 	// company_screens.cpp
 	bool isTogether() const;
@@ -358,6 +371,10 @@ private:
 	Talk m_talk;							// quién habla
 	std::optional<CryListener> m_cries;		// quién grita
 	std::optional<ThingListener> m_things; // y qué puertas, ascensores y objetos suenan
+	int m_frames = 0; // los dibujados desde m_framesSince
+	Uint64 m_framesSince = 0;
+	int m_framesPerSecond = 0;
+	double m_sendWait = 0; // lo que falta para mandar algo a las demás personas
 	int m_band = 0;						 // alto de las bandas de arriba y abajo, en píxeles (ver draw)
 	double m_pending = 0;				 // tiempo que aún no se ha simulado (ver update)
 	Vec3 m_arrow = {0, 0, 0};			 // hacia dónde señala la flecha del truco; 0, si no se ve
