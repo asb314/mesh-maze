@@ -503,6 +503,21 @@ void App::playEvents(double seconds) {
 			m_notices.showCaught(Harm::Fire);
 			openScreen(Screen::Playing);
 			break;
+		case GameEvent::Splashed:
+			m_sounds.play(Sound::Splash);
+			break;
+		case GameEvent::Surfaced:
+			m_sounds.play(m_session->air() < 0.6 ? Sound::Gasp : Sound::Splash);
+			break;
+		case GameEvent::Drowning:
+			m_sounds.play(Sound::Choke);
+			m_notices.showHurt(Harm::Water);
+			break;
+		case GameEvent::Drowned:
+			m_sounds.play(Sound::Choke);
+			m_notices.showCaught(Harm::Water);
+			openScreen(Screen::Playing);
+			break;
 		case GameEvent::Scorched:
 			m_notices.showHurt(Harm::Fireball);
 			break;
@@ -654,7 +669,7 @@ void App::playRecordings(const std::vector<GameEvent>& events, double seconds) {
 	if (has({GameEvent::Burned, GameEvent::BurnedUp, GameEvent::Scorched, GameEvent::ShotDown})) {
 		m_sounds.playRecording("flame", kOwn);
 	}
-	if (has({GameEvent::Caught, GameEvent::BlownUp, GameEvent::BurnedUp, GameEvent::ShotDown, GameEvent::NailedDown})) {
+	if (has({GameEvent::Caught, GameEvent::BlownUp, GameEvent::BurnedUp, GameEvent::ShotDown, GameEvent::NailedDown, GameEvent::Drowned})) {
 		m_sounds.playRecording("player_caught", kOwn);
 	} else if (has({GameEvent::Bitten, GameEvent::Blasted, GameEvent::Burned, GameEvent::Scorched, GameEvent::Nailed, GameEvent::Mauled, GameEvent::Clawed})) {
 		m_sounds.playRecording("player_hurt", kOwn);
@@ -670,7 +685,8 @@ void App::updateAmbience() {
 		ambience.isChased = m_session->isChased();
 		ambience.exit = hearExit(*m_session);
 		ambience.fire = hearFire(*m_session);
-		ambience.echo = measureEcho(*m_session);
+		ambience.isUnderwater = m_session->isInWater();
+		ambience.echo = ambience.isUnderwater ? 0 : measureEcho(*m_session);
 	}
 	m_sounds.updateAmbience(ambience);
 }
@@ -1308,6 +1324,7 @@ void App::turnArrow(const std::vector<int>& way) {
 void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 	drawJumpFlash(m_canvas, *m_session);
 	drawHeat(m_canvas, *m_session);
+	drawAir(m_canvas, *m_session);
 	drawPowers(m_canvas, *m_session);
 	drawBossBar(m_canvas, *m_session);
 	drawEscapeAlarm(m_canvas, *m_session);

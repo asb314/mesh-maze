@@ -346,22 +346,24 @@ void Renderer::setProps(const Blueprint& plan, const std::vector<Prop>& broken) 
 }
 
 void Renderer::setFog(const Blueprint& plan, const std::vector<Light>& lights) {
-	m_fogSize = plan.hasFog() ? plan.layout.size : Cell{0, 0, 0};
-	const Cell size = plan.hasFog() ? plan.layout.size : Cell{1, 1, 1};
-	std::vector<std::uint8_t> values(2 * static_cast<std::size_t>(size[0]) * size[1] * size[2], 0); // lo espesa que es y la luz
-	if (plan.hasFog()) {
+	const bool isEmpty = !plan.hasFog() && !plan.hasWater();
+	m_fogSize = isEmpty ? Cell{0, 0, 0} : plan.layout.size;
+	const Cell size = isEmpty ? Cell{1, 1, 1} : plan.layout.size;
+	std::vector<std::uint8_t> values(3 * static_cast<std::size_t>(size[0]) * size[1] * size[2], 0); // lo espesa que es, la luz y si hay agua
+	if (!isEmpty) {
 		const std::vector<double> fog = thickenFog(plan);
 		for (int cell = 0; cell < plan.layout.cellCount(); ++cell) {
 			const Cell place = plan.layout.cellOf(cell);
-			const std::size_t at = 2 * (place[0] + size[0] * (place[1] + static_cast<std::size_t>(size[1]) * place[2]));
+			const std::size_t at = 3 * (place[0] + size[0] * (place[1] + static_cast<std::size_t>(size[1]) * place[2]));
 			values[at] = static_cast<std::uint8_t>(std::lround(255 * fog[cell]));
 			values[at + 1] = static_cast<std::uint8_t>(std::lround(255 * brightnessOf(lights[cell])));
+			values[at + 2] = plan.flooded[cell] ? 255 : 0;
 		}
 	}
 	glActiveTexture(GL_TEXTURE2);
 	glBindTexture(GL_TEXTURE_3D, m_fogMap);
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 1); // las filas pueden tener un número impar de celdas
-	glTexImage3D(GL_TEXTURE_3D, 0, GL_RG8, size[0], size[1], size[2], 0, GL_RG, GL_UNSIGNED_BYTE, values.data());
+	glTexImage3D(GL_TEXTURE_3D, 0, GL_RGB8, size[0], size[1], size[2], 0, GL_RGB, GL_UNSIGNED_BYTE, values.data());
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
 	glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 	glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);

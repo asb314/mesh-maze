@@ -4,6 +4,7 @@
 #include "core/lift.h"
 #include "core/teleport.h"
 #include "core/trap.h"
+#include "core/water.h"
 #include "core/window.h"
 
 #include <algorithm>
@@ -23,7 +24,7 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 		return -1;
 	}
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell]) {
+		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.flooded[cell] != after.flooded[cell]) {
 			return cell;
 		}
 	}
@@ -141,6 +142,7 @@ void Editor::commit() {
 	m_blueprint.escapeSeconds = m_blueprint.idolCell() < 0 ? 0 : m_blueprint.escapeSeconds;
 	for (int cell = 0; cell < m_blueprint.layout.cellCount(); ++cell) {
 		m_blueprint.burning[cell] = m_blueprint.burning[cell] && fitsFire(m_blueprint, cell);
+		m_blueprint.flooded[cell] = m_blueprint.flooded[cell] && fitsWater(m_blueprint, cell);
 	}
 	if (m_blueprint.props) {
 		// Los objetos que se han quedado sin pared, sin suelo o sin techo desaparecen.
@@ -334,6 +336,9 @@ void Editor::applyWay(int cell) {
 		}
 	} else if (way == kFireWay) {
 		plan.burning[cell] = !m_isErasing && fitsFire(plan, cell);
+	} else if (way == kWaterWay) {
+		plan.burning[cell] = plan.burning[cell] && m_isErasing; // una cosa o la otra: al revés lo hace fitsWater
+		plan.flooded[cell] = !m_isErasing && fitsWater(plan, cell);
 	} else if (way < kTeleportWay) {
 		// Al quitar, si no se sube, se quita la bajada.
 		const bool isDown = m_isErasing && !plan.layout.hasLink(cell, Up);
@@ -790,6 +795,7 @@ void Editor::resize(const Cell& size) {
 	plan.lights = empty.lights;
 	plan.burning = empty.burning;
 	plan.foggy = empty.foggy;
+	plan.flooded = empty.flooded;
 	Maze& to = plan.layout;
 
 	// El número de cada celda cambia con las medidas. Las que ya no caben pasan a ser -1.
@@ -825,6 +831,7 @@ void Editor::resize(const Cell& size) {
 			}
 		}
 		plan.burning[index] = near == cell && old.burning[from.indexOf(near)];
+		plan.flooded[index] = near == cell && old.flooded[from.indexOf(near)];
 	}
 	to.start = moveInside(from.start);
 	to.exit = moveInside(from.exit);

@@ -94,7 +94,7 @@ double speedOf(MissileKind kind) {
 } // namespace
 
 Session::Session(const Blueprint& blueprint)
-	: m_blueprint(blueprint), m_traits(traitsOf(blueprint.skill)), m_layout(layoutWithoutSecrets(blueprint)), m_maze(m_layout), m_lights(lightsOf(blueprint)), m_discovery(m_layout.cellCount()) {
+	: m_blueprint(blueprint), m_traits(traitsOf(blueprint.skill)), m_layout(layoutWithoutSecrets(blueprint)), m_roads(m_layout), m_maze(m_layout), m_lights(lightsOf(blueprint)), m_discovery(m_layout.cellCount()) {
 	for (int color = 0; color < kMaxDoors; ++color) {
 		const LockPlan& lock = blueprint.locks[color];
 		if (lock.hasDoor() && lock.hasKey()) {
@@ -111,10 +111,11 @@ Session::Session(const Blueprint& blueprint)
 			setLink(m_walls, door.cell, door.direction, false);
 		}
 	}
+	closeWater(m_roads, blueprint);
 	m_hasHearts = blueprint.takesHearts();
 	m_hearts = fullHearts();
 	if (hasGravity()) {
-		for (Maze* maze : {&m_layout, &m_maze, &m_walls}) {
+		for (Maze* maze : {&m_layout, &m_roads, &m_maze, &m_walls}) {
 			markLifts(*maze, blueprint);
 		}
 		for (const int cell : blueprint.lifts) {
@@ -170,7 +171,7 @@ void Session::placeGuards() {
 			}
 		} else if (plan.patrol == Patrol::Route) {
 			// A un punto al que no se llega no se puede ir: se lo salta.
-			const std::vector<int> fromHome = stepsFrom(layout(), plan.cell);
+			const std::vector<int> fromHome = stepsFrom(m_roads, plan.cell);
 			std::copy_if(plan.route.begin(), plan.route.end(), std::back_inserter(zone), [&](int cell) {
 				return fromHome[cell] < kUnreachable;
 			});
@@ -178,7 +179,7 @@ void Session::placeGuards() {
 		const std::string seed = "vigilante:" + std::to_string(i) + ":" + m_blueprint.seed;
 		m_guards.emplace_back(m_maze, plan.cell, zone, seed, plan.patrol == Patrol::Route, plan.kind, m_blueprint.skill);
 		for (int number = 0; number < kBroodSize && plan.kind == GuardKind::Spider; ++number) {
-			m_spiderlings.emplace_back(layout(), plan.cell, number);
+			m_spiderlings.emplace_back(m_roads, plan.cell, number);
 		}
 	}
 }
@@ -242,7 +243,11 @@ void Session::step(const PlayerInput& input, double seconds) {
 	m_isLost = false;
 	if (isGliding) {
 		glide(seconds);
-	} else if (hasGravity() && !m_cheats.has(Cheat::Walls) && !m_cheats.has(Cheat::Flight)) {
+	} else if (m_cheats.has(Cheat::Walls) || m_cheats.has(Cheat::Flight)) {
+		fly(input, seconds);
+	} else if (isInWater()) {
+		swim(input, seconds);
+	} else if (hasGravity()) {
 		walk(input, seconds);
 	} else {
 		fly(input, seconds);
@@ -255,10 +260,15 @@ void Session::step(const PlayerInput& input, double seconds) {
 		m_seconds += seconds;
 	}
 	m_hintLeft = std::max(0.0, m_hintLeft - seconds);
+	const bool wasInWater = isInWater();
 	enterCell(m_maze.indexAt(m_position));
+	if (isInWater() != wasInWater) {
+		crossSurface();
+	}
 	m_jumpAge += seconds;
 	touchTeleports();
 	touchFire(seconds);
+	breathe(seconds);
 	touchThings();
 	stepEscape(seconds);
 	stepPowers(seconds);
@@ -307,7 +317,7 @@ void Session::stepGuards(double seconds) {
 			duel(i, seconds);
 			continue;
 		}
-		if (guard.step(layout(), m_walls, hasGravity(), m_position, seconds, sightFrom(guard.position()))) {
+		if (guard.step(m_roads, m_walls, hasGravity(), m_position, seconds, sightFrom(guard.position()))) {
 			m_events.push_back(GameEvent::GuardAlerted);
 			if (m_blueprint.hasCleverGuards()) {
 				makeNoise(m_current, kCallReach); // da la voz a los demás
@@ -354,7 +364,7 @@ void Session::duel(std::size_t number, double seconds) {
 	Guard& guard = m_guards[number];
 	const int rival = guard.rival();
 	const Vec3 target = m_guards[rival].position();
-	if (guard.duel(layout(), m_walls, hasGravity(), target, seconds)) {
+	if (guard.duel(m_roads, m_walls, hasGravity(), target, seconds)) {
 		m_events.push_back(GameEvent::GuardStruck);
 		strike(rival, static_cast<int>(number), guard.kind() == GuardKind::Boss ? 2 : 1);
 	}
@@ -389,7 +399,7 @@ void Session::searchFrom(Guard& guard, int trail) {
 		const std::vector<int> spots = other.spots();
 		taken.insert(taken.end(), spots.begin(), spots.end());
 	}
-	guard.search(layout(), pickSpots(layout(), trail, layout().indexAt(guard.position()), taken));
+	guard.search(m_roads, pickSpots(m_roads, trail, m_roads.indexAt(guard.position()), taken));
 }
 
 // Mientras alguien persigue al jugador, los cazadores van a esperarlo más adelante, por donde se va a la salida o a su llave.
@@ -405,7 +415,7 @@ void Session::callHunters(double seconds) {
 	const int cell = steps < 1 || path[1] == m_lastCell ? m_current : path[steps];
 	for (Guard& guard : m_guards) {
 		if (guard.kind() == GuardKind::Hunter) {
-			guard.intercept(layout(), cell);
+			guard.intercept(m_roads, cell);
 		}
 	}
 }
@@ -576,6 +586,7 @@ void Session::sendToStart(GameEvent reason) {
 	m_events.push_back(reason);
 	m_hearts = std::max(m_hearts, fullHearts());
 	m_heat = 0;
+	m_air = 1;
 	m_hasIdol = false; // vuelve a su sitio
 	m_missiles.clear();
 	for (Item& item : m_items) {
@@ -589,7 +600,7 @@ void Session::sendToStart(GameEvent reason) {
 		guard.reset(m_maze);
 	}
 	for (Spiderling& spiderling : m_spiderlings) {
-		spiderling.reset(layout());
+		spiderling.reset(m_roads);
 	}
 }
 
@@ -602,8 +613,8 @@ void Session::stepSpiderlings(double seconds) {
 			const Vec3 way = spiderling.position() - m_position;
 			const bool isInBeam = dot(way, aim) > kBeamCosine * length(way) &&
 								  canSee(m_walls, false, m_current, m_maze.indexAt(spiderling.position()), kBeamCells);
-			const bool isLit = m_isFlashlightOn && (spiderling.isClinging() || isInBeam);
-			if (spiderling.step({layout(), m_walls, hasGravity(), m_guards[i].position(), m_position, isLit, sightFrom(spiderling.position())}, seconds)) {
+			const bool isLit = (m_isFlashlightOn && (spiderling.isClinging() || isInBeam)) || isInWater(); // el agua también las suelta
+			if (spiderling.step({m_roads, m_walls, hasGravity(), m_guards[i].position(), m_position, isLit, sightFrom(spiderling.position())}, seconds)) {
 				m_events.push_back(GameEvent::SpiderlingLanded);
 			}
 		}
@@ -615,7 +626,7 @@ int Session::sightHere() const {
 	if (m_cheats.has(Cheat::Flight)) {
 		return -1;
 	}
-	if (hasPower(Power::Invisibility) && !isFlashing()) {
+	if ((hasPower(Power::Invisibility) && !isFlashing()) || isInWater()) {
 		return 0;
 	}
 	return sightAt(lightHere(), m_isFlashlightOn || isFlashing());
@@ -928,6 +939,8 @@ void Session::openSecret(const Secret& secret) {
 	for (Maze* maze : {&m_layout, &m_maze, &m_walls}) {
 		setLink(*maze, secret.cell, secret.direction, true);
 	}
+	const bool isWet = m_blueprint.flooded[secret.cell] || m_blueprint.flooded[m_layout.neighborOf(secret.cell, secret.direction)];
+	setLink(m_roads, secret.cell, secret.direction, !isWet);
 }
 
 bool Session::isByBarrel() const {
@@ -1003,10 +1016,10 @@ bool Session::isOnTarget() const {
 
 // Van a mirar los vigilantes que estén a esos pasos de la celda, o menos. Las puertas no paran el ruido.
 void Session::makeNoise(int cell, int reach) {
-	const std::vector<int> steps = stepsFrom(layout(), cell);
+	const std::vector<int> steps = stepsFrom(m_roads, cell);
 	for (Guard& guard : m_guards) {
-		if (steps[layout().indexAt(guard.position())] <= reach) {
-			guard.hear(layout(), cell);
+		if (steps[m_roads.indexAt(guard.position())] <= reach) {
+			guard.hear(m_roads, cell);
 		}
 	}
 }
@@ -1138,6 +1151,60 @@ void Session::fly(const PlayerInput& input, double seconds) {
 	const double push = std::min(1.0, std::hypot(input.forward, input.right));
 	const double strength = input.up || input.down ? 1 : push;
 	m_position = stepFlight(m_walls, m_position, direction, pace() * strength, seconds, m_cheats.has(Cheat::Walls));
+}
+
+// Bajo el agua se va hacia donde se mire, como volando. Las trampillas son estrechas: si choca con el techo o el suelo y hay una,
+// se arrima a ella. Y a medio pasar no podría moverse hacia los lados: si no sigue hacia arriba o hacia abajo, vuelve a su celda.
+void Session::swim(const PlayerInput& input, double seconds) {
+	const Basis basis = basisOf(m_look);
+	Vec3 direction = basis.forward * input.forward + basis.right * input.right + Vec3{0, static_cast<double>(input.up) - static_cast<double>(input.down), 0};
+	double strength = kSwimPace * pace() * (input.up || input.down ? 1 : std::min(1.0, std::hypot(input.forward, input.right)));
+	const double height = m_position[1] - std::floor(m_position[1]);
+	const bool isHalfway = height < kSwimBody.below || height > 1 - kSwimBody.above;
+	if (hasGravity() && isHalfway && std::abs(direction[1]) <= 0.3) {
+		direction[1] = height < 0.5 ? 1 : -1;
+		strength = kSwimPace * pace();
+	}
+	const Vec3 from = m_position;
+	const Body& swimBody = hasGravity() ? kSwimBody : kFlyBody;
+	m_position = stepFlight(m_walls, from, direction, strength, seconds, false, swimBody);
+	const int way = direction[1] > 0 ? Up : Down;
+	if (hasGravity() && std::abs(direction[1]) > 0.3 && m_position[1] == from[1] && m_walls.hasLink(m_current, way)) {
+		const Cell cell = m_maze.cellOf(m_current);
+		const Vec3 aside = {cell[0] + kHatchCenter - from[0], 0, cell[2] + kHatchCenter - from[2]};
+		m_position = stepFlight(m_walls, from, aside, std::min(strength, length(aside) / seconds), seconds, false, swimBody);
+	}
+	m_walker = {};
+	m_walker.position = m_position;
+}
+
+// Acaba de entrar en el agua o de salir. Andando ocupa más a lo alto que nadando: si no cabe, sube un poco. Y si sale por una
+// trampilla, se agarra a la escalera.
+void Session::crossSurface() {
+	m_events.push_back(isInWater() ? GameEvent::Splashed : GameEvent::Surfaced);
+	const Body& body = !hasGravity() ? kFlyBody : isInWater() ? kSwimBody : kWalkBody;
+	if (hitsWall(m_walls, m_position, body)) {
+		const double floor = m_maze.cellOf(m_current)[1];
+		m_position[1] = std::clamp(m_position[1], floor + body.below + 0.01, floor + 1 - body.above - 0.01);
+	}
+	m_walker = {};
+	m_walker.position = m_position;
+	m_walker.climbing = !isInWater() && isOnLadder(m_walls, m_position);
+}
+
+// El aire se gasta bajo el agua y se recupera fuera. Cuando se acaba, cada poco pierde un corazón. Con el traje no hace falta.
+void Session::breathe(double seconds) {
+	if (!isInWater() || isUntouchable() || hasPower(Power::Suit)) {
+		m_air = std::min(1.0, m_air + seconds / kGaspSeconds);
+		m_choke = 0;
+		return;
+	}
+	m_air = std::max(0.0, m_air - seconds / kAirSeconds);
+	m_choke = m_air > 0 ? 0 : m_choke + seconds;
+	if (m_choke >= kDrownSeconds) {
+		m_choke = 0;
+		loseHearts(1, GameEvent::Drowning, GameEvent::Drowned);
+	}
 }
 
 // El vuelo guiado: va hacia donde diga steer, sin frenazos, y mira hacia donde va.
@@ -1520,7 +1587,7 @@ void Session::raiseSecrets(double seconds) {
 			openSecret(secret);
 			if (secret.isAmbush) {
 				// Sale a por él, por lejos que estuviera lo que ha cogido.
-				const int away = stepsFrom(layout(), m_current)[secret.cell];
+				const int away = stepsFrom(m_roads, m_current)[secret.cell];
 				makeNoise(m_current, away < kUnreachable ? std::max(kAmbushNoise, away + 1) : kAmbushNoise);
 			}
 		}
@@ -1570,7 +1637,7 @@ bool Session::needsFlashlight() const {
 
 bool Session::isHidden() const {
 	const bool isInDark = !m_isFlashlightOn && !isFlashing() && lightHere() == Light::Dark;
-	return killCount() < static_cast<int>(m_guards.size()) && (isInDark || isInFog());
+	return killCount() < static_cast<int>(m_guards.size()) && (isInDark || isInFog() || isInWater());
 }
 
 void Session::setCheats(const Cheats& cheats) {

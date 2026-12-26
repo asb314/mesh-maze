@@ -44,6 +44,7 @@ cpp/
 | `trap.h` | `Trap` y `Volley`: un lanzaclavos durante la partida y una salva suya, por dónde pasa (`listTrapLine`), dónde caben y cómo se reparten solos (`placeTraps`). Los mueve `Session::stepTraps` |
 | `teleport.h` | los teletransportes: cómo unen dos celdas de un laberinto (`openTeleports`), dónde caben y cómo se reparten solos (`placeTeleports`) |
 | `fog.h` | la niebla: si la hay entre dos celdas (`isFogBetween`), lo espesa que es en cada una para dibujarla y cómo se reparte sola (`placeFog`) |
+| `water.h` | el agua: cuánto dura el aire, dónde cabe, por dónde se saldría (`findSpill`), los caminos que quitan de en medio los vigilantes (`closeWater`) y cómo se reparte sola (`placeWater`) |
 | `friend.h` | `Friend`: el amigo que acompaña al jugador: cómo lo sigue, cuándo dispara, y dónde se pone solo (`placeFriend`) |
 | `talk.h` | `Talk`: qué dicen el amigo y los exploradores, y cuándo. Mira la partida desde fuera |
 | `cry.h` | `CryListener`: qué monstruo grita y por dónde se le oye; también mira desde fuera |
@@ -194,6 +195,9 @@ cpp/
 - `Blueprint::foggy` dice en qué celdas hay niebla. `Session::sightFrom` acorta con ella la vista de los vigilantes, y
   `Discovery::look`, la del mapa. Para dibujarla, `Renderer::setFog` sube a la tarjeta una imagen en 3D con un punto por
   celda, y `getFog`, en `shaders.h`, suma la que hay entre el ojo y cada píxel, celda a celda.
+- `Blueprint::flooded` dice en cuáles hay agua, hasta el techo. Allí `Session::step` llama a `swim` en vez de a `walk`, y
+  `breathe` lleva el aire. Los vigilantes y sus crías andan por `Session::m_roads`, que es `layout()` sin los pasos al agua. Se
+  dibuja con la niebla: es el tercer valor de la misma imagen en 3D, y `getFog` pone también el brillo de la superficie.
 - `Blueprint::burning` dice en qué celdas quema el suelo. El calor lo lleva `Session::touchFire`, y el dibujo del suelo
   sale del mismo sitio que el resplandor de las lámparas (`findGlows`).
 - Las ventanas van en `Blueprint::windows`, dichas siempre desde el mismo lado (`windowAt`), como las puertas. `openWindows`

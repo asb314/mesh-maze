@@ -109,6 +109,7 @@ struct Blueprint {
 	std::vector<Light> lights;		 // y cuánta luz tiene
 	std::vector<bool> burning;		 // en cuáles quema el suelo (fire.h)
 	std::vector<bool> foggy;		 // y en cuáles hay niebla (fog.h)
+	std::vector<bool> flooded;		 // o agua hasta el techo (water.h)
 	std::vector<int> lifts;			 // de cuáles se sube en ascensor, y no por una escalera (lift.h)
 	int flashlight = -1;			 // dónde está la linterna, o -1 si se lleva desde el principio
 	std::optional<std::vector<Prop>> props; // los objetos, si se han puesto a mano (ver propsOf)
@@ -152,6 +153,7 @@ struct Blueprint {
 	bool hasLift(int cell) const;
 	bool hasFires() const;
 	bool hasFog() const;
+	bool hasWater() const;
 	// ¿Hay algo en medio de esa celda? El inicio, la salida, un cristal, una llave, la linterna, un arma...
 	bool isTaken(int cell) const;
 	bool operator==(const Blueprint&) const = default;

@@ -5,6 +5,7 @@ namespace meshmaze {
 namespace {
 
 constexpr double kVolumeSeconds = 0.3; // lo que tarda, más o menos, en notarse un cambio de volumen
+constexpr double kMuffleSeconds = 0.15; // y en apagarse o aclararse al cruzar la superficie del agua
 constexpr double kChangeSeconds = 0.1; // y en apagarse, para cambiar de canción
 
 } // namespace
@@ -38,6 +39,12 @@ void Music::render(float* samples, int count) {
 		} else {
 			m_calm.next(left, right);
 		}
+		// Quedarse cerca del valor anterior quita los agudos.
+		m_muffle += ((m_isMuffled ? 1 : 0) - m_muffle) / (kMuffleSeconds * kAudioRate);
+		m_low[0] += (left - m_low[0]) * 0.05;
+		m_low[1] += (right - m_low[1]) * 0.05;
+		left += (m_low[0] - left) * m_muffle;
+		right += (m_low[1] - right) * m_muffle;
 		samples[2 * i] = static_cast<float>(left * m_loudness);
 		samples[2 * i + 1] = static_cast<float>(right * m_loudness);
 	}

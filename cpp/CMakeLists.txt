@@ -44,6 +44,7 @@ add_library(mesh_maze_core STATIC
 	src/core/escape.cpp
 	src/core/fire.cpp
 	src/core/fog.cpp
+	src/core/water.cpp
 	src/core/friend.cpp
 	src/core/talk.cpp
 	src/core/cry.cpp
@@ -96,6 +97,7 @@ add_executable(mesh_maze_tests
 	tests/escape_tests.cpp
 	tests/fire_tests.cpp
 	tests/fog_tests.cpp
+	tests/water_tests.cpp
 	tests/friend_tests.cpp
 	tests/lift_tests.cpp
 	tests/power_tests.cpp

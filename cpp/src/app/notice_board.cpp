@@ -36,6 +36,8 @@ std::string describeEnd(Harm harm) {
 		return tr("Shot down! Back to the start, with your crystals");
 	case Harm::Nails:
 		return tr("Nailed! Back to the start, with your crystals");
+	case Harm::Water:
+		return tr("You ran out of air! Back to the start, with your crystals");
 	case Harm::Clock:
 		return tr("Time is up! The idol is back in its place, and you at the start");
 	default:
@@ -53,6 +55,8 @@ std::string describeHurt(Harm harm, int hearts) {
 		return trCount(hearts, "A ball of fire! You have 1 heart left", "A ball of fire! You have {} hearts left");
 	case Harm::Nails:
 		return trCount(hearts, "The nails got you! You have 1 heart left", "The nails got you! You have {} hearts left");
+	case Harm::Water:
+		return trCount(hearts, "You are drowning! You have 1 heart left", "You are drowning! You have {} hearts left");
 	case Harm::Boss:
 		return trCount(hearts, "What a blow! You have 1 heart left", "What a blow! You have {} hearts left");
 	case Harm::Wraith:
@@ -92,7 +96,7 @@ std::string describeItem(ItemKind kind) {
 	case ItemKind::Armor:
 		return tr("An armor: it takes the next blow for you, even if a guard catches you");
 	case ItemKind::Suit:
-		return tr("The floor can't burn you for a while");
+		return tr("The floor can't burn you for a while, and you can breathe under water");
 	case ItemKind::Strength:
 		return tr("Four times the strength for a while: one shot brings a guard down");
 	case ItemKind::Friend:
@@ -219,7 +223,12 @@ void NoticeBoard::update(double seconds, const Session& session) {
 		m_hasBurned = true;
 		m_fireLeft = kSecretSeconds;
 	}
+	if (session.isInWater() && !m_hasDived) {
+		m_hasDived = true;
+		m_waterLeft = kTipSeconds;
+	}
 	m_fireLeft -= seconds;
+	m_waterLeft -= seconds;
 	m_tipLeft -= seconds;
 	m_caughtLeft -= seconds;
 	m_hurtLeft -= seconds;
@@ -297,6 +306,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("You have the flashlight · {light}: turn it on and off"), m_flashlightLeft);
 	} else if (m_fireLeft > 0) {
 		show(session.hasGravity() ? tr("The floor burns here! Don't stop, or jump over it") : tr("The floor burns here! Don't stop"), m_fireLeft);
+	} else if (m_waterLeft > 0 && session.isInWater()) {
+		show(tr("You swim where you look, and nobody sees you down here. Watch your air!"), m_waterLeft);
 	} else if (m_teleportLeft > 0) {
 		show(tr("A teleporter: you have come out of the other one of its color"), m_teleportLeft);
 	} else if (m_tipLeft > 0 && !tip.empty()) {

@@ -118,6 +118,9 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 				const Rect rect = rectOf({x, floor, z});
 				canvas.fillRect({rect.x + edge, rect.y + edge, m_side - 2 * edge, m_side - 2 * edge}, toRgba(palette::kFire, 1, 0.5f), edge);
 			}
+			if (plan.flooded[cell]) {
+				canvas.fillRect(rectOf({x, floor, z}), toRgba(palette::kWater, 1, 0.45f));
+			}
 			if (plan.foggy[cell]) {
 				canvas.fillRect(rectOf({x, floor, z}), toRgba(palette::kFog, 1, 0.42f));
 			}

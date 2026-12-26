@@ -123,7 +123,7 @@ std::string Progress::toText() const {
 	text << "free " << freeMaze.size << ' ' << freeMaze.gravity << ' ' << freeMaze.longCorridors << ' '
 		 << static_cast<int>(freeMaze.material) << ' ' << freeMaze.guards << ' '
 		 << freeMaze.doors << ' ' << static_cast<int>(freeMaze.lighting) << ' ' << freeMaze.spiders << ' ' << freeMaze.plainDoors << ' ' << freeMaze.secrets << ' ' << freeMaze.weapons << ' ' << freeMaze.hasWindows << ' '
-		 << freeMaze.levers << ' ' << freeMaze.teleports << ' ' << freeMaze.fires << ' ' << freeMaze.lifts << ' ' << freeMaze.hasIdol << ' ' << freeMaze.powers << ' ' << freeMaze.ambushes << ' ' << freeMaze.shooters << ' ' << freeMaze.hunters << ' ' << freeMaze.fogs << ' ' << freeMaze.cleverGuards << ' ' << freeMaze.hasFriend << ' ' << freeMaze.supplies << ' ' << freeMaze.traps << '\n';
+		 << freeMaze.levers << ' ' << freeMaze.teleports << ' ' << freeMaze.fires << ' ' << freeMaze.lifts << ' ' << freeMaze.hasIdol << ' ' << freeMaze.powers << ' ' << freeMaze.ambushes << ' ' << freeMaze.shooters << ' ' << freeMaze.hunters << ' ' << freeMaze.fogs << ' ' << freeMaze.cleverGuards << ' ' << freeMaze.hasFriend << ' ' << freeMaze.supplies << ' ' << freeMaze.traps << ' ' << freeMaze.pools << '\n';
 	return text.str();
 }
 
@@ -232,6 +232,7 @@ Progress Progress::fromText(const std::string& text) {
 			readFlag(level.hasFriend);
 			read(level.supplies, 0, kMaxSupplies);
 			read(level.traps, 0, kMaxTraps);
+			read(level.pools, 0, kMaxPools);
 			level.material = static_cast<Material>(material);
 			level.lighting = static_cast<Lighting>(lighting);
 		}

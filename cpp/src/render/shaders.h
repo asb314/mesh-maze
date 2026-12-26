@@ -20,7 +20,7 @@ uniform float flash;        // el fogonazo de un disparo, de 0 a 1
 uniform float nightVision;  // con la visión nocturna, la luz que hay como poco en todas partes
 uniform float time;         // segundos
 uniform vec3 fogSize;       // las medidas del laberinto; con 0, no hay niebla
-uniform sampler3D fog;      // en cada celda, lo espesa que es y la luz que hay
+uniform sampler3D fog;      // en cada celda, lo espesa que es, la luz que hay y si está llena de agua
 uniform vec4 mirrorPlane;   // en un reflejo, el plano de su espejo (Scene::mirrorPlane); si no, ceros
 uniform vec4 guards[6];     // vigilantes y lo que vuela: posición y fuerza de su luz; negativa, azul, y con 0 no hay (ver kMaxRedLights)
 
@@ -72,10 +72,23 @@ vec3 guardGlow(vec4 guard, float range) {
 const vec3 FOG_COLOR = vec3(0.4, 0.44, 0.5);
 const float FOG_THICKNESS = 1.5; // con la que queda detrás de una celda, menos de la cuarta parte
 
-// La niebla que hay entre el ojo y un punto: su color y, en `a`, qué parte de lo de detrás deja ver. Va de celda en celda, y
-// en cada una suma el trozo que atraviesa.
+const vec3 WATER_COLOR = vec3(0.04, 0.27, 0.36);
+const float WATER_THICKNESS = 0.4; // a tres celdas ya se ve mal
+
+vec3 waterTint; // cómo tiñe el agua lo que está dentro: lo deja puesto getFog
+
+// La red de luz que hace el agua, de 0 a 1, y que no para quieta.
+float getRipple(vec2 place) {
+	vec2 at = 6.0 * place + 0.8 * vec2(sin(4.1 * place.y + 0.9 * time), sin(4.7 * place.x - 0.8 * time));
+	float net = abs(sin(at.x + 0.5 * time) + sin(1.1 * at.y - 0.4 * time));
+	return pow(max(0.0, 1.0 - net), 3.0);
+}
+
+// La niebla y el agua que hay entre el ojo y un punto: su color y, en `a`, qué parte de lo de detrás deja ver. Va de celda en
+// celda, y en cada una suma el trozo que atraviesa.
 vec4 getFog(vec3 offset) {
 	vec4 total = vec4(0.0, 0.0, 0.0, 1.0);
+	waterTint = vec3(1.0);
 	if (fogSize.x == 0.0) {
 		return total;
 	}
@@ -86,18 +99,31 @@ vec4 getFog(vec3 offset) {
 	vec3 cell = floor(eye);
 	vec3 next = (0.5 * side + 0.5 + side * (cell - eye)) * stride; // a qué distancia cambia de celda en cada eje
 	float from = 0.0;
+	bool wasWet = false;
+	vec3 face = vec3(0.0); // por qué cara ha entrado en la celda
 	for (int i = 0; i < 40 && from < range && total.a > 0.01; ++i) {
 		float to = min(min(next.x, min(next.y, next.z)), range);
 		bool isInside = all(greaterThanEqual(cell, vec3(0.0))) && all(lessThan(cell, fogSize));
-		vec2 air = isInside ? texelFetch(fog, ivec3(cell), 0).rg : vec2(0.0);
+		vec3 air = isInside ? texelFetch(fog, ivec3(cell), 0).rgb : vec3(0.0);
+		bool isWet = air.z > 0.0;
 		vec3 place = 0.5 * (from + to) * way;
 		vec3 point = eye + place;
 		// En un reflejo, lo que hay entre el ojo y el espejo ya lo pone el propio espejo.
-		if (air.x > 0.0 && dot(mirrorPlane, vec4(point, 1.0)) >= 0.0) {
-			// Se mueve despacio, a jirones.
+		if ((air.x > 0.0 || isWet || wasWet) && dot(mirrorPlane, vec4(point, 1.0)) >= 0.0) {
+			float lit = max(air.y, nightVision) + 0.6 * flash + 0.7 * flashlightAt(place);
+			// La superficie brilla a ondas, y más cuanto más de refilón se mira. El margen es para que no salga encima de una pared.
+			if (i > 0 && isWet != wasWet && from < range - 0.004) {
+				vec3 at = eye + from * way;
+				float slant = 1.0 - abs(dot(way, face));
+				float share = 0.14 + 0.6 * slant * slant * slant;
+				float ripple = getRipple(face.y > 0.5 ? at.xz : face.x > 0.5 ? at.zy : at.xy);
+				total.rgb += total.a * lit * (share * vec3(0.22, 0.48, 0.58) + 0.3 * ripple * vec3(0.55, 0.9, 1.0));
+				total.a *= 1.0 - share;
+			}
+			// La niebla se mueve despacio, a jirones.
 			float wisp = sin(2.6 * point.x + 0.5 * time + 1.7 * sin(2.1 * point.z)) * sin(2.9 * point.z - 0.35 * time) + sin(4.0 * point.y + 1.3 * point.x + 0.3 * time);
-			float pass = exp(-air.x * FOG_THICKNESS * (1.0 + 0.22 * wisp) * (to - from));
-			vec3 light = FOG_COLOR * (max(air.y, nightVision) + 0.6 * flash + 0.7 * flashlightAt(place));
+			float pass = exp(-(isWet ? WATER_THICKNESS : air.x * FOG_THICKNESS * (1.0 + 0.22 * wisp)) * (to - from));
+			vec3 light = (isWet ? WATER_COLOR : FOG_COLOR) * lit;
 			for (int j = 0; j < 6; ++j) {
 				light += 0.5 * guardGlow(guards[j], length(guards[j].xyz - point));
 			}
@@ -108,6 +134,12 @@ vec4 getFog(vec3 offset) {
 		next += isNext * stride;
 		cell += isNext * side;
 		from = to;
+		wasWet = isWet;
+		face = isNext;
+	}
+	if (wasWet) {
+		vec3 end = eye + offset;
+		waterTint = vec3(0.62, 0.94, 1.0) * (0.85 + 0.7 * getRipple(end.xz + 0.55 * end.y));
 	}
 	total.rgb *= mode == PANEL ? 0.55 : 1.0; // en la malla todo es más oscuro
 	return total;
@@ -117,7 +149,7 @@ vec4 getFog(vec3 offset) {
 // lleva puesta, como las figuras; si no, tapa también lo que se vea a través.
 vec4 addFog(vec4 color, vec3 offset, bool isAlone) {
 	vec4 mist = getFog(offset);
-	return vec4(color.rgb * mist.a + mist.rgb * (isAlone ? color.a : 1.0), isAlone ? color.a : 1.0 - (1.0 - color.a) * mist.a);
+	return vec4(color.rgb * waterTint * mist.a + mist.rgb * (isAlone ? color.a : 1.0), isAlone ? color.a : 1.0 - (1.0 - color.a) * mist.a);
 }
 )";
 

@@ -97,14 +97,14 @@ Walker stepWalk(const Maze& maze, const Walker& walker, double walkX, double wal
 	return next;
 }
 
-Vec3 stepFlight(const Maze& maze, const Vec3& position, const Vec3& direction, double strength, double seconds, bool throughWalls) {
+Vec3 stepFlight(const Maze& maze, const Vec3& position, const Vec3& direction, double strength, double seconds, bool throughWalls, const Body& body) {
 	const double size = length(direction);
 	if (size < 1e-6) {
 		return position;
 	}
 	const Vec3 move = direction * (kFlySpeed * strength * seconds / size);
 	if (!throughWalls) {
-		return moveBody(maze, position, move, kFlyBody);
+		return moveBody(maze, position, move, body);
 	}
 	Vec3 moved = position + move;
 	for (int axis = 0; axis < 3; ++axis) {

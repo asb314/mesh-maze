@@ -11,12 +11,14 @@ namespace meshmaze {
 enum class Tool { Passage, Hatch, Start, Exit, Crystal, Guard, Lock, Material, Prop, Light };
 inline constexpr int kToolCount = 10;
 
-// Con Tool::Hatch: una subida con escalera o con ascensor, los teletransportes, por parejas de un color, y el suelo que quema.
+// Con Tool::Hatch: una subida con escalera o con ascensor, los teletransportes, por parejas de un color, el suelo que quema
+// y el agua.
 inline constexpr int kLadderWay = 0;
 inline constexpr int kLiftWay = 1;
 inline constexpr int kTeleportWay = 2;
 inline constexpr int kFireWay = kTeleportWay + kMaxTeleports;
-inline constexpr int kWayOptionCount = kFireWay + 1;
+inline constexpr int kWaterWay = kFireWay + 1;
+inline constexpr int kWayOptionCount = kWaterWay + 1;
 
 // Lo que pone Tool::Light: más o menos luz, niebla, la linterna, o una lámpara o un aplique, encendidos o apagados.
 enum class LightOption { Lit, Dim, Dark, Fog, Flashlight, Lamp, LampOff, Sconce, SconceOff };

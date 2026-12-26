@@ -363,6 +363,27 @@ void drawHeat(Canvas& canvas, const Session& session) {
 	}
 }
 
+void drawAir(Canvas& canvas, const Session& session) {
+	const auto air = static_cast<float>(session.air());
+	if (session.isInWater()) {
+		canvas.fillRect({0, 0, canvas.width(), Canvas::kHeight}, {0.0f, 0.12f, 0.2f, 0.16f + 0.5f * std::max(0.0f, 0.25f - air)});
+	}
+	if (!session.isInWater() && air >= 1) {
+		return;
+	}
+	// Una bombona de burbujas en el centro, que se vacía. Con poco aire, parpadea en rojo.
+	const bool isLow = air < 0.3f;
+	const bool isBlinking = isLow && std::fmod(session.seconds(), 0.5) > 0.3;
+	const Rgba color = isLow ? palette::kRed : Rgba{palette::kWater[0], palette::kWater[1], palette::kWater[2]};
+	const Rect panel = {canvas.width() / 2 - 120, Canvas::kHeight - 118, 240, 34};
+	canvas.fillRect(panel, palette::kPanel, 10);
+	canvas.drawText(tr("Air"), 16, panel.x + 14, panel.y + 6, isBlinking ? palette::kTextOff : palette::kText);
+	const float left = panel.x + 68;
+	const float room = panel.w - 82;
+	canvas.fillRect({left, panel.y + 12, room, 10}, palette::kButton, 5);
+	canvas.fillRect({left, panel.y + 12, room * air, 10}, color, 5);
+}
+
 void drawEscapeAlarm(Canvas& canvas, const Session& session) {
 	if (!session.isEscaping() || session.escapeLeft() > 10) {
 		return;
@@ -628,7 +649,7 @@ void drawTools(Canvas& canvas, const Session& session, WallView view, const std:
 	if (session.isHidden() && !session.isChased()) {
 		const Rect box = {left, top - 32, 4 * kStep + 7, 26};
 		canvas.fillRect(box, palette::kPanel, 12);
-		canvas.drawTextIn(box, canvas.shorten(session.isInFog() ? tr("In the fog: hidden") : tr("In the dark: hidden"), 16, box.w - 16), 16, palette::kGreen);
+		canvas.drawTextIn(box, canvas.shorten(session.isInWater() ? tr("Under water: hidden") : session.isInFog() ? tr("In the fog: hidden") : tr("In the dark: hidden"), 16, box.w - 16), 16, palette::kGreen);
 	}
 }
 

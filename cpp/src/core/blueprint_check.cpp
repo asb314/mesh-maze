@@ -6,6 +6,7 @@
 #include "core/language.h"
 #include "core/lock.h"
 #include "core/teleport.h"
+#include "core/water.h"
 
 #include <algorithm>
 
@@ -45,13 +46,13 @@ constexpr double kCellSeconds = 0.6;
 // Volando no se puede saltar el fuego: con más celdas seguidas que estas, se pierden los tres corazones por el camino.
 constexpr int kMostBurning = 5;
 
-// ¿Se llega a esa celda sin pasar por demasiado fuego seguido?
-bool canCrossFire(const Maze& maze, const std::vector<bool>& burning, int target) {
-	std::vector<int> fewest(burning.size(), kMostBurning + 1); // con cuántas seguidas se llega a cada una, como poco
+// ¿Se llega a esa celda sin pasar por más de `most` seguidas de las que hacen daño?
+bool canCross(const Maze& maze, const std::vector<bool>& isHarmful, int most, int target) {
+	std::vector<int> fewest(isHarmful.size(), most + 1); // con cuántas seguidas se llega a cada una, como poco
 	std::vector<int> queue = {maze.start};
 	fewest[maze.start] = 0;
 	const auto reach = [&](int cell, int from) {
-		const int count = burning[cell] ? fewest[from] + 1 : 0;
+		const int count = isHarmful[cell] ? fewest[from] + 1 : 0;
 		if (count < fewest[cell]) {
 			fewest[cell] = count;
 			queue.push_back(cell);
@@ -68,7 +69,7 @@ bool canCrossFire(const Maze& maze, const std::vector<bool>& burning, int target
 			reach(beyond, cell);
 		}
 	}
-	return fewest[target] <= kMostBurning;
+	return fewest[target] <= most;
 }
 
 // ¿Se llega a la salida sin pasar por esa celda?
@@ -87,7 +88,9 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	std::vector<Problem> serious;
 	std::vector<Problem> minor;
 	// Terminar tiene que poder hacerse sin encontrar ningún secreto. Lo demás puede estar detrás de uno.
-	const Maze ground = layoutWithoutSecrets(blueprint); // por donde van los vigilantes
+	const Maze ground = layoutWithoutSecrets(blueprint);
+	Maze roads = ground; // por donde van los vigilantes
+	closeWater(roads, blueprint);
 	Maze layout = ground;
 	openTeleports(layout, blueprint);
 	const std::vector<int> steps = stepsFrom(layout, layout.start);
@@ -157,8 +160,14 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		}
 	}
 
-	if (!blueprint.gravity && !blueprint.hasItem(ItemKind::Suit) && reachable[layout.exit] < kUnreachable && !canCrossFire(withKeys, blueprint.burning, layout.exit)) {
+	if (!blueprint.gravity && !blueprint.hasItem(ItemKind::Suit) && reachable[layout.exit] < kUnreachable && !canCross(withKeys, blueprint.burning, kMostBurning, layout.exit)) {
 		minor.push_back({false, tr("There is too much burning floor in a row on the way to the exit"), layout.exit});
+	}
+	if (!blueprint.hasItem(ItemKind::Suit) && reachable[layout.exit] < kUnreachable && !canCross(withKeys, blueprint.flooded, kMostSwum, layout.exit)) {
+		minor.push_back({false, tr("There is too much water in a row on the way to the exit: the air runs out"), layout.exit});
+	}
+	if (const int cell = findSpill(blueprint); cell >= 0) {
+		minor.push_back({false, tr("The water would run out of here: flood the cells next to it and below it too, or close the way"), cell});
 	}
 
 	if (blueprint.flashlight >= 0 && withLuck[blueprint.flashlight] == kUnreachable) {
@@ -195,7 +204,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		case ItemKind::Armor:
 			return blueprint.guards.empty() && !blueprint.hasItem(ItemKind::Barrel) ? tr("There is an armor, but nothing to protect the player from") : nullptr;
 		case ItemKind::Suit:
-			return blueprint.hasFires() ? nullptr : tr("There is a protective suit, but the floor doesn't burn anywhere");
+			return blueprint.hasFires() || blueprint.hasWater() ? nullptr : tr("There is a protective suit, but no burning floor or water");
 		case ItemKind::Strength:
 			return blueprint.hasWeapons() ? nullptr : tr("There is strength, but no weapon to use it with");
 		default:
@@ -261,6 +270,10 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			serious.push_back({true, tr("Guard {} is at the start", number), guard.cell});
 			continue;
 		}
+		if (blueprint.flooded[guard.cell]) {
+			minor.push_back({false, tr("Guard {} is under water, and guards don't swim", number), guard.cell});
+			continue;
+		}
 		if (steps[guard.cell] <= 2) {
 			minor.push_back({false, tr("Guard {} is too close to the start", number), guard.cell});
 		}
@@ -268,7 +281,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			minor.push_back({false, tr("Guard {} stands still in the only way to the exit", number), guard.cell});
 		}
 		if (guard.patrol == Patrol::Route) {
-			const std::vector<int> fromHome = stepsFrom(ground, guard.cell);
+			const std::vector<int> fromHome = stepsFrom(roads, guard.cell);
 			const auto isLost = [&](int cell) { return fromHome[cell] == kUnreachable; };
 			const auto point = std::find_if(guard.route.begin(), guard.route.end(), isLost);
 			if (guard.route.empty()) {

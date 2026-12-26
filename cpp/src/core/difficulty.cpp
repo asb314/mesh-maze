@@ -69,6 +69,7 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 	if (level.weapons == 2 && random.next() < 0.6) {
 		level.weapons = kMostWeapons;
 	}
+	level.pools = random.below(recipe.hazards + 1);
 	return level;
 }
 

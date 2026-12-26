@@ -18,6 +18,7 @@ struct PlayerInput {
 // La celda mide 1 y la trampilla deja 0,38 de suelo: el que anda tiene que caber ahí.
 inline constexpr Body kWalkBody = {0.18, 0.55, 0.12, true};
 inline constexpr Body kFlyBody = {0.18, 0.18, 0.18, false};
+inline constexpr Body kSwimBody = {0.18, 0.18, 0.18, true}; // tumbado, pero también por las trampillas
 
 // Estado de quien anda con gravedad. `position` son los ojos.
 struct Walker {
@@ -39,6 +40,6 @@ Walker stepWalk(const Maze& maze, const Walker& walker, double walkX, double wal
 
 // Avanza un instante volando. De `direction` solo importa hacia dónde va; lo rápido que se vuela lo
 // dice `strength`, de 0 a 1. Con `throughWalls` no choca, pero tampoco se sale del laberinto.
-Vec3 stepFlight(const Maze& maze, const Vec3& position, const Vec3& direction, double strength, double seconds, bool throughWalls = false);
+Vec3 stepFlight(const Maze& maze, const Vec3& position, const Vec3& direction, double strength, double seconds, bool throughWalls = false, const Body& body = kFlyBody);
 
 } // namespace meshmaze

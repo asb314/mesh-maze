@@ -6,6 +6,7 @@
 #include "core/lift.h"
 #include "core/teleport.h"
 #include "core/trap.h"
+#include "core/water.h"
 #include "core/window.h"
 
 #include <algorithm>
@@ -49,6 +50,7 @@ constexpr const char* kBossLegend = "# boss 1: like guard 1, but much tougher. T
 constexpr const char* kWraithLegend = "# wraith 1: like guard 1, but it can only be seen in the mirrors and the puddles.\n";
 constexpr const char* kSkillLegend = "# skill: calm or nightmare. Without it, normal.\n";
 constexpr const char* kFogLegend = "# fog: . clear, ~ foggy: nobody sees far through it.\n";
+constexpr const char* kWaterLegend = "# water: . dry, ~ flooded up to the ceiling: you swim, and your air runs out.\n";
 constexpr const char* kLightLegend = "# lights: . lit, - dim, x dark.\n";
 constexpr const char* kPropLegend =
 	"# objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.\n";
@@ -71,6 +73,7 @@ constexpr char kLightLetters[] = {'.', '-', 'x'}; // en el orden de Light
 static_assert(std::size(kLightLetters) == kLightCount);
 constexpr char kGroundLetters[] = {'.', '~'}; // si quema o no
 constexpr char kFogLetters[] = {'.', '~'};	  // si hay niebla o no
+constexpr char kWaterLetters[] = {'.', '~'};  // y si hay agua
 constexpr const char* kPropNames[] = {"barrel", "crate", "plant", "vine", "vase", "shelf", "picture", "mirror", "puddle", "drain", "outlet", "lamp", "sconce"}; // en el de PropKind
 static_assert(std::size(kPropNames) == kPropKindCount);
 constexpr const char* kCharacterNames[] = {"explorer", "robot", "critter"}; // en el de CharacterKind
@@ -263,6 +266,7 @@ struct Reader {
 	std::map<int, Block> lights;	// las de las luces
 	std::map<int, Block> grounds;	// y las del suelo que quema
 	std::map<int, Block> fogs;		// y las de la niebla
+	std::map<int, Block> waters;	// y las del agua
 	std::optional<Block> props;
 	std::optional<Block> characters;
 	std::map<int, Line> patrols;	// la ronda de cada vigilante, sin interpretar aún
@@ -336,7 +340,7 @@ void Reader::readLines(const std::string& text) {
 			block = &*list;
 			continue;
 		}
-		std::map<int, Block>* const blocks = name == "floor" ? &floors : name == "walls" ? &materials : name == "lights" ? &lights : name == "ground" ? &grounds : name == "fog" ? &fogs : nullptr;
+		std::map<int, Block>* const blocks = name == "floor" ? &floors : name == "walls" ? &materials : name == "lights" ? &lights : name == "ground" ? &grounds : name == "fog" ? &fogs : name == "water" ? &waters : nullptr;
 		if (!blocks) {
 			fail(number, tr("'{}' is not understood", line));
 		}
@@ -416,6 +420,7 @@ void Reader::readSize() {
 	blueprint.lights = empty.lights;
 	blueprint.burning = empty.burning;
 	blueprint.foggy = empty.foggy;
+	blueprint.flooded = empty.flooded;
 }
 
 void Reader::putDoor(char letter, int cell, int direction, int line) {
@@ -768,6 +773,9 @@ void Reader::checkPlaces() const {
 		if (blueprint.burning[cell] && !fitsFire(blueprint, cell)) {
 			fail(lineOf(grounds, cell), tr("the ground can't burn at the start, nor where there isn't any"));
 		}
+		if (blueprint.flooded[cell] && !fitsWater(blueprint, cell)) {
+			fail(lineOf(waters, cell), tr("there can't be water at the start, on burning ground or where there is a lift"));
+		}
 	}
 }
 
@@ -897,7 +905,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 		levers += blueprint.locks[color].isLever ? std::string(" ") + static_cast<char>('a' + color) : "";
 	}
 	const bool hasTeleports = std::any_of(blueprint.teleports.begin(), blueprint.teleports.end(), [](const TeleportPlan& pair) { return pair != TeleportPlan{}; });
-	text << (levers.empty() ? "" : kLeverLegend) << (hasTeleports ? kTeleportLegend : "") << (blueprint.lifts.empty() ? "" : kLiftLegend) << (blueprint.hasFires() ? kGroundLegend : "") << (blueprint.hasFog() ? kFogLegend : "");
+	text << (levers.empty() ? "" : kLeverLegend) << (hasTeleports ? kTeleportLegend : "") << (blueprint.lifts.empty() ? "" : kLiftLegend) << (blueprint.hasFires() ? kGroundLegend : "") << (blueprint.hasFog() ? kFogLegend : "") << (blueprint.hasWater() ? kWaterLegend : "");
 	const auto hasAny = [&](std::initializer_list<ItemKind> kinds) { return std::any_of(kinds.begin(), kinds.end(), [&](ItemKind kind) { return blueprint.hasItem(kind); }); };
 	text << (hasAny({ItemKind::Pistol, ItemKind::Shotgun, ItemKind::Ammo}) ? kItemLegend : "") << (hasAny({ItemKind::Axe, ItemKind::Plasma, ItemKind::Launcher}) ? kHeavyLegend : "") << (blueprint.hasItem(ItemKind::Barrel) ? kBarrelLegend : "");
 	text << (blueprint.hasItem(ItemKind::Friend) ? kFriendLegend : "") << (blueprint.cleverGuards ? kCleverLegend : "") << (blueprint.skill != Skill::Normal ? kSkillLegend : "") << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasAny({ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Plan}) ? kPowerLegend : "");
@@ -954,6 +962,10 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 		text << "\nfog " << floor + 1 << '\n';
 		writeLetters(text, maze, floor, [&](int cell) { return kFogLetters[blueprint.foggy[cell]]; });
 	}
+	for (int floor = 0; floor < maze.size[1] && blueprint.hasWater(); ++floor) {
+		text << "\nwater " << floor + 1 << '\n';
+		writeLetters(text, maze, floor, [&](int cell) { return kWaterLetters[blueprint.flooded[cell]]; });
+	}
 	if (blueprint.props) {
 		text << "\nobjects\n";
 		for (const Prop& prop : *blueprint.props) {
@@ -988,6 +1000,9 @@ std::optional<Blueprint> readBlueprint(const std::string& text, std::string& err
 		}
 		for (const auto& [number, block] : reader.fogs) {
 			reader.readLetters(number - 1, block, kFogLetters, reader.blueprint.foggy);
+		}
+		for (const auto& [number, block] : reader.waters) {
+			reader.readLetters(number - 1, block, kWaterLetters, reader.blueprint.flooded);
 		}
 		if (reader.props) {
 			reader.readProps(*reader.props);

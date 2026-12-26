@@ -37,7 +37,7 @@ public:
 				return false;
 			}
 		}
-		return m_session.hasGravity() ? walkTo(m_session.currentCell(), next) : flyTo(next);
+		return m_session.hasGravity() ? walkOrSwimTo(m_session.currentCell(), next) : flyTo(next);
 	}
 
 	// Como goTo, pero esquivando a los vigilantes como quien los ve venir en la malla: da un rodeo si
@@ -60,7 +60,9 @@ public:
 				if (!guard.isAlive()) {
 					continue;
 				}
-				const std::vector<int> steps = stepsFrom(m_session.layout(), maze.indexAt(guard.position()));
+				Maze roads = m_session.layout();
+				closeWater(roads, m_session.blueprint()); // en el agua no se meten
+				const std::vector<int> steps = stepsFrom(roads, maze.indexAt(guard.position()));
 				for (std::size_t i = 0; i < gap.size(); ++i) {
 					gap[i] = std::min(gap[i], steps[i]);
 				}
@@ -73,7 +75,7 @@ public:
 			// lo vean, aunque pase cerca. Invisible, solo cuida de no chocarse; y si no queda otra, pasa corriendo por delante.
 			const bool isUnseen = m_session.hasPower(Power::Invisibility);
 			const bool isRunning = waited > 16;
-			const bool isBold = waited > 8 || isUnseen || (isQuiet && !m_session.isChased());
+			const bool isBold = waited > 8 || m_session.air() < 0.4 || isUnseen || (isQuiet && !m_session.isChased());
 			if (isBold) {
 				for (std::size_t i = 0; i < gap.size(); ++i) {
 					gap[i] = gap[i] <= (isUnseen || isRunning ? 0 : 1) || (!isRunning && isSeen(static_cast<int>(i))) ? std::min(gap[i], 2) : std::max(gap[i], 3);
@@ -131,7 +133,7 @@ public:
 					continue;
 				}
 				if (lock.hasKey && m_session.currentCell() == side) {
-					const bool isThrough = m_session.hasGravity() ? walkTo(side, beyond) : flyTo(beyond);
+					const bool isThrough = m_session.hasGravity() ? walkOrSwimTo(side, beyond) : flyTo(beyond);
 					if (!isThrough && m_session.timesCaught() == caught) {
 						return false; // atascado
 					}
@@ -543,6 +545,28 @@ private:
 			},
 			[&] { return length(target - m_session.position()) < 0.06; }
 		);
+	}
+
+	bool walkOrSwimTo(int from, int to) {
+		const std::vector<bool>& flooded = m_session.blueprint().flooded;
+		return flooded[from] || flooded[to] ? swimTo(from, to) : walkTo(from, to);
+	}
+
+	// Para cambiar de piso se pone antes a la altura de la trampilla: es estrecha.
+	bool swimTo(int from, int to) {
+		const Cell before = m_session.maze().cellOf(from);
+		const Cell cell = m_session.maze().cellOf(to);
+		const bool isUp = cell[1] > before[1];
+		m_hasJumped = false;
+		if (cell[1] != before[1] && !(walkToPoint(cell[0] + kHatchCenter, cell[2] + kHatchCenter) &&
+									  repeat([&] { return PlayerInput{0, 0, isUp, !isUp}; }, [&] { return m_session.currentCell() == to && (m_session.isInWater() || feet() >= cell[1]); }))) {
+			return false;
+		}
+		if (m_session.blueprint().flooded[to]) {
+			return flyTo(to);
+		}
+		const double x = cell[0] + 0.2;
+		return walkToPoint(x, m_session.position()[2]) && walkToPoint(x, cell[2] + 0.2);
 	}
 
 	double feet() const { return m_session.position()[1] - kWalkBody.below; }

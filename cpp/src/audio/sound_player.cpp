@@ -248,6 +248,27 @@ std::vector<float> makeSamples(Sound sound) {
 		addNote(samples, 0.42, 784, 0.16, 0.12);
 		addNote(samples, 0.54, 1319, 0.6, 0.13);
 		break;
+	case Sound::Splash: // el golpe contra el agua, y las gotas
+		addNoise(samples, 0, 0.5, 0.25, 0.9);
+		addNoise(samples, 0.04, 0.8, 0.08, 1.4);
+		for (int drop = 0; drop < 6; ++drop) {
+			addNote(samples, 0.12 + 0.07 * drop, 520 + 190 * (drop * 5 % 4), 0.06, 0.05);
+		}
+		limitPeaks(samples, 0.5f);
+		break;
+	case Sound::Gasp: // sale a la superficie y coge aire
+		addNoise(samples, 0, 0.35, 0.2, 0.6);
+		addNoise(samples, 0.18, 0.55, 0.45, 0.35);
+		addNoise(samples, 0.8, 0.4, 0.3, 0.18);
+		limitPeaks(samples, 0.45f);
+		break;
+	case Sound::Choke: // burbujas de golpe, cada vez más graves
+		for (int bubble = 0; bubble < 9; ++bubble) {
+			addNote(samples, 0.055 * bubble, 420 - 28 * bubble + 90 * (bubble * 3 % 4), 0.09, 0.13);
+		}
+		addNoise(samples, 0, 0.6, 0.05, 1.2);
+		limitPeaks(samples, 0.5f);
+		break;
 	case Sound::Win:
 		addNote(samples, 0, 523, 0.3, 0.16);
 		addNote(samples, 0.13, 659, 0.3, 0.16);
@@ -413,12 +434,13 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 	// Mientras persiguen al jugador, la música baja: lo que importa es oír por dónde vienen. Y si alguien habla, también.
 	const bool isQuieter = ambience.isChased || SDL_GetAudioStreamQueued(m_speech) > 0;
 	m_music.setVolume(static_cast<float>(m_musicVolume * (isQuieter ? 0.4 : 1)));
+	m_music.setMuffled(ambience.isUnderwater);
 
 	constexpr double kSilence = 0.001;
 	const auto isQuiet = [](const Ambience& a) {
-		return std::max({a.guards.left, a.guards.right, a.exit.left, a.exit.right, a.fire.left, a.fire.right, a.echo}) < kSilence;
+		return std::max({a.guards.left, a.guards.right, a.exit.left, a.exit.right, a.fire.left, a.fire.right, a.echo, a.isUnderwater ? 1.0 : 0.0}) < kSilence;
 	};
-	if (isQuiet(ambience) && isQuiet(m_current) && m_urgency < kSilence && m_echoLeft <= 0) {
+	if (isQuiet(ambience) && isQuiet(m_current) && m_urgency < kSilence && m_depth < kSilence && m_echoLeft <= 0) {
 		return;
 	}
 	// Se tienen siempre preparadas unas ocho centésimas de segundo: menos se cortaría entre fotogramas,
@@ -440,6 +462,7 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 		approach(m_current.fire.right, ambience.fire.right);
 		approach(m_current.echo, ambience.echo);
 		approach(m_urgency, ambience.isChased ? 1 : 0);
+		approach(m_depth, ambience.isUnderwater ? 1 : 0);
 
 		// Los vigilantes: un tono grave con otros más agudos encima, para que también se oiga en altavoces
 		// pequeños.
@@ -468,8 +491,20 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 		m_crackle = m_airRandom.next() < kCracklesPerSecond / kRate ? 0.4 + 0.6 * m_airRandom.next() : m_crackle * kCrackleFade;
 		const double fire = 1.1 * m_flame * (0.75 + 0.25 * std::sin(kTurn * 2.3 * m_exitTime)) + 0.35 * noise * m_crackle * m_crackle;
 
-		const double left = hum * m_current.guards.left + song * m_current.exit.left + fire * m_current.fire.left + air + m_echo[0][m_echoAt];
-		const double right = hum * m_current.guards.right + song * m_current.exit.right + fire * m_current.fire.right + air + m_echo[1][m_echoAt];
+		// Bajo el agua: un rumor muy grave y, a cada poco, una burbuja, que sube de tono según sale.
+		m_rumble[0] += (noise - m_rumble[0]) * 0.012;
+		m_rumble[1] += (m_rumble[0] - m_rumble[1]) * 0.012;
+		m_bubbleAge += 1.0 / kRate;
+		if (m_bubbleAge > 0.07 && m_airRandom.next() < 5.0 / kRate) {
+			m_bubbleAge = 0;
+			m_bubbleTone = 260 + 420 * m_airRandom.next();
+		}
+		m_bubblePhase = std::fmod(m_bubblePhase + m_bubbleTone * (1 + 6 * m_bubbleAge) / kRate, 1.0);
+		const double bubble = m_bubbleAge < 0.07 ? 0.06 * std::sin(kTurn * m_bubblePhase) * std::sin(std::numbers::pi * m_bubbleAge / 0.07) : 0;
+		const double water = m_depth * (2.6 * m_rumble[1] * (0.8 + 0.2 * std::sin(kTurn * 0.4 * m_exitTime)) + bubble);
+
+		const double left = hum * m_current.guards.left + song * m_current.exit.left + fire * m_current.fire.left + air + water + m_echo[0][m_echoAt];
+		const double right = hum * m_current.guards.right + song * m_current.exit.right + fire * m_current.fire.right + air + water + m_echo[1][m_echoAt];
 		samples.push_back(static_cast<float>(left));
 		samples.push_back(static_cast<float>(right));
 		m_echo[0][m_echoAt] = 0;

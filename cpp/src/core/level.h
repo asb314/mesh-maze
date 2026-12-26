@@ -26,6 +26,7 @@ inline constexpr int kMaxFires = 9;
 inline constexpr int kMaxLifts = 5;
 inline constexpr int kMaxPowers = 3;
 inline constexpr int kMaxSupplies = 6;
+inline constexpr int kMaxPools = 4;
 inline constexpr int kMaxFogs = 5;
 inline constexpr int kMaxTraps = 5;
 inline constexpr int kMostWeapons = 3; // ver Level::weapons
@@ -66,6 +67,7 @@ struct Level {
 	bool hasFriend = false;	   // alguien espera al jugador para acompañarlo (friend.h)
 	int supplies = 0;		   // botiquines, armadura... (power.h)
 	int traps = 0;			   // lanzaclavos (trap.h)
+	int pools = 0;			   // rincones inundados (water.h)
 	// Si está hecho a mano, su dibujo (handmade_levels.h). Entonces solo cuentan el nombre y el consejo.
 	const char* drawing = nullptr;
 };

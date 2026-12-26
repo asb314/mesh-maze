@@ -21,6 +21,7 @@
 #include "core/spiderling.h"
 #include "core/teleport.h"
 #include "core/trap.h"
+#include "core/water.h"
 #include "core/weapon.h"
 #include "core/window.h"
 
@@ -43,10 +44,11 @@ enum class GameEvent {
 	MedikitTaken, HeartTaken, ArmorTaken, SuitTaken, StrengthTaken, ItemLeft, ArmorBroken,
 	GuardsFighting, GuardStruck, NailsStuck, Nailed, NailedDown, Mauled, BossFallen,
 	AxeSwung, AxeStuck, PlasmaFired, RocketFired, Clawed,
+	Splashed, Surfaced, Drowning, Drowned,
 };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita
-// dos y, algo más lejos, uno. También los quitan los clavos, quedarse donde quema el suelo y un jefe, dos de cada vez. En el
+// dos y, algo más lejos, uno. También los quitan los clavos, quedarse donde quema el suelo o sin aire bajo el agua y un jefe, dos de cada vez. En el
 // inicio se cura; con un botiquín, uno.
 inline constexpr int kHearts = 3;
 inline constexpr int kMostHearts = kHearts + 1; // con el corazón extra; si lo pierde, no vuelve a salir
@@ -130,6 +132,9 @@ public:
 	bool hasArmor() const { return m_hasArmor; }
 	// Lo que se ha calentado, de 0 a 1, por estar donde quema el suelo. Al llegar a 1 pierde un corazón.
 	double heat() const { return m_heat; }
+	// ¿Está bajo el agua? Y el aire que le queda, de 0 a 1. Sin aire va perdiendo corazones.
+	bool isInWater() const { return m_blueprint.flooded[m_current]; }
+	double air() const { return m_air; }
 	const std::vector<Lift>& lifts() const { return m_lifts; }
 	// ¿Falta por coger el ídolo? Mientras, la salida está cerrada.
 	bool needsIdol() const { return m_idol >= 0 && !m_hasIdol; }
@@ -255,11 +260,14 @@ private:
 	void walk(const PlayerInput& input, double seconds);
 	bool rideLifts(const PlayerInput& input, double seconds);
 	void fly(const PlayerInput& input, double seconds);
+	void swim(const PlayerInput& input, double seconds);
+	void crossSurface();
 	void glide(double seconds);
 	void enterCell(int cell);
 	void visit(int cell);
 	void touchTeleports();
 	void touchFire(double seconds);
+	void breathe(double seconds);
 	void take(Item& item);
 	bool isNeeded(ItemKind kind) const;
 	void takeIdol();
@@ -315,6 +323,7 @@ private:
 	Blueprint m_blueprint;
 	SkillTraits m_traits;
 	Maze m_layout;
+	Maze m_roads; // el mismo sin los pasos al agua: por donde van los vigilantes
 	Maze m_maze;
 	Maze m_walls;
 	std::vector<Light> m_lights;
@@ -333,6 +342,8 @@ private:
 	int m_callCell = -1;
 	bool m_hasHearts = false; // hay algo que los quita
 	double m_heat = 0;
+	double m_air = 1;
+	double m_choke = 0; // segundos que lleva sin aire desde el último corazón perdido
 	double m_callWait = 0; // lo que falta para volver a avisar a los cazadores
 	int m_lastCell = -1;   // en qué celda estaba el jugador antes que en esta
 	int m_idol = -1; // la celda en la que está, o -1 si no lo hay

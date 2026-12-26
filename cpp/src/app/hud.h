@@ -34,6 +34,8 @@ void drawJumpFlash(Canvas& canvas, const Session& session);
 
 // Lo que se está calentando: un resplandor que sube desde abajo.
 void drawHeat(Canvas& canvas, const Session& session);
+// Bajo el agua, y al salir hasta que respira: el velo azul y el aire que le queda.
+void drawAir(Canvas& canvas, const Session& session);
 
 // Dónde está la salida o, mientras falte, el ídolo.
 void drawGoalMarker(Canvas& canvas, const Session& session, const Camera& camera);

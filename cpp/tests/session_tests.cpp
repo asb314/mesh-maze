@@ -90,6 +90,7 @@ const Walkthrough kWalkthroughs[] = {
 	{"h27", Skill::Nightmare, "2,0,1 4,0,0 7,0,0 10,0,0 9,0,2 6,0,2 3,0,2 0,0,2 wait wait wait wait 1,0,4 wait 4,0,4 wait wait wait wait 7,0,4 10,0,4 9,0,6 6,0,6 3,0,6 0,0,6"},
 	{"h31", Skill::Calm, "2,0,2 3,0,1 1,0,2 2,0,0 wait wait wait wait 4,0,1 7,0,1 8,0,2"},
 	{"h35", Skill::Nightmare, "2,0,4 4,0,5 6,0,6 3,0,6 0,0,6 0,0,4"},
+	{"h36", Skill::Nightmare, "3,2,0 0,2,0 3,2,0 2,1,1 0,1,2 1,0,3 2,1,2 4,2,2 4,1,2 wait wait wait wait 5,1,1 6,1,3 6,2,3 open 7,2,2"},
 };
 
 bool play(Session& session, const std::string& steps) {

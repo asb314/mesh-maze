@@ -661,6 +661,37 @@ void addSparks(Scene& scene, const Session& session, double time) {
 	}
 }
 
+// Burbujas que suben por el agua, y las del jugador, que echa el aire.
+void addBubbles(Scene& scene, const Session& session, double time) {
+	const auto addBubble = [&](const Vec3& place, double light, double size) { scene.addPoint(place, scale(palette::kBubble, light), size); };
+	for (int cell = 0; cell < session.layout().cellCount(); ++cell) {
+		const Vec3 floor = centerOf(session.layout().cellOf(cell)) - Vec3{0, 0.5, 0};
+		if (!session.blueprint().flooded[cell] || length(floor - scene.camera.eye) > kSparkRange) {
+			continue;
+		}
+		const double light = std::max(0.2, brightnessOf(session.lights()[cell]));
+		for (int bubble = 0; bubble < 5; ++bubble) {
+			const double turn = 0.16 * time + 0.23 * bubble + 0.31 * cell;
+			const double rise = turn - std::floor(turn);
+			const double angle = 2.4 * bubble + 4.3 * std::floor(turn); // cada vez sale de un sitio
+			const double reach = 0.12 + 0.3 * std::abs(std::sin(5.0 * angle));
+			const Vec3 place = {reach * std::cos(angle) + 0.02 * std::sin(5 * time + bubble), 0.02 + 0.95 * rise, reach * std::sin(angle)};
+			addBubble(floor + place, 0.7 * light, 0.012 + 0.006 * (bubble % 3));
+		}
+	}
+	if (session.isInWater() && session.air() > 0 && std::fmod(time, 2.4) < 1.1) {
+		const Basis basis = basisOf(scene.camera.look);
+		const double age = std::fmod(time, 2.4);
+		for (int bubble = 0; bubble < 7; ++bubble) {
+			const double rise = age - 0.05 * bubble;
+			if (rise > 0) {
+				const double away = 0.06 * std::sin(2.6 * bubble + 7 * age);
+				addBubble(scene.camera.eye + basis.forward * 0.3 + basis.right * away + Vec3{0, 0.4 * rise - 0.14, 0}, 0.8 * (1 - rise / 1.1), 0.006 + 0.002 * (bubble % 3));
+			}
+		}
+	}
+}
+
 // Un cuadrado en la frontera entre una celda y su vecina, tan grande como el paso que hay en medio.
 // `scale` lo encoge.
 void addFrame(Scene& scene, const Session& session, int cell, int direction, double scale, const Color3& color, double width) {
@@ -958,6 +989,7 @@ Scene buildPlayScene(
 		addOpenings(scene, session);
 	}
 	addSparks(scene, session, time);
+	addBubbles(scene, session, time);
 	if (session.hasGravity()) {
 		const double range = view == WallView::Mesh ? kLadderRangeMesh : kLadderRange;
 		addLadders(scene, session, range);
@@ -1077,6 +1109,9 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 		}
 		if (session.blueprint().burning[index]) {
 			scene.addPoint(from - Vec3{0, 0.3, 0}, shade(palette::kFire), 0.2);
+		}
+		if (session.blueprint().flooded[index]) {
+			scene.addPoint(from, shade(palette::kWater), 0.34);
 		}
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
 			if (!maze.hasLink(index, direction) || !(showAll || discovery.hasSeen(index, direction))) {

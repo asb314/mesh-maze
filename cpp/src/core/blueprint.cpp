@@ -16,6 +16,7 @@
 #include "core/secret.h"
 #include "core/teleport.h"
 #include "core/trap.h"
+#include "core/water.h"
 #include "core/window.h"
 
 #include <algorithm>
@@ -235,7 +236,7 @@ bool Blueprint::hasItem(ItemKind kind) const {
 }
 
 bool Blueprint::takesHearts() const {
-	return hasFires() || !traps.empty() || hasItem(ItemKind::Barrel) || hasItem(ItemKind::Launcher) || hasGuard(GuardKind::Spider) || hasGuard(GuardKind::Shooter) || hasGuard(GuardKind::Boss) || hasGuard(GuardKind::Wraith);
+	return hasFires() || hasWater() || !traps.empty() || hasItem(ItemKind::Barrel) || hasItem(ItemKind::Launcher) || hasGuard(GuardKind::Spider) || hasGuard(GuardKind::Shooter) || hasGuard(GuardKind::Boss) || hasGuard(GuardKind::Wraith);
 }
 
 int Blueprint::idolCell() const {
@@ -257,6 +258,10 @@ bool Blueprint::hasFires() const {
 
 bool Blueprint::hasFog() const {
 	return std::find(foggy.begin(), foggy.end(), true) != foggy.end();
+}
+
+bool Blueprint::hasWater() const {
+	return std::find(flooded.begin(), flooded.end(), true) != flooded.end();
 }
 
 bool Blueprint::isTaken(int cell) const {
@@ -283,11 +288,11 @@ std::vector<Prop> propsOf(const Blueprint& blueprint) {
 	placeFixtures(props, blueprint.layout, blueprint.materials, blueprint.lights, blueprint.seed);
 	placeReflections(props, blueprint.layout, blueprint.materials, blueprint.gravity, blueprint.seed);
 	// Ni en una ventana o un lanzaclavos, ni una alcantarilla o un charco debajo de un teletransporte o de un ascensor. Donde
-	// quema el suelo, solo lo que cuelga.
+	// quema el suelo, solo lo que cuelga, y bajo el agua, las lámparas y las enredaderas.
 	std::erase_if(props, [&](const Prop& prop) {
 		const bool isHanging = prop.kind == PropKind::Picture || prop.kind == PropKind::Mirror || isLamp(prop.kind);
 		const bool isUnder = prop.wall == Down && (blueprint.hasTeleport(prop.cell) || (prop.kind == PropKind::Puddle && blueprint.hasLift(prop.cell)));
-		return blueprint.findWindow(prop.cell, prop.wall) || blueprint.findTrap(prop.cell, prop.wall) || isUnder || (blueprint.burning[prop.cell] && !isHanging);
+		return blueprint.findWindow(prop.cell, prop.wall) || blueprint.findTrap(prop.cell, prop.wall) || isUnder || (blueprint.burning[prop.cell] && !isHanging) || (blueprint.flooded[prop.cell] && !isLamp(prop.kind) && prop.kind != PropKind::Vine);
 	});
 	return props;
 }
@@ -343,7 +348,7 @@ std::vector<CharacterPlan> charactersOf(const Blueprint& blueprint) {
 }
 
 bool fitsCharacter(const Blueprint& blueprint, int cell) {
-	return !blueprint.isTaken(cell) && !blueprint.burning[cell] && !(blueprint.gravity && blueprint.layout.hasLink(cell, Down));
+	return !blueprint.isTaken(cell) && !blueprint.burning[cell] && !blueprint.flooded[cell] && !(blueprint.gravity && blueprint.layout.hasLink(cell, Down));
 }
 
 Maze groundOf(const Blueprint& blueprint, const CharacterPlan& character) {
@@ -377,8 +382,10 @@ Maze groundOf(const Blueprint& blueprint, const CharacterPlan& character) {
 }
 
 std::vector<bool> patrolZone(const Blueprint& blueprint, const GuardPlan& guard) {
-	const Maze maze = layoutWithoutSecrets(blueprint);
-	const std::vector<int> fromStart = stepsFrom(maze, maze.start);
+	const Maze open = layoutWithoutSecrets(blueprint);
+	Maze maze = open;
+	closeWater(maze, blueprint);
+	const std::vector<int> fromStart = stepsFrom(open, open.start);
 	const std::vector<int> fromHome = stepsFrom(maze, guard.cell);
 	std::vector<bool> zone(fromHome.size());
 	for (std::size_t cell = 0; cell < zone.size(); ++cell) {
@@ -427,6 +434,7 @@ Blueprint createBlueprint(const Level& level) {
 	blueprint.lights = paintLights(maze, level.lighting, level.seed);
 	blueprint.burning.assign(maze.links.size(), false);
 	blueprint.foggy.assign(maze.links.size(), false);
+	blueprint.flooded.assign(maze.links.size(), false);
 	blueprint.doors = placeDoors(blueprint, level.plainDoors);
 	blueprint.crystals = placeCrystals(blueprint, level.crystals);
 	blueprint.guards = placeGuards(maze, guards);
@@ -462,6 +470,7 @@ Blueprint createBlueprint(const Level& level) {
 	}
 	placeTraps(blueprint, level.traps);
 	placeSupplies(blueprint, level.supplies);
+	placeWater(blueprint, level.pools);
 	return blueprint;
 }
 
@@ -474,6 +483,7 @@ Blueprint createEmptyBlueprint(const Cell& size) {
 	blueprint.lights.assign(blueprint.layout.links.size(), Light::Lit);
 	blueprint.burning.assign(blueprint.layout.links.size(), false);
 	blueprint.foggy.assign(blueprint.layout.links.size(), false);
+	blueprint.flooded.assign(blueprint.layout.links.size(), false);
 	return blueprint;
 }
 

@@ -2004,4 +2004,89 @@ characters
 robot 7,1,4
 )";
 
+// La cisterna. Se da la vuelta a un paseo con dos vigilantes y, debajo, todo está inundado. La llave se ve por una ventana, en un
+// cuarto sin puertas: se entra buceando, y se sale por el otro lado, junto a la puerta. Allí se respira. Los cristales quedan
+// apartados: uno al fondo, donde casi no llega el aire, otro en un ramal y el otro arriba, a la vista.
+const char* const kCisternDrawing = R"(mesh-maze 1
+gravity: yes
+clever: yes
+guard 1: route 2,3,2 7,3,2 7,3,4 2,3,4
+guard 2: route 6,3,4 2,3,4
+
+floor 1
++---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+
+|   |  ^     *  |   |   |   |   |
++---+---+---+---+---+---+---+---+
+
+floor 2
++---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+
+|          ^|   |            *  |
++   +---+---+---+   +---+   +---+
+|   |   |      ^        |   |   |
++   +---+   +---+---+---+   +---+
+|           |   |   |  ^    |   |
++---+---+---+---+---+---+---+---+
+
+floor 3
++---+---+---+---+---+---+---+---+
+|S              |   |*  |   |   |
++---+---+---+   +---+   +---+---+
+|   | 1                     |   |
++---+   +---+---+---+---+   +---+
+|   |   |   |      a|   |   |E  |
++---+   +---+---+-=-+---+   +   +
+|   |                     2 A   |
++---+---+---+---+---+---+---+---+
+
+walls 1
+SSSSSSSS
+SSSSSSSS
+SSSSSSSS
+SSSSSSSS
+
+walls 2
+TTTTTTTT
+TTTTTTTT
+TTTTTTTT
+TTTTTTTT
+
+walls 3
+SSSSSSSS
+SSSSSSSS
+SSSTTSSS
+SSSSSSSB
+
+lights 1
+........
+........
+........
+.xxx....
+
+lights 2
+........
+-..-...-
+-..-.-..
+.-..-...
+
+water 1
+........
+........
+........
+.~~~....
+
+water 2
+........
+~~~.~~~~
+~.~~~~~.
+~~~..~~.
+)";
+
 } // namespace meshmaze

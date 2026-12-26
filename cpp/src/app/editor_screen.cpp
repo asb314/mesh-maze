@@ -204,6 +204,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 			addSample(tr("Teleporter {}", i + 1), {color[0], color[1], color[2]}, m_editor.way == way, [this, way] { m_editor.way = way; });
 		}
 		addSample(tr("Burning floor"), {palette::kFire[0], palette::kFire[1], palette::kFire[2]}, m_editor.way == kFireWay, [this] { m_editor.way = kFireWay; });
+		addSample(tr("Water"), {palette::kWater[0], palette::kWater[1], palette::kWater[2]}, m_editor.way == kWaterWay, [this] { m_editor.way = kWaterWay; });
 	} else if (m_editor.tool == Tool::Material) {
 		for (int i = 0; i < kMaterialCount - 1; ++i) {
 			const auto material = static_cast<Material>(i);
@@ -799,6 +800,9 @@ std::string EditorScreen::helpText() const {
 	if (m_editor.tool == Tool::Hatch && m_editor.way == kFireWay) {
 		return tr("Click, or drag: the floor burns. One cell can be crossed; two in a row cost a heart · Right button: remove");
 	}
+	if (m_editor.tool == Tool::Hatch && m_editor.way == kWaterWay) {
+		return tr("Click, or drag: water up to the ceiling. The player swims, for as long as the air lasts, and guards don't go in · Right button: remove");
+	}
 	if (m_editor.putsTeleports()) {
 		return tr("Click twice, in two cells: you go into one and come out of the other · Drag: move it · Right button: remove");
 	}
@@ -834,7 +838,7 @@ std::string EditorScreen::helpText() const {
 			tr("Click: it gives one heart back. While the player has them all, it stays there · Right button: remove"),
 			tr("Click: it fills the hearts and adds one more, until it is lost. Best well hidden · Right button: remove"),
 			tr("Click: it takes one blow for the player, even from a guard, and breaks · Right button: remove"),
-			tr("Click: for 30 seconds the floor doesn't burn the player · Right button: remove"),
+			tr("Click: for 30 seconds the floor doesn't burn the player, who can breathe under water too · Right button: remove"),
 			tr("Click: for 20 seconds each bullet counts for four · Right button: remove"),
 			tr("Click: an axe. It makes no noise, and fells in one blow whoever isn't ready · Right button: remove"),
 			tr("Click: a plasma rifle, which fires in bursts · Right button: remove"),
@@ -901,7 +905,7 @@ std::string EditorScreen::describe() const {
 	text += " pasos=" + std::to_string(links / 2) + " cristales=" + std::to_string(plan.crystals.size()) + " vigilantes=" + std::to_string(plan.guards.size());
 	text += " armas=" + std::to_string(plan.items.size()) + " personajes=" + (plan.characters ? std::to_string(plan.characters->size()) : std::string("solos"));
 	text += " objetos=" + (plan.props ? std::to_string(plan.props->size()) : std::string("solos"));
-	text += " puertas=" + std::to_string(plan.doors.size()) + " oscuras=" + std::to_string(std::count(plan.lights.begin(), plan.lights.end(), Light::Dark)) + " linterna=" + std::to_string(plan.flashlight) + " niebla=" + std::to_string(std::count(plan.foggy.begin(), plan.foggy.end(), true));
+	text += " puertas=" + std::to_string(plan.doors.size()) + " oscuras=" + std::to_string(std::count(plan.lights.begin(), plan.lights.end(), Light::Dark)) + " linterna=" + std::to_string(plan.flashlight) + " niebla=" + std::to_string(std::count(plan.foggy.begin(), plan.foggy.end(), true)) + " agua=" + std::to_string(std::count(plan.flooded.begin(), plan.flooded.end(), true));
 	text += " cambios=" + std::to_string(hasChanges()) + " fallos=" + std::to_string(m_problems.size()) + " nombre=" + plan.name;
 	return text;
 }

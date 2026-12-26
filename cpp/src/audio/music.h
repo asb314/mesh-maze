@@ -4,6 +4,7 @@
 #include "audio/metal_tune.h"
 #include "core/progress.h"
 
+#include <array>
 #include <atomic>
 #include <optional>
 #include <string>
@@ -15,6 +16,8 @@ class Music {
 public:
 	// De 0 a 1. Se llega poco a poco. Se puede llamar desde otro hilo mientras se calcula la música.
 	void setVolume(float volume) { m_volume = volume; }
+	// Como se oye desde debajo del agua: solo los graves. También se puede llamar desde otro hilo.
+	void setMuffled(bool isMuffled) { m_isMuffled = isMuffled; }
 
 	// Cambia de canción: la de ahora se apaga y empieza la otra. Cada semilla tiene la suya; con la misma, sigue la que
 	// suena. La tranquila es una sola. No se puede llamar a la vez que a render.
@@ -33,6 +36,9 @@ private:
 	std::optional<MetalTune> m_metal; // si no, suena la tranquila
 	std::atomic<float> m_volume = 0; // el pedido
 	double m_loudness = 0;			 // y el que lleva
+	std::atomic<bool> m_isMuffled = false;
+	double m_muffle = 0;			   // de 0 a 1, lo apagada que suena ahora
+	std::array<double, 2> m_low = {0, 0}; // los graves de cada oído
 };
 
 } // namespace meshmaze
