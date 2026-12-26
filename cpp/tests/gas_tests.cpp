@@ -115,7 +115,7 @@ TEST_CASE("La careta se coge del suelo, y con una basta") {
 	CHECK_FALSE(session.isByGas());
 	REQUIRE(Bot(session).goTo(2));
 	CHECK(countEvents(session.takeEvents(), GameEvent::ItemLeft) == 1);
-	CHECK_FALSE(session.items()[1].taken);
+	CHECK_FALSE(session.hasTaken(session.items()[1]));
 	REQUIRE(Bot(session).goTo(3));
 	CHECK(session.isByGas());
 	CHECK_FALSE(session.isInGas());

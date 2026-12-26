@@ -2,6 +2,7 @@
 
 #include "core/guard.h"
 #include "core/language.h"
+#include "core/trig.h"
 
 #include <iterator>
 #include <utility>
@@ -106,7 +107,7 @@ void Character::stepAside(const Vec3& player, double seconds) {
 	const auto pointOf = [&](int corner) {
 		return center + Vec3{corner % 2 == 1 ? kCornerSide : -kCornerSide, 0, corner / 2 == 1 ? kCornerSide : -kCornerSide};
 	};
-	const auto roomAt = [&](int corner) { return std::hypot(player[0] - pointOf(corner)[0], player[2] - pointOf(corner)[2]); };
+	const auto roomAt = [&](int corner) { return lengthOf(player[0] - pointOf(corner)[0], player[2] - pointOf(corner)[2]); };
 	if (m_corner < 0 || roomAt(m_corner) < kElbowRoom) {
 		double best = -1;
 		for (int corner = 0; corner < 4; ++corner) {

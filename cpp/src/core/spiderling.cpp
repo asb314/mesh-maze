@@ -1,6 +1,7 @@
 #include "core/spiderling.h"
 
 #include "core/guard.h"
+#include "core/trig.h"
 
 #include <algorithm>
 #include <cmath>
@@ -116,9 +117,9 @@ void Spiderling::flee(const Surroundings& around) {
 
 // Su sitio junto a alguien: cada una el suyo, meciéndose despacio, y sin salirse de la celda en la que está ese alguien.
 Vec3 Spiderling::placeBeside(const Maze& layout, const Vec3& center, double radius) const {
-	const double angle = m_number * 2 * std::numbers::pi / kBroodSize + 0.5 * std::sin(m_age);
+	const double angle = m_number * 2 * std::numbers::pi / kBroodSize + 0.5 * sine(m_age);
 	const Cell cell = layout.cellOf(layout.indexAt(center));
-	Vec3 place = center + Vec3{std::cos(angle), 0, std::sin(angle)} * radius;
+	Vec3 place = center + Vec3{cosine(angle), 0, sine(angle)} * radius;
 	for (const int axis : {0, 2}) {
 		place[axis] = std::clamp(place[axis], cell[axis] + 0.15, cell[axis] + 0.85);
 	}

@@ -156,13 +156,13 @@ TEST_CASE("Si atrapan al jugador, las botellas vuelven a su sitio") {
 	Bot bot(session);
 	REQUIRE(bot.goTo(1));
 	REQUIRE(bot.throwTo({6, 0, 0}));
-	CHECK(session.items()[0].taken);
+	CHECK(session.hasTaken(session.items()[0]));
 	for (int frame = 0; frame < 2400 && session.timesCaught() == 0; ++frame) {
 		session.step({1}, kFrame);
 	}
 	REQUIRE(session.timesCaught() == 1);
 	CHECK(session.bottles() == 0);
-	CHECK_FALSE(session.items()[0].taken);
+	CHECK_FALSE(session.hasTaken(session.items()[0]));
 	REQUIRE(bot.goTo(1));
 	CHECK(session.bottles() == kBottlesFound);
 }

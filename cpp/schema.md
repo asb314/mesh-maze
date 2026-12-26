@@ -80,7 +80,9 @@ cpp/
 | `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`), a qué ritmo fallan las lámparas (`flickerAt`) y desde dónde se ve al jugador (`sightAt`) |
 | `discovery.h` | `Discovery`: lo que el jugador ha descubierto, pisándolo o viéndolo; es lo que sale en el mapa. También si se ve un punto desde otro (`isInSight`) |
 | `player.h` | `Player`: lo que es de quien juega: dónde está, cómo se mueve, cómo se encuentra (corazones, calor, aire, poderes) y lo que lleva |
-| `session.h` | `Session`: una partida, con su `Player` y lo que es del laberinto: cristales, llaves, puertas, secretos, ventanas, vigilantes, arañas, personajes, barriles, reloj, pista, estrellas y medallas (`challenges`, los retos que hay; `medals`, los que no ha perdido) |
+| `trig.h` | seno, coseno y arco tangente propios: dan lo mismo en cualquier ordenador, y por eso las reglas del juego no usan los de `<cmath>` |
+| `game_event.h` | `GameEvent`: lo que acaba de pasar, para que la app lo haga sonar o lo cuente |
+| `session.h` | `Session`: una partida, con un `Player` por persona y lo que es del laberinto: cristales, llaves, puertas, secretos, ventanas, vigilantes, arañas, personajes, barriles, reloj, pista, estrellas y medallas (`challenges`, los retos que hay; `medals`, los que no ha perdido) |
 | `hearing.h` | con qué fuerza llegan a cada oído los vigilantes, la salida, el suelo que quema, el agua tóxica, el gas y las fuentes, y cuánto eco hay |
 | `score.h` | los puntos de una partida (`pointsOf`) y `ScoreTable`: los diez mejores de cada laberinto, con su nombre |
 | `letters.h` | lo que se escribe con el teclado: limpiar un nombre (`cleanName`) y borrar la última letra |
@@ -188,6 +190,12 @@ cpp/
   tocar al jugador, que lo decide `Session`. Las cuatro pequeñas no están en el plano: las pone `Session` en su nido.
 - `Maze::links` lleva 6 bits por celda, uno por dirección (+x, -x, +y, -y, +z, -z). La contraria de `d` es
   `d ^ 1`.
+- En una `Session` juegan una persona o dos, cada una con su `Player`. Todo lo que se le pregunta sobre «el jugador», y las órdenes que se
+  le dan, son de la que se mira (`watch`); por dentro, `me()` es esa, y `forEach` hace algo con cada una. `stepAll` avanza la partida
+  con lo que hacen todas, y **nunca puede depender de a quién se mire**: en red, cada ordenador mira a la suya y las dos partidas tienen
+  que salir iguales (`company_tests.cpp` lo comprueba). Son de todas las llaves, las puertas, los cristales, el ídolo, el mapa y el reloj;
+  las demás cosas del suelo están para cada una (`Item::takenBy`, `hasTaken`). Cada vigilante va a por una (`choosePrey`), y la
+  partida acaba cuando están todas en la misma salida: a quien espera en ella no la ve nadie (`isWaiting`).
 - `Session` tiene tres laberintos. `layout()`, con todas las puertas abiertas menos las secretas sin descubrir, que para
   todos son una pared: con él se mueven los vigilantes. `maze()`, por dónde puede pasar el jugador: faltan además los
   pasos cerrados con llave, y con él se buscan caminos. `walls()`, lo que hay en este instante: faltan también las
@@ -214,7 +222,7 @@ cpp/
 - Lo que guarda una caja no está en el plano: `surpriseIn` lo saca de su sitio y de la semilla, así que es siempre lo mismo. Al
   romperla (`Session::breakProp`) pasa a ser una cosa del suelo más, con su propio punto (`Item::position`) en vez del centro de la celda.
 - Las personas atrapadas también son, en el plano, cosas del suelo (`ItemKind::Survivor`), pero en la partida van aparte, en
-  `Session::survivors()`: se mueven. `stepSurvivors` lleva la fila (`m_line`). Mientras falte alguna, `goal()` es la más cercana
+  `Session::survivors()`: se mueven. `stepSurvivors` lleva la fila (`Player::line`). Mientras falte alguna, `goal()` es la más cercana
   (`findNearest`), y no cambia hasta que se recoge o se asusta otra. `findWayOut` pasa a por todas antes que a por el ídolo.
 - Las cámaras de seguridad también son, en el plano, cosas de una celda (`ItemKind::Camera`), y en la partida van en
   `Session::cameras()`. Ven con los mismos ojos que un vigilante (`sightFrom`), y su alarma es un `makeNoise` que llega a todas partes.

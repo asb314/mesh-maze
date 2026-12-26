@@ -16,11 +16,11 @@ constexpr double kHurtSeconds = 2;
 constexpr double kSpeechSeconds = 3;
 constexpr double kSecretSeconds = 4;
 constexpr double kEmptySeconds = 1.5;
-constexpr double kCodeSeconds = 2.5;
+constexpr double kNewsSeconds = 2.5;
 constexpr double kCleanSeconds = 4; // con la careta puesta y sin gas cerca, cuándo decirle que se la puede quitar
 constexpr float kTop = 556;
 constexpr float kSpeechTop = 478; // encima de un aviso de dos líneas
-constexpr float kCodeTop = 246; // debajo del marcador, de los poderes y de la flecha
+constexpr float kNewsTop = 246; // debajo del marcador, de los poderes y de la flecha
 
 // Un aviso se va apagando en su último segundo.
 float fade(double left) {
@@ -230,9 +230,9 @@ void NoticeBoard::showSpeech(Phrase phrase) {
 	m_speechLeft = kSpeechSeconds;
 }
 
-void NoticeBoard::showCode(const std::string& text) {
-	m_code = text;
-	m_codeLeft = kCodeSeconds;
+void NoticeBoard::showNews(const std::string& text) {
+	m_news = text;
+	m_newsLeft = kNewsSeconds;
 }
 
 void NoticeBoard::update(double seconds, const Session& session) {
@@ -311,7 +311,7 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	m_fightLeft -= seconds;
 	m_bossLeft -= seconds;
 	m_teleportLeft -= seconds;
-	m_codeLeft -= seconds;
+	m_newsLeft -= seconds;
 	m_scaredLeft -= seconds;
 	m_spottedLeft -= seconds;
 	m_alarmLeft -= seconds;
@@ -339,6 +339,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 	} else if (m_hurtLeft > 0) {
 		flash(m_hurtLeft - kHurtSeconds + 0.5, 0.7);
 		show(describeHurt(m_hurtBy, session.hearts()), m_hurtLeft);
+	} else if (session.isWaiting()) {
+		show(tr("You have made it to the exit! The maze ends when you are both here"), 1);
 	} else if (m_gasLeft > 0 && session.isByGas() && !session.isMaskOn() && !session.hasPower(Power::Suit)) {
 		show(session.hasMask() ? tr("Toxic gas · {mask}: put the gas mask on") : tr("Toxic gas! Don't stay in it: there has to be a gas mask somewhere"), m_gasLeft);
 	} else if (m_armorLeft > 0) {
@@ -423,9 +425,9 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 	}
 }
 
-void NoticeBoard::drawCode(Canvas& canvas) const {
-	if (m_codeLeft > 0) {
-		drawNotice(canvas, m_code, kCodeTop, fade(m_codeLeft));
+void NoticeBoard::drawNews(Canvas& canvas) const {
+	if (m_newsLeft > 0) {
+		drawNotice(canvas, m_news, kNewsTop, fade(m_newsLeft));
 	}
 }
 

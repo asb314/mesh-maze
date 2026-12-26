@@ -119,7 +119,7 @@ TEST_CASE("Sin arma no se dispara; al coger la primera se saca, y cada tiro gast
 	collect(session, 1);
 	CHECK(countEvents(session, GameEvent::WeaponTaken) == 1);
 	REQUIRE(session.weapon() == Weapon::Pistol);
-	CHECK(session.items()[0].taken);
+	CHECK(session.hasTaken(session.items()[0]));
 	CHECK_FALSE(session.hasWeapon(Weapon::Shotgun));
 	const int loaded = traitsOf(Weapon::Pistol).loaded;
 	CHECK(session.ammoOf(Weapon::Pistol) == loaded);

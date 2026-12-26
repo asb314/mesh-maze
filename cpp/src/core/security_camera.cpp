@@ -2,6 +2,7 @@
 
 #include "core/guard.h"
 #include "core/random.h"
+#include "core/trig.h"
 #include "core/water.h"
 
 #include <algorithm>
@@ -69,12 +70,12 @@ SecurityCamera::News SecurityCamera::step(bool seesPlayer, double seconds) {
 }
 
 Vec3 SecurityCamera::aim() const {
-	const auto angleOf = [](int direction) { return std::atan2(axisOf(direction) == 2 ? signOf(direction) : 0, axisOf(direction) == 0 ? signOf(direction) : 0); };
-	const double from = angleOf(m_ways[m_way]);
-	const double turn = std::remainder(angleOf(m_ways[(m_way + 1) % m_ways.size()]) - from, 2 * std::numbers::pi); // por el lado más corto
+	const auto angleTo = [](int direction) { return angleOf(axisOf(direction) == 2 ? signOf(direction) : 0, axisOf(direction) == 0 ? signOf(direction) : 0); };
+	const double from = angleTo(m_ways[m_way]);
+	const double turn = std::remainder(angleTo(m_ways[(m_way + 1) % m_ways.size()]) - from, 2 * std::numbers::pi); // por el lado más corto
 	const double part = std::clamp((m_time - kCameraStare) / kCameraTurn, 0.0, 1.0);
 	const double angle = from + turn * part * part * (3 - 2 * part); // arranca y para con suavidad
-	return {std::cos(angle), 0, std::sin(angle)};
+	return {cosine(angle), 0, sine(angle)};
 }
 
 bool fitsCamera(const Blueprint& blueprint, int cell) {

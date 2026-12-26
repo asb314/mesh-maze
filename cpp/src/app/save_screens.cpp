@@ -106,7 +106,7 @@ MenuItem App::loadItem() {
 // Se guarda sin preguntar nada: el nombre lo pone el juego. Si ya hay diez, hay que elegir cuál se sustituye.
 void App::saveGame() {
 	if (m_screen != Screen::Paused && !m_replay && m_recording.isTooLong()) {
-		m_notices.showCode(tr("This game is too long to save it"));
+		m_notices.showNews(tr("This game is too long to save it"));
 	}
 	if (!canSaveGame() || m_gameSteps == m_recording.steps) {
 		return;
@@ -131,7 +131,7 @@ void App::storeGame() {
 	if (isMenuScreen()) {
 		buildMenu();
 	} else {
-		m_notices.showCode(isStored ? tr("Game saved · {}", showDate(game.date)) : tr("The game can't be saved"));
+		m_notices.showNews(isStored ? tr("Game saved · {}", showDate(game.date)) : tr("The game can't be saved"));
 	}
 }
 
@@ -212,7 +212,7 @@ bool App::resumeFrom(const std::optional<Recording>& saved) {
 	}
 	if (!isSame) { // el juego ha cambiado desde entonces, y esas órdenes ya no llevan al mismo sitio
 		startSession(saved->blueprint);
-		m_notices.showCode(tr("The game has changed since you left this maze: it starts again"));
+		m_notices.showNews(tr("The game has changed since you left this maze: it starts again"));
 		return true;
 	}
 	m_recording.orders = saved->orders;

@@ -77,7 +77,7 @@ TEST_CASE("Si se acaba el tiempo, el ídolo vuelve a su sitio y el jugador, al p
 	CHECK(session.currentCell() == 1);
 	CHECK(session.timesCaught() == 1);
 	CHECK(session.needsIdol());
-	CHECK(!session.items()[0].taken);
+	CHECK(!session.hasTaken(session.items()[0]));
 
 	REQUIRE(bot.goTo(0)); // y a la segunda, sin pararse
 	CHECK(session.isFinished());

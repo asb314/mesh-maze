@@ -37,13 +37,13 @@ public:
 	void showFallenBoss();
 	void showTeleport();			// acaba de aparecer en otro sitio
 	void showSpeech(Phrase phrase);	// lo que acaba de decir alguien; sale aparte, encima de los avisos
-	void showCode(const std::string& text); // lo que ha hecho el código que ha escrito
+	void showNews(const std::string& text); // lo que ha hecho el código que ha escrito, o lo que le ha pasado a la otra persona
 	void update(double seconds, const Session& session);
 
 	// `tip` es el consejo del nivel, ya en el idioma del jugador; vacío, si no tiene.
 	void draw(Canvas& canvas, const Session& session, const std::string& tip, const Gamepad& gamepad, bool useGamepad) const;
 	// Va aparte, arriba, porque también sale en el mapa.
-	void drawCode(Canvas& canvas) const;
+	void drawNews(Canvas& canvas) const;
 
 private:
 	// Segundos que le quedan a cada uno en pantalla.
@@ -99,8 +99,8 @@ private:
 	double m_broodLeft = 0; // qué hacen las arañas pequeñas: solo se gasta con alguna encima
 	double m_speechLeft = 0;
 	Phrase m_phrase = Phrase::FriendHere;
-	double m_codeLeft = 0;
-	std::string m_code;
+	double m_newsLeft = 0;
+	std::string m_news;
 };
 
 } // namespace meshmaze

@@ -75,6 +75,10 @@ add_library(mesh_maze_core STATIC
 )
 target_include_directories(mesh_maze_core PUBLIC src)
 target_compile_options(mesh_maze_core PRIVATE ${MESH_MAZE_WARNINGS})
+if(NOT MSVC)
+	# Que una suma y una multiplicación no se junten en una sola cuenta: en red, dos ordenadores tienen que dar lo mismo (core/trig.h).
+	target_compile_options(mesh_maze_core PUBLIC -ffp-contract=off)
+endif()
 
 # 2. Las pruebas.
 enable_testing()
@@ -118,6 +122,7 @@ add_executable(mesh_maze_tests
 	tests/water_tests.cpp
 	tests/friend_tests.cpp
 	tests/survivor_tests.cpp
+	tests/company_tests.cpp
 	tests/security_camera_tests.cpp
 	tests/lift_tests.cpp
 	tests/power_tests.cpp

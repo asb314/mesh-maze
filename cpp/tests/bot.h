@@ -502,7 +502,7 @@ public:
 			int goal = isArmed ? there : -1;
 			for (const Item& item : m_session.items()) {
 				const bool isUseful = isWeapon(item.kind) || (item.kind == ItemKind::Ammo && m_session.weapon()) || ((item.kind == ItemKind::Medikit || item.kind == ItemKind::Fountain) && m_session.hearts() < 2);
-				if (!item.taken && isUseful && (goal < 0 || steps[item.cell] < steps[goal])) {
+				if (!m_session.hasTaken(item) && isUseful && (goal < 0 || steps[item.cell] < steps[goal])) {
 					goal = item.cell;
 				}
 			}
@@ -584,7 +584,7 @@ private:
 			return -1;
 		}
 		for (const Item& item : m_session.items()) {
-			if (item.kind == ItemKind::Mask && !item.taken && !findPath(m_session.maze(), m_session.currentCell(), item.cell).empty()) {
+			if (item.kind == ItemKind::Mask && !m_session.hasTaken(item) && !findPath(m_session.maze(), m_session.currentCell(), item.cell).empty()) {
 				return item.cell;
 			}
 		}

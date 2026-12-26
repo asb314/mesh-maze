@@ -707,6 +707,17 @@ void App::playEvents(double seconds) {
 		case GameEvent::PowerEnded:
 			m_sounds.play(Sound::PowerEnd);
 			break;
+		case GameEvent::PartnerCaught:
+			m_sounds.play(Sound::Locked);
+			m_notices.showNews(tr("{} has been caught, and is back at the start", m_partner));
+			break;
+		case GameEvent::PartnerAtExit:
+			m_sounds.play(Sound::Friend);
+			m_notices.showNews(tr("{} is waiting for you at the exit", m_partner));
+			break;
+		case GameEvent::ExitWaiting:
+			m_sounds.play(Sound::Friend);
+			break;
 		}
 	}
 }
@@ -1144,7 +1155,7 @@ void App::typeCode(SDL_Keycode key) {
 	}
 	m_cheats.set(*cheat, !m_cheats.has(*cheat));
 	command(cheatsOrder(m_cheats));
-	m_notices.showCode(m_cheats.has(*cheat) ? tr("{}: on", nameCheat(*cheat)) : tr("{}: off", nameCheat(*cheat)));
+	m_notices.showNews(m_cheats.has(*cheat) ? tr("{}: on", nameCheat(*cheat)) : tr("{}: off", nameCheat(*cheat)));
 }
 
 // Esc: pausa la partida o vuelve a la pantalla anterior.
@@ -1565,7 +1576,7 @@ void App::drawMap(const std::vector<int>& hint) {
 	if (isInControl()) {
 		drawNotices();
 	} else {
-		m_notices.drawCode(m_canvas);
+		m_notices.drawNews(m_canvas);
 	}
 }
 
@@ -1573,7 +1584,7 @@ void App::drawNotices() {
 	const std::string& tip = m_session->blueprint().tip;
 	const bool isOurs = m_origin == Origin::Campaign || m_replay; // los de los niveles propios, tal como estén escritos
 	m_notices.draw(m_canvas, *m_session, isOurs ? tr(tip) : tip, m_gamepad, m_usesGamepad);
-	m_notices.drawCode(m_canvas);
+	m_notices.drawNews(m_canvas);
 }
 
 std::string App::describe() const {

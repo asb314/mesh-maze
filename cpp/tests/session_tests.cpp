@@ -14,7 +14,7 @@ using namespace meshmaze;
 namespace {
 
 int findItem(const Session& session, ItemKind kind) {
-	const auto isIt = [&](const Item& item) { return item.kind == kind && !item.taken; };
+	const auto isIt = [&](const Item& item) { return item.kind == kind && !session.hasTaken(item); };
 	return std::find_if(session.items().begin(), session.items().end(), isIt)->cell;
 }
 

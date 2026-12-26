@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/trig.h"
 #include "core/vec3.h"
 
 #include <numbers>
@@ -23,10 +24,10 @@ struct Basis {
 };
 
 inline Basis basisOf(const Look& look) {
-	const double sinYaw = std::sin(look.yaw);
-	const double cosYaw = std::cos(look.yaw);
-	const double sinPitch = std::sin(look.pitch);
-	const double cosPitch = std::cos(look.pitch);
+	const double sinYaw = sine(look.yaw);
+	const double cosYaw = cosine(look.yaw);
+	const double sinPitch = sine(look.pitch);
+	const double cosPitch = cosine(look.pitch);
 	return {
 		{sinYaw * cosPitch, sinPitch, -cosYaw * cosPitch},
 		{cosYaw, 0, sinYaw},

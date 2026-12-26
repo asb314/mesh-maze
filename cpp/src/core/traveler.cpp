@@ -1,5 +1,7 @@
 #include "core/traveler.h"
 
+#include "core/trig.h"
+
 #include <algorithm>
 #include <numbers>
 
@@ -86,11 +88,11 @@ void Traveler::finish(double seconds, const std::optional<Vec3>& gaze) {
 	m_now.stride = std::clamp(m_now.stride + change, 0.0, 1.0);
 
 	const Vec3 way = gaze ? *gaze - m_now.position : step;
-	if (std::hypot(way[0], way[2]) < 1e-6) {
+	if (lengthOf(way[0], way[2]) < 1e-6) {
 		return; // quieto, o subiendo recto: sigue mirando a donde miraba
 	}
 	// Por el lado más corto. El ángulo no se recorta a una vuelta: así stanceAt puede mezclar dos seguidos.
-	const double turn = std::remainder(std::atan2(way[0], -way[2]) - m_now.yaw, 2 * kPi);
+	const double turn = std::remainder(angleOf(way[0], -way[2]) - m_now.yaw, 2 * kPi);
 	m_now.yaw += std::clamp(turn, -kTurnSpeed * seconds, kTurnSpeed * seconds);
 }
 

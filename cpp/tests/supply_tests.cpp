@@ -61,7 +61,7 @@ TEST_CASE("Provisiones: un botiquín devuelve un corazón, y si no hace falta se
 	Session session(plan);
 	REQUIRE(Bot(session).goTo(2));
 	wait(session, 1);
-	CHECK_FALSE(session.items()[0].taken);
+	CHECK_FALSE(session.hasTaken(session.items()[0]));
 	CHECK(count(session.takeEvents(), GameEvent::ItemLeft) == 1); // se avisa una vez, no en cada instante
 	REQUIRE(Bot(session).goTo(4));
 	burn(session);
@@ -69,7 +69,7 @@ TEST_CASE("Provisiones: un botiquín devuelve un corazón, y si no hace falta se
 	CHECK(session.hearts() == 1);
 	REQUIRE(Bot(session).goTo(2));
 	CHECK(session.hearts() == 2);
-	CHECK(session.items()[0].taken);
+	CHECK(session.hasTaken(session.items()[0]));
 	const std::vector<GameEvent> events = session.takeEvents();
 	CHECK(count(events, GameEvent::MedikitTaken) == 1);
 	CHECK(count(events, GameEvent::ItemLeft) == 0);
@@ -84,7 +84,7 @@ TEST_CASE("Provisiones: el corazón extra los llena todos y pone uno más, que n
 	CHECK(session.hearts() == kMostHearts);
 	REQUIRE(Bot(session).goTo(2));
 	CHECK(session.hearts() == kMostHearts); // el segundo se queda: ya los tiene todos
-	CHECK_FALSE(session.items()[0].taken);
+	CHECK_FALSE(session.hasTaken(session.items()[0]));
 	REQUIRE(Bot(session).goTo(0));
 	wait(session, 0.1);
 	CHECK(session.hearts() == kMostHearts); // el inicio no lo quita
@@ -129,8 +129,8 @@ TEST_CASE("Provisiones: solo se lleva una armadura; la otra se queda para cuando
 	REQUIRE(Bot(session).goTo(1));
 	REQUIRE(Bot(session).goTo(2));
 	CHECK(session.hasArmor());
-	CHECK_FALSE(session.items()[1].taken);
-	while (!session.items()[1].taken && session.seconds() < 20) {
+	CHECK_FALSE(session.hasTaken(session.items()[1]));
+	while (!session.hasTaken(session.items()[1]) && session.seconds() < 20) {
 		wait(session, 0.05);
 	}
 	CHECK(session.hasArmor());
@@ -230,7 +230,7 @@ TEST_CASE("Provisiones: algunas cajas guardan algo, siempre lo mismo, y se puede
 			CHECK(session.maze().indexAt(session.items()[1].position) == 5);
 			const int ammo = session.ammoOf(Weapon::Pistol);
 			REQUIRE(Bot(session).goTo(5));
-			CHECK(session.items()[1].taken == (inside == ItemKind::Ammo)); // con todos los corazones, el botiquín se queda
+			CHECK(session.hasTaken(session.items()[1]) == (inside == ItemKind::Ammo)); // con todos los corazones, el botiquín se queda
 			CHECK((session.ammoOf(Weapon::Pistol) > ammo) == (inside == ItemKind::Ammo));
 		}
 	}

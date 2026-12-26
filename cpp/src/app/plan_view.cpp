@@ -475,7 +475,7 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor, cons
 		}
 	}
 	const auto isUsed = [&](const ItemPlan& item) { // una fuente de la que ya ha bebido
-		return marks.session && item.kind == ItemKind::Fountain && std::any_of(marks.session->items().begin(), marks.session->items().end(), [&](const Item& other) { return other.cell == item.cell && other.taken; });
+		return marks.session && item.kind == ItemKind::Fountain && std::any_of(marks.session->items().begin(), marks.session->items().end(), [&](const Item& other) { return other.cell == item.cell && marks.session->hasTaken(other); });
 	};
 	for (const ItemPlan& item : plan.items) {
 		if (isHere(item.cell)) {

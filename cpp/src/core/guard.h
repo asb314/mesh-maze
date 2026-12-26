@@ -50,6 +50,8 @@ public:
 	// puertas abiertas, por donde se mueve, y `maze`, tal como está ahora, lo que le deja ver. `sight` es a cuántas
 	// celdas descubre al jugador: menos si está a oscuras (ver sightAt, en light.h).
 	bool step(const Maze& layout, const Maze& maze, bool gravity, const Vec3& player, double seconds, int sight = kGuardSight);
+	// ¿Ve al jugador, si está en ese punto? En el inicio, que es un refugio, no.
+	bool canSpot(const Maze& maze, bool gravity, const Vec3& player, int sight) const;
 	// Se olvida del jugador y se queda quieto un rato, sin tocar a nadie. Lo hace una araña después de picar, y a cualquiera si le
 	// da el amigo del jugador o si se rompe a su lado la armadura.
 	void rest(double seconds = kGuardRest);

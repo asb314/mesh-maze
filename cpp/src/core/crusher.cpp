@@ -23,7 +23,8 @@ double Crusher::height() const {
 		return 1;
 	}
 	if (time < kBottom) {
-		return 1 - std::pow((time - kDrop) / kCrusherFall, 2); // cada vez más deprisa
+		const double part = (time - kDrop) / kCrusherFall;
+		return 1 - part * part; // cada vez más deprisa
 	}
 	return time < kLift ? 0 : std::min(1.0, (time - kLift) / kCrusherRise);
 }

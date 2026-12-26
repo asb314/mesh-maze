@@ -3,6 +3,7 @@
 #include "core/blueprint.h"
 #include "core/movement.h"
 
+#include <span>
 #include <vector>
 
 namespace meshmaze {
@@ -36,10 +37,17 @@ double platformOf(const Maze& maze, const Lift& lift);
 bool isInShaft(const Maze& maze, const Lift& lift, const Vec3& position);
 bool isAboard(const Maze& maze, const Lift& lift, const Vec3& position);
 
-// Avanza un instante, y lleva encima a quien vaya en él: si no cabe por la trampilla, lo pone en el medio antes de seguir.
-// `call` dice desde qué planta lo llaman: -1, la de abajo; 1, la de arriba; 0, nadie. Con `up` o `down`, quien va encima lo
-// manda sin esperar.
-void stepLift(Lift& lift, const Maze& maze, Walker& walker, int call, bool up, bool down, double seconds);
+// Una persona que puede usarlo. `call` dice desde qué planta lo llama: -1, la de abajo; 1, la de arriba; 0, no lo llama. Con `up` o
+// `down`, si va encima, lo manda sin esperar.
+struct LiftUser {
+	Walker& walker;
+	int call = 0;
+	bool up = false;
+	bool down = false;
+};
+
+// Avanza un instante, y lleva encima a quienes vayan en él: si alguien no cabe por la trampilla, lo pone en el medio antes de seguir.
+void stepLift(Lift& lift, const Maze& maze, std::span<const LiftUser> users, double seconds);
 
 // Cambia por ascensores algunas de las escaleras. Una misma semilla elige siempre las mismas.
 void placeLifts(Blueprint& blueprint, int count);

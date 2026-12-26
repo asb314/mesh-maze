@@ -2,6 +2,7 @@
 
 #include "core/movement.h"
 #include "core/session.h"
+#include "core/trig.h"
 
 #include <algorithm>
 #include <cmath>
@@ -66,7 +67,7 @@ Steering steer(const Session& session, const std::vector<int>& path) {
 	if (isVertical && session.hasGravity()) {
 		// Por la trampilla, que está en una esquina: primero se pone debajo o encima. Ahí ya se abre la puerta, si la hay.
 		const Vec3 corner = hatchOf(center);
-		const bool isCentered = std::hypot(corner[0] - here[0], corner[2] - here[2]) < kHatchMargin;
+		const bool isCentered = lengthOf(corner[0] - here[0], corner[2] - here[2]) < kHatchMargin;
 		steering.target = isCentered && !isWaiting ? corner + way : corner;
 	} else if (!isVertical && std::abs(here[1] - center[1]) > kHeightMargin) {
 		steering.target = {here[0], center[1], here[2]}; // viene de otra planta: antes, a media altura

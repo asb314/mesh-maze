@@ -59,7 +59,7 @@ TEST_CASE("Beber de una fuente devuelve un corazón, una sola vez, y sin heridas
 	Session session(plan);
 	REQUIRE(session.hasHearts());
 	REQUIRE(Bot(session).goTo(8));
-	CHECK_FALSE(session.items()[0].taken);
+	CHECK_FALSE(session.hasTaken(session.items()[0]));
 	CHECK(countEvents(session.takeEvents(), GameEvent::Drank) == 0);
 	REQUIRE(Bot(session).goTo(12));
 	while (session.hearts() == kHearts || (session.hearts() == kHearts - 1 && session.heat() < 0.3)) {
@@ -68,7 +68,7 @@ TEST_CASE("Beber de una fuente devuelve un corazón, una sola vez, y sin heridas
 	REQUIRE(session.hearts() == kHearts - 1);
 	REQUIRE(Bot(session).goTo(6)); // basta con pasar por delante
 	CHECK(session.hearts() == kHearts);
-	CHECK(session.items()[0].taken);
+	CHECK(session.hasTaken(session.items()[0]));
 	CHECK(countEvents(session.takeEvents(), GameEvent::Drank) == 1);
 	const double before = loudnessOf(hearFountain(session));
 	CHECK(before > 0.3); // el agua sigue cayendo

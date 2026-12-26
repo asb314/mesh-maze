@@ -44,9 +44,23 @@ bool isAboard(const Maze& maze, const Lift& lift, const Vec3& position) {
 	return isInShaft(maze, lift, position) && std::abs(feetOf(position) - platformOf(maze, lift)) < kFootGap;
 }
 
-void stepLift(Lift& lift, const Maze& maze, Walker& walker, int call, bool up, bool down, double seconds) {
-	const bool hasRider = isAboard(maze, lift, walker.position);
-	lift.hasCarried = lift.hasCarried && isInShaft(maze, lift, walker.position); // saltar encima no es bajarse
+void stepLift(Lift& lift, const Maze& maze, std::span<const LiftUser> users, double seconds) {
+	std::vector<Walker*> riders;
+	bool isInside = false; // hay alguien en su hueco: saltar encima no es bajarse
+	int call = 0;
+	bool up = false;
+	bool down = false;
+	for (const LiftUser& user : users) {
+		isInside = isInside || isInShaft(maze, lift, user.walker.position);
+		call = call != 0 ? call : user.call;
+		if (isAboard(maze, lift, user.walker.position)) {
+			riders.push_back(&user.walker);
+			up = up || user.up;
+			down = down || user.down;
+		}
+	}
+	const bool hasRider = !riders.empty();
+	lift.hasCarried = lift.hasCarried && isInside;
 	lift.aboard = hasRider ? lift.aboard + seconds : 0;
 	if (hasRider && up != down) {
 		lift.isUp = up;
@@ -60,18 +74,23 @@ void stepLift(Lift& lift, const Maze& maze, Walker& walker, int call, bool up, b
 
 	const double target = lift.isUp ? 1 : 0;
 	const double rise = std::clamp(target - lift.height, -kLiftSpeed * seconds, kLiftSpeed * seconds);
-	if (rise != 0 && hasRider) {
-		const Vec3 moved = moveBody(maze, walker.position, {0, rise, 0}, kWalkBody);
-		if (std::abs(moved[1] - walker.position[1] - rise) > 1e-9) {
-			Vec3 pull = {0, 0, 0};
-			for (const int axis : {0, 2}) {
-				const double center = std::floor(walker.position[axis]) + kHatchCenter;
-				pull[axis] = std::clamp(center - walker.position[axis], -kPullSpeed * seconds, kPullSpeed * seconds);
+	if (rise != 0) {
+		const auto fits = [&](const Walker* rider) { return std::abs(moveBody(maze, rider->position, {0, rise, 0}, kWalkBody)[1] - rider->position[1] - rise) <= 1e-9; };
+		const bool doAllFit = std::all_of(riders.begin(), riders.end(), fits);
+		for (Walker* rider : riders) {
+			Vec3 way = {0, rise, 0};
+			if (!doAllFit) {
+				way = {0, 0, 0};
+				for (const int axis : {0, 2}) {
+					const double center = std::floor(rider->position[axis]) + kHatchCenter;
+					way[axis] = std::clamp(center - rider->position[axis], -kPullSpeed * seconds, kPullSpeed * seconds);
+				}
 			}
-			walker.position = moveBody(maze, walker.position, pull, kWalkBody);
+			rider->position = moveBody(maze, rider->position, way, kWalkBody);
+		}
+		if (!doAllFit) {
 			return;
 		}
-		walker.position = moved;
 	}
 	lift.height = std::abs(target - lift.height) <= std::abs(rise) ? target : lift.height + rise;
 }

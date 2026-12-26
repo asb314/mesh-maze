@@ -9,6 +9,7 @@
 #include "core/door.h"
 #include "core/fire.h"
 #include "core/friend.h"
+#include "core/game_event.h"
 #include "core/security_camera.h"
 #include "core/survivor.h"
 #include "core/guard.h"
@@ -29,8 +30,11 @@
 #include "core/weapon.h"
 #include "core/window.h"
 
+#include <algorithm>
 #include <array>
+#include <functional>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace meshmaze {
@@ -43,22 +47,6 @@ enum Star : unsigned { StarExit = 1, StarCrystals = 2, StarTime = 4 };
 enum Medal : unsigned { MedalUnseen = 1, MedalUnhurt = 2, MedalByHeart = 4 };
 inline constexpr int kMedalCount = 3;
 
-// Cosas que acaban de pasar. La partida no sabe de sonidos: solo avisa, y la app decide qué suena.
-enum class GameEvent {
-	Step, Landed, CrystalTaken, ExitReached, GuardAlerted, Caught, KeyTaken, DoorOpened, DoorBlocked, FlashlightTaken, Bitten, SpiderlingLanded,
-	DoorMoved, SecretFound, WallPushed, WeaponTaken, AmmoTaken, WeaponChanged, PistolFired, ShotgunFired, GunEmpty, EnemyHurt, EnemyKilled,
-	GlassBroken, CrackPushed, Exploded, Blasted, BlownUp, LeverPulled, Teleported, Burned, BurnedUp, LiftMoved,
-	IdolTaken, ExitBlocked, EscapeTick, TimeOut, InvisibilityTaken, NightVisionTaken, PlanTaken, PowerEnded,
-	AmbushSprung, PropBroken, FireballThrown, FireballBurst, Scorched, ShotDown, FriendJoined, FriendFired,
-	MedikitTaken, HeartTaken, ArmorTaken, SuitTaken, StrengthTaken, ItemLeft, ArmorBroken,
-	GuardsFighting, GuardStruck, NailsStuck, Nailed, NailedDown, Mauled, BossFallen,
-	AxeSwung, AxeStuck, PlasmaFired, RocketFired, Clawed,
-	Splashed, Surfaced, Drowning, Drowned, Waded, Poisoned, Dissolved,
-	BottlesTaken, BottleThrown, BottleBroken, Drank, DoorTick, LightsChanged, Crushed,
-	SurvivorJoined, SurvivorScared, CameraSpotted, CameraAlarm,
-	MaskTaken, MaskMoved, GasBreathed, Gassed, Suffocated,
-};
-
 struct Crystal {
 	int cell = 0;
 	bool taken = false;
@@ -69,7 +57,7 @@ struct Item {
 	ItemKind kind = ItemKind::Pistol;
 	int cell = 0;
 	Vec3 position; // en medio de su celda o, si estaba dentro de una caja, donde ha caído
-	bool taken = false;
+	unsigned takenBy = 0; // quién lo ha cogido ya, un bit cada persona (ver Session::hasTaken)
 };
 
 // Donde acaba de dar una bala: una chispa o, si ha dado a alguien, sangre. También, el polvo de una pared que cae.
@@ -87,11 +75,24 @@ inline constexpr double kDrawSeconds = 0.3;	 // lo que se tarda en sacar otra ar
 // Es solo lógica: no dibuja ni lee el teclado, y por eso se puede probar sin abrir una ventana.
 class Session {
 public:
-	explicit Session(const Blueprint& blueprint);
+	// `players` es cuántas personas juegan a la vez, en cooperativo: la salida es para cuando han llegado todas.
+	explicit Session(const Blueprint& blueprint, int players = 1);
 	explicit Session(const Level& level) : Session(createBlueprint(level)) {}
 
-	// Avanza la partida un instante. Conviene que `seconds` sea siempre el mismo (ver App::update).
+	// Avanza la partida un instante, con lo que hace cada persona. Conviene que `seconds` sea siempre el mismo (ver App::update).
+	void stepAll(std::span<const PlayerInput> inputs, double seconds);
+	// Lo mismo, moviendo solo a la persona a la que se mira.
 	void step(const PlayerInput& input, double seconds);
+
+	// Las personas que juegan. Todo lo que se pregunta a la partida sobre «el jugador», y las órdenes que se le dan, son de aquella a
+	// la que se mira: la primera, si no se dice otra cosa. Mirar a otra no cambia nada de lo que pasa.
+	int playerCount() const { return static_cast<int>(m_players.size()); }
+	const Player& player(int number) const { return m_players[number]; }
+	int watched() const { return m_who; }
+	void watch(int number) { m_who = number; }
+	// ¿Está en la salida, esperando a que lleguen los demás? Ahí no le pasa nada.
+	bool isWaiting() const { return playerCount() > 1 && me().isAtExit && !isExitClosed(); }
+
 	// Lo lleva ahí sin jugar: así enseña el editor un nivel por dentro.
 	void placeAt(const Vec3& position, const Look& look, bool hasLight);
 	void turn(double yaw, double pitch);
@@ -112,7 +113,7 @@ public:
 	void throwBottle();
 	// Se pueden poner y quitar a media partida.
 	void setCheats(const Cheats& cheats);
-	// Devuelve lo ocurrido desde la última vez que se llamó.
+	// Devuelve lo ocurrido desde la última vez que se llamó, lo que le toca a la persona a la que se mira. Lo de las demás se olvida.
 	std::vector<GameEvent> takeEvents();
 
 	// El plano del que ha salido. No cambia durante la partida.
@@ -140,32 +141,32 @@ public:
 	// Cuántas lleva encima el jugador. Cada una lo frena un poco.
 	int clingingCount() const;
 	// Lo que le queda de vida. Solo importa si hay algo que la quite.
-	int hearts() const { return m_player.hearts; }
-	bool hasHearts() const { return m_hasHearts || m_player.hearts > fullHearts(); }
+	int hearts() const { return me().hearts; }
+	bool hasHearts() const { return m_hasHearts || me().hearts > fullHearts(); }
 	// Con los que empieza, según la dificultad, y los que puede llegar a tener.
 	int fullHearts() const { return m_traits.hearts; }
 	int mostHearts() const { return fullHearts() + 1; }
 	// Lleva una armadura: el próximo golpe se lo lleva ella.
-	bool hasArmor() const { return m_player.hasArmor; }
+	bool hasArmor() const { return me().hasArmor; }
 	// Lo que se ha calentado, de 0 a 1, por estar donde quema el suelo, o lo envenenado que está si es por el agua tóxica o el gas.
 	// Al llegar a 1 pierde un corazón.
-	double heat() const { return m_player.heat; }
-	bool isBurning() const { return m_player.heat > 0 && m_player.hazard == Hazard::Fire; }
-	bool isPoisoned() const { return m_player.heat > 0 && m_player.hazard == Hazard::Water; }
-	bool isChoking() const { return m_player.heat > 0 && m_player.hazard == Hazard::Gas; }
+	double heat() const { return me().heat; }
+	bool isBurning() const { return me().heat > 0 && me().hazard == Hazard::Fire; }
+	bool isPoisoned() const { return me().heat > 0 && me().hazard == Hazard::Water; }
+	bool isChoking() const { return me().heat > 0 && me().hazard == Hazard::Gas; }
 	// ¿Hay gas donde está, o en una celda de al lado? Y la careta: si la tiene, si la lleva puesta y cuánto, de 0 a 1, mientras se
 	// la pone o se la quita.
-	bool isInGas() const { return m_blueprint.gases[m_player.cell] != Gas::None && !isInWater(); }
+	bool isInGas() const { return m_blueprint.gases[me().cell] != Gas::None && !isInWater(); }
 	bool isByGas() const;
-	bool hasMask() const { return m_player.hasMask; }
-	bool isMaskOn() const { return m_player.isMaskOn; }
-	double maskShare() const { return m_player.maskShare; }
+	bool hasMask() const { return me().hasMask; }
+	bool isMaskOn() const { return me().isMaskOn; }
+	double maskShare() const { return me().maskShare; }
 	// ¿Está bajo el agua? Y el aire que le queda, de 0 a 1. Sin aire va perdiendo corazones.
-	bool isInWater() const { return isDeep(m_blueprint.waters[m_player.cell]); }
-	bool isInCurrent() const { return m_blueprint.currents[m_player.cell] >= 0; }
-	double air() const { return m_player.air; }
+	bool isInWater() const { return isDeep(m_blueprint.waters[me().cell]); }
+	bool isInCurrent() const { return m_blueprint.currents[me().cell] >= 0; }
+	double air() const { return me().air; }
 	// ¿Anda por un estanque, con los pies en el suelo?
-	bool isWading() const { return hasGravity() && m_player.walker.grounded && isShallow(m_blueprint.waters[m_player.cell]) && !m_cheats.has(Cheat::Walls) && !m_cheats.has(Cheat::Flight); }
+	bool isWading() const { return hasGravity() && me().walker.grounded && isShallow(m_blueprint.waters[me().cell]) && !m_cheats.has(Cheat::Walls) && !m_cheats.has(Cheat::Flight); }
 	const std::vector<Lift>& lifts() const { return m_lifts; }
 	// ¿Falta por coger el ídolo? Mientras, la salida está cerrada.
 	bool needsIdol() const { return m_idol >= 0 && !m_hasIdol; }
@@ -177,17 +178,17 @@ public:
 	bool isExitClosed() const { return needsRescue() || needsIdol() || (boss() && !m_cheats.has(Cheat::Flight)); }
 	// Las personas atrapadas, y cuántas no lo siguen aún. Mientras falte una, la salida también está cerrada.
 	const std::vector<Survivor>& survivors() const { return m_survivors; }
-	int missingCount() const { return static_cast<int>(m_survivors.size() - m_line.size()); }
+	int missingCount() const { return static_cast<int>(std::count_if(m_survivors.begin(), m_survivors.end(), [](const Survivor& survivor) { return !survivor.isFollowing(); })); }
 	bool needsRescue() const { return missingCount() > 0; }
 	// A dónde hay que ir: a por la persona que falte, al ídolo o a la salida.
-	int goal() const { return needsRescue() ? m_rescue : needsIdol() ? m_idol : m_maze.exit; }
+	int goal() const { return needsRescue() ? me().rescue : needsIdol() ? m_idol : m_maze.exit; }
 	// Los segundos que le quedan de un poder, o 0.
-	double powerLeft(Power power) const { return m_player.powerLeft[static_cast<int>(power)]; }
+	double powerLeft(Power power) const { return me().powerLeft[static_cast<int>(power)]; }
 	bool hasPower(Power power) const { return powerLeft(power) > 0; }
 	const std::vector<Character>& characters() const { return m_characters; }
 	// El amigo que espera en algún sitio o que ya lo acompaña, si lo hay.
 	const std::optional<Friend>& companion() const { return m_friend; }
-	bool hasCompanion() const { return m_friend && m_friend->isFollowing(); }
+	bool hasCompanion() const { return m_friend && m_friend->isFollowing() && m_friendLeader == m_who; }
 	// ¿Hay algún explorador señalándole el camino?
 	bool isGuided() const;
 	const std::vector<Lock>& locks() const { return m_locks; }
@@ -201,7 +202,7 @@ public:
 	int secretCount() const;
 	const std::vector<Window>& windows() const { return m_windows; }
 	// Puerta cerrada que el jugador tiene delante sin su llave, o -1.
-	int blockingLock() const { return m_player.blockingLock; }
+	int blockingLock() const { return me().blockingLock; }
 	// La puerta de la palanca que hay en su celda, haya tirado ya de ella o no; o -1.
 	int leverHere() const;
 	// La puerta de la última palanca de la que ha tirado, o -1.
@@ -209,17 +210,19 @@ public:
 	// Dónde está esa palanca: en una esquina de su celda, a media altura.
 	const Vec3& leverPosition(int lock) const { return m_leverPositions[lock]; }
 	// Segundos desde el último teletransporte: con ellos se dibuja el destello.
-	double secondsSinceJump() const { return m_player.jumpAge; }
-	bool hasFlashlight() const { return m_player.hasFlashlight; }
-	bool isFlashlightOn() const { return m_player.isFlashlightOn; }
+	double secondsSinceJump() const { return me().jumpAge; }
+	bool hasFlashlight() const { return me().hasFlashlight; }
+	bool isFlashlightOn() const { return me().isFlashlightOn; }
 	// Está a oscuras y aún no ha encendido nunca la linterna: conviene decirle cómo.
 	bool needsFlashlight() const;
 	// Está a oscuras y sin linterna: los vigilantes solo lo descubren si pasan a su lado.
 	bool isHidden() const;
 	// Invisible, o volando con el truco: no se le ve ni en los espejos.
 	bool isUnseen() const { return hasPower(Power::Invisibility) || m_cheats.has(Cheat::Flight); }
-	bool isInFog() const { return m_blueprint.isMisty(m_player.cell); }
+	bool isInFog() const { return m_blueprint.isMisty(me().cell); }
 	const std::vector<Item>& items() const { return m_items; }
+	// ¿Lo ha cogido ya? Casi todo hay para cada persona: lo que coge una, las demás lo siguen teniendo en su sitio.
+	bool hasTaken(const Item& item) const { return (item.takenBy >> m_who & 1) != 0; }
 	const std::vector<Barrel>& barrels() const { return m_barrels; }
 	// Los jarrones, las cajas, los barriles de adorno y los espejos, que también se rompen.
 	const std::vector<FragileProp>& fragileProps() const { return m_fragileProps; }
@@ -241,17 +244,17 @@ public:
 	bool isByBarrel() const;
 	// La que lleva en la mano; vacío si aún no ha encontrado ninguna.
 	std::optional<Weapon> weapon() const;
-	bool hasWeapon(Weapon weapon) const { return m_player.hasWeapon[static_cast<int>(weapon)] || hasEndlessAmmo(); }
-	int ammoOf(Weapon weapon) const { return m_player.ammo[static_cast<int>(weapon)]; }
+	bool hasWeapon(Weapon weapon) const { return me().hasWeapon[static_cast<int>(weapon)] || hasEndlessAmmo(); }
+	int ammoOf(Weapon weapon) const { return me().ammo[static_cast<int>(weapon)]; }
 	bool hasEndlessAmmo() const { return m_cheats.has(Cheat::Ammo); }
 	bool isLoaded(Weapon weapon) const { return ammoOf(weapon) > 0 || hasEndlessAmmo() || !traitsOf(weapon).needsAmmo(); }
-	int bottles() const { return m_player.bottles; }
-	bool hasBottle() const { return m_player.bottles > 0 || hasEndlessAmmo(); }
+	int bottles() const { return me().bottles; }
+	bool hasBottle() const { return me().bottles > 0 || hasEndlessAmmo(); }
 	// Segundos desde el último disparo y desde que ha sacado el arma: con ellos se dibuja lo que hace.
-	double secondsSinceShot() const { return m_player.shotAge; }
-	double secondsSinceDraw() const { return m_player.drawAge; }
+	double secondsSinceShot() const { return me().shotAge; }
+	double secondsSinceDraw() const { return me().drawAge; }
 	// ¿Lo alumbra ahora el fogonazo de un disparo? Un hacha no lo tiene.
-	bool isFlashing() const { return m_player.shotAge < kFlashSeconds && weapon() && traitsOf(*weapon()).reach == 0; }
+	bool isFlashing() const { return me().shotAge < kFlashSeconds && weapon() && traitsOf(*weapon()).reach == 0; }
 	const std::vector<Impact>& impacts() const { return m_impacts; }
 	// ¿Le daría a alguien si disparase ahora? El punto de mira se pone rojo.
 	bool isOnTarget() const;
@@ -267,32 +270,32 @@ public:
 	// ¿Se ha jugado algún momento con trucos? Aunque se quiten, cuenta para toda la partida.
 	bool hasCheated() const { return m_hasCheated; }
 	// Con el truco del vuelo guiado: no encuentra cómo llegar a la salida.
-	bool isLost() const { return m_player.isLost; }
+	bool isLost() const { return me().isLost; }
 	bool hasArrow() const { return m_cheats.has(Cheat::Arrow); }
 
-	const Look& look() const { return m_player.look; }
-	const Vec3& position() const { return m_player.position; }
-	// Dónde tiene los ojos: su posición, algo más abajo si anda por un estanque. Es una intermedia entre la del instante anterior
-	// (0) y la del actual (1), para dibujar sin tirones.
-	Vec3 positionAt(double blend) const { return m_player.previous + (m_player.position - m_player.previous) * blend - Vec3{0, kWadeDepth * (m_player.previousSink + (m_player.sink - m_player.previousSink) * blend), 0}; }
+	const Look& look() const { return me().look; }
+	const Vec3& position() const { return me().position; }
+	// Dónde tiene los ojos (ver Player::positionAt).
+	Vec3 positionAt(double blend) const { return me().positionAt(blend); }
 	// Dónde está su cuerpo, para dibujarlo: como en Stance, a media altura de la celda cuando pisa el suelo.
-	Vec3 bodyAt(double blend) const { return positionAt(blend) + Vec3{0, hasGravity() ? 0.5 - kWalkBody.below : 0, 0}; }
+	Vec3 bodyAt(double blend) const { return bodyAt(m_who, blend); }
+	Vec3 bodyAt(int number, double blend) const { return m_players[number].positionAt(blend) + Vec3{0, hasGravity() ? 0.5 - kWalkBody.below : 0, 0}; }
 
-	int currentCell() const { return m_player.cell; }
+	int currentCell() const { return me().cell; }
 	bool hasVisited(int cell) const { return m_visited[cell]; }
 	// Lo que ha visto del laberinto, además de lo que ha pisado: es lo que sale en el mapa.
 	const Discovery& discovery() const { return m_discovery; }
 	// ¿Ha pasado ya el jugador de esa celda a la vecina, o al revés?
 	bool hasCrossed(int cell, int direction) const { return (m_crossed[cell] >> direction & 1) != 0; }
 
-	double walked() const { return m_player.walked; } // celdas recorridas: mueve el arma al andar
+	double walked() const { return me().walked; } // celdas recorridas: mueve el arma al andar
 	double seconds() const { return m_seconds; }
 	// Por debajo de este tiempo se gana la estrella del reloj.
 	double targetSeconds() const { return m_targetSeconds; }
 	int takenCount() const;
 	bool isHintVisible() const { return m_hintLeft > 0 || m_cheats.has(Cheat::Hint); }
 	bool isFinished() const { return m_finished; }
-	bool hasTakenSecretExit() const { return m_finished && m_player.cell == m_blueprint.secretExit; }
+	bool hasTakenSecretExit() const { return m_finished && me().cell == m_blueprint.secretExit; }
 	// Estrellas ganadas: suma de Star. Es 0 hasta que se llega a la salida. Con trucos solo
 	// se gana esa: los cristales y el tiempo ya no tendrían mérito.
 	unsigned stars() const;
@@ -302,6 +305,17 @@ public:
 	unsigned medals() const;
 
 private:
+	Player& me() { return m_players[m_who]; }
+	const Player& me() const { return m_players[m_who]; }
+	// Hace eso con cada persona, como si fuera a la que se mira.
+	void forEach(const std::function<void()>& act);
+	int findPlayer(const std::function<bool()>& test);
+	int nearestTo(const Vec3& point) const;
+	// Avisa de algo a la persona a la que se mira, también a las que estén cerca de ella, o a todas.
+	void tell(GameEvent event) { me().events.push_back(event); }
+	void tellNear(GameEvent event);
+	void tellAll(GameEvent event);
+
 	void placeGuards();
 	void placeThings(const CornerList& corners);
 	void placeCharacters(const CornerList& corners);
@@ -309,14 +323,16 @@ private:
 	void leaveWalls();
 	void lookAtOpening();
 	void move(const PlayerInput& input, double seconds);
+	bool isWalking() const;
 	void walk(const PlayerInput& input, double seconds);
-	bool rideLifts(const PlayerInput& input, double seconds);
+	void stepLifts(std::span<const PlayerInput> inputs, double seconds);
 	void fly(const PlayerInput& input, double seconds);
 	void swim(const PlayerInput& input, double seconds);
 	void crossSurface();
 	void glide(double seconds);
 	void enterCell(int cell);
 	void visit(int cell);
+	void touchPlace(double seconds);
 	void touchTeleports();
 	void touchFire(double seconds);
 	void wade(double seconds);
@@ -338,11 +354,12 @@ private:
 	void runTimer(Lock& lock, double seconds);
 	bool opensFromHere(const Lock& lock) const;
 	void touchDoors(double seconds);
-	bool isInDoorway(int cell, int direction) const;
+	bool isInDoorway(int cell, int direction);
 	void raiseSecrets(double seconds);
 	void spring(int cell);
 	void stepGuards(double seconds);
 	void callHunters(double seconds);
+	int choosePrey(std::size_t number);
 	void searchFrom(Guard& guard, int trail);
 	bool canRise(const Guard& guard) const;
 	void duel(std::size_t number, double seconds);
@@ -350,13 +367,13 @@ private:
 	void throwFireball(int thrower, const Vec3& target);
 	void stepMissiles(double seconds);
 	void stepTraps(double seconds);
-	bool sweep(Volley& volley, double seconds);
+	void sweep(Volley& volley, double seconds);
 	void stepCameras(double seconds);
 	bool isSeenBy(const SecurityCamera& camera) const;
 	void stepSpiderlings(double seconds);
 	void sendToStart(GameEvent reason);
 	bool isUntouchable() const { return m_cheats.has(Cheat::God) || m_cheats.has(Cheat::Flight); }
-	bool isSafe() const { return m_player.cell == m_maze.start || isUntouchable(); }
+	bool isSafe() const { return me().cell == m_maze.start || isUntouchable() || isWaiting(); }
 	void shoot();
 	void launch(Weapon weapon);
 	void smash(const Missile& bottle, int target);
@@ -383,7 +400,7 @@ private:
 	void stepSurvivors(double seconds);
 	std::vector<int> listMissing() const;
 	void chooseRescue();
-	Light lightHere() const { return m_lights[m_player.cell]; }
+	Light lightHere() const { return m_lights[me().cell]; }
 
 	Blueprint m_blueprint;
 	SkillTraits m_traits;
@@ -395,7 +412,8 @@ private:
 	std::vector<Light> m_lights;
 	Light m_flicker = Light::Lit;
 	double m_age = 0; // segundos desde que empezó, también antes de que eche a andar
-	Player m_player;
+	std::vector<Player> m_players;
+	int m_who = 0; // a cuál se mira
 	std::vector<Lock> m_locks;
 	std::vector<Door> m_doors;
 	std::vector<Secret> m_secrets;
@@ -408,16 +426,18 @@ private:
 	double m_callWait = 0;	  // lo que falta para volver a avisar a los cazadores
 	int m_idol = -1; // la celda en la que está, o -1 si no lo hay
 	bool m_hasIdol = false;
+	int m_idolBearer = 0; // quién lo lleva
 	double m_escapeLeft = 0;
 	bool m_hadBoss = false; // había alguno en pie
 	std::vector<Crystal> m_crystals;
 	std::vector<Guard> m_guards;
+	std::vector<int> m_preys; // a qué persona persigue cada uno, o a cuál tiene más a mano
 	std::vector<Spiderling> m_spiderlings; // seguidas las de cada madre, en el orden de m_guards
+	std::vector<int> m_spiderlingPreys;
 	std::vector<Character> m_characters;
 	std::optional<Friend> m_friend;
+	int m_friendLeader = 0; // a quién acompaña
 	std::vector<Survivor> m_survivors;
-	std::vector<int> m_line; // los que siguen al jugador (su sitio en m_survivors), del primero de la fila al último
-	int m_rescue = -1;		 // la celda de la próxima persona a por la que ir
 	int m_timesCaught = 0;
 	bool m_wasSeen = false; // y esto, para los retos
 	bool m_wasHurt = false;
@@ -436,7 +456,6 @@ private:
 
 	Cheats m_cheats;
 	bool m_hasCheated = false;
-	std::vector<GameEvent> m_events;
 
 	std::vector<bool> m_visited;
 	Discovery m_discovery;

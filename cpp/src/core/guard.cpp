@@ -262,14 +262,19 @@ bool Guard::step(const Maze& layout, const Maze& maze, bool gravity, const Vec3&
 	return isDiscovery;
 }
 
+bool Guard::canSpot(const Maze& maze, bool gravity, const Vec3& player, int sight) const {
+	const int playerCell = maze.indexAt(player);
+	const int clear = m_kind == GuardKind::Boss && sight >= kGuardSight ? kBossSight : sight;
+	const auto reach = static_cast<int>(std::lround(clear * m_traits.sight));
+	return playerCell != maze.start && canSee(maze, gravity, maze.indexAt(position()), playerCell, reach);
+}
+
 // Busca al jugador con la mirada y decide si lo persigue. Devuelve true si acaba de descubrirlo.
 bool Guard::look(const Maze& maze, bool gravity, const Vec3& player, double seconds, int sight) {
 	const int playerCell = maze.indexAt(player);
 	// La celda de inicio es un refugio: ahí ni lo ve ni lo sigue.
 	const bool isSafe = playerCell == maze.start;
-	const int clear = m_kind == GuardKind::Boss && sight >= kGuardSight ? kBossSight : sight;
-	const auto reach = static_cast<int>(std::lround(clear * m_traits.sight));
-	m_seesPlayer = !isSafe && canSee(maze, gravity, maze.indexAt(position()), playerCell, reach);
+	m_seesPlayer = canSpot(maze, gravity, player, sight);
 	if (m_seesPlayer) {
 		const bool isDiscovery = m_memory <= 0;
 		m_memory = kMemorySeconds;

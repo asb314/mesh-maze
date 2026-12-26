@@ -1,9 +1,11 @@
 #pragma once
 
+#include "core/game_event.h"
 #include "core/look.h"
 #include "core/movement.h"
 #include "core/power.h"
 #include "core/vec3.h"
+#include "core/water.h"
 #include "core/weapon.h"
 
 #include <array>
@@ -20,12 +22,14 @@ enum class Hazard { Fire, Water, Gas };
 inline constexpr int kHearts = 3;
 inline constexpr int kMostHearts = kHearts + 1; // con el corazón extra; si lo pierde, no vuelve a salir
 
-// Lo que es de quien juega: dónde está, cómo se encuentra y lo que lleva encima. Lo demás de Session es del laberinto, y sería
-// de todos si jugasen varios: las llaves, las puertas, los cristales, el mapa, el reloj...
+// Lo que es de cada persona que juega: dónde está, cómo se encuentra y lo que lleva encima. Lo demás de Session es del laberinto, y
+// en compañía es de todos: las llaves, las puertas, los cristales, el mapa, el reloj...
 struct Player {
 	// Dónde está. `previous` es donde estaba en el instante anterior.
 	Vec3 position = {0, 0, 0};
 	Vec3 previous = {0, 0, 0};
+	// Una intermedia entre las dos, de 0 a 1, para dibujar sin tirones; algo más abajo si anda por un estanque.
+	Vec3 positionAt(double blend) const { return previous + (position - previous) * blend - Vec3{0, kWadeDepth * (previousSink + (sink - previousSink) * blend), 0}; }
 	Look look;
 	int cell = 0;
 	int lastCell = -1;	  // en qué celda estaba antes que en esta
@@ -42,6 +46,7 @@ struct Player {
 	double previousSink = 0;
 	std::vector<int> liftCalls; // desde qué planta llama a cada ascensor (ver stepLift), estando en callCell
 	int callCell = -1;
+	bool isCarried = false; // lo está llevando uno: la tecla de subir es para el ascensor, y no salta
 
 	// Cómo se encuentra.
 	int hearts = kHearts;
@@ -70,7 +75,12 @@ struct Player {
 	// Lo que tiene delante.
 	int blockingLock = -1; // una puerta cerrada, sin su llave
 	int leftItem = -1;	   // algo que tiene a mano y no le hace falta
-	bool isAtClosedExit = false;
+	bool isAtExit = false;
+
+	std::vector<int> line; // las personas que lo siguen (su sitio en Session::survivors), de la primera de la fila a la última
+	int rescue = -1;	   // la celda de la próxima a por la que ir
+
+	std::vector<GameEvent> events; // lo que ha pasado y tiene que oír, ver o saber (ver Session::takeEvents)
 };
 
 } // namespace meshmaze

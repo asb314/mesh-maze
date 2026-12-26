@@ -295,6 +295,7 @@ private:
 	Cheats m_cheats;
 	CheatCodeReader m_codeReader;
 	NoticeBoard m_notices;
+	std::string m_partner;				 // el nombre de la otra persona, si son dos
 	Talk m_talk;							// quién habla
 	std::optional<CryListener> m_cries;		// quién grita
 	std::optional<ThingListener> m_things; // y qué puertas, ascensores y objetos suenan

@@ -30,7 +30,8 @@ struct Volley {
 	double reach = 0;	 // lo que ha recorrido
 	double previous = 0; // y lo que llevaba un instante antes
 	double stuckAge = -1; // segundos desde que se clavó; si aún vuela, menos de 0
-	unsigned struck = 0; // a quién ha dado ya, un bit cada uno: el jugador y, detrás, los vigilantes
+	unsigned struckPlayers = 0; // a quién ha dado ya, un bit cada uno
+	unsigned struckGuards = 0;
 
 	bool isFlying() const { return stuckAge < 0; }
 };

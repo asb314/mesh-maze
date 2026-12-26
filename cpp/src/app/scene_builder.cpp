@@ -284,7 +284,7 @@ void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time, d
 // Por el suelo, las que nadie ha cogido.
 void addItems(Scene& scene, const Session& session, WallView view, double time) {
 	for (const Item& item : session.items()) {
-		if (item.taken || item.kind == ItemKind::Friend || item.kind == ItemKind::Fountain) { // el amigo es una figura más, y la fuente, un objeto
+		if (session.hasTaken(item) || item.kind == ItemKind::Friend || item.kind == ItemKind::Fountain) { // el amigo es una figura más, y la fuente, un objeto
 			continue;
 		}
 		if (item.kind == ItemKind::Idol) {
@@ -950,7 +950,7 @@ void addFountains(Scene& scene, const Session& session, double time) {
 			const double radius = 0.01 + 0.03 * age;
 			scene.addRing(place(kFountainWater + Vec3{0, 0.002, 0}), along * radius, out * radius, scale(palette::kBubble, light * (0.85 - 0.2 * age)), 2 * (1 - age));
 		}
-		for (int spark = 0; spark < 4 && !item.taken; ++spark) {
+		for (int spark = 0; spark < 4 && !session.hasTaken(item); ++spark) {
 			const double age = ageOf(0.45, 0.25 * spark);
 			const double angle = 2.4 * spark + 0.6 * time;
 			const Vec3 rise = {0.1 * std::cos(angle), 0.03 + 0.17 * age, 0.03 * std::sin(angle)};
@@ -1316,8 +1316,8 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 		addFlashlight(scene, centerOf(maze.cellOf(session.blueprint().flashlight)), time);
 	}
 	for (const Item& item : session.items()) {
-		if ((!item.taken || item.kind == ItemKind::Fountain) && isShown(item.cell)) { // una fuente de la que ya ha bebido sigue ahí, apagada
-			addItemMark(scene, centerOf(maze.cellOf(item.cell)), item.kind, time, item.taken ? 0.4 : 1);
+		if ((!session.hasTaken(item) || item.kind == ItemKind::Fountain) && isShown(item.cell)) { // una fuente de la que ya ha bebido sigue ahí, apagada
+			addItemMark(scene, centerOf(maze.cellOf(item.cell)), item.kind, time, session.hasTaken(item) ? 0.4 : 1);
 		}
 	}
 	for (const Survivor& survivor : session.survivors()) {

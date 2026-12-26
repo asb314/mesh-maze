@@ -1,5 +1,7 @@
 #include "core/discovery.h"
 
+#include "core/trig.h"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -90,7 +92,7 @@ bool Discovery::knowsSide(const Maze& maze, int cell, int direction) const {
 
 void Discovery::look(const Maze& walls, bool gravity, const Vec3& eye, const Look& look, const std::vector<Light>& lights, const Blueprint& plan, bool hasFlashlightOn) {
 	const Basis basis = basisOf(look);
-	const double half = std::tan(kFieldOfView / 2);
+	const double half = sine(kFieldOfView / 2) / cosine(kFieldOfView / 2);
 	for (int i = 0; i < kGlances; ++i) {
 		++m_glances;
 		const double across = spreadOut(m_glances, 0.754877666) * half * kScreenShape;
