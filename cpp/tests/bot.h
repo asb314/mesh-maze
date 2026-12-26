@@ -696,7 +696,7 @@ private:
 				input.up = up;
 				return input;
 			},
-			[&] { return std::hypot(x - m_session.position()[0], z - m_session.position()[2]) < 0.01; }
+			[&] { return std::hypot(x - m_session.position()[0], z - m_session.position()[2]) < (m_session.isInCurrent() ? 0.04 : 0.01); } // la corriente lo aparta
 		);
 	}
 

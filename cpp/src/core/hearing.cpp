@@ -10,6 +10,7 @@ namespace {
 // Más lejos de estas celdas de camino no se oye nada.
 constexpr double kGuardRange = 9;
 constexpr double kExitRange = 10;
+constexpr double kCurrentRange = 5;
 constexpr double kFireRange = 5; // y el agua tóxica
 constexpr double kFountainRange = 9;
 constexpr double kLampRange = 4;
@@ -97,6 +98,11 @@ Hearing hearFountain(const Session& session) {
 	const std::vector<Item>& items = session.items();
 	const auto isFountain = [&](int cell) { return std::any_of(items.begin(), items.end(), [&](const Item& item) { return item.kind == ItemKind::Fountain && item.cell == cell; }); };
 	return session.blueprint().hasItem(ItemKind::Fountain) ? hearNearest(session, kFountainRange, isFountain) : Hearing{};
+}
+
+Hearing hearCurrent(const Session& session) {
+	const Blueprint& plan = session.blueprint();
+	return plan.hasCurrents() ? hearNearest(session, kCurrentRange, [&](int cell) { return plan.currents[cell] >= 0; }) : Hearing{};
 }
 
 Hearing hearLamps(const Session& session) {

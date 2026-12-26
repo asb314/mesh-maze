@@ -799,6 +799,41 @@ void addBubbles(Scene& scene, const Session& session, double time) {
 	}
 }
 
+// La corriente: rayas de espuma que corren hacia donde lleva, más deprisa que quien se deja llevar.
+void addCurrents(Scene& scene, const Session& session, double time) {
+	const Blueprint& plan = session.blueprint();
+	constexpr int kStreaks = 22;
+	constexpr double kRush = 1.3; // celdas por segundo
+	for (int cell = 0; cell < session.layout().cellCount(); ++cell) {
+		const int direction = plan.currents[cell];
+		const Vec3 center = centerOf(session.layout().cellOf(cell));
+		if (direction < 0 || length(center - scene.camera.eye) > kSparkRange) {
+			continue;
+		}
+		const int axis = axisOf(direction);
+		const bool isInHatch = axis == 1 && session.hasGravity(); // por ahí el paso es más estrecho
+		const double light = std::max(0.25, brightnessOf(session.lights()[cell]));
+		for (int streak = 0; streak < kStreaks; ++streak) {
+			const double turn = kRush * time + 0.618 * streak;
+			const double along = turn - std::floor(turn);
+			const double angle = 2.4 * streak + 4.3 * std::floor(turn); // cada vez, por otro lado
+			const double reach = (isInHatch ? 0.24 : 0.42) * std::sqrt(0.15 + 0.85 * std::abs(std::sin(5.0 * angle)));
+			Vec3 place = center;
+			place[(axis + 1) % 3] += reach * std::cos(angle);
+			place[(axis + 2) % 3] += reach * std::sin(angle);
+			if (isInHatch) {
+				place[0] += kHatchCenter - 0.5;
+				place[2] += kHatchCenter - 0.5;
+			}
+			Vec3 tail = place;
+			place[axis] += signOf(direction) * (along - 0.5);
+			tail[axis] += signOf(direction) * (std::max(0.0, along - 0.22) - 0.5);
+			const double shine = light * std::sin(3.1416 * along); // aparece y se apaga dentro de su celda
+			scene.addLine(tail, place, scale(palette::kBubble, 0.7 * shine), 2);
+		}
+	}
+}
+
 // El agua de las fuentes: las gotas que caen, las que salpican y las ondas que hacen. Mientras quede por beber, sube además un brillo.
 void addFountains(Scene& scene, const Session& session, double time) {
 	for (const Item& item : session.items()) {
@@ -1163,6 +1198,7 @@ Scene buildPlayScene(
 	}
 	addSparks(scene, session, time);
 	addBubbles(scene, session, time);
+	addCurrents(scene, session, time);
 	addFountains(scene, session, time);
 	if (session.hasGravity()) {
 		const double range = view == WallView::Mesh ? kLadderRangeMesh : kLadderRange;
@@ -1296,6 +1332,16 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 			scene.addPoint(from - Vec3{0, 0.3, 0}, shade(palette::waterColor(water)), 0.2);
 		} else if (isDeep(water)) {
 			scene.addPoint(from, shade(palette::waterColor(water)), 0.34);
+		}
+		if (const int direction = session.blueprint().currents[index]; direction >= 0) { // una flecha, al lado de la celda
+			Vec3 way = {0, 0, 0};
+			way[axisOf(direction)] = signOf(direction);
+			const Vec3 aside = axisOf(direction) == 1 ? Vec3{0.12, 0, 0} : Vec3{0, 0.12, 0};
+			const Vec3 middle = from + aside * 2.5;
+			scene.addLine(middle - way * 0.3, middle + way * 0.3, shade(palette::kBubble), 3);
+			for (const double side : {-1.0, 1.0}) {
+				scene.addLine(middle + way * 0.3, middle + way * 0.12 + aside * side, shade(palette::kBubble), 3);
+			}
 		}
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
 			if (!maze.hasLink(index, direction) || !(showAll || discovery.hasSeen(index, direction))) {

@@ -275,6 +275,10 @@ bool Blueprint::hasToxicWater() const {
 	return std::any_of(waters.begin(), waters.end(), isToxic);
 }
 
+bool Blueprint::hasCurrents() const {
+	return std::any_of(currents.begin(), currents.end(), [](int direction) { return direction >= 0; });
+}
+
 bool Blueprint::hasCrushers() const {
 	return std::find(crushers.begin(), crushers.end(), true) != crushers.end();
 }
@@ -462,6 +466,7 @@ Blueprint createBlueprint(const Level& level) {
 	blueprint.burning.assign(maze.links.size(), false);
 	blueprint.foggy.assign(maze.links.size(), false);
 	blueprint.waters.assign(maze.links.size(), Water::None);
+	blueprint.currents.assign(maze.links.size(), -1);
 	blueprint.crushers.assign(maze.links.size(), false);
 	blueprint.doors = placeDoors(blueprint, level.plainDoors);
 	blueprint.crystals = placeCrystals(blueprint, level.crystals);
@@ -504,6 +509,7 @@ Blueprint createBlueprint(const Level& level) {
 	placePonds(blueprint, level.ponds, Water::Pond);
 	placeFountains(blueprint, level.fountains);
 	placeCrushers(blueprint, level.crushers);
+	placeCurrents(blueprint, level.currents);
 	return blueprint;
 }
 
@@ -517,6 +523,7 @@ Blueprint createEmptyBlueprint(const Cell& size) {
 	blueprint.burning.assign(blueprint.layout.links.size(), false);
 	blueprint.foggy.assign(blueprint.layout.links.size(), false);
 	blueprint.waters.assign(blueprint.layout.links.size(), Water::None);
+	blueprint.currents.assign(blueprint.layout.links.size(), -1);
 	blueprint.crushers.assign(blueprint.layout.links.size(), false);
 	return blueprint;
 }

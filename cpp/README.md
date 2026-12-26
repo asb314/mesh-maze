@@ -164,7 +164,7 @@ explode](#barrels-and-cracked-walls), and one of the secret doors is a cracked w
 simulated player who does not know the maze: the shortest and the longest runs are quite far from it. Chance also
 decides how many of the locked doors open with a [lever](#levers) instead of a key, how many of the levers are [timed](#timed-doors), whether the [lamps fail](#failing-lamps) and, except in the easy ones, how
 many pairs of [teleporters](#teleporters), how many cells with a [burning floor](#burning-floor), how many [nail traps](#nail-traps) and [crushers](#crushers), how many
-[lifts](#lifts), banks of [fog](#fog), [flooded corners](#water), [ponds](#ponds), [toxic ponds](#toxic-water) and [fountains](#fountains) there are, whether there are [bottles](#bottles) to throw, how many of the guards are [shooters or
+[lifts](#lifts), banks of [fog](#fog), [flooded corners](#water), with or without a [current](#currents), [ponds](#ponds), [toxic ponds](#toxic-water) and [fountains](#fountains) there are, whether there are [bottles](#bottles) to throw, how many of the guards are [shooters or
 hunters](#shooters-and-hunters), whether you have to escape with the [idol](#the-idol-and-the-escape) or find some
 [powers](#powers) or [medikits and the like](#medikits-armor-and-strength), and whether someone waits for you in an
 [ambush](#ambushes). In half of the hard and extreme ones, the guards are [clever](#clever-guards), and sometimes a
@@ -222,7 +222,7 @@ the maze is 2D.
 | Key | Tool | Left button | Right button |
 |---|---|---|---|
 | `1` | Passages | dragging opens a corridor; a click next to a wall removes it or puts it back | dragging closes it |
-| `2` | Ways up, floor | opens the way to the floor above, with a ladder or a lift; or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers) | closes the way; removes the teleporter, the fire, the water or the crusher |
+| `2` | Ways up, floor | opens the way to the floor above, with a ladder or a lift; or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers). With "Current", dragging makes the water [flow](#currents) that way, and a click turns it | closes the way; removes the teleporter, the fire, the water or the crusher, or stops the current |
 | `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
 | `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains) or a [friend](#a-friend): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss or wraith; explorers, robots and critters: adds or drags one | removes it |
@@ -328,6 +328,8 @@ floor 2
   [difficulty](#difficulty).
 - For the [fog](#fog), a `fog 1` block per floor: `~` is foggy and `.` is not. And for the [water](#water), a `water 1` block:
   `~` is flooded up to the ceiling and `-` is a [pond](#ponds); and if it is [toxic](#toxic-water), `X` and `x`.
+- For the [currents](#currents), a `current 1` block per floor: `>`, `<`, `^` and `v` are where the water flows as you look at the
+  drawing, `u` is up, `d` is down and `.` is still.
 - For the [crushers](#crushers), a `ceiling 1` block per floor: `v` is one and `.` is not.
 - To place the objects yourself, an `objects` block with one per line: `picture 3,1,2 north 5` is the kind, the
   cell (column, floor and row), the wall and, if you want, the model. The kinds are `barrel`, `crate`, `plant`,
@@ -405,6 +407,22 @@ above (up to 3, or 4 with "Custom").
 
 The rules are in `src/core/water.h` and `water.cpp`, and `swim` and `breathe` (`src/core/session.cpp`); how it is drawn, in the
 same place as the fog.
+
+### Currents
+
+In some flooded corridors the water flows, and carries you along even if you do nothing. In random mazes, some of the flooded corners
+have a current; with "Custom" you choose how many.
+
+- Streaks of foam show where it goes, and on the map there are arrows. You hear it rush from up to five steps away, also from
+  outside.
+- With it you go more than half as fast again. Against it you do move forward, but at less than half your pace, so **count your
+  air before you go in**: the way back is the long one, or the way in.
+- The hint, the arrow and the guided flight look for the easiest way: they go round if that is less effort than swimming against it.
+- Your [friend](#a-friend) swims well enough not to be dragged away.
+- In your own levels, the editor counts the corridors against the current as longer when it warns you about the air.
+
+Its strength is `kCurrentPace` (`src/core/water.h`); where it pushes, `pushAt` (`src/core/water.cpp`); and what a step against it
+costs, `Maze::effortOf`.
 
 ### Ponds
 
@@ -973,7 +991,7 @@ Headphones are recommended: the sound helps you find your way.
 - Each monster has its own voice. It roars when it sees you, growls now and then, complains when it is hit and cries out
   when it dies. You hear it from the side it would come from.
 - Doors, lifts, secret walls, fireballs and nail traps also sound from where they are. The floor that burns crackles and the
-  toxic water bubbles, a few cells away. [Fountains](#fountains) are heard from further.
+  toxic water bubbles, a few cells away; the [currents](#currents) rush, and [fountains](#fountains) are heard from further.
 - Under water there are only bubbles, and the music comes through muffled.
 - "Options" → "Music style" changes the kind of music: heavy metal, which is the one it starts with, thrash metal (faster),
   doom metal (slow and heavy) or calm, long chords in the background. In the first three each level has its own song,

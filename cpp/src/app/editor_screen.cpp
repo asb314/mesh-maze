@@ -190,7 +190,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 	const Blueprint& plan = blueprint();
 	// Las listas largas van más apretadas, para que quepan.
 	const bool isLong = m_editor.tool == Tool::Lock || m_editor.tool == Tool::Hatch;
-	const float height = m_editor.tool == Tool::Hatch ? kSmallRow - 1 : isLong ? kSmallRow : kRow;
+	const float height = m_editor.tool == Tool::Hatch ? kSmallRow - 3 : isLong ? kSmallRow : kRow;
 	const auto addSample = [&](const std::string& label, const Rgba& color, bool isOn, std::function<void()> press) {
 		addButton({x, y, width, height}, label, std::move(press), isOn);
 		m_buttons.back().color = color;
@@ -213,6 +213,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 			addSample(kWaters[i], {color[0], color[1], color[2]}, m_editor.way == way, [this, way] { m_editor.way = way; });
 		}
 		addSample(tr("Crusher"), {palette::kCrusher[0], palette::kCrusher[1], palette::kCrusher[2]}, m_editor.way == kCrusherWay, [this] { m_editor.way = kCrusherWay; });
+		addSample(tr("Current"), {palette::kBubble[0], palette::kBubble[1], palette::kBubble[2]}, m_editor.way == kCurrentWay, [this] { m_editor.way = kCurrentWay; });
 	} else if (m_editor.tool == Tool::Exit) {
 		addSample(tr("The exit"), palette::kGold, !m_editor.putsSecretExit, [this] { m_editor.putsSecretExit = false; });
 		addSample(tr("Secret exit"), {palette::kSecret[0], palette::kSecret[1], palette::kSecret[2]}, m_editor.putsSecretExit, [this] { m_editor.putsSecretExit = true; });
@@ -814,6 +815,9 @@ std::string EditorScreen::helpText() const {
 	}
 	if (m_editor.tool == Tool::Hatch && m_editor.way == kCrusherWay) {
 		return tr("Click: the ceiling comes down every few seconds. In a corridor without doors, windows or other crushers beside it · Right button: remove");
+	}
+	if (m_editor.tool == Tool::Hatch && m_editor.way == kCurrentWay) {
+		return tr("Drag: water that flows that way, and carries the player along · Click: turns it, also up and down · Right button: stops it");
 	}
 	if (m_editor.tool == Tool::Hatch && m_editor.way >= kWaterWay) {
 		switch (m_editor.water()) {

@@ -3,6 +3,7 @@
 #include "core/random.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace meshmaze {
 
@@ -12,6 +13,8 @@ constexpr int kStartSteps = 3; // los que hay, como poco, del inicio al agua
 constexpr int kMostCells = 8;  // las celdas de un rincón inundado, como mucho
 constexpr int kMostPond = 5;   // las de un estanque
 constexpr int kMostSlime = 2;  // y las de uno tóxico
+constexpr int kMostDrift = 6;  // las que se recorren con corriente hasta el fondo de un rincón: a la vuelta, en contra, aún queda aire
+constexpr double kCentering = 3; // cuánto tira la corriente hacia el medio
 
 // Las celdas que se inundarían con esa: por los lados y hacia abajo, hasta donde llegue el agua.
 std::vector<int> listPool(const Maze& maze, int cell) {
@@ -46,6 +49,23 @@ bool fitsWater(const Blueprint& blueprint, int cell, Water water) {
 	const int below = blueprint.layout.neighborOf(cell, Down);
 	const bool fits = cell != blueprint.layout.start && !blueprint.burning[cell] && !blueprint.hasLift(cell) && (below < 0 || !blueprint.hasLift(below));
 	return fits && (!isShallow(water) || (blueprint.gravity && !blueprint.layout.hasLink(cell, Down) && !blueprint.hasTeleport(cell)));
+}
+
+Vec3 pushAt(const Blueprint& blueprint, const Vec3& position) {
+	const Maze& maze = blueprint.layout;
+	const int cell = maze.indexAt(position);
+	const int direction = blueprint.currents[cell];
+	if (direction < 0) {
+		return {0, 0, 0};
+	}
+	Vec3 middle = centerOf(maze.cellOf(cell));
+	if (blueprint.gravity && axisOf(direction) == 1) {
+		middle[0] += kHatchCenter - 0.5;
+		middle[2] += kHatchCenter - 0.5;
+	}
+	Vec3 way = (middle - position) * kCentering;
+	way[axisOf(direction)] = signOf(direction);
+	return way * (1 / length(way));
 }
 
 int findSpill(const Blueprint& blueprint) {
@@ -91,6 +111,52 @@ void placeWater(Blueprint& blueprint, int count) {
 			blueprint.waters[cell] = Water::Deep;
 		}
 		std::erase_if(pools, [&](const std::vector<int>& other) { return !std::all_of(other.begin(), other.end(), canFlood); });
+	}
+}
+
+void placeCurrents(Blueprint& blueprint, int count) {
+	const Maze& maze = blueprint.layout;
+	// Los caminos desde la boca de cada rincón, que está arriba, hasta su celda más lejana.
+	std::vector<std::vector<int>> ways;
+	for (int cell = 0; cell < maze.cellCount(); ++cell) {
+		const bool isMouth = isDeep(blueprint.waters[cell]) && maze.hasLink(cell, Up) && !isDeep(blueprint.waters[maze.neighborOf(cell, Up)]);
+		if (!isMouth) {
+			continue;
+		}
+		Maze pool = maze;
+		for (int other = 0; other < maze.cellCount(); ++other) {
+			for (int direction = 0; direction < kDirectionCount; ++direction) {
+				if (!isDeep(blueprint.waters[other]) && maze.hasLink(other, direction)) {
+					setLink(pool, other, direction, false);
+				}
+			}
+		}
+		const std::vector<int> steps = stepsFrom(pool, cell);
+		int last = cell;
+		for (int other = 0; other < maze.cellCount(); ++other) {
+			last = steps[other] < kUnreachable && steps[other] > steps[last] ? other : last;
+		}
+		if (steps[last] > 0 && steps[last] <= kMostDrift) {
+			ways.push_back(findPath(pool, cell, last));
+		}
+	}
+	Random random("corrientes:" + blueprint.seed);
+	for (int number = 0; number < count && !ways.empty(); ++number) {
+		const int chosen = random.below(static_cast<int>(ways.size()));
+		std::vector<int> way = ways[chosen];
+		ways.erase(ways.begin() + chosen);
+		const bool isOutward = random.next() < 0.5;
+		if (isOutward) {
+			std::reverse(way.begin(), way.end());
+			blueprint.currents[way.back()] = Up;
+		}
+		for (std::size_t i = 0; i + 1 < way.size(); ++i) {
+			for (int direction = 0; direction < kDirectionCount; ++direction) {
+				if (maze.hasLink(way[i], direction) && maze.neighborOf(way[i], direction) == way[i + 1]) {
+					blueprint.currents[way[i]] = direction;
+				}
+			}
+		}
 	}
 }
 

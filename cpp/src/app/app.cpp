@@ -728,6 +728,7 @@ void App::updateAmbience() {
 		ambience.exit = hearExit(*m_session);
 		ambience.fire = hearFire(*m_session);
 		ambience.toxic = hearToxicWater(*m_session);
+		ambience.current = hearCurrent(*m_session);
 		ambience.fountain = hearFountain(*m_session);
 		ambience.lamps = m_session->flicker() == Light::Dark ? Hearing{} : hearLamps(*m_session);
 		ambience.areLampsStarting = m_session->flicker() == Light::Dim;

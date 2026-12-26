@@ -47,6 +47,8 @@ struct Maze {
 	std::vector<bool> lifts;
 	// Y el peligro que hay en cada una. Vacío, si no hay prensas. Quien va solo por el laberinto se para delante (ver Traveler).
 	std::vector<Peril> perils;
+	// Hacia dónde lleva la corriente en cada una, o -1 (water.h). Vacío, si no hay ninguna. Un camino da un rodeo por no ir en contra.
+	std::vector<int> currents;
 	int start = 0;
 	int exit = 0;
 
@@ -65,6 +67,9 @@ struct Maze {
 	// A dónde lleva el teletransporte de esa celda, o -1.
 	int jumpFrom(int index) const { return jumps.empty() ? -1 : jumps[index]; }
 	Peril perilOf(int index) const { return perils.empty() ? Peril::None : perils[index]; }
+	int currentAt(int index) const { return currents.empty() ? -1 : currents[index]; }
+	// Lo que cuesta un paso: uno y, por cada una de sus dos celdas que tenga la corriente en contra, otro más.
+	int effortOf(int index, int direction) const;
 	bool hasLift(int index) const { return !lifts.empty() && lifts[index]; }
 	// ¿Se puede estar en la celda? A una sin ningún paso no se llega: es como si fuera de piedra.
 	bool isInUse(int index) const { return links[index] != 0 || index == start; }

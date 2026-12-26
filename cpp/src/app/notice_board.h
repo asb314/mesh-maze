@@ -61,6 +61,8 @@ private:
 	bool m_hasFlickered = false; // donde fallan las lámparas
 	double m_waterLeft = 0;
 	bool m_hasDived = false;
+	double m_currentLeft = 0;
+	bool m_hasDrifted = false;
 	double m_crackLeft = 0;
 	double m_ambushLeft = 0;
 	double m_flashlightLeft = 0;

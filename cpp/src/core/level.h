@@ -78,6 +78,7 @@ struct Level {
 	int fountains = 0;		   // fuentes de las que beber (fountain.h)
 	int timedLevers = 0;	   // cuántas de las palancas abren su puerta solo un rato (lock.h)
 	int crushers = 0;		   // prensas (crusher.h)
+	int currents = 0;		   // cuántos de los rincones inundados tienen corriente (water.h)
 	// Si está hecho a mano, su dibujo (handmade_levels.h). Entonces solo cuentan el nombre y el consejo.
 	const char* drawing = nullptr;
 	// Si es un nivel oculto, el `id` de aquel cuya salida secreta lleva hasta él.

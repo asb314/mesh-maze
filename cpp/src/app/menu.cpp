@@ -92,9 +92,10 @@ void Menu::placeRows(float centerX, float top, float width, float bottom) {
 void Menu::placeTwoColumns(float centerX, float top, float width, float bottom) {
 	const int rows = (static_cast<int>(m_items.size()) + 1) / 2;
 	const float step = std::min(kRowHeight + kGap, (bottom - top) / static_cast<float>(std::max(rows, 1)));
+	const float height = std::max(step - kGap, 0.86f * step); // si están apretadas, también con menos hueco entre ellas
 	for (int i = 0; i < static_cast<int>(m_items.size()); ++i) {
 		const float left = i < rows ? centerX - width - kGap / 2 : centerX + kGap / 2;
-		m_items[i].rect = {left, top + step * static_cast<float>(i % rows), width, step - kGap};
+		m_items[i].rect = {left, top + step * static_cast<float>(i % rows), width, height};
 	}
 }
 
@@ -113,18 +114,19 @@ void Menu::drawRows(Canvas& canvas) const {
 		const MenuItem& item = m_items[i];
 		const Rect& rect = item.rect;
 		const bool isSelected = i == m_selected;
-		canvas.fillRect(rect, isSelected ? palette::kButtonSelected : palette::kButton, 9);
+		const float size = std::min(20.0f, 0.74f * rect.h);
+		canvas.fillRect(rect, isSelected ? palette::kButtonSelected : palette::kButton, std::min(9.0f, 0.3f * rect.h));
 		const Rgba& color = item.enabled ? palette::kText : palette::kTextOff;
 		if (!item.change) {
-			canvas.drawTextIn(rect, item.label, 21, color);
+			canvas.drawTextIn(rect, item.label, size + 1, color);
 			continue;
 		}
-		canvas.drawText(item.label, 20, rect.x + 18, rect.y + (rect.h - 1.35f * 20) / 2, color);
+		canvas.drawText(item.label, size, rect.x + 18, rect.y + (rect.h - 1.35f * size) / 2, color);
 		const Rect right = {rect.x + rect.w / 2, rect.y, rect.w / 2, rect.h};
-		canvas.drawTextIn(right, item.value, 20, palette::kGold);
+		canvas.drawTextIn(right, item.value, size, palette::kGold);
 		const Rgba& arrows = isSelected ? palette::kText : palette::kTextOff;
-		canvas.drawTextIn({right.x, right.y, 34, right.h}, "‹", 26, arrows);
-		canvas.drawTextIn({right.x + right.w - 34, right.y, 34, right.h}, "›", 26, arrows);
+		canvas.drawTextIn({right.x, right.y, 34, right.h}, "‹", 1.3f * size, arrows);
+		canvas.drawTextIn({right.x + right.w - 34, right.y, 34, right.h}, "›", 1.3f * size, arrows);
 	}
 }
 

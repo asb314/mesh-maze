@@ -143,6 +143,9 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 		if (plan.crushers[cell] && maze.cellOf(cell)[1] == floor && knowsCell(marks, cell)) {
 			drawCrusher(canvas, rectOf(maze.cellOf(cell)));
 		}
+		if (plan.currents[cell] >= 0 && maze.cellOf(cell)[1] == floor && knowsCell(marks, cell)) {
+			drawCurrent(canvas, rectOf(maze.cellOf(cell)), plan.currents[cell]);
+		}
 	}
 	if (marks.session) {
 		drawRoute(canvas, maze, floor, *marks.session);
@@ -161,6 +164,25 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 		}
 	}
 	drawHover(canvas, maze, floor, marks);
+}
+
+// Una corriente: dos puntas de flecha, una detrás de otra, hacia donde lleva. Si es hacia arriba o hacia abajo, una suya.
+void PlanView::drawCurrent(Canvas& canvas, const Rect& cell, int direction) const {
+	const Rgba color = toRgba(palette::kBubble, 1, 0.7f);
+	if (axisOf(direction) == 1) {
+		canvas.drawTextIn(cell, direction == Up ? "▲" : "▼", m_side * 0.5f, color);
+		return;
+	}
+	constexpr int kSlices = 5; // tiras de cada punta, cada vez más cortas
+	const float thickness = 0.055f * m_side;
+	for (const float start : {0.16f, 0.52f}) {
+		for (int i = 0; i < kSlices; ++i) {
+			const float along = start * m_side + static_cast<float>(i) * thickness;
+			const float half = 0.26f * m_side * static_cast<float>(kSlices - i) / kSlices;
+			const float from = signOf(direction) > 0 ? along : m_side - along - thickness;
+			canvas.fillRect(axisOf(direction) == 0 ? Rect{cell.x + from, cell.y + m_side / 2 - half, thickness, 2 * half} : Rect{cell.x + m_side / 2 - half, cell.y + from, 2 * half, thickness}, color);
+		}
+	}
 }
 
 // Una prensa: un marco a franjas, como el que tiene en el suelo.

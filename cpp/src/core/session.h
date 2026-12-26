@@ -144,6 +144,7 @@ public:
 	bool isPoisoned() const { return m_isPoisoned && m_heat > 0; }
 	// ¿Está bajo el agua? Y el aire que le queda, de 0 a 1. Sin aire va perdiendo corazones.
 	bool isInWater() const { return isDeep(m_blueprint.waters[m_current]); }
+	bool isInCurrent() const { return m_blueprint.currents[m_current] >= 0; }
 	double air() const { return m_air; }
 	// ¿Anda por un estanque, con los pies en el suelo?
 	bool isWading() const { return hasGravity() && m_walker.grounded && isShallow(m_blueprint.waters[m_current]) && !m_cheats.has(Cheat::Walls) && !m_cheats.has(Cheat::Flight); }

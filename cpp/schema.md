@@ -45,7 +45,7 @@ cpp/
 | `crusher.h` | `Crusher`: una prensa durante la partida (`height`, `secondsLeft`), dónde cabe y cómo se reparten solas (`placeCrushers`). Las mueve `Session::stepCrushers` |
 | `teleport.h` | los teletransportes: cómo unen dos celdas de un laberinto (`openTeleports`), dónde caben y cómo se reparten solos (`placeTeleports`) |
 | `fog.h` | la niebla: si la hay entre dos celdas (`isFogBetween`), lo espesa que es en cada una para dibujarla y cómo se reparte sola (`placeFog`) |
-| `water.h` | el agua: cuánto dura el aire, lo que frenan los estanques y a dónde llega su ruido, lo que se aguanta en la tóxica, dónde cabe cada una (`fitsWater`), por dónde se saldría (`findSpill`), los caminos que quitan de en medio los vigilantes (`closeWater`) y cómo se reparten solos los rincones inundados (`placeWater`) y los estanques (`placePonds`) |
+| `water.h` | el agua: cuánto dura el aire, lo que frenan los estanques y a dónde llega su ruido, lo que se aguanta en la tóxica, dónde cabe cada una (`fitsWater`), por dónde se saldría (`findSpill`), los caminos que quitan de en medio los vigilantes (`closeWater`) y cómo se reparten solos los rincones inundados (`placeWater`), sus corrientes (`placeCurrents`) y los estanques (`placePonds`). `pushAt`: hacia dónde empuja la corriente |
 | `fountain.h` | las fuentes: de qué pared cuelga cada una (`wallOfFountain`) y cómo se reparten solas (`placeFountains`) |
 | `friend.h` | `Friend`: el amigo que acompaña al jugador: cómo lo sigue, cuándo dispara, y dónde se pone solo (`placeFriend`) |
 | `talk.h` | `Talk`: qué dicen el amigo y los exploradores, y cuándo. Mira la partida desde fuera |
@@ -157,6 +157,9 @@ cpp/
   `Guard::isUnready` dice si pilla a alguien desprevenido.
 - Una botella es otro `Missile`, que lanza `Session::throwBottle` con una orden suya (`Order::Kind::Throw`). Donde se rompe,
   `Session::smash` llama a los vigilantes con `makeNoise`, igual que un disparo. Si atrapan al jugador, vuelven a su sitio.
+- `Blueprint::currents` dice hacia dónde corre el agua en cada celda inundada (una dirección, o -1). Al final de `Session::swim` empuja
+  al jugador (`pushAt`), y solo a él. `Session` la copia en `maze().currents`: con ella `findPath` busca el camino que menos cuesta
+  (`Maze::effortOf`), y no el más corto, y el comprobador cuenta mejor el aire.
 - Una prensa abajo es una pared más: `Session::stepCrushers` cierra su celda en `walls()` y la abre al subir. Antes de caer lo avisa en
   `Maze::perils`, y por ahí se guían quienes esperan delante: `Traveler`, el vuelo guiado (`steer`) y el robot de las pruebas.
   `Session::crush` dice qué le pasa a quien esté debajo.

@@ -12,14 +12,15 @@ enum class Tool { Passage, Hatch, Start, Exit, Crystal, Guard, Lock, Material, P
 inline constexpr int kToolCount = 10;
 
 // Con Tool::Hatch: una subida con escalera o con ascensor, los teletransportes, por parejas de un color, el suelo que quema,
-// las clases de agua, en el orden de Water, y las prensas.
+// las clases de agua, en el orden de Water, las prensas y las corrientes.
 inline constexpr int kLadderWay = 0;
 inline constexpr int kLiftWay = 1;
 inline constexpr int kTeleportWay = 2;
 inline constexpr int kFireWay = kTeleportWay + kMaxTeleports;
 inline constexpr int kWaterWay = kFireWay + 1;
 inline constexpr int kCrusherWay = kWaterWay + kWaterCount - 1;
-inline constexpr int kWayOptionCount = kCrusherWay + 1;
+inline constexpr int kCurrentWay = kCrusherWay + 1;
+inline constexpr int kWayOptionCount = kCurrentWay + 1;
 
 // Lo que pone Tool::Light: más o menos luz, niebla, la linterna, o una lámpara o un aplique, encendidos o apagados.
 enum class LightOption { Lit, Dim, Dark, Flickering, Fog, Flashlight, Lamp, LampOff, Sconce, SconceOff };
@@ -57,7 +58,7 @@ public:
 	// Herramienta elegida y lo que pone.
 	Tool tool = Tool::Passage;
 	int way = kLadderWay;				  // lo que pone Tool::Hatch
-	Water water() const { return way < kWaterWay || way == kCrusherWay ? Water::None : static_cast<Water>(way - kWaterWay + 1); } // si es agua, cuál
+	Water water() const { return way < kWaterWay || way >= kCrusherWay ? Water::None : static_cast<Water>(way - kWaterWay + 1); } // si es agua, cuál
 	bool putsSecretExit = false;		  // con Tool::Exit, pone la secreta
 	int lock = 0;						  // color de la puerta o la llave, kNoColor, kSecretColor...
 	Material material = Material::Stone;
@@ -117,6 +118,7 @@ private:
 	int findCharacter(int cell) const;
 	void applyCharacter(int cell);
 	void applyWay(int cell);
+	void applyCurrent(int cell);
 	int findTeleport(int cell) const;
 	void applyLock(const Spot& spot);
 	void applyWindow(const Spot& spot);
@@ -142,6 +144,7 @@ private:
 	bool m_isDrawing = false;
 	bool m_isErasing = false;
 	bool m_hasMoved = false;
+	int m_heading = -1; // hacia dónde se acaba de arrastrar, o -1 al pulsar
 	bool m_isMovingGuard = false; // el trazo mueve al vigilante elegido, en vez de poner algo
 	bool m_isMovingDoor = false;  // mueve una puerta, y no su llave
 	Spot m_spot;				  // por dónde va el trazo

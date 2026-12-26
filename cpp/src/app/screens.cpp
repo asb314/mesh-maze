@@ -434,6 +434,11 @@ void App::buildFreeMazeMenu() {
 		 })},
 		{tr("Flooded corners"), {}, std::to_string(level.pools), apply([](Level& l, int step) {
 			 l.pools = std::clamp(l.pools + step, 0, kMaxPools);
+			 l.currents = std::min(l.currents, l.pools);
+		 })},
+		{tr("Of them, with a current"), {}, std::to_string(level.currents), apply([](Level& l, int step) {
+			 l.currents = std::clamp(l.currents + step, 0, kMaxPools);
+			 l.pools = std::max(l.pools, l.currents);
 		 })},
 		{tr("Ponds"), {}, std::to_string(level.ponds), apply([](Level& l, int step) {
 			 l.ponds = std::clamp(l.ponds + step, 0, kMaxPonds);

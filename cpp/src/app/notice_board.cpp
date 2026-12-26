@@ -253,6 +253,11 @@ void NoticeBoard::update(double seconds, const Session& session) {
 		m_hasDived = true;
 		m_waterLeft = kTipSeconds;
 	}
+	if (session.isInCurrent() && !m_hasDrifted) {
+		m_hasDrifted = true;
+		m_currentLeft = kTipSeconds;
+	}
+	m_currentLeft -= seconds;
 	m_fireLeft -= seconds;
 	m_toxicLeft -= seconds;
 	m_pondLeft -= seconds;
@@ -345,6 +350,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("The water slows you down, and the guards nearby hear you splash"), m_pondLeft);
 	} else if (m_flickerLeft > 0) {
 		show(tr("The lamps fail here. When they go out, the guards hardly see you: cross then"), m_flickerLeft);
+	} else if (m_currentLeft > 0 && session.isInWater()) {
+		show(tr("A current! It carries you along. Against it you hardly move, and your air runs out"), m_currentLeft);
 	} else if (m_waterLeft > 0 && session.isInWater()) {
 		show(tr("You swim where you look, and nobody sees you down here. Watch your air!"), m_waterLeft);
 	} else if (m_teleportLeft > 0) {

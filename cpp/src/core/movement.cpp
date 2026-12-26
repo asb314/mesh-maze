@@ -7,7 +7,6 @@ namespace meshmaze {
 namespace {
 
 // Velocidades en celdas por segundo.
-constexpr double kFlySpeed = 1.9;
 constexpr double kWalkSpeed = 1.7;
 constexpr double kClimbSpeed = 1.3;
 constexpr double kJumpSpeed = 1.5;

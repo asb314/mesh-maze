@@ -26,7 +26,7 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 		return -1;
 	}
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.waters[cell] != after.waters[cell] || before.crushers[cell] != after.crushers[cell]) {
+		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell]) {
 			return cell;
 		}
 	}
@@ -148,6 +148,7 @@ void Editor::commit() {
 	for (int cell = 0; cell < m_blueprint.layout.cellCount(); ++cell) {
 		m_blueprint.burning[cell] = m_blueprint.burning[cell] && fitsFire(m_blueprint, cell);
 		m_blueprint.waters[cell] = fitsWater(m_blueprint, cell, m_blueprint.waters[cell]) ? m_blueprint.waters[cell] : Water::None;
+		m_blueprint.currents[cell] = isDeep(m_blueprint.waters[cell]) ? m_blueprint.currents[cell] : -1;
 		m_blueprint.crushers[cell] = m_blueprint.crushers[cell] && fitsCrusher(m_blueprint, cell);
 	}
 	std::erase_if(m_blueprint.items, [&](const ItemPlan& other) { return other.kind == ItemKind::Fountain && wallOfFountain(m_blueprint, other.cell) < 0; });
@@ -201,6 +202,7 @@ void Editor::press(const Spot& spot, bool isErasing) {
 	m_isDrawing = true;
 	m_isErasing = isErasing;
 	m_hasMoved = false;
+	m_heading = -1;
 	m_isMovingGuard = false;
 	m_movingCharacter = tool == Tool::Guard && character ? findCharacter(spot.cell) : -1;
 	if (tool == Tool::Guard && !character && !isErasing) {
@@ -249,6 +251,7 @@ void Editor::drag(const Spot& spot) {
 				setPassage(m_spot.cell, direction, !m_isErasing);
 			}
 			m_hasMoved = true;
+			m_heading = direction;
 			m_spot = {next, -1};
 			if (tool != Tool::Passage) {
 				apply(m_spot);
@@ -345,6 +348,35 @@ void Editor::apply(const Spot& spot) {
 	}
 }
 
+// Arrastrando, el agua corre hacia donde va el ratón. Con un clic, gira: cada vez, hacia el siguiente de los pasos de la celda.
+// Si no había agua, la pone.
+void Editor::applyCurrent(int cell) {
+	Blueprint& plan = m_blueprint;
+	if (m_isErasing) {
+		plan.currents[cell] = -1;
+		return;
+	}
+	if (!isDeep(plan.waters[cell])) {
+		if (plan.burning[cell] || !fitsWater(plan, cell, Water::Deep)) {
+			return;
+		}
+		plan.waters[cell] = Water::Deep;
+	}
+	if (m_heading >= 0) {
+		plan.currents[cell] = m_heading;
+		if (const int before = plan.layout.neighborOf(cell, oppositeOf(m_heading)); before >= 0 && isDeep(plan.waters[before])) {
+			plan.currents[before] = m_heading;
+		}
+		return;
+	}
+	const int now = plan.currents[cell];
+	int next = (now + 1) % kDirectionCount;
+	for (int turn = 1; turn < kDirectionCount && !plan.layout.hasLink(cell, next); ++turn) {
+		next = (next + 1) % kDirectionCount;
+	}
+	plan.currents[cell] = next;
+}
+
 void Editor::applyWay(int cell) {
 	Blueprint& plan = m_blueprint;
 	if (m_isErasing && plan.hasTeleport(cell)) {
@@ -353,6 +385,8 @@ void Editor::applyWay(int cell) {
 		}
 	} else if (way == kFireWay) {
 		plan.burning[cell] = !m_isErasing && fitsFire(plan, cell);
+	} else if (way == kCurrentWay) {
+		applyCurrent(cell);
 	} else if (way == kCrusherWay) {
 		plan.crushers[cell] = !m_isErasing && fitsCrusher(plan, cell);
 	} else if (way >= kWaterWay) {
@@ -825,6 +859,7 @@ void Editor::resize(const Cell& size) {
 	plan.burning = empty.burning;
 	plan.foggy = empty.foggy;
 	plan.waters = empty.waters;
+	plan.currents = empty.currents;
 	plan.crushers = empty.crushers;
 	Maze& to = plan.layout;
 
@@ -862,6 +897,7 @@ void Editor::resize(const Cell& size) {
 		}
 		plan.burning[index] = near == cell && old.burning[from.indexOf(near)];
 		plan.waters[index] = near == cell ? old.waters[from.indexOf(near)] : Water::None;
+		plan.currents[index] = near == cell ? old.currents[from.indexOf(near)] : -1;
 		plan.crushers[index] = near == cell && old.crushers[from.indexOf(near)];
 	}
 	to.start = moveInside(from.start);

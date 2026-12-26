@@ -98,6 +98,7 @@ add_executable(mesh_maze_tests
 	tests/wraith_tests.cpp
 	tests/escape_tests.cpp
 	tests/crusher_tests.cpp
+	tests/current_tests.cpp
 	tests/fire_tests.cpp
 	tests/fog_tests.cpp
 	tests/bottle_tests.cpp

@@ -236,7 +236,56 @@ std::vector<int> stepsFrom(const Maze& maze, int from) {
 	return steps;
 }
 
+int Maze::effortOf(int index, int direction) const {
+	const int against = oppositeOf(direction);
+	return 1 + (currentAt(index) == against) + (currentAt(neighborOf(index, direction)) == against);
+}
+
+namespace {
+
+// Lo mismo que searchFrom, pero donde hay corrientes: el camino que menos cuesta, aunque tenga más celdas.
+std::vector<int> findEasiestPath(const Maze& maze, int from, int to) {
+	// Dos paradas por celda, como allí: la impar, para quien entra andando en un teletransporte.
+	std::vector<int> effort(2 * maze.links.size(), kUnreachable);
+	std::vector<int> previous(effort.size(), -1);
+	std::vector<int> queue = {2 * from};
+	effort[2 * from] = 0;
+	const auto reach = [&](int stop, int before, int cost) {
+		if (effort[before] + cost < effort[stop]) {
+			effort[stop] = effort[before] + cost;
+			previous[stop] = before;
+			queue.push_back(stop);
+		}
+	};
+	for (std::size_t i = 0; i < queue.size(); ++i) {
+		const int stop = queue[i];
+		const int cell = stop / 2;
+		if (stop % 2 == 1) {
+			reach(2 * maze.jumpFrom(cell), stop, 1);
+			continue;
+		}
+		for (int direction = 0; direction < kDirectionCount; ++direction) {
+			if (maze.hasLink(cell, direction)) {
+				const int beyond = maze.neighborOf(cell, direction);
+				reach(2 * beyond + (maze.jumpFrom(beyond) >= 0 ? 1 : 0), stop, maze.effortOf(cell, direction));
+			}
+		}
+	}
+	std::vector<int> path;
+	const int last = effort[2 * to + 1] < effort[2 * to] ? 2 * to + 1 : 2 * to;
+	for (int stop = effort[last] < kUnreachable ? last : -1; stop >= 0; stop = previous[stop]) {
+		path.push_back(stop / 2);
+	}
+	std::reverse(path.begin(), path.end());
+	return path;
+}
+
+} // namespace
+
 std::vector<int> findPath(const Maze& maze, int from, int to) {
+	if (!maze.currents.empty()) {
+		return findEasiestPath(maze, from, to);
+	}
 	const Search search = searchFrom(maze, from);
 	std::vector<int> path;
 	for (int stop = search.firstStop[to]; stop >= 0; stop = search.stops[stop].previous) {

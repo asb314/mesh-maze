@@ -129,6 +129,9 @@ Session::Session(const Blueprint& blueprint)
 	}
 	openWindows(m_walls, blueprint);
 	openTeleports(m_maze, blueprint);
+	if (blueprint.hasCurrents()) {
+		m_maze.currents = blueprint.currents;
+	}
 	for (const WindowPlan& window : blueprint.windows) {
 		const bool isOutside = m_walls.beyondWindow(window.cell, window.direction) < 0;
 		m_windows.push_back({window.cell, window.direction, window.hasGlass ? Window::Glass::Whole : Window::Glass::None, isOutside});
@@ -1310,7 +1313,8 @@ void Session::fly(const PlayerInput& input, double seconds) {
 }
 
 // Bajo el agua se va hacia donde se mire, como volando. Las trampillas son estrechas: si choca con el techo o el suelo y hay una,
-// se arrima a ella. Y a medio pasar no podría moverse hacia los lados: si no sigue hacia arriba o hacia abajo, vuelve a su celda.
+// se arrima a ella. Y a medio pasar no podría moverse hacia los lados: si no sigue hacia arriba o hacia abajo, vuelve a su celda, o
+// va con la corriente, si la hay.
 void Session::swim(const PlayerInput& input, double seconds) {
 	const Basis basis = basisOf(m_look);
 	Vec3 direction = basis.forward * input.forward + basis.right * input.right + Vec3{0, static_cast<double>(input.up) - static_cast<double>(input.down), 0};
@@ -1318,18 +1322,23 @@ void Session::swim(const PlayerInput& input, double seconds) {
 	const double height = m_position[1] - std::floor(m_position[1]);
 	const bool isHalfway = height < kSwimBody.below || height > 1 - kSwimBody.above;
 	if (hasGravity() && isHalfway && std::abs(direction[1]) <= 0.3) {
-		direction[1] = height < 0.5 ? 1 : -1;
+		const int current = m_blueprint.currents[m_current];
+		direction[1] = current >= 0 && axisOf(current) == 1 ? signOf(current) : height < 0.5 ? 1 : -1;
 		strength = kSwimPace * pace();
 	}
 	const Vec3 from = m_position;
 	const Body& swimBody = hasGravity() ? kSwimBody : kFlyBody;
 	m_position = stepFlight(m_walls, from, direction, strength, seconds, false, swimBody);
 	const int way = direction[1] > 0 ? Up : Down;
-	if (hasGravity() && std::abs(direction[1]) > 0.3 && m_position[1] == from[1] && m_walls.hasLink(m_current, way)) {
+	// La corriente lo separa un poco del techo, así que ahí choca aunque algo se mueva.
+	const double rise = kFlySpeed * strength * seconds * std::abs(direction[1]) / std::max(length(direction), 1e-6);
+	const bool isStopped = std::abs(m_position[1] - from[1]) <= (isInCurrent() ? 0.9 * rise : 0);
+	if (hasGravity() && std::abs(direction[1]) > 0.3 && isStopped && m_walls.hasLink(m_current, way)) {
 		const Cell cell = m_maze.cellOf(m_current);
 		const Vec3 aside = {cell[0] + kHatchCenter - from[0], 0, cell[2] + kHatchCenter - from[2]};
 		m_position = stepFlight(m_walls, from, aside, std::min(strength, length(aside) / seconds), seconds, false, swimBody);
 	}
+	m_position = stepFlight(m_walls, m_position, pushAt(m_blueprint, m_position), kCurrentPace, seconds, false, swimBody);
 	m_walker = {};
 	m_walker.position = m_position;
 }

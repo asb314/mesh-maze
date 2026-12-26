@@ -46,13 +46,13 @@ constexpr double kCellSeconds = 0.6;
 // Volando no se puede saltar el fuego: con más celdas seguidas que estas, se pierden los tres corazones por el camino.
 constexpr int kMostBurning = 5;
 
-// ¿Se llega a esa celda sin pasar por más de `most` seguidas de las que hacen daño?
+// ¿Se llega a esa celda sin pasar por más de `most` seguidas de las que hacen daño? En contra de la corriente cuentan más.
 bool canCross(const Maze& maze, const std::vector<bool>& isHarmful, int most, int target) {
 	std::vector<int> fewest(isHarmful.size(), most + 1); // con cuántas seguidas se llega a cada una, como poco
 	std::vector<int> queue = {maze.start};
 	fewest[maze.start] = 0;
-	const auto reach = [&](int cell, int from) {
-		const int count = isHarmful[cell] ? fewest[from] + 1 : 0;
+	const auto reach = [&](int cell, int from, int effort) {
+		const int count = isHarmful[cell] ? fewest[from] + effort : 0;
 		if (count < fewest[cell]) {
 			fewest[cell] = count;
 			queue.push_back(cell);
@@ -62,11 +62,11 @@ bool canCross(const Maze& maze, const std::vector<bool>& isHarmful, int most, in
 		const int cell = queue[i];
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
 			if (maze.hasLink(cell, direction)) {
-				reach(maze.neighborOf(cell, direction), cell);
+				reach(maze.neighborOf(cell, direction), cell, maze.effortOf(cell, direction));
 			}
 		}
 		if (const int beyond = maze.jumpFrom(cell); beyond >= 0) {
-			reach(beyond, cell);
+			reach(beyond, cell, 1);
 		}
 	}
 	return fewest[target] <= most;
@@ -95,6 +95,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	openTeleports(layout, blueprint);
 	const std::vector<int> steps = stepsFrom(layout, layout.start);
 	Maze withKeys = layout;
+	withKeys.currents = blueprint.currents;
 	const std::vector<int> reachable = stepsWithKeys(blueprint, withKeys);
 	Maze closed = ground; // con todas las puertas cerradas, como al empezar
 	for (const LockPlan& lock : blueprint.locks) {

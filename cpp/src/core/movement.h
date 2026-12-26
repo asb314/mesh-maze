@@ -38,6 +38,8 @@ bool isOnLadder(const Maze& maze, const Vec3& position);
 inline constexpr double kNoPlatform = -1e6;
 Walker stepWalk(const Maze& maze, const Walker& walker, double walkX, double walkZ, bool up, bool down, double seconds, double platform = kNoPlatform);
 
+inline constexpr double kFlySpeed = 1.9; // celdas por segundo
+
 // Avanza un instante volando. De `direction` solo importa hacia dónde va; lo rápido que se vuela lo
 // dice `strength`, de 0 a 1. Con `throughWalls` no choca, pero tampoco se sale del laberinto.
 Vec3 stepFlight(const Maze& maze, const Vec3& position, const Vec3& direction, double strength, double seconds, bool throughWalls = false, const Body& body = kFlyBody);

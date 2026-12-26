@@ -26,6 +26,7 @@ struct Ambience {
 	Hearing fire; // el crepitar del suelo que quema
 	Hearing toxic; // el borboteo del agua tóxica
 	Hearing fountain; // el agua que cae en una fuente
+	Hearing current; // la que corre
 	Hearing lamps; // el zumbido de las lámparas que fallan
 	bool areLampsStarting = false; // a medias: tartamudean
 	double echo = 0; // cuánto resuena el sitio, de 0 a 1
@@ -96,6 +97,7 @@ private:
 	std::array<double, 2> m_rumble = {0, 0};
 	Bubble m_bubble;
 	Bubble m_slimeBubble; // las del agua tóxica: más graves y más largas
+	std::array<double, 2> m_rapids = {0, 0}; // lo mismo, con el agua que corre, que suena más grave
 	std::array<double, 2> m_fall = {0, 0}; // el agua que cae: su ruido, sin lo más agudo, y lo grave que se le quita
 	std::array<Bubble, 2> m_drips; // y el gorgoteo en el pilón
 	// El eco que está por llegar, un anillo por oído: m_echoAt es el valor que toca ahora.
