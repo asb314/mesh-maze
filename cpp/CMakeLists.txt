@@ -102,6 +102,7 @@ add_executable(mesh_maze_tests
 	tests/secret_exit_tests.cpp
 	tests/pond_tests.cpp
 	tests/fountain_tests.cpp
+	tests/timed_door_tests.cpp
 	tests/water_tests.cpp
 	tests/friend_tests.cpp
 	tests/lift_tests.cpp

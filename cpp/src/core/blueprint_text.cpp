@@ -39,6 +39,7 @@ constexpr const char* kTrapLegend = "# < > ^ v in a wall: a nail trap, and where
 constexpr const char* kSecretExitLegend = "# e another exit, a secret one: hide it well.\n";
 constexpr const char* kFlashlightLegend = "# F the flashlight; if it is not in the drawing, you carry it from the start.\n";
 constexpr const char* kLeverLegend = "# levers: the keys that are levers: pulling one opens its door from afar.\n";
+constexpr const char* kTimedLegend = "# timed: the levers whose door closes again after a few seconds.\n";
 constexpr const char* kTeleportLegend = "# x y z teleporters, in pairs: you go into one and come out of the other.\n";
 constexpr const char* kLiftLegend = "# L like ^, but with a lift instead of a ladder. It needs floor under it.\n";
 constexpr const char* kGroundLegend = "# ground: . cool, ~ red hot: standing on it burns.\n";
@@ -282,6 +283,7 @@ struct Reader {
 	std::set<int> crowded;			// las celdas que ya tienen vigilante
 	std::map<int, GuardKind> guardKinds; // de qué clase es cada uno
 	Line levers;					// las llaves que son palancas, sin interpretar aún
+	Line timedLevers;				// y las que abren su puerta solo un rato
 	std::map<int, int> guardCells;	// en qué celda está dibujado cada uno
 	int starts = 0;
 	int exits = 0;
@@ -296,7 +298,7 @@ struct Reader {
 	void readProps(const Block& block);
 	void readCharacters(const Block& block);
 	void readGuards();
-	void readLevers();
+	void readLevers(const Line& line, bool LockPlan::*mark);
 	void checkPlaces() const;
 	void putDoor(char letter, int cell, int direction, int line);
 	void readSide(char letter, int cell, int direction, int line);
@@ -383,6 +385,8 @@ void Reader::readValue(const std::string& name, const std::string& value, int li
 		blueprint.skill = readSkill(value, line);
 	} else if (name == "levers") {
 		levers = {line, value};
+	} else if (name == "timed") {
+		timedLevers = {line, value};
 	} else if (name == "escape") {
 		blueprint.escapeSeconds = readNumber(value, line);
 		if (blueprint.escapeSeconds < kMinEscape || blueprint.escapeSeconds > kMaxEscape) {
@@ -754,17 +758,18 @@ void Reader::readGuards() {
 	}
 }
 
-void Reader::readLevers() {
-	std::istringstream words(levers.text);
+void Reader::readLevers(const Line& line, bool LockPlan::*mark) {
+	std::istringstream words(line.text);
 	for (std::string word; words >> word;) {
 		const int color = word.size() == 1 ? word[0] - 'a' : -1;
 		if (color < 0 || color >= kMaxDoors) {
-			fail(levers.number, tr("'{}' is not understood", word));
+			fail(line.number, tr("'{}' is not understood", word));
 		}
 		if (!blueprint.locks[color].hasKey()) {
-			fail(levers.number, tr("'{}' is not in the drawing", word));
+			fail(line.number, tr("'{}' is not in the drawing", word));
 		}
-		blueprint.locks[color].isLever = true;
+		blueprint.locks[color].isLever = true; // una con tiempo también lo es
+		blueprint.locks[color].*mark = true;
 	}
 }
 
@@ -920,12 +925,17 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	};
 	text << (hasPlainDoors ? kDoorLegend : "") << (hasWall(false, false) ? kSecretLegend : "") << (hasWall(true, false) ? kCrackLegend : "") << (hasWall(false, true) ? kAmbushLegend : "");
 	text << (blueprint.windows.empty() ? "" : kWindowLegend) << (blueprint.traps.empty() ? "" : kTrapLegend) << (blueprint.hasGuard(GuardKind::Spider) ? kSpiderLegend : "") << (blueprint.hasGuard(GuardKind::Shooter) ? kShooterLegend : "") << (blueprint.hasGuard(GuardKind::Hunter) ? kHunterLegend : "") << (blueprint.hasGuard(GuardKind::Boss) ? kBossLegend : "") << (blueprint.hasGuard(GuardKind::Wraith) ? kWraithLegend : "") << (blueprint.flashlight >= 0 ? kFlashlightLegend : "") << (blueprint.secretExit >= 0 ? kSecretExitLegend : "");
-	std::string levers;
-	for (int color = 0; color < kMaxDoors; ++color) {
-		levers += blueprint.locks[color].isLever ? std::string(" ") + static_cast<char>('a' + color) : "";
-	}
+	const auto listLevers = [&](bool LockPlan::*mark) {
+		std::string levers;
+		for (int color = 0; color < kMaxDoors; ++color) {
+			levers += blueprint.locks[color].*mark ? std::string(" ") + static_cast<char>('a' + color) : "";
+		}
+		return levers;
+	};
+	const std::string levers = listLevers(&LockPlan::isLever);
+	const std::string timedLevers = listLevers(&LockPlan::isTimed);
 	const bool hasTeleports = std::any_of(blueprint.teleports.begin(), blueprint.teleports.end(), [](const TeleportPlan& pair) { return pair != TeleportPlan{}; });
-	text << (levers.empty() ? "" : kLeverLegend) << (hasTeleports ? kTeleportLegend : "") << (blueprint.lifts.empty() ? "" : kLiftLegend) << (blueprint.hasFires() ? kGroundLegend : "") << (blueprint.hasFog() ? kFogLegend : "") << (blueprint.hasWater() ? kWaterLegend : "") << (blueprint.hasToxicWater() || std::any_of(blueprint.waters.begin(), blueprint.waters.end(), isShallow) ? kPondLegend : "");
+	text << (levers.empty() ? "" : kLeverLegend) << (timedLevers.empty() ? "" : kTimedLegend) << (hasTeleports ? kTeleportLegend : "") << (blueprint.lifts.empty() ? "" : kLiftLegend) << (blueprint.hasFires() ? kGroundLegend : "") << (blueprint.hasFog() ? kFogLegend : "") << (blueprint.hasWater() ? kWaterLegend : "") << (blueprint.hasToxicWater() || std::any_of(blueprint.waters.begin(), blueprint.waters.end(), isShallow) ? kPondLegend : "");
 	const auto hasAny = [&](std::initializer_list<ItemKind> kinds) { return std::any_of(kinds.begin(), kinds.end(), [&](ItemKind kind) { return blueprint.hasItem(kind); }); };
 	text << (hasAny({ItemKind::Pistol, ItemKind::Shotgun, ItemKind::Ammo}) ? kItemLegend : "") << (hasAny({ItemKind::Axe, ItemKind::Plasma, ItemKind::Launcher}) ? kHeavyLegend : "") << (blueprint.hasItem(ItemKind::Barrel) ? kBarrelLegend : "");
 	text << (blueprint.hasItem(ItemKind::Friend) ? kFriendLegend : "") << (blueprint.cleverGuards ? kCleverLegend : "") << (blueprint.skill != Skill::Normal ? kSkillLegend : "") << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasAny({ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Plan}) ? kPowerLegend : "");
@@ -947,6 +957,9 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	}
 	if (!levers.empty()) {
 		text << "levers:" << levers << '\n';
+	}
+	if (!timedLevers.empty()) {
+		text << "timed:" << timedLevers << '\n';
 	}
 	if (blueprint.escapeSeconds > 0) {
 		text << "escape: " << blueprint.escapeSeconds << '\n';
@@ -1031,7 +1044,8 @@ std::optional<Blueprint> readBlueprint(const std::string& text, std::string& err
 			reader.readCharacters(*reader.characters); // después del dibujo: hay que saber qué hay en cada celda
 		}
 		reader.readGuards();
-		reader.readLevers();
+		reader.readLevers(reader.levers, &LockPlan::isLever);
+		reader.readLevers(reader.timedLevers, &LockPlan::isTimed);
 		reader.checkPlaces();
 		const int drawing = reader.floors.begin()->second.number;
 		if (reader.starts != 1) {

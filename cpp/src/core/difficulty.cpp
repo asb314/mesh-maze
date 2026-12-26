@@ -78,6 +78,7 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 		level.toxicPonds = random.below(recipe.hazards + 1);
 	}
 	level.fountains = random.below(3);
+	level.timedLevers = random.below(level.levers + 1);
 	return level;
 }
 

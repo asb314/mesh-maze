@@ -39,7 +39,7 @@ std::vector<bool> check(const Things& things, Test test) {
 
 const char* thingFile(ThingSound sound) {
 	static constexpr const char* kFiles[] = {
-		"door_open", "door_close", "gate_open", "lift_start", "lift_stop", "wall_slide", "wall_fall", "wood_break", "vase_break", "glass_break",
+		"door_open", "door_close", "gate_open", "door_close", "lift_start", "lift_stop", "wall_slide", "wall_fall", "wood_break", "vase_break", "glass_break",
 		"explosion", "fireball_throw", "fireball_burst", "trap_click", "nails_fly", "nails_hit", "blow",
 	};
 	static_assert(std::size(kFiles) == kThingSoundCount);
@@ -77,11 +77,11 @@ std::vector<HeardThing> ThingListener::listen(const Session& session, const std:
 		}
 	}
 	for (std::size_t i = 0; i < before.openLocks.size(); ++i) {
-		if (!before.openLocks[i] && m_known.openLocks[i]) {
+		if (before.openLocks[i] != m_known.openLocks[i]) {
 			const Lock& lock = session.locks()[i];
 			const Hearing hearing = hearPoint(session, session.layout(), centerOfPanel(session, lock.cell, lock.direction), kDoorRange);
 			// Con una palanca se abre desde lejos: algo se tiene que oír, para saber que ha funcionado.
-			add(ThingSound::GateOpen, {std::max(hearing.left, 0.3), std::max(hearing.right, 0.3)});
+			add(lock.isOpen ? ThingSound::GateOpen : ThingSound::GateClose, {std::max(hearing.left, 0.3), std::max(hearing.right, 0.3)});
 		}
 	}
 	for (std::size_t i = 0; i < before.movingLifts.size(); ++i) {

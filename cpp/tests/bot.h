@@ -57,6 +57,12 @@ public:
 				return false;
 			}
 			const int goal = aimOf(target);
+			if (const int lock = timedLockTo(goal); lock >= 0) {
+				if (!passTimed(m_session.locks()[lock])) {
+					return false;
+				}
+				continue;
+			}
 			// A cuántos pasos está cada celda del vigilante más cercano.
 			std::vector<int> gap(maze.links.size(), 99);
 			for (const Guard& guard : m_session.guards()) {
@@ -131,6 +137,12 @@ public:
 				if (!sneakTo(lock.hasKey ? side : lock.keyCell)) {
 					return false;
 				}
+				if (lock.isTimed()) {
+					if (!passTimed(lock)) {
+						return false;
+					}
+					break; // no se queda abierta: basta con haber pasado
+				}
 				if (lock.isLever) {
 					m_session.push(); // si lo han atrapado, no está en la celda y lo vuelve a intentar
 					continue;
@@ -144,6 +156,33 @@ public:
 			}
 		}
 		return true;
+	}
+
+	// Cruza una puerta con tiempo: por detrás se abre sola; si no, tira antes de la palanca y va derecho, sin mirar a nadie.
+	bool passTimed(const Lock& lock) {
+		const int beyond = m_session.maze().neighborOf(lock.cell, lock.direction);
+		const int front = lock.farCell == beyond ? lock.cell : beyond;
+		const bool isBehind = !findPath(m_session.maze(), m_session.currentCell(), lock.farCell).empty() && !lock.isOpen;
+		const int side = isBehind ? lock.farCell : front;
+		const int other = isBehind ? front : lock.farCell;
+		for (int tries = 0; tries < 30; ++tries) {
+			const int caught = m_session.timesCaught();
+			if (!isBehind && !lock.isOpen) {
+				if (!sneakTo(lock.keyCell)) {
+					return false;
+				}
+				m_session.push();
+			}
+			// Por detrás no hay prisa, y de camino puede haberse cerrado otra.
+			const bool isThere = (isBehind ? sneakTo(side) : goTo(side)) && m_session.currentCell() == side && (isBehind || lock.isOpen);
+			if (isThere && (m_session.hasGravity() ? walkOrSwimTo(side, other) : flyTo(other))) {
+				return true;
+			}
+			if (m_session.timesCaught() == caught && !isThere && !lock.isOpen) {
+				return false; // no le ha dado tiempo
+			}
+		}
+		return false;
 	}
 
 	// Empuja todas las puertas secretas, según va pudiendo llegar a ellas.
@@ -464,6 +503,26 @@ public:
 
 private:
 	static constexpr double kFrame = 1.0 / 120;
+
+	// La primera puerta con tiempo cerrada que hay que cruzar para ir a esa celda, o -1.
+	int timedLockTo(int goal) const {
+		const std::vector<Lock>& locks = m_session.locks();
+		if (std::none_of(locks.begin(), locks.end(), [](const Lock& lock) { return lock.isTimed(); }) || !findPath(m_session.maze(), m_session.currentCell(), goal).empty()) {
+			return -1;
+		}
+		Maze open = m_session.maze();
+		for (const Lock& lock : locks) {
+			setLink(open, lock.cell, lock.direction, lock.isOpen || lock.isTimed());
+		}
+		const std::vector<int> path = findPath(open, m_session.currentCell(), goal);
+		for (std::size_t step = 1; step < path.size(); ++step) {
+			const auto found = std::find_if(locks.begin(), locks.end(), [&](const Lock& lock) { return !lock.isOpen && open.joins(lock.cell, lock.direction, path[step - 1], path[step]); });
+			if (found != locks.end()) {
+				return static_cast<int>(found - locks.begin());
+			}
+		}
+		return -1;
+	}
 
 	// ¿Le darían los clavos si entrase ahora en esa celda? Para que le dé tiempo a llegar a una por la que no pasen, entra cuando
 	// acaban de pasar.

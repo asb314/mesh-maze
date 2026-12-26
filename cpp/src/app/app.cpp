@@ -578,6 +578,7 @@ void App::playEvents(double seconds) {
 			m_notices.showClosedExit();
 			break;
 		case GameEvent::EscapeTick:
+		case GameEvent::DoorTick:
 			m_sounds.play(Sound::Tick);
 			break;
 		case GameEvent::TimeOut:

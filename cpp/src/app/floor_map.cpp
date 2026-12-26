@@ -61,6 +61,8 @@ Blueprint describeKnown(const Session& session, bool showAll) {
 	plan.locks = {}; // las llaves sin puerta no están en la partida
 	for (const Lock& lock : session.locks()) {
 		LockPlan& known = plan.locks[lock.color];
+		known.isLever = lock.isLever;
+		known.isTimed = lock.isTimed();
 		known.keyCell = !lock.hasKey && isKnown(lock.keyCell) ? lock.keyCell : -1;
 		known.cell = !lock.isOpen && isSideKnown(lock.cell, lock.direction) ? lock.cell : -1;
 	}

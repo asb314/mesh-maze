@@ -131,6 +131,15 @@ void drawLeverIcon(Canvas& canvas, float x, float y, const Rgba& color, float si
 	fill(3, -11, 9, 9, 4.5f); // la bola
 }
 
+void drawLockIcon(Canvas& canvas, float x, float y, const Rgba& color, bool isLever, bool isTimed, float size) {
+	(isLever ? drawLeverIcon : drawKeyIcon)(canvas, x, y, color, size);
+	if (isTimed) {
+		canvas.fillRect({x + 17 * size, y - 13 * size, 14 * size, 14 * size}, color, 7 * size);
+		canvas.fillRect({x + 23 * size, y - 11 * size, 2 * size, 6 * size}, palette::kDark);
+		canvas.fillRect({x + 23 * size, y - 7 * size, 5 * size, 2 * size}, palette::kDark);
+	}
+}
+
 void drawItemIcon(Canvas& canvas, float x, float y, ItemKind kind, const Rgba& color, float size) {
 	const auto fill = [&](float left, float top, float width, float height, float radius) {
 		canvas.fillRect({x + left * size, y + top * size, width * size, height * size}, color, radius * size);
@@ -360,9 +369,10 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 		left -= width;
 		canvas.fillRect({left, 12, width, 58}, palette::kPanel, 10);
 		for (int i = 0; i < count; ++i) {
-			Rgba color = palette::lockRgba(session.locks()[i].color);
-			color.a = session.locks()[i].hasKey ? 1 : 0.3f;
-			(session.locks()[i].isLever ? drawLeverIcon : drawKeyIcon)(canvas, left + 11 + static_cast<float>(i) * 38, 41, color, 1);
+			const Lock& lock = session.locks()[i];
+			Rgba color = palette::lockRgba(lock.color);
+			color.a = lock.hasKey ? 1 : 0.3f;
+			drawLockIcon(canvas, left + 11 + static_cast<float>(i) * 38, 41, color, lock.isLever, lock.isTimed());
 		}
 		left -= 8;
 	}

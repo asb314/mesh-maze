@@ -481,7 +481,11 @@ void Editor::applyLock(const Spot& spot) {
 				}
 			}
 		} else if (plan.locks[lock].keyCell == spot.cell) {
-			plan.locks[lock].isLever = !plan.locks[lock].isLever; // encima de la suya: de llave a palanca, y al revés
+			// Encima de la suya: de llave a palanca, de palanca a palanca con tiempo, y vuelta a empezar.
+			LockPlan& own = plan.locks[lock];
+			const bool isPlainLever = own.isLever && !own.isTimed;
+			own.isLever = !own.isTimed;
+			own.isTimed = isPlainLever;
 		} else if (makeRoom(spot.cell)) {
 			plan.locks[lock].keyCell = spot.cell;
 		}

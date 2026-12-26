@@ -237,6 +237,7 @@ const int PIPE = 2;
 const float LOCKED = 1.0;
 const float METAL = 3.0;
 const float REMOTE = 4.0;
+const float TIMED = 5.0;
 const vec3 GOLD = vec3(1.0, 0.78, 0.3);
 const vec3 PINK = vec3(1.0, 0.42, 0.72);
 // Los valores de Glow.
@@ -453,6 +454,10 @@ vec3 getDoor() {
 		bool isArm = along > 0.0 && along < 0.11 && abs(dot(arm, vec2(0.8, 0.6))) < 0.011;
 		isHole = isArm || length(arm - 0.12 * vec2(-0.6, 0.8)) < 0.027 || (abs(point.x) < 0.07 && abs(point.y + 0.055) < 0.016);
 	}
+	if (door.a == TIMED) { // la que se vuelve a cerrar: un reloj
+		bool isHand = (abs(point.x) < 0.012 && point.y > -0.012 && point.y < 0.075) || (abs(point.y) < 0.012 && point.x > 0.0 && point.x < 0.05);
+		isHole = isHand || abs(length(point) - 0.1) < 0.01;
+	}
 	return mix(color, isHole ? vec3(0.02) : 0.35 + 0.75 * door.rgb, disc);
 }
 
@@ -510,7 +515,7 @@ vec4 getPaint() {
 	float cracks = getCracks();
 	if (door.a > 0.0) {
 		vec3 color;
-		if (door.a == LOCKED || door.a == REMOTE) {
+		if (door.a == LOCKED || door.a == REMOTE || door.a == TIMED) {
 			// Con algo de luz propia, para reconocer el color de lejos.
 			color = getDoor() * (0.4 + 0.8 / (1.0 + 0.12 * range * range)) + lightGuards();
 		} else {

@@ -455,7 +455,7 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor, cons
 		const LockPlan& lock = plan.locks[color];
 		if (isHere(lock.keyCell)) {
 			const Rect box = middleOf(lock.keyCell, 0.6f);
-			(lock.isLever ? drawLeverIcon : drawKeyIcon)(canvas, box.x, box.y + box.h / 2, palette::lockRgba(color), box.w / 30);
+			drawLockIcon(canvas, box.x, box.y + box.h / 2, palette::lockRgba(color), lock.isLever, lock.isTimed, box.w / 30);
 		}
 		if (lock.hasDoor()) {
 			drawDoor(canvas, maze, floor, lock.cell, lock.direction, palette::lockRgba(color));

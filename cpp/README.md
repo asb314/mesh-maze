@@ -161,7 +161,7 @@ the dark areas: half of the mazes have them. Where there are guards or spiders, 
 are no weapons, only a pistol, a shotgun too, or all five; with weapons come [barrels that
 explode](#barrels-and-cracked-walls), and one of the secret doors is a cracked wall. The times are the median of a
 simulated player who does not know the maze: the shortest and the longest runs are quite far from it. Chance also
-decides how many of the locked doors open with a [lever](#levers) instead of a key and, except in the easy ones, how
+decides how many of the locked doors open with a [lever](#levers) instead of a key, how many of the levers are [timed](#timed-doors) and, except in the easy ones, how
 many pairs of [teleporters](#teleporters), how many cells with a [burning floor](#burning-floor), how many [nail traps](#nail-traps), how many
 [lifts](#lifts), banks of [fog](#fog), [flooded corners](#water), [ponds](#ponds), [toxic ponds](#toxic-water) and [fountains](#fountains) there are, whether there are [bottles](#bottles) to throw, how many of the guards are [shooters or
 hunters](#shooters-and-hunters), whether you have to escape with the [idol](#the-idol-and-the-escape) or find some
@@ -225,7 +225,7 @@ the maze is 2D.
 | `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
 | `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains) or a [friend](#a-friend): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss or wraith; explorers, robots and critters: adds or drags one | removes it |
-| `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, and back. With "no key", "secret", "cracked" and "ambush", as many as you like. "Window" and "no glass" put a window, also in the outer walls, and "nail trap", a [nail trap](#nail-traps), which shoots from that wall towards the cell you click; the dashed line shows where the nails go | removes it; where there was a secret, a cracked one or an ambush, it leaves the wall |
+| `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, another one for a [timed](#timed-doors) lever, and another one back. With "no key", "secret", "cracked" and "ambush", as many as you like. "Window" and "no glass" put a window, also in the outer walls, and "nail trap", a [nail trap](#nail-traps), which shoots from that wall towards the cell you click; the dashed line shows where the nails go | removes it; where there was a secret, a cracked one or an ambush, it leaves the wall |
 | `8` | Walls | what the walls of that cell are made of | makes them plain |
 | `9` | Objects | puts one against the wall you click next to; on one already there, changes the model | removes it |
 | `0` | Light | lit, dim, dark or [fog](#fog); also by dragging. With "Flashlight", the cell where the player finds it. With the lamps and sconces, as with the objects | lit; removes the fog, the flashlight or the lamp |
@@ -300,7 +300,7 @@ floor 2
 - `@` a [friend](#a-friend), only one.
 - `a` `b` `c` are the keys, and `A` `B` `C`, their doors: violet, orange and white. A door goes in the gap of
   a wall, or in place of `^` if it is in a hatch.
-- `levers: a c`, a line above the drawing: those keys are [levers](#levers).
+- `levers: a c`, a line above the drawing: those keys are [levers](#levers). `timed: c`: and that one is [timed](#timed-doors).
 - `x` `y` `z`: [teleporters](#teleporters), each one drawn twice. With gravity, they need a floor under them.
 - `D`: a door without a key, in the same places as the others.
 - `?`: a secret door, in the gap of a wall. The exit and the keys must be reachable without it.
@@ -698,12 +698,27 @@ How often they shoot is at the top of `src/core/trap.h`; where they go in random
 
 Some of those doors open with a lever instead of a key. They are in level 35 and in some random mazes.
 
-- Stand next to the lever and pull it with `E`. The door of its color opens at once, wherever it is, and never closes again.
+- Stand next to the lever and pull it with `E`. The door of its color opens at once, wherever it is, and never closes again,
+  unless it is a [timed one](#timed-doors).
 - The door says it: instead of a keyhole it has a lever drawn on it.
 - Everything else is as with the keys: the lever is always before its door, the top of the screen and the map show it, the
   hint leads to it, and what you have opened stays open if a guard catches you.
 
 A lever is a `Lock` with `isLever` (`src/core/lock.h`); `push` (`src/core/session.cpp`) pulls it.
+
+### Timed doors
+
+As in DOOM, some levers open their door only for a while: you pull, you run and you get there before it closes. They are in
+random mazes with levers.
+
+- The door has a clock drawn on it, and so does its lever at the top of the screen and on the map.
+- Next to the lever, the game says how many seconds you have. Once pulled, it counts them down and ticks, and the lever goes
+  slowly back to its place.
+- The time is worked out from the distance, with a little to spare. If you do not make it, or a guard catches you, pull again.
+- It never closes on you, and from behind it opens by itself: nobody gets shut in.
+- The hint, the guiding arrow and the guided flight count on all this.
+
+The time is set in `setTimer` (`src/core/lock.cpp`), and `runTimer` (`src/core/session.cpp`) counts it.
 
 ### Teleporters
 

@@ -19,9 +19,21 @@ struct Lock {
 	bool hasKey = false;  // o ha tirado ya de la palanca
 	bool isOpen = false;
 	double openness = 0; // de 0 a 1: cuánto se han apartado ya las dos hojas
+
+	// Si tiene tiempo: los segundos que está abierta después de tirar de la palanca. Con 0, se queda abierta.
+	double openSeconds = 0;
+	double closeLeft = 0; // los que le quedan
+	int farCell = -1;	  // la de detrás, donde no está la palanca: desde ahí se abre sola, para que nadie se quede encerrado
+	bool hasClosed = false; // ya se ha cerrado alguna vez
+
+	bool isTimed() const { return openSeconds > 0; }
+	bool isCounting() const { return isTimed() && isOpen && hasKey; } // alguien ha tirado de la palanca
 };
 
 const char* nameLock(int color); // «violeta», «naranja»... en el idioma del jugador
+
+// Convierte la puerta de una palanca en una puerta con tiempo: da para ir de la palanca a la puerta sin entretenerse.
+void setTimer(Lock& lock, const Maze& layout, bool gravity);
 
 // Pone puertas en el camino a la salida y esconde cada llave antes de su puerta. Una puerta cerrada es
 // un paso que falta en `maze`: así, chocar y ver funcionan sin saber nada de puertas.

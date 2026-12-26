@@ -4,13 +4,39 @@
 #include "core/random.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace meshmaze {
+
+namespace {
+
+// Lo que se tarda en salir de la palanca y cruzar la puerta, y en cada paso. Subir o bajar una escalera cuesta más.
+constexpr double kStartSeconds = 3;
+constexpr double kStepSeconds = 0.9;
+constexpr double kLadderSeconds = 2;
+
+} // namespace
 
 const char* nameLock(int color) {
 	const char* names[] = {tr("violet"), tr("orange"), tr("white")};
 	static_assert(std::size(names) == kMaxDoors);
 	return names[color];
+}
+
+void setTimer(Lock& lock, const Maze& layout, bool gravity) {
+	Maze closed = layout;
+	setLink(closed, lock.cell, lock.direction, false);
+	const std::vector<int> steps = stepsFrom(closed, lock.keyCell);
+	const int beyond = layout.neighborOf(lock.cell, lock.direction);
+	const bool isBefore = steps[lock.cell] <= steps[beyond];
+	lock.farCell = isBefore ? beyond : lock.cell;
+	const std::vector<int> path = findPath(closed, lock.keyCell, isBefore ? lock.cell : beyond);
+	lock.openSeconds = kStartSeconds;
+	for (std::size_t i = 1; i < path.size(); ++i) {
+		const bool isLadder = gravity && layout.cellOf(path[i])[1] != layout.cellOf(path[i - 1])[1];
+		lock.openSeconds += isLadder ? kLadderSeconds : kStepSeconds;
+	}
+	lock.openSeconds = std::ceil(lock.openSeconds);
 }
 
 std::vector<LockPlan> placeLocks(Maze& maze, int count, const std::string& seed) {
@@ -93,7 +119,7 @@ std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, 
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
 			const int next = maze.neighborOf(stop.cell, direction);
 			const std::size_t door = next < 0 || maze.hasLink(stop.cell, direction) ? locks.size() : doorBetween(stop.cell, next);
-			if (maze.hasLink(stop.cell, direction) || (door < locks.size() && hasBit(stop.keys, door))) {
+			if (maze.hasLink(stop.cell, direction) || (door < locks.size() && (hasBit(stop.keys, door) || locks[door].farCell == stop.cell))) {
 				reach(next, last, stop.keys, true);
 			}
 		}
@@ -116,8 +142,9 @@ std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, 
 		if (previous >= 0 && maze.jumpFrom(stops[previous].cell) != stops[at].cell) {
 			const std::size_t door = doorBetween(stops[previous].cell, stops[at].cell);
 			if (door < locks.size()) {
-				crossed |= 1u << door;
-				end = hasBit(held, door) ? path.size() - 1 : end; // y aquí, el otro lado de una puerta que ya se puede abrir
+				const bool isFree = locks[door].farCell == stops[previous].cell; // desde ese lado se abre sola
+				crossed |= isFree ? 0 : 1u << door;
+				end = isFree || hasBit(held, door) ? path.size() - 1 : end; // y aquí, el otro lado de una puerta que ya se puede abrir
 			}
 		}
 	}

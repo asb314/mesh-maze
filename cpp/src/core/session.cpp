@@ -100,6 +100,9 @@ Session::Session(const Blueprint& blueprint)
 		const LockPlan& lock = blueprint.locks[color];
 		if (lock.hasDoor() && lock.hasKey()) {
 			m_locks.push_back({color, lock.cell, lock.direction, lock.keyCell, lock.isLever});
+			if (lock.isTimed) {
+				setTimer(m_locks.back(), m_layout, blueprint.gravity);
+			}
 			setLink(m_maze, lock.cell, lock.direction, false);
 		}
 	}
@@ -1535,10 +1538,12 @@ void Session::touchLocks(double seconds) {
 				spring(lock.keyCell);
 			}
 		}
-		if (lock.isOpen) {
-			lock.openness = std::min(1.0, lock.openness + seconds / kDoorSeconds);
-		} else if (isAtDoor(m_maze, lock.cell, lock.direction, hasGravity(), m_position, kDoorReach)) {
-			if (lock.hasKey) {
+		if (lock.isTimed() && lock.isOpen) {
+			runTimer(lock, seconds);
+		}
+		lock.openness = std::clamp(lock.openness + (lock.isOpen ? seconds : -seconds) / kDoorSeconds, 0.0, 1.0);
+		if (!lock.isOpen && isAtDoor(m_maze, lock.cell, lock.direction, hasGravity(), m_position, kDoorReach)) {
+			if (lock.hasKey || opensFromHere(lock)) {
 				openLock(lock);
 				m_events.push_back(GameEvent::DoorOpened);
 			} else if (m_started && blocking < 0 && !m_cheats.has(Cheat::Walls)) {
@@ -1554,8 +1559,45 @@ void Session::touchLocks(double seconds) {
 
 void Session::openLock(Lock& lock) {
 	lock.isOpen = true;
+	lock.closeLeft = lock.hasKey ? lock.openSeconds : kDoorWait;
 	setLink(m_maze, lock.cell, lock.direction, true);
 	setLink(m_walls, lock.cell, lock.direction, true);
+}
+
+// ¿Se abre sola, sin palanca? Por detrás, sí. Y también si ya no hay forma de volver a la palanca.
+bool Session::opensFromHere(const Lock& lock) const {
+	return lock.isTimed() && (m_current == lock.farCell || (lock.hasClosed && findPath(m_maze, m_current, lock.keyCell).empty()));
+}
+
+// Cuenta lo que le queda abierta a una puerta con tiempo, y la cierra. Entonces la palanca vuelve a su sitio.
+void Session::runTimer(Lock& lock, double seconds) {
+	const double before = lock.closeLeft;
+	lock.closeLeft -= seconds;
+	if (lock.closeLeft > 0) {
+		if (lock.isCounting() && std::ceil(lock.closeLeft) < std::ceil(before)) {
+			m_events.push_back(GameEvent::DoorTick);
+		}
+		return;
+	}
+	const bool isBehind = opensFromHere(lock) && isAtDoor(m_maze, lock.cell, lock.direction, hasGravity(), m_position, kDoorReach);
+	if (isBehind || isInDoorway(lock.cell, lock.direction)) {
+		lock.closeLeft = kDoorWait;
+		lock.hasKey = false; // ya ha llegado: deja de contar
+		return;
+	}
+	lock.isOpen = false;
+	lock.hasClosed = true;
+	lock.hasKey = m_cheats.has(Cheat::Keys);
+	setLink(m_maze, lock.cell, lock.direction, false);
+	setLink(m_walls, lock.cell, lock.direction, false);
+}
+
+const Lock* Session::closingLock() const {
+	const Lock* first = nullptr;
+	for (const Lock& lock : m_locks) {
+		first = lock.isCounting() && (!first || lock.closeLeft < first->closeLeft) ? &lock : first;
+	}
+	return first;
 }
 
 int Session::leverHere() const {
@@ -1564,9 +1606,9 @@ int Session::leverHere() const {
 }
 
 // ¿Lo pillaría esa puerta al cerrarse? A la vuelta de la esquina ya no está a su lado, pero puede que aún la toque.
-bool Session::isInDoorway(const Door& door) const {
+bool Session::isInDoorway(int cell, int direction) const {
 	Maze closed = m_walls;
-	setLink(closed, door.cell, door.direction, false);
+	setLink(closed, cell, direction, false);
 	return hitsWall(closed, m_position, hasGravity() ? kWalkBody : kFlyBody);
 }
 
@@ -1581,7 +1623,7 @@ void Session::touchDoors(double seconds) {
 		const bool isPushed = isNear(*this) || std::any_of(m_guards.begin(), m_guards.end(), isAliveNear) ||
 							  std::any_of(m_spiderlings.begin(), m_spiderlings.end(), isAliveNear) || std::any_of(m_characters.begin(), m_characters.end(), isNear) || (m_friend && isNear(*m_friend));
 		door.wait = isPushed ? kDoorWait : door.wait - seconds;
-		if (door.isOpen && door.wait <= 0 && isInDoorway(door)) {
+		if (door.isOpen && door.wait <= 0 && isInDoorway(door.cell, door.direction)) {
 			door.wait = kDoorWait;
 		}
 		if (door.isOpen != (door.wait > 0)) {
@@ -1599,7 +1641,7 @@ void Session::push() {
 	if (m_finished) {
 		return;
 	}
-	if (const int lever = leverHere(); lever >= 0 && !m_locks[lever].isOpen) {
+	if (const int lever = leverHere(); lever >= 0 && (!m_locks[lever].isOpen || m_locks[lever].isTimed())) {
 		m_started = true; // puede estar al lado del inicio
 		m_locks[lever].hasKey = true;
 		m_lastLever = lever;

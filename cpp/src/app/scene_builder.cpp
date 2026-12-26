@@ -841,7 +841,9 @@ void addLever(Scene& scene, const Session& session, const Lock& lock, int number
 	const Color3 metal = scale(palette::kLeverBox, light);
 	scene.addBlock(base, {0.13, 0.05, 0.07}, metal);
 	scene.addBlock(base + Vec3{0, 0.05, 0}, {0.09, 0.004, 0.02}, scale(metal, 0.15));
-	const double lean = 0.75 * (1 - 2 * std::min(1.0, 1.6 * lock.openness)); // va más deprisa que la puerta
+	// Va más deprisa que la puerta. Si se va a cerrar, vuelve poco a poco a su sitio, como un temporizador.
+	const double pulled = lock.isCounting() ? std::min(1.6 * lock.openness, lock.closeLeft / lock.openSeconds) : 1.6 * lock.openness;
+	const double lean = 0.75 * (1 - 2 * std::min(1.0, pulled));
 	const Vec3 tip = base + Vec3{-0.3 * std::sin(lean), 0.05 + 0.3 * std::cos(lean), 0};
 	scene.addLine(base + Vec3{0, 0.05, 0}, tip, metal, 14);
 	scene.addGem(tip, lock.isOpen ? 0.06 : 0.075 + 0.012 * std::sin(time * 4), 0, lock.isOpen ? scale(color, 0.55) : color);
@@ -900,7 +902,7 @@ Panel panelOf(const Session& session, int cell, int direction) {
 void addDoors(Scene& scene, const Session& session) {
 	for (const Lock& lock : session.locks()) {
 		if (lock.openness < 1) {
-			const Scene::DoorStyle style = lock.isLever ? Scene::DoorStyle::Remote : Scene::DoorStyle::Locked;
+			const Scene::DoorStyle style = lock.isTimed() ? Scene::DoorStyle::Timed : lock.isLever ? Scene::DoorStyle::Remote : Scene::DoorStyle::Locked;
 			scene.doors.push_back({panelOf(session, lock.cell, lock.direction), palette::kLocks[lock.color], lock.openness, style});
 		}
 	}

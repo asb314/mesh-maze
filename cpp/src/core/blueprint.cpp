@@ -174,6 +174,7 @@ bool LockPlan::isAt(const Maze& maze, int fromCell, int fromDirection) const {
 void LockPlan::removeKey() {
 	keyCell = -1;
 	isLever = false;
+	isTimed = false;
 }
 
 void TeleportPlan::remove(int cell) {
@@ -438,6 +439,7 @@ Blueprint createBlueprint(const Level& level) {
 	std::copy(locks.begin(), locks.end(), blueprint.locks.begin());
 	for (int color = 0; color < std::min<int>(level.levers, static_cast<int>(locks.size())); ++color) {
 		blueprint.locks[color].isLever = true;
+		blueprint.locks[color].isTimed = color < level.timedLevers;
 	}
 	const int guards = std::min(level.guards + level.spiders, kMaxGuards);
 	if (guards > 0) {

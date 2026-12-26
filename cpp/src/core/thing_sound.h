@@ -10,7 +10,7 @@ namespace meshmaze {
 // Lo que suena al moverse, romperse o arder. Cada uno tiene su grabación en assets/sounds.
 enum class ThingSound {
 	DoorOpen, DoorClose, // las que no llevan llave
-	GateOpen,			 // una de color
+	GateOpen, GateClose, // una de color; se cierran las que tienen tiempo
 	LiftStart, LiftStop,
 	WallSlide, WallFall, // una pared secreta que sube y una agrietada que cae
 	WoodBreak, VaseBreak, GlassBreak,
@@ -18,7 +18,7 @@ enum class ThingSound {
 	TrapClick, NailsFly, NailsHit, // un lanzaclavos: al ponerse al rojo, al disparar y al dar en la pared de enfrente
 	Blow,						   // un monstruo pega a otro
 };
-inline constexpr int kThingSoundCount = 17;
+inline constexpr int kThingSoundCount = 18;
 const char* thingFile(ThingSound sound);
 
 struct HeardThing {

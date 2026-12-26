@@ -45,7 +45,7 @@ enum class GameEvent {
 	GuardsFighting, GuardStruck, NailsStuck, Nailed, NailedDown, Mauled, BossFallen,
 	AxeSwung, AxeStuck, PlasmaFired, RocketFired, Clawed,
 	Splashed, Surfaced, Drowning, Drowned, Waded, Poisoned, Dissolved,
-	BottlesTaken, BottleThrown, BottleBroken, Drank,
+	BottlesTaken, BottleThrown, BottleBroken, Drank, DoorTick,
 };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita
@@ -163,6 +163,8 @@ public:
 	// ¿Hay algún explorador señalándole el camino?
 	bool isGuided() const;
 	const std::vector<Lock>& locks() const { return m_locks; }
+	// La puerta con tiempo que se va a cerrar antes, o nullptr.
+	const Lock* closingLock() const;
 	// Las puertas sin llave.
 	const std::vector<Door>& doors() const { return m_doors; }
 	const std::vector<Secret>& secrets() const { return m_secrets; }
@@ -290,8 +292,10 @@ private:
 	void touchThings();
 	void touchLocks(double seconds);
 	void openLock(Lock& lock);
+	void runTimer(Lock& lock, double seconds);
+	bool opensFromHere(const Lock& lock) const;
 	void touchDoors(double seconds);
-	bool isInDoorway(const Door& door) const;
+	bool isInDoorway(int cell, int direction) const;
 	void raiseSecrets(double seconds);
 	void spring(int cell);
 	void stepGuards(double seconds);

@@ -300,7 +300,7 @@ TEST_CASE("Una puerta va en un lado de la celda y abre el paso; su llave, en el 
 	CHECK_FALSE(desk.plan().locks[2].hasKey());
 }
 
-TEST_CASE("Otro clic encima de una llave la cambia por una palanca, y al revés; al arrastrarla, no") {
+TEST_CASE("Otro clic encima de una llave la cambia por una palanca, otro más le pone tiempo y otro la deja como estaba; al arrastrarla, no") {
 	Desk desk({3, 1, 3});
 	const LockPlan& lock = desk.plan().locks[1];
 	desk.editor.lock = 1;
@@ -313,8 +313,13 @@ TEST_CASE("Otro clic encima de una llave la cambia por una palanca, y al revés;
 	CHECK(lock.isLever);
 	desk.editor.resize({4, 1, 3});
 	CHECK(lock.isLever);
+	CHECK_FALSE(lock.isTimed);
+	desk.click(Tool::Lock, {desk.at(2, 0, 1), -1});
+	CHECK(lock.isLever);
+	CHECK(lock.isTimed);
 	desk.click(Tool::Lock, {desk.at(2, 0, 1), -1});
 	CHECK_FALSE(lock.isLever);
+	CHECK_FALSE(lock.isTimed);
 	desk.click(Tool::Lock, {desk.at(2, 0, 1), -1});
 	desk.click(Tool::Crystal, {desk.at(2, 0, 1), -1}); // lo que se pone encima la quita
 	CHECK(lock == LockPlan{});

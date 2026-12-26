@@ -144,7 +144,7 @@ std::string Progress::toText() const {
 	text << "free " << freeMaze.size << ' ' << freeMaze.gravity << ' ' << freeMaze.longCorridors << ' '
 		 << static_cast<int>(freeMaze.material) << ' ' << freeMaze.guards << ' '
 		 << freeMaze.doors << ' ' << static_cast<int>(freeMaze.lighting) << ' ' << freeMaze.spiders << ' ' << freeMaze.plainDoors << ' ' << freeMaze.secrets << ' ' << freeMaze.weapons << ' ' << freeMaze.hasWindows << ' '
-		 << freeMaze.levers << ' ' << freeMaze.teleports << ' ' << freeMaze.fires << ' ' << freeMaze.lifts << ' ' << freeMaze.hasIdol << ' ' << freeMaze.powers << ' ' << freeMaze.ambushes << ' ' << freeMaze.shooters << ' ' << freeMaze.hunters << ' ' << freeMaze.fogs << ' ' << freeMaze.cleverGuards << ' ' << freeMaze.hasFriend << ' ' << freeMaze.supplies << ' ' << freeMaze.traps << ' ' << freeMaze.pools << ' ' << freeMaze.bottles << ' ' << freeMaze.ponds << ' ' << freeMaze.toxicPonds << ' ' << freeMaze.fountains << '\n';
+		 << freeMaze.levers << ' ' << freeMaze.teleports << ' ' << freeMaze.fires << ' ' << freeMaze.lifts << ' ' << freeMaze.hasIdol << ' ' << freeMaze.powers << ' ' << freeMaze.ambushes << ' ' << freeMaze.shooters << ' ' << freeMaze.hunters << ' ' << freeMaze.fogs << ' ' << freeMaze.cleverGuards << ' ' << freeMaze.hasFriend << ' ' << freeMaze.supplies << ' ' << freeMaze.traps << ' ' << freeMaze.pools << ' ' << freeMaze.bottles << ' ' << freeMaze.ponds << ' ' << freeMaze.toxicPonds << ' ' << freeMaze.fountains << ' ' << freeMaze.timedLevers << '\n';
 	return text.str();
 }
 
@@ -258,6 +258,7 @@ Progress Progress::fromText(const std::string& text) {
 			read(level.ponds, 0, level.gravity ? kMaxPonds : 0);
 			read(level.toxicPonds, 0, level.gravity ? kMaxPonds : 0);
 			read(level.fountains, 0, kMaxFountains);
+			read(level.timedLevers, 0, level.levers);
 			level.material = static_cast<Material>(material);
 			level.lighting = static_cast<Lighting>(lighting);
 		}

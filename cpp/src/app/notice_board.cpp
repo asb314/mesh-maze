@@ -307,13 +307,17 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("The exit is closed until the colossus falls"), m_closedLeft);
 	} else if (m_fightLeft > 0) {
 		show(tr("They are fighting each other! While they do, they don't look at you"), m_fightLeft);
+	} else if (const Lock* closing = session.closingLock()) {
+		show(tr("The {} door closes in {} s", nameLock(closing->color), static_cast<int>(std::ceil(closing->closeLeft))), 1);
 	} else if (m_leverLeft > 0) {
 		show(tr("The {} door has opened", nameLock(m_leverColor)), m_leverLeft);
 	} else if (const int lever = session.leverHere(); lever >= 0 && !session.locks()[lever].isOpen) {
-		show(tr("A lever: it opens the {} door", nameLock(session.locks()[lever].color)) + " · " + tr("{push}: pull it"), 1);
+		const Lock& lock = session.locks()[lever];
+		const std::string use = lock.isTimed() ? tr("A lever: it opens the {} door for {} seconds", nameLock(lock.color), static_cast<int>(lock.openSeconds)) : tr("A lever: it opens the {} door", nameLock(lock.color));
+		show(use + " · " + tr("{push}: pull it"), 1);
 	} else if (const int number = session.blockingLock(); number >= 0) {
 		const Lock& lock = session.locks()[number];
-		show(lock.isLever ? tr("Locked: a lever opens it, somewhere else") : tr("Locked: find the {} key", nameLock(lock.color)), 1);
+		show(lock.isTimed() ? tr("Locked: a lever opens it for a while, somewhere else") : lock.isLever ? tr("Locked: a lever opens it, somewhere else") : tr("Locked: find the {} key", nameLock(lock.color)), 1);
 	} else if (m_crackLeft > 0) {
 		show(session.hasWeapon(Weapon::Launcher) ? tr("This wall is cracked: a rocket would bring it down") : tr("This wall is cracked: a barrel exploding next to it would bring it down"), m_crackLeft);
 	} else if (m_emptyLeft > 0) {
