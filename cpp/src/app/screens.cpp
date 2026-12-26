@@ -145,6 +145,12 @@ void App::openScreen(Screen screen) {
 	m_isMouseAwake = false;
 	m_restX = -1;
 	captureMouse();
+	if (screen == Screen::PlayerName) { // SDL solo manda letras escritas mientras se le pide
+		startTyping();
+		SDL_StartTextInput(m_window);
+	} else if (screen != Screen::Editor) {
+		SDL_StopTextInput(m_window);
+	}
 }
 
 void App::buildMenu() {
@@ -191,6 +197,8 @@ void App::buildMenu() {
 			{tr("Options"), openAndReturn(Screen::Options)},
 			{tr("How to play"), openAndReturn(Screen::Help)},
 			{tr("Quit"), [this] { m_isRunning = false; }},
+			{tr("Name: {}", m_progress.player.empty() ? "—" : m_canvas.shorten(m_progress.player, 21, 130)), open(Screen::PlayerName)},
+			{tr("Best scores"), [this] { openScores(""); }},
 		});
 		m_menu.setItems(items);
 		break;
@@ -226,6 +234,12 @@ void App::buildMenu() {
 	case Screen::Saves:
 		buildSavesMenu();
 		break;
+	case Screen::PlayerName:
+		buildNameMenu();
+		break;
+	case Screen::Scores:
+		buildScoresMenu();
+		break;
 	case Screen::Help:
 		m_menu.setItems({{tr("Back"), [this] { goBack(); }}});
 		break;
@@ -253,7 +267,7 @@ void App::buildMenu() {
 	}
 }
 
-// Opciones, Ayuda y las partidas guardadas se abren desde varios sitios, y al cerrarlas se vuelve al que era.
+// Opciones, Ayuda, las partidas guardadas y las puntuaciones se abren desde varios sitios, y al cerrarlas se vuelve al que era.
 void App::openAside(Screen screen) {
 	m_optionsFrom = m_screen;
 	openScreen(screen);
@@ -535,6 +549,9 @@ void App::buildWonMenu() {
 		items.push_back({campaignLevels()[next].isHidden() ? tr("Go to the hidden maze") : tr("Next maze"), [this, next] { startLevel(next); }});
 	}
 	items.push_back({tr("Play again"), [this] { restartSession(); }});
+	if (const std::string maze = scoreMaze(); !m_scores.scoresOf(maze).empty()) {
+		items.push_back({tr("Best scores"), [this, maze] { openScores(maze); }});
+	}
 	items.push_back({tr("See your route"), [this] { openScreen(Screen::Review); }});
 	if (!m_recording.isTooLong()) {
 		items.push_back({tr("Watch the replay"), [this] { watch(m_recording); }});
@@ -728,6 +745,12 @@ void App::drawScreen() {
 	case Screen::Saves:
 		drawSaves();
 		break;
+	case Screen::PlayerName:
+		drawName();
+		break;
+	case Screen::Scores:
+		drawScores();
+		break;
 	case Screen::EditorExit:
 		m_canvas.drawText(tr("There are unsaved changes"), 40, middle, 170, palette::kText, Align::Center);
 		m_menu.placeRows(middle, 270, 360);
@@ -771,7 +794,10 @@ void App::drawTitle() {
 		subtitle = m_savedGame->title + " · " + formatTime(m_savedGame->seconds);
 	}
 	m_canvas.drawText(subtitle, 22, middle, 152, palette::kTextDim, Align::Center);
-	m_menu.placeRows(middle, 206, 360, 626);
+	m_menu.placeRows(middle, 206, 360, 626, 2);
+	const int last = static_cast<int>(m_menu.items().size()) - 1; // el nombre y las puntuaciones van abajo, uno al lado del otro
+	m_menu.place(last - 1, {middle - 245, 666, 240, 36});
+	m_menu.place(last, {middle + 5, 666, 240, 36});
 	m_menu.drawRows(m_canvas);
 	const std::string stars = "★ " + std::to_string(m_progress.starTotal()) + " / " + std::to_string(m_progress.mostStars());
 	const int medals = m_progress.medalTotal();
@@ -1045,6 +1071,10 @@ void App::drawWon() {
 		}
 		y += 44;
 		delay += 0.25f;
+	}
+	if (!session.hasCheated()) {
+		m_canvas.drawText(std::to_string(pointsOf(session, challengesHere() & session.medals())), 34, middle + 216, 206, palette::kGold, Align::Center);
+		m_canvas.drawText(tr("points"), 16, middle + 216, 250, palette::kTextDim, Align::Center);
 	}
 	drawChallenges(y + 6);
 	y += 38;

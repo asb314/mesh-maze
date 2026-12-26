@@ -35,8 +35,8 @@ public:
 	bool hover(float x, float y);
 	bool click(float x, float y);
 
-	// Reparten las opciones por la pantalla, centradas en `centerX`.
-	void placeRows(float centerX, float top, float width, float bottom = Canvas::kHeight - 8);
+	// Reparten las opciones por la pantalla, centradas en `centerX`. Las `loose` últimas se colocan aparte, con `place`.
+	void placeRows(float centerX, float top, float width, float bottom = Canvas::kHeight - 8, int loose = 0);
 	// Lo mismo, en dos columnas; se recorren enteras, primero una y luego la otra.
 	void placeTwoColumns(float centerX, float top, float width, float bottom = Canvas::kHeight - 8);
 	void placeCards(float centerX, float top, float cardWidth, float cardHeight);

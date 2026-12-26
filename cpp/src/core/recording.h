@@ -55,6 +55,7 @@ struct Recording {
 	std::string date;
 	double seconds = 0; // lo que marcaba el reloj al acabar
 	unsigned stars = 0; // 0 si no llegó a la salida
+	std::string player; // el nombre de quien juega; vacío, si no lo ha puesto
 	std::string source; // solo en una partida a medias: de qué nivel es (ver App::keepSession)
 	Blueprint blueprint;
 	std::vector<Order> orders;

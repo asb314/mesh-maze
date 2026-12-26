@@ -81,6 +81,8 @@ cpp/
 | `discovery.h` | `Discovery`: lo que el jugador ha descubierto, pisándolo o viéndolo; es lo que sale en el mapa. También si se ve un punto desde otro (`isInSight`) |
 | `session.h` | `Session`: una partida, con jugador, cristales, llaves, puertas, secretos, ventanas, vigilantes, arañas y corazones, personajes, linterna, armas, barriles, reloj, pista, estrellas y medallas (`challenges`, los retos que hay; `medals`, los que no ha perdido) |
 | `hearing.h` | con qué fuerza llegan a cada oído los vigilantes, la salida, el suelo que quema, el agua tóxica, el gas y las fuentes, y cuánto eco hay |
+| `score.h` | los puntos de una partida (`pointsOf`) y `ScoreTable`: los diez mejores de cada laberinto, con su nombre |
+| `letters.h` | lo que se escribe con el teclado: limpiar un nombre (`cleanName`) y borrar la última letra |
 | `progress.h` | `Progress`: lo que se guarda entre partidas. Las estrellas, las medallas y los tiempos de la campaña, por dificultad (`recordIdOf`), y qué niveles ocultos se han encontrado (`isListed`) |
 
 ## render, audio y app
@@ -109,6 +111,7 @@ cpp/
 | `app/gamepad.h` | `Gamepad`: el mando, y el nombre de cada tecla o botón para los textos |
 | `app/screens.cpp` | los menús de `App` |
 | `app/replay_screens.cpp` | las grabaciones, en `App`: guardarlas, la lista y verlas |
+| `app/score_screens.cpp` | los nombres y las puntuaciones, en `App`: pedir el nombre al acabar (`openResult`, `acceptName`) y ver las tablas |
 | `app/save_screens.cpp` | las partidas guardadas, en `App`: guardar (`saveGame`), la lista de diez y cargar; y la que se queda a medias al salir (`keepSession`, `resumeGame`) |
 | `app/menu.h` | `Menu`: lista de opciones con teclado y ratón |
 | `app/editor_screen.h` | `EditorScreen`: la pantalla del editor, con sus botones (las cosas del suelo, en una rejilla de dibujos), el ratón y el teclado |
@@ -283,6 +286,9 @@ cpp/
 - `saves/*.txt`: las partidas guardadas, diez como mucho. Son grabaciones sin acabar, con una línea más, `source`, que dice de qué
   laberinto es cada una (`App::sourceOf`). El orden de la lista sale de ahí y de la fecha, no del nombre del fichero.
 - `saved-game.txt`: igual, la que se quedó a medias al salir, si hay.
+- `scores.txt`: una línea por puntuación, `score n01 3250 21.40 normal 2026-12-26 Ana`: laberinto, puntos, segundos, dificultad, fecha y
+  nombre. Los nombres no son usuarios: las estrellas y lo que está abierto (`progress.txt`) es de todos. El último nombre que se ha puesto
+  va en `progress.txt` (`player`), y en cada partida guardada, el de quien la guardó.
 - `levels/*.txt`: un nivel propio por fichero, siempre en inglés. El formato está en el README.
 
 ## Dependencias

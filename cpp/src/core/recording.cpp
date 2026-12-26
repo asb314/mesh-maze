@@ -77,6 +77,8 @@ std::optional<Recording> readTop(std::istream& lines) {
 			number >> recording.seconds;
 		} else if (name == "stars") {
 			number >> recording.stars;
+		} else if (name == "player") {
+			recording.player = value;
 		} else if (name == "source") {
 			recording.source = value;
 		}
@@ -191,7 +193,7 @@ bool Recording::isTooLong() const {
 
 std::string Recording::toText() const {
 	std::ostringstream text;
-	text << kHeader << "\ntitle: " << title << "\ndate: " << date << "\nseconds: " << seconds << "\nstars: " << stars << '\n' << (source.empty() ? "" : "source: " + source + "\n") << "orders\n";
+	text << kHeader << "\ntitle: " << title << "\ndate: " << date << "\nseconds: " << seconds << "\nstars: " << stars << '\n' << (player.empty() ? "" : "player: " + player + "\n") << (source.empty() ? "" : "source: " + source + "\n") << "orders\n";
 	for (const Order& order : orders) {
 		const auto kind = static_cast<int>(order.kind);
 		text << kLetters[kind];

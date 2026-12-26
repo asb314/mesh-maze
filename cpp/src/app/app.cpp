@@ -81,6 +81,7 @@ App::App(SDL_Window* window, const std::string& savePath)
 	  m_recordings(savePath.empty() ? "" : folderOf(savePath) + "recordings/"), m_saves(savePath.empty() ? "" : folderOf(savePath) + "saves/") {
 	if (!savePath.empty()) {
 		m_progress = Progress::fromText(loadText(savePath).value_or(""));
+		m_scores = ScoreTable::fromText(loadText(scoresPath()).value_or(""));
 	}
 	applySettings();
 	openScreen(Screen::Title);
@@ -229,6 +230,7 @@ void App::startSession(const Blueprint& blueprint) {
 	loadGhost();
 	m_recording = {};
 	m_recording.title = titleWithSkill();
+	m_recording.player = m_progress.player;
 	m_recording.date = today();
 	m_recording.blueprint = blueprint;
 	m_savedSteps = m_gameSteps = -1;
@@ -384,7 +386,7 @@ void App::finishSession() {
 	if (!m_session->hasCheated() && (!m_ghost || m_track.seconds() < m_ghost->seconds())) {
 		saveGhost();
 	}
-	openScreen(Screen::Won);
+	openResult();
 }
 
 std::string App::sessionTitle() const {
@@ -819,6 +821,9 @@ void App::handleEvent(const SDL_Event& event) {
 	switch (event.type) {
 	case SDL_EVENT_QUIT:
 		keepSession();
+		if (m_newScore) {
+			acceptName(); // la puntuación no se pierde
+		}
 		if (m_editor) {
 			m_editor->finishInput();
 		}
@@ -871,13 +876,16 @@ void App::handleEvent(const SDL_Event& event) {
 	case SDL_EVENT_KEY_UP:
 		m_heldKeys.erase(event.key.scancode);
 		break;
+	case SDL_EVENT_TEXT_INPUT:
+		typeName(event.text.text);
+		break;
 	case SDL_EVENT_MOUSE_MOTION:
 		handleMouseMove(event.motion);
 		break;
 	case SDL_EVENT_MOUSE_BUTTON_DOWN:
 		if (isMenuScreen() && event.button.button == SDL_BUTTON_LEFT) {
 			const SDL_FPoint point = toCanvas(event.button.x, event.button.y);
-			if (m_menu.click(point.x, point.y)) {
+			if ((m_screen != Screen::PlayerName || m_canType) && m_menu.click(point.x, point.y)) {
 				m_sounds.play(Sound::MenuPick);
 			}
 		} else if (isInControl() && event.button.button == SDL_BUTTON_LEFT) {
@@ -958,6 +966,9 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 	}
 	if (key == SDL_SCANCODE_F5 && m_origin == Origin::Test && m_session && !m_replay) {
 		openScreen(Screen::Editor); // la misma tecla prueba el nivel y vuelve
+		return;
+	}
+	if (m_screen == Screen::PlayerName && handleNameKey(key)) {
 		return;
 	}
 	if (key == SDL_SCANCODE_ESCAPE) {
@@ -1154,7 +1165,15 @@ void App::goBack() {
 	case Screen::Options:
 	case Screen::Help:
 	case Screen::Saves:
+	case Screen::Scores:
 		openScreen(m_optionsFrom);
+		if (m_screen == Screen::Won) {
+			m_screenTime = 10; // la animación de victoria ya se ha visto
+		}
+		break;
+	case Screen::PlayerName:
+		openScreen(m_newScore ? Screen::Won : Screen::Title);
+		m_newScore.reset();
 		break;
 	case Screen::Cheats:
 		openScreen(Screen::Options);
@@ -1345,6 +1364,9 @@ void App::update(double seconds) {
 		const Look turn = readKeyTurn(seconds);
 		m_editor->turnInside(turn.yaw, turn.pitch);
 		m_editor->moveInside(readInput(), seconds);
+	}
+	if (m_screen == Screen::PlayerName) {
+		updateTyping();
 	}
 	if (isMenuScreen()) {
 		return;

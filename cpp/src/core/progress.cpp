@@ -1,6 +1,7 @@
 #include "core/progress.h"
 
 #include "core/daily.h"
+#include "core/letters.h"
 #include "core/session.h"
 
 #include <algorithm>
@@ -138,6 +139,9 @@ std::string Progress::toText() const {
 	if (!daily.day.empty()) {
 		text << "daily " << daily.day << ' ' << daily.record.stars << ' ' << daily.record.bestSeconds << ' ' << daily.streak << ' ' << daily.bestStreak << ' ' << daily.record.medals << '\n';
 	}
+	if (!player.empty()) {
+		text << "player " << player << '\n';
+	}
 	text << "language " << static_cast<int>(settings.language) << '\n';
 	text << "volume " << settings.volume << '\n';
 	text << "music " << settings.music << '\n';
@@ -193,6 +197,11 @@ Progress Progress::fromText(const std::string& text) {
 				daily.record.medals = readMedals(words);
 				progress.daily = daily;
 			}
+			continue;
+		}
+		if (name == "player") {
+			std::getline(words, progress.player);
+			progress.player = cleanName(progress.player);
 			continue;
 		}
 		// El resto son números. Se leen todos y se ajustan a lo permitido.

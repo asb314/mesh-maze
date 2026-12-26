@@ -90,6 +90,7 @@ Recording App::sealGame() const {
 	game.seconds = m_session->seconds();
 	game.stars = 0;
 	game.source = sourceOf();
+	game.player = m_progress.player;
 	game.seal(*m_session);
 	return game;
 }
@@ -192,6 +193,10 @@ bool App::readSource(const std::string& source) {
 bool App::resumeFrom(const std::optional<Recording>& saved) {
 	if (!saved || !readSource(saved->source)) {
 		return false;
+	}
+	if (!saved->player.empty()) { // sigue quien la guardó
+		m_progress.player = saved->player;
+		save();
 	}
 	m_isMazeSaved = false;
 	m_library.refresh(); // al acabar uno propio se vuelve a la lista
@@ -318,7 +323,8 @@ void App::drawSaves() {
 			m_canvas.drawTextIn(rect, m_canvas.shorten(text, 19, rect.w - 36), 19, palette::kRed);
 			continue;
 		}
-		m_canvas.drawText(m_canvas.shorten(titleOf(*header), 19, rect.w - 356), 19, rect.x + 18, top, palette::kText);
+		m_canvas.drawText(m_canvas.shorten(titleOf(*header), 19, rect.w - 500), 19, rect.x + 18, top, palette::kText);
+		m_canvas.drawText(m_canvas.shorten(header->player, 17, 150), 17, rect.x + rect.w - 460, top + 1, palette::kText);
 		m_canvas.drawText(formatTime(header->seconds), 17, rect.x + rect.w - 236, top + 1, palette::kGold, Align::Right);
 		m_canvas.drawText(showDate(header->date), 17, rect.x + rect.w - 18, top + 1, palette::kTextDim, Align::Right);
 	}

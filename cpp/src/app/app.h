@@ -13,6 +13,7 @@
 #include "core/ghost.h"
 #include "core/progress.h"
 #include "core/recording.h"
+#include "core/score.h"
 #include "core/session.h"
 #include "core/talk.h"
 #include "core/thing_sound.h"
@@ -50,6 +51,8 @@ enum class Screen {
 	Recordings,	  // la lista de partidas grabadas
 	OneRecording, // una de ellas: verla o borrarla
 	Saves,		  // las partidas guardadas: seguir una o, si no caben más, elegir cuál se sustituye
+	PlayerName,	  // escribir el nombre: al acabar, para la tabla, o desde el menú principal
+	Scores,		  // las tablas de puntuaciones
 };
 
 // De dónde ha salido el laberinto que se está jugando.
@@ -62,8 +65,8 @@ enum class Origin {
 };
 
 // Junta todas las piezas: recibe el teclado, el ratón y el mando, avanza la partida y manda dibujar.
-// Está en cuatro ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), replay_screens.cpp (las
-// grabaciones) y save_screens.cpp (las partidas guardadas). El editor de niveles va aparte, en EditorScreen.
+// Está en cinco ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), replay_screens.cpp (las
+// grabaciones), save_screens.cpp (las partidas guardadas) y score_screens.cpp (los nombres y las puntuaciones). El editor de niveles va aparte, en EditorScreen.
 class App {
 public:
 	// `savePath` es el fichero del progreso; los niveles propios van en una carpeta a su lado. Vacío, no se
@@ -211,6 +214,24 @@ private:
 	void removeSave();
 	void drawSaves();
 
+	// score_screens.cpp
+	std::string scoresPath() const;
+	std::string scoreMaze() const;
+	void openResult();
+	void startTyping();
+	void updateTyping();
+	void typeName(const std::string& text);
+	bool handleNameKey(SDL_Scancode key);
+	void acceptName();
+	void buildNameMenu();
+	void drawName();
+	std::vector<std::string> listScoreMazes() const;
+	std::string nameScoreMaze(const std::string& maze) const;
+	void openScores(const std::string& maze);
+	void buildScoresMenu();
+	void drawScores();
+	void drawScoreRows(const std::vector<Score>& scores, int marked, float top);
+
 	static constexpr int kFileColumns = 5; // las casillas de «Mis niveles» y de «Grabaciones»
 
 	SDL_Window* m_window;
@@ -222,9 +243,10 @@ private:
 	LevelLibrary m_library;
 	RecordingLibrary m_recordings;
 	RecordingLibrary m_saves; // las partidas guardadas, que son grabaciones sin acabar
+	ScoreTable m_scores;
 
 	Screen m_screen = Screen::Title;
-	Screen m_optionsFrom = Screen::Title; // a dónde se vuelve desde Opciones, Ayuda y las partidas guardadas
+	Screen m_optionsFrom = Screen::Title; // a dónde se vuelve desde Opciones, Ayuda, las partidas guardadas y las puntuaciones
 	Menu m_menu;
 	bool m_isRunning = true;
 	double m_time = 0;		 // segundos desde que se abrió el juego
@@ -258,6 +280,11 @@ private:
 	int m_raisedRevision = -1; // de qué cambio del nivel que se edita son las paredes subidas; -1, si son de una partida
 	std::optional<Blueprint> m_copiedBlock; // lo último que se copió en el editor: se puede pegar en otro nivel
 	bool m_isQuitting = false;			 // al salir del editor hay que cerrar el juego
+	std::optional<Score> m_newScore;	 // la de la partida que se acaba de terminar, mientras se escribe el nombre
+	std::string m_typedName;
+	bool m_isNameFresh = false;			 // aún no se ha tocado: lo que se escriba lo sustituye
+	bool m_canType = false;
+	std::string m_scoreMaze;			 // de qué laberinto es la tabla que se ve; vacío, la de todos
 	int m_chapter = 0;					 // qué nivel, de diez laberintos, se ve en «Elegir nivel»
 	int m_page = 0;						 // las listas de ficheros van por páginas
 	bool m_isRemoving = false;			 // se ha pulsado «Borrar» una vez: falta confirmarlo

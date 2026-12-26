@@ -70,6 +70,8 @@ add_library(mesh_maze_core STATIC
 	src/core/session.cpp
 	src/core/hearing.cpp
 	src/core/progress.cpp
+	src/core/score.cpp
+	src/core/letters.cpp
 )
 target_include_directories(mesh_maze_core PUBLIC src)
 target_compile_options(mesh_maze_core PRIVATE ${MESH_MAZE_WARNINGS})
@@ -132,6 +134,7 @@ add_executable(mesh_maze_tests
 	tests/prop_tests.cpp
 	tests/reflection_tests.cpp
 	tests/progress_tests.cpp
+	tests/score_tests.cpp
 	tests/language_tests.cpp
 	tests/discovery_tests.cpp
 	tests/light_tests.cpp
@@ -211,6 +214,7 @@ if(MESH_MAZE_BUILD_APP)
 		src/app/recording_library.cpp
 		src/app/replay_screens.cpp
 		src/app/save_screens.cpp
+		src/app/score_screens.cpp
 		src/app/scene_builder.cpp
 		src/app/screens.cpp
 		src/app/script.cpp

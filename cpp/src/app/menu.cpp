@@ -33,11 +33,14 @@ bool Menu::move(int columns, int rows) {
 		change(columns);
 		return true;
 	}
+	const auto count = static_cast<int>(m_items.size());
 	int target = m_selected + columns + rows * m_columns;
-	while (m_columns == 1 && target >= 0 && target < static_cast<int>(m_items.size()) && !m_items[target].enabled) {
-		target += rows; // en una lista, las que no se pueden elegir se saltan
+	if (m_columns == 1) { // una lista da la vuelta, y se salta las que no se pueden elegir
+		for (target = (target + count) % count; !m_items[target].enabled && target != m_selected;) {
+			target = (target + rows + count) % count;
+		}
 	}
-	if (target < 0 || target >= static_cast<int>(m_items.size()) || !m_items[target].enabled) {
+	if (target < 0 || target >= count || target == m_selected || !m_items[target].enabled) {
 		return false;
 	}
 	m_selected = target;
@@ -82,12 +85,13 @@ bool Menu::click(float x, float y) {
 	return false;
 }
 
-void Menu::placeRows(float centerX, float top, float width, float bottom) {
+void Menu::placeRows(float centerX, float top, float width, float bottom, int loose) {
 	// Si son tantas que no caben hasta `bottom`, un poco más bajas.
-	const float room = (bottom - top) / static_cast<float>(std::max<std::size_t>(m_items.size(), 1));
+	const int rows = static_cast<int>(m_items.size()) - loose;
+	const float room = (bottom - top) / static_cast<float>(std::max(rows, 1));
 	const float step = std::min(kRowHeight + kGap, room);
-	for (MenuItem& item : m_items) {
-		item.rect = {centerX - width / 2, top, width, step - kGap};
+	for (int i = 0; i < rows; ++i) {
+		m_items[i].rect = {centerX - width / 2, top, width, step - kGap};
 		top += step;
 	}
 }

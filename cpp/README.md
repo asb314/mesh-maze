@@ -1,8 +1,8 @@
 # Mesh Maze (C++)
 
 The full game: 3D mazes with corridors in all six directions. It has 63 mazes in seven [levels](#levels-and-mazes), with three
-stars each, forty-two of them drawn by hand; three difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day
-and a level editor. It grew out of the [web version](../README.md), which stays separate as a prototype.
+stars each, forty-two of them drawn by hand; three difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
+[scores with your name](#names-and-scores) and a level editor. It grew out of the [web version](../README.md), which stays separate as a prototype.
 
 The game starts in English. For Spanish: "Options" → "Language".
 
@@ -107,6 +107,34 @@ With [cheats](#cheats) there are none.
 
 The first one is only offered where it can be done. A search over thousands of runs found a way in all the levels with guards but
 eight: L4M02, L5M01, L5M04, L5M08, L5M09, L6M01, L6M05 and L7M03. In Nightmare it did not find one in L2M09 and L5M03 either.
+
+### Names and scores
+
+As in an arcade machine, when you finish a maze the game counts your points and, if they are among the ten best of that maze, it asks
+for your name and puts you in its table.
+
+| | Points |
+|---|---|
+| Reaching the exit | 1000 |
+| The crystals | 1000 for all of them, or the part you have taken |
+| The time | 500 if you take exactly the target time; more if you are faster, up to 1000, and less if you are slower |
+| Each [medal](#medals) | 500 |
+
+In Calm it all counts half, and in Nightmare, half as much again.
+
+- A name is only a name: there are no accounts or passwords, and it has nothing to do with the user of the computer. Anyone can write any
+  name, up to 16 letters. `↑` and `↓` go through the ones already in the tables, so it works with a gamepad too. If you leave it
+  empty, you are `AAA`.
+- The game remembers the last one. To change it before you start, choose "Name", at the bottom of the main menu.
+- [Saved games](#saved-games) keep the name of who saved them. When you load one, the game goes on with that name.
+- "Best scores", next to it, has the table of each maze, and one for all of them: the best score of each name in each maze of the game,
+  added up.
+- The stars, the best times and the levels that are open belong to everyone who plays here, not to each name.
+- There are tables for the mazes of the game, the maze of the day (only the last day played) and your own levels. Random mazes give points, but
+  they have no table, because each one is different. With [cheats](#cheats) there are no points.
+
+They are in `scores.txt`, next to the progress, with one line for each score. How they are counted is in `src/core/score.cpp`, and the
+screens, in `src/app/score_screens.cpp`.
 
 ### Difficulty
 
@@ -251,7 +279,8 @@ What is recorded and how it is repeated is in `src/core/recording.cpp`; the scre
 ### Saved games
 
 `F2`, or "Save game" in the pause menu, saves the game as it is at that moment, and `F3`, or "Load game", opens the list. The name
-is automatic: the maze, the date and the time, as in `L3M05 · The manor · 2026-12-26 17:26:53`.
+is automatic: the maze, the date and the time, as in `L3M05 · The manor · 2026-12-26 17:26:53`. The list also says
+[who](#names-and-scores) was playing.
 
 - There are up to ten. With ten already, the game asks which one to replace, and starts on the oldest.
 - They are in order: by maze and, for the same maze, by date. The random mazes, the maze of the day and your own levels go after

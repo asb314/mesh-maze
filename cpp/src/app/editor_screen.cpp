@@ -4,6 +4,7 @@
 #include "app/palette.h"
 #include "app/scene_builder.h"
 #include "core/language.h"
+#include "core/letters.h"
 #include "core/lock.h"
 #include "core/teleport.h"
 
@@ -52,16 +53,6 @@ ToolText textOf(Tool tool) {
 	};
 	static_assert(std::size(texts) == kToolCount);
 	return texts[static_cast<int>(tool)];
-}
-
-// Quita la última letra. En UTF-8 puede ocupar varios bytes: los de detrás empiezan por 10.
-void removeLastLetter(std::string& text) {
-	while (!text.empty() && (static_cast<unsigned char>(text.back()) & 0xC0) == 0x80) {
-		text.pop_back();
-	}
-	if (!text.empty()) {
-		text.pop_back();
-	}
 }
 
 } // namespace
