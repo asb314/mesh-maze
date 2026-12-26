@@ -134,6 +134,9 @@ cpp/
   a `Editor` como un trazo: `press`, `drag` y `release`. `Editor` no sabe de ventanas; por eso se prueba solo.
 - Para deshacer se guarda el plano entero antes de cada trazo. Ocupa unos pocos kilobytes.
 - La revisión, la vista 3D, el camino a la salida y la ronda de los vigilantes se calculan del plano cada vez que cambia.
+- Por dentro (F8), `spotAhead` (`core/editor.h`) da el `Spot` que hay bajo la cruz, y las herramientas no cambian. Se dibuja con
+  `buildPlayScene`, como una partida, a partir de una `Session` que no avanza (`Session::placeAt`); `App::raiseWalls` vuelve a subir las
+  paredes con cada cambio.
 - Copiar, pegar, girar y reflejar son la misma función, `transfer` (`core/block.cpp`): solo cambia a qué celda va cada una y hacia
   dónde queda cada dirección. Lo que lleve un plano nuevo y se pueda copiar, hay que ponerlo ahí y en `emptyCell`.
 - Lo que no puede hacer solo (guardar, probar, salir) se lo pide a `App` con un `Request`.

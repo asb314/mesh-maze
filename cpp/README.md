@@ -289,6 +289,7 @@ Pressing the number of the current tool again goes to its next option: the next 
 - **Test**: `F5` plays the level from the start and `F6`, from the cell under the mouse. `F7` flies through it by itself, with
   the [guided flight](#cheats): a quick way to see that it can be finished. `F5` or `Esc` go back to the editor, just as
   you left it.
+- **From inside**: `F8` puts you in the cell under the mouse, to [edit it from there](#editing-from-inside).
 - **Problems**: the bottom line says whether the level can be finished and what is missing or left over.
   Click on it to see where. An unfinished level can be saved, but not played.
 - `Ctrl+Z` and `Ctrl+Y` undo and redo up to 200 steps; `Ctrl+S` saves.
@@ -311,6 +312,22 @@ and `M` mirrors it. The right button or `Esc` stop pasting.
 - You can paste in another level: open it after copying, without closing the game.
 
 It is in `src/core/block.cpp`.
+
+#### Editing from inside
+
+`F8` goes into the level, at the cell under the mouse, and goes back to the plan where you are. You fly through the walls with the keys of
+the game, twice as fast, and nobody moves.
+
+- The tools are the same, with the same numbers; the wheel goes through their options. They work on what is under the cross, which has a
+  frame around it: a wall for doors, windows, nail traps, objects and lamps, and a whole cell for the rest. To choose a cell, look at its
+  floor.
+- With "Passages", a click opens the wall, the floor or the ceiling in front of you, and the right button puts a wall on that side of your
+  own cell.
+- `F` turns on a flashlight, `V` changes how the walls look, `Ctrl+Z` undoes, and `F6` tests the level from where you are; `F5` comes back
+  to the same place.
+- Copying and pasting, and doors on a way up, are only on the plan.
+
+The ray that finds what you point at is `spotAhead` (`src/core/editor.cpp`); the rest is in `src/app/editor_screen.cpp`.
 
 ### My levels
 

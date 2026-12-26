@@ -176,6 +176,18 @@ void Session::standAtStart() {
 	lookAtOpening();
 }
 
+void Session::placeAt(const Vec3& position, const Look& look, bool hasLight) {
+	Cell cell;
+	for (int axis = 0; axis < 3; ++axis) {
+		cell[axis] = static_cast<int>(std::floor(position[axis]));
+	}
+	m_current = m_maze.indexOf(cell);
+	m_position = m_previous = position;
+	m_look = look;
+	m_isFlashlightOn = hasLight;
+	m_discovery.look(m_walls, hasGravity(), m_position, m_look, m_lights, m_blueprint.foggy, hasLight);
+}
+
 void Session::placeGuards() {
 	for (std::size_t i = 0; i < m_blueprint.guards.size(); ++i) {
 		const GuardPlan& plan = m_blueprint.guards[i];

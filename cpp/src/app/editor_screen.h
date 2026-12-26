@@ -3,6 +3,7 @@
 #include "app/plan_view.h"
 #include "core/blueprint_check.h"
 #include "core/editor.h"
+#include "core/progress.h"
 #include "core/session.h"
 #include "render/canvas.h"
 #include "render/renderer.h"
@@ -38,6 +39,14 @@ public:
 	void finishInput();
 	void turnWheel(double steps);
 
+	// Dentro del nivel, volando a través de las paredes: las herramientas actúan sobre lo que se tiene delante. App le pasa los
+	// giros y las teclas de moverse.
+	bool isInside() const { return m_isInside; }
+	void turnInside(double yaw, double pitch);
+	void moveInside(const PlayerInput& input, double seconds);
+	int revision() const { return m_editor.revision(); }
+	const Session& preview() const { return *m_preview; } // el nivel tal como está, sin empezar a jugarlo
+
 	// Lo que ha pedido el último clic o la última tecla. Al leerlo se borra.
 	Request takeRequest() { return std::exchange(m_request, Request::None); }
 	bool isTyping() const { return m_field != Field::None; }
@@ -53,7 +62,7 @@ public:
 	// Primero se colocan las piezas, con todo ya al día; luego se dibuja el 3D en viewRect() y, encima, lo demás.
 	void place(float width);
 	const Rect& viewRect() const { return m_view; }
-	Scene buildScene(double time) const;
+	Scene buildScene(double time, const Settings& settings) const;
 	void draw(Canvas& canvas, double time);
 
 	std::string describe() const;
@@ -72,12 +81,18 @@ private:
 	};
 
 	void addButton(const Rect& rect, const std::string& label, std::function<void()> press, bool isOn = false, bool isEnabled = true);
+	void placeTools();
 	void placeToolOptions(float x, float y, float width);
 	void placeSettings(float x, float y, float width);
 	void selectTool(int tool);
 	void selectFloor(int floor);
 	void copySelection(bool isCut);
 	void startPasting();
+	void toggleInside();
+	int cellInside() const;
+	Spot spotInside(bool isErasing) const;
+	Scene buildInside(double time, const Settings& settings) const;
+	void markUnfinished(Scene& scene) const;
 	void showCell(int cell);
 	void showNextProblem();
 	void requestTest(bool isFromHere);
@@ -92,6 +107,7 @@ private:
 	void fillMarks(PlanView::Marks& marks, const Blueprint& plan) const;
 	bool isPlacingBlock() const { return m_editor.isPasting() && m_marks.hover.cell >= 0; }
 	std::string helpText() const;
+	void drawButtons(Canvas& canvas) const;
 	void drawStatus(Canvas& canvas, double time);
 	void drawField(Canvas& canvas, const Rect& rect, Field field, const std::string& value, const char* hint, double time);
 
@@ -113,6 +129,10 @@ private:
 	double m_zoom = 1;
 	bool m_isWayShown = false;	// se enseña el camino a la salida
 	bool m_isTurning = false; // se arrastra el 3D para girarlo
+	bool m_isInside = false;
+	Vec3 m_eye = {0, 0, 0};	  // dentro, desde dónde se mira
+	Look m_insideLook = {};
+	bool m_hasLight = false; // y si se lleva la linterna encendida
 	int m_testCell = -1;	  // desde dónde se prueba; -1, desde el inicio
 
 	float m_mouseX = -1;

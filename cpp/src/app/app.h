@@ -91,6 +91,9 @@ private:
 	void readSticks(double seconds);
 	double zoomFactor() const; // cuántas veces más cerca se ve ahora
 	void look(double yaw, double pitch);
+	void captureMouse();
+	Look readMouseTurn(const SDL_MouseMotionEvent& motion) const;
+	Look readKeyTurn(double seconds) const;
 	void zoomMap(double steps);
 	PlayerInput readInput() const;
 	bool handleEditorEvent(const SDL_Event& event);
@@ -107,6 +110,7 @@ private:
 	bool saveEditor();
 	void closeEditor();
 	void startSession(const Blueprint& blueprint);
+	void raiseWalls(const Session& session);
 	void prepareSession(const Blueprint& blueprint);
 	void listenAnew();
 	void command(const Order& order);
@@ -227,6 +231,7 @@ private:
 	std::string m_day;					 // con Origin::Daily, de qué día es
 	std::string m_ownPath;				 // el fichero del nivel propio elegido
 	std::unique_ptr<EditorScreen> m_editor; // el editor; vacío si no se está cambiando ningún nivel
+	int m_raisedRevision = -1; // de qué cambio del nivel que se edita son las paredes subidas; -1, si son de una partida
 	std::optional<Blueprint> m_copiedBlock; // lo último que se copió en el editor: se puede pegar en otro nivel
 	bool m_isQuitting = false;			 // al salir del editor hay que cerrar el juego
 	int m_page = 0;						 // las listas de ficheros van por páginas

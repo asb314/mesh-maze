@@ -454,6 +454,46 @@ TEST_CASE("Repetir el número de una herramienta recorre sus opciones y vuelve a
 			desk.editor.chooseNextOption();
 			CHECK((options() == first) == (i == count));
 		}
+		desk.editor.chooseNextOption();
+		desk.editor.chooseNextOption(-1);
+		CHECK(options() == first);
+	}
+}
+
+TEST_CASE("Desde dentro se señala lo primero que corta la mirada: una pared, una puerta, el suelo o el techo") {
+	Desk desk({4, 2, 3});
+	desk.draw(Tool::Passage, {desk.at(0, 0, 1), desk.at(3, 0, 1)});
+	const Vec3 eye = {0.5, 0.5, 1.5};
+	CHECK(spotAhead(desk.plan(), eye, {1, 0, 0}) == Spot{desk.at(3, 0, 1), East});
+	CHECK(spotAhead(desk.plan(), eye, {1, 0, 0}, 1) == Spot{desk.at(0, 0, 1), East}); // un paso abierto, el de su celda
+	CHECK(spotAhead(desk.plan(), eye, {0, 0, -1}) == Spot{desk.at(0, 0, 1), North});
+	CHECK(spotAhead(desk.plan(), eye, {0, 1, 0}) == Spot{desk.at(0, 0, 1), Up});
+	CHECK(spotAhead(desk.plan(), eye, {1, -0.3, 0}) == Spot{desk.at(2, 0, 1), Down}); // el suelo, dos celdas más allá
+	CHECK(spotAhead(desk.plan(), eye, {0, 0, 0}) == Spot{});
+	desk.editor.lock = kNoColor;
+	desk.click(Tool::Lock, {desk.at(1, 0, 1), East});
+	CHECK(spotAhead(desk.plan(), eye, {1, 0, 0}) == Spot{desk.at(1, 0, 1), East}); // la puerta
+	desk.click(Tool::Hatch, {desk.at(1, 0, 1), -1});
+	CHECK(spotAhead(desk.plan(), eye, {1, 0.7, 0}) == Spot{desk.at(1, 1, 1), East}); // por la trampilla, la planta de arriba
+
+	// En cualquier sitio y hacia cualquier lado, siempre hay algo delante, y la mirada llega hasta ahí.
+	Random random("miradas");
+	desk.editor.shufflePassages("miradas");
+	for (int i = 0; i < 2000; ++i) {
+		const auto any = [&](double from, double to) { return from + (to - from) * random.next(); };
+		const Vec3 from = {any(0.05, 3.95), any(0.05, 1.95), any(0.05, 2.95)};
+		const Vec3 aim = {any(-1, 1), any(-1, 1), any(-1, 1)};
+		const Spot spot = spotAhead(desk.plan(), from, aim);
+		REQUIRE(spot.cell >= 0);
+		CHECK((!desk.maze().hasLink(spot.cell, spot.direction) || desk.plan().hasDoor(spot.cell, spot.direction)));
+		const Cell cell = desk.maze().cellOf(spot.cell);
+		const int axis = axisOf(spot.direction);
+		const double reach = (cell[axis] + (signOf(spot.direction) > 0) - from[axis]) / aim[axis];
+		CHECK(reach >= 0);
+		for (int other = 0; other < 3; ++other) {
+			const double at = from[other] + aim[other] * reach;
+			CHECK((at > cell[other] - 1e-6 && at < cell[other] + 1 + 1e-6));
+		}
 	}
 }
 

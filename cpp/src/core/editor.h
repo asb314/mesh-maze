@@ -47,6 +47,10 @@ struct Spot {
 	bool operator==(const Spot&) const = default;
 };
 
+// Lo que se señala al mirar desde dentro del nivel: la pared, la puerta, el suelo o el techo que corta la mirada, visto desde su
+// celda. Con `cells` a 1, el lado por el que la mirada sale de la celda en la que se está, aunque esté abierto.
+Spot spotAhead(const Blueprint& plan, const Vec3& eye, const Vec3& direction, int cells = kMaxCells);
+
 // El editor de niveles, sin ventana ni dibujo: qué hace cada herramienta, deshacer y rehacer. La pantalla
 // (app/editor_screen.h) solo traduce el ratón y el teclado a estas órdenes.
 class Editor {
@@ -101,8 +105,8 @@ public:
 
 	// Cambios que no se hacen con el ratón.
 	void setPatrol(Patrol patrol); // al vigilante elegido
-	// Pasa a la siguiente opción de la herramienta: otra pared, otro objeto, más o menos luz...
-	void chooseNextOption();
+	// Pasa a la siguiente opción de la herramienta: otra pared, otro objeto, más o menos luz... Con -1, a la anterior.
+	void chooseNextOption(int step = 1);
 	void setGravity(bool gravity);
 	// Pasa al siguiente tiempo para salir con el ídolo, de unos cuantos; el primero, 0, es el automático.
 	void changeEscape();

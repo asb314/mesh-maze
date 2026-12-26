@@ -11,6 +11,8 @@
 #include "core/window.h"
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
 #include <utility>
 
 namespace meshmaze {
@@ -161,6 +163,34 @@ void dropMisfits(Blueprint& plan) {
 }
 
 } // namespace
+
+Spot spotAhead(const Blueprint& plan, const Vec3& eye, const Vec3& direction, int cells) {
+	const Maze& maze = plan.layout;
+	Cell cell;
+	for (int axis = 0; axis < 3; ++axis) {
+		cell[axis] = std::clamp(static_cast<int>(std::floor(eye[axis])), 0, maze.size[axis] - 1);
+	}
+	for (int index = maze.indexOf(cell);; --cells) {
+		// De los tres lados hacia los que va la mirada, el que tiene más cerca.
+		int side = -1;
+		double nearest = std::numeric_limits<double>::infinity();
+		for (int axis = 0; axis < 3; ++axis) {
+			const bool isForward = direction[axis] > 0;
+			const double distance = direction[axis] == 0 ? nearest : (maze.cellOf(index)[axis] + isForward - eye[axis]) / direction[axis];
+			if (distance < nearest) {
+				nearest = distance;
+				side = axis * 2 + !isForward;
+			}
+		}
+		if (side < 0) {
+			return {};
+		}
+		if (cells <= 1 || !maze.hasLink(index, side) || plan.hasDoor(index, side)) {
+			return {index, side};
+		}
+		index = maze.neighborOf(index, side);
+	}
+}
 
 // ---------------------------------------------------------------------------------------------
 // Deshacer
@@ -853,8 +883,8 @@ void Editor::changeEscape() {
 	commit();
 }
 
-void Editor::chooseNextOption() {
-	const auto next = [](auto value, int count) { return static_cast<decltype(value)>((static_cast<int>(value) + 1) % count); };
+void Editor::chooseNextOption(int step) {
+	const auto next = [step](auto value, int count) { return static_cast<decltype(value)>((static_cast<int>(value) + step + count) % count); };
 	switch (tool) {
 	case Tool::Hatch:
 		way = next(way, kWayOptionCount);

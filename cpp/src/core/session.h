@@ -96,6 +96,8 @@ public:
 
 	// Avanza la partida un instante. Conviene que `seconds` sea siempre el mismo (ver App::update).
 	void step(const PlayerInput& input, double seconds);
+	// Lo lleva ahí sin jugar: así enseña el editor un nivel por dentro.
+	void placeAt(const Vec3& position, const Look& look, bool hasLight);
 	void turn(double yaw, double pitch);
 	// Enseña el camino a la salida unos segundos, a cambio de sumar tiempo.
 	void showHint();

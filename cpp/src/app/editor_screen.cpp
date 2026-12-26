@@ -17,13 +17,15 @@ namespace {
 constexpr float kMargin = 12;
 constexpr float kGap = 4;
 constexpr float kRow = 30;
-constexpr float kToolRow = 27; // las herramientas
+constexpr float kToolWidth = 172; // las herramientas
+constexpr float kToolRow = 27;
 constexpr float kToolGap = 3;
 constexpr float kSmallRow = 23; // en las listas más largas
 constexpr float kSmallGap = 2;
 constexpr float kTop = 54;		// donde acaba la barra de arriba
 constexpr float kBottom = 664; // y donde empieza la de abajo
 constexpr double kNoticeSeconds = 4;
+constexpr double kInsidePace = 2; // dentro del nivel se vuela más deprisa que jugando
 constexpr double kTurnSpeed = 0.008; // radianes por unidad arrastrada
 constexpr float kPickReach = 18;	 // lo lejos que se puede pinchar del punto de una celda, en 3D
 constexpr std::size_t kNameLimit = 60; // en bytes
@@ -94,6 +96,9 @@ void EditorScreen::refresh() {
 		const bool isPlayable = m_problems.empty() || !m_problems[0].isSerious;
 		m_wayOut = isPlayable ? findWayOut(m_preview->maze(), m_preview->locks(), plan.idolCell(), plan.survivorCells()) : std::vector<int>{};
 		m_floor = std::clamp(m_floor, 0, plan.layout.size[1] - 1);
+		for (int axis = 0; axis < 3; ++axis) { // al deshacer pueden cambiar las medidas
+			m_eye[axis] = std::clamp(m_eye[axis], 0.1, plan.layout.size[axis] - 0.1);
+		}
 		if (m_marks.hover.cell >= plan.layout.cellCount()) {
 			m_marks.hover = {};
 		}
@@ -146,6 +151,14 @@ void EditorScreen::place(float width) {
 	m_labels.clear();
 	m_iconName = {};
 	const Maze& maze = blueprint().layout;
+	if (m_isInside) {
+		m_preview->placeAt(m_eye, m_insideLook, m_hasLight); // se rehace con cada cambio, y empieza en el inicio
+		m_marks.hover = spotInside(false);
+		m_floor = maze.cellOf(cellInside())[1];
+		m_view = {0, 0, width, Canvas::kHeight};
+		placeTools();
+		return;
+	}
 
 	// Arriba: el nombre y las órdenes.
 	float right = width - kMargin;
@@ -158,24 +171,17 @@ void EditorScreen::place(float width) {
 	addCommand(hasChanges() || m_path.empty() ? tr("Save") : tr("Saved"), 92, hasChanges() || m_path.empty(), [this] { m_request = Request::Save; });
 	addCommand(tr("Test · F5"), 112, true, [this] { requestTest(false); });
 	addCommand(tr("Fly · F7"), 104, true, [this] { requestFlight(); });
+	addCommand(tr("Inside · F8"), 118, true, [this] { toggleInside(); });
 	addCommand(tr("Redo"), 84, m_editor.canRedo(), [this] { showCell(m_editor.redo()); });
 	addCommand(tr("Undo"), 92, m_editor.canUndo(), [this] { showCell(m_editor.undo()); });
 	m_nameRect = {kMargin, 10, std::min(right - kMargin - 8, 460.0f), 34};
 
-	// A la izquierda: las herramientas y, debajo, las opciones de la elegida.
-	const float leftWidth = 172;
-	float y = kTop;
-	for (int tool = 0; tool < kToolCount; ++tool) {
-		const std::string key = tool < kNumberedToolCount ? std::to_string((tool + 1) % 10) : "B";
-		addButton({kMargin, y, leftWidth, kToolRow}, key + "  " + textOf(static_cast<Tool>(tool)).name, [this, tool] { selectTool(tool); }, static_cast<int>(m_editor.tool) == tool);
-		y += kToolRow + kToolGap;
-	}
-	placeToolOptions(kMargin, y + 8, leftWidth);
+	placeTools();
 
 	// En medio y a la derecha: el plano y el 3D, uno grande y otro pequeño.
 	const float sideWidth = std::clamp(width * 0.24f, 232.0f, 340.0f);
 	const float sideLeft = width - kMargin - sideWidth;
-	const float floorsLeft = kMargin + leftWidth + 14;
+	const float floorsLeft = kMargin + kToolWidth + 14;
 	const Rect small = {sideLeft, kTop, sideWidth, std::min(sideWidth * 0.8f, 240.0f)};
 	const Rect large = {floorsLeft + 38, kTop, sideLeft - 14 - floorsLeft - 38, kBottom - kTop - 4};
 	m_plan.place(m_isViewLarge ? small : large, maze);
@@ -194,6 +200,17 @@ void EditorScreen::place(float width) {
 	placeSettings(sideLeft, small.y + small.h + 8, sideWidth);
 
 	m_problemRect = {kMargin, kBottom + 26, width - 2 * kMargin, 26};
+}
+
+// A la izquierda: las herramientas y, debajo, las opciones de la elegida.
+void EditorScreen::placeTools() {
+	float y = kTop;
+	for (int tool = 0; tool < (m_isInside ? kNumberedToolCount : kToolCount); ++tool) { // dentro no se copia ni se pega
+		const std::string key = tool < kNumberedToolCount ? std::to_string((tool + 1) % 10) : "B";
+		addButton({kMargin, y, kToolWidth, kToolRow}, key + "  " + textOf(static_cast<Tool>(tool)).name, [this, tool] { selectTool(tool); }, static_cast<int>(m_editor.tool) == tool);
+		y += kToolRow + kToolGap;
+	}
+	placeToolOptions(kMargin, y + 8, kToolWidth);
 }
 
 void EditorScreen::placeToolOptions(float x, float y, float width) {
@@ -472,7 +489,7 @@ void EditorScreen::showNextProblem() {
 
 void EditorScreen::requestTest(bool isFromHere) {
 	refresh();
-	m_testCell = isFromHere ? m_marks.hover.cell : -1;
+	m_testCell = !isFromHere ? -1 : m_isInside ? cellInside() : m_marks.hover.cell;
 	if (isFromHere && m_testCell < 0) {
 		notify(tr("To test from a cell, point at it and press F6"), palette::kGold);
 	} else if (isFromHere && (m_testCell == blueprint().layout.exit || m_testCell == blueprint().secretExit)) {
@@ -558,6 +575,8 @@ void EditorScreen::handleKey(SDL_Scancode key, bool isCtrl, bool isShift) {
 			showCell(m_editor.redo());
 		} else if (key == SDL_SCANCODE_S) {
 			m_request = Request::Save;
+		} else if (m_isInside) {
+			return; // dentro no se copia ni se pega
 		} else if (key == SDL_SCANCODE_C || key == SDL_SCANCODE_X) {
 			copySelection(key == SDL_SCANCODE_X);
 		} else if (key == SDL_SCANCODE_V) {
@@ -573,6 +592,17 @@ void EditorScreen::handleKey(SDL_Scancode key, bool isCtrl, bool isShift) {
 			selectTool(tool);
 		}
 		return;
+	}
+	if (m_isInside && (key == SDL_SCANCODE_ESCAPE || key == SDL_SCANCODE_F)) {
+		if (key == SDL_SCANCODE_F) {
+			m_hasLight = !m_hasLight;
+		} else {
+			toggleInside();
+		}
+		return;
+	}
+	if (m_isInside && key != SDL_SCANCODE_F5 && key != SDL_SCANCODE_F6 && key != SDL_SCANCODE_F7 && key != SDL_SCANCODE_F8) {
+		return; // las demás son para moverse
 	}
 	switch (key) {
 	case SDL_SCANCODE_PAGEUP:
@@ -593,6 +623,9 @@ void EditorScreen::handleKey(SDL_Scancode key, bool isCtrl, bool isShift) {
 		break;
 	case SDL_SCANCODE_F7:
 		requestFlight();
+		break;
+	case SDL_SCANCODE_F8:
+		toggleInside();
 		break;
 	case SDL_SCANCODE_ESCAPE:
 		if (m_editor.isPasting()) {
@@ -671,6 +704,11 @@ Spot EditorScreen::spotAt(float x, float y) const {
 void EditorScreen::pressMouse(float x, float y, bool isRight) {
 	finishTyping(true); // pinchar fuera de un texto lo da por bueno
 	place(m_width);
+	if (m_isInside) {
+		m_editor.press(spotInside(isRight), isRight);
+		m_editor.release();
+		return;
+	}
 	m_mouseX = x;
 	m_mouseY = y;
 	if (!isRight) {
@@ -730,9 +768,13 @@ void EditorScreen::finishInput() {
 	finishTyping(true);
 }
 
-// La rueda acerca el 3D y, en el plano, cambia de planta.
+// La rueda acerca el 3D; en el plano, cambia de planta y, dentro del nivel, de opción.
 void EditorScreen::turnWheel(double steps) {
-	if (m_view.contains(m_mouseX, m_mouseY)) {
+	if (m_isInside) {
+		if (steps != 0) {
+			m_editor.chooseNextOption(steps > 0 ? -1 : 1);
+		}
+	} else if (m_view.contains(m_mouseX, m_mouseY)) {
 		m_zoom = std::clamp(m_zoom * std::exp(-0.12 * steps), 0.2, 2.5);
 	} else if (m_plan.area().contains(m_mouseX, m_mouseY)) {
 		selectFloor(m_floor + (steps > 0) - (steps < 0)); // con 0 es que la ha movido hacia un lado
@@ -740,18 +782,81 @@ void EditorScreen::turnWheel(double steps) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Dibujo
+// Dentro del nivel
 // ---------------------------------------------------------------------------------------------
 
-Scene EditorScreen::buildScene(double time) const {
+// Entra en la celda que señala el ratón o, si no señala ninguna, en la del inicio. Al salir, el plano queda en la planta en la
+// que se estaba.
+void EditorScreen::toggleInside() {
+	releaseMouse();
+	m_isInside = !m_isInside;
+	if (!m_isInside) {
+		m_marks.hover = {cellInside(), -1};
+		return;
+	}
+	const Maze& maze = blueprint().layout;
+	const int cell = m_marks.hover.cell >= 0 ? m_marks.hover.cell : maze.start;
+	m_mouseX = m_mouseY = -1; // el ratón ya no señala nada de la pantalla
+	for (const int direction : {West, East, South, North}) { // mirando hacia un paso, si lo hay
+		if (maze.hasLink(cell, direction)) {
+			m_insideLook = {std::atan2(axisOf(direction) == 0 ? signOf(direction) : 0, axisOf(direction) == 2 ? -signOf(direction) : 0), 0};
+		}
+	}
+	m_eye = centerOf(maze.cellOf(cell)) - basisOf(m_insideLook).forward * 0.36; // un poco atrás, para ver lo que haya en la celda
+	if (m_editor.tool == Tool::Block) {
+		selectTool(static_cast<int>(Tool::Passage));
+	}
+}
+
+void EditorScreen::turnInside(double yaw, double pitch) {
+	m_insideLook = {m_insideLook.yaw + yaw, std::clamp(m_insideLook.pitch + pitch, -1.55, 1.55)};
+}
+
+void EditorScreen::moveInside(const PlayerInput& input, double seconds) {
+	if (input.fire) {
+		return; // con Control pulsado, las letras son órdenes
+	}
+	const Basis basis = basisOf(m_insideLook);
+	const Vec3 direction = basis.forward * input.forward + basis.right * input.right + Vec3{0, static_cast<double>(input.up - input.down), 0};
+	m_eye = stepFlight(blueprint().layout, m_eye, direction, kInsidePace * std::min(1.0, length(direction)), seconds, true);
+}
+
+int EditorScreen::cellInside() const {
+	return blueprint().layout.indexOf({static_cast<int>(m_eye[0]), static_cast<int>(m_eye[1]), static_cast<int>(m_eye[2])});
+}
+
+// Sobre qué actúa un clic. Para lo que va en una celda, y no en una pared, se mira al suelo de la celda.
+Spot EditorScreen::spotInside(bool isErasing) const {
+	const Vec3 aim = basisOf(m_insideLook).forward;
+	const bool isPassage = m_editor.tool == Tool::Passage;
+	Spot spot = spotAhead(blueprint(), m_eye, aim, isPassage && isErasing ? 1 : kMaxCells); // un paso no se ve: se cierra el de delante
+	if (!isPassage && (!m_editor.usesSides() || axisOf(spot.direction) == 1)) {
+		spot.direction = -1;
+	}
+	return spot;
+}
+
+Scene EditorScreen::buildInside(double time, const Settings& settings) const {
+	Scene scene = buildPlayScene(*m_preview, {}, settings.view, settings.reflections, 0, time);
+	markUnfinished(scene);
+	const Spot& spot = m_marks.hover;
+	if (spot.cell < 0) {
+		return scene;
+	}
+	// Un marco en la pared que se señala o, si es la celda, en su suelo.
+	const int side = spot.direction < 0 ? static_cast<int>(Down) : spot.direction;
+	Vec3 center = centerOf(blueprint().layout.cellOf(spot.cell));
+	Vec3 half = {0.44, 0.44, 0.44};
+	center[axisOf(side)] += 0.47 * signOf(side);
+	half[axisOf(side)] = 0;
+	scene.addBox(center, half, {m_marks.hoverColor.r, m_marks.hoverColor.g, m_marks.hoverColor.b}, 4);
+	return scene;
+}
+
+// Las puertas sin llave, las llaves sin puerta y los teletransportes sin pareja no están en la partida: se marcan con un punto.
+void EditorScreen::markUnfinished(Scene& scene) const {
 	const Blueprint& plan = blueprint();
 	const Maze& maze = plan.layout;
-	const Camera camera = viewCamera();
-	const Vec3 center = {maze.size[0] / 2.0, maze.size[1] / 2.0, maze.size[2] / 2.0};
-	Scene scene = buildMapScene(*m_preview, m_look, length(camera.eye - center), MapScope::Everything, time, m_floor);
-
-	scene.addCube(centerOf(maze.cellOf(maze.start)), 0.26, 0, palette::kPlayer, 2);
-	// Las puertas sin llave y las llaves sin puerta no están en la partida: se marcan con un punto.
 	for (int color = 0; color < kMaxDoors; ++color) {
 		const LockPlan& lock = plan.locks[color];
 		if (lock.hasDoor() && !lock.hasKey()) {
@@ -767,6 +872,24 @@ Scene EditorScreen::buildScene(double time) const {
 			scene.addPoint(centerOf(maze.cellOf(std::max(pair.one, pair.other))), palette::kTeleports[color], 0.4);
 		}
 	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// Dibujo
+// ---------------------------------------------------------------------------------------------
+
+Scene EditorScreen::buildScene(double time, const Settings& settings) const {
+	if (m_isInside) {
+		return buildInside(time, settings);
+	}
+	const Blueprint& plan = blueprint();
+	const Maze& maze = plan.layout;
+	const Camera camera = viewCamera();
+	const Vec3 center = {maze.size[0] / 2.0, maze.size[1] / 2.0, maze.size[2] / 2.0};
+	Scene scene = buildMapScene(*m_preview, m_look, length(camera.eye - center), MapScope::Everything, time, m_floor);
+
+	scene.addCube(centerOf(maze.cellOf(maze.start)), 0.26, 0, palette::kPlayer, 2);
+	markUnfinished(scene);
 	const auto addTrail = [&](const std::vector<int>& cells, const Color3& color) {
 		for (std::size_t i = 1; i < cells.size(); ++i) {
 			if (!maze.areLinked(cells[i - 1], cells[i])) {
@@ -814,6 +937,14 @@ Scene EditorScreen::buildScene(double time) const {
 
 void EditorScreen::draw(Canvas& canvas, double time) {
 	m_time = time;
+	if (m_isInside) {
+		drawButtons(canvas);
+		canvas.fillRect({m_width / 2 - 8, Canvas::kHeight / 2 - 1, 16, 2}, palette::kText);
+		canvas.fillRect({m_width / 2 - 1, Canvas::kHeight / 2 - 8, 2, 16}, palette::kText);
+		canvas.fillRect({0, kBottom - 8, m_width, Canvas::kHeight - kBottom + 8}, palette::kPanel);
+		drawStatus(canvas, time);
+		return;
+	}
 	if (isPlacingBlock() && !m_editor.isDrawing()) { // antes de pegarlo se ve ya cómo quedaría
 		const Blueprint shown = m_editor.pastedAt(m_marks.hover.cell);
 		PlanView::Marks marks = m_marks;
@@ -822,6 +953,14 @@ void EditorScreen::draw(Canvas& canvas, double time) {
 	} else {
 		m_plan.draw(canvas, blueprint(), m_floor, m_marks);
 	}
+	drawButtons(canvas);
+	drawField(canvas, m_nameRect, Field::Name, blueprint().name, tr("Type a name here"), time);
+	drawField(canvas, m_tipRect, Field::Tip, blueprint().tip, tr("None"), time);
+	drawStatus(canvas, time);
+}
+
+// Los botones y los textos que van entre ellos.
+void EditorScreen::drawButtons(Canvas& canvas) const {
 	const Button* named = nullptr;
 	for (const Button& button : m_buttons) {
 		canvas.fillRect(button.rect, button.isOn ? palette::kButtonSelected : palette::kButton, 7);
@@ -850,9 +989,6 @@ void EditorScreen::draw(Canvas& canvas, double time) {
 			canvas.drawText(label.text, 16, label.rect.x + 2, label.rect.y + 4, palette::kTextDim);
 		}
 	}
-	drawField(canvas, m_nameRect, Field::Name, blueprint().name, tr("Type a name here"), time);
-	drawField(canvas, m_tipRect, Field::Tip, blueprint().tip, tr("None"), time);
-	drawStatus(canvas, time);
 }
 
 void EditorScreen::drawField(Canvas& canvas, const Rect& rect, Field field, const std::string& value, const char* hint, double time) {
@@ -878,6 +1014,9 @@ void EditorScreen::drawField(Canvas& canvas, const Rect& rect, Field field, cons
 }
 
 std::string EditorScreen::helpText() const {
+	if (m_isInside && m_editor.tool == Tool::Passage) {
+		return tr("Click: open the wall, the floor or the ceiling in front of you · Right button: put a wall on that side of your cell");
+	}
 	const std::vector<GuardPlan>& guards = blueprint().guards;
 	if (m_marks.guard >= 0 && guards[m_marks.guard].patrol == Patrol::Route) {
 		return tr("Click: add a stop to its route · Right button: remove it · Drag the guard: move it");
@@ -998,7 +1137,8 @@ void EditorScreen::drawStatus(Canvas& canvas, double time) {
 	canvas.drawText(text, 17, kMargin + 20, m_problemRect.y, color);
 	const bool isInView = m_view.contains(m_mouseX, m_mouseY);
 	const bool hasOptions = (m_editor.tool >= Tool::Exit && m_editor.tool != Tool::Block) || m_editor.tool == Tool::Hatch;
-	const char* keys = isInView	   ? tr("Drag the background: turn · Wheel: zoom")
+	const char* keys = m_isInside	   ? tr("Wheel: next option · F: flashlight · V: view · F6: test from here · F8: back to the plan")
+					   : isInView	   ? tr("Drag the background: turn · Wheel: zoom")
 					   : hasOptions ? tr("Same number again: next option · Wheel: floor · F6: test from here")
 									: tr("Wheel: floor · F6: test from here");
 	if (canvas.textWidth(text, 17) + canvas.textWidth(keys, 15) + 44 < room) { // si no caben los dos, importa más el fallo

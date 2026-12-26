@@ -159,6 +159,7 @@ void App::startOwnLevel() {
 
 void App::openEditor(const Blueprint& blueprint, const std::string& path) {
 	m_editor = std::make_unique<EditorScreen>(blueprint, path, m_copiedBlock);
+	m_raisedRevision = -1;
 	openScreen(Screen::Editor);
 }
 
@@ -185,6 +186,7 @@ void App::answerEditor() {
 	if (request != EditorScreen::Request::None) {
 		m_editor->finishInput();
 	}
+	captureMouse(); // puede haber entrado en el nivel, o salido
 	switch (request) {
 	case EditorScreen::Request::None:
 		break;
@@ -228,24 +230,22 @@ void App::startSession(const Blueprint& blueprint) {
 	command(cheatsOrder(m_cheats));
 }
 
-// Lo que hace falta para jugar un laberinto y también para ver una grabación.
-void App::prepareSession(const Blueprint& blueprint) {
-	m_session = std::make_unique<Session>(blueprint);
-	m_song = blueprint.seed;
-	m_sounds.setMusic(m_progress.settings.musicStyle, m_song);
+// Sube a la tarjeta gráfica las paredes de ese laberinto, sus objetos y su niebla.
+void App::raiseWalls(const Session& session) {
+	const Blueprint& blueprint = session.blueprint();
 	Maze layout = blueprint.layout;
 	openWindows(layout, blueprint);
 	std::vector<Panel> panels = listWalls(layout); // sin las puertas: se dibujan aparte
-	if (m_session->hasGravity()) {
+	if (session.hasGravity()) {
 		const std::vector<Panel> floors = listHatchPanels(layout);
 		panels.insert(panels.end(), floors.begin(), floors.end());
 	}
 	const std::size_t fixed = panels.size();
-	for (const Secret& secret : m_session->secrets()) {
+	for (const Secret& secret : session.secrets()) {
 		panels.push_back(panelAt(layout, secret.cell, secret.direction));
 	}
 	std::vector<PanelLook> looks = dressPanels(layout, panels, blueprint.materials, blueprint.seed);
-	const std::vector<Secret>& secrets = m_session->secrets();
+	const std::vector<Secret>& secrets = session.secrets();
 	const bool hasCracks = std::any_of(secrets.begin(), secrets.end(), [](const Secret& secret) { return secret.isCracked; });
 	for (std::size_t i = 0; i < looks.size(); ++i) {
 		// Una tubería no puede cruzar una pared que sube, ni un lanzaclavos. Y donde hay paredes que caen, una grieta de adorno
@@ -257,12 +257,21 @@ void App::prepareSession(const Blueprint& blueprint) {
 		const bool isPlain = i >= fixed || hasTrap || (hasCracks && looks[i].detail == Detail::Crack);
 		looks[i].detail = isPlain ? Detail::None : looks[i].detail;
 	}
-	const std::vector<PanelLight> lights = lightPanels(m_session->layout(), panels, m_session->plannedLights(), blueprint.gravity);
+	const std::vector<PanelLight> lights = lightPanels(session.layout(), panels, session.plannedLights(), blueprint.gravity);
 	std::vector<bool> toxic;
 	std::transform(blueprint.waters.begin(), blueprint.waters.end(), std::back_inserter(toxic), [](Water water) { return water == Water::ToxicPond; });
-	m_renderer.setPanels(panels, looks, lights, findGlows(layout, panels, propsOf(blueprint), blueprint.burning, toxic, m_session->plannedLights()));
+	m_renderer.setPanels(panels, looks, lights, findGlows(layout, panels, propsOf(blueprint), blueprint.burning, toxic, session.plannedLights()));
 	m_renderer.setProps(blueprint);
-	m_renderer.setFog(blueprint, m_session->lights());
+	m_renderer.setFog(blueprint, session.lights());
+}
+
+// Lo que hace falta para jugar un laberinto y también para ver una grabación.
+void App::prepareSession(const Blueprint& blueprint) {
+	m_session = std::make_unique<Session>(blueprint);
+	m_song = blueprint.seed;
+	m_sounds.setMusic(m_progress.settings.musicStyle, m_song);
+	raiseWalls(*m_session);
+	m_raisedRevision = -1;
 	m_mapLook = {0.55, mapPitchFor(m_session->maze())};
 	m_mapDistance = m_session->maze().longestSide() * 1.75;
 	m_notices.start();
@@ -873,7 +882,10 @@ void App::handleEvent(const SDL_Event& event) {
 
 // El ratón y el texto, en el editor. Las teclas pasan por handleKey, como siempre.
 bool App::handleEditorEvent(const SDL_Event& event) {
-	if (event.type == SDL_EVENT_MOUSE_MOTION) {
+	if (event.type == SDL_EVENT_MOUSE_MOTION && m_editor->isInside()) {
+		const Look turn = readMouseTurn(event.motion);
+		m_editor->turnInside(turn.yaw, turn.pitch);
+	} else if (event.type == SDL_EVENT_MOUSE_MOTION) {
 		const auto [x, y] = toCanvas(event.motion.x, event.motion.y);
 		m_editor->moveMouse(x, y);
 	} else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button != SDL_BUTTON_MIDDLE) {
@@ -901,8 +913,12 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 		return;
 	}
 	// Al dejar la tecla pulsada se repite: borrar o deshacer, sí; entrar y salir de una prueba, no.
-	const bool isSwitch = key == SDL_SCANCODE_F5 || key == SDL_SCANCODE_F6 || key == SDL_SCANCODE_F7 || key == SDL_SCANCODE_ESCAPE || key == SDL_SCANCODE_TAB;
+	const bool isSwitch = key == SDL_SCANCODE_F5 || key == SDL_SCANCODE_F6 || key == SDL_SCANCODE_F7 || key == SDL_SCANCODE_F8 || key == SDL_SCANCODE_ESCAPE || key == SDL_SCANCODE_TAB;
 	if (isRepeat && isSwitch) {
+		return;
+	}
+	if (m_screen == Screen::Editor && m_editor->isInside() && key == SDL_SCANCODE_V) {
+		changeView(1);
 		return;
 	}
 	if (m_screen == Screen::Editor) {
@@ -1139,11 +1155,26 @@ void App::handleMouseMove(const SDL_MouseMotionEvent& motion) {
 		}
 		return;
 	}
-	const double speed = kMouseTurn * m_progress.settings.mouseSpeed / 5;
-	const double yaw = motion.xrel * speed;
-	const double pitch = motion.yrel * speed * (m_progress.settings.invertMouse ? 1 : -1);
+	const Look turn = readMouseTurn(motion);
 	const double boost = isInControl() ? 1 : 2; // el mapa se gira más deprisa
-	look(yaw * boost, pitch * boost);
+	look(turn.yaw * boost, turn.pitch * boost);
+}
+
+// Lo que gira la cabeza con ese movimiento, según los ajustes.
+Look App::readMouseTurn(const SDL_MouseMotionEvent& motion) const {
+	const double speed = kMouseTurn * m_progress.settings.mouseSpeed / 5;
+	return {motion.xrel * speed, motion.yrel * speed * (m_progress.settings.invertMouse ? 1 : -1)};
+}
+
+// Las flechas también giran, para quien no quiera usar el ratón.
+Look App::readKeyTurn(double seconds) const {
+	const auto isHeld = [&](SDL_Scancode key) { return m_heldKeys.contains(key); };
+	return {(isHeld(SDL_SCANCODE_RIGHT) - isHeld(SDL_SCANCODE_LEFT)) * kKeyTurn * seconds, (isHeld(SDL_SCANCODE_UP) - isHeld(SDL_SCANCODE_DOWN)) * kKeyTurn * seconds};
+}
+
+// Cuando el ratón gira la cámara, en la partida o dentro de un nivel que se edita, se oculta y no se sale de la ventana.
+void App::captureMouse() {
+	SDL_SetWindowRelativeMouseMode(m_window, !isMenuScreen() || (m_screen == Screen::Editor && m_editor->isInside()));
 }
 
 // Gira la cabeza o, en el mapa en 3D, el laberinto entero.
@@ -1253,6 +1284,11 @@ void App::update(double seconds) {
 	m_screenTime += seconds;
 	updateAmbience();
 	readSticks(seconds);
+	if (m_screen == Screen::Editor && m_editor->isInside()) {
+		const Look turn = readKeyTurn(seconds);
+		m_editor->turnInside(turn.yaw, turn.pitch);
+		m_editor->moveInside(readInput(), seconds);
+	}
 	if (isMenuScreen()) {
 		return;
 	}
@@ -1263,11 +1299,8 @@ void App::update(double seconds) {
 		updateReplay(seconds);
 		return;
 	}
-	// Las flechas también giran, para quien no quiera usar el ratón.
-	const auto isHeld = [&](SDL_Scancode key) { return m_heldKeys.contains(key); };
-	const double yaw = (isHeld(SDL_SCANCODE_RIGHT) - isHeld(SDL_SCANCODE_LEFT)) * kKeyTurn * seconds;
-	const double pitch = (isHeld(SDL_SCANCODE_UP) - isHeld(SDL_SCANCODE_DOWN)) * kKeyTurn * seconds;
-	look(yaw, pitch);
+	const Look turn = readKeyTurn(seconds);
+	look(turn.yaw, turn.pitch);
 	if (m_screen == Screen::Review) {
 		return; // la partida ya ha terminado
 	}
@@ -1342,7 +1375,11 @@ void App::drawEditor(int width, int height) {
 	const Rect& rect = m_editor->viewRect();
 	const auto toPixels = [&](float units) { return static_cast<int>(std::lround(units * scale)); };
 	const Viewport view = {toPixels(rect.x), m_band + height - toPixels(rect.y + rect.h), toPixels(rect.w), toPixels(rect.h)};
-	m_renderer.draw(m_editor->buildScene(m_time), view, scale);
+	if (m_editor->isInside() && m_raisedRevision != m_editor->revision()) { // el plano no las usa
+		raiseWalls(m_editor->preview());
+		m_raisedRevision = m_editor->revision();
+	}
+	m_renderer.draw(m_editor->buildScene(m_time, m_progress.settings), view, scale);
 	glViewport(0, m_band, width, height);
 	m_canvas.begin(width, height);
 	m_editor->draw(m_canvas, m_time);
