@@ -2947,4 +2947,1158 @@ puddle 8,1,5 down 4
 puddle 6,1,7 down 2
 )";
 
+// El tren. Dentro hay un pasillo con compartimentos donde meterse y, encima, el techo: a cada vagón se le puede dar la vuelta por
+// el otro lado. La llave está en el vagón restaurante, el único que hay que pisar.
+const char* const kTrainDrawing = R"(mesh-maze 1
+# S start, E exit, * crystal, 1 2 3 guards. North is up.
+# a b c keys and A B C their doors: violet, orange and white.
+# ^ there is a way to the floor above; A, B or C there is a door in that way.
+# walls: B brick, S stone, M metal, W wood, T tile, . plain.
+# D a door without a key, or a lid in the way up: it opens by itself when anyone gets close.
+# = a window, : a window without glass. They also go in the outer walls, to look at the landscape.
+# ground: . cool, ~ red hot: standing on it burns.
+# fog: . clear, ~ foggy: nobody sees far through it.
+# clever: with 'yes', the guards call each other and look for you when they lose you.
+# T two bottles to throw: the guards go to see what broke.
+# lights: . lit, - dim, x dark.
+# objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
+# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not.
+name: The train
+tip: If somebody walks the corridor, go over the roof. If somebody walks the roof, go in. The engine driver's key is in the dining car.
+seed: h44
+gravity: yes
+clever: yes
+guard 1: route 6,1,1 10,1,1 10,1,2 9,1,2 10,1,2 10,1,1
+guard 2: route 6,2,1 10,2,1 10,2,2 6,2,2
+guard 3: route 14,1,1 12,1,1 12,1,2 14,1,2
+
+floor 1
++-=-+-=-+-=-+-=-+---+-=-+-=-+-=-+-=-+-=-+---+-=-+-=-+-=-+-=-+---+-=-+---+-=-+-=-+
+|S              D   D 1                 D   D         3     D   A            E  |
++   +---+---+-D-+   +-D-+-D-+-D-+---+-D-+   +   +   +   +   +   +   +---+   +---+
+|    T  |*      |  ^|       |*  |       |  ^|            a  |  ^|   |   |*  |   |
++-=-+-=-+-=-+---+---+-=-+-=-+-=-+-=-+-=-+---+-=-+-=-+-=-+-=-+---+---+---+---+---+
+
+floor 2
++-:-+-:-+-:-+-:-+-:-+-:-+-:-+-:-+-:-+-:-+-:-+-:-+-:-+-:-+-:-+-:-+---+---+---+---+
+|*                    2                                         |   |   |   |   |
++   +   +---+---+   +   +---+   +---+   +   +   +---+   +---+   +---+---+---+---+
+|       |   |   |   |                   |   |           |   |   |   |   |   |   |
++-:-+-:-+---+---+-:-+-:-+-:-+-:-+-:-+-:-+-:-+-:-+-:-+-:-+---+-:-+---+---+---+---+
+
+walls 1
+WWWWMWWWWWMWWWWMMMMM
+WWWWMWWWWWMWWWWMMMMM
+
+walls 2
+MMMMMMMMMMMMMMMMMMMM
+MMMMMMMMMMMMMMMMMMMM
+
+lights 1
+....-.....-....-....
+....-.....-....-....
+
+lights 2
+--------------------
+--------------------
+
+ground 1
+.................~..
+....................
+
+ground 2
+....................
+....................
+
+fog 1
+....................
+....................
+
+fog 2
+...........~~~~~....
+...........~~~~~....
+
+objects
+crate 5,1,1 north 4
+crate 16,1,1 north 4
+picture 2,1,2 east 6
+shelf 4,1,2 east 5
+crate 8,1,2 west 5
+picture 9,1,2 west 4
+shelf 10,1,2 east 1
+barrel 16,1,2 south 4
+barrel 17,1,2 west 2
+lamp 2,1,1 up 3
+lamp 1,1,2 up 2
+sconce 6,1,2 west 4
+lamp 12,1,2 up 3
+sconce 15,1,2 east 5
+)";
+
+// El faro. Una escalera que da vueltas alrededor de un hueco: se sube planta a planta, cada una con su vigilante, y desde arriba se
+// baja de golpe, cayendo. Al fondo del hueco está la puerta de la salida, que se ve desde el inicio.
+const char* const kLighthouseDrawing = R"(mesh-maze 1
+# S start, E exit, * crystal, 1 2 3 guards. North is up.
+# a b c keys and A B C their doors: violet, orange and white.
+# ^ there is a way to the floor above; A, B or C there is a door in that way.
+# walls: B brick, S stone, M metal, W wood, T tile, . plain.
+# = a window, : a window without glass. They also go in the outer walls, to look at the landscape.
+# fog: . clear, ~ foggy: nobody sees far through it.
+# clever: with 'yes', the guards call each other and look for you when they lose you.
+# T two bottles to throw: the guards go to see what broke.
+# lights: . lit, - dim, x dark.
+# lights: also ~ flickering: the lamps go out every few seconds, all at once.
+# objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
+# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not.
+# also mirror, and puddle (its wall is down).
+name: The lighthouse
+tip: The exit is right there, behind the glass, and its key, on the eighth floor. There is a much shorter way down.
+seed: h45
+gravity: yes
+clever: yes
+guard 1: route 2,3,3 3,3,3 3,3,1 1,3,1 1,3,2 1,3,1 3,3,1 3,3,3
+guard 2: route 3,5,3 3,5,1 2,5,1 3,5,1 3,6,1 1,6,1 1,6,2 1,6,1 3,6,1 3,5,1
+guard 3: route 2,7,1 1,7,1 1,7,3 3,7,3 3,7,2 3,7,3 1,7,3 1,7,1
+
+floor 1
++---+---+---+
+|          ^|
++   +---+---+
+|   |  ^|   |
++   +-A-+---+
+|S  =    E  |
++---+---+---+
+
+floor 2
++-:-+---+-:-+
+:           :
++   +---+   +
+|   |  ^|   |
++   +---+   +
+:  ^     *  :
++-:-+---+-:-+
+
+floor 3
++---+-=-+---+
+|          ^|
++   +---+   +
+=   =  ^|   =
++   +---+   +
+|     1     |
++---+-=-+---+
+
+floor 4
++-=-+---+-=-+
+=T          =
++   +---+   +
+|   =  ^|   |
++   +---+   +
+=  ^        =
++-=-+---+-=-+
+
+floor 5
++---+-=-+---+
+|          ^|
++   +---+   +
+=   =* ^|   =
++   +---+   +
+|         2 |
++---+-=-+---+
+
+floor 6
++-=-+---+-=-+
+=           =
++   +---+   +
+|   =  ^|   |
++   +---+   +
+=  ^     *  =
++-=-+---+-=-+
+
+floor 7
++---+-=-+---+
+|     3    ^|
++   +---+   +
+=   =  ^|   =
++   +---+   +
+|           |
++---+-=-+---+
+
+floor 8
++-:-+-:-+-:-+
+:*          :
++   +   +   +
+:   |   |   :
++   +---+   +
+:        a  :
++-:-+-:-+-:-+
+
+walls 1
+SSS
+SSS
+SSS
+
+walls 2
+TTT
+TST
+TTT
+
+walls 3
+BBB
+BSB
+BBB
+
+walls 4
+TTT
+TST
+TTT
+
+walls 5
+BBB
+BSB
+BBB
+
+walls 6
+TTT
+TST
+TTT
+
+walls 7
+BBB
+BSB
+BBB
+
+walls 8
+MMM
+MMM
+MMM
+
+lights 1
+.--
+...
+...
+
+lights 2
+...
+...
+...
+
+lights 3
+...
+...
+...
+
+lights 4
+~~~
+~~~
+~~~
+
+lights 5
+~~~
+~~~
+~~~
+
+lights 6
+xxx
+...
+...
+
+lights 7
+...
+...
+...
+
+lights 8
+...
+...
+...
+
+fog 1
+...
+...
+...
+
+fog 2
+~~~
+~~~
+~~~
+
+fog 3
+...
+...
+...
+
+fog 4
+...
+...
+...
+
+fog 5
+...
+...
+...
+
+fog 6
+...
+...
+...
+
+fog 7
+...
+...
+...
+
+fog 8
+...
+...
+...
+
+objects
+barrel 1,1,1 north 6
+barrel 1,7,1 north 3
+crate 3,7,1 north 1
+crate 3,3,2 west 6
+crate 3,5,2 west 3
+crate 3,6,2 east 1
+crate 2,4,3 south 1
+drain 3,1,1 down 1
+lamp 2,3,1 up 3
+outlet 1,5,1 north 2
+lamp 2,6,1 up 4
+lamp 3,6,1 up 5
+sconce 2,7,1 south 3
+lamp 2,8,1 up 1
+lamp 3,8,1 up 2
+sconce 1,1,2 west 5
+lamp 1,2,2 up 2
+sconce 3,2,2 east 1
+sconce 3,4,2 east 3
+sconce 2,5,2 south 5
+drain 3,8,2 down 3
+sconce 2,1,3 south 2
+drain 2,5,3 down 4
+sconce 3,5,3 east 2
+lamp 2,6,3 up 1
+lamp 3,6,3 up 2
+sconce 1,7,3 south 4
+lamp 3,8,3 up 6
+puddle 1,6,1 down 4
+puddle 1,8,1 down 6
+)";
+
+// El mecanismo. Sin vigilantes: tres palancas, y las tres puertas se cierran solas. A la ida se aprende el camino, y a la vuelta se
+// corre entre clavos y prensas. De detrás de una puerta cerrada siempre se puede salir.
+const char* const kClockworkDrawing = R"(mesh-maze 1
+# S start, E exit, * crystal, 1 2 3 guards. North is up.
+# a b c keys and A B C their doors: violet, orange and white.
+# ^ there is a way to the floor above; A, B or C there is a door in that way.
+# walls: B brick, S stone, M metal, W wood, T tile, . plain.
+# < > ^ v in a wall: a nail trap, and where it shoots.
+# levers: the keys that are levers: pulling one opens its door from afar.
+# timed: the levers whose door closes again after a few seconds.
+# ground: . cool, ~ red hot: standing on it burns.
+# ceiling: v is a crusher, which comes down every few seconds; . is not.
+# lights: . lit, - dim, x dark.
+# objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
+# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not.
+name: The clockwork
+tip: Nobody is after you here, except the time: every lever opens its door only for a while. Learn the way back before you pull.
+seed: h46
+gravity: yes
+levers: a b c
+timed: a b c
+
+floor 1
++---+---+---+---+---+---+---+---+---+
+|b                                  |
++---+   +---+---+   +---+---+---+   +
+|   |   |   |   |   |   |   |   |   |
++-v-+---+---+---+   +---+---+---+   +
+|           |   |   |   |   |   |   |
++   +---+   +---+-A-+---+---+---+   +
+|   |   |   |   |   |   |   |   |   |
++   +---+   +---+   +---+---+---+   +
+|       |        S  |   |   |   |*  |
++   +---+---+---+   +---+---+---+---+
+|   |   |   |   |  ^|   |   |   |   |
++   +---+---+---+-C-+---+---+---+---+
+|    *  |   |   |    *  |   |   |   |
++   +---+---+---+   +---+---+---+---+
+|        a  |   |   |   |   |   |   |
++---+---+---+---+   +---+---+---+---+
+|   |   |   |   |E  |   |   |   |   |
++---+---+---+---+---+---+---+---+---+
+
+floor 2
++---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |*  |   |
++---+---+---+---+   +---+---+   +-v-+
+|   |   |   |   |       B           |
++---+---+---+---+---+---+---+---+   +
+|   |   |   |   |   |   |   |       |
++---+---+---+---+---+---+---+---+   +
+|   |   |   |   |   |c              |
++---+---+---+---+---+---+---+---+---+
+
+walls 1
+MMMMMMMMM
+MMMMMMMMM
+SSSMMMMMM
+SSSWWWMMM
+SSSWWWMMM
+SSSWWWMMM
+SSSMMMMMM
+SSSMMMMMM
+SSSMMMMMM
+
+walls 2
+WWWWWWWWW
+WWWWWWWWW
+WWWWWWWWW
+WWWWWWWWW
+WWWWWWWWW
+WWWWWWWWW
+WWWWWWWWW
+WWWWWWWWW
+WWWWWWWWW
+
+lights 1
+.........
+.........
+.........
+.........
+.........
+.........
+.........
+.........
+.........
+
+lights 2
+.........
+.........
+.........
+.........
+.........
+....-----
+....-----
+....-----
+....-----
+
+ground 1
+......~~.
+.........
+........~
+.........
+.........
+.........
+.........
+.........
+.........
+
+ground 2
+.........
+.........
+.........
+.........
+.........
+.........
+.........
+.........
+.........
+
+ceiling 1
+..v......
+....v....
+.........
+.........
+.........
+.........
+.........
+....v....
+.........
+
+ceiling 2
+.........
+.........
+.........
+.........
+.........
+.........
+....v....
+.........
+.......v.
+
+objects
+barrel 1,1,1 west 5
+crate 2,1,1 north 2
+crate 4,1,1 south 1
+barrel 2,1,2 south 6
+crate 9,1,2 west 2
+vine 2,1,3 north 6
+crate 5,1,3 west 5
+barrel 9,1,4 west 6
+barrel 1,1,5 west 5
+vine 2,1,5 east 5
+crate 9,1,5 south 5
+vine 1,1,6 east 4
+crate 8,2,6 north 2
+vine 1,1,7 west 1
+barrel 5,1,7 west 3
+crate 6,1,7 east 2
+crate 6,2,7 south 2
+crate 8,2,7 south 2
+crate 3,1,8 south 1
+crate 9,2,8 east 5
+crate 6,2,9 north 5
+lamp 1,1,1 up 2
+lamp 4,1,1 up 3
+sconce 8,1,1 north 2
+sconce 9,1,1 east 1
+drain 3,1,3 down 3
+drain 9,1,4 down 5
+drain 1,1,5 down 1
+lamp 4,1,5 up 1
+sconce 1,1,6 west 4
+lamp 5,2,6 up 5
+lamp 1,1,7 up 6
+lamp 2,1,7 up 2
+sconce 7,2,7 south 4
+drain 1,1,8 down 1
+drain 2,1,8 down 2
+sconce 6,2,9 west 4
+)";
+
+// La pirámide. A la ida, nadie: solo clavos y prensas. Al coger el ídolo se abren dos paredes de la tercera planta, y hay que salir
+// por donde se ha venido, o por el pozo, que está detrás de una pared arriba y de otra abajo.
+const char* const kPyramidDrawing = R"(mesh-maze 1
+# S start, E exit, * crystal, 1 2 3 guards. North is up.
+# a b c keys and A B C their doors: violet, orange and white.
+# ^ there is a way to the floor above; A, B or C there is a door in that way.
+# walls: B brick, S stone, M metal, W wood, T tile, . plain.
+# ? a secret door: it looks like a wall until someone pushes it.
+# & an ambush: a wall that opens by itself when the player takes the nearest thing. Put a guard behind it.
+# < > ^ v in a wall: a nail trap, and where it shoots.
+# clever: with 'yes', the guards call each other and look for you when they lose you.
+# R the idol: the exit opens when someone takes it, and then the clock runs down.
+# escape: the seconds to get out with it; without this line, the game works them out.
+# K a medikit, H an extra heart, V an armor that takes one hit.
+# ceiling: v is a crusher, which comes down every few seconds; . is not.
+# lights: . lit, - dim, x dark.
+# objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
+# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not.
+# also mirror, and puddle (its wall is down).
+name: The pyramid
+tip: Nobody has been in here for four thousand years, and yet somebody is waiting for you to take the idol. Learn the way out first.
+seed: h47
+gravity: yes
+clever: yes
+escape: 65
+guard 1: still
+guard 2: still
+
+floor 1
++---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |*  |   |   |   |   |   |   |   |
++---+---+---+   +---+---+---+   +---+---+---+
+|   >                                   |   |
++---+   +---+---+---+   +---+---+---+   +---+
+|   |   |   |   |   |   |   |   |   |   |   |
++---+   +---+---+---+---+---+---+---+   +---+
+|   |   |   |   |   |   |   |  ^|   |   |   |
++---+   +---+---+---+---+---+   +---+   +---+
+|   |   |   |   |   |   |   |   |   |  ^|   |
++---+   +---+---+---+---+---+   +---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |
++---+   +---+---+---+---+---+-?-+---+---+---+
+|   |                                *  |   |
++---+   +---+---+---+   +---+---+---+---+---+
+|   |   |   |   |   |       |   |   |   |   |
++---+   +---+---+---+   +   +---+---+---+---+
+|*      |   |   |   |S  |E  |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+
+
+floor 2
++---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+
+|   |                                   <   |
++---+   +---+   +---+   +---+   +---+   +---+
+|   |   |   |   |   |   |   |   |   |   |   |
++---+   +---+---+---+---+---+---+---+   +---+
+|   |   |   |   |   |   |   |H ^|   |   |   |
++---+   +---+---+---+---+---+---+---+   +---+
+|   |      ^|   |   |   |   |   |   |   |   |
++---+   +---+---+---+---+---+---+---+   +---+
+|   |   |   |   |   |   |   |   |   |   |   |
++---+   +---+---+---+---+---+---+---+   +---+
+|   |   |   |   |   |   |   |   |   |   |   |
++---+   +---+---+---+---+---+---+---+   +---+
+|   |                                   |   |
++---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+
+
+floor 3
++---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+
+|   |   |                           |   |   |
++---+---+   +---+-&-+---+-&-+---+   +---+---+
+|   |   |   |   | 1 |   | 2 |  ^|   |   |   |
++---+---+   +---+---+---+---+---+   +---+---+
+|   |   |   |   |   |   |   |   |   |   |   |
++---+---+   +---+---+---+---+---+   +---+---+
+|   |   |   |   |   |   |  ^|   |   |   |   |
++---+---+   +---+---+---+   +---+   +---+---+
+|   |   |                           |   |   |
++---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+
+
+floor 4
++---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |    R      ?   |   |   |   |
++---+---+---+---+   +   +   +---+---+---+---+
+|   |   |   |   |           |   |   |   |   |
++---+---+---+---+   +   +   +---+---+---+---+
+|   |   |   |   |           |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+
+
+walls 1
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+
+walls 2
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+
+walls 3
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+
+walls 4
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSBBBSSSS
+SSSSBBBSSSS
+SSSSBBBSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+SSSSSSSSSSS
+
+lights 1
+...........
+...........
+...........
+...........
+...........
+...........
+...........
+...........
+...........
+
+lights 2
+...........
+...........
+...........
+...........
+...........
+...........
+...........
+...........
+...........
+
+lights 3
+-----------
+-----------
+-----------
+-----------
+-----------
+-----------
+-----------
+-----------
+-----------
+
+lights 4
+-----------
+-----------
+-----------
+-----------
+-----------
+-----------
+-----------
+-----------
+-----------
+
+ceiling 1
+...........
+...........
+...........
+...........
+...........
+...........
+...........
+...........
+...........
+
+ceiling 2
+...........
+...........
+...........
+...........
+...........
+...........
+.v.........
+....v..v...
+...........
+
+ceiling 3
+...........
+...........
+...........
+...........
+...........
+...........
+...........
+...........
+...........
+
+ceiling 4
+...........
+...........
+...........
+...........
+...........
+...........
+...........
+...........
+...........
+
+objects
+vase 8,1,1 north 6
+vase 2,1,2 north 2
+vine 8,1,2 south 4
+vine 10,1,2 east 4
+vine 5,2,2 north 5
+vine 8,2,2 north 2
+vase 6,1,3 south 1
+vine 5,3,3 north 1
+vine 7,3,3 north 5
+vase 8,3,3 south 2
+vine 2,1,4 west 1
+vine 2,2,4 west 3
+vine 10,2,4 east 6
+vine 3,3,4 east 2
+vine 5,3,4 south 6
+vase 7,4,4 north 1
+vine 10,2,5 east 1
+vase 3,3,6 east 3
+vase 6,4,6 south 1
+vine 4,1,7 north 4
+vine 6,1,7 north 6
+vine 7,1,7 north 2
+vine 10,1,7 east 2
+vine 3,3,7 west 4
+vase 7,3,7 south 3
+vase 9,3,7 south 5
+vine 6,2,8 south 2
+vine 7,2,8 north 4
+vase 9,2,8 south 1
+vine 1,1,9 west 2
+sconce 4,1,1 north 1
+lamp 8,1,1 up 2
+sconce 7,1,2 north 3
+sconce 4,2,2 north 3
+sconce 10,2,2 north 1
+sconce 2,1,3 east 2
+lamp 6,1,3 up 3
+sconce 2,2,3 west 6
+lamp 8,2,3 up 3
+sconce 3,3,3 west 4
+vase 8,3,3 north 2
+vase 10,1,4 west 2
+lamp 9,3,4 up 4
+lamp 10,2,5 up 1
+lamp 6,4,5 up 4
+lamp 9,1,7 up 3
+sconce 10,1,7 north 2
+sconce 4,3,7 north 6
+lamp 6,1,8 up 1
+sconce 4,2,8 north 2
+sconce 6,2,8 north 3
+sconce 7,2,8 south 2
+lamp 9,2,8 up 3
+lamp 1,1,9 up 2
+puddle 2,1,2 down 2
+puddle 3,1,2 down 1
+puddle 7,1,2 down 6
+puddle 3,2,2 down 2
+puddle 4,2,2 down 3
+puddle 6,2,2 down 6
+puddle 4,2,3 down 6
+puddle 8,2,3 down 1
+puddle 4,3,3 down 2
+puddle 2,1,4 down 2
+puddle 2,1,5 down 1
+puddle 8,1,7 down 4
+puddle 4,2,8 down 2
+puddle 10,2,8 down 6
+
+characters
+critter 2,1,5
+critter 5,3,7
+)";
+
+// El reactor. Se vuela por tres anillos, uno encima de otro, alrededor de la salida, que está en el centro. Cada palanca abre una de
+// las dos trampillas que la tapan por arriba: una está bajo las cámaras, y la otra, en el gas.
+const char* const kReactorDrawing = R"(mesh-maze 1
+# S start, E exit, * crystal, 1 2 3 guards. North is up.
+# a b c keys and A B C their doors: violet, orange and white.
+# ^ there is a way to the floor above; A, B or C there is a door in that way.
+# walls: B brick, S stone, M metal, W wood, T tile, . plain.
+# = a window, : a window without glass. They also go in the outer walls, to look at the landscape.
+# levers: the keys that are levers: pulling one opens its door from afar.
+# gas: . clean air; g green, y yellow and v violet toxic gas: whoever breathes it without a mask loses hearts.
+# clever: with 'yes', the guards call each other and look for you when they lose you.
+# w a security camera on the ceiling: it calls every guard if it sees you.
+# m a gas mask; if there is gas and no mask in the drawing, you carry it from the start.
+# lights: . lit, - dim, x dark.
+# objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
+# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not.
+name: The reactor
+tip: The exit is the core, behind four windows, and you go in from above. One lever is under the cameras, and the other, in the gas.
+seed: h48
+gravity: no
+clever: yes
+levers: a b
+guard 1: route 7,3,1 7,3,7 1,3,7 1,3,1
+guard 2: route 1,5,7 1,5,1 7,5,1 7,5,7
+guard 3: route 7,1,7 7,1,1 1,1,1 1,1,7
+
+floor 1
++---+---+---+---+---+---+---+
+|  ^                        |
++   +---+---+   +---+---+   +
+|   |   |   |*  |   |   |   |
++   +---+---+---+---+---+   +
+|   |   |   |   |   |   |   |
++   +---+---+---+---+---+   +
+|       |   |b  |   |*      |
++   +---+---+   +---+---+   +
+|   |   |   |   |   |   |   |
++   +---+---+   +---+---+   +
+|   |   |   |   |   |   |   |
++   +---+---+   +---+---+   +
+|                         3^|
++---+---+---+---+---+---+---+
+
+floor 2
++---+---+---+---+---+---+---+
+|  ^|   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |  ^|
++---+---+---+---+---+---+---+
+
+floor 3
++---+---+---+---+---+---+---+
+|              ^          1^|
++   +---+---+   +---+---+   +
+|   |   |   |   |   |   |   |
++   +---+---+   +---+---+   +
+|   |   |   |   |   |   |   |
++   +---+---+-=-+---+---+   +
+|        S  =E B=          ^|
++   +---+---+-=-+---+---+   +
+|   |   |   |m  |   |   |   |
++   +---+---+   +---+---+   +
+|   |   |   |   |   |   |   |
++   +---+---+   +---+---+   +
+|  ^                     w  |
++---+---+---+---+---+---+---+
+
+floor 4
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |  ^|
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |   |   |  A|   |   |*  |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+|  ^|   |   |   |   |   |   |
++---+---+---+---+---+---+---+
+
+floor 5
++---+---+---+---+---+---+---+
+|                           |
++   +---+---+   +---+---+   +
+|   |   |   |   |   |   |   |
++   +---+---+   +---+---+   +
+|   |   |   |   |   |   |   |
++   +---+---+   +---+---+   +
+|    *  |   |   |   |       |
++   +---+---+---+---+---+   +
+|   |   |   |a  |   |   |   |
++   +---+---+   +---+---+   +
+|   |   |   |   |   |   |   |
++   +---+---+   +---+---+   +
+| 2                      w  |
++---+---+---+---+---+---+---+
+
+walls 1
+MMMMMMM
+MMMMMMM
+MMMMMMM
+MMMMMMM
+MMMMMMM
+MMMMMMM
+MMMMMMM
+
+walls 2
+MMMMMMM
+MMMMMMM
+MMMMMMM
+MMMMMMM
+MMMMMMM
+MMMMMMM
+MMMMMMM
+
+walls 3
+TTTTTTT
+TTTTTTT
+TTTTTTT
+TTTSTTT
+TTTTTTT
+TTTTTTT
+TTTTTTT
+
+walls 4
+MMMMMMM
+MMMMMMM
+MMMMMMM
+MMMSMMM
+MMMMMMM
+MMMMMMM
+MMMMMMM
+
+walls 5
+MMMMMMM
+MMMMMMM
+MMMMMMM
+MMMSMMM
+MMMMMMM
+MMMMMMM
+MMMMMMM
+
+lights 1
+-------
+-------
+-------
+-------
+-------
+-------
+-------
+
+lights 2
+-------
+-------
+-------
+-------
+-------
+-------
+-------
+
+lights 3
+.......
+.......
+.......
+.......
+.......
+.......
+.......
+
+lights 4
+.......
+.......
+.......
+.......
+.......
+.......
+.......
+
+lights 5
+.......
+.......
+.......
+.......
+.......
+.......
+.......
+
+gas 1
+.......
+.......
+......y
+...g.yy
+...g..y
+...g..y
+.ggggg.
+
+gas 2
+.......
+.......
+.......
+.......
+.......
+.......
+.......
+
+gas 3
+.......
+.......
+.......
+.......
+.......
+.......
+.......
+
+gas 4
+.......
+.......
+.......
+.......
+.......
+.......
+.......
+
+gas 5
+.......
+.......
+.......
+.......
+.......
+.......
+.......
+
+objects
+barrel 1,1,1 west 1
+crate 6,1,1 north 1
+crate 7,3,1 north 2
+crate 2,5,1 south 3
+barrel 3,5,1 north 2
+crate 4,5,1 north 4
+crate 4,5,2 west 5
+crate 1,1,4 west 3
+crate 2,1,4 south 6
+crate 6,1,4 west 2
+crate 7,1,4 east 6
+crate 1,3,4 west 1
+barrel 1,5,4 west 2
+crate 6,5,4 west 1
+crate 1,1,5 east 5
+crate 7,1,5 west 6
+barrel 4,5,5 east 2
+crate 4,5,6 west 1
+crate 7,1,7 south 5
+barrel 2,3,7 north 1
+crate 3,5,7 north 6
+crate 4,5,7 south 4
+sconce 1,1,1 north 4
+sconce 4,1,1 north 6
+sconce 1,2,1 south 6
+lamp 1,3,1 up 2
+sconce 3,3,1 north 3
+outlet 1,5,1 west 6
+outlet 5,5,1 south 1
+lamp 1,1,2 up 4
+lamp 7,1,2 up 6
+sconce 7,3,2 west 2
+sconce 1,3,3 east 1
+drain 7,5,3 down 4
+outlet 2,1,4 east 4
+lamp 4,1,4 up 6
+sconce 6,1,4 north 6
+drain 2,3,4 down 4
+lamp 7,4,4 up 1
+lamp 4,5,4 up 3
+sconce 4,1,5 west 4
+sconce 4,3,5 east 1
+sconce 4,5,5 north 3
+sconce 1,1,6 east 4
+lamp 4,3,6 up 3
+outlet 7,3,6 east 5
+sconce 2,1,7 north 4
+sconce 3,1,7 south 4
+sconce 5,1,7 north 5
+outlet 6,1,7 south 4
+sconce 1,3,7 south 1
+sconce 2,3,7 south 1
+drain 5,3,7 down 1
+drain 2,5,7 down 3
+lamp 5,5,7 up 2
+sconce 7,5,7 south 3
+)";
+
 } // namespace meshmaze

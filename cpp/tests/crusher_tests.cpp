@@ -253,14 +253,14 @@ TEST_CASE("Una botella que se rompe debajo lleva al vigilante a la prensa") {
 	CHECK(kills > 0);
 }
 
-TEST_CASE("En la campaña hay prensas, luces que fallan y puertas con tiempo en la fábrica, y en ningún otro nivel") {
+TEST_CASE("En la campaña, las prensas, las luces que fallan y las puertas con tiempo están en la fábrica y en tres de los últimos niveles") {
 	for (const Level& level : campaignLevels()) {
 		CAPTURE(level.name);
 		const Blueprint plan = createBlueprint(level);
 		const bool isFactory = level.id == "h40";
-		CHECK(plan.hasCrushers() == isFactory);
-		CHECK((std::count(plan.lights.begin(), plan.lights.end(), Light::Flickering) > 0) == isFactory);
-		CHECK(std::any_of(plan.locks.begin(), plan.locks.end(), [](const LockPlan& lock) { return lock.isTimed; }) == isFactory);
+		CHECK(plan.hasCrushers() == (isFactory || level.id == "h46" || level.id == "h47"));
+		CHECK((std::count(plan.lights.begin(), plan.lights.end(), Light::Flickering) > 0) == (isFactory || level.id == "h45"));
+		CHECK(std::any_of(plan.locks.begin(), plan.locks.end(), [](const LockPlan& lock) { return lock.isTimed; }) == (isFactory || level.id == "h46"));
 	}
 }
 

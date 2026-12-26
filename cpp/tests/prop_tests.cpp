@@ -156,6 +156,7 @@ TEST_CASE("Lámparas, apliques, alcantarillas y desagües salen solos, cada uno 
 		}
 		if (!plan.props) {
 			plan.windows.clear(); // por ellas entra la luz de fuera
+			std::replace_if(plan.waters.begin(), plan.waters.end(), isToxic, Water::None); // y esta brilla
 			CHECK(lightsOf(plan) == plan.lights); // las que salen solas no cambian el nivel
 		}
 	}

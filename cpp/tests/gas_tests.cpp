@@ -266,13 +266,13 @@ TEST_CASE("Ponerse la careta se graba con la partida") {
 	CHECK(again.maskShare() == session.maskShare());
 }
 
-TEST_CASE("En la campaña hay gas en el laboratorio, y en ningún otro nivel. Sin la careta no se sale con la llave, y con ella no cuesta nada") {
+TEST_CASE("En la campaña hay gas en el laboratorio, la ventilación y el reactor. En el primero, sin la careta no se sale con la llave, y con ella no cuesta nada") {
 	for (const Level& level : campaignLevels()) {
 		CAPTURE(level.name);
 		const Blueprint plan = createBlueprint(level);
-		CHECK(plan.hasGas() == (level.id == "h43"));
-		CHECK(plan.hasItem(ItemKind::Mask) == plan.hasGas());
-		if (!plan.hasGas()) {
+		CHECK(plan.hasGas() == (level.id == "h43" || level.id == "n22" || level.id == "h48"));
+		CHECK((!plan.hasItem(ItemKind::Mask) || plan.hasGas()));
+		if (level.id != "h43") {
 			continue;
 		}
 		Blueprint empty = plan;

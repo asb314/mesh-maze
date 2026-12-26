@@ -186,7 +186,8 @@ public:
 				m_session.push();
 			}
 			// Por detrás no hay prisa, y de camino puede haberse cerrado otra.
-			const bool isThere = (isBehind ? sneakTo(side) : goTo(side)) && m_session.currentCell() == side && (isBehind || lock.isOpen);
+			const bool isBlocked = findPath(m_session.maze(), m_session.currentCell(), side).empty();
+			const bool isThere = (isBehind || isBlocked ? sneakTo(side) : goTo(side)) && m_session.currentCell() == side && (isBehind || lock.isOpen);
 			if (isThere && (m_session.hasGravity() ? walkOrSwimTo(side, other) : flyTo(other))) {
 				return true;
 			}

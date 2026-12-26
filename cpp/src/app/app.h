@@ -132,6 +132,7 @@ private:
 	bool isInControl() const;
 	std::string campaignId() const;
 	std::vector<int> listedLevels(int chapter) const;
+	int countChapters() const;
 	std::string ghostPath() const;
 	void loadGhost();
 	void saveGhost() const;

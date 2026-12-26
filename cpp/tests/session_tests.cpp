@@ -23,9 +23,21 @@ int findItem(const Session& session, ItemKind kind) {
 constexpr const char* kCellarPlan = "2,0,0 0,0,0 3,0,0 throw 3,0,4 5,0,0 wait wait wait 6,0,2 8,0,2 8,0,3 8,0,0 8,1,0 8,1,4 6,1,4 throw 8,1,4 "
 									"6,1,2 wait wait wait wait wait wait 1,1,4";
 
+// En algunos niveles el camino de siempre no vale: aquí hay uno que sí (ver Bot::play). En las otras dos dificultades, porque los
+// vigilantes están en otro sitio a cada momento. Los de Normal acaban en la celda de antes de la salida, y los demás, en ella.
+struct Walkthrough {
+	std::string level;
+	Skill skill;
+	std::string steps;
+};
+const Walkthrough* findWalkthrough(const Level& level, Skill skill);
+
 // Juega hasta la celda de antes de la salida.
 bool reachDoorstep(Session& session, const Level& level) {
 	Bot bot(session);
+	if (const Walkthrough* plan = findWalkthrough(level, Skill::Normal); plan && session.blueprint().skill == Skill::Normal) {
+		return bot.play(plan->steps);
+	}
 	if (level.id == "h05") {
 		return bot.follow(kSentriesPlan) && bot.openDoors();
 	}
@@ -83,13 +95,6 @@ bool leave(Session& session) {
 	return isBeside ? Bot(session).goTo(exit) : Bot(session).sneakTo(exit);
 }
 
-// En las otras dos dificultades, los vigilantes están en otro sitio a cada momento y en algunos niveles el camino de siempre no vale.
-// Aquí hay uno que sí (ver Bot::play).
-struct Walkthrough {
-	std::string level;
-	Skill skill;
-	std::string steps;
-};
 const Walkthrough kWalkthroughs[] = {
 	{"h05", Skill::Calm, "2,0,1 4,0,0 7,0,0 4,0,0 2,0,1 2,0,4 5,0,4 7,0,3 9,0,2 7,1,2 6,1,4 3,1,4 2,1,3 4,1,4 7,1,4 7,1,1 5,1,0 2,1,0 2,1,3 4,1,4 open 4,1,6"},
 	{"h05", Skill::Nightmare, "2,0,3 4,0,4 7,0,4 4,0,4 2,0,3 2,0,0 5,0,0 7,0,1 9,0,2 7,1,2 wait wait wait wait 8,1,0 5,1,0 2,1,0 2,1,3 4,1,4 open 4,1,6"},
@@ -111,7 +116,20 @@ const Walkthrough kWalkthroughs[] = {
 	{"h42", Skill::Nightmare, "3,0,3 6,0,3 6,0,6 3,0,6 0,0,6 2,1,6 2,1,3 0,1,3 3,1,3 6,1,3 9,1,3 11,1,2 11,0,0 9,0,0 6,0,0 6,0,3 3,0,3 1,0,2 wait wait wait wait wait wait wait wait wait wait wait wait 3,0,3 6,0,3 9,0,3 10,0,3 open 11,0,3 11,0,6"},
 	{"h43", Skill::Calm, "wait wait wait wait wait wait wait wait wait 0,0,5 2,0,6 5,0,6 4,0,4 6,0,3 6,0,4 8,0,3 10,0,2 11,0,0 11,1,2 11,1,3 11,1,0 8,1,0 7,1,2 wait wait wait wait 4,1,2 1,1,2 2,1,3 1,1,5 4,1,5 7,1,5 8,0,6 9,0,6 open 11,0,6"},
 	{"h43", Skill::Nightmare, "0,0,5 2,0,6 4,0,5 4,0,2 6,0,3 6,0,4 8,0,3 10,0,2 9,0,0 11,1,0 11,1,3 11,1,0 8,1,0 7,1,2 4,1,2 1,1,2 1,1,5 4,1,5 7,1,5 8,0,6 9,0,6 open 11,0,6"},
+	{"h44", Skill::Normal, "1,0,1 1,0,0 3,0,1 2,0,1 4,0,0 7,0,0 throw 13,0,0 7,0,1 throw 1,0,1 5,0,0 4,1,1 5,1,0 3,1,0 0,1,0 0,1,1 2,1,0 wait wait wait wait 5,1,0 8,1,0 10,1,1 11,0,0 13,0,1 15,0,0 open 18,0,1 18,0,0"},
+	{"h44", Skill::Nightmare, "3,0,0 2,0,1 3,0,0 3,0,1 wait wait wait wait 5,0,0 7,0,1 6,0,1 wait 4,0,0 1,0,0 wait 0,0,1 2,0,0 3,0,1 4,0,1 3,1,0 0,1,0 3,1,0 6,1,0 9,1,0 12,1,0 14,1,0 15,0,1 14,0,1 15,0,0 open 18,0,0 18,0,1 19,0,0"},
+	{"h45", Skill::Calm, "1,0,0 2,1,1 0,1,2 2,2,2 2,3,0 0,3,0 throw 6,3,0 0,4,2 2,4,1 2,5,1 0,5,2 2,6,2 2,7,0 1,7,2 0,7,0 1,6,1 1,3,1 1,0,1 2,0,2"},
+	{"h45", Skill::Normal, "1,0,0 2,1,1 0,1,2 2,2,2 1,2,2 wait 0,2,0 2,3,0 1,3,2 1,4,2 0,4,0 2,4,0 1,4,2 0,4,0 2,5,0 1,5,2 wait 0,6,1 2,6,0 0,7,0 1,7,2 2,7,0 1,6,1 1,3,1 1,0,1 1,0,2"},
+	{"h45", Skill::Nightmare, "1,0,0 2,1,1 1,0,0 2,1,1 0,1,2 wait wait wait wait 0,2,0 wait wait wait wait 2,3,0 0,3,1 2,3,0 0,3,1 1,4,2 2,4,1 0,4,2 2,4,1 2,5,1 0,5,2 2,6,2 wait 2,7,0 1,7,2 0,7,0 1,6,1 1,3,1 1,0,1 2,0,2"},
+	{"h47", Skill::Normal, "6,0,6 9,0,6 6,0,6 3,0,6 1,0,7 0,0,8 1,0,6 1,0,3 2,0,1 3,0,0 5,0,1 7,0,0 9,0,1 9,0,4 9,1,6 7,1,7 4,1,7 1,1,7 1,1,4 2,2,5 4,2,6 6,2,5 6,3,3 5,3,5 6,2,6 3,2,6 2,2,4 1,1,5 2,1,7 5,1,7 8,1,7 9,1,5 9,0,3 8,0,1 5,0,1 2,0,1 1,0,3 1,0,6 4,0,6 6,0,7"},
+	{"h47", Skill::Nightmare, "6,0,6 9,0,6 6,0,6 3,0,6 1,0,7 0,0,8 1,0,6 1,0,3 2,0,1 3,0,0 5,0,1 7,0,0 9,0,1 9,0,4 9,1,6 7,1,7 4,1,7 1,1,7 1,1,4 2,2,5 4,2,6 6,2,5 6,3,3 5,3,5 6,2,6 3,2,6 2,2,4 1,1,5 2,1,7 5,1,7 8,1,7 9,1,5 9,0,3 8,0,1 5,0,1 2,0,1 1,0,3 1,0,6 4,0,6 5,0,8 6,0,8"},
 };
+
+const Walkthrough* findWalkthrough(const Level& level, Skill skill) {
+	const auto isIt = [&](const Walkthrough& plan) { return plan.level == level.id && plan.skill == skill; };
+	const auto found = std::find_if(std::begin(kWalkthroughs), std::end(kWalkthroughs), isIt);
+	return found == std::end(kWalkthroughs) ? nullptr : &*found;
+}
 
 // Con esa dificultad se puede llegar a la salida, aunque lo atrapen por el camino.
 void checkCampaign(Skill skill) {
@@ -120,9 +138,8 @@ void checkCampaign(Skill skill) {
 		Blueprint blueprint = createBlueprint(level);
 		blueprint.skill = skill;
 		Session session(blueprint);
-		const auto isIt = [&](const Walkthrough& plan) { return plan.level == level.id && plan.skill == skill; };
-		const auto* plan = std::find_if(std::begin(kWalkthroughs), std::end(kWalkthroughs), isIt);
-		CHECK((plan != std::end(kWalkthroughs) ? Bot(session).play(plan->steps) : reachDoorstep(session, level) && leave(session)));
+		const Walkthrough* plan = findWalkthrough(level, skill);
+		CHECK((plan ? Bot(session).play(plan->steps) : reachDoorstep(session, level) && leave(session)));
 		CHECK(session.isFinished());
 	}
 }
@@ -147,7 +164,7 @@ TEST_CASE("Todos los niveles se pueden terminar con las tres estrellas") {
 		Session full(level);
 		CHECK((level.drawing || static_cast<int>(full.crystals().size()) == level.crystals));
 		Bot fullBot(full);
-		if (level.id == "h05" || level.id == "h26" || level.id == "h27" || level.id == "h37") {
+		if (level.id == "h05" || level.id == "h26" || level.id == "h27" || level.id == "h37" || level.id == "h44" || level.id == "h45") {
 			REQUIRE(reachDoorstep(full, level)); // de paso, los coge todos
 		}
 		if (level.id == "h21") {

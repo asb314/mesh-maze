@@ -18,10 +18,6 @@ static_assert(std::size(kLanguageNames) == kLanguageCount);
 constexpr int kLevelColumns = 5;
 constexpr int kFilesPerPage = 17; // caben veinte casillas: las otras tres son botones
 
-int countChapters() {
-	return chapterOf(static_cast<int>(campaignLevels().size()) - 1) + 1;
-}
-
 std::string yesOrNo(bool value) {
 	return value ? tr("Yes") : tr("No");
 }
@@ -818,6 +814,15 @@ std::vector<int> App::listedLevels(int chapter) const {
 		}
 	}
 	return levels;
+}
+
+// Cuántos niveles salen. El último, donde solo hay un laberinto oculto, cuando se ha encontrado.
+int App::countChapters() const {
+	int count = chapterOf(static_cast<int>(campaignLevels().size()) - 1) + 1;
+	while (count > 1 && listedLevels(count - 1).empty()) {
+		--count;
+	}
+	return count;
 }
 
 // Pasa a otro nivel y elige uno de sus laberintos. Del último se vuelve al primero.
