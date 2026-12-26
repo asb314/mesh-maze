@@ -280,6 +280,35 @@ TEST_CASE("El editor pone y quita cámaras, y avisa si no hay vigilantes") {
 	CHECK(std::any_of(problems.begin(), problems.end(), isComplaint));
 }
 
+TEST_CASE("En la campaña hay cámaras en la prisión, y en ningún otro nivel") {
+	for (const Level& level : campaignLevels()) {
+		CAPTURE(level.name);
+		CHECK(Session(level).cameras().size() == (level.id == "h42" ? 3 : 0));
+	}
+}
+
+TEST_CASE("En la prisión, a quien va derecho lo pilla alguna cámara, salga cuando salga") {
+	const auto level = std::find_if(campaignLevels().begin(), campaignLevels().end(), [](const Level& l) { return l.id == "h42"; });
+	REQUIRE(level != campaignLevels().end());
+	for (int delay = 0; delay < 12; ++delay) {
+		CAPTURE(delay);
+		Session session(*level);
+		for (int frame = 0; frame < delay * 120; ++frame) {
+			session.step({0.001, 0, false, false}, 1.0 / 120); // apenas se mueve: solo para que corra el tiempo
+		}
+		Bot bot(session);
+		int alarms = 0;
+		for (int leg = 0; leg < 200 && alarms == 0 && !session.isFinished(); ++leg) {
+			const std::vector<int> path = session.hintPath();
+			bot.goTo(path.size() > 1 ? path[1] : session.currentCell());
+			for (const GameEvent event : session.takeEvents()) {
+				alarms += event == GameEvent::CameraAlarm;
+			}
+		}
+		CHECK(alarms > 0);
+	}
+}
+
 TEST_CASE("Las cámaras al azar caben, ven bastante, están lejos del inicio y no mueven lo demás") {
 	int found = 0;
 	for (int number = 0; number < 120; ++number) {

@@ -78,6 +78,7 @@ const std::vector<Level>& campaignLevels() {
 		{.id = "h39", .name = "The gardens", .tip = "Splash on one side of the pond and go in by the other. The green water takes hearts, and fountains give them back.", .drawing = kGardensDrawing},
 		{.id = "h40", .name = "The factory", .tip = "When the lights go out, cross. When a crusher goes up, run. And whoever runs after you never looks up.", .drawing = kFactoryDrawing},
 		{.id = "h41", .name = "The mine", .tip = "The river goes round and round: ride it, and count your air. Nobody gets out until everybody is with you.", .drawing = kMineDrawing},
+		{.id = "h42", .name = "The prison", .tip = "The cameras take turns to look down each corridor. Wait inside a cell until they look away, and don't leave without the prisoner.", .drawing = kPrisonDrawing},
 		{.id = "h32", .name = "The lair", .tip = "The exit is closed until the colossus falls. Take cover behind the pillars: it throws three in a row.", .drawing = kLairDrawing},
 		{.id = "h38", .name = "The screen saver", .tip = "Bricks, one floor and a rat, like on the computers of 1995. Nobody is after you here.", .drawing = kSaverDrawing, .hiddenBehind = "h36"},
 	};

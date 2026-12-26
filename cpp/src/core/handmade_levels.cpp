@@ -2654,4 +2654,150 @@ lamp 8,2,7 up 1
 puddle 6,2,7 down 3
 )";
 
+// La prisión. Una cámara vigila la galería de las celdas, otra la de abajo y otra la planta de los vigilantes, donde está la llave.
+// Cada celda es un sitio donde no ven: se espera dentro a que miren a otro lado. A quien va derecho lo pillan siempre.
+const char* const kPrisonDrawing = R"(mesh-maze 1
+gravity: yes
+name: The prison
+tip: The cameras take turns to look down each corridor. Wait inside a cell until they look away, and don't leave without the prisoner.
+seed: h42
+clever: yes
+guard 1: route 7,1,4 7,1,1 12,1,1 12,1,4
+guard 2: route 3,2,4 7,2,4 7,2,7 3,2,7
+
+floor 1
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |             1        ^|
++---+---+---+---+---+---+   +---+---+---+---+   +
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+   +---+---+---+---+   +
+|   | S |   |   |   |   |   |   | T |   |   |   |
++---+   +---+   +---+   +   +---+   +---+   +   +
+|                         w                     |
++---+---+   +---+   +---+   +---+   +---+-A-+   +
+|   |   |   |   |   |   |   |   | * |   | Y |   |
++---+---+---+---+---+---+   +---+---+---+---+   +
+|   |   |   | * |   |   |   |   |   |   |   |   |
++---+---+---+   +---+---+   +---+---+---+---+   +
+|  ^                      w                   E |
++---+---+---+---+---+---+---+---+---+---+---+---+
+
+floor 2
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |               |
++---+---+---+---+---+---+---+---+   +---+---+   +
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+   +---+---+   +
+|   |   |   |   | * |   |   |   |   |   |   |   |
++---+---+---+---+   +---+---+---+   +---+---+   +
+| a                       w                     |
++---+---+   +---+---+---+   +---+---+   +---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+   +---+---+---+   +---+---+   +---+---+
+|   |   | 2 |   | * |   |   |   |   | P |   |   |
++---+---+   +---+   +---+   +---+---+---+---+---+
+|                           |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+
+
+walls 1
+MMMMMMMMMMMM
+MMMMMMMMMMMM
+SSSSSSSSSSSS
+SSSSSSSSSSSS
+SSSSSSSSSSSS
+MMMMMMMMMMMM
+MMMMMMMMMMMM
+
+walls 2
+BBBBBBBBBBBB
+BBBBBBBBBBBB
+BBBBBBBBBBBB
+BBBBBBBBBBBB
+BBBBBBBBBBBB
+BBBBBBBBBBBB
+BBBBBBBBBBBB
+
+lights 1
+------------
+------------
+------------
+............
+------.-----
+------.-----
+------.-----
+
+lights 2
+------------
+------------
+------------
+........----
+------------
+------------
+------------
+
+objects
+crate 7,1,1 north 3
+crate 8,1,1 north 6
+crate 9,1,1 south 6
+crate 12,1,1 north 1
+crate 9,2,1 west 1
+crate 7,1,2 west 1
+barrel 4,1,3 east 5
+barrel 11,1,3 east 3
+barrel 2,2,4 south 3
+barrel 4,2,4 north 3
+crate 5,2,4 south 3
+barrel 10,2,4 north 2
+barrel 3,1,5 south 5
+crate 3,2,5 east 1
+crate 7,1,6 east 6
+crate 12,1,6 west 5
+barrel 5,2,6 east 4
+crate 10,2,6 west 3
+crate 7,1,7 south 4
+barrel 9,1,7 north 1
+crate 2,2,7 north 4
+barrel 7,2,7 south 2
+outlet 7,1,1 west 1
+sconce 11,1,1 north 5
+sconce 12,2,1 east 5
+outlet 12,1,2 west 4
+lamp 9,2,2 up 6
+lamp 7,1,3 up 5
+sconce 11,1,3 north 6
+sconce 5,2,3 east 4
+sconce 9,2,3 east 6
+drain 8,1,4 down 6
+drain 11,1,4 down 6
+sconce 12,1,4 east 2
+lamp 1,2,4 up 1
+sconce 2,2,4 north 3
+drain 4,2,4 down 6
+drain 7,2,4 down 3
+drain 11,2,4 down 6
+sconce 12,2,4 south 5
+sconce 7,1,5 east 3
+drain 7,1,6 down 1
+drain 12,1,6 down 6
+lamp 5,2,6 up 6
+outlet 7,2,6 west 2
+lamp 10,2,6 up 4
+drain 3,1,7 down 4
+lamp 5,1,7 up 4
+sconce 8,1,7 south 6
+lamp 10,1,7 up 6
+lamp 1,2,7 up 5
+sconce 4,2,7 south 4
+lamp 5,2,7 up 6
+drain 6,2,7 down 3
+puddle 7,1,1 down 5
+puddle 2,1,4 down 6
+puddle 3,1,4 down 6
+puddle 9,1,4 down 5
+puddle 12,1,4 down 6
+puddle 2,2,4 down 5
+puddle 10,2,5 down 4
+puddle 7,2,6 down 6
+)";
+
 } // namespace meshmaze

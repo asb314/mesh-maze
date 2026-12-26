@@ -263,7 +263,7 @@ cpp/
 - `App` tiene los trucos (`Cheats`) y se los pasa a `Session`, que aplica los de la partida. La velocidad y el mapa
   entero los aplica `App`.
 - `progress.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Van por nombre
-  interno (`n01` a `n21`, generados; `h01` a `h41`, hechos a mano), así que se puede cambiar el orden, y con la dificultad detrás si no es la
+  interno (`n01` a `n21`, generados; `h01` a `h42`, hechos a mano), así que se puede cambiar el orden, y con la dificultad detrás si no es la
   normal (`n01-nightmare`). Los niveles propios van igual, con un número sacado de su contenido.
 - `ghosts/*.txt`: la mejor partida de cada laberinto: de cuál es y, en cada línea, el sitio y el giro en centésimas.
 - `recordings/*.txt`: las partidas grabadas: título, fecha, tiempo y estrellas; una orden por línea (`s` pasos, `t` giros, `k` dónde
