@@ -18,11 +18,12 @@ struct LocalNetwork {
 // Las que salen a otras redes, delante.
 std::vector<LocalNetwork> listNetworks();
 
-// Contesta a quien busca, mientras se espera a alguien.
+// Contesta a quien busca, mientras quepa alguien más.
 class Beacon {
 public:
 	Beacon(const std::string& name, int gamePort, int searchPort, bool isLocal);
 	~Beacon();
+	void setPeople(int count) { m_people = count; } // cuántas personas hay ya
 	void update();
 	int port() const; // 0 si no se ha podido: aún se puede entrar escribiendo la dirección
 
@@ -31,6 +32,7 @@ private:
 	std::unique_ptr<Socket> m_socket;
 	std::string m_name;
 	int m_gamePort;
+	int m_people = 1;
 };
 
 // Y quien busca.
@@ -40,6 +42,7 @@ public:
 		std::string name; // de quien la ha creado
 		std::string address;
 		int port = 0;
+		int people = 1; // las que hay ya
 		double age = 0; // segundos desde que contestó por última vez
 	};
 

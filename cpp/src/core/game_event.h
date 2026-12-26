@@ -16,7 +16,8 @@ enum class GameEvent {
 	BottlesTaken, BottleThrown, BottleBroken, Drank, DoorTick, LightsChanged, Crushed,
 	SurvivorJoined, SurvivorScared, CameraSpotted, CameraAlarm,
 	MaskTaken, MaskMoved, GasBreathed, Gassed, Suffocated,
-	PartnerCaught, PartnerAtExit, ExitWaiting, // en compañía: han atrapado a la otra persona, ha llegado a la salida, o la esperan en ella
+	PartnerCaught, PartnerAtExit, PartnerGone, // en compañía: han atrapado a otra persona, ha llegado a la salida o se ha ido (ver Player::newsFrom)
+	ExitWaiting,							   // y ha llegado a la salida, pero falta alguien
 };
 
 } // namespace meshmaze

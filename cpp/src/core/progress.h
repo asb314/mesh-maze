@@ -58,7 +58,7 @@ struct Progress {
 	std::map<std::string, LevelRecord> levels; // por Level::id
 	DailyRecord daily;
 	std::string player; // el último nombre que se ha puesto (score.h)
-	std::string partnerAddress; // la última que se ha escrito para jugar con otra persona
+	std::string partnerAddress; // la última que se ha escrito para unirse a una partida
 	Settings settings;
 	Skill skill = Skill::Normal; // la de la campaña: cada una tiene sus propias estrellas y sus tiempos
 	Difficulty difficulty = Difficulty::Medium; // la de los laberintos al azar

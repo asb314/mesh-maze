@@ -131,8 +131,8 @@ void FloorMap::draw(Canvas& canvas, const Session& session, const std::vector<in
 		}
 	}
 	for (int number = 0; number < session.playerCount(); ++number) {
-		const Color3& color = palette::kPartner;
-		if (number != session.watched()) {
+		const Color3& color = palette::kPlayers[number];
+		if (number != session.watched() && !session.player(number).isGone) {
 			marks.arrows.push_back({session.player(number).position, session.player(number).look.yaw, {color[0], color[1], color[2]}});
 		}
 	}

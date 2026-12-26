@@ -37,7 +37,7 @@ public:
 	void showFallenBoss();
 	void showTeleport();			// acaba de aparecer en otro sitio
 	void showSpeech(Phrase phrase);	// lo que acaba de decir alguien; sale aparte, encima de los avisos
-	void showNews(const std::string& text); // lo que ha hecho el código que ha escrito, o lo que le ha pasado a la otra persona
+	void showNews(const std::string& text); // lo que ha hecho el código que ha escrito, o lo que le ha pasado a otra persona
 	void update(double seconds, const Session& session);
 
 	// `tip` es el consejo del nivel, ya en el idioma del jugador; vacío, si no tiene.

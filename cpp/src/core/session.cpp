@@ -177,7 +177,9 @@ Session::Session(const Blueprint& blueprint, int players)
 void Session::forEach(const std::function<void()>& act) {
 	const int watched = m_who;
 	for (m_who = 0; m_who < playerCount(); ++m_who) {
-		act();
+		if (!me().isGone) {
+			act();
+		}
 	}
 	m_who = watched;
 }
@@ -191,9 +193,10 @@ int Session::findPlayer(const std::function<bool()>& test) {
 
 // La persona que está más cerca de ese punto.
 int Session::nearestTo(const Vec3& point) const {
-	int nearest = 0;
+	int nearest = 0; // la primera está siempre
 	for (int number = 1; number < playerCount(); ++number) {
-		nearest = length(m_players[number].position - point) < length(m_players[nearest].position - point) ? number : nearest;
+		const bool isNearer = !m_players[number].isGone && length(m_players[number].position - point) < length(m_players[nearest].position - point);
+		nearest = isNearer ? number : nearest;
 	}
 	return nearest;
 }
@@ -212,6 +215,30 @@ void Session::tellAll(GameEvent event) {
 	}
 }
 
+void Session::tellOthers(GameEvent event) {
+	for (Player& player : m_players) {
+		if (&player != &me()) {
+			player.events.push_back(event);
+			player.newsFrom = m_who;
+		}
+	}
+}
+
+void Session::leave() {
+	if (m_who == 0 || me().isGone) {
+		return;
+	}
+	tellOthers(GameEvent::PartnerGone);
+	me().isGone = true;
+	const int heir = nearestTo(me().position);
+	m_friendLeader = m_friendLeader == m_who ? heir : m_friendLeader;
+	m_idolBearer = m_idolBearer == m_who ? heir : m_idolBearer;
+	std::vector<int>& line = m_players[heir].line;
+	line.insert(line.end(), me().line.begin(), me().line.end());
+	me().line.clear();
+	releaseHunters();
+}
+
 // Al empezar, y cada vez que lo atrapa un vigilante.
 void Session::standAtStart() {
 	me().cell = m_maze.start;
@@ -219,9 +246,12 @@ void Session::standAtStart() {
 	me().walker.position = standIn(m_maze, me().cell);
 	me().position = hasGravity() ? me().walker.position : centerOf(m_maze.cellOf(me().cell));
 	lookAtOpening();
-	if (m_who > 0) { // al lado de la primera, y no en el mismo sitio, si cabe
-		for (const double side : {0.24, -0.24}) {
-			const Vec3 beside = me().position + basisOf({me().look.yaw, 0}).right * side;
+	if (m_who > 0) { // al lado de la primera, y no en el mismo sitio, si cabe: a la derecha, a la izquierda, detrás...
+		constexpr double kApart = 0.24;
+		const Basis basis = basisOf({me().look.yaw, 0});
+		const Vec3 sides[] = {basis.right * kApart, basis.right * -kApart, basis.forward * -kApart, basis.forward * kApart};
+		for (std::size_t i = 0; i < std::size(sides); ++i) {
+			const Vec3 beside = me().position + sides[(m_who - 1 + i) % std::size(sides)];
 			if (!hitsWall(m_walls, beside, hasGravity() ? kWalkBody : kFlyBody) && !(m_maze.hasLink(me().cell, Down) && isInHatch(beside))) {
 				me().position = me().walker.position = beside;
 				break;
@@ -896,10 +926,8 @@ void Session::sendToStart(GameEvent reason) {
 	++m_timesCaught;
 	m_wasHurt = true;
 	tell(reason);
-	for (Player& player : m_players) {
-		if (&player != &me() && reason != GameEvent::TimeOut) { // en ese caso vuelven todos
-			player.events.push_back(GameEvent::PartnerCaught);
-		}
+	if (reason != GameEvent::TimeOut) { // en ese caso vuelven todos
+		tellOthers(GameEvent::PartnerCaught);
 	}
 	me().hearts = std::max(me().hearts, fullHearts());
 	me().heat = 0;
@@ -924,7 +952,12 @@ void Session::sendToStart(GameEvent reason) {
 		m_survivors[index].comeTo(layout(), me().cell);
 	}
 	chooseRescue();
-	for (std::size_t i = 0; i < m_guards.size(); ++i) { // los que iban a por él, a su sitio
+	releaseHunters();
+}
+
+// Los que iban a por él, a su sitio.
+void Session::releaseHunters() {
+	for (std::size_t i = 0; i < m_guards.size(); ++i) {
 		if (m_preys[i] == m_who) {
 			m_guards[i].reset(m_maze);
 		}
@@ -1876,16 +1909,14 @@ void Session::touchThings() {
 	if (!me().isAtExit) {
 		return;
 	}
-	const bool areAllHere = std::all_of(m_players.begin(), m_players.end(), [&](const Player& player) { return player.cell == me().cell; });
+	const bool areAllHere = std::all_of(m_players.begin(), m_players.end(), [&](const Player& player) { return player.isGone || player.cell == me().cell; });
 	if (!isExitClosed() && areAllHere) {
 		m_finished = true;
 		tellAll(GameEvent::ExitReached);
 	} else if (!wasAtExit) { // solo al llegar
 		tell(isExitClosed() ? GameEvent::ExitBlocked : GameEvent::ExitWaiting);
-		for (Player& player : m_players) {
-			if (&player != &me() && !isExitClosed()) {
-				player.events.push_back(GameEvent::PartnerAtExit);
-			}
+		if (!isExitClosed()) {
+			tellOthers(GameEvent::PartnerAtExit);
 		}
 	}
 }
@@ -2130,7 +2161,7 @@ void Session::touchDoors(double seconds) {
 		const auto isNear = [&](const auto& someone) {
 			return isAtDoor(m_maze, door.cell, door.direction, hasGravity(), someone.position(), kPlainDoorReach);
 		};
-		const auto isPlayerNear = [&](const Player& player) { return isAtDoor(m_maze, door.cell, door.direction, hasGravity(), player.position, kPlainDoorReach); };
+		const auto isPlayerNear = [&](const Player& player) { return !player.isGone && isAtDoor(m_maze, door.cell, door.direction, hasGravity(), player.position, kPlainDoorReach); };
 		const auto isAliveNear = [&](const auto& someone) { return someone.isAlive() && isNear(someone); };
 		const bool isPushed = std::any_of(m_players.begin(), m_players.end(), isPlayerNear) || std::any_of(m_guards.begin(), m_guards.end(), isAliveNear) ||
 							  std::any_of(m_spiderlings.begin(), m_spiderlings.end(), isAliveNear) || std::any_of(m_characters.begin(), m_characters.end(), isNear) || (m_friend && isNear(*m_friend)) ||

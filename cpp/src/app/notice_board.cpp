@@ -340,7 +340,7 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		flash(m_hurtLeft - kHurtSeconds + 0.5, 0.7);
 		show(describeHurt(m_hurtBy, session.hearts()), m_hurtLeft);
 	} else if (session.isWaiting()) {
-		show(tr("You have made it to the exit! The maze ends when you are both here"), 1);
+		show(tr("You have made it to the exit! The maze ends when everybody is here"), 1);
 	} else if (m_gasLeft > 0 && session.isByGas() && !session.isMaskOn() && !session.hasPower(Power::Suit)) {
 		show(session.hasMask() ? tr("Toxic gas · {mask}: put the gas mask on") : tr("Toxic gas! Don't stay in it: there has to be a gas mask somewhere"), m_gasLeft);
 	} else if (m_armorLeft > 0) {

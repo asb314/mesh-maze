@@ -114,7 +114,7 @@ void runScript(SDL_Window* window, const Arguments& arguments) {
 		},
 	};
 	app.draw();
-	Uint64 next = 0; // cuándo toca el próximo fotograma, si hay otra persona al otro lado
+	Uint64 next = 0; // cuándo toca el próximo fotograma, si hay alguien al otro lado
 	while (app.isRunning() && script.advance(actions, kFrameSeconds)) {
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {

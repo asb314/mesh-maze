@@ -90,6 +90,9 @@ public:
 	const Player& player(int number) const { return m_players[number]; }
 	int watched() const { return m_who; }
 	void watch(int number) { m_who = number; }
+	// La persona a la que se mira se va a mitad de la partida: sigue sin ella. Lo que era de todos se lo queda la más cercana. La primera no
+	// se puede ir: es la que ha creado la partida.
+	void leave();
 	// ¿Está en la salida, esperando a que lleguen los demás? Ahí no le pasa nada.
 	bool isWaiting() const { return playerCount() > 1 && me().isAtExit && !isExitClosed(); }
 
@@ -315,6 +318,7 @@ private:
 	void tell(GameEvent event) { me().events.push_back(event); }
 	void tellNear(GameEvent event);
 	void tellAll(GameEvent event);
+	void tellOthers(GameEvent event); // a las demás, de ella
 
 	void placeGuards();
 	void placeThings(const CornerList& corners);
@@ -372,6 +376,7 @@ private:
 	bool isSeenBy(const SecurityCamera& camera) const;
 	void stepSpiderlings(double seconds);
 	void sendToStart(GameEvent reason);
+	void releaseHunters();
 	bool isUntouchable() const { return m_cheats.has(Cheat::God) || m_cheats.has(Cheat::Flight); }
 	bool isSafe() const { return me().cell == m_maze.start || isUntouchable() || isWaiting(); }
 	void shoot();

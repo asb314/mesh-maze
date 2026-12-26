@@ -62,7 +62,8 @@ constexpr int kWidestSheet = 8192;	   // y lo ancha que puede ser una hoja: las 
 // De qué color se tiñe lo verde de cada una, para que no salgan todas iguales. Es el truco de DOOM para distinguir a los
 // jugadores.
 constexpr Color3 kDyes[kFigureVariants] = {{0, 1, 0}, {0.2f, 0.45f, 1.1f}, {1, 0.6f, 0.1f}};
-constexpr Color3 kPlayerDyes[] = {{1.8f, 1.8f, 1.8f}, {0.5f, 1.2f, 2.2f}}; // quien juega aquí y, si son dos, la otra persona
+// Quien juega a solas y, si son varias, cada una (ver palette::kPlayers).
+constexpr Color3 kPlayerDyes[] = {{1.8f, 1.8f, 1.8f}, {0.4f, 1.8f, 0.7f}, {0.5f, 1.2f, 2.2f}, {2.2f, 1.1f, 0.3f}, {2.2f, 0.9f, 1.8f}};
 constexpr Color3 kGhostDye = {0.6f, 1.1f, 1.3f};
 
 int wallModeOf(const Scene& scene) {

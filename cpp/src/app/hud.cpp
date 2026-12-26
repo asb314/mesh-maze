@@ -546,11 +546,11 @@ void drawGoalMarker(Canvas& canvas, const Session& session, const Camera& camera
 	drawMarker(canvas, camera, goal, tr(nameGoal(session)), palette::kGold, session.weapon().has_value());
 }
 
-void drawPartnerMarker(Canvas& canvas, const Session& session, const std::string& name, double blend, const Camera& camera) {
+void drawPartnerMarkers(Canvas& canvas, const Session& session, const std::vector<std::string>& names, double blend, const Camera& camera) {
 	for (int number = 0; number < session.playerCount(); ++number) {
-		if (number != session.watched()) {
-			const Color3& color = palette::kPartner;
-			drawMarker(canvas, camera, session.bodyAt(number, blend) + Vec3{0, 0.4, 0}, name.c_str(), {color[0], color[1], color[2]}, session.weapon().has_value());
+		if (number != session.watched() && !session.player(number).isGone) {
+			const Color3& color = palette::kPlayers[number];
+			drawMarker(canvas, camera, session.bodyAt(number, blend) + Vec3{0, 0.4, 0}, names[number].c_str(), {color[0], color[1], color[2]}, session.weapon().has_value());
 		}
 	}
 }

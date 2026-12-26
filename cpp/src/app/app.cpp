@@ -225,7 +225,7 @@ void App::answerEditor() {
 }
 
 void App::startSession(const Blueprint& blueprint) {
-	if (isTogether() && m_origin != Origin::Test) { // en compañía, los empieza quien ha creado la partida, y para las dos
+	if (isTogether() && m_origin != Origin::Test) { // en compañía, los empieza quien ha creado la partida, y para todas
 		if (const auto maze = m_company->start({m_origin == Origin::Campaign ? m_levelIndex : -1, blueprint})) {
 			beginTogether(*maze);
 		}
@@ -312,7 +312,7 @@ void App::command(const Order& order) {
 	if (order.kind != Order::Kind::Turn) {
 		applyTurn(); // lo que ha girado antes, va antes
 	}
-	if (isInCompany()) { // se cumplirá dentro de unos pasos, a la vez en los dos ordenadores
+	if (isInCompany()) { // se cumplirá dentro de unos pasos, a la vez en todos los ordenadores
 		playSoundOf(order);
 		m_company->game()->command(order);
 		return;
@@ -729,11 +729,15 @@ void App::playEvents(double seconds) {
 			break;
 		case GameEvent::PartnerCaught:
 			m_sounds.play(Sound::Locked);
-			m_notices.showNews(tr("{} has been caught, and is back at the start", m_partner));
+			m_notices.showNews(tr("{} has been caught, and is back at the start", nameInGame(m_session->player(m_session->watched()).newsFrom)));
 			break;
 		case GameEvent::PartnerAtExit:
 			m_sounds.play(Sound::Friend);
-			m_notices.showNews(tr("{} is waiting for you at the exit", m_partner));
+			m_notices.showNews(tr("{} is waiting for you at the exit", nameInGame(m_session->player(m_session->watched()).newsFrom)));
+			break;
+		case GameEvent::PartnerGone:
+			m_sounds.play(Sound::Locked);
+			m_notices.showNews(tr("{} is no longer in the game", nameInGame(m_session->player(m_session->watched()).newsFrom)));
 			break;
 		case GameEvent::ExitWaiting:
 			m_sounds.play(Sound::Friend);
@@ -879,7 +883,7 @@ void App::handleEvent(const SDL_Event& event) {
 		if (m_editor) {
 			m_editor->releaseMouse();
 		}
-		if (!isInCompany()) { // ahí no se para: la otra persona sigue jugando
+		if (!isInCompany()) { // ahí no se para: las demás siguen jugando
 			pause();
 		}
 		break;
@@ -1191,6 +1195,9 @@ void App::typeCode(SDL_Keycode key) {
 void App::goBack() {
 	switch (m_screen) {
 	case Screen::Title:
+		if (isTogether()) {
+			openScreen(Screen::Lobby);
+		}
 		break; // se sale con «Salir», no por pulsar Esc de más
 	case Screen::Playing:
 	case Screen::Map:
@@ -1242,7 +1249,7 @@ void App::goBack() {
 		openScreen(Screen::Join);
 		break;
 	case Screen::Lobby:
-		if (!isTogether()) { // si están juntas, para irse hay que elegirlo
+		if (!isTogether()) { // si hay alguien más, para irse hay que elegirlo
 			leaveCompany();
 		}
 		break;
@@ -1434,7 +1441,7 @@ void App::play(double seconds) {
 	if (m_screen == Screen::PlayerName || m_screen == Screen::Address) {
 		updateTyping();
 	}
-	if (isMenuScreen() && !isInCompany()) { // en compañía no se para nunca
+	if (isMenuScreen() && (!isInCompany() || isLeftAlone())) { // en compañía no se para nunca, salvo que ya se hayan ido todas
 		return;
 	}
 	const bool isClosing = m_screen == Screen::Playing && (m_isZoomHeld || m_heldKeys.contains(SDL_SCANCODE_Z));
@@ -1571,13 +1578,12 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 		}
 	}
 	if (isMap) {
-		// Dónde está el jugador.
-		scene.addCube(m_session->position(), 0.26, 0, palette::kPlayer, 2);
-		scene.addPoint(m_session->position(), palette::kPlayer, 0.3);
+		// Dónde está cada persona.
 		for (int number = 0; number < m_session->playerCount(); ++number) {
-			if (number != m_session->watched()) {
-				scene.addCube(m_session->player(number).position, 0.26, 0, palette::kPartner, 2);
-				scene.addPoint(m_session->player(number).position, palette::kPartner, 0.3);
+			if (const Player& player = m_session->player(number); !player.isGone) {
+				const Color3& color = m_session->playerCount() > 1 ? palette::kPlayers[number] : palette::kPlayer;
+				scene.addCube(player.position, 0.26, 0, color, 2);
+				scene.addPoint(player.position, color, 0.3);
 			}
 		}
 	}
@@ -1633,7 +1639,13 @@ void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 	drawEscapeAlarm(m_canvas, *m_session);
 	drawStatus(m_canvas, *m_session, sessionTitle());
 	drawGuardMarkers(m_canvas, *m_session, camera);
-	drawPartnerMarker(m_canvas, *m_session, m_partner, m_pending / kStepSeconds, camera);
+	if (isInCompany()) {
+		std::vector<std::string> names;
+		for (int number = 0; number < m_session->playerCount(); ++number) {
+			names.push_back(nameInGame(number));
+		}
+		drawPartnerMarkers(m_canvas, *m_session, names, m_pending / kStepSeconds, camera);
+	}
 	if (m_replay) {
 		drawReplayBar();
 	} else if (m_progress.settings.keyLights) {
@@ -1674,7 +1686,7 @@ void App::drawNotices() {
 	m_notices.drawNews(m_canvas);
 	constexpr double kPatience = 0.6; // segundos: un tropiezo de la red no merece un aviso
 	if (isInCompany() && m_company->game()->waited() > kPatience) {
-		drawNotice(m_canvas, tr("Waiting for {}...", m_partner), 320);
+		drawNotice(m_canvas, tr("Waiting for {}...", nameInGame(std::max(0, m_company->game()->missing()))), 320);
 	}
 }
 
@@ -1688,7 +1700,7 @@ std::string App::describe() const {
 		text += " grabacion=" + formatTime(m_replay->seconds(), true) + "/" + formatTime(m_replay->length(), true) + (m_isReplayPaused ? " parada" : "") + (m_isReplayBroken ? " rota" : "");
 	}
 	if (m_company) {
-		text += " compañía=" + std::to_string(static_cast<int>(m_company->state())) + " fin=" + std::to_string(static_cast<int>(m_company->end())) + " con=" + m_company->partner();
+		text += " compañía=" + std::to_string(static_cast<int>(m_company->state())) + " fin=" + std::to_string(static_cast<int>(m_company->end())) + " con=" + listOthers();
 	}
 	if (isInCompany()) {
 		const Lockstep& game = *m_company->game();

@@ -1,9 +1,10 @@
-// La conexión de verdad, entre dos partes de este mismo programa. Todo por 127.0.0.1, que no sale del ordenador.
+// La conexión de verdad, entre varias partes de este mismo programa. Todo por 127.0.0.1, que no sale del ordenador.
 #include "core/level.h"
 #include "net/company.h"
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <functional>
 #include <string>
@@ -16,7 +17,7 @@ namespace {
 constexpr double kFrame = 1.0 / 60;
 constexpr Company::Ports kTestPorts = {.game = 0, .search = 0, .isLocal = true}; // los que estén libres: puede haber varias pruebas a la vez
 
-// Las atiende a las dos hasta que pasa eso, o cinco segundos.
+// Las atiende a todas hasta que pasa eso, o cinco segundos.
 bool waitFor(const std::vector<Company*>& everyone, const std::function<bool()>& isDone, double limit = 5) {
 	const auto start = std::chrono::steady_clock::now();
 	while (std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() < limit) {
@@ -41,16 +42,76 @@ struct Pair {
 	}
 };
 
+// Una que crea la partida y otras que se unen, por este orden.
+struct Group {
+	std::vector<std::unique_ptr<Company>> members;
+	std::vector<Session> sessions;
+
+	explicit Group(const std::vector<std::string>& names) {
+		members.push_back(Company::host(names[0], kTestPorts));
+		for (std::size_t i = 1; i < names.size(); ++i) {
+			REQUIRE(join(names[i]));
+		}
+	}
+	std::vector<Company*> all() const {
+		std::vector<Company*> everyone;
+		for (const auto& member : members) {
+			everyone.push_back(member.get());
+		}
+		return everyone;
+	}
+	// Devuelve si entra, y lo saben todas.
+	bool join(const std::string& name) {
+		members.push_back(Company::join(name, "127.0.0.1", members[0]->port()));
+		return waitFor(all(), [&] { return std::all_of(members.begin(), members.end(), [&](const auto& member) { return member->people().size() == members.size(); }); });
+	}
+	// Empieza un laberinto, y espera a que le llegue a cada una.
+	bool start(int level) {
+		const auto maze = members[0]->start({level, createBlueprint(campaignLevels()[level])});
+		std::size_t ready = 1;
+		const bool isReady = maze && waitFor(all(), [&] {
+			for (std::size_t i = 1; i < members.size(); ++i) {
+				ready += members[i]->takeMaze().has_value();
+			}
+			return ready == members.size();
+		});
+		sessions.assign(members.size(), Session(createBlueprint(campaignLevels()[level]), static_cast<int>(members.size())));
+		for (std::size_t i = 0; i < members.size() && isReady; ++i) {
+			sessions[i].watch(members[i]->game()->me());
+		}
+		return isReady;
+	}
+	// Juegan todas las que están en él ese número de pasos más.
+	bool play(int steps) {
+		std::vector<int> goals;
+		for (const auto& member : members) {
+			goals.push_back(member->game() ? member->game()->steps() + steps : 0);
+		}
+		return waitFor(all(), [&] {
+			bool isDone = true;
+			for (std::size_t i = 0; i < members.size(); ++i) {
+				if (Lockstep* game = members[i]->game()) {
+					game->advance(sessions[i], stepOrder({game->steps() % 300 < 200 ? 1.0 : -1.0, 0, false, false}), kFrame);
+					isDone = isDone && game->steps() >= goals[i];
+				}
+			}
+			return isDone;
+		});
+	}
+};
+
+using Names = std::vector<std::string>;
+
 } // namespace
 
 TEST_CASE("Se encuentran, se dicen cómo se llaman y juegan la misma partida") {
 	Pair pair;
 	REQUIRE(pair.host->state() == Company::State::Waiting);
 	REQUIRE(pair.meet());
-	CHECK(pair.host->partner() == "Leo");
-	CHECK(pair.guest->partner() == "Ana");
-	CHECK(pair.host->me() == 0);
-	CHECK(pair.guest->me() == 1);
+	CHECK(pair.host->people() == Names{"Ana", "Leo"});
+	CHECK(pair.guest->people() == Names{"Ana", "Leo"});
+	CHECK(pair.host->place() == 0);
+	CHECK(pair.guest->place() == 1);
 
 	for (const int level : {30, 2}) { // y al acabar uno, otro
 		const auto here = pair.host->start({level, createBlueprint(campaignLevels()[level])});
@@ -68,8 +129,9 @@ TEST_CASE("Se encuentran, se dicen cómo se llaman y juegan la misma partida") {
 			pair.guest->game()->advance(second, stepOrder({frames % 300 < 200 ? 1.0 : -1.0, 0, false, false}), kFrame);
 			return pair.host->game()->steps() > 240 && pair.guest->game()->steps() > 240;
 		}));
-		CHECK_FALSE(pair.host->game()->isBroken());
-		CHECK_FALSE(pair.guest->game()->isBroken());
+		CHECK(pair.host->nameInGame(1) == "Leo");
+		CHECK_FALSE(pair.host->game()->isBroken(1));
+		CHECK_FALSE(pair.guest->game()->isBroken(0));
 	}
 
 	pair.host->stop();
@@ -78,39 +140,91 @@ TEST_CASE("Se encuentran, se dicen cómo se llaman y juegan la misma partida") {
 	CHECK(pair.guest->state() == Company::State::Together);
 }
 
-TEST_CASE("Si una se va, la otra se entera; y una tercera no cabe") {
-	Pair pair;
-	REQUIRE(pair.meet());
-	const auto third = Company::join("Eva", "127.0.0.1", pair.host->port());
-	REQUIRE(waitFor({pair.host.get(), pair.guest.get(), third.get()}, [&] { return third->state() == Company::State::Over; }));
-	CHECK(third->end() == Company::End::Full);
-	CHECK(pair.host->state() == Company::State::Together);
+TEST_CASE("Caben cuatro, y una quinta no") {
+	Group group({"Ana", "Leo", "Eva", "Ivo"});
+	for (std::size_t i = 0; i < 4; ++i) {
+		CHECK(group.members[i]->people() == Names{"Ana", "Leo", "Eva", "Ivo"});
+		CHECK(group.members[i]->place() == static_cast<int>(i));
+	}
+	const auto fifth = Company::join("Mar", "127.0.0.1", group.members[0]->port());
+	std::vector<Company*> everyone = group.all();
+	everyone.push_back(fifth.get());
+	REQUIRE(waitFor(everyone, [&] { return fifth->state() == Company::State::Over; }));
+	CHECK(fifth->end() == Company::End::Full);
+	CHECK(group.members[0]->people().size() == 4);
 
-	pair.guest.reset();
-	REQUIRE(waitFor({pair.host.get()}, [&] { return pair.host->state() == Company::State::Over; }));
-	CHECK(pair.host->end() == Company::End::Left);
+	REQUIRE(group.start(12));
+	REQUIRE(group.play(240));
+	for (std::size_t i = 0; i < 4; ++i) {
+		CHECK(group.members[i]->game()->me() == static_cast<int>(i));
+		CHECK(group.members[i]->game()->players() == 4);
+		CHECK_FALSE(group.members[i]->game()->isBroken(i == 0 ? 3 : 0));
+	}
 }
 
-TEST_CASE("Si las dos partidas dejan de ser la misma, se para y se dice") {
-	Pair pair;
-	REQUIRE(pair.meet());
-	const auto here = pair.host->start({0, createBlueprint(campaignLevels()[0])});
-	REQUIRE(here);
-	REQUIRE(waitFor({pair.host.get(), pair.guest.get()}, [&] { return pair.guest->takeMaze().has_value(); }));
-	Session first(here->blueprint, 2);
-	Session second(here->blueprint, 2);
-	second.turn(0.1, 0); // algo que solo ha pasado en uno de los dos ordenadores
-	const auto isOver = [](const std::unique_ptr<Company>& company) { return company->state() == Company::State::Over; };
-	CHECK(waitFor({pair.host.get(), pair.guest.get()}, [&] {
-		for (const auto& [company, session] : {std::pair(pair.host.get(), &first), std::pair(pair.guest.get(), &second)}) {
-			if (Lockstep* game = company->game()) {
-				game->advance(*session, stepOrder({1, 0, false, false}), kFrame);
-			}
-		}
-		return isOver(pair.host) && isOver(pair.guest);
-	}));
-	CHECK(pair.host->end() == Company::End::OutOfSync);
-	CHECK(pair.guest->end() == Company::End::OutOfSync);
+TEST_CASE("Quien se une a medias espera al siguiente laberinto; si alguien se va, las demás siguen") {
+	Group group({"Ana", "Leo", "Eva"});
+	REQUIRE(group.start(3));
+	REQUIRE(group.play(60));
+	REQUIRE(group.join("Ivo"));
+	CHECK(group.members[3]->game() == nullptr);
+	CHECK(group.members[3]->isPlaying());
+	REQUIRE(group.play(60)); // y a las que juegan no les afecta
+
+	group.members[1].reset(); // Leo se va
+	group.members.erase(group.members.begin() + 1);
+	group.sessions.erase(group.sessions.begin() + 1);
+	REQUIRE(group.play(240));
+	for (const int who : {0, 1}) {
+		CHECK(group.sessions[who].player(1).isGone);
+		CHECK_FALSE(group.sessions[who].player(2).isGone);
+		CHECK(group.members[who]->nameInGame(2) == "Eva"); // cada una sigue siendo la que era
+	}
+	CHECK(group.members[2]->people() == Names{"Ana", "Eva", "Ivo"});
+
+	REQUIRE(group.start(4)); // y en el siguiente entra Ivo
+	CHECK(group.members[1]->game()->me() == 1);
+	CHECK(group.members[2]->game()->me() == 2);
+	REQUIRE(group.play(120));
+}
+
+TEST_CASE("Si se van todas, quien ha creado la partida puede acabar el laberinto, y luego vuelve a esperar") {
+	Group group({"Ana", "Leo"});
+	REQUIRE(group.start(3));
+	REQUIRE(group.play(60));
+	group.members.pop_back();
+	REQUIRE(group.play(240));
+	CHECK(group.sessions[0].player(1).isGone);
+	Company& host = *group.members[0];
+	CHECK(host.state() == Company::State::Together);
+	host.stop();
+	CHECK(host.state() == Company::State::Waiting);
+	REQUIRE(group.join("Eva"));
+	REQUIRE(group.start(5));
+	CHECK(group.play(60));
+}
+
+TEST_CASE("Si se va quien ha creado la partida, se acaba para todas") {
+	Group group({"Ana", "Leo", "Eva"});
+	REQUIRE(group.start(3));
+	REQUIRE(group.play(30));
+	group.members.erase(group.members.begin());
+	REQUIRE(waitFor(group.all(), [&] { return std::all_of(group.members.begin(), group.members.end(), [](const auto& member) { return member->state() == Company::State::Over; }); }));
+	CHECK(group.members[0]->end() == Company::End::Left);
+	CHECK(group.members[1]->end() == Company::End::Left);
+}
+
+TEST_CASE("Si la partida de alguien deja de ser la misma, deja de jugar, y se le dice") {
+	Group group({"Ana", "Leo", "Eva"});
+	REQUIRE(group.start(0));
+	group.sessions[1].turn(0.1, 0); // algo que solo ha pasado en su ordenador
+	REQUIRE(group.play(240));
+	const auto isOver = [&] { return group.members[1]->state() == Company::State::Over; };
+	CHECK(waitFor(group.all(), isOver));
+	CHECK(group.members[1]->end() == Company::End::OutOfSync);
+	REQUIRE(group.play(240));
+	CHECK(group.sessions[0].player(1).isGone);
+	CHECK(group.members[2]->state() == Company::State::Together);
 }
 
 TEST_CASE("Quien no habla el mismo idioma no entra, y la partida sigue esperando a otra") {
@@ -121,7 +235,7 @@ TEST_CASE("Quien no habla el mismo idioma no entra, y la partida sigue esperando
 	REQUIRE(waitFor({host.get()}, [&] {
 		for (const Connection::Event& event : stranger->poll()) {
 			if (event.kind == Connection::Event::Kind::Joined) {
-				stranger->send({1, 7, 0}, Connection::Channel::Sure); // un saludo de otra versión
+				stranger->send(0, {1, 7, 0}, Connection::Channel::Sure); // un saludo de otra versión
 			} else if (event.kind == Connection::Event::Kind::Left) {
 				farewell = event.farewell;
 			}
@@ -163,7 +277,17 @@ TEST_CASE("Quien busca encuentra las partidas que esperan, y deja de verlas cuan
 	CHECK(finder.games()[0].address == "127.0.0.1");
 	CHECK(finder.games()[0].port == host->port());
 
-	const auto guest = Company::join("Leo", finder.games()[0].address, finder.games()[0].port);
-	REQUIRE(waitFor({host.get(), guest.get()}, [&] { return host->state() == Company::State::Together; }));
-	CHECK(look(0)); // ya son dos
+	CHECK(finder.games()[0].people == 1);
+
+	std::vector<std::unique_ptr<Company>> guests;
+	std::vector<Company*> everyone = {host.get()};
+	for (const std::string name : {"Leo", "Eva", "Ivo"}) {
+		guests.push_back(Company::join(name, finder.games()[0].address, finder.games()[0].port));
+		everyone.push_back(guests.back().get());
+		REQUIRE(waitFor(everyone, [&] { return host->people().size() == everyone.size(); }));
+	}
+	CHECK(look(0)); // ya son cuatro
+	guests.pop_back();
+	CHECK(look(1)); // y vuelve a caber alguien
+	CHECK(finder.games()[0].people == 3);
 }

@@ -13,6 +13,9 @@
 
 namespace meshmaze {
 
+// Las personas que pueden jugar juntas: las mismas que en DOOM.
+inline constexpr int kMostPlayers = 4;
+
 // De qué se calienta o se envenena el jugador.
 enum class Hazard { Fire, Water, Gas };
 
@@ -25,6 +28,8 @@ inline constexpr int kMostHearts = kHearts + 1; // con el corazón extra; si lo 
 // Lo que es de cada persona que juega: dónde está, cómo se encuentra y lo que lleva encima. Lo demás de Session es del laberinto, y
 // en compañía es de todos: las llaves, las puertas, los cristales, el mapa, el reloj...
 struct Player {
+	bool isGone = false; // se ha ido: el laberinto sigue sin ella
+
 	// Dónde está. `previous` es donde estaba en el instante anterior.
 	Vec3 position = {0, 0, 0};
 	Vec3 previous = {0, 0, 0};
@@ -81,6 +86,7 @@ struct Player {
 	int rescue = -1;	   // la celda de la próxima a por la que ir
 
 	std::vector<GameEvent> events; // lo que ha pasado y tiene que oír, ver o saber (ver Session::takeEvents)
+	int newsFrom = 0;			   // de los que hablan de otra persona, de cuál habla el último
 };
 
 } // namespace meshmaze

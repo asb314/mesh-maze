@@ -14,9 +14,11 @@ inline constexpr int kSearchPort = 5030;
 
 // Por qué se corta. Viaja como un número: los nuevos, al final.
 enum class Farewell { Lost, Left, Full, OtherVersion, Nonsense, OutOfSync };
+inline constexpr Farewell kLastFarewell = Farewell::OutOfSync;
 
-// La conexión entre dos ordenadores. La lleva ENet, una biblioteca pensada para juegos: va por UDP, y a la vez sabe si la otra persona sigue
-// ahí, parte los mensajes largos y repite los que no pueden faltar. Fuera de este fichero y de finder.cpp nadie la usa.
+// La conexión de un ordenador con otros: quien crea la partida, con todos; quien se une, solo con el que la ha creado. La lleva ENet, una
+// biblioteca pensada para juegos: va por UDP, y a la vez sabe si cada uno sigue ahí, parte los mensajes largos y repite los que no pueden
+// faltar. Fuera de este fichero y de finder.cpp nadie la usa.
 class Connection {
 public:
 	enum class Channel {
@@ -26,6 +28,7 @@ public:
 	struct Event {
 		enum class Kind { Joined, Message, Left };
 		Kind kind = Kind::Message;
+		int peer = 0; // con cuál: un número que no cambia mientras dure
 		Channel channel = Channel::Sure;
 		Bytes bytes;
 		Farewell farewell = Farewell::Lost;
@@ -40,17 +43,19 @@ public:
 
 	// Lo que ha pasado desde la última vez. Hay que llamarlo en cada fotograma, porque también manda lo que esté pendiente.
 	std::vector<Event> poll();
-	void send(const Bytes& bytes, Channel channel);
-	void close(Farewell farewell);
+	void send(int peer, const Bytes& bytes, Channel channel);
+	// Corta con uno, y le dice por qué. De él ya no llegará nada.
+	void close(int peer, Farewell farewell);
 
 	int port() const;
-	int ping() const; // lo que tardan en ir y volver los mensajes, en milésimas de segundo
+	int ping(int peer) const; // lo que tardan en ir y volver los mensajes, en milésimas de segundo
 
 private:
 	struct Host; // lo de ENet
-	explicit Connection(std::unique_ptr<Host> host);
+	Connection(std::unique_ptr<Host> host, bool isHost);
 
 	std::unique_ptr<Host> m_host;
+	bool m_isHost;
 };
 
 } // namespace meshmaze

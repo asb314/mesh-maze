@@ -129,7 +129,7 @@ void App::openScreen(Screen screen) {
 	if (std::find(std::begin(withoutSession), std::end(withoutSession), screen) != std::end(withoutSession)) {
 		m_session.reset();
 		if (m_company) {
-			m_company->stop(); // la otra persona espera a que se elija otro
+			m_company->stop(); // las demás esperan a que se elija otro
 		}
 		showBackdrop();
 	}
@@ -820,8 +820,8 @@ void App::drawScreen() {
 		break;
 	case Screen::Paused:
 		m_canvas.drawText(tr("Paused"), 48, middle, 120, palette::kText, Align::Center);
-		if (isInCompany()) {
-			m_canvas.drawText(tr("The game goes on: {} is still playing", m_partner), 19, middle, 178, palette::kTextDim, Align::Center);
+		if (isInCompany() && !isLeftAlone()) {
+			m_canvas.drawText(tr("The game goes on. Still playing: {}", listOthers()), 19, middle, 178, palette::kTextDim, Align::Center);
 		}
 		m_menu.placeRows(middle, 206, 360, 616);
 		m_menu.drawRows(m_canvas);
@@ -859,7 +859,7 @@ void App::drawTitle() {
 		subtitle = m_savedGame->title + " · " + formatTime(m_savedGame->seconds);
 	}
 	if (isTogether() && !isOnSkill) {
-		subtitle = tr("You are playing with {}: choose a maze for both", m_partner);
+		subtitle = tr("You are playing with {}: choose a maze for everybody", listOthers());
 	}
 	m_canvas.drawText(subtitle, 22, middle, 152, palette::kTextDim, Align::Center);
 	m_menu.placeRows(middle, 206, 360, 626, 2);
@@ -1208,7 +1208,7 @@ void App::drawWon() {
 	m_menu.placeRows(middle, 398, 360, 694);
 	m_menu.drawRows(m_canvas);
 	if (isTogether() && !m_company->isHost()) {
-		m_canvas.drawText(tr("{} is choosing the next maze", m_partner), 19, middle, 650, palette::kTextDim, Align::Center);
+		m_canvas.drawText(tr("{} is choosing the next maze", nameInGame(0)), 19, middle, 650, palette::kTextDim, Align::Center);
 	}
 
 	// Destello dorado al llegar, que se apaga en un segundo.

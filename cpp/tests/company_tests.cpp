@@ -1,4 +1,4 @@
-// Dos personas en la misma partida.
+// Varias personas en la misma partida.
 #include "bot.h"
 #include "core/blueprint_text.h"
 #include "core/difficulty.h"
@@ -294,6 +294,68 @@ TEST_CASE("Un barril que explota le quita vida a las dos") {
 	CHECK(session.player(1).hearts < session.fullHearts());
 	CHECK(hasHeard(session, 0, GameEvent::Exploded));
 	CHECK(hasHeard(session, 1, GameEvent::Exploded));
+}
+
+TEST_CASE("Caben cuatro, cada una en su sitio, y el laberinto acaba cuando han llegado todas") {
+	Session session(createCorridor(), kMostPlayers);
+	for (int one = 0; one < kMostPlayers; ++one) {
+		CHECK(session.player(one).cell == 0);
+		for (int other = 0; other < one; ++other) {
+			CAPTURE(one);
+			CAPTURE(other);
+			CHECK(length(session.player(one).position - session.player(other).position) > 0.2);
+		}
+	}
+	for (const int who : {2, 0, 3}) {
+		REQUIRE(send(session, who, 11));
+		CHECK_FALSE(session.isFinished());
+		CHECK(session.player(1).newsFrom == who);
+	}
+	REQUIRE(send(session, 1, 11));
+	CHECK(session.isFinished());
+}
+
+TEST_CASE("Si alguien se va, los demás siguen: ya no lo esperan, ni lo persigue nadie") {
+	Blueprint plan = createCorridor({{ItemKind::Survivor, 2}, {ItemKind::Idol, 3}});
+	plan.guards = {{9, Patrol::Still}};
+	Session session(plan, 3);
+	REQUIRE(send(session, 1, 4));
+	REQUIRE(session.player(1).line.size() == 1);
+	REQUIRE(session.isEscaping());
+	session.turn(std::numbers::pi / 2 - session.look().yaw, 0);
+	for (int frame = 0; frame < 600 && !session.isChased(); ++frame) {
+		session.step({1, 0, false, false}, kFrame);
+	}
+	REQUIRE(session.isChased());
+
+	session.watch(1);
+	session.leave();
+	CHECK(session.player(1).isGone);
+	CHECK_FALSE(session.isChased());
+	CHECK(session.isEscaping()); // el ídolo no se pierde
+	CHECK(session.player(0).line.size() + session.player(2).line.size() == 1);
+	CHECK(hasHeard(session, 0, GameEvent::PartnerGone));
+	CHECK(session.player(0).newsFrom == 1);
+	const Vec3 left = session.player(1).position;
+	session.watch(0);
+	wait(session, 2);
+	CHECK(session.player(1).position == left);
+	CHECK(session.timesCaught() == 0);
+
+	session.leave(); // quien ha creado la partida no se puede ir de ella
+	CHECK_FALSE(session.player(0).isGone);
+}
+
+TEST_CASE("Quien se va no deja a los demás esperando en la salida") {
+	Session session(createCorridor(), 3);
+	REQUIRE(send(session, 0, 11));
+	REQUIRE(send(session, 1, 11));
+	CHECK_FALSE(session.isFinished());
+	session.watch(2);
+	session.leave();
+	session.watch(0);
+	wait(session, 0.1);
+	CHECK(session.isFinished());
 }
 
 TEST_CASE("La partida sale igual se mire a quien se mire") {

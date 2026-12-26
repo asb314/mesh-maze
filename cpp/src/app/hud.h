@@ -41,8 +41,8 @@ void drawAir(Canvas& canvas, const Session& session);
 
 // Dónde está la salida o, mientras falte, el ídolo.
 void drawGoalMarker(Canvas& canvas, const Session& session, const Camera& camera);
-// Y dónde está la otra persona, si son dos: se ve a través de las paredes, para no perderse de vista.
-void drawPartnerMarker(Canvas& canvas, const Session& session, const std::string& name, double blend, const Camera& camera);
+// Y dónde están las demás personas, si juegan varias: se ve a través de las paredes, para no perderse de vista.
+void drawPartnerMarkers(Canvas& canvas, const Session& session, const std::vector<std::string>& names, double blend, const Camera& camera);
 // Debajo de la flecha del truco, a qué lleva y a cuántos pasos está: «llave violeta · a 7 pasos». `way` es el camino de la
 // pista, y `aim`, hacia dónde señala. Y de qué color es.
 void drawArrowLabel(Canvas& canvas, const Session& session, const std::vector<int>& way, const Vec3& aim);

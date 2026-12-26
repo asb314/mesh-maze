@@ -54,10 +54,10 @@ enum class Screen {
 	Saves,		  // las partidas guardadas: seguir una o, si no caben más, elegir cuál se sustituye
 	PlayerName,	  // escribir el nombre: al acabar, para la tabla, o desde el menú principal
 	Scores,		  // las tablas de puntuaciones
-	Company,	  // jugar con otra persona en red: crear una partida o unirse
+	Company,	  // jugar con otras personas en red: crear una partida o unirse
 	Join,		  // las que hay en la red
 	Address,	  // escribir la dirección de una que no sale
-	Lobby,		  // esperar a la otra persona, o a que elija laberinto; también, por qué se ha cortado
+	Lobby,		  // esperar a que entren, o a que se elija laberinto; también, por qué se ha cortado
 };
 
 // De dónde ha salido el laberinto que se está jugando.
@@ -72,7 +72,7 @@ enum class Origin {
 // Junta todas las piezas: recibe el teclado, el ratón y el mando, avanza la partida y manda dibujar.
 // Está en seis ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), replay_screens.cpp (las
 // grabaciones), save_screens.cpp (las partidas guardadas), score_screens.cpp (los nombres y las puntuaciones) y company_screens.cpp (jugar
-// con otra persona). El editor de niveles va aparte, en EditorScreen.
+// con otras personas). El editor de niveles va aparte, en EditorScreen.
 class App {
 public:
 	// `savePath` es el fichero del progreso; los niveles propios van en una carpeta a su lado. Vacío, no se
@@ -85,7 +85,7 @@ public:
 	void draw();
 
 	bool isRunning() const { return m_isRunning; }
-	// Hay otra persona al otro lado: un guion no puede ir más deprisa que el reloj.
+	// Hay alguien al otro lado: un guion no puede ir más deprisa que el reloj.
 	bool needsRealTime() const { return m_company || m_finder; }
 	// Estado en una línea, para las pruebas con guion.
 	std::string describe() const;
@@ -260,11 +260,15 @@ private:
 	void beginTogether(const Company::SharedMaze& maze);
 	void playTogether(double seconds);
 	void leaveCompany();
-	std::string ownName(int number) const;
+	bool isLeftAlone() const;
+	std::string namePerson(const std::string& name, int number) const;
+	std::string nameInGame(int number) const;
+	std::string listOthers() const;
 	void typeAddress(const std::string& text);
 	bool handleAddressKey(SDL_Scancode key);
 	void acceptAddress();
 	MenuItem partItem();
+	void drawPeople(float top);
 	void buildCompanyMenu();
 	void buildJoinMenu();
 	void buildAddressMenu();
@@ -342,9 +346,8 @@ private:
 	CheatCodeReader m_codeReader;
 	NoticeBoard m_notices;
 	bool m_isLocal;						 // solo dentro de este ordenador
-	std::unique_ptr<Company> m_company;	 // la otra persona, si se juega en compañía
+	std::unique_ptr<Company> m_company;	 // las demás personas, si se juega en compañía
 	std::unique_ptr<Finder> m_finder;	 // mientras se buscan partidas en la red
-	std::string m_partner;				 // cómo se llama la otra persona
 	std::string m_ownAddresses;			 // las de este ordenador, para que se las diga
 	std::string m_typedAddress;
 	Talk m_talk;							// quién habla

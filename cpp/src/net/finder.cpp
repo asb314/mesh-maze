@@ -1,6 +1,7 @@
 #include "net/finder.h"
 
 #include "core/letters.h"
+#include "core/player.h"
 #include "net/bytes.h"
 #include "net/connection.h"
 #include "net/enet_library.h"
@@ -17,8 +18,8 @@ namespace meshmaze {
 
 namespace {
 
-constexpr const char* kQuestion = "mesh-maze? 1";
-constexpr const char* kAnswer = "mesh-maze! 1";
+constexpr const char* kQuestion = "mesh-maze? 2";
+constexpr const char* kAnswer = "mesh-maze! 2";
 constexpr double kAskSeconds = 1;	 // cada cuánto se pregunta
 constexpr double kForgetSeconds = 4; // sin contestar en este tiempo, ya no está
 constexpr std::size_t kMostGames = 8;
@@ -141,11 +142,12 @@ void Beacon::update() {
 	}
 	while (const std::optional<Datagram> question = receive(m_socket->socket)) {
 		ByteReader reader(question->bytes);
-		if (reader.takeText() == kQuestion && reader.isFine() && reader.isOver()) {
+		if (reader.takeText() == kQuestion && reader.isFine() && reader.isOver() && m_people < kMostPlayers) {
 			ByteWriter answer;
 			answer.addText(kAnswer);
 			answer.addText(m_name);
 			answer.addNumber(static_cast<std::uint64_t>(m_gamePort));
+			answer.addNumber(static_cast<std::uint64_t>(m_people));
 			sendTo(m_socket->socket, question->from, answer.bytes());
 		}
 	}
@@ -204,13 +206,14 @@ bool Finder::update(double seconds) {
 		const bool isAnswer = reader.takeText() == kAnswer;
 		const std::string name = cleanName(reader.takeText());
 		const std::uint64_t port = reader.takeNumber();
-		if (!isAnswer || !reader.isFine() || !reader.isOver() || port == 0 || port > 0xFFFF) {
+		const std::uint64_t people = reader.takeNumber();
+		if (!isAnswer || !reader.isFine() || !reader.isOver() || port == 0 || port > 0xFFFF || people == 0 || people > kMostPlayers) {
 			continue;
 		}
-		const Game game = {name, nameOf(answer->from), static_cast<int>(port)};
+		const Game game = {name, nameOf(answer->from), static_cast<int>(port), static_cast<int>(people)};
 		const auto known = std::find_if(m_games.begin(), m_games.end(), [&](const Game& other) { return std::tie(other.address, other.port) == std::tie(game.address, game.port); });
 		if (known != m_games.end()) {
-			hasChanged = hasChanged || known->name != game.name;
+			hasChanged = hasChanged || known->name != game.name || known->people != game.people;
 			*known = game;
 		} else if (m_games.size() < kMostGames) {
 			m_games.push_back(game);

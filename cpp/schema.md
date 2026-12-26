@@ -11,7 +11,7 @@ cpp/
 ├── src/
 │   ├── main.cpp        abre la ventana y lleva el bucle principal
 │   ├── core/           las reglas del juego; sin ventana, gráficos ni sonido
-│   ├── net/            jugar dos personas en red; sin ventana ni menús
+│   ├── net/            jugar hasta cuatro personas en red; sin ventana ni menús
 │   ├── render/         dibujo con OpenGL
 │   ├── audio/          sonidos
 │   └── app/            menús, marcador, teclado, ratón y mando
@@ -93,9 +93,9 @@ cpp/
 
 | Fichero | Qué hay |
 |---|---|
-| `lockstep.h` | `Lockstep`: juega la misma partida en los dos ordenadores mandando solo lo que hace cada persona; el margen, el ritmo y el resumen con el que se comparan. No sabe de conexiones: da y toma bytes |
-| `company.h` | `Company`: dos personas juntas, desde que una crea la partida y la otra se une hasta que se van; se saludan, reparten el laberinto y llevan su `Lockstep` |
-| `connection.h` | `Connection`: la conexión, con ENet: lo que tiene que llegar seguro y lo que va sin garantía, y por qué se corta (`Farewell`) |
+| `lockstep.h` | `Lockstep`: juega la misma partida en todos los ordenadores mandando solo lo que hace cada persona. La 0, que ha creado la partida, habla con todas, les pasa lo de las demás, decide el margen (`tune`) y dice quién se ha ido (`drop`); las otras solo hablan con ella. También lleva el ritmo y el resumen con el que se comparan. No sabe de conexiones: da y toma bytes |
+| `company.h` | `Company`: hasta cuatro personas juntas (`kMostPlayers`), desde que una crea la partida hasta que se va; saluda a las que se unen, les dice quiénes están, reparte los laberintos y lleva su `Lockstep`. Quien entra a mitad de un laberinto espera al siguiente |
+| `connection.h` | `Connection`: la conexión con uno o con varios ordenadores, con ENet: lo que tiene que llegar seguro y lo que va sin garantía, y por qué se corta (`Farewell`) |
 | `finder.h` | encontrar partidas en la red: `Finder` pregunta a todos los ordenadores y `Beacon` contesta |
 | `bytes.h` | escribir y leer los paquetes, con los números en los menos bytes posibles; lo que llega mal no se lee nunca de más |
 | `enet_library.h` | enciende y apaga ENet; solo para los `.cpp` de esta carpeta |
@@ -128,7 +128,7 @@ cpp/
 | `app/replay_screens.cpp` | las grabaciones, en `App`: guardarlas, la lista y verlas |
 | `app/score_screens.cpp` | los nombres y las puntuaciones, en `App`: pedir el nombre al acabar (`openResult`, `acceptName`) y ver las tablas |
 | `app/save_screens.cpp` | las partidas guardadas, en `App`: guardar (`saveGame`), la lista de diez y cargar; y la que se queda a medias al salir (`keepSession`, `resumeGame`) |
-| `app/company_screens.cpp` | jugar con otra persona, en `App`: crear una partida, unirse, esperar, y lo que cambia en la partida y en los menús (`updateCompany`, `playTogether`) |
+| `app/company_screens.cpp` | jugar con otras personas, en `App`: crear una partida, unirse, esperar, y lo que cambia en la partida y en los menús (`updateCompany`, `playTogether`) |
 | `app/menu.h` | `Menu`: lista de opciones con teclado y ratón |
 | `app/editor_screen.h` | `EditorScreen`: la pantalla del editor, con sus botones (las cosas del suelo, en una rejilla de dibujos), el ratón y el teclado |
 | `app/plan_view.h` | `PlanView`: el plano de una planta, y qué celda hay bajo el ratón; lo usan el editor y el mapa |
@@ -146,8 +146,8 @@ cpp/
 
 1. `main.cpp` pasa los eventos a `App::handleEvent`.
 2. `App::update` da a `Session::step` los pasos de 1/120 s que toquen, y convierte sus avisos en sonidos.
-   Entre dos, en cambio, los da `Lockstep`: `App::command` no cumple las órdenes, sino que se las pasa a `Lockstep::command`, y se
-   cumplen unos pasos después, a la vez en los dos ordenadores. `Company::update` recibe lo que haya llegado antes de avanzar, y
+   En compañía, en cambio, los da `Lockstep`: `App::command` no cumple las órdenes, sino que se las pasa a `Lockstep::command`, y se
+   cumplen unos pasos después, a la vez en todos los ordenadores. `Company::update` recibe lo que haya llegado antes de avanzar, y
    `Company::send` manda lo hecho después; las dos, en todas las pantallas.
 3. `App::draw` pide la `Scene` a `scene_builder`, la dibuja con `Renderer` y pone encima el marcador o el
    menú con `Canvas`. El editor va aparte: `EditorScreen` prepara su `Scene` y dibuja sus botones.
@@ -206,12 +206,13 @@ cpp/
   tocar al jugador, que lo decide `Session`. Las cuatro pequeñas no están en el plano: las pone `Session` en su nido.
 - `Maze::links` lleva 6 bits por celda, uno por dirección (+x, -x, +y, -y, +z, -z). La contraria de `d` es
   `d ^ 1`.
-- En una `Session` juegan una persona o dos, cada una con su `Player`. Todo lo que se le pregunta sobre «el jugador», y las órdenes que se
+- En una `Session` juegan de una a cuatro personas, cada una con su `Player`. Todo lo que se le pregunta sobre «el jugador», y las órdenes que se
   le dan, son de la que se mira (`watch`); por dentro, `me()` es esa, y `forEach` hace algo con cada una. `stepAll` avanza la partida
-  con lo que hacen todas, y **nunca puede depender de a quién se mire**: en red, cada ordenador mira a la suya y las dos partidas tienen
+  con lo que hacen todas, y **nunca puede depender de a quién se mire**: en red, cada ordenador mira a la suya y todas las partidas tienen
   que salir iguales (`company_tests.cpp` lo comprueba). Son de todas las llaves, las puertas, los cristales, el ídolo, el mapa y el reloj;
   las demás cosas del suelo están para cada una (`Item::takenBy`, `hasTaken`). Cada vigilante va a por una (`choosePrey`), y la
-  partida acaba cuando están todas en la misma salida: a quien espera en ella no la ve nadie (`isWaiting`).
+  partida acaba cuando están todas en la misma salida: a quien espera en ella no la ve nadie (`isWaiting`). Quien se va
+  (`leave`) sigue en la lista, para que las demás no cambien de número, pero ya no cuenta para nada (`Player::isGone`).
 - `Session` tiene tres laberintos. `layout()`, con todas las puertas abiertas menos las secretas sin descubrir, que para
   todos son una pared: con él se mueven los vigilantes. `maze()`, por dónde puede pasar el jugador: faltan además los
   pasos cerrados con llave, y con él se buscan caminos. `walls()`, lo que hay en este instante: faltan también las

@@ -1,5 +1,5 @@
-// Jugar con otra persona en red, en App: juntarse, y lo que cambia en la partida y en los menús cuando son dos. De la red en sí se ocupa
-// net/company.h.
+// Jugar con otras personas en red, en App: juntarse, y lo que cambia en la partida y en los menús cuando son varias. De la red en sí se
+// ocupa net/company.h.
 #include "app/app.h"
 
 #include "app/hud.h"
@@ -50,28 +50,63 @@ std::string describeAddresses() {
 // Juntarse
 // ---------------------------------------------------------------------------------------------
 
-// Hay otra persona conectada, jugando o eligiendo laberinto.
+// Hay alguien más conectado, jugando o eligiendo laberinto.
 bool App::isTogether() const {
 	return m_company && m_company->state() == Company::State::Together;
 }
 
-// Y están las dos dentro de un laberinto.
+// Y además se está dentro de un laberinto.
 bool App::isInCompany() const {
 	return isTogether() && m_company->game() && m_session;
 }
 
-std::string App::ownName(int number) const {
-	return m_progress.player.empty() ? tr("Player {}", number) : m_progress.player;
+// Las demás se han ido, y sigue a solas.
+bool App::isLeftAlone() const {
+	for (int number = 0; number < m_session->playerCount(); ++number) {
+		if (number != m_session->watched() && !m_session->player(number).isGone) {
+			return false;
+		}
+	}
+	return true;
+}
+
+// Quien no ha dicho cómo se llama sale con un número.
+std::string App::namePerson(const std::string& name, int number) const {
+	return name.empty() ? tr("Player {}", number + 1) : name;
+}
+
+std::string App::nameInGame(int number) const {
+	return namePerson(m_company->nameInGame(number), number);
+}
+
+// Las demás: las que juegan o, fuera de un laberinto, las que están conectadas.
+std::string App::listOthers() const {
+	std::string names;
+	const auto add = [&](const std::string& name) { names += (names.empty() ? "" : ", ") + name; };
+	if (isInCompany()) {
+		for (int number = 0; number < m_session->playerCount(); ++number) {
+			if (number != m_session->watched() && !m_session->player(number).isGone) {
+				add(nameInGame(number));
+			}
+		}
+		return names;
+	}
+	for (int number = 0; number < static_cast<int>(m_company->people().size()); ++number) {
+		if (number != m_company->place()) {
+			add(namePerson(m_company->people()[number], number));
+		}
+	}
+	return names;
 }
 
 void App::hostCompany() {
 	m_ownAddresses = m_isLocal ? kThisComputer : describeAddresses();
-	m_company = Company::host(ownName(1), {.isLocal = m_isLocal});
+	m_company = Company::host(namePerson(m_progress.player, 0), {.isLocal = m_isLocal});
 	openScreen(Screen::Lobby);
 }
 
 void App::joinCompany(const std::string& address, int port) {
-	m_company = Company::join(ownName(2), address, port);
+	m_company = Company::join(m_progress.player, address, port);
 	openScreen(Screen::Lobby);
 }
 
@@ -90,22 +125,28 @@ void App::updateCompany(double seconds) {
 		return;
 	}
 	const Company::State before = m_company->state();
+	const std::size_t count = m_company->people().size();
 	m_company->update(seconds);
 	const Company::State now = m_company->state();
-	if (now == Company::State::Together && before != now) {
-		m_partner = m_company->partner().empty() ? tr("the other person") : m_company->partner();
+	const std::size_t newCount = m_company->people().size();
+	if (newCount > count) {
 		m_sounds.play(Sound::Friend);
-		openScreen(m_company->isHost() ? Screen::Title : Screen::Lobby); // quien ha creado la partida elige
+		if (isInCompany()) {
+			const int newest = static_cast<int>(newCount) - 1;
+			m_notices.showNews(tr("{} has joined, and will play in the next maze", namePerson(m_company->people()[newest], newest)));
+		}
 	}
 	if (const auto maze = m_company->takeMaze()) {
 		beginTogether(*maze);
 	} else if (m_company->takeStop()) {
 		openScreen(Screen::Lobby);
 	}
-	if (now == Company::State::Over && before != now) {
-		buildMenu(); // si ya estaba en esta pantalla, cambia lo que se puede elegir
+	if (m_screen == Screen::Lobby && (now != before || newCount != count)) {
+		buildMenu(); // cambia lo que se puede elegir
 	}
-	if (now == Company::State::Over && m_screen != Screen::Lobby && !m_editor) { // quien esté con un nivel suyo se entera al salir de él
+	// Se ha cortado, o ya no queda nadie más. Quien esté con un nivel suyo se entera al salir de él.
+	const bool isWithSomeone = now == Company::State::Together || now == Company::State::Joining;
+	if (!isWithSomeone && m_screen != Screen::Lobby && !m_editor) {
 		openScreen(Screen::Lobby);
 	}
 }
@@ -114,7 +155,7 @@ void App::updateCompany(double seconds) {
 // Jugar
 // ---------------------------------------------------------------------------------------------
 
-// Empieza en los dos ordenadores el mismo laberinto. No se graba, ni hay fantasma, ni valen los trucos.
+// Empieza en todos los ordenadores el mismo laberinto. No se graba, ni hay fantasma, ni valen los trucos.
 void App::beginTogether(const Company::SharedMaze& maze) {
 	if (!m_company->isHost()) {
 		m_origin = maze.level >= 0 ? Origin::Campaign : Origin::Own;
@@ -123,10 +164,10 @@ void App::beginTogether(const Company::SharedMaze& maze) {
 	m_ghost.reset();
 	m_track = {};
 	m_recording = {};
-	prepareSession(maze.blueprint, 2, m_company->me());
+	prepareSession(maze.blueprint, m_company->game()->players(), m_company->game()->me());
 }
 
-// Lo que en una partida de una sola persona hace play(). Los pasos los da Lockstep, cuando sabe lo que hacen las dos.
+// Lo que en una partida de una sola persona hace play(). Los pasos los da Lockstep, cuando sabe lo que hacen todas.
 void App::playTogether(double seconds) {
 	Lockstep& game = *m_company->game();
 	const bool wasFinished = m_session->isFinished();
@@ -183,7 +224,7 @@ void App::acceptAddress() {
 // ---------------------------------------------------------------------------------------------
 
 MenuItem App::partItem() {
-	return {tr("Stop playing with {}", m_partner), [this] {
+	return {m_company->isHost() ? tr("End the game") : tr("Leave the game"), [this] {
 				m_company.reset();
 				openScreen(Screen::Title);
 			}};
@@ -201,7 +242,8 @@ void App::buildCompanyMenu() {
 void App::buildJoinMenu() {
 	std::vector<MenuItem> items;
 	for (const Finder::Game& game : m_finder->games()) {
-		items.push_back({tr("Game of {}", game.name.empty() ? game.address : game.name), [this, address = game.address, port = game.port] { joinCompany(address, port); }});
+		const std::string owner = game.name.empty() ? game.address : game.name;
+		items.push_back({tr("Game of {} · {} of {}", owner, game.people, kMostPlayers), [this, address = game.address, port = game.port] { joinCompany(address, port); }});
 	}
 	items.push_back({tr("Type the address"), [this] { openScreen(Screen::Address); }});
 	items.push_back({tr("Back"), [this] { goBack(); }});
@@ -218,6 +260,9 @@ void App::buildAddressMenu() {
 void App::buildLobbyMenu() {
 	std::vector<MenuItem> items;
 	if (isTogether()) {
+		if (m_company->isHost()) {
+			items.push_back({tr("Choose the maze"), [this] { openScreen(Screen::Title); }});
+		}
 		items.push_back({tr("Options"), [this] { openAside(Screen::Options); }});
 		items.push_back({tr("How to play"), [this] { openAside(Screen::Help); }});
 		items.push_back(partItem());
@@ -246,7 +291,7 @@ void App::buildTogetherTitleMenu() {
 	});
 }
 
-// La partida no se para: la otra persona sigue.
+// La partida no se para: las demás siguen.
 void App::buildTogetherPausedMenu() {
 	std::vector<MenuItem> items = {{tr("Continue"), [this] { openScreen(Screen::Playing); }}};
 	if (m_company->isHost()) {
@@ -307,8 +352,8 @@ void App::drawCompany() {
 	drawHeading(
 		tr("Play together"),
 		{
-			tr("Two people in the same maze, each on their own computer, on the same network."),
-			tr("Keys, doors and crystals are for both. The maze ends when you are both at the exit."),
+			tr("Up to four people in the same maze, each on their own computer, on the same network."),
+			tr("Keys, doors and crystals are for everybody. The maze ends when everybody is at the exit."),
 		}
 	);
 	m_menu.placeRows(m_canvas.width() / 2, 290, 360);
@@ -322,7 +367,7 @@ void App::drawJoin() {
 		tr("Join a game"),
 		{
 			isEmpty ? tr("Looking for games on your network") + dots : tr("Choose which one"),
-			tr("The other person has to choose Play together and then Create a game."),
+			tr("One person has to choose Play together and then Create a game."),
 		}
 	);
 	m_menu.placeRows(m_canvas.width() / 2, 290, 420);
@@ -350,46 +395,74 @@ std::string App::describeEnd() const {
 	case Company::End::NobodyThere:
 		return tr("Nobody answers there. The game has to be created, and the firewall has to let it through.");
 	case Company::End::Full:
-		return tr("There are already two people in that game.");
+		return tr("There are already four people in that game.");
 	case Company::End::OtherVersion:
 		return tr("The two computers have to have the same version of Mesh Maze, and these don't.");
 	case Company::End::Left:
-		return tr("{} has left.", m_partner);
+		return tr("{} created the game, and has left.", namePerson(m_company->people()[0], 0));
 	case Company::End::Lost:
-		return tr("The connection with {} has been lost.", m_partner);
+		return tr("The connection with {} has been lost.", namePerson(m_company->people()[0], 0));
 	case Company::End::Nonsense:
 		return tr("What the other computer sends can't be understood.");
 	case Company::End::OutOfSync:
-		return tr("The game was no longer the same on the two computers, and has been stopped.");
+		return tr("The game was no longer the same on this computer as on the others, and has been stopped here.");
 	case Company::End::None:
 		break;
 	}
 	return "";
 }
 
+// Quiénes están, cada una con su color: el que tendrá en el próximo laberinto.
+void App::drawPeople(float top) {
+	constexpr float kSize = 22;
+	constexpr float kDot = 14;
+	constexpr float kGap = 34;
+	std::vector<std::string> names;
+	float width = -kGap;
+	for (int number = 0; number < static_cast<int>(m_company->people().size()); ++number) {
+		names.push_back(m_canvas.shorten(namePerson(m_company->people()[number], number), kSize, 200));
+		width += kDot + 8 + m_canvas.textWidth(names.back(), kSize) + kGap;
+	}
+	float x = (m_canvas.width() - width) / 2;
+	for (std::size_t number = 0; number < names.size(); ++number) {
+		const Color3& color = palette::kPlayers[number];
+		m_canvas.fillRect({x, top + 7, kDot, kDot}, {color[0], color[1], color[2]}, kDot / 2);
+		x += kDot + 8;
+		m_canvas.drawText(names[number], kSize, x, top, palette::kText);
+		x += m_canvas.textWidth(names[number], kSize) + kGap;
+	}
+}
+
 void App::drawLobby() {
 	const std::string dots(1 + static_cast<std::size_t>(std::fmod(m_time * 2, 3.0)), '.');
+	const std::vector<std::string> howToJoin = {
+		tr("On the other computers: Play together, Join a game. It appears as: Game of {}", namePerson(m_progress.player, 0)),
+		m_ownAddresses.empty() ? tr("This computer isn't connected to any network.") : tr("If it doesn't appear, type this address there: {}", m_ownAddresses),
+	};
+	const bool isFull = m_company->people().size() >= kMostPlayers;
+	float top = 290;
 	switch (m_company->state()) {
 	case Company::State::Waiting:
-		drawHeading(
-			tr("Waiting for someone to join") + dots,
-			{
-				tr("On the other computer: Play together, Join a game. It appears as: Game of {}", ownName(1)),
-				m_ownAddresses.empty() ? tr("This computer isn't connected to any network.") : tr("If it doesn't appear, type this address there: {}", m_ownAddresses),
-			}
-		);
+		drawHeading(tr("Waiting for someone to join") + dots, howToJoin);
 		break;
 	case Company::State::Joining:
 		drawHeading(tr("Connecting") + dots, {});
 		break;
 	case Company::State::Together:
-		drawHeading(tr("You are playing with {}", m_partner), {tr("{} is choosing the maze", m_partner) + dots});
+		if (m_company->isHost()) {
+			drawHeading(isFull ? tr("You are all here") : tr("Someone else can still join") + dots, isFull ? std::vector<std::string>{} : howToJoin);
+		} else {
+			const std::string chooser = namePerson(m_company->people()[0], 0);
+			drawHeading(tr("You are in"), {m_company->isPlaying() ? tr("They are in a maze. You will enter the next one") + dots : tr("{} is choosing the maze", chooser) + dots});
+		}
+		drawPeople(256);
+		top = 316;
 		break;
-	case Company::State::Over: // sin nombre, es que no llegaron a juntarse
-		drawHeading(m_company->partner().empty() ? tr("There is no connection") : tr("The game is over"), {describeEnd()});
+	case Company::State::Over: // sin nadie más, es que no llegaron a juntarse
+		drawHeading(m_company->people().size() < 2 ? tr("There is no connection") : tr("The game is over"), {describeEnd()});
 		break;
 	}
-	m_menu.placeRows(m_canvas.width() / 2, 290, 420);
+	m_menu.placeRows(m_canvas.width() / 2, top, 420);
 	m_menu.drawRows(m_canvas);
 }
 

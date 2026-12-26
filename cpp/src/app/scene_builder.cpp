@@ -1164,8 +1164,8 @@ void sinkFigures(std::vector<Figure>& figures, const Session& session) {
 	}
 }
 
-// Las personas que juegan. A la que mira, solo en los espejos. A quien nadie puede ver tampoco se le ve el reflejo, pero la otra persona
-// sí la adivina.
+// Las personas que juegan. A la que mira, solo en los espejos. A quien nadie puede ver tampoco se le ve el reflejo, pero las demás sí la
+// adivinan.
 void addPlayers(Scene& scene, const Session& session, double blend) {
 	constexpr double kStrideSpeed = 1.2; // celdas por segundo a las que ya da pasos enteros
 	constexpr double kTooClose = 0.3;	 // al empezar están casi en el mismo sitio, y taparía toda la vista
@@ -1174,7 +1174,7 @@ void addPlayers(Scene& scene, const Session& session, double blend) {
 		const bool isSelf = number == session.watched();
 		const bool isUnseen = isSelf ? session.isUnseen() : player.powerLeft[static_cast<int>(Power::Invisibility)] > 0;
 		const Vec3 position = session.bodyAt(number, blend);
-		if (isSelf ? isUnseen : length(player.positionAt(blend) - scene.camera.eye) < kTooClose) {
+		if (player.isGone || (isSelf ? isUnseen : length(player.positionAt(blend) - scene.camera.eye) < kTooClose)) {
 			continue;
 		}
 		const double speed = length(player.positionAt(1) - player.positionAt(0)) / kStepSeconds;
@@ -1182,7 +1182,7 @@ void addPlayers(Scene& scene, const Session& session, double blend) {
 		const double glow = player.isFlashlightOn ? 0.45 : 0.12; // con la linterna encendida se ve de lejos
 		(isSelf ? scene.reflectedFigures : scene.figures).push_back({
 			.kind = FigureKind::Player,
-			.variant = isSelf ? 0 : 1,
+			.variant = number + (session.playerCount() > 1 ? 1 : 0),
 			.isFloating = !session.hasGravity(),
 			.stance = {.position = position, .yaw = player.look.yaw, .walked = player.walked, .stride = std::min(1.0, speed / kStrideSpeed)},
 			.isGesturing = isShooting,
