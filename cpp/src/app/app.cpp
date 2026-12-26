@@ -1607,6 +1607,9 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 		const double clock = m_session->seconds() > 0 ? m_session->seconds() + m_pending : 0; // el fantasma sale a la vez que el jugador
 		const std::optional<Stance> ghost = m_ghost && m_progress.settings.showGhost && !m_replay ? m_ghost->stanceAt(clock) : std::nullopt;
 		scene = buildPlayScene(*m_session, hint, m_progress.settings.view, m_progress.settings.reflections, m_pending / kStepSeconds, m_time, ghost);
+		if (m_progress.settings.softFlashes) {
+			softenFlashes(scene, *m_session);
+		}
 		scene.camera.look = shownLook();
 		scene.camera.zoom = zoomFactor() * std::tan(kFieldOfView / 2) / std::tan(m_progress.settings.fieldOfView * std::numbers::pi / 360);
 		for (Figure& figure : scene.figures) {
@@ -1670,7 +1673,7 @@ void App::turnArrow(const std::vector<int>& way) {
 // Lo que se ve encima del laberinto mientras se juega.
 void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 	m_canvas.drawMask(static_cast<float>(m_session->maskShare()), m_time);
-	drawJumpFlash(m_canvas, *m_session);
+	drawJumpFlash(m_canvas, *m_session, m_progress.settings.softFlashes);
 	drawHeat(m_canvas, *m_session);
 	drawAir(m_canvas, *m_session);
 	drawPowers(m_canvas, *m_session);

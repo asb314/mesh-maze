@@ -114,15 +114,11 @@ void VertexList::setData(const float* values, std::size_t valueCount) {
 	m_count = static_cast<int>(valueCount) / m_stride;
 }
 
-namespace {
-
 void checkFrame() {
 	if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
 		throw std::runtime_error("The graphics card cannot draw outside the window");
 	}
 }
-
-} // namespace
 
 OffscreenCanvas::OffscreenCanvas(int imageCount) : m_images(imageCount) {
 	glGetIntegerv(GL_MAX_SAMPLES, &m_mostSamples);

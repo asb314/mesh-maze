@@ -594,7 +594,7 @@ Some corridors are full of fog. It is in L5M03 and from L7M03 to L7M05, and in r
 - The map only learns what you can make out, so in the fog it draws itself more slowly.
 
 Where it goes in random mazes, and how far guards see through it, is in `src/core/fog.cpp` and `fog.h`; how it is drawn,
-in `getFog` (`src/render/shaders.h`).
+in `getFog` and, for the simple one of the [graphics options](#graphics), `getPlainFog` (`src/render/shaders.h`).
 
 ### Toxic gas
 
@@ -1273,24 +1273,30 @@ change a phrase in `src/core/talk.cpp` or its translation. All the other sounds 
 
 | Setting | What it does |
 |---|---|
-| Screen | in a window, or full screen, which is also `F11`. Full screen does not change the resolution of the monitor, so switching to another program is instant |
-| Window size | the usual ones that fit on your screen. You can also drag the edges, and it opens the next time as you left it |
+| Quality | Low, Medium or High: sets the next five at once. If you then change one of them, it says "Custom" |
 | Resolution | how many pixels the maze is drawn with, out of a hundred of those it takes up: from 50 to 150. Texts and menus are always sharp |
 | Smooth edges | samples per pixel (MSAA): none, 2, 4 or 8 |
 | Reflections | in [mirrors and puddles](#mirrors-and-puddles) |
+| Fog | full, with moving wisps, or simple, smooth and still. Both hide the same, so nobody sees more than anybody else; that is why it can not be turned off. It is the same for [gas](#toxic-gas). In mazes with [deep water](#water) it is always full |
+| Glow | a halo around lamps, fire, plasma and everything very bright |
 | Brightness | with less than 5, darker; with more, dark places are easier to see |
+| Soft flashes | takes away the bursts of light: gunshots and explosions light up much less, the white of the [teleporters](#teleporters) is faint, and [failing lamps](#failing-lamps) go on and off little by little. It helps if they bother you, but it does not promise to be safe for people with photosensitive epilepsy |
 | Field of view | degrees from top to bottom, from 50 to 95. The usual 75 are about 107 from side to side on a 16:9 screen. If moving makes you dizzy, try more |
+| Screen | in a window, or full screen, which is also `F11`. Full screen does not change the resolution of the monitor, so switching to another program is instant |
+| Window size | the usual ones that fit on your screen. You can also drag the edges, and it opens the next time as you left it |
 | V-Sync | waits for the screen to show each frame. Without it the image can tear, but it answers a bit sooner |
 | Frame limit | frames per second at most. With 30, a laptop gets less hot and the battery lasts longer |
 | Show the fps | the frames per second, at the top left |
 
-If the game does not run smoothly, lower the resolution first: at half, the graphics card has a quarter of the pixels to paint.
+If the game does not run smoothly, lower the quality. On the laptop where it was measured, each frame takes in Low about a third of the
+time it takes in High. What weighs most is the smooth edges and the resolution.
 
 These only change what you see: guards, distances and times are the same. In a game [with other people](#playing-together), each
 computer has its own.
 
-The maze is drawn on an image apart, with the chosen pixels, and then stretched over the window (`Renderer::draw`). The menu is in
-`src/app/graphics_screen.cpp`.
+The maze is drawn on an image apart, with the chosen pixels, and then stretched over the window (`Renderer::draw`). The glow comes from that
+image: its brightest parts are blurred and added on top (`src/render/bloom.cpp`). The menu is in `src/app/graphics_screen.cpp`, and what
+each quality sets, in `kQualities` (`src/core/progress.cpp`).
 
 ## Build
 

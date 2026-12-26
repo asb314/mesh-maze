@@ -49,6 +49,8 @@ void App::applyGraphics() {
 		.scale = settings.resolution / 100.0,
 		.samples = settings.smoothing,
 		.gamma = std::pow(2.0, (settings.brightness - 5) / 5.0), // de la mitad al doble
+		.hasFullFog = settings.fullFog,
+		.hasGlow = settings.glow,
 	});
 	SDL_GL_SetSwapInterval(settings.vsync ? 1 : 0);
 	if (settings.fullscreen != isFullscreen(m_window)) {
@@ -119,24 +121,17 @@ void App::buildGraphicsMenu() {
 		};
 	};
 	const auto yesOrNo = [](bool value) { return value ? tr("Yes") : tr("No"); };
-	std::vector<MenuItem> items = {
-		{tr("Screen"), {}, settings.fullscreen ? tr("Full screen") : tr("Window"), apply([](Settings& s, int) {
-			 s.fullscreen = !s.fullscreen;
-		 })},
-	};
 	int width = 0;
 	int height = 0;
-	if (!settings.fullscreen) {
-		SDL_GetWindowSize(m_window, &width, &height);
-		items.push_back({tr("Window size"), {}, nameSize(width, height), [this](int step) {
-							 changeWindowSize(step);
-							 save();
-							 buildMenu();
-						 }});
-	}
 	SDL_GetWindowSizeInPixels(m_window, &width, &height);
 	const auto scaled = [&](int size) { return static_cast<int>(std::lround(size * settings.resolution / 100.0)); };
-	const std::vector<MenuItem> others = {
+	std::vector<MenuItem> items = {
+		// La calidad cambia de una vez los cinco de debajo.
+		{tr("Quality"), {}, tr(nameQuality(qualityOf(settings))), apply([](Settings& s, int step) {
+			 const Quality now = qualityOf(s);
+			 const int next = now == Quality::Custom ? (step > 0 ? kQualityCount - 1 : 0) : static_cast<int>(now) + step;
+			 setQuality(s, static_cast<Quality>(std::clamp(next, 0, kQualityCount - 1)));
+		 })},
 		{tr("Resolution"), {}, std::to_string(settings.resolution) + " %  ·  " + nameSize(scaled(width), scaled(height)), apply([](Settings& s, int step) {
 			 s.resolution = stepIn(kResolutions, s.resolution, step);
 		 })},
@@ -146,12 +141,34 @@ void App::buildGraphicsMenu() {
 		{tr("Reflections"), {}, yesOrNo(settings.reflections), apply([](Settings& s, int) {
 			 s.reflections = !s.reflections;
 		 })},
+		{tr("Fog"), {}, settings.fullFog ? tr("Full") : tr("Simple"), apply([](Settings& s, int) {
+			 s.fullFog = !s.fullFog;
+		 })},
+		{tr("Glow"), {}, yesOrNo(settings.glow), apply([](Settings& s, int) {
+			 s.glow = !s.glow;
+		 })},
 		{tr("Brightness"), {}, std::to_string(settings.brightness), apply([](Settings& s, int step) {
 			 s.brightness = std::clamp(s.brightness + step, 0, 10);
+		 })},
+		{tr("Soft flashes"), {}, yesOrNo(settings.softFlashes), apply([](Settings& s, int) {
+			 s.softFlashes = !s.softFlashes;
 		 })},
 		{tr("Field of view"), {}, std::to_string(settings.fieldOfView) + "°", apply([](Settings& s, int step) {
 			 s.fieldOfView = std::clamp(s.fieldOfView + 5 * step, kNarrowestView, kWidestView);
 		 })},
+		{tr("Screen"), {}, settings.fullscreen ? tr("Full screen") : tr("Window"), apply([](Settings& s, int) {
+			 s.fullscreen = !s.fullscreen;
+		 })},
+	};
+	if (!settings.fullscreen) {
+		SDL_GetWindowSize(m_window, &width, &height);
+		items.push_back({tr("Window size"), {}, nameSize(width, height), [this](int step) {
+							 changeWindowSize(step);
+							 save();
+							 buildMenu();
+						 }});
+	}
+	const std::vector<MenuItem> others = {
 		{tr("V-Sync"), {}, yesOrNo(settings.vsync), apply([](Settings& s, int) {
 			 s.vsync = !s.vsync;
 		 })},
@@ -170,7 +187,7 @@ void App::buildGraphicsMenu() {
 void App::drawGraphics() {
 	const float middle = m_canvas.width() / 2;
 	m_canvas.drawText(tr("Graphics"), 44, middle, 28, palette::kText, Align::Center);
-	const std::string advice = tr("If the game does not run smoothly, lower the resolution and the smooth edges, or turn off the reflections.");
+	const std::string advice = tr("If the game does not run smoothly, lower the quality. If it still does not, lower the resolution.");
 	constexpr float kSize = 17;
 	const float width = std::min(m_canvas.textWidth(advice, kSize) + 32, m_canvas.width() - 16);
 	const Rect box = {middle - width / 2, 94, width, 34};

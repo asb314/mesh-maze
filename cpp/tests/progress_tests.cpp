@@ -18,6 +18,9 @@ TEST_CASE("Lo guardado se lee igual") {
 	progress.settings.resolution = 70;
 	progress.settings.smoothing = 0;
 	progress.settings.brightness = 8;
+	progress.settings.fullFog = false;
+	progress.settings.glow = false;
+	progress.settings.softFlashes = true;
 	progress.settings.fieldOfView = 90;
 	progress.settings.vsync = false;
 	progress.settings.frameLimit = 144;
@@ -51,6 +54,9 @@ TEST_CASE("Lo guardado se lee igual") {
 	CHECK(loaded.settings.resolution == 70);
 	CHECK(loaded.settings.smoothing == 0);
 	CHECK(loaded.settings.brightness == 8);
+	CHECK_FALSE(loaded.settings.fullFog);
+	CHECK_FALSE(loaded.settings.glow);
+	CHECK(loaded.settings.softFlashes);
 	CHECK(loaded.settings.fieldOfView == 90);
 	CHECK_FALSE(loaded.settings.vsync);
 	CHECK(loaded.settings.frameLimit == 144);
@@ -168,4 +174,26 @@ TEST_CASE("Los gráficos que no valen se cambian por lo más parecido") {
 	CHECK(stepIn(kResolutions, 100, -1) == 90);
 	CHECK(stepIn(kResolutions, 50, -1) == 50); // no da la vuelta
 	CHECK(stepIn(kFrameLimits, 0, 1) == 30);
+}
+
+TEST_CASE("La calidad cambia de una vez los ajustes que más pesan") {
+	Settings settings;
+	CHECK(qualityOf(settings) == Quality::High); // la de fábrica
+	settings.brightness = 7;
+	settings.frameLimit = 60;
+	for (const Quality quality : {Quality::Low, Quality::Medium, Quality::High}) {
+		setQuality(settings, quality);
+		CHECK(qualityOf(settings) == quality);
+	}
+	setQuality(settings, Quality::Low);
+	CHECK(settings.resolution < 100);
+	CHECK_FALSE(settings.reflections);
+	CHECK(settings.brightness == 7); // lo que es de gustos no lo toca
+	CHECK(settings.frameLimit == 60);
+
+	settings.glow = !settings.glow;
+	CHECK(qualityOf(settings) == Quality::Custom);
+	const std::string before = std::to_string(settings.resolution) + ' ' + std::to_string(settings.smoothing);
+	setQuality(settings, Quality::Custom); // y esta no cambia nada
+	CHECK(std::to_string(settings.resolution) + ' ' + std::to_string(settings.smoothing) == before);
 }

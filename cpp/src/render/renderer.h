@@ -9,6 +9,7 @@
 #include "render/camera.h"
 #include "render/figure.h"
 #include "render/gl.h"
+#include "render/bloom.h"
 #include "render/reflection.h"
 #include "render/texture_maker.h"
 
@@ -118,6 +119,8 @@ struct DrawQuality {
 	double scale = 1; // a cuántos píxeles, por cada uno de los que ocupa: con 0.5, la mitad a lo ancho y a lo alto
 	int samples = 4;  // por píxel, para suavizar los bordes
 	double gamma = 1; // con más de 1, lo oscuro se aclara
+	bool hasFullFog = true; // la niebla, con jirones; si no, lisa
+	bool hasGlow = true;	// el resplandor (bloom.h)
 };
 
 // Dibuja el mundo en 3D. Los menús y el texto van aparte, en Canvas.
@@ -149,7 +152,7 @@ private:
 	void setPanes(const std::vector<Scene::Pane>& panes);
 	void setMirrors(const std::vector<Mirror>& mirrors);
 	void setLights(const ShaderProgram& program, const Scene& scene, bool hasFog = true) const;
-	void drawWalls(const Scene& scene, const Matrix& matrix, int mode);
+	void drawWalls(const Scene& scene, const Matrix& matrix, int mode, bool isDepthOnly = false);
 	void drawProps(const Scene& scene, const Matrix& matrix);
 	void drawPanes(const Scene& scene, const Matrix& matrix, bool isGlass);
 	void drawFigures(const Scene& scene, const Matrix& matrix, bool isOnFace);
@@ -187,8 +190,10 @@ private:
 	// La niebla: una imagen en 3D con un punto por celda. Sin ella, las medidas son 0.
 	GLuint m_fogMap = 0;
 	Cell m_fogSize = {0, 0, 0};
+	bool m_hasDeepWater = false;
 	OffscreenCanvas m_reflections{kMostReflections}; // donde se dibujan los reflejos, cada uno en su imagen
 	OffscreenCanvas m_picture{1};					 // y la vista entera, antes de llevarla a la ventana
+	Bloom m_bloom;
 	GLuint m_empty = 0;								 // para dibujar algo que no necesita vértices
 	DrawQuality m_quality;
 };

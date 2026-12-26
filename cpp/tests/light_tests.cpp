@@ -102,6 +102,13 @@ TEST_CASE("Las lámparas que fallan se apagan de golpe y avisan antes de volver,
 	CHECK(powerAt(Light::Dark) == 0);
 	CHECK(powerAt(Light::Lit) == 1);
 
+	// Sin golpes de luz: llega a lo mismo, pero de una centésima a otra cambia muy poco.
+	CHECK(softPowerAt(kFlickerLit - 0.01) == 1);
+	CHECK(softPowerAt(kFlickerLit + 1) == 0);
+	for (double seconds = 0; seconds < 10; seconds += 0.01) {
+		CHECK(std::abs(softPowerAt(seconds + 0.01) - softPowerAt(seconds)) < 0.03);
+	}
+
 	Blueprint plan = createCorridor();
 	plan.lights[2] = Light::Flickering;
 	plan.lights[4] = Light::Dark;

@@ -421,10 +421,10 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 	}
 }
 
-void drawJumpFlash(Canvas& canvas, const Session& session) {
+void drawJumpFlash(Canvas& canvas, const Session& session, bool isSoft) {
 	const double left = 1 - session.secondsSinceJump() / 0.45;
 	if (left > 0) {
-		canvas.fillRect({0, 0, canvas.width(), Canvas::kHeight}, {0.75f, 0.9f, 1.0f, static_cast<float>(0.85 * left * left)});
+		canvas.fillRect({0, 0, canvas.width(), Canvas::kHeight}, {0.75f, 0.9f, 1.0f, static_cast<float>((isSoft ? 0.2 : 0.85) * left * left)});
 	}
 }
 

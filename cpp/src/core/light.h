@@ -23,6 +23,8 @@ inline constexpr double kFlickerDim = 0.6;
 Light flickerAt(double seconds);
 // Con qué fuerza alumbran entonces, de 0 a 1: nada en Light::Dark y todo en Light::Lit.
 double powerAt(Light flicker);
+// Lo mismo, pero sin golpes de luz: se apagan en medio segundo y, mientras avisan, suben poco a poco.
+double softPowerAt(double seconds);
 
 // Cómo se reparte la luz al generar un laberinto. El orden se guarda en el progreso: los nuevos, al final.
 enum class Lighting { Everywhere, Zones, Nowhere, Flickering };

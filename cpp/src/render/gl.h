@@ -135,6 +135,9 @@ private:
 	int m_count = 0;
 };
 
+// Falla si no se puede dibujar en el sitio que está puesto ahora.
+void checkFrame();
+
 // Un sitio donde dibujar que no es la ventana. Lo dibujado se guarda en una de sus imágenes, para usarla luego como textura.
 class OffscreenCanvas {
 public:

@@ -85,6 +85,11 @@ double powerAt(Light flicker) {
 	return (brightnessOf(flicker) - low) / (1 - low);
 }
 
+double softPowerAt(double seconds) {
+	const double dark = std::fmod(seconds, kFlickerLit + kFlickerDark + kFlickerDim) - kFlickerLit; // lo que llevan apagadas
+	return std::clamp(std::max(1 - dark / 0.5, (dark - kFlickerDark) / kFlickerDim), 0.0, 1.0);
+}
+
 float packLight(double steady, double flickering) {
 	return static_cast<float>(steady + 8 * std::round(64 * flickering)); // la primera nunca llega a 8
 }

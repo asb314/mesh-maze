@@ -8,6 +8,7 @@
 #include <bit>
 #include <cstdlib>
 #include <iomanip>
+#include <iterator>
 #include <sstream>
 
 namespace meshmaze {
@@ -137,6 +138,52 @@ int stepIn(std::span<const int> choices, int value, int step) {
 	return choices[static_cast<std::size_t>(std::clamp<std::ptrdiff_t>(place, 0, std::ssize(choices) - 1))];
 }
 
+namespace {
+
+struct QualityTraits {
+	const char* name;
+	int resolution;
+	int smoothing;
+	bool reflections;
+	bool fullFog;
+	bool glow;
+};
+constexpr QualityTraits kQualities[] = {
+	{"Low", 70, 2, false, false, false},
+	{"Medium", 100, 2, true, false, true},
+	{"High", 100, 4, true, true, true},
+};
+static_assert(std::size(kQualities) == kQualityCount);
+
+} // namespace
+
+const char* nameQuality(Quality quality) {
+	return quality == Quality::Custom ? "Custom" : kQualities[static_cast<int>(quality)].name;
+}
+
+Quality qualityOf(const Settings& settings) {
+	for (int i = 0; i < kQualityCount; ++i) {
+		const QualityTraits& traits = kQualities[i];
+		if (settings.resolution == traits.resolution && settings.smoothing == traits.smoothing && settings.reflections == traits.reflections &&
+			settings.fullFog == traits.fullFog && settings.glow == traits.glow) {
+			return static_cast<Quality>(i);
+		}
+	}
+	return Quality::Custom;
+}
+
+void setQuality(Settings& settings, Quality quality) {
+	if (quality == Quality::Custom) {
+		return;
+	}
+	const QualityTraits& traits = kQualities[static_cast<int>(quality)];
+	settings.resolution = traits.resolution;
+	settings.smoothing = traits.smoothing;
+	settings.reflections = traits.reflections;
+	settings.fullFog = traits.fullFog;
+	settings.glow = traits.glow;
+}
+
 std::string Progress::toText() const {
 	std::ostringstream text;
 	text << std::fixed << std::setprecision(2);
@@ -167,6 +214,9 @@ std::string Progress::toText() const {
 	text << "window " << settings.windowWidth << ' ' << settings.windowHeight << '\n';
 	text << "resolution " << settings.resolution << '\n';
 	text << "smoothing " << settings.smoothing << '\n';
+	text << "fullfog " << settings.fullFog << '\n';
+	text << "glow " << settings.glow << '\n';
+	text << "softflashes " << settings.softFlashes << '\n';
 	text << "brightness " << settings.brightness << '\n';
 	text << "fieldofview " << settings.fieldOfView << '\n';
 	text << "vsync " << settings.vsync << '\n';
@@ -267,6 +317,12 @@ Progress Progress::fromText(const std::string& text) {
 			settings.resolution = stepIn(kResolutions, value, 0);
 		} else if (name == "smoothing") {
 			settings.smoothing = stepIn(kSmoothings, value, 0);
+		} else if (name == "fullfog") {
+			settings.fullFog = value != 0;
+		} else if (name == "glow") {
+			settings.glow = value != 0;
+		} else if (name == "softflashes") {
+			settings.softFlashes = value != 0;
 		} else if (name == "brightness") {
 			settings.brightness = std::clamp(value, 0, 10);
 		} else if (name == "fieldofview") {

@@ -1306,6 +1306,20 @@ Scene buildPlayScene(
 	return scene;
 }
 
+void softenFlashes(Scene& scene, const Session& session) {
+	constexpr double kShare = 0.2; // lo que queda de ellos
+	scene.flash *= kShare;
+	scene.power = softPowerAt(session.age());
+	for (Scene::GuardLight& light : scene.guardLights) {
+		light.strength *= light.strength < 0 ? kShare : 1; // la azul es la del plasma, que se dispara a ráfagas
+	}
+	for (Figure& figure : scene.figures) {
+		if (figure.kind == FigureKind::Held && session.isFlashing()) {
+			figure.light = 0.5;
+		}
+	}
+}
+
 Scene buildMapScene(const Session& session, const Look& look, double distance, MapScope scope, double time, int brightFloor) {
 	const Maze& maze = session.maze();
 	const Vec3 center = {maze.size[0] / 2.0, maze.size[1] / 2.0, maze.size[2] / 2.0}; // y también medio lado

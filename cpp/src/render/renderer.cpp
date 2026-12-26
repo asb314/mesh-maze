@@ -19,6 +19,7 @@ namespace meshmaze {
 namespace {
 
 constexpr int kTextureSize = 512;
+constexpr float kGlowStrength = 2.0f; // cuánto se nota el resplandor
 
 // Los materiales con textura, en el orden de la pila. Los demás no tienen capa (-1).
 constexpr Material kTextured[] = {Material::Brick, Material::Stone, Material::Metal, Material::Wood, Material::Tile};
@@ -358,7 +359,8 @@ void Renderer::setProps(const Blueprint& plan, const std::vector<Prop>& broken) 
 }
 
 void Renderer::setFog(const Blueprint& plan, const std::vector<Light>& lights) {
-	const bool isEmpty = !plan.hasFog() && !plan.hasGas() && !plan.hasDeepWater();
+	m_hasDeepWater = plan.hasDeepWater();
+	const bool isEmpty = !plan.hasFog() && !plan.hasGas() && !m_hasDeepWater;
 	m_fogSize = isEmpty ? Cell{0, 0, 0} : plan.layout.size;
 	const Cell size = isEmpty ? Cell{1, 1, 1} : plan.layout.size;
 	// Por celda: lo espesa que es, la luz, si hay agua (255, o la mitad si es tóxica) y si es gas, de qué color.
@@ -381,6 +383,9 @@ void Renderer::setFog(const Blueprint& plan, const std::vector<Light>& lights) {
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
 	glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 	glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	for (const GLenum side : {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T, GL_TEXTURE_WRAP_R}) {
+		glTexParameteri(GL_TEXTURE_3D, side, GL_CLAMP_TO_BORDER); // fuera, el color del borde, que es todo ceros
+	}
 	glActiveTexture(GL_TEXTURE0);
 }
 
@@ -478,11 +483,13 @@ void Renderer::setLights(const ShaderProgram& program, const Scene& scene, bool 
 	}
 	guards.resize(4 * kMaxRedLights, 0.0f); // las que faltan, con fuerza 0
 	program.setList("guards", guards.data(), kMaxRedLights);
+	program.set("guardCount", std::min(static_cast<int>(scene.guardLights.size()), kMaxRedLights));
 	program.set("mode", wallModeOf(scene));
 	program.set("time", toFloat(scene.time));
 	const Cell size = hasFog && scene.walls ? m_fogSize : Cell{0, 0, 0}; // en los mapas no hay
 	program.set("fogSize", toFloat(size[0]), toFloat(size[1]), toFloat(size[2]));
 	program.set("fog", 2);
+	program.set("isFogPlain", m_quality.hasFullFog || m_hasDeepWater ? 0 : 1);
 	const auto& [a, b, c, d] = scene.mirrorPlane;
 	program.set("mirrorPlane", a, b, c, d);
 }
@@ -566,13 +573,14 @@ void Renderer::drawFigures(const Scene& scene, const Matrix& matrix, bool isOnFa
 	glDisable(GL_BLEND);
 }
 
-void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode) {
+void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode, bool isDepthOnly) {
 	const auto toFloat = [](double value) { return static_cast<float>(value); };
 	m_wallProgram.use();
 	m_wallProgram.setMatrix("viewProjection", matrix.data());
 	setLights(m_wallProgram, scene);
 	m_wallProgram.set("size", toFloat(scene.mazeSize[0]), toFloat(scene.mazeSize[1]), toFloat(scene.mazeSize[2]));
 	m_wallProgram.set("mode", mode);
+	m_wallProgram.set("isDepthOnly", isDepthOnly ? 1 : 0);
 	m_wallProgram.set("exitCell", toFloat(scene.exitCell[0]), toFloat(scene.exitCell[1]), toFloat(scene.exitCell[2]));
 	m_wallProgram.set("exitLight", toFloat(scene.exitLight));
 	m_wallProgram.set("secretCell", toFloat(scene.secretCell[0]), toFloat(scene.secretCell[1]), toFloat(scene.secretCell[2]));
@@ -710,7 +718,7 @@ void Renderer::drawWorld(const Scene& scene, const Matrix& matrix, const Viewpor
 		//    Así un hueco se distingue de una pared.
 		glEnable(GL_DEPTH_TEST);
 		glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-		drawWalls(scene, matrix, PanelOnly);
+		drawWalls(scene, matrix, PanelOnly, true);
 		glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 		glEnable(GL_BLEND);
 		glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
@@ -780,13 +788,19 @@ void Renderer::draw(const Scene& scene, const Viewport& place, float lineScale) 
 	glDisable(GL_SCISSOR_TEST);
 	m_picture.finish(0, left, bottom, width, height);
 
+	const bool hasGlow = m_quality.hasGlow && scene.walls; // en los mapas no hay
+	const GLuint glow = hasGlow ? m_bloom.blur(m_picture.texture(0), static_cast<double>(width) / height) : 0;
 	glClear(GL_COLOR_BUFFER_BIT);
 	glViewport(place.left, place.bottom, place.width, place.height);
 	glDisable(GL_BLEND);
 	glDisable(GL_DEPTH_TEST);
 	m_screenProgram.use();
 	m_screenProgram.set("gamma", static_cast<float>(m_quality.gamma));
+	m_screenProgram.set("glowStrength", hasGlow ? kGlowStrength : 0.0f);
 	m_screenProgram.set("picture", 0);
+	m_screenProgram.set("glow", 1);
+	glActiveTexture(GL_TEXTURE1);
+	glBindTexture(GL_TEXTURE_2D, glow);
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D, m_picture.texture(0));
 	glBindVertexArray(m_empty);

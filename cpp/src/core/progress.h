@@ -39,6 +39,9 @@ struct Settings {
 	int windowHeight = 720;
 	int resolution = 100;	  // a cuántos píxeles se dibuja el laberinto, de cada cien que ocupa
 	int smoothing = 4;		  // muestras por píxel, para que los bordes salgan suaves; 0, ninguna
+	bool fullFog = true;	  // la niebla y el gas, con jirones que se mueven; si no, lisos: tapan lo mismo
+	bool glow = true;		  // un resplandor alrededor de lo que más brilla (bloom.h)
+	bool softFlashes = false; // sin golpes de luz en los disparos, las explosiones, los saltos y las lámparas que fallan
 	int brightness = 5;		  // de 0 a 10; con 5 no se cambia nada
 	int fieldOfView = 75;	  // en grados, de arriba abajo; solo es para verlo: en la partida no cambia nada
 	bool vsync = true;		  // esperar a la pantalla para enseñar cada fotograma
@@ -53,6 +56,13 @@ inline constexpr int kNarrowestView = 50;
 inline constexpr int kWidestView = 95;
 // El que está `step` puestos más allá en una de esas listas. Si `value` no está, se cuenta desde el más parecido.
 int stepIn(std::span<const int> choices, int value, int step);
+
+// La calidad: los ajustes que más trabajo dan a la tarjeta gráfica, todos de una vez.
+enum class Quality { Low, Medium, High, Custom }; // Custom, cuando no coinciden con ninguna de las otras
+inline constexpr int kQualityCount = 3;			  // las que se pueden elegir
+const char* nameQuality(Quality quality);
+Quality qualityOf(const Settings& settings);
+void setQuality(Settings& settings, Quality quality);
 
 struct LevelRecord {
 	unsigned stars = 0;	   // suma de Star (session.h)

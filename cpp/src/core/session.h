@@ -137,6 +137,7 @@ public:
 	const std::vector<Light>& plannedLights() const { return m_plannedLights; }
 	// Cómo están ahora las lámparas que fallan: Lit, Dim o Dark.
 	Light flicker() const { return m_flicker; }
+	double age() const { return m_age; } // segundos desde que empezó; con ellos van las lámparas que fallan
 	const std::vector<Crystal>& crystals() const { return m_crystals; }
 	const std::vector<Guard>& guards() const { return m_guards; }
 	bool isSpider(std::size_t guard) const { return m_guards[guard].kind() == GuardKind::Spider; }

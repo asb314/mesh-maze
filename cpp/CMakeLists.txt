@@ -260,6 +260,7 @@ if(MESH_MAZE_BUILD_APP)
 		src/render/camera.cpp
 		src/render/canvas.cpp
 		src/render/gl.cpp
+		src/render/bloom.cpp
 		src/render/figure.cpp
 		src/render/picture.cpp
 		src/render/prop_maker.cpp

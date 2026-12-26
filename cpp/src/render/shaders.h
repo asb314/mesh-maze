@@ -32,8 +32,10 @@ uniform float nightVision;  // con la visión nocturna, la luz que hay como poco
 uniform float time;         // segundos
 uniform vec3 fogSize;       // las medidas del laberinto; con 0, no hay niebla
 uniform sampler3D fog;      // en cada celda, lo espesa que es, la luz que hay y si está llena de agua
+uniform bool isFogPlain;    // con la niebla sencilla (getPlainFog)
 uniform vec4 mirrorPlane;   // en un reflejo, el plano de su espejo (Scene::mirrorPlane); si no, ceros
 uniform vec4 guards[6];     // vigilantes y lo que vuela: posición y fuerza de su luz; negativa, azul, y con 0 no hay (ver kMaxRedLights)
+uniform int guardCount;      // las que hay de verdad
 
 const int XRAY = 0;
 const int PANEL = 1;
@@ -100,6 +102,52 @@ float getRipple(vec2 place) {
 	return pow(max(0.0, 1.0 - net), 3.0);
 }
 
+// Lo que hay en el aire de una celda: los cuatro números de `fog`. Fuera del laberinto, nada.
+vec4 getAir(vec3 cell) {
+	return textureLod(fog, (cell + 0.5) / fogSize, 0.0);
+}
+
+// La niebla sencilla, de Opciones, Gráficos: tapa lo mismo que la otra (getFog), pero es lisa, y tarda mucho menos. No sirve si hay agua.
+vec4 getPlainFog(vec3 offset) {
+	float range = length(offset);
+	vec3 way = offset / max(range, 1e-4);
+	vec3 side = vec3(way.x < 0.0 ? -1.0 : 1.0, way.y < 0.0 ? -1.0 : 1.0, way.z < 0.0 ? -1.0 : 1.0);
+	vec3 stride = 1.0 / max(abs(way), 1e-5);
+	vec3 cell = floor(eye);
+	vec3 next = (0.5 * side + 0.5 + side * (cell - eye)) * stride;
+	// En un reflejo se empieza a contar en el espejo: lo de antes ya lo pone él.
+	float start = mirrorPlane == vec4(0.0) ? 0.0 : max(0.0, -dot(mirrorPlane, vec4(eye, 1.0)) / max(dot(mirrorPlane.xyz, way), 1e-4));
+	float beam = 0.7 * flashlightAim.w * smoothstep(0.8, 0.96, dot(way, flashlightAim.xyz)); // como en flashlightAt
+	vec3 color = vec3(0.0);
+	float depth = 0.0; // toda la niebla que ha atravesado ya
+	float from = 0.0;
+	for (int i = 0; i < 40 && from < range && depth < 4.6; ++i) {
+		float to = min(min(next.x, min(next.y, next.z)), range);
+		vec4 air = getAir(cell);
+		if (air.x > 0.0) {
+			float middle = 0.5 * (from + to);
+			float lit = max(air.y, nightVision) + 0.6 * flash + beam / (1.0 + 0.05 * middle * middle);
+			vec3 light = FOG_COLOR * lit;
+			float thick = FOG_THICKNESS;
+			if (air.w > 0.0) {
+				light = GAS_COLORS[int(3.0 * air.w + 0.5) - 1] * max(lit, 0.4);
+				thick = GAS_THICKNESS;
+			}
+			for (int j = 0; j < guardCount; ++j) {
+				light += 0.5 * guardGlow(guards[j], length(guards[j].xyz - eye - middle * way));
+			}
+			float before = exp(-depth);
+			depth += thick * air.x * max(to - max(from, start), 0.0);
+			color += (before - exp(-depth)) * light;
+		}
+		vec3 isNext = vec3(lessThanEqual(next, min(next.yzx, next.zxy)));
+		next += isNext * stride;
+		cell += isNext * side;
+		from = to;
+	}
+	return vec4(color * (mode == PANEL ? 0.55 : 1.0), exp(-depth));
+}
+
 // La niebla, el gas y el agua que hay entre el ojo y un punto: su color y, en `a`, qué parte de lo de detrás deja ver. Va de celda en
 // celda, y en cada una suma el trozo que atraviesa.
 vec4 getFog(vec3 offset) {
@@ -107,6 +155,9 @@ vec4 getFog(vec3 offset) {
 	waterTint = vec3(1.0);
 	if (fogSize.x == 0.0) {
 		return total;
+	}
+	if (isFogPlain) {
+		return getPlainFog(offset);
 	}
 	float range = length(offset);
 	vec3 way = offset / max(range, 1e-4);
@@ -120,8 +171,7 @@ vec4 getFog(vec3 offset) {
 	vec3 face = vec3(0.0); // por qué cara ha entrado en la celda
 	for (int i = 0; i < 40 && from < range && total.a > 0.01; ++i) {
 		float to = min(min(next.x, min(next.y, next.z)), range);
-		bool isInside = all(greaterThanEqual(cell, vec3(0.0))) && all(lessThan(cell, fogSize));
-		vec4 air = isInside ? texelFetch(fog, ivec3(cell), 0) : vec4(0.0);
+		vec4 air = getAir(cell);
 		bool isWet = air.z > 0.0;
 		bool isToxic = isWet && air.z < 0.75;
 		int gas = isWet ? 0 : int(3.0 * air.w + 0.5);
@@ -145,7 +195,7 @@ vec4 getFog(vec3 offset) {
 			float thick = air.x * (gas > 0 ? GAS_THICKNESS * (1.0 + 0.4 * wisp) : FOG_THICKNESS * (1.0 + 0.22 * wisp));
 			float pass = exp(-(isWet ? WATER_THICKNESS : thick) * (to - from));
 			vec3 light = (isToxic ? TOXIC_COLOR : isWet ? WATER_COLOR : gas > 0 ? GAS_COLORS[gas - 1] : FOG_COLOR) * lit;
-			for (int j = 0; j < 6; ++j) {
+			for (int j = 0; j < guardCount; ++j) {
 				light += 0.5 * guardGlow(guards[j], length(guards[j].xyz - point));
 			}
 			total.rgb += total.a * (1.0 - pass) * light;
@@ -298,7 +348,7 @@ vec3 lightExit(vec3 color, vec3 lit) {
 // La luz roja de los vigilantes. No llega a las caras que le dan la espalda: así no se cuela por detrás de una pared.
 vec3 lightGuards() {
 	vec3 total = vec3(0.0);
-	for (int i = 0; i < 6; ++i) {
+	for (int i = 0; i < guardCount; ++i) {
 		vec3 way = guards[i].xyz - vOffset - eye;
 		// El panel mira hacia el jugador; si el vigilante está al otro lado, no lo alumbra.
 		bool isFacing = way[vAxis] * vOffset[vAxis] < 0.0;
@@ -529,15 +579,8 @@ vec3 getPlainDoor() {
 	return color * (1.0 - 0.8 * seam);
 }
 
-vec4 getPaint() {
+vec4 getPaint(float hole) {
 	float range = length(vOffset);
-	if (lift > 0.0 && panelPoint().y + lift > 1.0) {
-		discard; // lo que ha subido ya por encima del techo
-	}
-	float hole = crack == 2 ? getHole() : 1.0;
-	if (hole < 0.0) {
-		discard;
-	}
 	float cracks = getCracks();
 	if (door.a > 0.0) {
 		vec3 color;
@@ -601,8 +644,21 @@ vec4 getPaint() {
 	return vec4(lit * (0.15 + 0.85 * beam), 1.0);
 }
 
+uniform bool isDepthOnly; // la primera vuelta de la malla, que solo apunta lo lejos que está cada pared (ver Renderer::drawWorld)
+
 void main() {
-	fragment = getPaint();
+	if (lift > 0.0 && panelPoint().y + lift > 1.0) {
+		discard; // lo que ha subido ya por encima del techo
+	}
+	float hole = crack == 2 ? getHole() : 1.0;
+	if (hole < 0.0) {
+		discard;
+	}
+	if (isDepthOnly) {
+		fragment = vec4(0.0);
+		return;
+	}
+	fragment = getPaint(hole);
 	if (mode != XRAY) { // en los rayos X la tapan luego las paredes de delante
 		fragment = addFog(fragment, vOffset, false);
 	}
@@ -654,7 +710,7 @@ void main() {
 	normal *= dot(normal, toEye) < 0.0 ? -1.0 : 1.0; // las hojas se ven por las dos caras
 
 	vec3 glow = vec3(0.0);
-	for (int i = 0; i < 6; ++i) {
+	for (int i = 0; i < guardCount; ++i) {
 		vec3 way = guards[i].xyz - vOffset - eye;
 		glow += guardGlow(guards[i], length(way)) * max(dot(normal, normalize(way)), 0.0);
 	}
@@ -1102,7 +1158,7 @@ void main() {
 	color += green * (vDye - vec3(0.0, 1.0, 0.0));
 
 	vec3 glow = vec3(0.0);
-	for (int i = 0; i < 6; ++i) {
+	for (int i = 0; i < guardCount; ++i) {
 		glow += guardGlow(guards[i], length(guards[i].xyz - vOffset - eye));
 	}
 	float room = roomLight(vLight.x, range);
@@ -1266,10 +1322,68 @@ inline constexpr const char* kScreenFragment = R"(
 in vec2 vPoint;
 uniform sampler2D picture;
 uniform float gamma; // el brillo: con más de 1, lo oscuro se aclara mucho y lo claro casi nada
+uniform sampler2D glow; // el resplandor, y cuánto se nota; 0, si no hay
+uniform float glowStrength;
 out vec4 fragment;
 
 void main() {
-	fragment = vec4(pow(texture(picture, vPoint).rgb, vec3(1.0 / gamma)), 1.0);
+	vec3 color = texture(picture, vPoint).rgb;
+	if (glowStrength > 0.0) {
+		vec3 halo = glowStrength * texture(glow, vPoint).rgb;
+		halo /= 1.0 + 2.0 * max(halo.r, max(halo.g, halo.b)); // en lo que es claro y grande, como el cielo, no pasa de la mitad
+		color = 1.0 - (1.0 - color) * (1.0 - halo); // y la suma, nunca de blanco
+	}
+	fragment = vec4(pow(color, vec3(1.0 / gamma)), 1.0);
+}
+)";
+
+// Los tres pasos del resplandor (bloom.h). `pixel` es lo que mide un punto de la imagen que se pinta. Primero, solo lo que más brilla.
+inline constexpr const char* kBrightFragment = R"(
+in vec2 vPoint;
+uniform sampler2D picture;
+uniform vec2 pixel;
+out vec4 fragment;
+
+void main() {
+	vec3 total = vec3(0.0);
+	for (int i = 0; i < 16; ++i) { // repartidos por todo el punto: si no, lo fino parpadearía al moverse
+		vec3 color = texture(picture, vPoint + (vec2(i / 4, i % 4) / 4.0 - 0.375) * pixel).rgb;
+		total += color * smoothstep(0.8, 1.0, max(color.r, max(color.g, color.b)));
+	}
+	fragment = vec4(total / 16.0, 1.0);
+}
+)";
+
+// Encoge a la mitad: cada punto es la media de los que tiene alrededor.
+inline constexpr const char* kShrinkFragment = R"(
+in vec2 vPoint;
+uniform sampler2D picture;
+uniform vec2 pixel;
+out vec4 fragment;
+
+void main() {
+	vec3 total = vec3(0.0);
+	for (int i = 0; i < 4; ++i) {
+		total += texture(picture, vPoint + (vec2(i / 2, i % 2) - 0.5) * pixel).rgb;
+	}
+	fragment = vec4(total / 4.0, 1.0);
+}
+)";
+
+// Y estira al doble, difuminando otra vez, para que no se vean cuadros.
+inline constexpr const char* kSpreadFragment = R"(
+in vec2 vPoint;
+uniform sampler2D picture;
+uniform vec2 pixel;
+out vec4 fragment;
+
+void main() {
+	vec3 total = vec3(0.0);
+	for (int i = 0; i < 9; ++i) {
+		vec2 step = vec2(i / 3 - 1, i % 3 - 1);
+		total += (2.0 - abs(step.x)) * (2.0 - abs(step.y)) * texture(picture, vPoint + 2.0 * step * pixel).rgb;
+	}
+	fragment = vec4(total / 16.0, 1.0);
 }
 )";
 

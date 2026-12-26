@@ -32,7 +32,7 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& title
 
 // Etiqueta que señala la salida. Si queda fuera de la pantalla, se pega al borde.
 // El destello de un teletransporte: la pantalla se aclara un momento.
-void drawJumpFlash(Canvas& canvas, const Session& session);
+void drawJumpFlash(Canvas& canvas, const Session& session, bool isSoft);
 
 // Lo que se está calentando: un resplandor que sube desde abajo.
 void drawHeat(Canvas& canvas, const Session& session);

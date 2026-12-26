@@ -20,6 +20,9 @@ Scene buildPlayScene(
 	const std::optional<Stance>& ghost = {}
 );
 
+// Le quita a esa escena los golpes de luz: los de los disparos, las explosiones y las lámparas que fallan.
+void softenFlashes(Scene& scene, const Session& session);
+
 // Qué enseña el mapa: solo lo que ha descubierto el jugador; también lo demás, en gris (con el truco y al acabar), o todo
 // por igual (en el editor y detrás de los menús).
 enum class MapScope { Discovered, WithRest, Everything };
