@@ -83,6 +83,10 @@ vec3 guardGlow(vec4 guard, float range) {
 const vec3 FOG_COLOR = vec3(0.4, 0.44, 0.5);
 const float FOG_THICKNESS = 1.5; // con la que queda detrás de una celda, menos de la cuarta parte
 
+// El gas tóxico, por colores: verde, amarillo y violeta. Tiene algo de luz propia, para que se vea también a oscuras.
+const vec3 GAS_COLORS[3] = vec3[](vec3(0.22, 0.52, 0.06), vec3(0.62, 0.48, 0.03), vec3(0.4, 0.13, 0.62));
+const float GAS_THICKNESS = 1.25;
+
 const vec3 WATER_COLOR = vec3(0.04, 0.27, 0.36);
 const vec3 TOXIC_COLOR = vec3(0.13, 0.5, 0.03); // la tóxica, que además tiene luz propia
 const float WATER_THICKNESS = 0.4; // a tres celdas ya se ve mal
@@ -96,7 +100,7 @@ float getRipple(vec2 place) {
 	return pow(max(0.0, 1.0 - net), 3.0);
 }
 
-// La niebla y el agua que hay entre el ojo y un punto: su color y, en `a`, qué parte de lo de detrás deja ver. Va de celda en
+// La niebla, el gas y el agua que hay entre el ojo y un punto: su color y, en `a`, qué parte de lo de detrás deja ver. Va de celda en
 // celda, y en cada una suma el trozo que atraviesa.
 vec4 getFog(vec3 offset) {
 	vec4 total = vec4(0.0, 0.0, 0.0, 1.0);
@@ -117,14 +121,15 @@ vec4 getFog(vec3 offset) {
 	for (int i = 0; i < 40 && from < range && total.a > 0.01; ++i) {
 		float to = min(min(next.x, min(next.y, next.z)), range);
 		bool isInside = all(greaterThanEqual(cell, vec3(0.0))) && all(lessThan(cell, fogSize));
-		vec3 air = isInside ? texelFetch(fog, ivec3(cell), 0).rgb : vec3(0.0);
+		vec4 air = isInside ? texelFetch(fog, ivec3(cell), 0) : vec4(0.0);
 		bool isWet = air.z > 0.0;
 		bool isToxic = isWet && air.z < 0.75;
+		int gas = isWet ? 0 : int(3.0 * air.w + 0.5);
 		vec3 place = 0.5 * (from + to) * way;
 		vec3 point = eye + place;
 		// En un reflejo, lo que hay entre el ojo y el espejo ya lo pone el propio espejo.
 		if ((air.x > 0.0 || isWet || wasWet) && dot(mirrorPlane, vec4(point, 1.0)) >= 0.0) {
-			float lit = max(air.y, max(nightVision, isToxic ? 0.75 : 0.0)) + 0.6 * flash + 0.7 * flashlightAt(place);
+			float lit = max(air.y, max(nightVision, isToxic ? 0.75 : gas > 0 ? 0.4 : 0.0)) + 0.6 * flash + 0.7 * flashlightAt(place);
 			// La superficie brilla a ondas, y más cuanto más de refilón se mira. El margen es para que no salga encima de una pared.
 			if (i > 0 && isWet != wasWet && from < range - 0.004) {
 				vec3 at = eye + from * way;
@@ -137,8 +142,9 @@ vec4 getFog(vec3 offset) {
 			}
 			// La niebla se mueve despacio, a jirones.
 			float wisp = sin(2.6 * point.x + 0.5 * time + 1.7 * sin(2.1 * point.z)) * sin(2.9 * point.z - 0.35 * time) + sin(4.0 * point.y + 1.3 * point.x + 0.3 * time);
-			float pass = exp(-(isWet ? WATER_THICKNESS : air.x * FOG_THICKNESS * (1.0 + 0.22 * wisp)) * (to - from));
-			vec3 light = (isToxic ? TOXIC_COLOR : isWet ? WATER_COLOR : FOG_COLOR) * lit;
+			float thick = air.x * (gas > 0 ? GAS_THICKNESS * (1.0 + 0.4 * wisp) : FOG_THICKNESS * (1.0 + 0.22 * wisp));
+			float pass = exp(-(isWet ? WATER_THICKNESS : thick) * (to - from));
+			vec3 light = (isToxic ? TOXIC_COLOR : isWet ? WATER_COLOR : gas > 0 ? GAS_COLORS[gas - 1] : FOG_COLOR) * lit;
 			for (int j = 0; j < 6; ++j) {
 				light += 0.5 * guardGlow(guards[j], length(guards[j].xyz - point));
 			}
@@ -1238,6 +1244,43 @@ void main() {
 	vec2 beyond = fromCenter - box.zw * 0.5 + radius;
 	float distance = length(max(beyond, 0.0)) + min(max(beyond.x, beyond.y), 0.0) - radius;
 	fragment = vec4(color.rgb, color.a * clamp(0.5 - distance, 0.0, 1.0));
+}
+)";
+
+// La careta antigás, vista desde dentro: la goma, los dos cristales redondos con su aro, y el vaho, que va y viene al respirar.
+// Usa kCanvasVertex, con la ventana entera en `box`.
+inline constexpr const char* kMaskFragment = R"(
+in vec2 vPoint;
+uniform vec4 box;
+uniform float share;    // 0, quitada, y 1, puesta: al ponérsela, los cristales se acercan a los ojos
+uniform float time;
+out vec4 fragment;
+
+const float LENS = 0.55; // el radio de un cristal: todo va en alturas de ventana
+
+void main() {
+	float aspect = box.z / box.w;
+	vec2 at = (vPoint - 0.5) * vec2(aspect, 1.0) / mix(2.6, 1.0, share); // hacia abajo, positivo
+	vec2 fromLens = vec2(abs(at.x) - 0.2 * aspect, at.y);
+	float beyond = length(fromLens) - LENS; // negativo dentro del cristal
+
+	// El vaho, por abajo y a manchas, y unos arañazos.
+	float breath = 0.5 + 0.5 * sin(1.9 * time);
+	float patches = 0.5 + 0.25 * sin(7.0 * at.x + 3.0 * at.y) * sin(9.0 * at.y - 2.0 * at.x) + 0.25 * sin(17.0 * at.x - 11.0 * at.y);
+	float haze = 0.06 + (0.12 + 0.3 * breath) * smoothstep(-0.05, 0.6, at.y + 0.12 * patches);
+	float scratch = smoothstep(0.995, 1.0, sin(dot(at, vec2(23.0, 14.0)) + 1.5 * sin(4.0 * at.y))) * smoothstep(0.5, 1.0, sin(dot(at, vec2(-6.0, 9.0)) + 2.0));
+	haze += 0.12 * scratch;
+	vec4 paint = vec4(0.5, 0.56, 0.5, 1.0) * haze; // ya multiplicado por su opacidad
+
+	float shade = 0.85 * smoothstep(-0.2, 0.0, beyond); // cerca del borde, la sombra de la goma
+	paint = vec4(paint.rgb * (1.0 - shade), paint.a * (1.0 - shade) + shade);
+
+	float pixel = 1.5 / box.w;
+	vec2 way = fromLens / max(length(fromLens), 1e-4);
+	float ring = smoothstep(0.0, 0.006, beyond) * smoothstep(0.03, 0.02, beyond);
+	vec3 rubber = vec3(0.022, 0.025, 0.022) + ring * (vec3(0.1, 0.105, 0.09) + 0.09 * dot(way, vec2(-0.6, -0.8)));
+	paint = mix(paint, vec4(rubber, 1.0), smoothstep(-pixel, pixel, beyond));
+	fragment = vec4(paint.rgb / max(paint.a, 1e-4), paint.a * min(1.0, 4.0 * share));
 }
 )";
 

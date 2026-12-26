@@ -206,6 +206,15 @@ void drawItemIcon(Canvas& canvas, float x, float y, ItemKind kind, const Rgba& c
 		fill(21, -4, 7, 7, 1);
 		canvas.fillRect({x + 5 * size, y - 3 * size, 5 * size, 5 * size}, palette::kDark, 2.5f * size);
 		break;
+	case ItemKind::Mask: // las correas, la cara, los dos cristales y el filtro
+		fill(0, -9, 30, 4, 2);
+		fill(5, -13, 20, 19, 8);
+		for (const float left : {7.0f, 16.0f}) {
+			canvas.fillRect({x + left * size, y - 8 * size, 7 * size, 7 * size}, palette::kDark, 3.5f * size);
+		}
+		fill(9, 2, 12, 11, 3);
+		canvas.fillRect({x + 11 * size, y + 6 * size, 8 * size, 2 * size}, palette::kDark);
+		break;
 	case ItemKind::Medikit: // un maletín con su asa y su cruz
 		fill(10, -12, 10, 5, 2);
 		fill(3, -8, 24, 18, 3);
@@ -425,7 +434,8 @@ void drawHeat(Canvas& canvas, const Session& session) {
 	const float reach = Canvas::kHeight * (0.2f + 0.5f * heat);
 	for (int strip = 0; strip < kStrips && heat > 0; ++strip) {
 		const float part = static_cast<float>(strip) / kStrips;
-		Rgba color = session.isPoisoned() ? Rgba{0.3f, 0.85f, 0.05f} : Rgba{1.0f, 0.25f, 0.03f};
+		const Color3& gas = palette::kGases[static_cast<int>(session.blueprint().gases[session.currentCell()])];
+		Rgba color = session.isChoking() ? Rgba{0.8f * gas[0], 0.8f * gas[1], 0.8f * gas[2]} : session.isPoisoned() ? Rgba{0.3f, 0.85f, 0.05f} : Rgba{1.0f, 0.25f, 0.03f};
 		color.a = 0.75f * heat * part * part;
 		canvas.fillRect({0, Canvas::kHeight - reach * (1 - part), canvas.width(), reach / kStrips + 0.5f}, color);
 	}
@@ -666,24 +676,26 @@ void drawKeyLights(Canvas& canvas, const Session& session, const std::vector<int
 	}
 }
 
-std::array<std::string, 4> toolLabels(const Gamepad& gamepad, bool useGamepad) {
+std::array<std::string, 5> toolLabels(const Gamepad& gamepad, bool useGamepad) {
 	const auto name = [&](const char* mark) { return nameControls(mark, gamepad, useGamepad); };
-	return {name("{light}"), name("{map}"), name("{hint}"), name("{view}")};
+	return {name("{light}"), name("{map}"), name("{hint}"), name("{view}"), name("{mask}")};
 }
 
-void drawTools(Canvas& canvas, const Session& session, WallView view, const std::array<std::string, 4>& labels) {
-	constexpr float kSlot = 46;
-	constexpr float kStep = kSlot + 5;
-	const float left = canvas.width() - 14 - 4 * kStep - 7;
+void drawTools(Canvas& canvas, const Session& session, WallView view, const std::array<std::string, 5>& labels) {
+	const int count = session.hasMask() || session.blueprint().hasItem(ItemKind::Mask) ? 5 : 4; // la careta, solo donde la hay
+	const float size = count == 5 ? 43.0f : 46.0f; // con cinco, algo más estrechas: en una ventana pequeña no cabrían
+	const float step = size + 5;
+	const float width = static_cast<float>(count) * step + 7;
+	const float left = canvas.width() - 14 - width;
 	const float top = Canvas::kHeight - 66;
-	canvas.fillRect({left, top, 4 * kStep + 7, 60}, palette::kPanel, 12);
-	const bool isOn[] = {session.isFlashlightOn(), false, session.isHintVisible(), false};
-	for (int i = 0; i < 4; ++i) {
-		const Rect slot = {left + 6 + static_cast<float>(i) * kStep, top + 6, kSlot, 48};
+	canvas.fillRect({left, top, width, 60}, palette::kPanel, 12);
+	const bool isOn[] = {session.isFlashlightOn(), false, session.isHintVisible(), false, session.isMaskOn()};
+	for (int i = 0; i < count; ++i) {
+		const Rect slot = {left + 6 + static_cast<float>(i) * step, top + 6, size, 48};
 		canvas.fillRect(slot, isOn[i] ? palette::kGold : palette::kButton, 7);
 		const Rgba ink = isOn[i] ? palette::kDark : palette::kText;
 		const auto paint = [&](float x, float y, float width, float height, const Rgba& color, float radius = 0) {
-			canvas.fillRect({slot.x + x, slot.y + y, width, height}, color, radius);
+			canvas.fillRect({slot.x + (size - 46) / 2 + x, slot.y + y, width, height}, color, radius); // están dibujadas para 46
 		};
 		if (i == 0) {
 			// Mango, cabeza y, encendida, el haz.
@@ -704,6 +716,17 @@ void drawTools(Canvas& canvas, const Session& session, WallView view, const std:
 			paint(23, 19, 9, 2.5f, palette::kGreen);
 		} else if (i == 2) {
 			canvas.drawTextIn({slot.x, slot.y + 2, slot.w, 27}, "?", 24, ink);
+		} else if (i == 4) {
+			// Las correas, la cara, los cristales y el filtro. Hasta que la encuentre, apagada.
+			Rgba body = ink;
+			body.a = session.hasMask() ? 1 : 0.22f;
+			const Rgba& hole = isOn[i] ? palette::kGold : palette::kButton;
+			paint(8, 8, 30, 3, body, 1.5f);
+			paint(13, 5, 20, 17, body, 7);
+			paint(15, 9, 7, 7, hole, 3.5f);
+			paint(24, 9, 7, 7, hole, 3.5f);
+			paint(18, 18, 10, 9, body, 2.5f);
+			paint(20, 22, 6, 1.5f, hole);
 		} else {
 			// Una pared, como se ve ahora: a rayas, de ladrillo o en perspectiva.
 			paint(10, 6, 26, 20, ink, 2);
@@ -728,9 +751,9 @@ void drawTools(Canvas& canvas, const Session& session, WallView view, const std:
 		canvas.drawTextIn({slot.x, slot.y + 29, slot.w, 18}, labels[i], 14, isOn[i] ? palette::kDark : palette::kTextDim);
 	}
 	if (session.isHidden() && !session.isChased()) {
-		const Rect box = {left, top - 32, 4 * kStep + 7, 26};
+		const Rect box = {left, top - 32, width, 26};
 		canvas.fillRect(box, palette::kPanel, 12);
-		canvas.drawTextIn(box, canvas.shorten(session.isInWater() ? tr("Under water: hidden") : session.isInFog() ? tr("In the fog: hidden") : tr("In the dark: hidden"), 16, box.w - 16), 16, palette::kGreen);
+		canvas.drawTextIn(box, canvas.shorten(session.isInWater() ? tr("Under water: hidden") : session.isInGas() ? tr("In the gas: hidden") : session.isInFog() ? tr("In the fog: hidden") : tr("In the dark: hidden"), 16, box.w - 16), 16, palette::kGreen);
 	}
 }
 

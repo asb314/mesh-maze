@@ -27,6 +27,7 @@ struct Order {
 		Check,		// no manda nada: `a`, `b` y `c` dicen dónde tiene que estar, en milésimas (ver giveOrder)
 		Throw,		// lanzar una botella
 		Map,		// abrir el mapa: no cambia nada, pero se pierde un reto
+		Mask,		// ponerse o quitarse la careta
 	};
 	Kind kind = Kind::Step;
 	int a = 0;
@@ -36,7 +37,7 @@ struct Order {
 
 	bool operator==(const Order&) const = default;
 };
-inline constexpr int kOrderKindCount = 10;
+inline constexpr int kOrderKindCount = 11;
 
 Order stepOrder(const PlayerInput& input);
 // Gira lo que quepa en números enteros, y se lo resta a `turn`: lo que sobra, para la próxima vez.

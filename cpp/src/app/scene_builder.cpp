@@ -212,6 +212,16 @@ void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time, d
 		trace({{-0.05, -0.01}, {0.05, -0.01}}, palette::kCross);
 		return;
 	}
+	if (kind == ItemKind::Mask) { // la cara, los dos cristales, el filtro y las correas
+		trace({{0, 0.13}, {-0.08, 0.11}, {-0.12, 0.04}, {-0.1, -0.04}, {-0.05, -0.1}, {0.05, -0.1}, {0.1, -0.04}, {0.12, 0.04}, {0.08, 0.11}, {0, 0.13}}, color);
+		for (const double x : {-0.052, 0.052}) {
+			scene.addRing(base + side * x + up * 0.035, side * 0.036, up * 0.036, color, 4);
+		}
+		scene.addRing(base + up * -0.1, side * 0.045, up * 0.045, color, 4);
+		trace({{-0.12, 0.06}, {-0.17, 0.08}}, color);
+		trace({{0.12, 0.06}, {0.17, 0.08}}, color);
+		return;
+	}
 	if (kind == ItemKind::Heart) {
 		trace({{0, -0.12}, {-0.12, 0.01}, {-0.12, 0.07}, {-0.07, 0.11}, {-0.02, 0.09}, {0, 0.06}, {0.02, 0.09}, {0.07, 0.11}, {0.12, 0.07}, {0.12, 0.01}, {0, -0.12}}, color);
 		return;

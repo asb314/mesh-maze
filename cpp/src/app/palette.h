@@ -47,6 +47,8 @@ inline constexpr Color3 kFog = {0.74f, 0.8f, 0.88f};
 inline constexpr Color3 kWater = {0.12f, 0.6f, 0.85f};
 inline constexpr Color3 kToxic = {0.35f, 0.95f, 0.1f};
 inline const Color3& waterColor(Water water) { return isToxic(water) ? kToxic : kWater; }
+inline constexpr Color3 kGases[] = {kFog, {0.42f, 0.86f, 0.16f}, {0.95f, 0.8f, 0.12f}, {0.72f, 0.36f, 1.0f}}; // en el orden de Gas
+static_assert(std::size(kGases) == kGasCount);
 inline constexpr Color3 kBubble = {0.6f, 0.85f, 0.95f};
 inline constexpr Color3 kLift = {0.5f, 0.56f, 0.64f}; // la plataforma de un ascensor, y su borde
 inline constexpr Color3 kLiftEdge = {1.0f, 0.78f, 0.2f};
@@ -142,6 +144,7 @@ inline constexpr Rgba kItems[] = {
 	{0.45f, 0.82f, 1.0f},
 	{1.0f, 0.55f, 0.15f},
 	{0.55f, 0.95f, 0.75f},
+	{0.7f, 0.74f, 0.42f},
 };
 static_assert(std::size(kItems) == kItemKindCount);
 inline constexpr Color3 kFountain = {0.5f, 0.9f, 1.0f}; // lo que brilla mientras quede por beber

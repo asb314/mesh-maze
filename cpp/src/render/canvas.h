@@ -43,6 +43,8 @@ public:
 	float scale() const { return m_scale; } // píxeles por unidad
 
 	void fillRect(const Rect& rect, const Rgba& color, float radius = 0);
+	// La careta antigás, vista desde dentro. `share` es cuánto la lleva puesta, de 0 a 1.
+	void drawMask(float share, double seconds);
 	// Dibuja una línea de texto. `x` es su izquierda, su centro o su derecha, según `align`.
 	void drawText(const std::string& text, float size, float x, float y, const Rgba& color, Align align = Align::Left);
 	// Centrado en un rectángulo, en horizontal y en vertical.
@@ -65,6 +67,7 @@ private:
 	void clearFonts();
 
 	ShaderProgram m_program;
+	ShaderProgram m_maskProgram;
 	GLuint m_array = 0;
 	std::string m_fontPath;
 	std::string m_symbolPath; // fuente de reserva para las estrellas y las flechas

@@ -48,6 +48,7 @@ add_library(mesh_maze_core STATIC
 	src/core/crusher.cpp
 	src/core/fire.cpp
 	src/core/fog.cpp
+	src/core/gas.cpp
 	src/core/water.cpp
 	src/core/fountain.cpp
 	src/core/follower.cpp
@@ -106,6 +107,7 @@ add_executable(mesh_maze_tests
 	tests/current_tests.cpp
 	tests/fire_tests.cpp
 	tests/fog_tests.cpp
+	tests/gas_tests.cpp
 	tests/bottle_tests.cpp
 	tests/secret_exit_tests.cpp
 	tests/pond_tests.cpp

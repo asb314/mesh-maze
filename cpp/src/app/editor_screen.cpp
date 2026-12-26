@@ -275,6 +275,9 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 			{nameLight(Light::Dark), shadeOf(Light::Dark)},
 			{nameLight(Light::Flickering), {0.95f, 0.85f, 0.45f}},
 			{tr("Fog"), {palette::kFog[0], palette::kFog[1], palette::kFog[2]}},
+			{tr("Gas"), palette::kText}, // estos tres van en una fila
+			{tr("Gas"), palette::kText},
+			{tr("Gas"), palette::kText},
 			{tr("Flashlight"), {0.6f, 0.62f, 0.68f}},
 			{nameProp(PropKind::Lamp), lamp},
 			{tr("Lamp, off"), palette::kLampOff},
@@ -282,11 +285,29 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 			{tr("Sconce, off"), palette::kLampOff},
 		};
 		static_assert(std::size(options) == kLightOptionCount);
+		constexpr float kLightRow = 22;
 		for (int i = 0; i < kLightOptionCount; ++i) {
 			const auto option = static_cast<LightOption>(i);
-			addButton({x, y, width, kSmallRow}, options[i].first, [this, option] { m_editor.light = option; }, m_editor.light == option);
+			const auto choose = [this, option] { m_editor.light = option; };
+			if (isGas(option)) {
+				// El nombre y, al lado, un botón por color.
+				const int color = i - static_cast<int>(LightOption::GreenGas);
+				constexpr float kName = 52;
+				const float size = (width - kName - 2 * kGap) / 3;
+				addButton({x + kName + static_cast<float>(color) * (size + kGap), y, size, kLightRow}, "", choose, m_editor.light == option);
+				m_buttons.back().icon = [color](Canvas& canvas, const Rect& rect) {
+					const Color3& gas = palette::kGases[1 + color];
+					canvas.fillRect({rect.x + 8, rect.y + 6, rect.w - 16, rect.h - 12}, {gas[0], gas[1], gas[2]}, 5);
+				};
+				if (color == 0) {
+					m_labels.push_back({{x + 6, y - 2, kName, kLightRow}, options[i].first});
+				}
+				y += option == LightOption::VioletGas ? kLightRow + kSmallGap : 0;
+				continue;
+			}
+			addButton({x, y, width, kLightRow}, options[i].first, choose, m_editor.light == option);
 			m_buttons.back().color = options[i].second;
-			y += kSmallRow + kGap;
+			y += kLightRow + kSmallGap;
 		}
 	} else if (m_editor.tool == Tool::Crystal) {
 		// Son muchas para una lista: van en una rejilla, con su dibujo.
@@ -304,7 +325,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		const char* names[] = {
 			nameWeapon(Weapon::Pistol), nameWeapon(Weapon::Shotgun), tr("Ammunition"), tr("Explosive barrel"), tr("Idol: final escape"), tr("Invisibility"), tr("Night vision"), tr("Floor plan"), tr("Friend"),
 			tr("Medikit"), tr("Extra heart"), tr("Armor"), tr("Protective suit"), tr("Strength"),
-			nameWeapon(Weapon::Axe), nameWeapon(Weapon::Plasma), nameWeapon(Weapon::Launcher), tr("Bottles to throw"), tr("Fountain"), tr("Trapped person"), tr("Security camera"),
+			nameWeapon(Weapon::Axe), nameWeapon(Weapon::Plasma), nameWeapon(Weapon::Launcher), tr("Bottles to throw"), tr("Fountain"), tr("Trapped person"), tr("Security camera"), tr("Gas mask"),
 		};
 		static_assert(std::size(names) == kItemKindCount);
 		for (int i = 0; i < kItemKindCount; ++i) {
@@ -1057,6 +1078,9 @@ std::string EditorScreen::helpText() const {
 	if (m_editor.tool == Tool::Light && m_editor.light == LightOption::Fog) {
 		return tr("Click, or drag: fog. Neither the player nor the guards see far through it · Right button: remove");
 	}
+	if (m_editor.tool == Tool::Light && isGas(m_editor.light)) {
+		return tr("Click, or drag: toxic gas. It hides whoever is in it, and takes hearts from the player without a mask. The colors are all alike · Right button: remove");
+	}
 	if (m_editor.tool == Tool::Light && m_editor.light == LightOption::Flashlight) {
 		return tr("Click, or drag: the player finds it here · Right button: remove it, and the player carries it from the start");
 	}
@@ -1086,7 +1110,7 @@ std::string EditorScreen::helpText() const {
 			tr("Click: it gives one heart back. While the player has them all, it stays there · Right button: remove"),
 			tr("Click: it fills the hearts and adds one more, until it is lost. Best well hidden · Right button: remove"),
 			tr("Click: it takes one blow for the player, even from a guard, and breaks · Right button: remove"),
-			tr("Click: for 30 seconds the floor doesn't burn the player, who can breathe under water too · Right button: remove"),
+			tr("Click: for 30 seconds nothing burns or poisons the player, who can breathe under water too · Right button: remove"),
 			tr("Click: for 20 seconds each bullet counts for four · Right button: remove"),
 			tr("Click: an axe. It makes no noise, and fells in one blow whoever isn't ready · Right button: remove"),
 			tr("Click: a plasma rifle, which fires in bursts · Right button: remove"),
@@ -1095,6 +1119,7 @@ std::string EditorScreen::helpText() const {
 			tr("Click: a fountain on a wall. It is heard from afar, and drinking gives one heart back, once · Right button: remove"),
 			tr("Click: someone who is trapped. The exit stays closed until everybody follows the player · Right button: remove"),
 			tr("Click: a camera on the ceiling. It looks down one corridor after another, and calls every guard if it sees the player · Right button: remove"),
+			tr("Click: a gas mask, to breathe in the gas. If there is gas and no mask, the player carries it from the start · Right button: remove"),
 		};
 		static_assert(static_cast<int>(ItemKind::Medikit) + std::size(uses) == kItemKindCount);
 		return uses[static_cast<int>(*m_editor.item) - static_cast<int>(ItemKind::Medikit)];
@@ -1158,7 +1183,7 @@ std::string EditorScreen::describe() const {
 	text += " pasos=" + std::to_string(links / 2) + " cristales=" + std::to_string(plan.crystals.size()) + " vigilantes=" + std::to_string(plan.guards.size());
 	text += " armas=" + std::to_string(plan.items.size()) + " personajes=" + (plan.characters ? std::to_string(plan.characters->size()) : std::string("solos"));
 	text += " objetos=" + (plan.props ? std::to_string(plan.props->size()) : std::string("solos"));
-	text += " puertas=" + std::to_string(plan.doors.size()) + " oscuras=" + std::to_string(std::count(plan.lights.begin(), plan.lights.end(), Light::Dark)) + " linterna=" + std::to_string(plan.flashlight) + " niebla=" + std::to_string(std::count(plan.foggy.begin(), plan.foggy.end(), true)) + " agua=" + std::to_string(std::count_if(plan.waters.begin(), plan.waters.end(), [](Water water) { return water != Water::None; }));
+	text += " puertas=" + std::to_string(plan.doors.size()) + " oscuras=" + std::to_string(std::count(plan.lights.begin(), plan.lights.end(), Light::Dark)) + " linterna=" + std::to_string(plan.flashlight) + " niebla=" + std::to_string(std::count(plan.foggy.begin(), plan.foggy.end(), true)) + " gas=" + std::to_string(std::count_if(plan.gases.begin(), plan.gases.end(), [](Gas gas) { return gas != Gas::None; })) + " agua=" + std::to_string(std::count_if(plan.waters.begin(), plan.waters.end(), [](Water water) { return water != Water::None; }));
 	text += " cambios=" + std::to_string(hasChanges()) + " fallos=" + std::to_string(m_problems.size()) + " nombre=" + plan.name;
 	return text;
 }

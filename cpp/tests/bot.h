@@ -16,6 +16,8 @@ class Bot {
 public:
 	explicit Bot(Session& session) : m_session(session) {}
 
+	bool usesMask = true; // se pone la careta antigás en cuanto hay gas, y antes va a por ella
+
 	// Va hasta la celda por el camino más corto; si es la salida y está cerrada, antes a por el ídolo. Devuelve false si se
 	// atasca o lo atrapan.
 	bool goTo(int cell) {
@@ -34,6 +36,10 @@ public:
 	// Un paso a una celda de al lado. False si se atasca o lo atrapan. Si por ahí pasan clavos o hay una prensa, espera antes a
 	// que no le den.
 	bool stepTo(int next) {
+		const bool isGassy = m_session.isInGas() || m_session.blueprint().gases[next] != Gas::None;
+		if (usesMask && m_session.hasMask() && m_session.isMaskOn() != isGassy) {
+			m_session.toggleMask(); // solo donde hace falta
+		}
 		const int caught = m_session.timesCaught();
 		for (int frame = 0; frame < 1200 && (isNailed(next) || isCrushing(next)); ++frame) {
 			m_session.step({0.001, 0, false, false}, kFrame);
@@ -564,7 +570,25 @@ private:
 		return false;
 	}
 
-	int aimOf(int cell) const { return cell == m_session.maze().exit ? m_session.goal() : cell; }
+	int aimOf(int cell) const {
+		if (const int mask = findMask(); mask >= 0) {
+			return mask;
+		}
+		return cell == m_session.maze().exit ? m_session.goal() : cell;
+	}
+
+	// La careta que hay que coger antes de nada, si hace falta y se llega a ella; o -1.
+	int findMask() const {
+		if (!usesMask || m_session.hasMask() || !m_session.blueprint().hasGas()) {
+			return -1;
+		}
+		for (const Item& item : m_session.items()) {
+			if (item.kind == ItemKind::Mask && !item.taken && !findPath(m_session.maze(), m_session.currentCell(), item.cell).empty()) {
+				return item.cell;
+			}
+		}
+		return -1;
+	}
 
 	bool isSeen(int cell) const {
 		if (m_session.hasPower(Power::Invisibility)) {

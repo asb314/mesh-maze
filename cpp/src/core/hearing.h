@@ -30,6 +30,7 @@ Hearing hearExit(const Session& session);
 // Y con el suelo que quema y el agua tóxica: crepita o borbotea el trozo que esté más cerca.
 Hearing hearFire(const Session& session);
 Hearing hearToxicWater(const Session& session);
+Hearing hearGas(const Session& session);
 // La fuente más cercana, que se oye desde bastante más lejos: sirve para orientarse.
 Hearing hearFountain(const Session& session);
 // Y la corriente más cercana, bajo el agua o desde fuera.

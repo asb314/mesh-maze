@@ -93,6 +93,9 @@ std::string describeLevel(const Blueprint& blueprint) {
 	if (const auto cameras = std::count_if(blueprint.items.begin(), blueprint.items.end(), [](const ItemPlan& item) { return item.kind == ItemKind::Camera; }); cameras > 0) {
 		text += " · " + trCount(cameras, "1 camera", "{} cameras");
 	}
+	if (blueprint.hasGas()) {
+		text += std::string(" · ") + tr("toxic gas");
+	}
 	if (blueprint.hasWeapons()) {
 		text += std::string(" · ") + tr("weapons");
 	}
@@ -436,6 +439,9 @@ void App::buildFreeMazeMenu() {
 		 })},
 		{tr("Fog banks"), {}, std::to_string(level.fogs), apply([](Level& l, int step) {
 			 l.fogs = std::clamp(l.fogs + step, 0, kMaxFogs);
+		 })},
+		{tr("Clouds of toxic gas"), {}, std::to_string(level.gases), apply([](Level& l, int step) {
+			 l.gases = std::clamp(l.gases + step, 0, kMaxGases);
 		 })},
 		{tr("Weapons"), {}, describeWeapons(level.weapons), apply([](Level& l, int step) {
 			 l.weapons = cycle(l.weapons, step, kMostWeapons + 1);
@@ -850,6 +856,7 @@ void App::drawHelp() {
 		{"{push}", tr("Pull a lever, or push the wall in front of you: some are secret doors")},
 		{"{fire} · {weapon}", tr("With a weapon: shoot, and change it (or 5 to 9). The noise attracts guards")},
 		{"{throw}", tr("Throw a bottle, if you have any: the guards go to see what broke")},
+		{"{mask}", tr("Put the gas mask on, or take it off: you can breathe in the gas, but you see worse")},
 		{"{map}", tr("Map of what you have seen. You can walk with it open")},
 		{"{hint}", tr("Hint: shows the way for 8 seconds and adds 15 to the clock")},
 		{"{view}", tr("See the walls as a mesh, solid or DOOM style")},
@@ -860,7 +867,7 @@ void App::drawHelp() {
 	for (const auto& [key, meaning] : lines) {
 		m_canvas.drawText(nameControls(key), 20, middle - 305, y, palette::kGold, Align::Right);
 		m_canvas.drawText(meaning, 20, middle - 278, y, palette::kText);
-		y += 27;
+		y += 25;
 	}
 	m_canvas.drawText(tr("The keys below light up where there is a way: white if you have not crossed it, green if you have."), 18, middle, y + 6, palette::kTextDim, Align::Center);
 	m_canvas.drawText(tr("With gravity, stepping on a hatch drops you to the floor below. It doesn't hurt."), 18, middle, y + 33, palette::kTextDim, Align::Center);

@@ -29,7 +29,7 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 		return -1;
 	}
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell]) {
+		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.gases[cell] != after.gases[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell]) {
 			return cell;
 		}
 	}
@@ -488,6 +488,11 @@ void Editor::applyLight(const Spot& spot) {
 		applyProp(spot);
 	} else if (light == LightOption::Fog) {
 		plan.foggy[spot.cell] = !m_isErasing;
+		plan.gases[spot.cell] = m_isErasing ? plan.gases[spot.cell] : Gas::None; // o niebla o gas
+	} else if (isGas(light)) {
+		const int color = 1 + static_cast<int>(light) - static_cast<int>(LightOption::GreenGas);
+		plan.gases[spot.cell] = m_isErasing ? Gas::None : static_cast<Gas>(color);
+		plan.foggy[spot.cell] = m_isErasing && plan.foggy[spot.cell];
 	} else if (light < LightOption::Fog) {
 		plan.lights[spot.cell] = m_isErasing ? Light::Lit : static_cast<Light>(light); // las primeras son las de Light
 	} else if (m_isErasing) {
@@ -969,6 +974,7 @@ void Editor::resize(const Cell& size) {
 	plan.lights = empty.lights;
 	plan.burning = empty.burning;
 	plan.foggy = empty.foggy;
+	plan.gases = empty.gases;
 	plan.waters = empty.waters;
 	plan.currents = empty.currents;
 	plan.crushers = empty.crushers;
@@ -1000,6 +1006,7 @@ void Editor::resize(const Cell& size) {
 		plan.materials[index] = old.materials[from.indexOf(near)];
 		plan.lights[index] = old.lights[from.indexOf(near)];
 		plan.foggy[index] = old.foggy[from.indexOf(near)];
+		plan.gases[index] = old.gases[from.indexOf(near)];
 		for (const int direction : {East, Up, South}) {
 			const bool isOpen = near == cell && from.hasLink(from.indexOf(cell), direction);
 			if (isOpen && to.neighborOf(index, direction) >= 0) {

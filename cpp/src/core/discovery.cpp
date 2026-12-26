@@ -88,7 +88,7 @@ bool Discovery::knowsSide(const Maze& maze, int cell, int direction) const {
 	return hasSeen(cell, direction) || (neighbor >= 0 && hasSeen(neighbor, oppositeOf(direction)));
 }
 
-void Discovery::look(const Maze& walls, bool gravity, const Vec3& eye, const Look& look, const std::vector<Light>& lights, const std::vector<bool>& foggy, bool hasFlashlightOn) {
+void Discovery::look(const Maze& walls, bool gravity, const Vec3& eye, const Look& look, const std::vector<Light>& lights, const Blueprint& plan, bool hasFlashlightOn) {
 	const Basis basis = basisOf(look);
 	const double half = std::tan(kFieldOfView / 2);
 	for (int i = 0; i < kGlances; ++i) {
@@ -105,7 +105,7 @@ void Discovery::look(const Maze& walls, bool gravity, const Vec3& eye, const Loo
 		double fog = 0; // la que lleva atravesada
 		double passed = 0;
 		followGlance(walls, gravity, eye, aim, [&](int cell, int direction, double distance, int beyond) {
-			fog += foggy[cell] ? distance - passed : 0;
+			fog += plan.isMisty(cell) ? distance - passed : 0;
 			passed = distance;
 			if (distance > kReach[0] || fog > kFogReach) {
 				return false;

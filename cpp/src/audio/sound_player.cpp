@@ -305,6 +305,22 @@ std::vector<float> makeSamples(Sound sound) {
 		addNoise(samples, 0.8, 0.4, 0.3, 0.18);
 		limitPeaks(samples, 0.45f);
 		break;
+	case Sound::Mask: // la goma, al estirarse, y el aire que se cierra
+		addNoise(samples, 0, 0.09, 0.35, 0.35);
+		addNote(samples, 0.02, 175, 0.09, 0.12);
+		addNote(samples, 0.1, 235, 0.07, 0.1);
+		addThud(samples, 0.05, 0.9);
+		addNoise(samples, 0.16, 0.3, 0.5, 0.18);
+		limitPeaks(samples, 0.4f);
+		break;
+	case Sound::Cough: // tres golpes de tos
+		for (const auto& [start, strength] : {std::pair{0.0, 1.0}, {0.24, 0.85}, {0.52, 0.5}}) {
+			addNoise(samples, start, 0.17, 0.22, 1.1 * strength);
+			addNote(samples, start, 205, 0.1, 0.16 * strength);
+			addNote(samples, start + 0.02, 148, 0.12, 0.16 * strength);
+		}
+		limitPeaks(samples, 0.45f);
+		break;
 	case Sound::Choke: // burbujas de golpe, cada vez más graves
 		for (int bubble = 0; bubble < 9; ++bubble) {
 			addNote(samples, 0.055 * bubble, 420 - 28 * bubble + 90 * (bubble * 3 % 4), 0.09, 0.13);
@@ -491,9 +507,9 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 
 	constexpr double kSilence = 0.001;
 	const auto isQuiet = [](const Ambience& a) {
-		return std::max({a.guards.left, a.guards.right, a.exit.left, a.exit.right, a.fire.left, a.fire.right, a.toxic.left, a.toxic.right, a.fountain.left, a.fountain.right, a.current.left, a.current.right, a.lamps.left, a.lamps.right, a.echo, a.isUnderwater ? 1.0 : 0.0}) < kSilence;
+		return std::max({a.guards.left, a.guards.right, a.exit.left, a.exit.right, a.fire.left, a.fire.right, a.toxic.left, a.toxic.right, a.gas.left, a.gas.right, a.isMasked ? 1.0 : 0.0, a.fountain.left, a.fountain.right, a.current.left, a.current.right, a.lamps.left, a.lamps.right, a.echo, a.isUnderwater ? 1.0 : 0.0}) < kSilence;
 	};
-	if (isQuiet(ambience) && isQuiet(m_current) && m_urgency < kSilence && m_depth < kSilence && m_echoLeft <= 0) {
+	if (isQuiet(ambience) && isQuiet(m_current) && m_urgency < kSilence && m_depth < kSilence && m_mask < kSilence && m_echoLeft <= 0) {
 		return;
 	}
 	// Se tienen siempre preparadas unas ocho centésimas de segundo: menos se cortaría entre fotogramas,
@@ -515,6 +531,9 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 		approach(m_current.fire.right, ambience.fire.right);
 		approach(m_current.toxic.left, ambience.toxic.left);
 		approach(m_current.toxic.right, ambience.toxic.right);
+		approach(m_current.gas.left, ambience.gas.left);
+		approach(m_current.gas.right, ambience.gas.right);
+		approach(m_mask, ambience.isMasked ? 1 : 0);
 		approach(m_current.fountain.left, ambience.fountain.left);
 		approach(m_current.fountain.right, ambience.fountain.right);
 		approach(m_current.current.left, ambience.current.left);
@@ -558,6 +577,16 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 		const double bubble = 0.06 * m_bubble.next(m_airRandom, 5, 0.07, 260, 680);
 		// El agua tóxica: burbujas gordas que revientan, sobre un siseo muy flojo.
 		const double slime = 0.3 * m_slimeBubble.next(m_airRandom, 7, 0.11, 95, 260) + 0.02 * noise + 1.2 * m_rumble[1];
+		// El gas: un siseo agudo, que va y viene.
+		m_hiss += (noise - m_hiss) * 0.4;
+		const double hiss = 0.09 * (noise - m_hiss) * (0.7 + 0.3 * std::sin(kTurn * 0.31 * m_exitTime)) + 0.5 * m_rumble[1];
+		// Dentro de la careta se oye uno respirar: el aire entra por el filtro, más agudo, y sale por la válvula, más grave.
+		m_breathPhase = std::fmod(m_breathPhase + 1 / (3.4 * kRate), 1.0);
+		const bool isInhaling = m_breathPhase < 0.4;
+		const double lungs = isInhaling ? std::sin(std::numbers::pi * m_breathPhase / 0.4) : m_breathPhase > 0.48 && m_breathPhase < 0.95 ? std::sin(std::numbers::pi * (m_breathPhase - 0.48) / 0.47) : 0;
+		m_breath[0] += (noise - m_breath[0]) * (isInhaling ? 0.24 : 0.1);
+		m_breath[1] += (m_breath[0] - m_breath[1]) * (isInhaling ? 0.07 : 0.02);
+		const double breath = 0.42 * m_mask * lungs * (m_breath[0] - m_breath[1]);
 		// Una fuente: el ruido del agua al caer, que no es ni grave ni muy agudo, y el gorgoteo donde cae.
 		m_fall[0] += (noise - m_fall[0]) * 0.3;
 		m_fall[1] += (m_fall[0] - m_fall[1]) * 0.06;
@@ -573,8 +602,8 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 		const double lamps = isOn * (0.05 * (std::sin(kTurn * current) + 0.6 * std::sin(3 * kTurn * current) + 0.5 * std::sin(8 * kTurn * current)) + 0.02 * noise * (current < 0.2 ? 1 : 0));
 		const double water = m_depth * (2.6 * m_rumble[1] * (0.8 + 0.2 * std::sin(kTurn * 0.4 * m_exitTime)) + bubble);
 
-		const double left = hum * m_current.guards.left + song * m_current.exit.left + fire * m_current.fire.left + slime * m_current.toxic.left + fountain * m_current.fountain.left + rapids * m_current.current.left + lamps * m_current.lamps.left + air + water + m_echo[0][m_echoAt];
-		const double right = hum * m_current.guards.right + song * m_current.exit.right + fire * m_current.fire.right + slime * m_current.toxic.right + fountain * m_current.fountain.right + rapids * m_current.current.right + lamps * m_current.lamps.right + air + water + m_echo[1][m_echoAt];
+		const double left = hum * m_current.guards.left + song * m_current.exit.left + fire * m_current.fire.left + slime * m_current.toxic.left + hiss * m_current.gas.left + fountain * m_current.fountain.left + rapids * m_current.current.left + lamps * m_current.lamps.left + air + breath + water + m_echo[0][m_echoAt];
+		const double right = hum * m_current.guards.right + song * m_current.exit.right + fire * m_current.fire.right + slime * m_current.toxic.right + hiss * m_current.gas.right + fountain * m_current.fountain.right + rapids * m_current.current.right + lamps * m_current.lamps.right + air + breath + water + m_echo[1][m_echoAt];
 		samples.push_back(static_cast<float>(left));
 		samples.push_back(static_cast<float>(right));
 		m_echo[0][m_echoAt] = 0;

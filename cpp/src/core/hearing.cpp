@@ -11,7 +11,7 @@ namespace {
 constexpr double kGuardRange = 9;
 constexpr double kExitRange = 10;
 constexpr double kCurrentRange = 5;
-constexpr double kFireRange = 5; // y el agua tóxica
+constexpr double kFireRange = 5; // y el agua tóxica y el gas
 constexpr double kFountainRange = 9;
 constexpr double kLampRange = 4;
 // Lo que se carga a un oído un sonido que viene justo de su lado. Con 1, el otro no oiría nada.
@@ -92,6 +92,10 @@ Hearing hearFire(const Session& session) {
 
 Hearing hearToxicWater(const Session& session) {
 	return session.blueprint().hasToxicWater() ? hearNearest(session, kFireRange, [&](int cell) { return isToxic(session.blueprint().waters[cell]); }) : Hearing{};
+}
+
+Hearing hearGas(const Session& session) {
+	return session.blueprint().hasGas() ? hearNearest(session, kFireRange, [&](int cell) { return session.blueprint().gases[cell] != Gas::None; }) : Hearing{};
 }
 
 Hearing hearFountain(const Session& session) {

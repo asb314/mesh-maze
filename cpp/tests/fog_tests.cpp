@@ -87,12 +87,12 @@ TEST_CASE("La niebla es más fina en sus orillas y no pasa por las paredes ni, c
 	plan.foggy[at(1, 0, 0)] = true;
 	for (const bool gravity : {false, true}) {
 		plan.gravity = gravity;
-		const std::vector<double> fog = thickenFog(plan);
-		CHECK(fog[at(1, 0, 0)] == 1);
-		CHECK(fog[at(0, 0, 0)] > 0);
-		CHECK(fog[at(0, 0, 0)] < 1);
-		CHECK(fog[at(2, 0, 0)] == 0);
-		CHECK((fog[at(1, 1, 0)] > 0) != gravity);
+		const std::vector<Mist> fog = thickenFog(plan);
+		CHECK(fog[at(1, 0, 0)].thickness == 1);
+		CHECK(fog[at(0, 0, 0)].thickness > 0);
+		CHECK(fog[at(0, 0, 0)].thickness < 1);
+		CHECK(fog[at(2, 0, 0)].thickness == 0);
+		CHECK((fog[at(1, 1, 0)].thickness > 0) != gravity);
 	}
 }
 

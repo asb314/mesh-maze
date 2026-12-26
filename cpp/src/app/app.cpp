@@ -31,7 +31,7 @@ SDL_Scancode keyOfButton(SDL_GamepadButton button, bool isMenu) {
 	case SDL_GAMEPAD_BUTTON_DPAD_UP:
 		return isMenu ? SDL_SCANCODE_UP : SDL_SCANCODE_Z;
 	case SDL_GAMEPAD_BUTTON_DPAD_DOWN:
-		return SDL_SCANCODE_DOWN;
+		return isMenu ? SDL_SCANCODE_DOWN : SDL_SCANCODE_X;
 	case SDL_GAMEPAD_BUTTON_DPAD_LEFT:
 		return SDL_SCANCODE_LEFT;
 	case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:
@@ -648,6 +648,24 @@ void App::playEvents(double seconds) {
 			m_sounds.play(Sound::Drink);
 			m_notices.showItem(ItemKind::Fountain);
 			break;
+		case GameEvent::MaskTaken:
+			m_sounds.play(Sound::Armor);
+			m_notices.showItem(ItemKind::Mask);
+			break;
+		case GameEvent::MaskMoved:
+			m_sounds.play(Sound::Mask);
+			break;
+		case GameEvent::GasBreathed:
+			m_sounds.play(Sound::Cough);
+			break;
+		case GameEvent::Gassed:
+			m_notices.showHurt(Harm::Gas);
+			break;
+		case GameEvent::Suffocated:
+			m_sounds.play(Sound::Cough);
+			m_notices.showCaught(Harm::Gas);
+			openScreen(Screen::Playing);
+			break;
 		case GameEvent::ItemLeft:
 			m_notices.showLeftItem();
 			break;
@@ -740,9 +758,9 @@ void App::playRecordings(const std::vector<GameEvent>& events, double seconds) {
 	if (has({GameEvent::Burned, GameEvent::BurnedUp, GameEvent::Poisoned, GameEvent::Dissolved, GameEvent::Scorched, GameEvent::ShotDown})) {
 		m_sounds.playRecording("flame", kOwn);
 	}
-	if (has({GameEvent::Caught, GameEvent::BlownUp, GameEvent::BurnedUp, GameEvent::ShotDown, GameEvent::NailedDown, GameEvent::Drowned, GameEvent::Dissolved})) {
+	if (has({GameEvent::Caught, GameEvent::BlownUp, GameEvent::BurnedUp, GameEvent::ShotDown, GameEvent::NailedDown, GameEvent::Drowned, GameEvent::Dissolved, GameEvent::Suffocated})) {
 		m_sounds.playRecording("player_caught", kOwn);
-	} else if (has({GameEvent::Bitten, GameEvent::Blasted, GameEvent::Burned, GameEvent::Scorched, GameEvent::Nailed, GameEvent::Mauled, GameEvent::Clawed, GameEvent::Poisoned})) {
+	} else if (has({GameEvent::Bitten, GameEvent::Blasted, GameEvent::Burned, GameEvent::Scorched, GameEvent::Nailed, GameEvent::Mauled, GameEvent::Clawed, GameEvent::Poisoned, GameEvent::Gassed})) {
 		m_sounds.playRecording("player_hurt", kOwn);
 	}
 }
@@ -757,6 +775,8 @@ void App::updateAmbience() {
 		ambience.exit = hearExit(*m_session);
 		ambience.fire = hearFire(*m_session);
 		ambience.toxic = hearToxicWater(*m_session);
+		ambience.gas = hearGas(*m_session);
+		ambience.isMasked = m_session->isMaskOn();
 		ambience.current = hearCurrent(*m_session);
 		ambience.fountain = hearFountain(*m_session);
 		ambience.lamps = m_session->flicker() == Light::Dark ? Hearing{} : hearLamps(*m_session);
@@ -1002,6 +1022,11 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 			command({Order::Kind::Throw});
 		}
 		break;
+	case SDL_SCANCODE_X: // la careta: de las herramientas, la única sin número, porque los demás son de las armas
+		if (isInControl()) {
+			command({Order::Kind::Mask});
+		}
+		break;
 	case SDL_SCANCODE_PAGEUP:
 	case SDL_SCANCODE_PAGEDOWN:
 		if (m_screen == Screen::Map && isInControl()) {
@@ -1211,7 +1236,8 @@ void App::handleButton(SDL_GamepadButton button, bool isDown) {
 		m_floorMap.changeFloor(*m_session, button == SDL_GAMEPAD_BUTTON_DPAD_UP ? 1 : -1);
 		return;
 	}
-	const SDL_Scancode key = keyOfButton(button, isMenu);
+	const bool isPad = button >= SDL_GAMEPAD_BUTTON_DPAD_UP && button <= SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
+	const SDL_Scancode key = keyOfButton(button, isMenu || (m_replay && isPad)); // al ver una grabación, la cruceta cambia la velocidad
 	m_heldKeys.insert(key);
 	handleKey(key, false);
 }
@@ -1448,6 +1474,7 @@ void App::turnArrow(const std::vector<int>& way) {
 
 // Lo que se ve encima del laberinto mientras se juega.
 void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
+	m_canvas.drawMask(static_cast<float>(m_session->maskShare()), m_time);
 	drawJumpFlash(m_canvas, *m_session);
 	drawHeat(m_canvas, *m_session);
 	drawAir(m_canvas, *m_session);
@@ -1470,6 +1497,7 @@ void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 void App::drawMap(const std::vector<int>& hint) {
 	std::string legend = tr("Green: your route · Blue: ways not taken · {view}: floor by floor · {map}: back");
 	if (isInControl()) {
+		m_canvas.drawMask(static_cast<float>(m_session->maskShare()), m_time);
 		m_floorMap.draw(m_canvas, *m_session, hint, m_cheats.has(Cheat::Map));
 		legend = m_session->maze().size[1] == 1 ? tr("Green: your route · {view}: in 3D · {map}: back")
 				 : m_usesGamepad				? tr("Green: your route · D-pad: floor · {view}: in 3D · {map}: back")
@@ -1508,7 +1536,7 @@ std::string App::describe() const {
 		text += " nivel=" + std::to_string(m_levelIndex + 1) + " celda=" + std::to_string(m_session->currentCell()) +
 				" cristales=" + std::to_string(m_session->takenCount()) + " tiempo=" + formatTime(m_session->seconds(), true) +
 				" llaves=" + std::to_string(countKeys(*m_session)) + " atrapado=" + std::to_string(m_session->timesCaught()) + " estrellas=" + std::to_string(m_session->stars()) + " medallas=" + std::to_string(m_session->medals()) +
-				(m_session->hasCheated() ? " trucos" : "") + (m_session->isFlashlightOn() ? " linterna" : "") + (m_session->isHidden() ? " escondido" : "") +
+				(m_session->hasCheated() ? " trucos" : "") + (m_session->isFlashlightOn() ? " linterna" : "") + (m_session->hasMask() ? m_session->isMaskOn() ? " careta-puesta" : " careta" : "") + (m_session->isHidden() ? " escondido" : "") +
 				(m_session->hasHearts() ? " corazones=" + std::to_string(m_session->hearts()) + " encima=" + std::to_string(m_session->clingingCount()) : "") +
 				(m_session->weapon() ? " arma=" + std::to_string(static_cast<int>(*m_session->weapon()) + 1) + " balas=" + std::to_string(m_session->ammoOf(Weapon::Pistol)) + "/" + std::to_string(m_session->ammoOf(Weapon::Shotgun)) + " caidos=" + std::to_string(m_session->killCount()) : "") +
 				" giro=" + std::to_string(std::lround(m_session->look().yaw * 180 / std::numbers::pi)) + " visto=" + std::to_string(countKnown(*m_session)) + "/" + std::to_string(m_session->maze().cellCount());

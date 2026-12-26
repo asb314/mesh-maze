@@ -27,10 +27,12 @@ crystals and beating the target time. They can be won in different runs.
 | `Tab` or `2` | `LB` | [map](#the-map) of what you have seen; you can keep walking with it open |
 | `H` or `3` | `Y` | hint: shows the way for 8 seconds and adds 15 to the clock |
 | `V` or `4` | `X` | change how you see the walls: as a mesh, solid or DOOM style |
+| `X` | D-pad down | [gas mask](#toxic-gas), on and off, once you have one |
 | `Esc` | `Start` | pause |
 | `F11` | | full screen |
 
-The four tools are in the bar at the bottom right, in the order of their numbers, and it shows which ones are on.
+The four tools are in the bar at the bottom right, in the order of their numbers, and it shows which ones are on. The gas mask
+is the fifth one, only in the levels where there is gas, and it is dim until you find it.
 Each has one key and there is no menu to open: you use them without taking your hand off `W` `A` `S` `D`.
 
 The gamepad letters are the Xbox ones. Any gamepad that SDL recognizes will do; you can plug it in with the
@@ -184,7 +186,7 @@ explode](#barrels-and-cracked-walls), and one of the secret doors is a cracked w
 simulated player who does not know the maze: the shortest and the longest runs are quite far from it. Chance also
 decides how many of the locked doors open with a [lever](#levers) instead of a key, how many of the levers are [timed](#timed-doors), whether the [lamps fail](#failing-lamps) and, except in the easy ones, how
 many pairs of [teleporters](#teleporters), how many cells with a [burning floor](#burning-floor), how many [nail traps](#nail-traps) and [crushers](#crushers), whether there are [security cameras](#security-cameras), how many
-[lifts](#lifts), banks of [fog](#fog), [flooded corners](#water), with or without a [current](#currents), [ponds](#ponds), [toxic ponds](#toxic-water) and [fountains](#fountains) there are, whether there are [bottles](#bottles) to throw, how many of the guards are [shooters or
+[lifts](#lifts), banks of [fog](#fog), clouds of [toxic gas](#toxic-gas), [flooded corners](#water), with or without a [current](#currents), [ponds](#ponds), [toxic ponds](#toxic-water) and [fountains](#fountains) there are, whether there are [bottles](#bottles) to throw, how many of the guards are [shooters or
 hunters](#shooters-and-hunters), whether you have to escape with the [idol](#the-idol-and-the-escape) or find some
 [powers](#powers) or [medikits and the like](#medikits-armor-and-strength), and whether someone waits for you in an
 [ambush](#ambushes). In half of the hard and extreme ones, the guards are [clever](#clever-guards), and sometimes a
@@ -258,12 +260,12 @@ the maze is 2D.
 | `1` | Passages | dragging opens a corridor; a click next to a wall removes it or puts it back | dragging closes it |
 | `2` | Ways up, floor | opens the way to the floor above, with a ladder or a lift; or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers). With "Current", dragging makes the water [flow](#currents) that way, and a click turns it | closes the way; removes the teleporter, the fire, the water or the crusher, or stops the current |
 | `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
-| `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend), someone to [rescue](#people-to-rescue) or a [security camera](#security-cameras): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
+| `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend), someone to [rescue](#people-to-rescue) a [security camera](#security-cameras) or a [gas mask](#toxic-gas): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss or wraith; explorers, robots and critters: adds or drags one | removes it |
 | `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, another one for a [timed](#timed-doors) lever, and another one back. With "no key", "secret", "cracked" and "ambush", as many as you like. "Window" and "no glass" put a window, also in the outer walls, and "nail trap", a [nail trap](#nail-traps), which shoots from that wall towards the cell you click; the dashed line shows where the nails go | removes it; where there was a secret, a cracked one or an ambush, it leaves the wall |
 | `8` | Walls | what the walls of that cell are made of | makes them plain |
 | `9` | Objects | puts one against the wall you click next to; on one already there, changes the model | removes it |
-| `0` | Light | lit, dim, dark, [flickering](#failing-lamps) or [fog](#fog); also by dragging. With "Flashlight", the cell where the player finds it. With the lamps and sconces, as with the objects | lit; removes the fog, the flashlight or the lamp |
+| `0` | Light | lit, dim, dark, [flickering](#failing-lamps), [fog](#fog) or [toxic gas](#toxic-gas) of one of three colors; also by dragging. With "Flashlight", the cell where the player finds it. With the lamps and sconces, as with the objects | lit; removes the fog, the gas, the flashlight or the lamp |
 | `B` | Copy, paste | dragging chooses a [piece of the floor](#copying-and-pasting) | forgets it, or stops pasting |
 
 Pressing the number of the current tool again goes to its next option: the next wall, object, door color, weapon...
@@ -302,7 +304,7 @@ With the `B` tool, drag to choose a rectangle of the floor. `Ctrl+C` copies it, 
 After `Ctrl+V`, the piece goes with the mouse, and the plan already shows how it would look. Each click leaves a copy; `R` turns it a quarter
 and `M` mirrors it. The right button or `Esc` stop pasting.
 
-- It takes the passages, doors without key, windows, nail traps, walls, light, fog, water, fire, crushers, crystals and the rest of the
+- It takes the passages, doors without key, windows, nail traps, walls, light, fog, gas, water, fire, crushers, crystals and the rest of the
   items. Objects and harmless characters too, once they are yours ("Automatic" is off).
 - There are things it never takes, because there is only one of each or they are counted: the start, the exits, the colored doors and their
   keys, teleporters, guards, the flashlight, the idol and the friend. Pasting on top of them leaves them where they are. The ways up don't
@@ -370,6 +372,7 @@ floor 2
 - `W` a [fountain](#fountains). It hangs on one of the walls of its cell, so it needs one that is whole, and it cannot be under water.
 - `@` a [friend](#a-friend), only one. And `Y` each person to [rescue](#people-to-rescue).
 - `w` a [security camera](#security-cameras). It hangs from the ceiling, so there can be no hatch above it, and it needs a corridor to look along.
+- `m` a [gas mask](#toxic-gas). If there is gas and no mask in the drawing, you carry one from the start.
 - `a` `b` `c` are the keys, and `A` `B` `C`, their doors: violet, orange and white. A door goes in the gap of
   a wall, or in place of `^` if it is in a hatch.
 - `levers: a c`, a line above the drawing: those keys are [levers](#levers). `timed: c`: and that one is [timed](#timed-doors).
@@ -399,6 +402,7 @@ floor 2
   [difficulty](#difficulty).
 - For the [fog](#fog), a `fog 1` block per floor: `~` is foggy and `.` is not. And for the [water](#water), a `water 1` block:
   `~` is flooded up to the ceiling and `-` is a [pond](#ponds); and if it is [toxic](#toxic-water), `X` and `x`.
+- For the [toxic gas](#toxic-gas), a `gas 1` block per floor: `g` is green, `y` is yellow, `v` is violet and `.` is clean air.
 - For the [currents](#currents), a `current 1` block per floor: `>`, `<`, `^` and `v` are where the water flows as you look at the
   drawing, `u` is up, `d` is down and `.` is still.
 - For the [crushers](#crushers), a `ceiling 1` block per floor: `v` is one and `.` is not.
@@ -460,6 +464,25 @@ Some corridors are full of fog. It is in level 43 and in random mazes, in banks 
 
 Where it goes in random mazes, and how far guards see through it, is in `src/core/fog.cpp` and `fog.h`; how it is drawn,
 in `getFog` (`src/render/shaders.h`).
+
+### Toxic gas
+
+Some corridors are full of toxic gas: green, yellow or violet. It is in random mazes, in up to four clouds of a few cells, and in
+your own levels. The three colors do the same.
+
+- Without a mask, you cough and lose a heart every 1.6 seconds. Two cells in a row, or three when you fly, can be crossed without a scratch
+  if you do not stop; more can not. The edges of the screen take the color of the gas while it chokes you.
+- With the **gas mask** on, it does nothing to you. In some levels you have to find it, and in the others you carry it from the
+  start, like the flashlight. Once you have it, it does not wear out.
+- The price is that you see worse: only through its two round glasses, with dark edges, scratches and your breath misting them over. You also
+  hear yourself breathe. So take it off when you are out of the gas: the game reminds you the first time.
+- The [protective suit](#medikits-armor-and-strength) also keeps the gas out, and does not get in the way of your eyes.
+- It hides you like the [fog](#fog), and hides the guards from you. They do not mind breathing it.
+- It glows a little, so you also see it in the dark, and on the map its cells have its color. You hear it hiss from a few cells away.
+- In your own levels, the editor warns you if there is too much of it in a row and no mask before it.
+
+How much you can take, and where it goes in random mazes, is in `src/core/gas.h` and `gas.cpp`; it is drawn by `getFog`, and what you see from
+inside the mask, by `kMaskFragment` (both in `src/render/shaders.h`).
 
 ### Water
 
@@ -951,8 +974,8 @@ As in DOOM and Quake, some things on the floor help you to hold out. They are in
   behind a secret door in levels 45 and 62 and, in random mazes, in the dead end that is furthest out of your way.
 - **The armor** takes the next blow for you, whatever it is: a guard that catches you, a bite, a ball of fire, some nails or a blast.
   Then it breaks, and stuns the guards less than two cells away for two and a half seconds. It does not help with the burning floor.
-- **The protective suit** lets you walk on the [burning floor](#burning-floor), breathe under [water](#water) and get into the
-  [toxic one](#toxic-water) for 30 seconds.
+- **The protective suit** lets you walk on the [burning floor](#burning-floor), breathe under [water](#water) and in the [toxic
+  gas](#toxic-gas), and get into the [toxic water](#toxic-water), for 30 seconds.
 - **The strength**, a purple sphere, makes each hit count for four, for 20 seconds: a guard goes down with one bullet, and a
   big spider, with two. It does nothing to a blast.
 - What you do not need yet stays where it is: a medikit with all your hearts, or a second armor.
@@ -1097,7 +1120,7 @@ Headphones are recommended: the sound helps you find your way.
 - Each monster has its own voice. It roars when it sees you, growls now and then, complains when it is hit and cries out
   when it dies. You hear it from the side it would come from.
 - Doors, lifts, secret walls, fireballs and nail traps also sound from where they are. The floor that burns crackles and the
-  toxic water bubbles, a few cells away; the [currents](#currents) rush, and [fountains](#fountains) are heard from further.
+  toxic water bubbles and the [toxic gas](#toxic-gas) hisses, a few cells away; the [currents](#currents) rush, and [fountains](#fountains) are heard from further.
 - Under water there are only bubbles, and the music comes through muffled.
 - "Options" → "Music style" changes the kind of music: heavy metal, which is the one it starts with, thrash metal (faster),
   doom metal (slow and heavy) or calm, long chords in the background. In the first three each level has its own song,
@@ -1184,5 +1207,5 @@ commands are in `src/app/script.h`. A script makes no noise and does not touch t
 ## License
 
 [MIT](../LICENSE). `third_party/doctest` has its own, also MIT, next to it. The drawings in
-`assets/sprites` are from the Freedoom project, all but the heart, under a BSD license that is in the same folder. Those in `assets/sounds` also
+`assets/sprites` are from the Freedoom project, all but the heart, the axe, the bottles and the gas mask, under a BSD license that is in the same folder. Those in `assets/sounds` also
 have their own licenses, all of them free, in that folder.

@@ -105,6 +105,10 @@ inline bool isDeep(Water water) { return water == Water::Deep || water == Water:
 inline bool isShallow(Water water) { return water == Water::Pond || water == Water::ToxicPond; }
 inline bool isToxic(Water water) { return water == Water::ToxicPond || water == Water::ToxicDeep; }
 
+// El gas tóxico de una celda (gas.h): de qué color es.
+enum class Gas : std::uint8_t { None, Green, Yellow, Violet }; // en el orden de sus letras, en blueprint_text.cpp
+inline constexpr int kGasCount = 4;
+
 // El plano de un nivel: todo lo que hay y dónde está, antes de empezar a jugar. De aquí sale una partida
 // (Session), venga de una receta (Level), de un fichero (blueprint_text.h) o del editor (editor.h).
 struct Blueprint {
@@ -117,6 +121,7 @@ struct Blueprint {
 	std::vector<Light> lights;		 // y cuánta luz tiene
 	std::vector<bool> burning;		 // en cuáles quema el suelo (fire.h)
 	std::vector<bool> foggy;		 // y en cuáles hay niebla (fog.h)
+	std::vector<Gas> gases;			 // y en cuáles gas tóxico, y de qué color (gas.h)
 	std::vector<Water> waters;		 // y en cuáles agua, y de qué clase (water.h)
 	std::vector<int> currents;		 // hacia dónde lleva ahí la corriente (la dirección), o -1 si está quieta (water.h)
 	std::vector<bool> crushers;		 // y en cuáles el techo es una prensa (crusher.h)
@@ -165,6 +170,8 @@ struct Blueprint {
 	bool hasLift(int cell) const;
 	bool hasFires() const;
 	bool hasFog() const;
+	bool hasGas() const;
+	bool isMisty(int cell) const { return foggy[cell] || gases[cell] != Gas::None; } // con niebla o con gas, no se ve de lejos
 	bool hasWater() const;
 	bool hasDeepWater() const;
 	bool hasToxicWater() const;

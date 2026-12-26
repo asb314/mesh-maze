@@ -45,6 +45,7 @@ void emptyCell(Blueprint& plan, int cell) {
 	plan.lights[cell] = Light::Lit;
 	plan.burning[cell] = false;
 	plan.foggy[cell] = false;
+	plan.gases[cell] = Gas::None;
 	plan.waters[cell] = Water::None;
 	plan.currents[cell] = -1;
 	plan.crushers[cell] = false;
@@ -82,6 +83,7 @@ void transfer(const Blueprint& from, Blueprint& to, const Placement& place) {
 		to.lights[there] = from.lights[cell];
 		to.burning[there] = from.burning[cell];
 		to.foggy[there] = from.foggy[cell];
+		to.gases[there] = from.gases[cell];
 		to.waters[there] = from.waters[cell];
 		to.currents[there] = from.currents[cell] < 0 ? -1 : place.directions[from.currents[cell]];
 		to.crushers[there] = from.crushers[cell];

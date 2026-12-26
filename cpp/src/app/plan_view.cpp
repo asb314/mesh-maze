@@ -122,8 +122,8 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 			if (isDeep(water)) {
 				canvas.fillRect(rectOf({x, floor, z}), toRgba(palette::waterColor(water), 1, 0.45f));
 			}
-			if (plan.foggy[cell]) {
-				canvas.fillRect(rectOf({x, floor, z}), toRgba(palette::kFog, 1, 0.42f));
+			if (plan.isMisty(cell)) {
+				canvas.fillRect(rectOf({x, floor, z}), toRgba(palette::kGases[static_cast<int>(plan.gases[cell])], 1, 0.42f));
 			}
 			// La oscuridad, un velo que deja a la vista el borde: así se sabe también de qué es la pared.
 			const Light light = marks.lights[cell];

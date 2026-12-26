@@ -55,10 +55,14 @@ enum class GameEvent {
 	Splashed, Surfaced, Drowning, Drowned, Waded, Poisoned, Dissolved,
 	BottlesTaken, BottleThrown, BottleBroken, Drank, DoorTick, LightsChanged, Crushed,
 	SurvivorJoined, SurvivorScared, CameraSpotted, CameraAlarm,
+	MaskTaken, MaskMoved, GasBreathed, Gassed, Suffocated,
 };
 
+// De qué se calienta o se envenena el jugador.
+enum class Hazard { Fire, Water, Gas };
+
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita
-// dos y, algo más lejos, uno. También los quitan los clavos, quedarse donde quema el suelo, en el agua tóxica o sin aire bajo el agua y un jefe, dos de cada vez. En el
+// dos y, algo más lejos, uno. También los quitan los clavos, quedarse donde quema el suelo, en el agua tóxica, en el gas o sin aire bajo el agua y un jefe, dos de cada vez. En el
 // inicio se cura; con un botiquín, uno.
 inline constexpr int kHearts = 3;
 inline constexpr int kMostHearts = kHearts + 1; // con el corazón extra; si lo pierde, no vuelve a salir
@@ -106,6 +110,8 @@ public:
 	void push();
 	// Enciende o apaga la linterna, si la tiene.
 	void toggleFlashlight();
+	// Se pone o se quita la careta, si la tiene.
+	void toggleMask();
 	// Coge la siguiente de las armas que tenga o, con -1, la anterior. Para disparar, PlayerInput::fire.
 	void changeWeapon(int step = 1);
 	// Coge esa, si la tiene.
@@ -149,10 +155,19 @@ public:
 	int mostHearts() const { return fullHearts() + 1; }
 	// Lleva una armadura: el próximo golpe se lo lleva ella.
 	bool hasArmor() const { return m_hasArmor; }
-	// Lo que se ha calentado, de 0 a 1, por estar donde quema el suelo, o lo envenenado que está si lo último que ha tocado es
-	// agua tóxica. Al llegar a 1 pierde un corazón.
+	// Lo que se ha calentado, de 0 a 1, por estar donde quema el suelo, o lo envenenado que está si es por el agua tóxica o el gas.
+	// Al llegar a 1 pierde un corazón.
 	double heat() const { return m_heat; }
-	bool isPoisoned() const { return m_isPoisoned && m_heat > 0; }
+	bool isBurning() const { return m_heat > 0 && m_hazard == Hazard::Fire; }
+	bool isPoisoned() const { return m_heat > 0 && m_hazard == Hazard::Water; }
+	bool isChoking() const { return m_heat > 0 && m_hazard == Hazard::Gas; }
+	// ¿Hay gas donde está, o en una celda de al lado? Y la careta: si la tiene, si la lleva puesta y cuánto, de 0 a 1, mientras se
+	// la pone o se la quita.
+	bool isInGas() const { return m_blueprint.gases[m_current] != Gas::None && !isInWater(); }
+	bool isByGas() const;
+	bool hasMask() const { return m_hasMask; }
+	bool isMaskOn() const { return m_isMaskOn; }
+	double maskShare() const { return m_maskShare; }
 	// ¿Está bajo el agua? Y el aire que le queda, de 0 a 1. Sin aire va perdiendo corazones.
 	bool isInWater() const { return isDeep(m_blueprint.waters[m_current]); }
 	bool isInCurrent() const { return m_blueprint.currents[m_current] >= 0; }
@@ -211,7 +226,7 @@ public:
 	bool isHidden() const;
 	// Invisible, o volando con el truco: no se le ve ni en los espejos.
 	bool isUnseen() const { return hasPower(Power::Invisibility) || m_cheats.has(Cheat::Flight); }
-	bool isInFog() const { return m_blueprint.foggy[m_current]; }
+	bool isInFog() const { return m_blueprint.isMisty(m_current); }
 	const std::vector<Item>& items() const { return m_items; }
 	const std::vector<Barrel>& barrels() const { return m_barrels; }
 	// Los jarrones, las cajas, los barriles de adorno y los espejos, que también se rompen.
@@ -402,7 +417,10 @@ private:
 	int m_callCell = -1;
 	bool m_hasHearts = false; // hay algo que los quita
 	double m_heat = 0;
-	bool m_isPoisoned = false; // lo último que lo ha calentado es agua tóxica
+	Hazard m_hazard = Hazard::Fire; // lo último que lo ha calentado
+	bool m_hasMask = false;
+	bool m_isMaskOn = false;
+	double m_maskShare = 0;
 	double m_sink = 0;		   // lo hundido que está en un estanque, de 0 a 1
 	double m_previousSink = 0;
 	double m_air = 1;

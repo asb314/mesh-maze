@@ -37,6 +37,7 @@ inline constexpr int kMaxTraps = 5;
 inline constexpr int kMaxCrushers = 5;
 inline constexpr int kMaxSurvivors = 3;
 inline constexpr int kMaxCameras = 4;
+inline constexpr int kMaxGases = 4;
 inline constexpr int kMostWeapons = 3; // ver Level::weapons
 
 // Los vigilantes que van al azar no hacen la ronda tan cerca del inicio.
@@ -85,6 +86,7 @@ struct Level {
 	int currents = 0;		   // cuántos de los rincones inundados tienen corriente (water.h)
 	int survivors = 0;		   // personas atrapadas, a las que hay que sacar (survivor.h)
 	int cameras = 0;		   // cámaras de seguridad (security_camera.h)
+	int gases = 0;			   // nubes de gas tóxico (gas.h)
 	// Si está hecho a mano, su dibujo (handmade_levels.h). Entonces solo cuentan el nombre y el consejo.
 	const char* drawing = nullptr;
 	// Si es un nivel oculto, el `id` de aquel cuya salida secreta lleva hasta él.

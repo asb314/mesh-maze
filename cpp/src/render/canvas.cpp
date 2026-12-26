@@ -26,7 +26,9 @@ std::string firstExisting(std::initializer_list<const char*> paths) {
 
 } // namespace
 
-Canvas::Canvas() : m_program(std::string(shaders::kVersion) + shaders::kCanvasVertex, std::string(shaders::kVersion) + shaders::kCanvasFragment) {
+Canvas::Canvas()
+	: m_program(std::string(shaders::kVersion) + shaders::kCanvasVertex, std::string(shaders::kVersion) + shaders::kCanvasFragment),
+	  m_maskProgram(std::string(shaders::kVersion) + shaders::kCanvasVertex, std::string(shaders::kVersion) + shaders::kMaskFragment) {
 	glGenVertexArrays(1, &m_array); // vacío, pero OpenGL exige tener uno puesto para dibujar
 	m_fontPath = firstExisting({
 		"C:/Windows/Fonts/seguisb.ttf",
@@ -87,6 +89,19 @@ void Canvas::fillRect(const Rect& rect, const Rgba& color, float radius) {
 	m_program.set("radius", radius * m_scale);
 	m_program.set("isText", 0);
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+
+void Canvas::drawMask(float share, double seconds) {
+	if (share <= 0) {
+		return;
+	}
+	m_maskProgram.use();
+	m_maskProgram.set("viewport", m_width, m_height);
+	m_maskProgram.set("box", 0.0f, 0.0f, m_width, m_height);
+	m_maskProgram.set("share", share);
+	m_maskProgram.set("time", static_cast<float>(seconds));
+	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+	m_program.use();
 }
 
 void Canvas::drawText(const std::string& text, float size, float x, float y, const Rgba& color, Align align) {

@@ -11,6 +11,7 @@
 #include "core/fog.h"
 #include "core/fountain.h"
 #include "core/friend.h"
+#include "core/gas.h"
 #include "core/security_camera.h"
 #include "core/survivor.h"
 #include "core/lift.h"
@@ -241,7 +242,7 @@ bool Blueprint::hasItem(ItemKind kind) const {
 }
 
 bool Blueprint::takesHearts() const {
-	return hasFires() || hasDeepWater() || hasToxicWater() || !traps.empty() || hasItem(ItemKind::Barrel) || hasItem(ItemKind::Launcher) || hasGuard(GuardKind::Spider) || hasGuard(GuardKind::Shooter) || hasGuard(GuardKind::Boss) || hasGuard(GuardKind::Wraith);
+	return hasFires() || hasGas() || hasDeepWater() || hasToxicWater() || !traps.empty() || hasItem(ItemKind::Barrel) || hasItem(ItemKind::Launcher) || hasGuard(GuardKind::Spider) || hasGuard(GuardKind::Shooter) || hasGuard(GuardKind::Boss) || hasGuard(GuardKind::Wraith);
 }
 
 int Blueprint::idolCell() const {
@@ -263,6 +264,10 @@ bool Blueprint::hasFires() const {
 
 bool Blueprint::hasFog() const {
 	return std::find(foggy.begin(), foggy.end(), true) != foggy.end();
+}
+
+bool Blueprint::hasGas() const {
+	return std::any_of(gases.begin(), gases.end(), [](Gas gas) { return gas != Gas::None; });
 }
 
 bool Blueprint::hasWater() const {
@@ -481,6 +486,7 @@ Blueprint createBlueprint(const Level& level) {
 	blueprint.lights = paintLights(maze, level.lighting, level.seed);
 	blueprint.burning.assign(maze.links.size(), false);
 	blueprint.foggy.assign(maze.links.size(), false);
+	blueprint.gases.assign(maze.links.size(), Gas::None);
 	blueprint.waters.assign(maze.links.size(), Water::None);
 	blueprint.currents.assign(maze.links.size(), -1);
 	blueprint.crushers.assign(maze.links.size(), false);
@@ -528,6 +534,7 @@ Blueprint createBlueprint(const Level& level) {
 	placeCurrents(blueprint, level.currents);
 	placeSurvivors(blueprint, level.survivors);
 	placeCameras(blueprint, level.cameras);
+	placeGas(blueprint, level.gases);
 	return blueprint;
 }
 
@@ -540,6 +547,7 @@ Blueprint createEmptyBlueprint(const Cell& size) {
 	blueprint.lights.assign(blueprint.layout.links.size(), Light::Lit);
 	blueprint.burning.assign(blueprint.layout.links.size(), false);
 	blueprint.foggy.assign(blueprint.layout.links.size(), false);
+	blueprint.gases.assign(blueprint.layout.links.size(), Gas::None);
 	blueprint.waters.assign(blueprint.layout.links.size(), Water::None);
 	blueprint.currents.assign(blueprint.layout.links.size(), -1);
 	blueprint.crushers.assign(blueprint.layout.links.size(), false);

@@ -55,6 +55,7 @@ constexpr const char* kBossLegend = "# boss 1: like guard 1, but much tougher. T
 constexpr const char* kWraithLegend = "# wraith 1: like guard 1, but it can only be seen in the mirrors and the puddles.\n";
 constexpr const char* kSkillLegend = "# skill: calm or nightmare. Without it, normal.\n";
 constexpr const char* kFogLegend = "# fog: . clear, ~ foggy: nobody sees far through it.\n";
+constexpr const char* kGasLegend = "# gas: . clean air; g green, y yellow and v violet toxic gas: whoever breathes it without a mask loses hearts.\n";
 constexpr const char* kWaterLegend = "# water: . dry, ~ flooded up to the ceiling: you swim, and your air runs out.\n";
 constexpr const char* kPondLegend = "# water: also - a pond, up to the knees; x toxic, up to the knees; X toxic, up to the ceiling. A suit keeps the poison out.\n";
 constexpr const char* kCurrentLegend = "# current: where the water flows: > < ^ v as on the map, u up and d down; . still.\n";
@@ -77,8 +78,9 @@ constexpr const char* kFountainLegend = "# W a fountain on a wall: drinking from
 constexpr const char* kFriendLegend = "# @ a friend, who waits for you there and then goes with you.\n";
 constexpr const char* kSurvivorLegend = "# Y someone trapped: the exit stays closed until they all follow you.\n";
 constexpr const char* kCameraLegend = "# w a security camera on the ceiling: it calls every guard if it sees you.\n";
+constexpr const char* kMaskLegend = "# m a gas mask; if there is gas and no mask in the drawing, you carry it from the start.\n";
 constexpr const char* kCleverLegend = "# clever: with 'yes', the guards call each other and look for you when they lose you.\n";
-constexpr char kItemLetters[] = {'P', 'G', '!', 'O', 'R', 'I', 'N', 'M', '@', 'K', 'H', 'V', 'U', 'Q', 'X', 'Z', 'J', 'T', 'W', 'Y', 'w'}; // en el orden de ItemKind
+constexpr char kItemLetters[] = {'P', 'G', '!', 'O', 'R', 'I', 'N', 'M', '@', 'K', 'H', 'V', 'U', 'Q', 'X', 'Z', 'J', 'T', 'W', 'Y', 'w', 'm'}; // en el orden de ItemKind
 static_assert(std::size(kItemLetters) == kItemKindCount);
 constexpr const char* kGuardNames[] = {"guard", "spider", "shooter", "hunter", "boss", "wraith"}; // en el de GuardKind
 static_assert(std::size(kGuardNames) == kGuardKindCount);
@@ -86,6 +88,8 @@ constexpr char kLightLetters[] = {'.', '-', 'x', '~'}; // en el orden de Light
 static_assert(std::size(kLightLetters) == kLightCount);
 constexpr char kGroundLetters[] = {'.', '~'}; // si quema o no
 constexpr char kFogLetters[] = {'.', '~'};	  // si hay niebla o no
+constexpr char kGasLetters[] = {'.', 'g', 'y', 'v'}; // en el orden de Gas
+static_assert(std::size(kGasLetters) == kGasCount);
 constexpr char kWaterLetters[] = {'.', '~', '-', 'x', 'X'}; // en el orden de Water
 static_assert(std::size(kWaterLetters) == kWaterCount);
 constexpr char kCurrentLetters[] = {'.', '>', '<', 'u', 'd', 'v', '^'}; // quieta y, después, en el orden de Direction
@@ -287,6 +291,7 @@ struct Reader {
 	std::map<int, Block> grounds;	// y las del suelo que quema
 	std::map<int, Block> ceilings;	// y las de las prensas
 	std::map<int, Block> fogs;		// y las de la niebla
+	std::map<int, Block> gases;		// y las del gas
 	std::map<int, Block> waters;	// y las del agua
 	std::map<int, Block> currents;	// y las de sus corrientes
 	std::optional<Block> props;
@@ -363,7 +368,7 @@ void Reader::readLines(const std::string& text) {
 			block = &*list;
 			continue;
 		}
-		std::map<int, Block>* const blocks = name == "floor" ? &floors : name == "walls" ? &materials : name == "lights" ? &lights : name == "ground" ? &grounds : name == "fog" ? &fogs : name == "water" ? &waters : name == "current" ? &currents : name == "ceiling" ? &ceilings : nullptr;
+		std::map<int, Block>* const blocks = name == "floor" ? &floors : name == "walls" ? &materials : name == "lights" ? &lights : name == "ground" ? &grounds : name == "fog" ? &fogs : name == "gas" ? &gases : name == "water" ? &waters : name == "current" ? &currents : name == "ceiling" ? &ceilings : nullptr;
 		if (!blocks) {
 			fail(number, tr("'{}' is not understood", line));
 		}
@@ -445,6 +450,7 @@ void Reader::readSize() {
 	blueprint.lights = empty.lights;
 	blueprint.burning = empty.burning;
 	blueprint.foggy = empty.foggy;
+	blueprint.gases = empty.gases;
 	blueprint.waters = empty.waters;
 	blueprint.currents = empty.currents;
 	blueprint.crushers = empty.crushers;
@@ -958,11 +964,11 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	const std::string levers = listLevers(&LockPlan::isLever);
 	const std::string timedLevers = listLevers(&LockPlan::isTimed);
 	const bool hasTeleports = std::any_of(blueprint.teleports.begin(), blueprint.teleports.end(), [](const TeleportPlan& pair) { return pair != TeleportPlan{}; });
-	text << (levers.empty() ? "" : kLeverLegend) << (timedLevers.empty() ? "" : kTimedLegend) << (hasTeleports ? kTeleportLegend : "") << (blueprint.lifts.empty() ? "" : kLiftLegend) << (blueprint.hasFires() ? kGroundLegend : "") << (blueprint.hasFog() ? kFogLegend : "") << (blueprint.hasWater() ? kWaterLegend : "") << (blueprint.hasToxicWater() || std::any_of(blueprint.waters.begin(), blueprint.waters.end(), isShallow) ? kPondLegend : "");
+	text << (levers.empty() ? "" : kLeverLegend) << (timedLevers.empty() ? "" : kTimedLegend) << (hasTeleports ? kTeleportLegend : "") << (blueprint.lifts.empty() ? "" : kLiftLegend) << (blueprint.hasFires() ? kGroundLegend : "") << (blueprint.hasFog() ? kFogLegend : "") << (blueprint.hasGas() ? kGasLegend : "") << (blueprint.hasWater() ? kWaterLegend : "") << (blueprint.hasToxicWater() || std::any_of(blueprint.waters.begin(), blueprint.waters.end(), isShallow) ? kPondLegend : "");
 	const auto hasAny = [&](std::initializer_list<ItemKind> kinds) { return std::any_of(kinds.begin(), kinds.end(), [&](ItemKind kind) { return blueprint.hasItem(kind); }); };
 	text << (hasAny({ItemKind::Pistol, ItemKind::Shotgun, ItemKind::Ammo}) ? kItemLegend : "") << (hasAny({ItemKind::Axe, ItemKind::Plasma, ItemKind::Launcher}) ? kHeavyLegend : "") << (blueprint.hasItem(ItemKind::Barrel) ? kBarrelLegend : "");
 	text << (blueprint.hasItem(ItemKind::Friend) ? kFriendLegend : "") << (blueprint.cleverGuards ? kCleverLegend : "") << (blueprint.skill != Skill::Normal ? kSkillLegend : "") << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasAny({ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Plan}) ? kPowerLegend : "");
-	text << (hasAny({ItemKind::Medikit, ItemKind::Heart, ItemKind::Armor}) ? kMedicineLegend : "") << (hasAny({ItemKind::Suit, ItemKind::Strength}) ? kSuitLegend : "") << (blueprint.hasItem(ItemKind::Bottles) ? kBottleLegend : "") << (blueprint.hasItem(ItemKind::Fountain) ? kFountainLegend : "") << (blueprint.hasItem(ItemKind::Survivor) ? kSurvivorLegend : "") << (blueprint.hasItem(ItemKind::Camera) ? kCameraLegend : "");
+	text << (hasAny({ItemKind::Medikit, ItemKind::Heart, ItemKind::Armor}) ? kMedicineLegend : "") << (hasAny({ItemKind::Suit, ItemKind::Strength}) ? kSuitLegend : "") << (blueprint.hasItem(ItemKind::Bottles) ? kBottleLegend : "") << (blueprint.hasItem(ItemKind::Fountain) ? kFountainLegend : "") << (blueprint.hasItem(ItemKind::Survivor) ? kSurvivorLegend : "") << (blueprint.hasItem(ItemKind::Camera) ? kCameraLegend : "") << (blueprint.hasItem(ItemKind::Mask) ? kMaskLegend : "");
 	const bool hasFlicker = std::find(blueprint.lights.begin(), blueprint.lights.end(), Light::Flickering) != blueprint.lights.end();
 	text << (blueprint.hasCurrents() ? kCurrentLegend : "") << (blueprint.hasCrushers() ? kCeilingLegend : "") << (isAllLit ? "" : kLightLegend) << (hasFlicker ? kFlickerLegend : "") << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (hasMirrors ? kMirrorLegend : "") << (blueprint.characters ? kCharacterLegend : "");
 	text << "name: " << blueprint.name << '\n';
@@ -1019,6 +1025,10 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 		text << "\nfog " << floor + 1 << '\n';
 		writeLetters(text, maze, floor, [&](int cell) { return kFogLetters[blueprint.foggy[cell]]; });
 	}
+	for (int floor = 0; floor < maze.size[1] && blueprint.hasGas(); ++floor) {
+		text << "\ngas " << floor + 1 << '\n';
+		writeLetters(text, maze, floor, [&](int cell) { return kGasLetters[static_cast<int>(blueprint.gases[cell])]; });
+	}
 	for (int floor = 0; floor < maze.size[1] && blueprint.hasWater(); ++floor) {
 		text << "\nwater " << floor + 1 << '\n';
 		writeLetters(text, maze, floor, [&](int cell) { return kWaterLetters[static_cast<int>(blueprint.waters[cell])]; });
@@ -1065,6 +1075,9 @@ std::optional<Blueprint> readBlueprint(const std::string& text, std::string& err
 		}
 		for (const auto& [number, block] : reader.fogs) {
 			reader.readLetters(number - 1, block, kFogLetters, reader.blueprint.foggy);
+		}
+		for (const auto& [number, block] : reader.gases) {
+			reader.readLetters(number - 1, block, kGasLetters, reader.blueprint.gases);
 		}
 		for (const auto& [number, block] : reader.waters) {
 			reader.readLetters(number - 1, block, kWaterLetters, reader.blueprint.waters);

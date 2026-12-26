@@ -53,13 +53,13 @@ DEATHS = {
 # Dibujos sueltos: lo que se coge, en el orden de ItemKind (core/weapon.h) y sin lo que se dibuja aparte; los de una chispa y los de la sangre; un
 # barril, con sus luces encendidas y apagadas, y cómo explota; y una bola de fuego, volando y al reventar.
 THINGS = {
-	"items": ["pista0", "shota0", "ammoa0", "pinsa0", "pvisa0", "pmapa0", "media0", "heart", "arm1a0", "suita0", "pinva0", "axe", "plasa0", "launa0", "bottles"],
+	"items": ["pista0", "shota0", "ammoa0", "pinsa0", "pvisa0", "pmapa0", "media0", "heart", "arm1a0", "suita0", "pinva0", "axe", "plasa0", "launa0", "bottles", "mask"],
 	"impacts": ["puffa0", "puffb0", "puffc0", "puffd0", "bludc0", "bludb0", "bluda0"],
 	"barrel": ["bar1a0", "bar1b0", "bexpc0", "mislb0", "mislc0", "misld0"],
 	"shot_fireball": ["bal1a0", "bal1b0", "bal1c0", "bal1d0", "bal1e0"],
 	"shot_plasma": ["plssa0", "plssb0", "plsea0", "plseb0", "plsec0", "plsed0", "plsee0"],
 }
-# Tres cosas no son de Freedoom. Un corazón, del rojo más oscuro al blanco del brillo...
+# Cuatro cosas no son de Freedoom. Un corazón, del rojo más oscuro al blanco del brillo...
 HEART = """
 ...22222.....22222...
 ..2333332...2333332..
@@ -103,6 +103,36 @@ BOTTLE = [
 	((216, 200, 158), [(-6, 2), (6, 2), (6, 9), (-6, 9)]),  # la etiqueta
 	((150, 50, 44), [(-3, 5), (3, 5), (3, 6), (-3, 6)]),
 	((118, 82, 48), [(-2, -18), (2, -18), (2, -14), (-2, -14)]),  # el corcho
+]
+
+
+def round_shape(x, y, half_width, half_height):
+	"""Las esquinas de un óvalo."""
+	return [(x + half_width * math.cos(math.radians(turn)), y + half_height * math.sin(math.radians(turn))) for turn in range(0, 360, 15)]
+
+
+# ...y una careta antigás, también alrededor de su centro.
+MASK = [
+	((44, 42, 34), [(-23, -11), (23, -11), (23, -7), (-23, -7)]),  # las correas
+	((44, 42, 34), [(-21, 2), (21, 2), (19, 6), (-19, 6)]),
+	((24, 28, 18), [(-9, -20), (9, -20), (16, -13), (17, -2), (13, 9), (7, 14), (-7, 14), (-13, 9), (-17, -2), (-16, -13)]),  # la goma
+	((74, 84, 50), [(-8, -18), (8, -18), (14, -12), (15, -2), (11, 8), (6, 12), (-6, 12), (-11, 8), (-15, -2), (-14, -12)]),
+	((104, 116, 72), [(-7, -17), (6, -17), (11, -13), (0, -14), (-12, -9), (-13, -12)]),  # la luz de arriba
+	*[
+		part
+		for x in (-7, 7)
+		for part in (
+			((30, 32, 30), round_shape(x, -4, 7, 7)),  # el aro y el cristal, con su brillo
+			((156, 160, 150), round_shape(x, -4, 6.2, 6.2)),
+			((18, 30, 34), round_shape(x, -4, 4.8, 4.8)),
+			((58, 96, 104), round_shape(x, -3, 3.6, 3)),
+			((196, 226, 228), round_shape(x - 2, -6.2, 1.4, 1.2)),
+		)
+	],
+	((22, 24, 22), round_shape(0, 12, 8.6, 8.2)),  # el filtro, con sus rejillas
+	((126, 130, 118), round_shape(0, 12, 7.6, 7.2)),
+	((82, 86, 78), round_shape(0, 13, 6.2, 5.6)),
+	*[((26, 28, 26), [(-4.4, y), (4.4, y), (4.4, y + 1.3), (-4.4, y + 1.3)]) for y in (9.6, 12.4, 15.2)],
 ]
 BOTTLE_TURNS = (0, 90, 180, 270)  # al volar da vueltas
 BOTTLE_BURSTS = 4  # y al romperse, salta en trozos
@@ -193,6 +223,10 @@ def cut_thing(folder, name):
 		image.alpha_composite(draw_shape(BOTTLE, (64, 64), (37, 33), 8, 0.75))
 		image = image.crop(image.getchannel("A").getbbox())
 		return image, -(image.width // 2)
+	if name == "mask":
+		image = draw_shape(MASK, (64, 64), (32, 32), 0, 0.62)
+		image = image.crop(image.getchannel("A").getbbox())
+		return image, -(image.width // 2)
 	if name != "heart":
 		return shrink(cut(folder / f"{name}.png", False, {}), WIDEST_THING)
 	rows = HEART.split()
@@ -205,7 +239,7 @@ def cut_thing(folder, name):
 
 
 def draw_shape(parts, size, middle, angle, scale):
-	"""El hacha o la botella, con su (0, 0) en ese punto e inclinada esos grados a la derecha."""
+	"""El hacha, la botella o la careta, con su (0, 0) en ese punto e inclinada esos grados a la derecha."""
 	detail = 4  # se dibuja más grande y se encoge: así los bordes inclinados salen limpios
 	image = Image.new("RGBA", (size[0] * detail, size[1] * detail))
 	pen = ImageDraw.Draw(image)

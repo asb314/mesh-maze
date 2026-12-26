@@ -46,6 +46,7 @@ cpp/
 | `security_camera.h` | `SecurityCamera`: una cámara de seguridad durante la partida: a qué pasillo mira, cuándo avisa y cuándo da la alarma; dónde cabe (`fitsCamera`) y cómo se reparten solas (`placeCameras`). `Session::stepCameras` le dice si ve al jugador |
 | `teleport.h` | los teletransportes: cómo unen dos celdas de un laberinto (`openTeleports`), dónde caben y cómo se reparten solos (`placeTeleports`) |
 | `fog.h` | la niebla: si la hay entre dos celdas (`isFogBetween`), lo espesa que es en cada una para dibujarla y cómo se reparte sola (`placeFog`) |
+| `gas.h` | el gas tóxico: cuánto se aguanta, lo que se tarda en ponerse la careta, si se lleva desde el principio (`startsWithMask`) y cómo se reparten solas las nubes y la careta (`placeGas`) |
 | `water.h` | el agua: cuánto dura el aire, lo que frenan los estanques y a dónde llega su ruido, lo que se aguanta en la tóxica, dónde cabe cada una (`fitsWater`), por dónde se saldría (`findSpill`), los caminos que quitan de en medio los vigilantes (`closeWater`) y cómo se reparten solos los rincones inundados (`placeWater`), sus corrientes (`placeCurrents`) y los estanques (`placePonds`). `pushAt`: hacia dónde empuja la corriente |
 | `fountain.h` | las fuentes: de qué pared cuelga cada una (`wallOfFountain`) y cómo se reparten solas (`placeFountains`) |
 | `follower.h` | `Follower`: un `Traveler` que va detrás de otro y se aparta para dejar pasar; lo usan el amigo y las personas rescatadas |
@@ -79,7 +80,7 @@ cpp/
 | `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`), a qué ritmo fallan las lámparas (`flickerAt`) y desde dónde se ve al jugador (`sightAt`) |
 | `discovery.h` | `Discovery`: lo que el jugador ha descubierto, pisándolo o viéndolo; es lo que sale en el mapa. También si se ve un punto desde otro (`isInSight`) |
 | `session.h` | `Session`: una partida, con jugador, cristales, llaves, puertas, secretos, ventanas, vigilantes, arañas y corazones, personajes, linterna, armas, barriles, reloj, pista, estrellas y medallas (`challenges`, los retos que hay; `medals`, los que no ha perdido) |
-| `hearing.h` | con qué fuerza llegan a cada oído los vigilantes, la salida, el suelo que quema, el agua tóxica y las fuentes, y cuánto eco hay |
+| `hearing.h` | con qué fuerza llegan a cada oído los vigilantes, la salida, el suelo que quema, el agua tóxica, el gas y las fuentes, y cuánto eco hay |
 | `progress.h` | `Progress`: lo que se guarda entre partidas. Las estrellas, las medallas y los tiempos de la campaña, por dificultad (`recordIdOf`), y qué niveles ocultos se han encontrado (`isListed`) |
 
 ## render, audio y app
@@ -97,7 +98,7 @@ cpp/
 | `render/picture.h` | `Picture`: leer un PNG y agrandarlo sin que se noten los píxeles |
 | `render/sprite_files.h` | los PNG de `assets/sprites`, que van dentro del programa |
 | `render/shape.h` | `Shape`: cajas, bolas y figuras de torno con triángulos, para los objetos |
-| `render/canvas.h` | `Canvas`: rectángulos y texto en 2D, para menús y marcador |
+| `render/canvas.h` | `Canvas`: rectángulos y texto en 2D, para menús y marcador; y lo que tapa la careta antigás (`drawMask`) |
 | `audio/sound_player.h` | `SoundPlayer`: calcula los sonidos y los toca, con su eco, y el ambiente en estéreo; también toca las grabaciones |
 | `audio/sound_files.h` | los WAV de `assets/sounds`, que van dentro del programa, como los PNG (`cmake/embed_files.cmake`) |
 | `audio/music.h` | `Music`: la música de fondo del estilo elegido, su volumen y el paso de una canción a otra |
@@ -222,6 +223,10 @@ cpp/
 - `Blueprint::foggy` dice en qué celdas hay niebla. `Session::sightFrom` acorta con ella la vista de los vigilantes, y
   `Discovery::look`, la del mapa. Para dibujarla, `Renderer::setFog` sube a la tarjeta una imagen en 3D con un punto por
   celda, y `getFog`, en `shaders.h`, suma la que hay entre el ojo y cada píxel, celda a celda.
+- `Blueprint::gases` dice en cuáles hay gas tóxico, y de qué color (`Gas`). Para la vista es niebla: `Blueprint::isMisty` junta las dos cosas, y
+  la usan los vigilantes, el mapa y el dibujo, que guarda el color en el cuarto valor de esa imagen. El daño lo lleva `touchFire`, como el
+  del suelo que quema. La careta es una cosa más de las que se cogen (`ItemKind::Mask`); si hay gas y ninguna careta, se lleva desde el
+  principio. Ponérsela es una orden (`Order::Kind::Mask`), así que también se graba, y `Session::maskShare` dice cuánto la lleva puesta.
 - `Blueprint::waters` dice en cuáles hay agua y de qué clase (`Water`): hasta el techo o un estanque, limpia o tóxica. Si llega al techo (`isDeep`), `Session::step` llama a `swim` en vez de a `walk`, y
   `breathe` lleva el aire. Los vigilantes y sus crías andan por `Session::m_roads`, que es `layout()` sin los pasos al agua. Se
   dibuja con la niebla: es el tercer valor de la misma imagen en 3D, y `getFog` pone también el brillo de la superficie.
@@ -282,7 +287,7 @@ cpp/
 - **SDL3**: ventana, teclado, ratón, mando y sonido.
 - **SDL3_ttf**: convertir texto en imágenes.
 - **libpng**: leer los dibujos de las figuras; SDL3_ttf ya la necesitaba.
-- **Freedoom**: esos dibujos, libres (licencia BSD). El corazón es nuestro: lo dibuja `make_sprites.py`.
+- **Freedoom**: esos dibujos, libres (licencia BSD). El corazón, el hacha, las botellas y la careta son nuestros: los dibuja `make_sprites.py`.
 - **OpenGL 3.3**: dibujo en 3D; lo trae el controlador de la tarjeta gráfica.
 - **CPack** (viene con CMake): hace el ZIP. Lleva las licencias de las DLL, que son de MSYS2.
 - **doctest**: pruebas; va incluido en `third_party/`.

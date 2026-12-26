@@ -90,6 +90,7 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 	if (level.guards + level.spiders > 0 && random.next() < 0.35) {
 		level.cameras = 1 + random.below(kMaxCameras);
 	}
+	level.gases = random.below(recipe.hazards + 1);
 	return level;
 }
 

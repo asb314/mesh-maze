@@ -6,6 +6,7 @@
 #include "core/escape.h"
 #include "core/fog.h"
 #include "core/fountain.h"
+#include "core/gas.h"
 #include "core/power.h"
 #include "core/search.h"
 
@@ -152,6 +153,7 @@ Session::Session(const Blueprint& blueprint)
 		m_crystals.push_back({cell});
 	}
 	m_hasFlashlight = blueprint.flashlight < 0;
+	m_hasMask = startsWithMask(blueprint);
 	m_idol = blueprint.idolCell();
 	m_targetSeconds = targetFor(m_maze, m_locks, blueprint.guards, m_idol, blueprint.survivorCells());
 	m_visited.assign(m_maze.links.size(), false);
@@ -185,7 +187,7 @@ void Session::placeAt(const Vec3& position, const Look& look, bool hasLight) {
 	m_position = m_previous = position;
 	m_look = look;
 	m_isFlashlightOn = hasLight;
-	m_discovery.look(m_walls, hasGravity(), m_position, m_look, m_lights, m_blueprint.foggy, hasLight);
+	m_discovery.look(m_walls, hasGravity(), m_position, m_look, m_lights, m_blueprint, hasLight);
 }
 
 void Session::placeGuards() {
@@ -308,6 +310,7 @@ void Session::step(const PlayerInput& input, double seconds) {
 	m_jumpAge += seconds;
 	touchTeleports();
 	wade(seconds);
+	m_maskShare = std::clamp(m_maskShare + (m_isMaskOn ? seconds : -seconds) / kMaskSeconds, 0.0, 1.0);
 	touchFire(seconds);
 	breathe(seconds);
 	touchThings();
@@ -317,7 +320,7 @@ void Session::step(const PlayerInput& input, double seconds) {
 	touchDoors(seconds);
 	raiseSecrets(seconds);
 	stepCrushers(seconds);
-	m_discovery.look(m_walls, hasGravity(), m_position, m_look, m_lights, m_blueprint.foggy, m_isFlashlightOn || isFlashing() || hasPower(Power::NightVision));
+	m_discovery.look(m_walls, hasGravity(), m_position, m_look, m_lights, m_blueprint, m_isFlashlightOn || isFlashing() || hasPower(Power::NightVision));
 	stepCharacters(seconds);
 	m_shotAge += seconds;
 	m_drawAge += seconds;
@@ -1605,21 +1608,52 @@ void Session::wade(double seconds) {
 	m_sink = std::clamp(isWading() ? m_sink + change : m_sink - change, 0.0, 1.0);
 }
 
-// Se calienta donde quema el suelo, si lo pisa, o en el agua tóxica, y se enfría en lo demás.
+// Se calienta donde quema el suelo, si lo pisa, y se envenena en el agua tóxica y, sin careta, en el gas. En lo demás se enfría.
 void Session::touchFire(double seconds) {
 	const auto isCarried = [&](const Lift& lift) { return isAboard(m_walls, lift, m_position); };
 	const bool isTouching = !hasGravity() || m_cheats.has(Cheat::Walls) || (m_walker.grounded && std::none_of(m_lifts.begin(), m_lifts.end(), isCarried));
 	const bool isInPoison = isToxic(m_blueprint.waters[m_current]) && (isInWater() || isWading());
 	const bool isOnFire = m_blueprint.burning[m_current] && isTouching;
-	if ((!isInPoison && !isOnFire) || isSafe() || hasPower(Power::Suit)) {
+	const bool isInBadAir = isInGas() && !m_isMaskOn;
+	if ((!isInPoison && !isOnFire && !isInBadAir) || isSafe() || hasPower(Power::Suit)) {
 		m_heat = std::max(0.0, m_heat - seconds / kCoolSeconds);
 		return;
 	}
-	m_isPoisoned = isInPoison;
-	m_heat += seconds / (isInPoison ? kToxicSeconds : kHeatSeconds);
+	if (isInBadAir && !isChoking()) {
+		m_events.push_back(GameEvent::GasBreathed);
+	}
+	struct Effect {
+		double seconds; // lo que se aguanta
+		GameEvent hurt;
+		GameEvent end;
+	};
+	static constexpr Effect kEffects[] = { // en el orden de Hazard
+		{kHeatSeconds, GameEvent::Burned, GameEvent::BurnedUp},
+		{kToxicSeconds, GameEvent::Poisoned, GameEvent::Dissolved},
+		{kGasSeconds, GameEvent::Gassed, GameEvent::Suffocated},
+	};
+	m_hazard = isInBadAir ? Hazard::Gas : isInPoison ? Hazard::Water : Hazard::Fire;
+	const Effect& effect = kEffects[static_cast<int>(m_hazard)];
+	m_heat += seconds / effect.seconds;
 	if (m_heat >= 1) {
 		m_heat = 0;
-		loseHearts(1, isInPoison ? GameEvent::Poisoned : GameEvent::Burned, isInPoison ? GameEvent::Dissolved : GameEvent::BurnedUp);
+		loseHearts(1, effect.hurt, effect.end);
+	}
+}
+
+bool Session::isByGas() const {
+	const auto hasGas = [&](int cell) { return m_blueprint.gases[cell] != Gas::None; };
+	bool isNear = hasGas(m_current);
+	for (int direction = 0; direction < kDirectionCount; ++direction) {
+		isNear = isNear || (m_walls.hasLink(m_current, direction) && hasGas(m_walls.neighborOf(m_current, direction)));
+	}
+	return isNear;
+}
+
+void Session::toggleMask() {
+	if (m_hasMask && !m_finished) {
+		m_isMaskOn = !m_isMaskOn;
+		m_events.push_back(GameEvent::MaskMoved);
 	}
 }
 
@@ -1672,6 +1706,8 @@ bool Session::isNeeded(ItemKind kind) const {
 		return m_hearts < mostHearts();
 	case ItemKind::Armor:
 		return !m_hasArmor;
+	case ItemKind::Mask:
+		return !m_hasMask;
 	default:
 		return true;
 	}
@@ -1753,6 +1789,10 @@ void Session::take(Item& item) {
 	case ItemKind::Fountain:
 		++m_hearts;
 		m_events.push_back(GameEvent::Drank);
+		break;
+	case ItemKind::Mask:
+		m_hasMask = true;
+		m_events.push_back(GameEvent::MaskTaken);
 		break;
 	}
 }

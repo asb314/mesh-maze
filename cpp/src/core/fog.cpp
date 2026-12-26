@@ -16,7 +16,7 @@ constexpr double kEdge = 0.3;  // lo espesa que es en sus orillas
 
 bool isFogBetween(const Blueprint& blueprint, int from, int to) {
 	const Maze& maze = blueprint.layout;
-	if (blueprint.foggy[from] || blueprint.foggy[to]) {
+	if (blueprint.isMisty(from) || blueprint.isMisty(to)) {
 		return true;
 	}
 	const Cell a = maze.cellOf(from);
@@ -31,24 +31,44 @@ bool isFogBetween(const Blueprint& blueprint, int from, int to) {
 		}
 	}
 	for (int cell = from; cell != to; cell = maze.neighborOf(cell, direction)) {
-		if (blueprint.foggy[cell]) {
+		if (blueprint.isMisty(cell)) {
 			return true;
 		}
 	}
 	return false;
 }
 
-std::vector<double> thickenFog(const Blueprint& blueprint) {
+std::vector<Mist> thickenFog(const Blueprint& blueprint) {
 	const Maze& maze = blueprint.layout;
-	std::vector<double> fog(maze.links.size(), 0);
+	std::vector<Mist> mist(maze.links.size());
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
+		if (blueprint.isMisty(cell)) {
+			mist[cell] = {1, blueprint.gases[cell]};
+			continue;
+		}
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
 			const int beyond = maze.hasLink(cell, direction) ? maze.neighborOf(cell, direction) : cell;
 			const bool isThroughHatch = blueprint.gravity && axisOf(direction) == 1; // por una trampilla apenas pasa
-			fog[cell] = blueprint.foggy[cell] ? 1 : blueprint.foggy[beyond] && !isThroughHatch ? kEdge : fog[cell];
+			if (blueprint.isMisty(beyond) && !isThroughHatch) {
+				mist[cell] = {kEdge, blueprint.gases[beyond]};
+			}
 		}
 	}
-	return fog;
+	return mist;
+}
+
+std::vector<int> growBank(const Maze& maze, int first, int most, const std::function<bool(int)>& canJoin) {
+	std::vector<int> bank = {first};
+	for (std::size_t next = 0; next < bank.size(); ++next) {
+		for (int direction = 0; direction < kDirectionCount; ++direction) {
+			const int beyond = maze.hasLink(bank[next], direction) ? maze.neighborOf(bank[next], direction) : -1;
+			const bool isNew = beyond >= 0 && std::find(bank.begin(), bank.end(), beyond) == bank.end();
+			if (isNew && static_cast<int>(bank.size()) < most && canJoin(beyond)) {
+				bank.push_back(beyond);
+			}
+		}
+	}
+	return bank;
 }
 
 void placeFog(Blueprint& blueprint, int count) {
@@ -63,17 +83,8 @@ void placeFog(Blueprint& blueprint, int count) {
 	}
 	Random random("niebla:" + blueprint.seed);
 	for (; count > 0 && !places.empty(); --count) {
-		// Un banco crece desde una celda por los pasillos.
-		std::vector<int> bank = {places[random.below(static_cast<int>(places.size()))]};
-		blueprint.foggy[bank[0]] = true;
-		for (std::size_t next = 0; next < bank.size(); ++next) {
-			for (int direction = 0; direction < kDirectionCount; ++direction) {
-				const int beyond = maze.hasLink(bank[next], direction) ? maze.neighborOf(bank[next], direction) : -1;
-				if (beyond >= 0 && canBeFoggy(beyond) && static_cast<int>(bank.size()) < kBankCells) {
-					blueprint.foggy[beyond] = true;
-					bank.push_back(beyond);
-				}
-			}
+		for (const int cell : growBank(maze, places[random.below(static_cast<int>(places.size()))], kBankCells, canBeFoggy)) {
+			blueprint.foggy[cell] = true;
 		}
 		std::erase_if(places, [&](int cell) { return blueprint.foggy[cell]; });
 	}

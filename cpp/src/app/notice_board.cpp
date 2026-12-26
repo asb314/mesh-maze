@@ -17,6 +17,7 @@ constexpr double kSpeechSeconds = 3;
 constexpr double kSecretSeconds = 4;
 constexpr double kEmptySeconds = 1.5;
 constexpr double kCodeSeconds = 2.5;
+constexpr double kCleanSeconds = 4; // con la careta puesta y sin gas cerca, cuándo decirle que se la puede quitar
 constexpr float kTop = 556;
 constexpr float kSpeechTop = 478; // encima de un aviso de dos líneas
 constexpr float kCodeTop = 246; // debajo del marcador, de los poderes y de la flecha
@@ -34,6 +35,8 @@ std::string describeEnd(Harm harm) {
 		return tr("The floor has burned you! Back to the start, with your crystals");
 	case Harm::Toxic:
 		return tr("The toxic water has finished you off! Back to the start, with your crystals");
+	case Harm::Gas:
+		return tr("The gas has knocked you out! Back to the start, with your crystals");
 	case Harm::Fireball:
 		return tr("Shot down! Back to the start, with your crystals");
 	case Harm::Nails:
@@ -57,6 +60,8 @@ std::string describeHurt(Harm harm, int hearts) {
 		return trCount(hearts, "You are burning! You have 1 heart left", "You are burning! You have {} hearts left");
 	case Harm::Toxic:
 		return trCount(hearts, "The water is poisoning you! You have 1 heart left", "The water is poisoning you! You have {} hearts left");
+	case Harm::Gas:
+		return trCount(hearts, "The gas is choking you! You have 1 heart left", "The gas is choking you! You have {} hearts left");
 	case Harm::Fireball:
 		return trCount(hearts, "A ball of fire! You have 1 heart left", "A ball of fire! You have {} hearts left");
 	case Harm::Nails:
@@ -102,13 +107,15 @@ std::string describeItem(ItemKind kind) {
 	case ItemKind::Armor:
 		return tr("An armor: it takes the next blow for you, even if a guard catches you");
 	case ItemKind::Suit:
-		return tr("The floor can't burn you for a while, and you can breathe under water");
+		return tr("Nothing burns or poisons you for a while, and you can breathe under water");
 	case ItemKind::Strength:
 		return tr("Four times the strength for a while: one shot brings a guard down");
 	case ItemKind::Bottles:
 		return tr("Two bottles · {throw}: throw one, and the guards will go to see what broke");
 	case ItemKind::Fountain:
 		return tr("You drink, and get one heart back. This fountain has no more to give");
+	case ItemKind::Mask:
+		return tr("A gas mask · {mask}: put it on or take it off. With it you can breathe in the gas, but you see worse");
 	case ItemKind::Friend:
 		return tr("A friend! They warn you of the guards nearby and, every so often, stop the one chasing you");
 	case ItemKind::Survivor:
@@ -130,6 +137,8 @@ void NoticeBoard::start() {
 	m_crusherLeft = kTipSeconds;
 	m_cameraLeft = kTipSeconds;
 	m_broodLeft = kTipSeconds;
+	m_gasLeft = kTipSeconds;
+	m_unmaskLeft = kTipSeconds;
 }
 
 void NoticeBoard::showCaught(Harm harm) {
@@ -248,7 +257,14 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	if (session.clingingCount() > 0) {
 		m_broodLeft -= seconds;
 	}
-	if (session.heat() > 0 && !session.isPoisoned() && !m_hasBurned) {
+	if (session.isByGas() && !session.isMaskOn()) {
+		m_gasLeft -= seconds;
+	}
+	m_cleanAir = session.isMaskOn() && !session.isByGas() ? m_cleanAir + seconds : 0;
+	if (m_cleanAir > kCleanSeconds) {
+		m_unmaskLeft -= seconds;
+	}
+	if (session.isBurning() && !m_hasBurned) {
 		m_hasBurned = true;
 		m_fireLeft = kSecretSeconds;
 	}
@@ -323,6 +339,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 	} else if (m_hurtLeft > 0) {
 		flash(m_hurtLeft - kHurtSeconds + 0.5, 0.7);
 		show(describeHurt(m_hurtBy, session.hearts()), m_hurtLeft);
+	} else if (m_gasLeft > 0 && session.isByGas() && !session.isMaskOn() && !session.hasPower(Power::Suit)) {
+		show(session.hasMask() ? tr("Toxic gas · {mask}: put the gas mask on") : tr("Toxic gas! Don't stay in it: there has to be a gas mask somewhere"), m_gasLeft);
 	} else if (m_armorLeft > 0) {
 		show(tr("Your armor took the blow, and it is broken. Run!"), m_armorLeft);
 	} else if (m_ambushLeft > 0) {
@@ -386,6 +404,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("A teleporter: you have come out of the other one of its color"), m_teleportLeft);
 	} else if (m_tipLeft > 0 && !tip.empty()) {
 		show(tip, m_tipLeft);
+	} else if (m_unmaskLeft > 0 && m_cleanAir > kCleanSeconds) {
+		show(tr("There is no gas here · {mask}: take the mask off, and you will see better"), m_unmaskLeft);
 	} else if (m_broodLeft > 0 && session.clingingCount() > 0) {
 		show(tr("The little spiders slow you down. Light scares them: {light}"), m_broodLeft);
 	} else if (m_crusherLeft > 0 && session.isByCrusher()) {

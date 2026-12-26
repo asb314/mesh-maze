@@ -14,7 +14,7 @@ namespace meshmaze {
 
 enum class Sound {
 	MenuMove, MenuPick, Step, Landing, Crystal, Hint, Win, Alert, Caught, Key, Locked, Bite, Skitter, Switch, Secret, Push,
-	Empty, Draw, Weapon, Ammo, Teleport, Idol, Tick, Power, PowerEnd, Heal, Armor, ArmorBreak, Friend, Splash, Wade, Gasp, Choke, Bottles, Drink, Lamps, Beep, Alarm, Ambush,
+	Empty, Draw, Weapon, Ammo, Teleport, Idol, Tick, Power, PowerEnd, Heal, Armor, ArmorBreak, Friend, Splash, Wade, Gasp, Choke, Bottles, Drink, Lamps, Beep, Alarm, Mask, Cough, Ambush,
 };
 inline constexpr int kSoundCount = static_cast<int>(Sound::Ambush) + 1; // Ambush tiene que seguir siendo el último
 
@@ -25,11 +25,13 @@ struct Ambience {
 	Hearing exit; // el canto de la salida
 	Hearing fire; // el crepitar del suelo que quema
 	Hearing toxic; // el borboteo del agua tóxica
+	Hearing gas; // el siseo del gas
 	Hearing fountain; // el agua que cae en una fuente
 	Hearing current; // la que corre
 	Hearing lamps; // el zumbido de las lámparas que fallan
 	bool areLampsStarting = false; // a medias: tartamudean
 	double echo = 0; // cuánto resuena el sitio, de 0 a 1
+	bool isMasked = false; // la respiración dentro de la careta
 	bool isUnderwater = false; // un rumor de burbujas, y la música llega apagada
 };
 
@@ -93,6 +95,10 @@ private:
 	Random m_airRandom;
 	double m_flame = 0; // el fuego: su soplo y lo que queda del último chasquido
 	double m_crackle = 0;
+	double m_mask = 0; // con la careta puesta, 1. Y por dónde va la respiración, de 0 a 1
+	double m_breathPhase = 0;
+	std::array<double, 2> m_breath = {0, 0};
+	double m_hiss = 0; // el gas
 	double m_depth = 0; // bajo el agua, 1. Y el rumor y las burbujas que suenan
 	std::array<double, 2> m_rumble = {0, 0};
 	Bubble m_bubble;

@@ -108,7 +108,7 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"monster_trilobite_death", 6, 1, 0, 0.89},
 		{"monster_soldier_death", 5, 1, 0, 0.7},
 		{"monster_spider_death", 9, 1, 0, 0.59},
-		{"items", 15, 1, 0, 0.752},
+		{"items", 16, 1, 0, 0.752},
 		{"impacts", 7, 1, 0, 0.19},
 		{"barrel", 6, 1, 0, 0.79},
 		{"shot_fireball", 5, 1, 0, 0.48},
@@ -192,9 +192,10 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 	Board board;
 
 	if (figure.kind == FigureKind::Item) {
-		// Están en el orden de ItemKind, pero sin el barril, el ídolo y el amigo, que se dibujan de otra forma.
+		// Están en el orden de ItemKind, pero sin lo que se dibuja de otra forma: el barril, el ídolo, el amigo y, al final, las
+		// fuentes, las personas atrapadas y las cámaras.
 		const auto kind = static_cast<ItemKind>(figure.variant);
-		board.column = figure.variant - (kind > ItemKind::Friend ? 3 : kind > ItemKind::Idol ? 2 : 0);
+		board.column = figure.variant - (kind > ItemKind::Camera ? 6 : kind > ItemKind::Friend ? 3 : kind > ItemKind::Idol ? 2 : 0);
 	} else if (figure.kind == FigureKind::Barrel) {
 		// Sus luces parpadean: despacio y, cuando arde, muy deprisa.
 		const int blink = static_cast<int>(time * (figure.isInPain ? 24 : 1.5)) % kBarrelFrames;

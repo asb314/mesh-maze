@@ -106,7 +106,7 @@ std::optional<Speech> Talk::hearFriend(const Session& session, const std::vector
 	if (contains(events, {GameEvent::ExitReached})) {
 		return say(Phrase::FriendWin);
 	}
-	if (contains(events, {GameEvent::Caught, GameEvent::BlownUp, GameEvent::BurnedUp, GameEvent::ShotDown, GameEvent::Dissolved, GameEvent::TimeOut})) {
+	if (contains(events, {GameEvent::Caught, GameEvent::BlownUp, GameEvent::BurnedUp, GameEvent::ShotDown, GameEvent::Dissolved, GameEvent::Suffocated, GameEvent::TimeOut})) {
 		return say(Phrase::FriendAgain);
 	}
 	if (contains(events, {GameEvent::FriendJoined})) {

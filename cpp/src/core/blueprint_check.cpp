@@ -3,6 +3,7 @@
 #include "core/ambush.h"
 #include "core/barrel.h"
 #include "core/fire.h"
+#include "core/gas.h"
 #include "core/language.h"
 #include "core/lock.h"
 #include "core/teleport.h"
@@ -209,6 +210,17 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	if (!canWade(isToxic, kMostToxic)) {
 		minor.push_back({false, tr("There is too much toxic water in a row on the way to the exit"), layout.exit});
 	}
+	// Con la careta, el gas da igual; pero antes hay que llegar hasta ella.
+	if (blueprint.hasGas() && !blueprint.hasItem(ItemKind::Suit) && !startsWithMask(blueprint) && reachable[layout.exit] < kUnreachable) {
+		std::vector<bool> cells;
+		std::transform(blueprint.gases.begin(), blueprint.gases.end(), std::back_inserter(cells), [](Gas gas) { return gas != Gas::None; });
+		const bool canTakeMask = std::any_of(blueprint.items.begin(), blueprint.items.end(), [&](const ItemPlan& item) {
+			return item.kind == ItemKind::Mask && canCross(withKeys, cells, kMostGassed, item.cell);
+		});
+		if (!canTakeMask && !canCross(withKeys, cells, kMostGassed, layout.exit)) {
+			minor.push_back({false, tr("There is too much gas in a row on the way to the exit, and no mask before it"), layout.exit});
+		}
+	}
 	if (const int cell = findSpill(blueprint); cell >= 0) {
 		minor.push_back({false, tr("The water would run out of here: flood the cells next to it and below it too, or close the way"), cell});
 	}
@@ -247,6 +259,8 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			return tr("There are bottles that can't be reached");
 		case ItemKind::Fountain:
 			return tr("There is a fountain that can't be reached");
+		case ItemKind::Mask:
+			return tr("There is a gas mask that can't be reached");
 		default:
 			return tr("There is a weapon or a box of ammunition that can't be reached");
 		}
@@ -274,7 +288,9 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		case ItemKind::Camera:
 			return blueprint.guards.empty() ? tr("There is a security camera, but no guards to call") : nullptr;
 		case ItemKind::Suit:
-			return blueprint.hasFires() || blueprint.hasDeepWater() || blueprint.hasToxicWater() ? nullptr : tr("There is a protective suit, but no burning floor or water");
+			return blueprint.hasFires() || blueprint.hasDeepWater() || blueprint.hasToxicWater() || blueprint.hasGas() ? nullptr : tr("There is a protective suit, but no burning floor, water or gas");
+		case ItemKind::Mask:
+			return blueprint.hasGas() ? nullptr : tr("There is a gas mask, but no gas");
 		case ItemKind::Strength:
 			return blueprint.hasWeapons() ? nullptr : tr("There is strength, but no weapon to use it with");
 		case ItemKind::Bottles:
