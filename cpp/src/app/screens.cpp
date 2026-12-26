@@ -706,6 +706,7 @@ void App::drawScreen() {
 		m_canvas.drawText(tr("Paused"), 48, middle, 120, palette::kText, Align::Center);
 		m_menu.placeRows(middle, 210, 360);
 		m_menu.drawRows(m_canvas);
+		drawChallenges(620);
 		break;
 	case Screen::Options:
 		m_canvas.drawText(tr("Options"), 44, middle, 44, palette::kText, Align::Center);
@@ -742,7 +743,12 @@ void App::drawTitle() {
 	m_menu.placeRows(middle, 206, 360, 626);
 	m_menu.drawRows(m_canvas);
 	const std::string stars = "★ " + std::to_string(m_progress.starTotal()) + " / " + std::to_string(m_progress.mostStars());
-	m_canvas.drawText(stars, 24, middle, 622, palette::kGold, Align::Center);
+	const int medals = m_progress.medalTotal();
+	m_canvas.drawText(stars, 24, medals > 0 ? middle - 34 : middle, 622, palette::kGold, Align::Center);
+	if (medals > 0) {
+		m_canvas.fillRect({middle + 48, 631, 15, 15}, palette::kMedal, 7.5f);
+		m_canvas.drawText(std::to_string(medals), 24, middle + 70, 622, palette::kMedal);
+	}
 }
 
 // Los niveles que salen en la lista. Los ocultos, cuando se han encontrado, o con el truco que los abre todos.
@@ -777,7 +783,8 @@ void App::drawLevels() {
 		} else { // las estrellas y, al lado, el mejor tiempo
 			drawStars(m_canvas, record.stars, 15, rect.x + 38, rect.y + 22);
 			const std::string best = record.bestSeconds > 0 ? formatTime(record.bestSeconds, true) : tr("with cheats");
-			m_canvas.drawText(best, 13, rect.x + 100, rect.y + 24, palette::kTextDim, Align::Center);
+			m_canvas.drawText(best, 13, rect.x + 98, rect.y + 24, palette::kTextDim, Align::Center);
+			drawMedals(m_canvas, record.medals, 6, rect.x + rect.w - 9, rect.y + 23);
 		}
 	}
 	const char* footer = m_usesGamepad ? tr("{select}: play · {back}: back") : tr("Arrows and Enter, or mouse · {back}: back");
@@ -801,6 +808,7 @@ void App::drawOwnLevels() {
 		}
 		const LevelRecord record = m_progress.recordOf(file->id);
 		drawStars(m_canvas, record.stars, 20, cardMiddle, rect.y + 44);
+		drawMedals(m_canvas, record.medals, 8, rect.x + rect.w - 14, rect.y + 44);
 		m_canvas.drawText(describeRecord(record), 14, cardMiddle, rect.y + 82, palette::kTextDim, Align::Center);
 		return true;
 	});
@@ -885,6 +893,44 @@ void App::drawCheats() {
 	m_canvas.drawText(tr("With cheats the level counts as finished, but crystals and time don't."), 17, middle, 654, palette::kTextDim, Align::Center);
 }
 
+// Los que se pueden ganar en esta partida, o que ya ha ganado.
+unsigned App::challengesHere() const {
+	const bool canHide = m_origin != Origin::Campaign || campaignLevels()[m_levelIndex].canHide(m_session->blueprint().skill);
+	return (m_session->challenges() & ~(canHide ? 0U : MedalUnseen)) | m_session->medals();
+}
+
+// Los retos, en una fila: con la medalla puesta, los que no ha perdido.
+void App::drawChallenges(float y) {
+	if (m_session->hasCheated()) {
+		return;
+	}
+	constexpr float kCoin = 20;
+	constexpr float kSize = 17;
+	const std::pair<Medal, const char*> all[] = {
+		{MedalUnseen, tr("Nobody saw you")},
+		{MedalUnhurt, tr("Not a scratch")},
+		{MedalByHeart, tr("No map or hints")},
+	};
+	const unsigned here = challengesHere();
+	const auto widthOf = [&](const char* text) { return kCoin + 6 + m_canvas.textWidth(text, kSize) + 22; };
+	float width = -22;
+	for (const auto& [medal, text] : all) {
+		width += (here & medal) != 0 ? widthOf(text) : 0;
+	}
+	float x = (m_canvas.width() - width) / 2;
+	for (const auto& [medal, text] : all) {
+		if ((here & medal) == 0) {
+			continue;
+		}
+		const bool isWon = (m_session->medals() & medal) != 0;
+		const Rect coin = {x, y, kCoin, kCoin};
+		m_canvas.fillRect(coin, isWon ? palette::kMedal : palette::kButton, kCoin / 2);
+		m_canvas.drawTextIn(coin, isWon ? "✓" : "✗", 13, isWon ? palette::kDark : palette::kTextOff);
+		m_canvas.drawText(text, kSize, x + kCoin + 6, y - 2, isWon ? palette::kText : palette::kTextOff);
+		x += widthOf(text);
+	}
+}
+
 void App::drawWon() {
 	const float middle = m_canvas.width() / 2;
 	const auto elapsed = static_cast<float>(m_screenTime);
@@ -910,7 +956,7 @@ void App::drawWon() {
 		{StarCrystals, tr("All the crystals: {} of {}", session.takenCount(), session.crystals().size())},
 		{StarTime, tr("Under {} · {}", formatTime(session.targetSeconds()), formatTime(session.seconds(), true))},
 	};
-	float y = 172;
+	float y = 168;
 	float delay = 0.3f;
 	for (const Goal& goal : goals) {
 		const bool isWon = (session.stars() & goal.star) != 0;
@@ -921,9 +967,11 @@ void App::drawWon() {
 			m_canvas.drawTextIn({middle - 215, y, 50, 46}, isWon ? "★" : "☆", size, color);
 			m_canvas.drawText(goal.text, 21, middle - 150, y + 8, isWon ? palette::kText : palette::kTextDim);
 		}
-		y += 50;
+		y += 44;
 		delay += 0.25f;
 	}
+	drawChallenges(y + 6);
+	y += 38;
 	// Los secretos y los vigilantes caídos no dan estrella: se cuentan, como al acabar un nivel de DOOM.
 	std::string count;
 	bool isAll = true;

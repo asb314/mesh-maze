@@ -19,6 +19,8 @@ std::string formatTime(double seconds, bool withTenths = false);
 
 // Tres estrellas seguidas, encendidas las que se hayan ganado. `x` es su centro.
 void drawStars(Canvas& canvas, unsigned stars, float size, float x, float y);
+// Las medallas ganadas, una debajo de otra, cada una siempre en su sitio.
+void drawMedals(Canvas& canvas, unsigned medals, float size, float x, float y);
 
 const char* nameSkill(Skill skill);
 

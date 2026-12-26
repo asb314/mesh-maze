@@ -37,6 +37,11 @@ namespace meshmaze {
 // Las tres estrellas de un nivel. Son bits, para guardarlas juntas en un número.
 enum Star : unsigned { StarExit = 1, StarCrystals = 2, StarTime = 4 };
 
+// Los retos: cada uno da una medalla. Que no lo vea nadie, que nada le quite un corazón ni lo mande al principio, y no mirar el mapa
+// ni pedir una pista. También son bits.
+enum Medal : unsigned { MedalUnseen = 1, MedalUnhurt = 2, MedalByHeart = 4 };
+inline constexpr int kMedalCount = 3;
+
 // Cosas que acaban de pasar. La partida no sabe de sonidos: solo avisa, y la app decide qué suena.
 enum class GameEvent {
 	Step, Landed, CrystalTaken, ExitReached, GuardAlerted, Caught, KeyTaken, DoorOpened, DoorBlocked, FlashlightTaken, Bitten, SpiderlingLanded,
@@ -94,6 +99,7 @@ public:
 	void turn(double yaw, double pitch);
 	// Enseña el camino a la salida unos segundos, a cambio de sumar tiempo.
 	void showHint();
+	void noteMap() { m_hasAsked = true; } // ha abierto el mapa
 	// Tira de la palanca que haya en su celda. Si no, empuja la pared que tiene enfrente: una puerta secreta se abre.
 	void push();
 	// Enciende o apaga la linterna, si la tiene.
@@ -281,6 +287,10 @@ public:
 	// Estrellas ganadas: suma de Star. Es 0 hasta que se llega a la salida. Con trucos solo
 	// se gana esa: los cristales y el tiempo ya no tendrían mérito.
 	unsigned stars() const;
+	// Los retos de este laberinto: donde no hay vigilantes, que no lo vean no tiene mérito. Suma de Medal.
+	unsigned challenges() const;
+	// Los que aún no ha perdido y, al terminar, los que ha ganado. Con trucos, ninguno.
+	unsigned medals() const;
 
 private:
 	void placeGuards();
@@ -415,6 +425,9 @@ private:
 	std::vector<int> m_line; // los que lo siguen (su sitio en m_survivors), del primero de la fila al último
 	int m_rescue = -1;		 // la celda de la próxima persona a por la que ir
 	int m_timesCaught = 0;
+	bool m_wasSeen = false; // y esto, para los retos
+	bool m_wasHurt = false;
+	bool m_hasAsked = false; // el mapa o una pista
 	bool m_hasFlashlight = true;
 	bool m_isFlashlightOn = false;
 	bool m_hasUsedFlashlight = false;

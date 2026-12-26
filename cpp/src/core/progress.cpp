@@ -25,8 +25,9 @@ LevelRecord Progress::campaignRecordOf(int levelIndex) const {
 
 namespace {
 
-bool addTo(LevelRecord& record, unsigned stars, double seconds) {
+bool addTo(LevelRecord& record, unsigned stars, double seconds, unsigned medals) {
 	record.stars |= stars;
+	record.medals |= medals;
 	const bool isBest = record.bestSeconds == 0 || seconds < record.bestSeconds;
 	if (isBest) {
 		record.bestSeconds = seconds;
@@ -36,11 +37,11 @@ bool addTo(LevelRecord& record, unsigned stars, double seconds) {
 
 } // namespace
 
-bool Progress::addResult(const std::string& levelId, unsigned stars, double seconds) {
-	return addTo(levels[levelId], stars, seconds);
+bool Progress::addResult(const std::string& levelId, unsigned stars, double seconds, unsigned medals) {
+	return addTo(levels[levelId], stars, seconds, medals);
 }
 
-bool Progress::addDailyResult(const std::string& day, unsigned stars, double seconds) {
+bool Progress::addDailyResult(const std::string& day, unsigned stars, double seconds, unsigned medals) {
 	if (day < daily.day) {
 		return false; // uno de otro día que se quedó a medias, y ya se ha terminado otro posterior
 	}
@@ -50,7 +51,7 @@ bool Progress::addDailyResult(const std::string& day, unsigned stars, double sec
 		daily.day = day;
 		daily.record = {};
 	}
-	return addTo(daily.record, stars, seconds);
+	return addTo(daily.record, stars, seconds, medals);
 }
 
 LevelRecord Progress::dailyRecordOf(const std::string& day) const {
@@ -112,6 +113,14 @@ int Progress::starTotal() const {
 	return total;
 }
 
+int Progress::medalTotal() const {
+	int total = 0;
+	for (int i = 0; i < static_cast<int>(campaignLevels().size()); ++i) {
+		total += std::popcount(campaignRecordOf(i).medals);
+	}
+	return total;
+}
+
 int Progress::mostStars() const {
 	int total = 0;
 	for (int i = 0; i < static_cast<int>(campaignLevels().size()); ++i) {
@@ -124,10 +133,10 @@ std::string Progress::toText() const {
 	std::ostringstream text;
 	text << std::fixed << std::setprecision(2);
 	for (const auto& [id, record] : levels) {
-		text << "level " << id << ' ' << record.stars << ' ' << record.bestSeconds << '\n';
+		text << "level " << id << ' ' << record.stars << ' ' << record.bestSeconds << ' ' << record.medals << '\n';
 	}
 	if (!daily.day.empty()) {
-		text << "daily " << daily.day << ' ' << daily.record.stars << ' ' << daily.record.bestSeconds << ' ' << daily.streak << ' ' << daily.bestStreak << '\n';
+		text << "daily " << daily.day << ' ' << daily.record.stars << ' ' << daily.record.bestSeconds << ' ' << daily.streak << ' ' << daily.bestStreak << ' ' << daily.record.medals << '\n';
 	}
 	text << "language " << static_cast<int>(settings.language) << '\n';
 	text << "volume " << settings.volume << '\n';
@@ -151,6 +160,13 @@ std::string Progress::toText() const {
 	return text.str();
 }
 
+// Van al final de la línea: en los ficheros de antes no están.
+static unsigned readMedals(std::istream& words) {
+	unsigned medals = 0;
+	words >> medals;
+	return medals & (MedalUnseen | MedalUnhurt | MedalByHeart);
+}
+
 Progress Progress::fromText(const std::string& text) {
 	Progress progress;
 	Settings& settings = progress.settings;
@@ -165,6 +181,7 @@ Progress Progress::fromText(const std::string& text) {
 			LevelRecord record;
 			if (words >> id >> record.stars >> record.bestSeconds) {
 				record.stars &= StarExit | StarCrystals | StarTime;
+				record.medals = readMedals(words);
 				progress.levels[id] = record;
 			}
 			continue;
@@ -173,6 +190,7 @@ Progress Progress::fromText(const std::string& text) {
 			DailyRecord daily;
 			if (words >> daily.day >> daily.record.stars >> daily.record.bestSeconds >> daily.streak >> daily.bestStreak) {
 				daily.record.stars &= StarExit | StarCrystals | StarTime;
+				daily.record.medals = readMedals(words);
 				progress.daily = daily;
 			}
 			continue;

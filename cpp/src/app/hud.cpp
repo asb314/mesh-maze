@@ -301,6 +301,14 @@ void drawStars(Canvas& canvas, unsigned stars, float size, float x, float y) {
 	}
 }
 
+void drawMedals(Canvas& canvas, unsigned medals, float size, float x, float y) {
+	for (int i = 0; i < kMedalCount; ++i) {
+		if ((medals >> i & 1) != 0) {
+			canvas.fillRect({x - size / 2, y + static_cast<float>(i) * size * 1.25f, size, size}, palette::kMedal, size / 2);
+		}
+	}
+}
+
 const char* nameSkill(Skill skill) {
 	const char* names[] = {tr("Calm"), tr("Normal"), tr("Nightmare")};
 	static_assert(std::size(names) == kSkillCount);

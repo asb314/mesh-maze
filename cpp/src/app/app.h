@@ -157,6 +157,8 @@ private:
 	void drawHelp();
 	void drawCheats();
 	void drawWon();
+	unsigned challengesHere() const;
+	void drawChallenges(float y);
 	void drawOwnLevels();
 	void drawOwnLevel();
 	bool showsMazeAside() const;

@@ -347,7 +347,7 @@ void App::finishSession() {
 		SDL_RemovePath(savedGamePath().c_str()); // ya no está a medias
 	}
 	if (m_origin == Origin::Daily && !m_session->hasCheated()) {
-		m_isRecord = m_progress.addDailyResult(m_day, m_session->stars(), m_session->seconds());
+		m_isRecord = m_progress.addDailyResult(m_day, m_session->stars(), m_session->seconds(), m_session->medals());
 		save();
 	}
 	if (m_origin == Origin::Campaign) { // el oculto se encuentra por la salida secreta o, con el truco de los niveles, jugándolo
@@ -362,7 +362,7 @@ void App::finishSession() {
 		if (m_session->hasCheated()) {
 			m_progress.markFinished(id);
 		} else {
-			m_isRecord = m_progress.addResult(id, m_session->stars(), m_session->seconds());
+			m_isRecord = m_progress.addResult(id, m_session->stars(), m_session->seconds(), m_session->medals());
 		}
 		save();
 	}
@@ -959,6 +959,9 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 		break;
 	case SDL_SCANCODE_TAB:
 	case SDL_SCANCODE_2:
+		if (m_screen == Screen::Playing) {
+			command({Order::Kind::Map});
+		}
 		m_floorMap.open(*m_session);
 		openScreen(m_screen == Screen::Map ? Screen::Playing : Screen::Map);
 		break;
@@ -1466,7 +1469,7 @@ std::string App::describe() const {
 	if (m_session) {
 		text += " nivel=" + std::to_string(m_levelIndex + 1) + " celda=" + std::to_string(m_session->currentCell()) +
 				" cristales=" + std::to_string(m_session->takenCount()) + " tiempo=" + formatTime(m_session->seconds(), true) +
-				" llaves=" + std::to_string(countKeys(*m_session)) + " atrapado=" + std::to_string(m_session->timesCaught()) + " estrellas=" + std::to_string(m_session->stars()) +
+				" llaves=" + std::to_string(countKeys(*m_session)) + " atrapado=" + std::to_string(m_session->timesCaught()) + " estrellas=" + std::to_string(m_session->stars()) + " medallas=" + std::to_string(m_session->medals()) +
 				(m_session->hasCheated() ? " trucos" : "") + (m_session->isFlashlightOn() ? " linterna" : "") + (m_session->isHidden() ? " escondido" : "") +
 				(m_session->hasHearts() ? " corazones=" + std::to_string(m_session->hearts()) + " encima=" + std::to_string(m_session->clingingCount()) : "") +
 				(m_session->weapon() ? " arma=" + std::to_string(static_cast<int>(*m_session->weapon()) + 1) + " balas=" + std::to_string(m_session->ammoOf(Weapon::Pistol)) + "/" + std::to_string(m_session->ammoOf(Weapon::Shotgun)) + " caidos=" + std::to_string(m_session->killCount()) : "") +

@@ -61,7 +61,7 @@ cpp/
 | `lock.h` | `Lock`: una puerta de color y su llave o su palanca, dónde se ponen, cuánto está abierta la que tiene tiempo (`setTimer`), qué hace falta abrir y el camino entero a la salida |
 | `cheats.h` | `Cheats`: qué trucos están puestos, y los códigos que los ponen |
 | `language.h` | `tr`: los textos del juego en el idioma elegido, y sus traducciones |
-| `level.h` | `Level`, la receta de un nivel, y la lista de los del juego. Los ocultos (`hiddenBehind`) van al final, y `levelAfter` dice cuál sigue a cada uno |
+| `level.h` | `Level`, la receta de un nivel, y la lista de los del juego. Los ocultos (`hiddenBehind`) van al final, y `levelAfter` dice cuál sigue a cada uno. `exposedFrom` marca los que no se pueden pasar sin ser visto |
 | `handmade_levels.h` | los dibujos de los niveles hechos a mano, cada uno con su idea explicada en el `.cpp` |
 | `blueprint.h` | `Blueprint`: el plano de un nivel, con todo en su sitio. Sale de una receta, de un fichero o del editor |
 | `blueprint_text.h` | el plano como texto dibujado: escribirlo y leerlo |
@@ -77,9 +77,9 @@ cpp/
 | `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), dónde caben (`fitsProp`) y cómo se reparten solos: los sueltos (`placeProps`) y lámparas, apliques, alcantarillas y desagües (`placeFixtures`), y espejos y charcos (`placeReflections`) |
 | `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`), a qué ritmo fallan las lámparas (`flickerAt`) y desde dónde se ve al jugador (`sightAt`) |
 | `discovery.h` | `Discovery`: lo que el jugador ha descubierto, pisándolo o viéndolo; es lo que sale en el mapa. También si se ve un punto desde otro (`isInSight`) |
-| `session.h` | `Session`: una partida, con jugador, cristales, llaves, puertas, secretos, ventanas, vigilantes, arañas y corazones, personajes, linterna, armas, barriles, reloj, pista y estrellas |
+| `session.h` | `Session`: una partida, con jugador, cristales, llaves, puertas, secretos, ventanas, vigilantes, arañas y corazones, personajes, linterna, armas, barriles, reloj, pista, estrellas y medallas (`challenges`, los retos que hay; `medals`, los que no ha perdido) |
 | `hearing.h` | con qué fuerza llegan a cada oído los vigilantes, la salida, el suelo que quema, el agua tóxica y las fuentes, y cuánto eco hay |
-| `progress.h` | `Progress`: lo que se guarda entre partidas. Las estrellas y los tiempos de la campaña, por dificultad (`recordIdOf`), y qué niveles ocultos se han encontrado (`isListed`) |
+| `progress.h` | `Progress`: lo que se guarda entre partidas. Las estrellas, las medallas y los tiempos de la campaña, por dificultad (`recordIdOf`), y qué niveles ocultos se han encontrado (`isListed`) |
 
 ## render, audio y app
 

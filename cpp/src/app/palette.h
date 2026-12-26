@@ -163,6 +163,7 @@ inline constexpr Rgba kText = {0.9f, 0.93f, 1.0f};
 inline constexpr Rgba kTextDim = {0.58f, 0.64f, 0.78f};
 inline constexpr Rgba kTextOff = {0.36f, 0.4f, 0.5f};
 inline constexpr Rgba kGold = {1.0f, 0.8f, 0.3f};
+inline constexpr Rgba kMedal = {0.86f, 0.66f, 1.0f};
 inline constexpr Rgba kCyan = {0.45f, 0.9f, 1.0f};
 inline constexpr Rgba kGreen = {0.2f, 0.9f, 0.53f};
 inline constexpr Rgba kRed = {1.0f, 0.36f, 0.3f};

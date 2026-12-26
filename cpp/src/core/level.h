@@ -1,7 +1,9 @@
 #pragma once
 
 #include "core/light.h"
+#include "core/skill.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -87,8 +89,11 @@ struct Level {
 	const char* drawing = nullptr;
 	// Si es un nivel oculto, el `id` de aquel cuya salida secreta lleva hasta él.
 	const char* hiddenBehind = nullptr;
+	// Desde qué dificultad no hay forma de pasar sin que lo vean: ahí ese reto no sale (ver Medal, en session.h).
+	std::optional<Skill> exposedFrom = {};
 
 	bool isHidden() const { return hiddenBehind != nullptr; }
+	bool canHide(Skill skill) const { return !exposedFrom || skill < *exposedFrom; }
 };
 
 // Los niveles del juego, en orden. Para añadir uno basta con añadir una línea en level.cpp. Los generados

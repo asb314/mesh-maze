@@ -37,6 +37,7 @@ struct Settings {
 struct LevelRecord {
 	unsigned stars = 0;	   // suma de Star (session.h)
 	double bestSeconds = 0; // 0 si aún no se ha terminado
+	unsigned medals = 0;   // suma de Medal
 };
 
 // El último laberinto del día terminado (daily.h), y cuántos días seguidos lleva.
@@ -51,7 +52,7 @@ struct DailyRecord {
 std::string recordIdOf(const std::string& levelId, Skill skill);
 
 // Lo que se guarda entre partidas. Es un texto con una cosa por línea, fácil de leer y de arreglar:
-//     level n01 7 23.4
+//     level n01 7 23.4 4
 //     volume 7
 struct Progress {
 	std::map<std::string, LevelRecord> levels; // por Level::id
@@ -65,11 +66,11 @@ struct Progress {
 	LevelRecord recordOf(const std::string& levelId) const;
 	// La de ese nivel de la campaña, en la dificultad elegida.
 	LevelRecord campaignRecordOf(int levelIndex) const;
-	// Apunta una partida terminada: suma las estrellas y se queda con el mejor tiempo.
+	// Apunta una partida terminada: suma las estrellas y las medallas, y se queda con el mejor tiempo.
 	// Devuelve true si es un récord.
-	bool addResult(const std::string& levelId, unsigned stars, double seconds);
+	bool addResult(const std::string& levelId, unsigned stars, double seconds, unsigned medals = 0);
 	// Lo mismo, con el laberinto de ese día. Si ya ha terminado el de un día posterior, no cuenta.
-	bool addDailyResult(const std::string& day, unsigned stars, double seconds);
+	bool addDailyResult(const std::string& day, unsigned stars, double seconds, unsigned medals = 0);
 	// Lo hecho en el de ese día: nada, si el último terminado es otro.
 	LevelRecord dailyRecordOf(const std::string& day) const;
 	// Los días seguidos que lleva, vistos ese día: si ayer no terminó ninguno, ha perdido la cuenta.
@@ -86,6 +87,7 @@ struct Progress {
 	// Primer nivel sin terminar en la dificultad elegida, o el último si están todos. Los ocultos no cuentan.
 	int nextLevel() const;
 	int starTotal() const;
+	int medalTotal() const;
 	int mostStars() const; // las que hay en los niveles que salen en la lista
 
 	std::string toText() const;

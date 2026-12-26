@@ -361,6 +361,7 @@ void Session::stepGuards(double seconds) {
 		if (guard.takeShot()) {
 			throwFireball(static_cast<int>(i), m_position);
 		}
+		m_wasSeen = m_wasSeen || (guard.isAlive() && guard.isChasing());
 		if (isSafe() || !guard.touches(m_position)) {
 			continue;
 		}
@@ -372,6 +373,7 @@ void Session::stepGuards(double seconds) {
 		if (m_hearts > bite) {
 			// Pica y se queda un momento quieta: da tiempo a escapar.
 			m_hearts -= bite;
+			m_wasHurt = true;
 			m_events.push_back(isSpider(i) ? GameEvent::Bitten : isWraith ? GameEvent::Clawed : GameEvent::Mauled);
 			guard.rest();
 		} else {
@@ -658,6 +660,7 @@ void Session::stepCameras(double seconds) {
 			m_events.push_back(GameEvent::CameraSpotted);
 		} else if (news == SecurityCamera::News::Alarm) {
 			m_events.push_back(GameEvent::CameraAlarm);
+			m_wasSeen = true;
 			makeNoise(m_current, m_roads.cellCount()); // se oye en todo el laberinto
 		}
 	}
@@ -752,6 +755,7 @@ bool Session::isByCrusher() const {
 void Session::sendToStart(GameEvent reason) {
 	// De vuelta al principio. Los cristales, lo explorado y el reloj se quedan como estaban.
 	++m_timesCaught;
+	m_wasHurt = true;
 	m_events.push_back(reason);
 	m_hearts = std::max(m_hearts, fullHearts());
 	m_heat = 0;
@@ -1108,6 +1112,7 @@ void Session::explode(const Vec3& position) {
 // Con el último, vuelve al principio.
 void Session::loseHearts(int count, GameEvent reason, GameEvent lastReason) {
 	m_hearts -= count;
+	m_wasHurt = true;
 	if (m_hearts > 0) {
 		m_events.push_back(reason);
 	} else {
@@ -1984,6 +1989,7 @@ void Session::showHint() {
 		return;
 	}
 	m_hintLeft = kHintSeconds;
+	m_hasAsked = true;
 	m_seconds += kHintPenalty;
 	m_started = true;
 }
@@ -2053,6 +2059,23 @@ unsigned Session::stars() const {
 		stars |= StarTime;
 	}
 	return stars;
+}
+
+unsigned Session::challenges() const {
+	const bool hasGuards = !m_guards.empty();
+	unsigned challenges = MedalByHeart;
+	if (hasGuards && !m_blueprint.hasGuard(GuardKind::Boss)) { // a un jefe hay que derribarlo para salir, y se entera
+		challenges |= MedalUnseen;
+	}
+	if (hasGuards || m_hasHearts || m_idol >= 0 || !m_crushers.empty()) {
+		challenges |= MedalUnhurt;
+	}
+	return challenges;
+}
+
+unsigned Session::medals() const {
+	const unsigned lost = (m_wasSeen ? MedalUnseen : 0U) | (m_wasHurt ? MedalUnhurt : 0U) | (m_hasAsked ? MedalByHeart : 0U);
+	return m_hasCheated ? 0 : challenges() & ~lost;
 }
 
 } // namespace meshmaze

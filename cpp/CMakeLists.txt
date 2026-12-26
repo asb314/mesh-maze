@@ -79,6 +79,7 @@ add_executable(mesh_maze_tests
 	tests/maze_tests.cpp
 	tests/movement_tests.cpp
 	tests/session_tests.cpp
+	tests/medal_tests.cpp
 	tests/ghost_tests.cpp
 	tests/replay_tests.cpp
 	tests/pilot_tests.cpp

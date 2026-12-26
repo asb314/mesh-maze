@@ -75,6 +75,23 @@ and the white arrow is you.
 
 What you have seen is worked out in `src/core/discovery.cpp`, and the floors are drawn in `src/app/floor_map.cpp`.
 
+### Medals
+
+Besides the stars, each level has up to three challenges, and each one you keep to the end gives a medal. None of them is needed
+for anything.
+
+- **Nobody saw you**: no guard has gone after you, and no [camera](#security-cameras) has raised the alarm. Being heard does not count.
+- **Not a scratch**: nothing has taken a heart from you or sent you back to the start. What the [armor](#medikits-armor-and-strength)
+  stops does not count.
+- **No map or hints**: you have not opened the map or asked for a hint.
+
+The pause menu says which ones you still have, and the end of the level, which ones you have won. In the list of levels they are the
+violet dots to the right of the time, always in that order. They can be won in different runs, and each difficulty has its own.
+With [cheats](#cheats) there are none.
+
+The first one is only offered where it can be done. A search over thousands of runs found a way in all the levels with guards but
+eight: 32, 41, 44, 48, 49, 51, 55 and 62. In Nightmare it did not find one in levels 19 and 43 either.
+
 ### Difficulty
 
 The main menu has three difficulties for the levels of the game. The mazes are the same; what changes is who is in them:

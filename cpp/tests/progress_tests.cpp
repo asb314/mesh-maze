@@ -83,6 +83,22 @@ TEST_CASE("Un fichero estropeado no rompe nada") {
 	CHECK(progress.levels.empty());
 }
 
+TEST_CASE("Las medallas se suman entre partidas y se guardan") {
+	Progress progress;
+	progress.addResult("n01", StarExit, 50, MedalUnseen);
+	progress.addResult("n01", StarExit, 60, MedalByHeart);
+	progress.addDailyResult("2026-12-26", StarExit, 40, MedalUnhurt);
+	CHECK(progress.medalTotal() == 2); // las del laberinto del día van aparte
+	const Progress loaded = Progress::fromText(progress.toText());
+	CHECK(loaded.recordOf("n01").medals == (MedalUnseen | MedalByHeart));
+	CHECK(loaded.dailyRecordOf("2026-12-26").medals == MedalUnhurt);
+	CHECK(loaded.toText() == progress.toText());
+	// Los ficheros de antes no las llevan, y lo que no es una medalla se quita.
+	CHECK(Progress::fromText("level n01 7 23.4\n").recordOf("n01").stars == 7);
+	CHECK(Progress::fromText("level n01 7 23.4\n").recordOf("n01").medals == 0);
+	CHECK(Progress::fromText("level n01 7 23.4 255\n").recordOf("n01").medals == 7);
+}
+
 TEST_CASE("Las estrellas se suman entre partidas y queda el mejor tiempo") {
 	Progress progress;
 	CHECK(progress.addResult("n01", StarExit | StarCrystals, 50));
