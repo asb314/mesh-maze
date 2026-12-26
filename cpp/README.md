@@ -1,6 +1,6 @@
 # Mesh Maze (C++)
 
-The full game: 3D mazes with corridors in all six directions. It has 70 mazes in seven [levels](#levels-and-mazes), with three
+The full game, for one player: 3D mazes with corridors in all six directions. It has 70 mazes in seven [levels](#levels-and-mazes), with three
 stars each, forty-seven of them drawn by hand; three difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
 [scores with your name](#names-and-scores) and a level editor. It grew out of the [web version](../README.md), which stays separate as a prototype.
 

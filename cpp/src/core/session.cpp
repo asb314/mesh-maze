@@ -119,7 +119,7 @@ Session::Session(const Blueprint& blueprint)
 	std::replace(m_lights.begin(), m_lights.end(), Light::Flickering, m_flicker);
 	closeWater(m_roads, blueprint);
 	m_hasHearts = blueprint.takesHearts();
-	m_hearts = fullHearts();
+	m_player.hearts = fullHearts();
 	if (hasGravity()) {
 		for (Maze* maze : {&m_layout, &m_roads, &m_maze, &m_walls}) {
 			markLifts(*maze, blueprint);
@@ -152,8 +152,8 @@ Session::Session(const Blueprint& blueprint)
 	for (const int cell : blueprint.crystals) {
 		m_crystals.push_back({cell});
 	}
-	m_hasFlashlight = blueprint.flashlight < 0;
-	m_hasMask = startsWithMask(blueprint);
+	m_player.hasFlashlight = blueprint.flashlight < 0;
+	m_player.hasMask = startsWithMask(blueprint);
 	m_idol = blueprint.idolCell();
 	m_targetSeconds = targetFor(m_maze, m_locks, blueprint.guards, m_idol, blueprint.survivorCells());
 	m_visited.assign(m_maze.links.size(), false);
@@ -170,11 +170,11 @@ Session::Session(const Blueprint& blueprint)
 
 // Al empezar, y cada vez que lo atrapa un vigilante.
 void Session::standAtStart() {
-	m_current = m_maze.start;
-	m_walker = {};
-	m_walker.position = standIn(m_maze, m_current);
-	m_position = hasGravity() ? m_walker.position : centerOf(m_maze.cellOf(m_current));
-	m_previous = m_position;
+	m_player.cell = m_maze.start;
+	m_player.walker = {};
+	m_player.walker.position = standIn(m_maze, m_player.cell);
+	m_player.position = hasGravity() ? m_player.walker.position : centerOf(m_maze.cellOf(m_player.cell));
+	m_player.previous = m_player.position;
 	lookAtOpening();
 }
 
@@ -183,11 +183,11 @@ void Session::placeAt(const Vec3& position, const Look& look, bool hasLight) {
 	for (int axis = 0; axis < 3; ++axis) {
 		cell[axis] = static_cast<int>(std::floor(position[axis]));
 	}
-	m_current = m_maze.indexOf(cell);
-	m_position = m_previous = position;
-	m_look = look;
-	m_isFlashlightOn = hasLight;
-	m_discovery.look(m_walls, hasGravity(), m_position, m_look, m_lights, m_blueprint, hasLight);
+	m_player.cell = m_maze.indexOf(cell);
+	m_player.position = m_player.previous = position;
+	m_player.look = look;
+	m_player.isFlashlightOn = hasLight;
+	m_discovery.look(m_walls, hasGravity(), m_player.position, m_player.look, m_lights, m_blueprint, hasLight);
 }
 
 void Session::placeGuards() {
@@ -261,56 +261,42 @@ void Session::lookAtOpening() {
 		{Down, {kPi * 0.75, -0.6}},
 	};
 	for (const auto& [direction, look] : options) {
-		if (m_maze.hasLink(m_current, direction)) {
-			m_look = look;
+		if (m_maze.hasLink(m_player.cell, direction)) {
+			m_player.look = look;
 			return;
 		}
 	}
 }
 
 void Session::turn(double yaw, double pitch) {
-	m_look.yaw += yaw;
-	m_look.pitch = std::clamp(m_look.pitch + pitch, -kPitchLimit, kPitchLimit);
+	m_player.look.yaw += yaw;
+	m_player.look.pitch = std::clamp(m_player.look.pitch + pitch, -kPitchLimit, kPitchLimit);
 }
 
 void Session::step(const PlayerInput& input, double seconds) {
-	m_previous = m_position;
-	m_previousSink = m_sink;
+	m_player.previous = m_player.position;
+	m_player.previousSink = m_player.sink;
 	if (m_finished) {
 		return;
 	}
 	m_hasCheated = m_hasCheated || m_cheats.changeGame();
 	stepLights(seconds);
-	const bool isGliding = m_cheats.has(Cheat::Flight) && input.isIdle(); // con las teclas se lleva a mano
-	m_isLost = false;
-	if (isGliding) {
-		glide(seconds);
-	} else if (m_cheats.has(Cheat::Walls) || m_cheats.has(Cheat::Flight)) {
-		fly(input, seconds);
-	} else if (isInWater()) {
-		swim(input, seconds);
-	} else if (hasGravity()) {
-		walk(input, seconds);
-	} else {
-		fly(input, seconds);
-	}
-	m_glide = isGliding ? m_glide : Vec3{0, 0, 0};
-	m_walked += length(m_position - m_previous);
+	move(input, seconds);
 	// El reloj arranca con el primer movimiento, no mientras se lee el consejo.
-	m_started = m_started || isGliding || !input.isIdle();
+	m_started = m_started || m_cheats.has(Cheat::Flight) || !input.isIdle();
 	if (m_started) {
 		m_seconds += seconds;
 	}
 	m_hintLeft = std::max(0.0, m_hintLeft - seconds);
 	const bool wasInWater = isInWater();
-	enterCell(m_maze.indexAt(m_position));
+	enterCell(m_maze.indexAt(m_player.position));
 	if (isInWater() != wasInWater) {
 		crossSurface();
 	}
-	m_jumpAge += seconds;
+	m_player.jumpAge += seconds;
 	touchTeleports();
 	wade(seconds);
-	m_maskShare = std::clamp(m_maskShare + (m_isMaskOn ? seconds : -seconds) / kMaskSeconds, 0.0, 1.0);
+	m_player.maskShare = std::clamp(m_player.maskShare + (m_player.isMaskOn ? seconds : -seconds) / kMaskSeconds, 0.0, 1.0);
 	touchFire(seconds);
 	breathe(seconds);
 	touchThings();
@@ -320,11 +306,11 @@ void Session::step(const PlayerInput& input, double seconds) {
 	touchDoors(seconds);
 	raiseSecrets(seconds);
 	stepCrushers(seconds);
-	m_discovery.look(m_walls, hasGravity(), m_position, m_look, m_lights, m_blueprint, m_isFlashlightOn || isFlashing() || hasPower(Power::NightVision));
+	m_discovery.look(m_walls, hasGravity(), m_player.position, m_player.look, m_lights, m_blueprint, m_player.isFlashlightOn || isFlashing() || hasPower(Power::NightVision));
 	stepCharacters(seconds);
-	m_shotAge += seconds;
-	m_drawAge += seconds;
-	m_reload = std::max(0.0, m_reload - seconds);
+	m_player.shotAge += seconds;
+	m_player.drawAge += seconds;
+	m_player.reload = std::max(0.0, m_player.reload - seconds);
 	for (Impact& impact : m_impacts) {
 		impact.age += seconds;
 	}
@@ -349,9 +335,28 @@ void Session::step(const PlayerInput& input, double seconds) {
 	}
 }
 
+// Lleva al jugador, de la manera que toque.
+void Session::move(const PlayerInput& input, double seconds) {
+	const bool isGliding = m_cheats.has(Cheat::Flight) && input.isIdle(); // con las teclas se lleva a mano
+	m_player.isLost = false;
+	if (isGliding) {
+		glide(seconds);
+	} else if (m_cheats.has(Cheat::Walls) || m_cheats.has(Cheat::Flight)) {
+		fly(input, seconds);
+	} else if (isInWater()) {
+		swim(input, seconds);
+	} else if (hasGravity()) {
+		walk(input, seconds);
+	} else {
+		fly(input, seconds);
+	}
+	m_player.glide = isGliding ? m_player.glide : Vec3{0, 0, 0};
+	m_player.walked += length(m_player.position - m_player.previous);
+}
+
 void Session::stepGuards(double seconds) {
 	bool isCaught = false;
-	m_hearts = m_current == m_maze.start ? std::max(m_hearts, fullHearts()) : m_hearts;
+	m_player.hearts = m_player.cell == m_maze.start ? std::max(m_player.hearts, fullHearts()) : m_player.hearts;
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
 		Guard& guard = m_guards[i];
 		if (canRise(guard)) {
@@ -364,20 +369,20 @@ void Session::stepGuards(double seconds) {
 			duel(i, seconds);
 			continue;
 		}
-		if (guard.step(m_roads, m_walls, hasGravity(), m_position, seconds, sightFrom(guard.position()))) {
+		if (guard.step(m_roads, m_walls, hasGravity(), m_player.position, seconds, sightFrom(guard.position()))) {
 			m_events.push_back(GameEvent::GuardAlerted);
 			if (m_blueprint.hasCleverGuards()) {
-				makeNoise(m_current, kCallReach); // da la voz a los demás
+				makeNoise(m_player.cell, kCallReach); // da la voz a los demás
 			}
 		}
 		if (const int trail = guard.takeTrail(); trail >= 0 && m_blueprint.hasCleverGuards()) {
 			searchFrom(guard, trail);
 		}
 		if (guard.takeShot()) {
-			throwFireball(static_cast<int>(i), m_position);
+			throwFireball(static_cast<int>(i), m_player.position);
 		}
 		m_wasSeen = m_wasSeen || (guard.isAlive() && guard.isChasing());
-		if (isSafe() || !guard.touches(m_position)) {
+		if (isSafe() || !guard.touches(m_player.position)) {
 			continue;
 		}
 		if (breakArmor()) {
@@ -385,9 +390,9 @@ void Session::stepGuards(double seconds) {
 		}
 		const bool isWraith = guard.kind() == GuardKind::Wraith;
 		const int bite = isSpider(i) || isWraith ? 1 : guard.kind() == GuardKind::Boss ? 2 : mostHearts(); // los demás lo atrapan
-		if (m_hearts > bite) {
+		if (m_player.hearts > bite) {
 			// Pica y se queda un momento quieta: da tiempo a escapar.
-			m_hearts -= bite;
+			m_player.hearts -= bite;
 			m_wasHurt = true;
 			m_events.push_back(isSpider(i) ? GameEvent::Bitten : isWraith ? GameEvent::Clawed : GameEvent::Mauled);
 			guard.rest();
@@ -405,7 +410,7 @@ void Session::stepGuards(double seconds) {
 bool Session::canRise(const Guard& guard) const {
 	constexpr double kRiseDistance = 3;
 	const bool isDue = m_traits.riseSeconds > 0 && !guard.isAlive() && guard.secondsDead() > m_traits.riseSeconds;
-	return isDue && guard.kind() != GuardKind::Boss && length(centerOf(m_maze.cellOf(guard.home())) - m_position) > kRiseDistance;
+	return isDue && guard.kind() != GuardKind::Boss && length(centerOf(m_maze.cellOf(guard.home())) - m_player.position) > kRiseDistance;
 }
 
 // Mientras se pelea con otro, no hace caso al jugador: es la ocasión de pasar.
@@ -460,10 +465,10 @@ void Session::callHunters(double seconds) {
 		return;
 	}
 	m_callWait = kCallSeconds;
-	const std::vector<int> path = findNextPath(m_maze, m_locks, m_current, goal());
+	const std::vector<int> path = findNextPath(m_maze, m_locks, m_player.cell, goal());
 	int steps = std::min(kCutSteps, static_cast<int>(path.size()) - 2); // delante de la salida, no encima
 	steps -= steps > 0 && m_blueprint.crushers[path[steps]] ? 1 : 0;	 // ni debajo de una prensa
-	const int cell = steps < 1 || path[1] == m_lastCell ? m_current : path[steps];
+	const int cell = steps < 1 || path[1] == m_player.lastCell ? m_player.cell : path[steps];
 	for (Guard& guard : m_guards) {
 		if (guard.kind() == GuardKind::Hunter) {
 			guard.intercept(m_roads, cell);
@@ -497,11 +502,11 @@ void Session::stepMissiles(double seconds) {
 	const auto isBeside = [&](const Vec3& point) {
 		const int cell = m_walls.indexAt(point);
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
-			if (m_walls.neighborOf(cell, direction) == m_current) {
+			if (m_walls.neighborOf(cell, direction) == m_player.cell) {
 				return m_walls.hasLink(cell, direction) || m_walls.hasWindow(cell, direction);
 			}
 		}
-		return cell == m_current;
+		return cell == m_player.cell;
 	};
 	bool isHit = false;
 	std::vector<Vec3> blasts; // para el final: si una explosión se lleva al jugador, se borran todos
@@ -523,7 +528,7 @@ void Session::stepMissiles(double seconds) {
 		const bool isBursting = length(hit.position - missile.position) <= advance;
 		missile.position = isBursting ? hit.position : missile.position + missile.direction * advance;
 		// Al jugador no lo mira traceShot, que hace los blancos tan altos como su celda: de una bola se escapa también subiendo.
-		if (missile.thrower && !isSafe() && length(missile.position - m_position) < kFireballReach && isBeside(missile.position)) {
+		if (missile.thrower && !isSafe() && length(missile.position - m_player.position) < kFireballReach && isBeside(missile.position)) {
 			isHit = true;
 			missile.burstAge = kGone; // en la cara taparía todo: basta con el destello rojo
 			continue;
@@ -558,7 +563,7 @@ void Session::stepMissiles(double seconds) {
 		if (hit.target < 0 && !hit.isOutside) {
 			breakMirrorAt(missile.position);
 		}
-		if (missile.kind != MissileKind::Rocket && missile.kind != MissileKind::Bottle && length(missile.position - m_position) < kBurstNear) {
+		if (missile.kind != MissileKind::Rocket && missile.kind != MissileKind::Bottle && length(missile.position - m_player.position) < kBurstNear) {
 			m_events.push_back(GameEvent::FireballBurst);
 		}
 	}
@@ -628,18 +633,18 @@ bool Session::sweep(Volley& volley, double seconds) {
 			m_impacts.push_back({m_guards[i].position(), true});
 		}
 	}
-	return !isSafe() && isReached(m_position, 1);
+	return !isSafe() && isReached(m_player.position, 1);
 }
 
 bool Session::isByTrap() const {
 	return std::any_of(m_traps.begin(), m_traps.end(), [&](const Trap& trap) {
-		return length(centerOf(m_walls.cellOf(trap.cell)) - m_position) < kTrapNotice && canSee(m_walls, hasGravity(), m_current, trap.cell, 4);
+		return length(centerOf(m_walls.cellOf(trap.cell)) - m_player.position) < kTrapNotice && canSee(m_walls, hasGravity(), m_player.cell, trap.cell, 4);
 	});
 }
 
 bool Session::isByCamera() const {
 	return std::any_of(m_cameras.begin(), m_cameras.end(), [&](const SecurityCamera& camera) {
-		return !camera.isBroken() && length(camera.position() - m_position) < kTrapNotice && canSee(m_walls, hasGravity(), m_current, camera.cell(), 4);
+		return !camera.isBroken() && length(camera.position() - m_player.position) < kTrapNotice && canSee(m_walls, hasGravity(), m_player.cell, camera.cell(), 4);
 	});
 }
 
@@ -663,9 +668,9 @@ bool Session::isSeenBy(const SecurityCamera& camera) const {
 		return false;
 	}
 	const int axis = axisOf(direction);
-	const int ahead = (m_walls.cellOf(m_current)[axis] - m_walls.cellOf(camera.cell())[axis]) * signOf(direction);
+	const int ahead = (m_walls.cellOf(m_player.cell)[axis] - m_walls.cellOf(camera.cell())[axis]) * signOf(direction);
 	const auto sight = static_cast<int>(std::lround(sightFrom(camera.position()) * traitsOf(m_blueprint.skill).sight));
-	return ahead > 0 && canSee(m_walls, hasGravity(), camera.cell(), m_current, sight);
+	return ahead > 0 && canSee(m_walls, hasGravity(), camera.cell(), m_player.cell, sight);
 }
 
 void Session::stepCameras(double seconds) {
@@ -676,7 +681,7 @@ void Session::stepCameras(double seconds) {
 		} else if (news == SecurityCamera::News::Alarm) {
 			m_events.push_back(GameEvent::CameraAlarm);
 			m_wasSeen = true;
-			makeNoise(m_current, m_roads.cellCount()); // se oye en todo el laberinto
+			makeNoise(m_player.cell, m_roads.cellCount()); // se oye en todo el laberinto
 		}
 	}
 }
@@ -732,7 +737,7 @@ void Session::crush(Crusher& crusher) {
 		m_events.push_back(isKill ? GameEvent::EnemyKilled : GameEvent::EnemyHurt);
 	}
 	bool isBlocked = isWound || (m_friend && isUnder(*m_friend)) || std::any_of(m_survivors.begin(), m_survivors.end(), isUnder);
-	if (m_current == crusher.cell && !m_cheats.has(Cheat::Walls)) { // quien atraviesa paredes, también la atraviesa a ella
+	if (m_player.cell == crusher.cell && !m_cheats.has(Cheat::Walls)) { // quien atraviesa paredes, también la atraviesa a ella
 		if (isUntouchable() || breakArmor()) {
 			isBlocked = true;
 		} else {
@@ -747,23 +752,23 @@ void Session::crush(Crusher& crusher) {
 // Una prensa acaba de bajar: si el jugador está al lado y asomaba dentro, se queda fuera.
 void Session::pushAside(int cell) {
 	const Body& body = hasGravity() ? kWalkBody : kFlyBody;
-	if (m_cheats.has(Cheat::Walls) || m_current == cell || !hitsWall(m_walls, m_position, body)) {
+	if (m_cheats.has(Cheat::Walls) || m_player.cell == cell || !hitsWall(m_walls, m_player.position, body)) {
 		return;
 	}
 	const Vec3 center = centerOf(m_walls.cellOf(cell));
 	const double reach = 0.501 + body.side;
 	for (const int axis : {0, 2}) {
-		const double away = m_position[axis] - center[axis];
+		const double away = m_player.position[axis] - center[axis];
 		if (std::abs(away) > 0.5 && std::abs(away) < reach) {
-			m_position[axis] = center[axis] + (away > 0 ? reach : -reach);
+			m_player.position[axis] = center[axis] + (away > 0 ? reach : -reach);
 		}
 	}
-	m_walker.position = m_position;
+	m_player.walker.position = m_player.position;
 }
 
 bool Session::isByCrusher() const {
 	return std::any_of(m_crushers.begin(), m_crushers.end(), [&](const Crusher& crusher) {
-		return m_layout.areLinked(crusher.cell, m_current) || (length(centerOf(m_walls.cellOf(crusher.cell)) - m_position) < kTrapNotice && canSee(m_layout, hasGravity(), m_current, crusher.cell, 4));
+		return m_layout.areLinked(crusher.cell, m_player.cell) || (length(centerOf(m_walls.cellOf(crusher.cell)) - m_player.position) < kTrapNotice && canSee(m_layout, hasGravity(), m_player.cell, crusher.cell, 4));
 	});
 }
 
@@ -772,22 +777,22 @@ void Session::sendToStart(GameEvent reason) {
 	++m_timesCaught;
 	m_wasHurt = true;
 	m_events.push_back(reason);
-	m_hearts = std::max(m_hearts, fullHearts());
-	m_heat = 0;
-	m_air = 1;
-	m_sink = m_previousSink = 0;
+	m_player.hearts = std::max(m_player.hearts, fullHearts());
+	m_player.heat = 0;
+	m_player.air = 1;
+	m_player.sink = m_player.previousSink = 0;
 	m_hasIdol = false; // vuelve a su sitio
 	m_missiles.clear();
 	for (Item& item : m_items) {
 		item.taken = item.taken && item.kind != ItemKind::Idol && item.kind != ItemKind::Bottles;
 	}
-	m_bottles = 0; // y las botellas al suyo: puede que sin ellas no haya forma de pasar
+	m_player.bottles = 0; // y las botellas al suyo: puede que sin ellas no haya forma de pasar
 	standAtStart();
 	if (hasCompanion()) {
-		m_friend->comeTo(layout(), m_current); // vuelve con él
+		m_friend->comeTo(layout(), m_player.cell); // vuelve con él
 	}
 	for (const int index : m_line) { // y las personas que ya ha rescatado
-		m_survivors[index].comeTo(layout(), m_current);
+		m_survivors[index].comeTo(layout(), m_player.cell);
 	}
 	chooseRescue();
 	for (Guard& guard : m_guards) {
@@ -799,16 +804,16 @@ void Session::sendToStart(GameEvent reason) {
 }
 
 void Session::stepSpiderlings(double seconds) {
-	const Vec3 aim = basisOf({m_look.yaw, hasGravity() ? 0 : m_look.pitch}).forward; // al andar, se mire al suelo o al frente
+	const Vec3 aim = basisOf({m_player.look.yaw, hasGravity() ? 0 : m_player.look.pitch}).forward; // al andar, se mire al suelo o al frente
 	std::size_t next = 0;
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
 		for (int number = 0; number < kBroodSize && isSpider(i); ++number) {
 			Spiderling& spiderling = m_spiderlings[next++];
-			const Vec3 way = spiderling.position() - m_position;
+			const Vec3 way = spiderling.position() - m_player.position;
 			const bool isInBeam = dot(way, aim) > kBeamCosine * length(way) &&
-								  canSee(m_walls, false, m_current, m_maze.indexAt(spiderling.position()), kBeamCells);
-			const bool isLit = (m_isFlashlightOn && (spiderling.isClinging() || isInBeam)) || isInWater(); // el agua también las suelta
-			if (spiderling.step({m_roads, m_walls, hasGravity(), m_guards[i].position(), m_position, isLit, sightFrom(spiderling.position())}, seconds)) {
+								  canSee(m_walls, false, m_player.cell, m_maze.indexAt(spiderling.position()), kBeamCells);
+			const bool isLit = (m_player.isFlashlightOn && (spiderling.isClinging() || isInBeam)) || isInWater(); // el agua también las suelta
+			if (spiderling.step({m_roads, m_walls, hasGravity(), m_guards[i].position(), m_player.position, isLit, sightFrom(spiderling.position())}, seconds)) {
 				m_events.push_back(GameEvent::SpiderlingLanded);
 			}
 		}
@@ -823,21 +828,21 @@ int Session::sightHere() const {
 	if ((hasPower(Power::Invisibility) && !isFlashing()) || isInWater()) {
 		return 0;
 	}
-	return sightAt(lightHere(), m_isFlashlightOn || isFlashing());
+	return sightAt(lightHere(), m_player.isFlashlightOn || isFlashing());
 }
 
 // Y a cuántas lo ve quien está en ese punto: con niebla en medio, menos.
 int Session::sightFrom(const Vec3& position) const {
 	const int sight = sightHere();
-	return isFogBetween(m_blueprint, m_maze.indexAt(position), m_current) ? std::min(sight, kFogSight) : sight;
+	return isFogBetween(m_blueprint, m_maze.indexAt(position), m_player.cell) ? std::min(sight, kFogSight) : sight;
 }
 
 std::optional<Weapon> Session::weapon() const {
-	if (hasWeapon(m_weapon)) {
-		return m_weapon;
+	if (hasWeapon(m_player.weapon)) {
+		return m_player.weapon;
 	}
 	for (int weapon = 0; weapon < kWeaponCount; ++weapon) {
-		if (m_hasWeapon[weapon]) {
+		if (m_player.hasWeapon[weapon]) {
 			return static_cast<Weapon>(weapon);
 		}
 	}
@@ -858,16 +863,16 @@ void Session::changeWeapon(int step) {
 
 void Session::takeOut(Weapon weapon) {
 	if (hasWeapon(weapon) && weapon != this->weapon() && !m_finished) {
-		m_weapon = weapon;
-		m_drawAge = 0;
-		m_reload = std::max(m_reload, kDrawSeconds); // cambiar no sirve para disparar antes
+		m_player.weapon = weapon;
+		m_player.drawAge = 0;
+		m_player.reload = std::max(m_player.reload, kDrawSeconds); // cambiar no sirve para disparar antes
 		m_events.push_back(GameEvent::WeaponChanged);
 	}
 }
 
 void Session::shoot() {
 	const std::optional<Weapon> held = weapon();
-	if (!held || m_reload > 0) {
+	if (!held || m_player.reload > 0) {
 		return;
 	}
 	const WeaponTraits& traits = traitsOf(*held);
@@ -878,14 +883,14 @@ void Session::shoot() {
 		if (spare != std::end(kSpares)) {
 			takeOut(*spare);
 		} else {
-			m_reload = kEmptySeconds;
+			m_player.reload = kEmptySeconds;
 			m_events.push_back(GameEvent::GunEmpty);
 		}
 		return;
 	}
-	m_ammo[static_cast<int>(*held)] -= traits.needsAmmo() && !hasEndlessAmmo() ? 1 : 0;
-	m_reload = traits.seconds;
-	m_shotAge = 0;
+	m_player.ammo[static_cast<int>(*held)] -= traits.needsAmmo() && !hasEndlessAmmo() ? 1 : 0;
+	m_player.reload = traits.seconds;
+	m_player.shotAge = 0;
 	constexpr GameEvent kShots[] = {GameEvent::PistolFired, GameEvent::ShotgunFired, GameEvent::AxeSwung, GameEvent::PlasmaFired, GameEvent::RocketFired}; // en el orden de Weapon
 	static_assert(std::size(kShots) == kWeaponCount);
 	m_events.push_back(kShots[static_cast<int>(*held)]);
@@ -895,7 +900,7 @@ void Session::shoot() {
 		m_events.push_back(GameEvent::AxeStuck);
 	}
 	if (traits.noise > 0) {
-		makeNoise(m_current, traits.noise);
+		makeNoise(m_player.cell, traits.noise);
 	}
 }
 
@@ -906,24 +911,24 @@ void Session::launch(Weapon weapon) {
 		.damage = damageOf(weapon),
 		.position = positionAt(1),
 		.previous = positionAt(1),
-		.direction = basisOf(m_look).forward,
+		.direction = basisOf(m_player.look).forward,
 	});
 }
 
 void Session::throwBottle() {
-	if (m_finished || !hasBottle() || m_reload > 0) {
+	if (m_finished || !hasBottle() || m_player.reload > 0) {
 		return;
 	}
 	m_started = true; // se puede lanzar desde el inicio, sin dar un paso
-	m_bottles -= hasEndlessAmmo() ? 0 : 1;
-	m_reload = kThrowSeconds;
+	m_player.bottles -= hasEndlessAmmo() ? 0 : 1;
+	m_player.reload = kThrowSeconds;
 	m_missiles.push_back({
 		.kind = MissileKind::Bottle,
 		.thrower = std::nullopt,
 		.damage = 0,
 		.position = positionAt(1),
 		.previous = positionAt(1),
-		.direction = basisOf(m_look).forward,
+		.direction = basisOf(m_player.look).forward,
 	});
 	m_events.push_back(GameEvent::BottleThrown);
 }
@@ -1119,16 +1124,16 @@ void Session::explode(const Vec3& position) {
 		}
 	}
 	makeNoise(cell, kBlastNoise);
-	if (!isSafe() && isReached(m_position) && !breakArmor()) {
-		loseHearts(length(m_position - position) < kBlastClose ? 2 : 1, GameEvent::Blasted, GameEvent::BlownUp);
+	if (!isSafe() && isReached(m_player.position) && !breakArmor()) {
+		loseHearts(length(m_player.position - position) < kBlastClose ? 2 : 1, GameEvent::Blasted, GameEvent::BlownUp);
 	}
 }
 
 // Con el último, vuelve al principio.
 void Session::loseHearts(int count, GameEvent reason, GameEvent lastReason) {
-	m_hearts -= count;
+	m_player.hearts -= count;
 	m_wasHurt = true;
-	if (m_hearts > 0) {
+	if (m_player.hearts > 0) {
 		m_events.push_back(reason);
 	} else {
 		sendToStart(lastReason);
@@ -1137,12 +1142,12 @@ void Session::loseHearts(int count, GameEvent reason, GameEvent lastReason) {
 
 // La armadura se lleva el golpe en su lugar, si la tiene. Al romperse aturde a los que están al lado: da tiempo a escapar.
 bool Session::breakArmor() {
-	if (!m_hasArmor) {
+	if (!m_player.hasArmor) {
 		return false;
 	}
-	m_hasArmor = false;
+	m_player.hasArmor = false;
 	for (Guard& guard : m_guards) {
-		if (guard.isAlive() && length(guard.position() - m_position) < kShatterReach) {
+		if (guard.isAlive() && length(guard.position() - m_player.position) < kShatterReach) {
 			guard.rest();
 		}
 	}
@@ -1177,7 +1182,7 @@ void Session::openSecret(const Secret& secret) {
 
 bool Session::isByBarrel() const {
 	return weapon().has_value() && std::any_of(m_barrels.begin(), m_barrels.end(), [&](const Barrel& barrel) {
-		return barrel.state == Barrel::State::Whole && length(barrel.position - m_position) < kBarrelNotice && canSee(m_walls, hasGravity(), m_current, barrel.cell, 4);
+		return barrel.state == Barrel::State::Whole && length(barrel.position - m_player.position) < kBarrelNotice && canSee(m_walls, hasGravity(), m_player.cell, barrel.cell, 4);
 	});
 }
 
@@ -1217,14 +1222,14 @@ std::vector<Hit> Session::traceWeapon(Weapon weapon) const {
 	const Vec3 eye = positionAt(1);
 	const std::vector<Target> targets = listTargets();
 	// Los adornos van aparte: ni paran una bala que iba a dar a alguien, ni se les perdona la puntería.
-	const std::vector<Target> fragile = listBreakable(eye, basisOf(m_look).forward);
+	const std::vector<Target> fragile = listBreakable(eye, basisOf(m_player.look).forward);
 	const WeaponTraits& traits = traitsOf(weapon);
 	std::vector<Hit> hits;
 	for (int pellet = 0; pellet < traits.pellets; ++pellet) {
 		// En abanico, siempre el mismo: a los lados y, un poco, arriba y abajo.
 		const double side = pellet - (traits.pellets - 1) / 2.0;
 		const double rise = traits.pellets > 1 ? 0.25 * (pellet * 5 % traits.pellets - traits.pellets / 2) : 0;
-		const Vec3 aim = basisOf({m_look.yaw + side * traits.spread, m_look.pitch + rise * traits.spread}).forward;
+		const Vec3 aim = basisOf({m_player.look.yaw + side * traits.spread, m_player.look.pitch + rise * traits.spread}).forward;
 		hits.push_back(traceShot(m_walls, hasGravity(), eye, aim, targets, traits.help));
 		if (hits.back().target < 0) {
 			Hit hit = traceShot(m_walls, hasGravity(), eye, aim, fragile);
@@ -1248,7 +1253,7 @@ bool Session::isOnTarget() const {
 		if (hit.target >= 0 && hit.target < static_cast<int>(m_guards.size()) && m_guards[hit.target].isUnseen()) {
 			return false; // la mira no delata a un espectro
 		}
-		return ((hit.target >= 0 && hit.target < count) || hit.target >= cameras) && (reach == 0 || length(hit.position - m_position) <= reach);
+		return ((hit.target >= 0 && hit.target < count) || hit.target >= cameras) && (reach == 0 || length(hit.position - m_player.position) <= reach);
 	});
 }
 
@@ -1278,7 +1283,7 @@ double Session::pace() const {
 void Session::stepCharacters(double seconds) {
 	m_guideWait = m_guideWait <= 0 ? kGuideSeconds : m_guideWait - seconds;
 	for (Character& character : m_characters) {
-		character.step(m_walls, m_position, seconds);
+		character.step(m_walls, m_player.position, seconds);
 		if (character.isMeeting() && character.kind() == CharacterKind::Explorer && (m_guideWait <= 0 || !character.pointing())) {
 			// Señala lo mismo que la pista, pero solo el primer paso. Se mira cada poco, porque cambia al coger una llave; en cada
 			// instante sería mucho trabajo.
@@ -1296,7 +1301,7 @@ void Session::stepFriend(double seconds) {
 		return;
 	}
 	const int cell = layout().indexAt(m_friend->position());
-	const auto distanceTo = [&](const Guard& guard) { return length(guard.position() - m_position); };
+	const auto distanceTo = [&](const Guard& guard) { return length(guard.position() - m_player.position); };
 	Guard* nearest = nullptr;
 	for (Guard& guard : m_guards) {
 		const bool isThreat = guard.isAlive() && guard.isChasing() && canSee(m_walls, hasGravity(), cell, layout().indexAt(guard.position()), kFriendSight);
@@ -1305,7 +1310,7 @@ void Session::stepFriend(double seconds) {
 		}
 	}
 	const std::optional<Vec3> threat = nearest ? std::optional(nearest->position()) : std::nullopt;
-	if (m_friend->step({layout(), hasGravity(), m_position, m_lastCell, threat}, seconds)) {
+	if (m_friend->step({layout(), hasGravity(), m_player.position, m_player.lastCell, threat}, seconds)) {
 		nearest->hurt(0);
 		nearest->rest(kStunSeconds);
 		m_impacts.push_back({nearest->position()});
@@ -1318,7 +1323,7 @@ void Session::stepSurvivors(double seconds) {
 	bool isNews = false;
 	for (std::size_t i = 0; i < m_survivors.size(); ++i) {
 		Survivor& survivor = m_survivors[i];
-		if (!survivor.isFollowing() && layout().indexAt(survivor.position()) == m_current) {
+		if (!survivor.isFollowing() && layout().indexAt(survivor.position()) == m_player.cell) {
 			survivor.join();
 			m_line.push_back(static_cast<int>(i));
 			spring(survivor.home());
@@ -1328,12 +1333,12 @@ void Session::stepSurvivors(double seconds) {
 	}
 	for (Survivor& survivor : m_survivors) {
 		if (!survivor.isFollowing()) {
-			survivor.step({layout(), hasGravity(), m_position, m_position, m_lastCell}, seconds);
+			survivor.step({layout(), hasGravity(), m_player.position, m_player.position, m_player.lastCell}, seconds);
 		}
 	}
-	Vec3 leader = hasCompanion() ? m_friend->position() : m_position;
+	Vec3 leader = hasCompanion() ? m_friend->position() : m_player.position;
 	for (const int index : m_line) {
-		m_survivors[index].step({layout(), hasGravity(), m_position, leader, m_lastCell}, seconds);
+		m_survivors[index].step({layout(), hasGravity(), m_player.position, leader, m_player.lastCell}, seconds);
 		leader = m_survivors[index].position();
 	}
 	for (Survivor& survivor : m_survivors) {
@@ -1362,7 +1367,7 @@ std::vector<int> Session::listMissing() const {
 
 // La más cercana. No cambia mientras va hacia ella, aunque pase cerca de otra: si no, podría ir y venir sin parar.
 void Session::chooseRescue() {
-	m_rescue = findNearest(m_maze, m_locks, m_current, listMissing());
+	m_rescue = findNearest(m_maze, m_locks, m_player.cell, listMissing());
 }
 
 bool Session::isGuided() const {
@@ -1375,7 +1380,7 @@ bool Session::isChased() const {
 
 void Session::walk(const PlayerInput& input, double seconds) {
 	// Al andar solo cuenta hacia dónde se mira en horizontal.
-	const Basis basis = basisOf({m_look.yaw, 0});
+	const Basis basis = basisOf({m_player.look.yaw, 0});
 	Vec3 direction = basis.forward * input.forward + basis.right * input.right;
 	const double size = length(direction);
 	if (size > 1) {
@@ -1383,7 +1388,7 @@ void Session::walk(const PlayerInput& input, double seconds) {
 	}
 
 	const bool isCarried = rideLifts(input, seconds);
-	const Walker before = m_walker;
+	const Walker before = m_player.walker;
 	double platform = kNoPlatform;
 	for (const Lift& lift : m_lifts) {
 		const double height = platformOf(m_walls, lift);
@@ -1391,26 +1396,26 @@ void Session::walk(const PlayerInput& input, double seconds) {
 			platform = std::max(platform, height);
 		}
 	}
-	const double speed = pace() * (1 - (1 - kWadePace) * m_sink); // el agua frena
-	m_walker = stepWalk(m_walls, before, speed * direction[0], speed * direction[2], input.up && !isCarried, input.down, seconds, platform);
-	m_position = m_walker.position;
+	const double speed = pace() * (1 - (1 - kWadePace) * m_player.sink); // el agua frena
+	m_player.walker = stepWalk(m_walls, before, speed * direction[0], speed * direction[2], input.up && !isCarried, input.down, seconds, platform);
+	m_player.position = m_player.walker.position;
 
 	// Ruidos: un paso cada cierta distancia, tanto por el suelo como por la escalera.
-	if (m_walker.grounded && !before.grounded && before.fallSpeed < -1) {
-		const bool isWet = isShallow(m_blueprint.waters[m_maze.indexAt(m_position)]);
+	if (m_player.walker.grounded && !before.grounded && before.fallSpeed < -1) {
+		const bool isWet = isShallow(m_blueprint.waters[m_maze.indexAt(m_player.position)]);
 		m_events.push_back(isWet ? GameEvent::Splashed : GameEvent::Landed);
 		if (isWet) {
-			makeNoise(m_maze.indexAt(m_position), kPlungeNoise);
+			makeNoise(m_maze.indexAt(m_player.position), kPlungeNoise);
 		}
 	}
-	if (m_walker.grounded || m_walker.climbing) {
-		m_stepDistance += length(m_position - before.position);
+	if (m_player.walker.grounded || m_player.walker.climbing) {
+		m_player.stepDistance += length(m_player.position - before.position);
 	}
-	if (m_stepDistance > kStrideLength) {
-		m_stepDistance = 0;
+	if (m_player.stepDistance > kStrideLength) {
+		m_player.stepDistance = 0;
 		m_events.push_back(isWading() ? GameEvent::Waded : GameEvent::Step);
 		if (isWading()) {
-			makeNoise(m_current, kWadeNoise);
+			makeNoise(m_player.cell, kWadeNoise);
 		}
 	}
 }
@@ -1418,22 +1423,22 @@ void Session::walk(const PlayerInput& input, double seconds) {
 // Mueve los ascensores, con el jugador encima si va en uno. Devuelve si lo está llevando: entonces la tecla de subir es para
 // el ascensor, y no salta.
 bool Session::rideLifts(const PlayerInput& input, double seconds) {
-	if (m_callCell != m_current && !m_lifts.empty()) {
-		m_callCell = m_current;
-		const std::vector<int> steps = stepsFrom(m_maze, m_current);
-		m_liftCalls.clear();
+	if (m_player.callCell != m_player.cell && !m_lifts.empty()) {
+		m_player.callCell = m_player.cell;
+		const std::vector<int> steps = stepsFrom(m_maze, m_player.cell);
+		m_player.liftCalls.clear();
 		for (const Lift& lift : m_lifts) {
 			const int below = steps[lift.cell];
 			const int above = steps[m_maze.neighborOf(lift.cell, Up)];
-			m_liftCalls.push_back(std::min(below, above) > kLiftCallSteps ? 0 : above < below ? 1 : -1);
+			m_player.liftCalls.push_back(std::min(below, above) > kLiftCallSteps ? 0 : above < below ? 1 : -1);
 		}
 	}
 	bool isCarried = false;
 	for (std::size_t i = 0; i < m_lifts.size(); ++i) {
 		Lift& lift = m_lifts[i];
 		const bool wasMoving = lift.isMoving();
-		stepLift(lift, m_walls, m_walker, m_liftCalls[i], input.up, input.down, seconds);
-		isCarried = isCarried || (lift.isMoving() && isAboard(m_walls, lift, m_walker.position));
+		stepLift(lift, m_walls, m_player.walker, m_player.liftCalls[i], input.up, input.down, seconds);
+		isCarried = isCarried || (lift.isMoving() && isAboard(m_walls, lift, m_player.walker.position));
 		if (lift.isMoving() && !wasMoving) {
 			m_events.push_back(GameEvent::LiftMoved); // solo salen con alguien cerca: siempre se oye
 		}
@@ -1442,44 +1447,44 @@ bool Session::rideLifts(const PlayerInput& input, double seconds) {
 }
 
 void Session::fly(const PlayerInput& input, double seconds) {
-	const Basis basis = basisOf(m_look);
+	const Basis basis = basisOf(m_player.look);
 	// Subir y bajar va con la vertical del laberinto, no con la de la mirada.
 	const Vec3 vertical = {0, static_cast<double>(input.up) - static_cast<double>(input.down), 0};
 	const Vec3 direction = basis.forward * input.forward + basis.right * input.right + vertical;
 	const double push = std::min(1.0, std::hypot(input.forward, input.right));
 	const double strength = input.up || input.down ? 1 : push;
-	m_position = stepFlight(m_walls, m_position, direction, pace() * strength, seconds, m_cheats.has(Cheat::Walls));
+	m_player.position = stepFlight(m_walls, m_player.position, direction, pace() * strength, seconds, m_cheats.has(Cheat::Walls));
 }
 
 // Bajo el agua se va hacia donde se mire, como volando. Las trampillas son estrechas: si choca con el techo o el suelo y hay una,
 // se arrima a ella. Y a medio pasar no podría moverse hacia los lados: si no sigue hacia arriba o hacia abajo, vuelve a su celda, o
 // va con la corriente, si la hay.
 void Session::swim(const PlayerInput& input, double seconds) {
-	const Basis basis = basisOf(m_look);
+	const Basis basis = basisOf(m_player.look);
 	Vec3 direction = basis.forward * input.forward + basis.right * input.right + Vec3{0, static_cast<double>(input.up) - static_cast<double>(input.down), 0};
 	double strength = kSwimPace * pace() * (input.up || input.down ? 1 : std::min(1.0, std::hypot(input.forward, input.right)));
-	const double height = m_position[1] - std::floor(m_position[1]);
+	const double height = m_player.position[1] - std::floor(m_player.position[1]);
 	const bool isHalfway = height < kSwimBody.below || height > 1 - kSwimBody.above;
 	if (hasGravity() && isHalfway && std::abs(direction[1]) <= 0.3) {
-		const int current = m_blueprint.currents[m_current];
+		const int current = m_blueprint.currents[m_player.cell];
 		direction[1] = current >= 0 && axisOf(current) == 1 ? signOf(current) : height < 0.5 ? 1 : -1;
 		strength = kSwimPace * pace();
 	}
-	const Vec3 from = m_position;
+	const Vec3 from = m_player.position;
 	const Body& swimBody = hasGravity() ? kSwimBody : kFlyBody;
-	m_position = stepFlight(m_walls, from, direction, strength, seconds, false, swimBody);
+	m_player.position = stepFlight(m_walls, from, direction, strength, seconds, false, swimBody);
 	const int way = direction[1] > 0 ? Up : Down;
 	// La corriente lo separa un poco del techo, así que ahí choca aunque algo se mueva.
 	const double rise = kFlySpeed * strength * seconds * std::abs(direction[1]) / std::max(length(direction), 1e-6);
-	const bool isStopped = std::abs(m_position[1] - from[1]) <= (isInCurrent() ? 0.9 * rise : 0);
-	if (hasGravity() && std::abs(direction[1]) > 0.3 && isStopped && m_walls.hasLink(m_current, way)) {
-		const Cell cell = m_maze.cellOf(m_current);
+	const bool isStopped = std::abs(m_player.position[1] - from[1]) <= (isInCurrent() ? 0.9 * rise : 0);
+	if (hasGravity() && std::abs(direction[1]) > 0.3 && isStopped && m_walls.hasLink(m_player.cell, way)) {
+		const Cell cell = m_maze.cellOf(m_player.cell);
 		const Vec3 aside = {cell[0] + kHatchCenter - from[0], 0, cell[2] + kHatchCenter - from[2]};
-		m_position = stepFlight(m_walls, from, aside, std::min(strength, length(aside) / seconds), seconds, false, swimBody);
+		m_player.position = stepFlight(m_walls, from, aside, std::min(strength, length(aside) / seconds), seconds, false, swimBody);
 	}
-	m_position = stepFlight(m_walls, m_position, pushAt(m_blueprint, m_position), kCurrentPace, seconds, false, swimBody);
-	m_walker = {};
-	m_walker.position = m_position;
+	m_player.position = stepFlight(m_walls, m_player.position, pushAt(m_blueprint, m_player.position), kCurrentPace, seconds, false, swimBody);
+	m_player.walker = {};
+	m_player.walker.position = m_player.position;
 }
 
 // Acaba de entrar en el agua o de salir. Andando ocupa más a lo alto que nadando: si no cabe, sube un poco. Y si sale por una
@@ -1487,26 +1492,26 @@ void Session::swim(const PlayerInput& input, double seconds) {
 void Session::crossSurface() {
 	m_events.push_back(isInWater() ? GameEvent::Splashed : GameEvent::Surfaced);
 	const Body& body = !hasGravity() ? kFlyBody : isInWater() ? kSwimBody : kWalkBody;
-	if (hitsWall(m_walls, m_position, body)) {
-		const double floor = m_maze.cellOf(m_current)[1];
-		m_position[1] = std::clamp(m_position[1], floor + body.below + 0.01, floor + 1 - body.above - 0.01);
+	if (hitsWall(m_walls, m_player.position, body)) {
+		const double floor = m_maze.cellOf(m_player.cell)[1];
+		m_player.position[1] = std::clamp(m_player.position[1], floor + body.below + 0.01, floor + 1 - body.above - 0.01);
 	}
-	m_walker = {};
-	m_walker.position = m_position;
-	m_walker.climbing = !isInWater() && isOnLadder(m_walls, m_position);
+	m_player.walker = {};
+	m_player.walker.position = m_player.position;
+	m_player.walker.climbing = !isInWater() && isOnLadder(m_walls, m_player.position);
 }
 
 // El aire se gasta bajo el agua y se recupera fuera. Cuando se acaba, cada poco pierde un corazón. Con el traje no hace falta.
 void Session::breathe(double seconds) {
 	if (!isInWater() || isUntouchable() || hasPower(Power::Suit)) {
-		m_air = std::min(1.0, m_air + seconds / kGaspSeconds);
-		m_choke = 0;
+		m_player.air = std::min(1.0, m_player.air + seconds / kGaspSeconds);
+		m_player.choke = 0;
 		return;
 	}
-	m_air = std::max(0.0, m_air - seconds / kAirSeconds);
-	m_choke = m_air > 0 ? 0 : m_choke + seconds;
-	if (m_choke >= kDrownSeconds) {
-		m_choke = 0;
+	m_player.air = std::max(0.0, m_player.air - seconds / kAirSeconds);
+	m_player.choke = m_player.air > 0 ? 0 : m_player.choke + seconds;
+	if (m_player.choke >= kDrownSeconds) {
+		m_player.choke = 0;
 		loseHearts(1, GameEvent::Drowning, GameEvent::Drowned);
 	}
 }
@@ -1514,33 +1519,33 @@ void Session::breathe(double seconds) {
 // El vuelo guiado: va hacia donde diga steer, sin frenazos, y mira hacia donde va.
 void Session::glide(double seconds) {
 	const Steering steering = steer(*this, hintPath());
-	m_isLost = steering.isLost;
+	m_player.isLost = steering.isLost;
 	if (steering.pullsLever) {
 		push();
 	}
-	const Vec3 way = steering.target - m_position;
+	const Vec3 way = steering.target - m_player.position;
 	const Vec3 wanted = way * (std::min(1.0, length(way) * kGlideBrake) / std::max(length(way), 1e-6));
-	m_glide = m_glide + (wanted - m_glide) * std::min(1.0, seconds * kGlideTurn);
-	m_position = stepFlight(m_walls, m_position, m_glide, length(m_glide) * kGlideStrength, seconds, false);
+	m_player.glide = m_player.glide + (wanted - m_player.glide) * std::min(1.0, seconds * kGlideTurn);
+	m_player.position = stepFlight(m_walls, m_player.position, m_player.glide, length(m_player.glide) * kGlideStrength, seconds, false);
 
-	const Vec3 sight = steering.sight - m_position;
+	const Vec3 sight = steering.sight - m_player.position;
 	const double ahead = std::hypot(sight[0], sight[2]);
 	const double pitch = std::clamp(std::atan2(sight[1], std::max(ahead, 0.5)), -0.8, 0.8);
 	const double part = std::min(1.0, seconds * kGlideLook);
 	if (ahead > 0.3) { // si va derecho arriba o abajo, no hace falta girarse
-		m_look.yaw += std::remainder(std::atan2(sight[0], -sight[2]) - m_look.yaw, 2 * kPi) * part;
+		m_player.look.yaw += std::remainder(std::atan2(sight[0], -sight[2]) - m_player.look.yaw, 2 * kPi) * part;
 	}
-	m_look.pitch += (pitch - m_look.pitch) * part;
+	m_player.look.pitch += (pitch - m_player.look.pitch) * part;
 }
 
 // Apunta por dónde se ha pasado; lo usan el mapa y las teclas encendidas.
 void Session::enterCell(int cell) {
-	if (cell == m_current) {
+	if (cell == m_player.cell) {
 		return;
 	}
 	// Casi siempre son dos celdas vecinas, pero por una esquina se pueden cruzar dos pasos a la vez.
 	// Atravesando paredes no hay camino que buscar: se va derecho.
-	const std::vector<int> path = m_cheats.has(Cheat::Walls) ? std::vector<int>{m_current, cell} : findPath(m_walls, m_current, cell);
+	const std::vector<int> path = m_cheats.has(Cheat::Walls) ? std::vector<int>{m_player.cell, cell} : findPath(m_walls, m_player.cell, cell);
 	for (std::size_t i = 1; i < path.size(); ++i) {
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
 			if (m_maze.hasLink(path[i - 1], direction) && m_maze.neighborOf(path[i - 1], direction) == path[i]) {
@@ -1551,8 +1556,8 @@ void Session::enterCell(int cell) {
 		visit(path[i]);
 	}
 	visit(cell);
-	m_lastCell = path.size() > 1 ? path[path.size() - 2] : m_current;
-	m_current = cell;
+	m_player.lastCell = path.size() > 1 ? path[path.size() - 2] : m_player.cell;
+	m_player.cell = cell;
 }
 
 void Session::visit(int cell) {
@@ -1563,22 +1568,22 @@ void Session::visit(int cell) {
 // Quien llega al medio de un teletransporte sale por el otro, mirando hacia donde se puede ir. Para volver tiene que salir
 // antes de la celda. Los vigilantes no los usan: así se les da esquinazo.
 void Session::touchTeleports() {
-	m_arrival = m_arrival == m_current ? m_arrival : -1;
-	const int beyond = m_maze.jumpFrom(m_current);
-	const Vec3 aside = m_position - centerOf(m_maze.cellOf(m_current));
-	if (beyond < 0 || m_arrival >= 0 || std::max(std::abs(aside[0]), std::abs(aside[2])) > kJumpReach) {
+	m_player.arrival = m_player.arrival == m_player.cell ? m_player.arrival : -1;
+	const int beyond = m_maze.jumpFrom(m_player.cell);
+	const Vec3 aside = m_player.position - centerOf(m_maze.cellOf(m_player.cell));
+	if (beyond < 0 || m_player.arrival >= 0 || std::max(std::abs(aside[0]), std::abs(aside[2])) > kJumpReach) {
 		return;
 	}
 	// Al andar conserva la altura, que puede venir cayendo; pero entero dentro de la celda, o se quedaría en el techo.
 	const double height = hasGravity() ? std::clamp(aside[1], kWalkBody.below - 0.5, 0.5 - kWalkBody.above) : 0;
-	m_position = centerOf(m_maze.cellOf(beyond)) + Vec3{0, height, 0};
-	m_previous = m_position; // sin camino en medio
-	m_walker.position = m_position;
-	m_walker.climbing = false;
+	m_player.position = centerOf(m_maze.cellOf(beyond)) + Vec3{0, height, 0};
+	m_player.previous = m_player.position; // sin camino en medio
+	m_player.walker.position = m_player.position;
+	m_player.walker.climbing = false;
 	visit(beyond);
-	m_current = beyond;
-	m_arrival = beyond;
-	m_jumpAge = 0;
+	m_player.cell = beyond;
+	m_player.arrival = beyond;
+	m_player.jumpAge = 0;
 	lookAtOpening();
 	m_events.push_back(GameEvent::Teleported);
 }
@@ -1605,18 +1610,18 @@ void Session::stepLights(double seconds) {
 // Al entrar en un estanque se hunde poco a poco, y al salir, igual.
 void Session::wade(double seconds) {
 	const double change = seconds / kWadeSeconds;
-	m_sink = std::clamp(isWading() ? m_sink + change : m_sink - change, 0.0, 1.0);
+	m_player.sink = std::clamp(isWading() ? m_player.sink + change : m_player.sink - change, 0.0, 1.0);
 }
 
 // Se calienta donde quema el suelo, si lo pisa, y se envenena en el agua tóxica y, sin careta, en el gas. En lo demás se enfría.
 void Session::touchFire(double seconds) {
-	const auto isCarried = [&](const Lift& lift) { return isAboard(m_walls, lift, m_position); };
-	const bool isTouching = !hasGravity() || m_cheats.has(Cheat::Walls) || (m_walker.grounded && std::none_of(m_lifts.begin(), m_lifts.end(), isCarried));
-	const bool isInPoison = isToxic(m_blueprint.waters[m_current]) && (isInWater() || isWading());
-	const bool isOnFire = m_blueprint.burning[m_current] && isTouching;
-	const bool isInBadAir = isInGas() && !m_isMaskOn;
+	const auto isCarried = [&](const Lift& lift) { return isAboard(m_walls, lift, m_player.position); };
+	const bool isTouching = !hasGravity() || m_cheats.has(Cheat::Walls) || (m_player.walker.grounded && std::none_of(m_lifts.begin(), m_lifts.end(), isCarried));
+	const bool isInPoison = isToxic(m_blueprint.waters[m_player.cell]) && (isInWater() || isWading());
+	const bool isOnFire = m_blueprint.burning[m_player.cell] && isTouching;
+	const bool isInBadAir = isInGas() && !m_player.isMaskOn;
 	if ((!isInPoison && !isOnFire && !isInBadAir) || isSafe() || hasPower(Power::Suit)) {
-		m_heat = std::max(0.0, m_heat - seconds / kCoolSeconds);
+		m_player.heat = std::max(0.0, m_player.heat - seconds / kCoolSeconds);
 		return;
 	}
 	if (isInBadAir && !isChoking()) {
@@ -1632,48 +1637,48 @@ void Session::touchFire(double seconds) {
 		{kToxicSeconds, GameEvent::Poisoned, GameEvent::Dissolved},
 		{kGasSeconds, GameEvent::Gassed, GameEvent::Suffocated},
 	};
-	m_hazard = isInBadAir ? Hazard::Gas : isInPoison ? Hazard::Water : Hazard::Fire;
-	const Effect& effect = kEffects[static_cast<int>(m_hazard)];
-	m_heat += seconds / effect.seconds;
-	if (m_heat >= 1) {
-		m_heat = 0;
+	m_player.hazard = isInBadAir ? Hazard::Gas : isInPoison ? Hazard::Water : Hazard::Fire;
+	const Effect& effect = kEffects[static_cast<int>(m_player.hazard)];
+	m_player.heat += seconds / effect.seconds;
+	if (m_player.heat >= 1) {
+		m_player.heat = 0;
 		loseHearts(1, effect.hurt, effect.end);
 	}
 }
 
 bool Session::isByGas() const {
 	const auto hasGas = [&](int cell) { return m_blueprint.gases[cell] != Gas::None; };
-	bool isNear = hasGas(m_current);
+	bool isNear = hasGas(m_player.cell);
 	for (int direction = 0; direction < kDirectionCount; ++direction) {
-		isNear = isNear || (m_walls.hasLink(m_current, direction) && hasGas(m_walls.neighborOf(m_current, direction)));
+		isNear = isNear || (m_walls.hasLink(m_player.cell, direction) && hasGas(m_walls.neighborOf(m_player.cell, direction)));
 	}
 	return isNear;
 }
 
 void Session::toggleMask() {
-	if (m_hasMask && !m_finished) {
-		m_isMaskOn = !m_isMaskOn;
+	if (m_player.hasMask && !m_finished) {
+		m_player.isMaskOn = !m_player.isMaskOn;
 		m_events.push_back(GameEvent::MaskMoved);
 	}
 }
 
 void Session::touchThings() {
 	for (Crystal& crystal : m_crystals) {
-		if (!crystal.taken && length(m_position - centerOf(m_maze.cellOf(crystal.cell))) < kReach) {
+		if (!crystal.taken && length(m_player.position - centerOf(m_maze.cellOf(crystal.cell))) < kReach) {
 			crystal.taken = true;
 			m_events.push_back(GameEvent::CrystalTaken);
 			spring(crystal.cell);
 		}
 	}
-	if (!m_hasFlashlight && length(m_position - centerOf(m_maze.cellOf(m_blueprint.flashlight))) < kReach) {
-		m_hasFlashlight = true;
-		m_isFlashlightOn = true; // se estrena encendida: así se ve para qué sirve
+	if (!m_player.hasFlashlight && length(m_player.position - centerOf(m_maze.cellOf(m_blueprint.flashlight))) < kReach) {
+		m_player.hasFlashlight = true;
+		m_player.isFlashlightOn = true; // se estrena encendida: así se ve para qué sirve
 		m_events.push_back(GameEvent::FlashlightTaken);
 		spring(m_blueprint.flashlight);
 	}
 	int left = -1;
 	for (std::size_t i = 0; i < m_items.size(); ++i) {
-		if (m_items[i].taken || length(m_position - m_items[i].position) >= kReach) {
+		if (m_items[i].taken || length(m_player.position - m_items[i].position) >= kReach) {
 			continue;
 		}
 		if (isNeeded(m_items[i].kind)) {
@@ -1682,18 +1687,18 @@ void Session::touchThings() {
 			left = static_cast<int>(i);
 		}
 	}
-	if (left >= 0 && left != m_leftItem) {
+	if (left >= 0 && left != m_player.leftItem) {
 		m_events.push_back(GameEvent::ItemLeft); // solo al llegar
 	}
-	m_leftItem = left;
-	const bool isAtExit = m_current == m_maze.exit || m_current == m_blueprint.secretExit;
+	m_player.leftItem = left;
+	const bool isAtExit = m_player.cell == m_maze.exit || m_player.cell == m_blueprint.secretExit;
 	if (isAtExit && !isExitClosed()) {
 		m_finished = true;
 		m_events.push_back(GameEvent::ExitReached);
-	} else if (isAtExit && !m_isAtClosedExit) {
+	} else if (isAtExit && !m_player.isAtClosedExit) {
 		m_events.push_back(GameEvent::ExitBlocked); // solo al llegar
 	}
-	m_isAtClosedExit = isAtExit;
+	m_player.isAtClosedExit = isAtExit;
 }
 
 // Lo que no le serviría se queda en su sitio, para cuando le haga falta.
@@ -1701,13 +1706,13 @@ bool Session::isNeeded(ItemKind kind) const {
 	switch (kind) {
 	case ItemKind::Medikit:
 	case ItemKind::Fountain:
-		return m_hearts < fullHearts();
+		return m_player.hearts < fullHearts();
 	case ItemKind::Heart:
-		return m_hearts < mostHearts();
+		return m_player.hearts < mostHearts();
 	case ItemKind::Armor:
-		return !m_hasArmor;
+		return !m_player.hasArmor;
 	case ItemKind::Mask:
-		return !m_hasMask;
+		return !m_player.hasMask;
 	default:
 		return true;
 	}
@@ -1717,7 +1722,7 @@ void Session::take(Item& item) {
 	item.taken = true;
 	spring(item.cell);
 	const auto start = [&](Power power, GameEvent event) {
-		m_powerLeft[static_cast<int>(power)] = kPowerSeconds[static_cast<int>(power)];
+		m_player.powerLeft[static_cast<int>(power)] = kPowerSeconds[static_cast<int>(power)];
 		m_events.push_back(event);
 	};
 	switch (item.kind) {
@@ -1729,17 +1734,17 @@ void Session::take(Item& item) {
 		// La que se encuentra por primera vez se saca enseguida. Una repetida solo es munición.
 		const Weapon weapon = *weaponOf(item.kind);
 		const int index = static_cast<int>(weapon);
-		const bool isNew = !m_hasWeapon[index];
-		m_weapon = isNew ? weapon : m_weapon;
-		m_drawAge = isNew ? 0 : m_drawAge;
-		m_hasWeapon[index] = true;
-		m_ammo[index] += traitsOf(weapon).loaded;
+		const bool isNew = !m_player.hasWeapon[index];
+		m_player.weapon = isNew ? weapon : m_player.weapon;
+		m_player.drawAge = isNew ? 0 : m_player.drawAge;
+		m_player.hasWeapon[index] = true;
+		m_player.ammo[index] += traitsOf(weapon).loaded;
 		m_events.push_back(isNew ? GameEvent::WeaponTaken : GameEvent::AmmoTaken);
 		break;
 	}
 	case ItemKind::Ammo:
 		for (int weapon = 0; weapon < kWeaponCount; ++weapon) {
-			m_ammo[weapon] += traitsOf(static_cast<Weapon>(weapon)).box;
+			m_player.ammo[weapon] += traitsOf(static_cast<Weapon>(weapon)).box;
 		}
 		m_events.push_back(GameEvent::AmmoTaken);
 		break;
@@ -1765,15 +1770,15 @@ void Session::take(Item& item) {
 		m_events.push_back(GameEvent::FriendJoined);
 		break;
 	case ItemKind::Medikit:
-		++m_hearts;
+		++m_player.hearts;
 		m_events.push_back(GameEvent::MedikitTaken);
 		break;
 	case ItemKind::Heart: // los llena todos y pone uno más
-		m_hearts = mostHearts();
+		m_player.hearts = mostHearts();
 		m_events.push_back(GameEvent::HeartTaken);
 		break;
 	case ItemKind::Armor:
-		m_hasArmor = true;
+		m_player.hasArmor = true;
 		m_events.push_back(GameEvent::ArmorTaken);
 		break;
 	case ItemKind::Suit:
@@ -1783,15 +1788,15 @@ void Session::take(Item& item) {
 		start(Power::Strength, GameEvent::StrengthTaken);
 		break;
 	case ItemKind::Bottles:
-		m_bottles += kBottlesFound;
+		m_player.bottles += kBottlesFound;
 		m_events.push_back(GameEvent::BottlesTaken);
 		break;
 	case ItemKind::Fountain:
-		++m_hearts;
+		++m_player.hearts;
 		m_events.push_back(GameEvent::Drank);
 		break;
 	case ItemKind::Mask:
-		m_hasMask = true;
+		m_player.hasMask = true;
 		m_events.push_back(GameEvent::MaskTaken);
 		break;
 	}
@@ -1822,7 +1827,7 @@ void Session::stepEscape(double seconds) {
 }
 
 void Session::stepPowers(double seconds) {
-	for (double& left : m_powerLeft) {
+	for (double& left : m_player.powerLeft) {
 		if (left > 0) {
 			left = std::max(0.0, left - seconds);
 			if (left == 0) {
@@ -1837,7 +1842,7 @@ void Session::touchLocks(double seconds) {
 	int blocking = -1;
 	for (std::size_t i = 0; i < m_locks.size(); ++i) {
 		Lock& lock = m_locks[i];
-		const bool isAtKey = !lock.isLever && length(m_position - centerOf(m_maze.cellOf(lock.keyCell))) < kReach;
+		const bool isAtKey = !lock.isLever && length(m_player.position - centerOf(m_maze.cellOf(lock.keyCell))) < kReach;
 		if (!lock.hasKey && (isAtKey || m_cheats.has(Cheat::Keys))) {
 			lock.hasKey = true;
 			m_events.push_back(GameEvent::KeyTaken);
@@ -1849,7 +1854,7 @@ void Session::touchLocks(double seconds) {
 			runTimer(lock, seconds);
 		}
 		lock.openness = std::clamp(lock.openness + (lock.isOpen ? seconds : -seconds) / kDoorSeconds, 0.0, 1.0);
-		if (!lock.isOpen && isAtDoor(m_maze, lock.cell, lock.direction, hasGravity(), m_position, kDoorReach)) {
+		if (!lock.isOpen && isAtDoor(m_maze, lock.cell, lock.direction, hasGravity(), m_player.position, kDoorReach)) {
 			if (lock.hasKey || opensFromHere(lock)) {
 				openLock(lock);
 				m_events.push_back(GameEvent::DoorOpened);
@@ -1858,10 +1863,10 @@ void Session::touchLocks(double seconds) {
 			}
 		}
 	}
-	if (blocking >= 0 && m_blockingLock < 0) {
+	if (blocking >= 0 && m_player.blockingLock < 0) {
 		m_events.push_back(GameEvent::DoorBlocked); // solo al llegar, no todo el rato
 	}
-	m_blockingLock = blocking;
+	m_player.blockingLock = blocking;
 }
 
 void Session::openLock(Lock& lock) {
@@ -1873,7 +1878,7 @@ void Session::openLock(Lock& lock) {
 
 // ¿Se abre sola, sin palanca? Por detrás, sí. Y también si ya no hay forma de volver a la palanca.
 bool Session::opensFromHere(const Lock& lock) const {
-	return lock.isTimed() && (m_current == lock.farCell || (lock.hasClosed && findPath(m_maze, m_current, lock.keyCell).empty()));
+	return lock.isTimed() && (m_player.cell == lock.farCell || (lock.hasClosed && findPath(m_maze, m_player.cell, lock.keyCell).empty()));
 }
 
 // Cuenta lo que le queda abierta a una puerta con tiempo, y la cierra. Entonces la palanca vuelve a su sitio.
@@ -1886,7 +1891,7 @@ void Session::runTimer(Lock& lock, double seconds) {
 		}
 		return;
 	}
-	const bool isBehind = opensFromHere(lock) && isAtDoor(m_maze, lock.cell, lock.direction, hasGravity(), m_position, kDoorReach);
+	const bool isBehind = opensFromHere(lock) && isAtDoor(m_maze, lock.cell, lock.direction, hasGravity(), m_player.position, kDoorReach);
 	if (isBehind || isInDoorway(lock.cell, lock.direction)) {
 		lock.closeLeft = kDoorWait;
 		lock.hasKey = false; // ya ha llegado: deja de contar
@@ -1908,7 +1913,7 @@ const Lock* Session::closingLock() const {
 }
 
 int Session::leverHere() const {
-	const auto found = std::find_if(m_locks.begin(), m_locks.end(), [&](const Lock& lock) { return lock.isLever && lock.keyCell == m_current; });
+	const auto found = std::find_if(m_locks.begin(), m_locks.end(), [&](const Lock& lock) { return lock.isLever && lock.keyCell == m_player.cell; });
 	return found == m_locks.end() ? -1 : static_cast<int>(found - m_locks.begin());
 }
 
@@ -1916,7 +1921,7 @@ int Session::leverHere() const {
 bool Session::isInDoorway(int cell, int direction) const {
 	Maze closed = m_walls;
 	setLink(closed, cell, direction, false);
-	return hitsWall(closed, m_position, hasGravity() ? kWalkBody : kFlyBody);
+	return hitsWall(closed, m_player.position, hasGravity() ? kWalkBody : kFlyBody);
 }
 
 // Las puertas sin llave se abren a quien se acerque: el jugador, un vigilante, un robot... Así, una que se mueve sola
@@ -1937,7 +1942,7 @@ void Session::touchDoors(double seconds) {
 		if (door.isOpen != (door.wait > 0)) {
 			door.isOpen = !door.isOpen;
 			setLink(m_walls, door.cell, door.direction, door.isOpen);
-			if (door.isOpen && m_started && length(m_position - centerOf(m_maze.cellOf(door.cell))) < kDoorEar) {
+			if (door.isOpen && m_started && length(m_player.position - centerOf(m_maze.cellOf(door.cell))) < kDoorEar) {
 				m_events.push_back(GameEvent::DoorMoved);
 			}
 		}
@@ -1959,23 +1964,23 @@ void Session::push() {
 		return;
 	}
 	// La primera pared de su celda a la que se llega yendo recto hacia donde mira. Mire arriba o abajo, da igual.
-	const Vec3 aim = basisOf({m_look.yaw, 0}).forward;
-	const Cell cell = m_maze.cellOf(m_current);
+	const Vec3 aim = basisOf({m_player.look.yaw, 0}).forward;
+	const Cell cell = m_maze.cellOf(m_player.cell);
 	double nearest = std::numeric_limits<double>::infinity();
 	int direction = East;
 	for (const int axis : {0, 2}) {
 		const double plane = cell[axis] + (aim[axis] > 0 ? 1 : 0);
-		const double range = std::abs(aim[axis]) < 1e-9 ? nearest : (plane - m_position[axis]) / aim[axis];
+		const double range = std::abs(aim[axis]) < 1e-9 ? nearest : (plane - m_player.position[axis]) / aim[axis];
 		if (range < nearest) {
 			nearest = range;
 			direction = axis * 2 + (aim[axis] > 0 ? 0 : 1);
 		}
 	}
-	if (m_layout.hasLink(m_current, direction)) {
+	if (m_layout.hasLink(m_player.cell, direction)) {
 		return; // ahí no hay pared, sino un paso o una puerta
 	}
 	const auto found = std::find_if(m_secrets.begin(), m_secrets.end(), [&](const Secret& secret) {
-		return m_layout.joins(secret.cell, secret.direction, m_current, m_layout.neighborOf(m_current, direction));
+		return m_layout.joins(secret.cell, secret.direction, m_player.cell, m_layout.neighborOf(m_player.cell, direction));
 	});
 	if (found == m_secrets.end() || found->isAmbush) {
 		m_events.push_back(GameEvent::WallPushed);
@@ -2008,8 +2013,8 @@ void Session::raiseSecrets(double seconds) {
 			openSecret(secret);
 			if (secret.isAmbush) {
 				// Sale a por él, por lejos que estuviera lo que ha cogido.
-				const int away = stepsFrom(m_roads, m_current)[secret.cell];
-				makeNoise(m_current, away < kUnreachable ? std::max(kAmbushNoise, away + 1) : kAmbushNoise);
+				const int away = stepsFrom(m_roads, m_player.cell)[secret.cell];
+				makeNoise(m_player.cell, away < kUnreachable ? std::max(kAmbushNoise, away + 1) : kAmbushNoise);
 			}
 		}
 	}
@@ -2024,12 +2029,12 @@ int Session::secretCount() const {
 }
 
 std::vector<int> Session::hintPath() const {
-	std::vector<int> path = findNextPath(m_maze, m_locks, m_current, goal());
+	std::vector<int> path = findNextPath(m_maze, m_locks, m_player.cell, goal());
 	// Si está entrando en un teletransporte, puede que lo mejor sea seguir y que se lo lleve.
-	if (const int beyond = m_maze.jumpFrom(m_current); beyond >= 0 && m_arrival != m_current) {
+	if (const int beyond = m_maze.jumpFrom(m_player.cell); beyond >= 0 && m_player.arrival != m_player.cell) {
 		std::vector<int> onward = findNextPath(m_maze, m_locks, beyond, goal());
 		if (!onward.empty() && onward.size() < path.size()) {
-			onward.insert(onward.begin(), m_current);
+			onward.insert(onward.begin(), m_player.cell);
 			return onward;
 		}
 	}
@@ -2047,18 +2052,18 @@ void Session::showHint() {
 }
 
 void Session::toggleFlashlight() {
-	if (m_hasFlashlight && !m_finished) {
-		m_isFlashlightOn = !m_isFlashlightOn;
-		m_hasUsedFlashlight = true;
+	if (m_player.hasFlashlight && !m_finished) {
+		m_player.isFlashlightOn = !m_player.isFlashlightOn;
+		m_player.hasUsedFlashlight = true;
 	}
 }
 
 bool Session::needsFlashlight() const {
-	return m_hasFlashlight && !m_isFlashlightOn && !m_hasUsedFlashlight && m_plannedLights[currentCell()] == Light::Dark;
+	return m_player.hasFlashlight && !m_player.isFlashlightOn && !m_player.hasUsedFlashlight && m_plannedLights[currentCell()] == Light::Dark;
 }
 
 bool Session::isHidden() const {
-	const bool isInDark = !m_isFlashlightOn && !isFlashing() && lightHere() == Light::Dark;
+	const bool isInDark = !m_player.isFlashlightOn && !isFlashing() && lightHere() == Light::Dark;
 	return killCount() < static_cast<int>(m_guards.size()) && (isInDark || isInFog() || isInWater());
 }
 
@@ -2074,16 +2079,16 @@ void Session::setCheats(const Cheats& cheats) {
 // Al dejar de volar, vuelve a pesar. Y al dejar de atravesar paredes puede estar dentro de una: se le pone donde quepa, en la
 // misma celda. Si es una celda sin pasos, no podría salir: vuelve al inicio.
 void Session::leaveWalls() {
-	const bool isShutIn = m_maze.links[m_current] == 0;
+	const bool isShutIn = m_maze.links[m_player.cell] == 0;
 	if (isShutIn) {
-		m_current = m_maze.start;
+		m_player.cell = m_maze.start;
 	}
-	if (isShutIn || hitsWall(m_walls, m_position, hasGravity() ? kWalkBody : kFlyBody)) {
-		m_position = hasGravity() ? standIn(m_maze, m_current) : centerOf(m_maze.cellOf(m_current));
-		m_previous = m_position;
+	if (isShutIn || hitsWall(m_walls, m_player.position, hasGravity() ? kWalkBody : kFlyBody)) {
+		m_player.position = hasGravity() ? standIn(m_maze, m_player.cell) : centerOf(m_maze.cellOf(m_player.cell));
+		m_player.previous = m_player.position;
 	}
-	m_walker = {};
-	m_walker.position = m_position;
+	m_player.walker = {};
+	m_player.walker.position = m_player.position;
 }
 
 std::vector<GameEvent> Session::takeEvents() {
