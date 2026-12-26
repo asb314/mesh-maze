@@ -240,19 +240,46 @@ TEST_CASE("Una botella que se rompe debajo lleva al vigilante a la prensa") {
 		plan.lights.assign(plan.lights.size(), Light::Dark); // no lo ve
 		plan.items = {{ItemKind::Bottles, 1}};
 		Session session(plan);
+		Session quiet(plan); // sin botella, no pasa nada
+		play(quiet, 12 + tries * kCrusherPeriod / 8);
+		CHECK(quiet.killCount() == 0);
 		play(session, tries * kCrusherPeriod / 8);
 		REQUIRE(Bot(session).goTo(1));
 		lookEast(session);
 		session.throwBottle();
-		bool hasLooked = false;
-		for (int frame = 0; frame < 120 * 12; ++frame) {
-			session.step(kStay, kFrame);
-			hasLooked = hasLooked || (session.guards()[0].isSearching() && session.maze().indexAt(session.guards()[0].position()) == 4);
-		}
+		play(session, 12);
 		kills += session.killCount();
-		CHECK((session.killCount() == 0 || hasLooked));
 	}
 	CHECK(kills > 0);
+}
+
+TEST_CASE("En la campaña hay prensas, luces que fallan y puertas con tiempo en la fábrica, y en ningún otro nivel") {
+	for (const Level& level : campaignLevels()) {
+		CAPTURE(level.name);
+		const Blueprint plan = createBlueprint(level);
+		const bool isFactory = level.id == "h40";
+		CHECK(plan.hasCrushers() == isFactory);
+		CHECK((std::count(plan.lights.begin(), plan.lights.end(), Light::Flickering) > 0) == isFactory);
+		CHECK(std::any_of(plan.locks.begin(), plan.locks.end(), [](const LockPlan& lock) { return lock.isTimed; }) == isFactory);
+	}
+}
+
+TEST_CASE("En la fábrica, al vigilante de arriba se le puede llevar debajo de la prensa de la entrada") {
+	const auto level = std::find_if(campaignLevels().begin(), campaignLevels().end(), [](const Level& l) { return l.id == "h40"; });
+	REQUIRE(level != campaignLevels().end());
+	Blueprint plan = createBlueprint(*level);
+	plan.layout.start = plan.layout.indexOf({10, 1, 1});
+	int kills = 0;
+	for (int delay = 0; delay < 10; ++delay) {
+		Session session(plan);
+		play(session, delay);
+		REQUIRE(Bot(session).goTo(plan.layout.indexOf({10, 1, 0}))); // se deja ver, y espera
+		for (int frame = 0; frame < 120 * 40 && session.killCount() + session.timesCaught() == 0; ++frame) {
+			session.step(kStay, kFrame);
+		}
+		kills += session.killCount();
+	}
+	CHECK(kills >= 5);
 }
 
 TEST_CASE("Las prensas suenan al temblar y al caer, y se anuncian al acercarse") {

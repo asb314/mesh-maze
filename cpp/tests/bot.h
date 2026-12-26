@@ -393,7 +393,8 @@ public:
 	}
 
 	// Sigue un recorrido escrito: las celdas por las que pasa, `wait` para esperar medio segundo, `open` para abrir la puerta de al
-	// lado y `throw`, con una celda detrás, para lanzar hacia ella una botella. False si algo no sale o si lo atrapan.
+	// lado, `pull` para tirar de la palanca que tenga delante y `throw`, con una celda detrás, para lanzar hacia ella una botella.
+	// False si algo no sale o si lo atrapan.
 	bool play(const std::string& steps) {
 		std::istringstream words(steps);
 		const auto readCell = [](const std::string& word, Cell& cell) { return std::sscanf(word.c_str(), "%d,%d,%d", &cell[0], &cell[1], &cell[2]) == 3; };
@@ -407,6 +408,9 @@ public:
 				if (!openDoors()) {
 					return false;
 				}
+			} else if (word == "pull") {
+				m_session.push();
+				m_session.step({0.001, 0, false, false}, kFrame);
 			} else if (word == "throw") {
 				if (!(words >> word) || !readCell(word, cell) || !throwTo(cell)) {
 					return false;

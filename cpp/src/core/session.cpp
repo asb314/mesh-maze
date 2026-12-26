@@ -637,7 +637,11 @@ void Session::stepCrushers(double seconds) {
 // Cae sobre quien esté debajo. Si da con algo más duro que ella, vuelve a subir: un jefe, la armadura, el amigo o el jugador con
 // el truco de no hacerse daño.
 void Session::crush(Crusher& crusher) {
-	const auto isUnder = [&](const auto& someone) { return m_walls.indexAt(someone.position()) == crusher.cell; };
+	const Vec3 center = centerOf(m_walls.cellOf(crusher.cell));
+	const auto isUnder = [&](const auto& someone) {
+		const Vec3 away = someone.position() - center;
+		return std::abs(away[1]) < 0.5 && std::max(std::abs(away[0]), std::abs(away[2])) < 0.5 + kCrusherEdge;
+	};
 	bool isWound = false;
 	bool isKill = false;
 	for (Guard& guard : m_guards) {

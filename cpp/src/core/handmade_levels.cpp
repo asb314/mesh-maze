@@ -2301,6 +2301,178 @@ sconce 5,1,3 north 6
 lamp 8,1,3 up 5
 )";
 
+// La fábrica, con tres cosas de DOOM. En la nave fallan las luces, y a oscuras se cruza por detrás del vigilante. Al fondo de la fila
+// de prensas está la palanca, y hay que deshacer el camino antes de que se cierre la puerta. Arriba, el vigilante da vueltas a un
+// anillo con una prensa junto a la entrada: quien se deja ver desde ahí, o rompe una botella debajo, se lo quita de encima.
+const char* const kFactoryDrawing = R"(mesh-maze 1
+gravity: yes
+name: The factory
+tip: When the lights go out, cross. When a crusher goes up, run. And whoever runs after you never looks up.
+seed: h40
+clever: yes
+levers: a
+timed: a
+guard 1: route 4,1,3 9,1,3 9,1,5 2,1,5 2,1,3
+guard 2: route 3,2,1 8,2,1 8,2,6 3,2,6
+
+floor 1
++---+---+---+---+---+---+---+---+---+---+---+
+| a               *                     |   |
++---+---+---+---+---+---+---+---+---+   +---+
+|   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+   +---+
+|   | T       1                         |  ^|
++---+   +---+---+   +---+---+---+   +---+   +
+|   |   |   |   |   |   |   |   |   |   |   |
++---+   +---+---+   +---+---+---+   +---+   +
+|   |                               A       |
++---+---+   +---+---+---+---+   +---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |
++---+---+   +---+---+---+---+   +---+---+---+
+| S                               * |   |   |
++---+---+---+---+---+---+---+---+---+---+---+
+
+floor 2
++---+---+---+-=-+---+---+-=-+---+---+---+---+
+|   |   | 2                                 =
++---+---+   +---+---+---+---+   +---+---+   +
+|   |   |   |   |   |   |   |   |   |   |   |
++---+---+   +---+---+---+---+   +---+---+   +
+= E         |   | *             |   |   |   |
++---+---+   +---+---+---+---+   +---+---+   +
+|   |   |   |   |   |   |   |   |   |   | T |
++---+---+   +---+---+---+---+   +---+---+   +
+|   |   |   |   |   |   |   |   |   |   |   =
++---+---+   +---+---+---+---+   +---+---+   +
+|   |   |                                   |
++---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+
+
+walls 1
+MMMMMMMMMMM
+MMMMMMMMMMM
+MMMMMMMMMMM
+MMMMMMMMMMM
+MMMMMMMMMMM
+BBBBBBBBBBB
+BBBBBBBBBBB
+
+walls 2
+MMMMMMMMMMM
+MMMMMMMMMMM
+MMMMMMMMMMM
+MMMMMMMMMMM
+MMMMMMMMMMM
+MMMMMMMMMMM
+MMMMMMMMMMM
+
+lights 1
+...........
+...........
+.~~~~~~~~..
+.~~~~~~~~..
+.~~~~~~~~..
+...........
+...........
+
+lights 2
+..~~~~~~...
+..~~~~~~...
+..~~~~~~...
+..~~~~~~...
+..~~~~~~...
+..~~~~~~...
+...........
+
+ceiling 1
+..v.v.v....
+...........
+...........
+...........
+...........
+...........
+.....v.....
+
+ceiling 2
+....v...v..
+...........
+......v....
+...........
+...........
+.....v.....
+...........
+
+objects
+barrel 1,1,7 west 1
+crate 2,1,7 north 2
+crate 4,1,7 south 1
+barrel 5,1,7 north 2
+crate 7,1,7 south 3
+barrel 9,1,7 east 1
+barrel 9,1,7 south 2
+crate 9,1,7 north 1
+crate 2,1,3 west 1
+barrel 3,1,3 north 1
+crate 4,1,5 south 2
+barrel 7,1,3 north 2
+crate 9,1,3 north 3
+barrel 9,1,5 south 1
+crate 6,1,5 south 1
+barrel 2,1,5 west 2
+shelf 6,1,3 north 1
+shelf 5,1,5 south 1
+crate 10,1,1 north 2
+barrel 10,1,1 east 1
+crate 1,1,1 south 1
+crate 11,1,5 south 2
+barrel 11,1,5 east 2
+barrel 3,2,1 west 1
+crate 7,2,1 south 1
+crate 3,2,6 west 2
+barrel 4,2,6 south 1
+crate 8,2,4 east 1
+barrel 7,2,6 north 2
+crate 11,2,6 south 3
+barrel 10,2,6 south 1
+shelf 11,2,2 east 1
+barrel 1,2,3 north 1
+crate 5,2,3 west 1
+outlet 3,1,1 north 4
+outlet 7,1,3 south 5
+outlet 9,1,4 east 1
+outlet 6,2,1 south 2
+outlet 9,2,6 north 3
+drain 4,1,5 down 4
+drain 8,1,3 down 5
+drain 8,2,2 down 4
+lamp 2,1,7 up 2
+lamp 4,1,7 up 5
+lamp 7,1,7 up 2
+lamp 3,1,3 up 2
+lamp 7,1,3 up 2
+lamp 9,1,4 up 2
+lamp 3,1,5 up 2
+lamp 7,1,5 up 2
+lamp 5,1,4 up 2
+lamp 9,1,1 up 2
+lamp 6,1,1 up 2
+lamp 2,1,1 up 2
+lamp 10,1,5 up 2
+lamp 11,2,3 up 2
+lamp 4,2,1 up 2
+lamp 7,2,1 up 2
+lamp 3,2,4 up 2
+lamp 8,2,5 up 2
+lamp 5,2,6 up 2
+lamp 5,2,3 up 2
+lamp 2,2,3 up 2
+lamp 11,2,1 up 2
+
+characters
+robot 4,1,7
+)";
+
 // El nivel oculto, al que se llega por la salida secreta del aljibe. Es el laberinto de ladrillo de un salvapantallas de los años noventa:
 // una sola planta, sin vigilantes, y una rata. El cristal más escondido está detrás de una puerta secreta.
 const char* const kSaverDrawing = R"(mesh-maze 1

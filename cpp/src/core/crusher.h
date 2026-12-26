@@ -15,6 +15,7 @@ inline constexpr double kCrusherRise = 1.1;
 inline constexpr double kCrusherPeriod = kCrusherWait + kCrusherFall + kCrusherRest + kCrusherRise;
 inline constexpr double kCrusherGap = 0.75;	   // con menos hueco que este no se cabe debajo
 inline constexpr double kCrusherCaution = 1.5; // si le queda menos para caer, no da tiempo a cruzarla despacio
+inline constexpr double kCrusherEdge = 0.15;	 // a quien solo asoma fuera esto, también lo pilla (al jugador no: lo aparta)
 inline constexpr int kCrusherDamage = 10;	   // lo que le hace a un jefe, que es más duro que ella
 
 // Una durante la partida.

@@ -100,6 +100,7 @@ const Walkthrough kWalkthroughs[] = {
 	{"h35", Skill::Nightmare, "2,0,4 4,0,5 6,0,6 3,0,6 0,0,6 0,0,4"},
 	{"h36", Skill::Nightmare, "3,2,0 0,2,0 3,2,0 2,1,1 0,1,2 1,0,3 2,1,2 4,2,2 4,1,2 wait wait wait wait 5,1,1 6,1,3 6,2,3 open 7,2,2"},
 	{"h39", Skill::Nightmare, "0,1,3 wait wait wait wait 0,1,1 2,1,2 2,1,1 4,1,1 wait 3,1,1 1,1,2 wait 0,1,1 2,1,0 4,1,1 3,0,2 1,0,1 3,0,0 6,0,0 7,0,2 4,0,2 6,1,2 open 8,1,0"},
+	{"h40", Skill::Nightmare, "3,0,6 6,0,6 8,0,6 wait wait wait wait wait wait wait wait 7,0,4 8,0,2 9,0,0 6,0,0 3,0,0 0,0,0 pull 3,0,0 6,0,0 9,0,0 8,0,2 9,0,4 10,0,2 10,1,1 10,1,4 wait 9,1,5 7,1,4 7,1,2 4,1,2 7,1,2 6,1,0 3,1,0 2,1,2 0,1,2"},
 };
 
 // Con esa dificultad se puede llegar a la salida, aunque lo atrapen por el camino.
