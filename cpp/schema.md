@@ -71,7 +71,7 @@ cpp/
 | `pilot.h` | los trucos que enseñan el camino: `steer`, hacia dónde va en cada momento el vuelo guiado (`Session::glide`), y `pointAlong`, hacia dónde señala la flecha (`Scene::addArrow`) |
 | `decor.h` | de qué es cada pared: las zonas (`paintCells`) y las grietas y tuberías (`dressPanels`) |
 | `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), dónde caben (`fitsProp`) y cómo se reparten solos: los sueltos (`placeProps`) y lámparas, apliques, alcantarillas y desagües (`placeFixtures`), y espejos y charcos (`placeReflections`) |
-| `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`) y desde dónde se ve al jugador (`sightAt`) |
+| `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`), a qué ritmo fallan las lámparas (`flickerAt`) y desde dónde se ve al jugador (`sightAt`) |
 | `discovery.h` | `Discovery`: lo que el jugador ha descubierto, pisándolo o viéndolo; es lo que sale en el mapa. También si se ve un punto desde otro (`isInSight`) |
 | `session.h` | `Session`: una partida, con jugador, cristales, llaves, puertas, secretos, ventanas, vigilantes, arañas y corazones, personajes, linterna, armas, barriles, reloj, pista y estrellas |
 | `hearing.h` | con qué fuerza llegan a cada oído los vigilantes, la salida, el suelo que quema, el agua tóxica y las fuentes, y cuánto eco hay |
@@ -236,6 +236,9 @@ cpp/
 - La luz de cada cara va en sus cuatro esquinas y el sombreador la mezcla. Cada esquina es la media de las celdas que
   se comunican ahí, así que no pasa a través de las paredes. La linterna es un foco que sale de los ojos: su cuenta
   está en `shaders.h` y, para lo que se dibuja con líneas, repetida en `renderer.cpp` (`flashlightAt`).
+- Donde fallan las lámparas (`Light::Flickering`), `Session::lights()` va cambiando entre las otras tres luces y
+  `plannedLights()` sigue diciendo que ahí parpadea. Las paredes y los objetos no se vuelven a subir a la tarjeta: cada
+  número lleva juntas la luz fija y la que falla (`packLight`), y el sombreador las separa y mezcla según `power`.
 - La música se calcula en el hilo de sonido de SDL, que la pide cuando le hace falta. La canción sale de la semilla del nivel;
   `SoundPlayer::setMusic` la cambia, con ese hilo parado un momento. El resto del sonido se
   prepara en cada fotograma, unas ocho centésimas de segundo por delante.

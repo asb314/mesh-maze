@@ -51,7 +51,7 @@ TEST_CASE("Cada dificultad es más grande y trae más peligros que la anterior")
 			weapons.insert(level.weapons);
 			CHECK((level.weapons == 0 || level.guards + level.spiders > 0)); // sin nadie a quien disparar, no hay
 		}
-		CHECK(lightings.size() == (difficulty == Difficulty::Easy ? 1 : 2)); // en las fáciles siempre se ve
+		CHECK(lightings.size() == (difficulty == Difficulty::Easy ? 1 : 3)); // en las fáciles siempre se ve; en las demás, a veces fallan
 		CHECK(weapons.size() == (hazards > 0 ? kMostWeapons + 1 : 1)); // sin armas, con una, con dos o con todas
 		CHECK(largest > lastSize);
 		CHECK(hazards > lastHazards);

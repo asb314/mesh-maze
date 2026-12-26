@@ -390,7 +390,7 @@ void Editor::applyLight(const Spot& spot) {
 	} else if (light == LightOption::Fog) {
 		plan.foggy[spot.cell] = !m_isErasing;
 	} else if (light < LightOption::Fog) {
-		plan.lights[spot.cell] = m_isErasing ? Light::Lit : static_cast<Light>(light); // las tres primeras son las de Light
+		plan.lights[spot.cell] = m_isErasing ? Light::Lit : static_cast<Light>(light); // las primeras son las de Light
 	} else if (m_isErasing) {
 		plan.flashlight = plan.flashlight == spot.cell ? -1 : plan.flashlight;
 	} else if (makeRoom(spot.cell)) {

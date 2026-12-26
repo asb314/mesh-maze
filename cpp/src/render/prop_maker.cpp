@@ -692,9 +692,10 @@ std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& br
 	std::vector<float> values;
 	const std::vector<Light> lights = lightsOf(plan);
 	for (const Prop& prop : propsOf(plan)) {
-		const auto light = static_cast<float>(brightnessOf(lights[prop.cell]));
+		const float light = packLight(lights[prop.cell]);
+		const float ownLight = lights[prop.cell] == Light::Flickering ? packLight(brightnessOf(Light::Dark), kOwnLight) : kOwnLight;
 		Shape shape(values, frameOf(plan.layout, prop), {light});
-		Shape glass(values, frameOf(plan.layout, prop), {isLit(prop) ? kOwnLight : light});
+		Shape glass(values, frameOf(plan.layout, prop), {isLit(prop) ? ownLight : light});
 		const bool isMetal = plan.materials[prop.cell] == Material::Metal; // bidones en vez de barriles, y cajas de chapa
 		Random random("objeto:" + std::to_string(prop.cell) + ":" + std::to_string(prop.variant)); // las hojas, distintas en cada uno
 		if (std::find(broken.begin(), broken.end(), prop) != broken.end()) {
@@ -751,7 +752,7 @@ std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& br
 	for (const ItemPlan& item : plan.items) {
 		const int wall = item.kind == ItemKind::Fountain ? wallOfFountain(plan, item.cell) : -1;
 		if (wall >= 0) {
-			Shape shape(values, frameOf(maze, {PropKind::Picture, item.cell, wall}), {static_cast<float>(brightnessOf(lights[item.cell]))});
+			Shape shape(values, frameOf(maze, {PropKind::Picture, item.cell, wall}), {packLight(lights[item.cell])});
 			addFountain(shape, item.cell);
 		}
 	}
@@ -767,7 +768,7 @@ std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& br
 			frame.origin[axisOf(window.direction)] = panelAt(maze, window.cell, window.direction).corner[axisOf(window.direction)];
 			frame.origin[1] = maze.cellOf(window.cell)[1];
 			frame.out = isBeyond ? frame.out * -1 : frame.out;
-			Shape shape(values, frame, {static_cast<float>(brightnessOf(lights[cell]))});
+			Shape shape(values, frame, {packLight(lights[cell])});
 			addWindow(shape, plan.materials[cell], window.hasGlass);
 		}
 	}

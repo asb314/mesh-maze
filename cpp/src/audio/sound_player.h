@@ -14,7 +14,7 @@ namespace meshmaze {
 
 enum class Sound {
 	MenuMove, MenuPick, Step, Landing, Crystal, Hint, Win, Alert, Caught, Key, Locked, Bite, Skitter, Switch, Secret, Push,
-	Empty, Draw, Weapon, Ammo, Teleport, Idol, Tick, Power, PowerEnd, Heal, Armor, ArmorBreak, Friend, Splash, Wade, Gasp, Choke, Bottles, Drink, Ambush,
+	Empty, Draw, Weapon, Ammo, Teleport, Idol, Tick, Power, PowerEnd, Heal, Armor, ArmorBreak, Friend, Splash, Wade, Gasp, Choke, Bottles, Drink, Lamps, Ambush,
 };
 inline constexpr int kSoundCount = static_cast<int>(Sound::Ambush) + 1; // Ambush tiene que seguir siendo el último
 
@@ -26,6 +26,8 @@ struct Ambience {
 	Hearing fire; // el crepitar del suelo que quema
 	Hearing toxic; // el borboteo del agua tóxica
 	Hearing fountain; // el agua que cae en una fuente
+	Hearing lamps; // el zumbido de las lámparas que fallan
+	bool areLampsStarting = false; // a medias: tartamudean
 	double echo = 0; // cuánto resuena el sitio, de 0 a 1
 	bool isUnderwater = false; // un rumor de burbujas, y la música llega apagada
 };

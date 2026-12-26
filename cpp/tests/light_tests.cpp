@@ -7,6 +7,7 @@
 #include "doctest/doctest.h"
 
 #include <algorithm>
+#include <cmath>
 #include <numbers>
 
 using namespace meshmaze;
@@ -91,6 +92,67 @@ TEST_CASE("Las zonas a oscuras respetan el inicio, y salen siempre iguales") {
 	CHECK(std::count(dark.lights.begin(), dark.lights.end(), Light::Dark) == 64);
 	CHECK(lit.layout == dark.layout); // la luz no cambia el laberinto
 	CHECK(lit.crystals == dark.crystals);
+}
+
+TEST_CASE("Las lámparas que fallan se apagan de golpe y avisan antes de volver, siempre al mismo ritmo") {
+	CHECK(flickerAt(0) == Light::Lit);
+	CHECK(flickerAt(kFlickerLit + 0.01) == Light::Dark);
+	CHECK(flickerAt(kFlickerLit + kFlickerDark + 0.01) == Light::Dim);
+	CHECK(flickerAt(kFlickerLit + kFlickerDark + kFlickerDim + 0.01) == Light::Lit);
+	CHECK(powerAt(Light::Dark) == 0);
+	CHECK(powerAt(Light::Lit) == 1);
+
+	Blueprint plan = createCorridor();
+	plan.lights[2] = Light::Flickering;
+	plan.lights[4] = Light::Dark;
+	Session session(plan);
+	CHECK(session.plannedLights()[2] == Light::Flickering);
+	int changes = 0;
+	for (int frame = 0; frame < 120 * 12; ++frame) {
+		session.step({}, 1.0 / 120); // también antes de echar a andar
+		const std::vector<GameEvent> events = session.takeEvents();
+		changes += static_cast<int>(std::count(events.begin(), events.end(), GameEvent::LightsChanged));
+		CHECK(session.lights()[2] == session.flicker());
+		CHECK(session.lights()[0] == Light::Lit); // a las demás no les pasa nada
+		CHECK(session.lights()[4] == Light::Dark);
+	}
+	CHECK(changes == 7); // dos vueltas de 4,9 segundos y un apagón
+}
+
+TEST_CASE("La luz que falla viaja a la tarjeta gráfica aparte de la que hay siempre") {
+	// Lo mismo que unpackLight, en shaders.h.
+	const auto unpack = [](float light, double power) {
+		const double flickering = std::floor(light / 8);
+		return light - 8 * flickering + flickering / 64 * power;
+	};
+	for (const Light phase : {Light::Lit, Light::Dim, Light::Dark}) {
+		CHECK(unpack(packLight(Light::Flickering), powerAt(phase)) == doctest::Approx(brightnessOf(phase)).epsilon(0.05));
+		CHECK(unpack(packLight(phase), 0) == doctest::Approx(brightnessOf(phase)));
+	}
+	const Blueprint plan = createBlueprint(levelWith(6, "fallan", Lighting::Flickering));
+	CHECK(std::count(plan.lights.begin(), plan.lights.end(), Light::Flickering) > 0);
+	CHECK(std::count(plan.lights.begin(), plan.lights.end(), Light::Dark) == 0);
+	CHECK(plan.lights[plan.layout.start] == Light::Lit);
+}
+
+TEST_CASE("Cuando se apagan las lámparas, se puede pasar por delante de un vigilante") {
+	// Quieto a cuatro celdas de donde se para el jugador, con todo el pasillo fallando.
+	Blueprint plan = createCorridor();
+	plan.lights.assign(plan.lights.size(), Light::Flickering);
+	plan.guards = {{5, Patrol::Still, {}}};
+	Session session(plan);
+	session.turn(std::numbers::pi / 2 - session.look().yaw, 0); // hacia el este
+	while (session.flicker() == Light::Lit) {
+		session.step({}, 1.0 / 120);
+	}
+	while (session.flicker() == Light::Dark) { // sale del refugio, que es la celda del inicio
+		CHECK_FALSE(session.isChased());
+		session.step({session.currentCell() == 0 ? 1.0 : 0.0, 0, false, false}, 1.0 / 120);
+	}
+	for (int frame = 0; frame < 120 * 3 && !session.isChased(); ++frame) { // y se queda ahí cuando vuelven
+		session.step({}, 1.0 / 120);
+	}
+	CHECK(session.isChased());
 }
 
 TEST_CASE("A oscuras, los vigilantes solo descubren a quien pasa a su lado o lleva la linterna encendida") {

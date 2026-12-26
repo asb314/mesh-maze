@@ -32,6 +32,8 @@ Hearing hearFire(const Session& session);
 Hearing hearToxicWater(const Session& session);
 // La fuente más cercana, que se oye desde bastante más lejos: sirve para orientarse.
 Hearing hearFountain(const Session& session);
+// La zona más cercana en la que fallan las lámparas, para su zumbido. No mira si ahora están apagadas.
+Hearing hearLamps(const Session& session);
 
 // Cuánto resuena el sitio en el que está el jugador: 0 en un recodo y 1 en un pasillo recto muy largo.
 double measureEcho(const Session& session);

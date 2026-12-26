@@ -187,7 +187,7 @@ bool Blueprint::hasZones() const {
 }
 
 bool Blueprint::hasDark() const {
-	return std::find(lights.begin(), lights.end(), Light::Dark) != lights.end();
+	return std::any_of(lights.begin(), lights.end(), [](Light light) { return light == Light::Dark || light == Light::Flickering; });
 }
 
 bool Blueprint::hasDoor(int cell, int direction) const {
@@ -345,7 +345,7 @@ std::vector<Light> lightsOf(const Blueprint& blueprint) {
 		}
 	}
 	for (const Prop& prop : propsOf(blueprint)) {
-		if (!isLit(prop) || blueprint.lights[prop.cell] == Light::Lit) {
+		if (!isLit(prop) || blueprint.lights[prop.cell] == Light::Lit || blueprint.lights[prop.cell] == Light::Flickering) {
 			continue;
 		}
 		lights[prop.cell] = Light::Lit;

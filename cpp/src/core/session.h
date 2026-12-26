@@ -45,7 +45,7 @@ enum class GameEvent {
 	GuardsFighting, GuardStruck, NailsStuck, Nailed, NailedDown, Mauled, BossFallen,
 	AxeSwung, AxeStuck, PlasmaFired, RocketFired, Clawed,
 	Splashed, Surfaced, Drowning, Drowned, Waded, Poisoned, Dissolved,
-	BottlesTaken, BottleThrown, BottleBroken, Drank, DoorTick,
+	BottlesTaken, BottleThrown, BottleBroken, Drank, DoorTick, LightsChanged,
 };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita
@@ -116,8 +116,12 @@ public:
 	const Maze& walls() const { return m_walls; }
 	// El mismo, con todas las puertas abiertas menos las secretas que nadie ha empujado aún.
 	const Maze& layout() const { return m_layout; }
-	// La luz de cada celda, contando las lámparas.
+	// La luz que hay ahora en cada celda, contando las lámparas.
 	const std::vector<Light>& lights() const { return m_lights; }
+	// Lo mismo, pero en las que parpadea dice eso: Light::Flickering.
+	const std::vector<Light>& plannedLights() const { return m_plannedLights; }
+	// Cómo están ahora las lámparas que fallan: Lit, Dim o Dark.
+	Light flicker() const { return m_flicker; }
 	const std::vector<Crystal>& crystals() const { return m_crystals; }
 	const std::vector<Guard>& guards() const { return m_guards; }
 	bool isSpider(std::size_t guard) const { return m_guards[guard].kind() == GuardKind::Spider; }
@@ -281,6 +285,7 @@ private:
 	void touchTeleports();
 	void touchFire(double seconds);
 	void wade(double seconds);
+	void stepLights(double seconds);
 	void breathe(double seconds);
 	void take(Item& item);
 	bool isNeeded(ItemKind kind) const;
@@ -343,7 +348,10 @@ private:
 	Maze m_roads; // el mismo sin los pasos al agua: por donde van los vigilantes
 	Maze m_maze;
 	Maze m_walls;
+	std::vector<Light> m_plannedLights;
 	std::vector<Light> m_lights;
+	Light m_flicker = Light::Lit;
+	double m_age = 0; // segundos desde que empezó, también antes de que eche a andar
 	std::vector<Lock> m_locks;
 	std::vector<Door> m_doors;
 	std::vector<Secret> m_secrets;

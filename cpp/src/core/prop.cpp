@@ -257,7 +257,7 @@ void placeFixtures(
 			continue;
 		}
 		if (lampRoll < 0.3) {
-			const bool isOff = isBroken || lights[cell] != Light::Lit;
+			const bool isOff = isBroken || lights[cell] == Light::Dim || lights[cell] == Light::Dark;
 			put(lampRoll < 0.14 ? PropKind::Lamp : PropKind::Sconce, cell, model + (isOff ? kLampModels : 0));
 		} else if (cells[cell] != Material::Wood && drainRoll < 0.18) {
 			put(drainRoll < 0.1 ? PropKind::Drain : PropKind::Outlet, cell, variant);
@@ -292,11 +292,11 @@ void placeReflections(std::vector<Prop>& props, const Maze& layout, const std::v
 	}
 }
 
-std::vector<PanelGlow> findGlows(const Maze& layout, const std::vector<Panel>& panels, const std::vector<Prop>& props, const std::vector<bool>& burning, const std::vector<bool>& toxic) {
+std::vector<PanelGlow> findGlows(const Maze& layout, const std::vector<Panel>& panels, const std::vector<Prop>& props, const std::vector<bool>& burning, const std::vector<bool>& toxic, const std::vector<Light>& lights) {
 	std::vector<Glow> sides(layout.links.size() * kDirectionCount, Glow::None); // cada lado de cada celda
 	for (const Prop& prop : props) {
 		if (isLit(prop)) {
-			sides[prop.cell * kDirectionCount + prop.wall] = Glow::Lamp;
+			sides[prop.cell * kDirectionCount + prop.wall] = lights[prop.cell] == Light::Flickering ? Glow::FailingLamp : Glow::Lamp;
 		}
 	}
 	for (int cell = 0; cell < layout.cellCount(); ++cell) {

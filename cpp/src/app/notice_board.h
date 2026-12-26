@@ -56,6 +56,8 @@ private:
 	bool m_hasBeenPoisoned = false; // y el agua tóxica, los estanques y la que llega al techo, igual
 	double m_pondLeft = 0;
 	bool m_hasWaded = false;
+	double m_flickerLeft = 0;
+	bool m_hasFlickered = false; // donde fallan las lámparas
 	double m_waterLeft = 0;
 	bool m_hasDived = false;
 	double m_crackLeft = 0;

@@ -85,7 +85,7 @@ void EditorScreen::refresh() {
 		openTeleports(open, plan);
 		const std::vector<int> steps = stepsFrom(open, open.start);
 		m_marks.props = propsOf(plan);
-		m_marks.lights = m_preview->lights();
+		m_marks.lights = m_preview->plannedLights();
 		m_marks.characters = charactersOf(plan);
 		m_marks.reachable.resize(steps.size());
 		std::transform(steps.begin(), steps.end(), m_marks.reachable.begin(), [](int count) { return count < kUnreachable; });
@@ -243,6 +243,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 			{nameLight(Light::Lit), shadeOf(Light::Lit)},
 			{nameLight(Light::Dim), shadeOf(Light::Dim)},
 			{nameLight(Light::Dark), shadeOf(Light::Dark)},
+			{nameLight(Light::Flickering), {0.95f, 0.85f, 0.45f}},
 			{tr("Fog"), {palette::kFog[0], palette::kFog[1], palette::kFog[2]}},
 			{tr("Flashlight"), {0.6f, 0.62f, 0.68f}},
 			{nameProp(PropKind::Lamp), lamp},

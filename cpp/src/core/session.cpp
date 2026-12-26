@@ -95,7 +95,7 @@ double speedOf(MissileKind kind) {
 } // namespace
 
 Session::Session(const Blueprint& blueprint)
-	: m_blueprint(blueprint), m_traits(traitsOf(blueprint.skill)), m_layout(layoutWithoutSecrets(blueprint)), m_roads(m_layout), m_maze(m_layout), m_lights(lightsOf(blueprint)), m_discovery(m_layout.cellCount()) {
+	: m_blueprint(blueprint), m_traits(traitsOf(blueprint.skill)), m_layout(layoutWithoutSecrets(blueprint)), m_roads(m_layout), m_maze(m_layout), m_plannedLights(lightsOf(blueprint)), m_lights(m_plannedLights), m_discovery(m_layout.cellCount()) {
 	for (int color = 0; color < kMaxDoors; ++color) {
 		const LockPlan& lock = blueprint.locks[color];
 		if (lock.hasDoor() && lock.hasKey()) {
@@ -115,6 +115,7 @@ Session::Session(const Blueprint& blueprint)
 			setLink(m_walls, door.cell, door.direction, false);
 		}
 	}
+	std::replace(m_lights.begin(), m_lights.end(), Light::Flickering, m_flicker);
 	closeWater(m_roads, blueprint);
 	m_hasHearts = blueprint.takesHearts();
 	m_hearts = fullHearts();
@@ -248,6 +249,7 @@ void Session::step(const PlayerInput& input, double seconds) {
 		return;
 	}
 	m_hasCheated = m_hasCheated || m_cheats.changeGame();
+	stepLights(seconds);
 	const bool isGliding = m_cheats.has(Cheat::Flight) && input.isIdle(); // con las teclas se lleva a mano
 	m_isLost = false;
 	if (isGliding) {
@@ -1335,6 +1337,25 @@ void Session::touchTeleports() {
 	m_events.push_back(GameEvent::Teleported);
 }
 
+// Las lámparas que fallan.
+void Session::stepLights(double seconds) {
+	m_age += seconds;
+	if (flickerAt(m_age) == m_flicker) {
+		return;
+	}
+	m_flicker = flickerAt(m_age);
+	bool hasAny = false;
+	for (int cell = 0; cell < m_maze.cellCount(); ++cell) {
+		if (m_plannedLights[cell] == Light::Flickering) {
+			m_lights[cell] = m_flicker;
+			hasAny = true;
+		}
+	}
+	if (hasAny) {
+		m_events.push_back(GameEvent::LightsChanged);
+	}
+}
+
 // Al entrar en un estanque se hunde poco a poco, y al salir, igual.
 void Session::wade(double seconds) {
 	const double change = seconds / kWadeSeconds;
@@ -1745,7 +1766,7 @@ void Session::toggleFlashlight() {
 }
 
 bool Session::needsFlashlight() const {
-	return m_hasFlashlight && !m_isFlashlightOn && !m_hasUsedFlashlight && lightHere() == Light::Dark;
+	return m_hasFlashlight && !m_isFlashlightOn && !m_hasUsedFlashlight && m_plannedLights[currentCell()] == Light::Dark;
 }
 
 bool Session::isHidden() const {

@@ -167,6 +167,11 @@ std::vector<float> makeSamples(Sound sound) {
 		addThud(samples, 0.03, 1.2);
 		addNote(samples, 0.01, 2100, 0.03, 0.07);
 		break;
+	case Sound::Lamps: // el golpe de un interruptor de los grandes
+		addThud(samples, 0.05, 0.8);
+		addNote(samples, 0, 100, 0.1, 0.08);
+		addNoise(samples, 0, 0.015, 0.6, 0.12);
+		break;
 	case Sound::Empty:
 		addNoise(samples, 0, 0.02, 0.8, 0.25);
 		addNote(samples, 0, 1500, 0.025, 0.08);
@@ -472,7 +477,7 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 
 	constexpr double kSilence = 0.001;
 	const auto isQuiet = [](const Ambience& a) {
-		return std::max({a.guards.left, a.guards.right, a.exit.left, a.exit.right, a.fire.left, a.fire.right, a.toxic.left, a.toxic.right, a.fountain.left, a.fountain.right, a.echo, a.isUnderwater ? 1.0 : 0.0}) < kSilence;
+		return std::max({a.guards.left, a.guards.right, a.exit.left, a.exit.right, a.fire.left, a.fire.right, a.toxic.left, a.toxic.right, a.fountain.left, a.fountain.right, a.lamps.left, a.lamps.right, a.echo, a.isUnderwater ? 1.0 : 0.0}) < kSilence;
 	};
 	if (isQuiet(ambience) && isQuiet(m_current) && m_urgency < kSilence && m_depth < kSilence && m_echoLeft <= 0) {
 		return;
@@ -498,6 +503,8 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 		approach(m_current.toxic.right, ambience.toxic.right);
 		approach(m_current.fountain.left, ambience.fountain.left);
 		approach(m_current.fountain.right, ambience.fountain.right);
+		approach(m_current.lamps.left, ambience.lamps.left);
+		approach(m_current.lamps.right, ambience.lamps.right);
 		approach(m_current.echo, ambience.echo);
 		approach(m_urgency, ambience.isChased ? 1 : 0);
 		approach(m_depth, ambience.isUnderwater ? 1 : 0);
@@ -540,10 +547,14 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 		m_fall[1] += (m_fall[0] - m_fall[1]) * 0.06;
 		const double drips = m_drips[0].next(m_airRandom, 14, 0.05, 520, 1150) + m_drips[1].next(m_airRandom, 9, 0.07, 330, 720);
 		const double fountain = 0.16 * (m_fall[0] - m_fall[1]) * (0.85 + 0.15 * std::sin(kTurn * 0.9 * m_exitTime)) + 0.05 * drips;
+		// Las lámparas que fallan: el zumbido de la corriente, áspero y agudo. Al volver, entra y sale unas cuantas veces.
+		const double current = std::fmod(100 * m_exitTime, 1.0);
+		const double isOn = !ambience.areLampsStarting || std::fmod(9 * m_exitTime, 1.0) < 0.45 ? 1 : 0;
+		const double lamps = isOn * (0.05 * (std::sin(kTurn * current) + 0.6 * std::sin(3 * kTurn * current) + 0.5 * std::sin(8 * kTurn * current)) + 0.02 * noise * (current < 0.2 ? 1 : 0));
 		const double water = m_depth * (2.6 * m_rumble[1] * (0.8 + 0.2 * std::sin(kTurn * 0.4 * m_exitTime)) + bubble);
 
-		const double left = hum * m_current.guards.left + song * m_current.exit.left + fire * m_current.fire.left + slime * m_current.toxic.left + fountain * m_current.fountain.left + air + water + m_echo[0][m_echoAt];
-		const double right = hum * m_current.guards.right + song * m_current.exit.right + fire * m_current.fire.right + slime * m_current.toxic.right + fountain * m_current.fountain.right + air + water + m_echo[1][m_echoAt];
+		const double left = hum * m_current.guards.left + song * m_current.exit.left + fire * m_current.fire.left + slime * m_current.toxic.left + fountain * m_current.fountain.left + lamps * m_current.lamps.left + air + water + m_echo[0][m_echoAt];
+		const double right = hum * m_current.guards.right + song * m_current.exit.right + fire * m_current.fire.right + slime * m_current.toxic.right + fountain * m_current.fountain.right + lamps * m_current.lamps.right + air + water + m_echo[1][m_echoAt];
 		samples.push_back(static_cast<float>(left));
 		samples.push_back(static_cast<float>(right));
 		m_echo[0][m_echoAt] = 0;

@@ -134,6 +134,10 @@ TEST_CASE("Luces, linterna y objetos se leen como están escritos, y si no se us
 	CHECK(plan.lights[maze.indexOf({0, 1, 0})] == Light::Dark);
 	CHECK(plan.lights[maze.indexOf({1, 1, 0})] == Light::Dim);
 	CHECK(plan.lights[maze.indexOf({0, 0, 0})] == Light::Lit); // de la planta 1 no dice nada
+	CHECK(writeBlueprint(plan).find("flickering") == std::string::npos);
+	const Blueprint failing = read(std::string(kSample) + "\nlights 1\n.~.\n...\n");
+	CHECK(failing.lights[1] == Light::Flickering);
+	CHECK(read(writeBlueprint(failing)) == failing);
 	REQUIRE(plan.props);
 	CHECK(*plan.props == std::vector<Prop>{{PropKind::Picture, 0, North, 8}, {PropKind::Shelf, maze.indexOf({2, 1, 1}), East, 0}});
 	CHECK(read(writeBlueprint(plan)) == plan);

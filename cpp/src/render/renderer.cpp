@@ -221,11 +221,11 @@ void Scene::addArrow(const Vec3& aim, const Color3& color) {
 }
 
 Renderer::Renderer()
-	: m_wallProgram(std::string(shaders::kVersion) + shaders::kWallVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kWallFragment),
+	: m_wallProgram(std::string(shaders::kVersion) + shaders::kUnpackLight + shaders::kWallVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kWallFragment),
 	  m_lineProgram(std::string(shaders::kVersion) + shaders::kLineVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kColorFragment),
 	  m_pointProgram(std::string(shaders::kVersion) + shaders::kPointVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kColorFragment),
 	  m_solidProgram(std::string(shaders::kVersion) + shaders::kSolidVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kColorFragment),
-	  m_propProgram(std::string(shaders::kVersion) + shaders::kPropVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kPropFragment),
+	  m_propProgram(std::string(shaders::kVersion) + shaders::kUnpackLight + shaders::kPropVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kPropFragment),
 	  m_figureProgram(std::string(shaders::kVersion) + shaders::kFigureVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kFigureFragment),
 	  m_paneProgram(std::string(shaders::kVersion) + shaders::kPaneVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kNoise + shaders::kLandscape + shaders::kPaneFragment),
 	  m_mirrorProgram(std::string(shaders::kVersion) + shaders::kMirrorVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kNoise + shaders::kMirrorFragment),
@@ -456,6 +456,7 @@ void Renderer::setLights(const ShaderProgram& program, const Scene& scene, bool 
 	program.set("flashlightAim", toFloat(aim[0]), toFloat(aim[1]), toFloat(aim[2]), toFloat(scene.flashlight));
 	program.set("flash", toFloat(scene.flash));
 	program.set("nightVision", toFloat(scene.nightVision));
+	program.set("power", toFloat(scene.power));
 	std::vector<float> guards;
 	for (const auto& [position, strength] : scene.guardLights) {
 		append(guards, position);

@@ -79,6 +79,9 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 	}
 	level.fountains = random.below(3);
 	level.timedLevers = random.below(level.levers + 1);
+	if (level.lighting == Lighting::Zones && random.next() < 0.4) {
+		level.lighting = Lighting::Flickering;
+	}
 	return level;
 }
 

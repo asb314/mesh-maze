@@ -12,6 +12,7 @@ constexpr double kGuardRange = 9;
 constexpr double kExitRange = 10;
 constexpr double kFireRange = 5; // y el agua tóxica
 constexpr double kFountainRange = 9;
+constexpr double kLampRange = 4;
 // Lo que se carga a un oído un sonido que viene justo de su lado. Con 1, el otro no oiría nada.
 constexpr double kSideShare = 0.85;
 
@@ -96,6 +97,12 @@ Hearing hearFountain(const Session& session) {
 	const std::vector<Item>& items = session.items();
 	const auto isFountain = [&](int cell) { return std::any_of(items.begin(), items.end(), [&](const Item& item) { return item.kind == ItemKind::Fountain && item.cell == cell; }); };
 	return session.blueprint().hasItem(ItemKind::Fountain) ? hearNearest(session, kFountainRange, isFountain) : Hearing{};
+}
+
+Hearing hearLamps(const Session& session) {
+	const std::vector<Light>& lights = session.plannedLights();
+	const bool hasAny = std::find(lights.begin(), lights.end(), Light::Flickering) != lights.end();
+	return hasAny ? hearNearest(session, kLampRange, [&](int cell) { return lights[cell] == Light::Flickering; }) : Hearing{};
 }
 
 double measureEcho(const Session& session) {

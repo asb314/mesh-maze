@@ -110,7 +110,7 @@ void FloorMap::draw(Canvas& canvas, const Session& session, const std::vector<in
 	PlanView::Marks marks;
 	marks.session = &session;
 	marks.isRestShown = showAll;
-	marks.lights = session.lights();
+	marks.lights = session.plannedLights();
 	marks.reachable.assign(maze.links.size(), true);
 	marks.wayOut = hint;
 	marks.wayColor = palette::kGold;

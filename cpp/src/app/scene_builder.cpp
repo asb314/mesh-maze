@@ -1049,6 +1049,7 @@ Scene buildPlayScene(
 	scene.exitCell = maze.cellOf(maze.exit);
 	scene.flashlight = session.isFlashlightOn() ? 1 : 0;
 	scene.nightVision = session.hasPower(Power::NightVision) ? 0.9 : 0;
+	scene.power = powerAt(session.flicker());
 	scene.exitLight = session.isExitClosed() ? 0.25 : 1.5 + 0.25 * std::sin(time * 3); // late despacio, para llamar la atención
 
 	addExit(scene, session, time);

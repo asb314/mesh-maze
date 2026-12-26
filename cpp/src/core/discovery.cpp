@@ -11,7 +11,7 @@ namespace {
 constexpr int kGlances = 4;			  // en cada instante; son 480 por segundo
 constexpr double kScreenShape = 1.78; // ancho entre alto
 // Hasta cuántas celdas se distinguen las paredes, según la luz de su celda (Light), y con la linterna, si apunta ahí.
-constexpr double kReach[] = {10, 5, 1.3};
+constexpr double kReach[] = {10, 5, 1.3, 10};
 static_assert(std::size(kReach) == kLightCount);
 constexpr double kBeamReach = 7;
 constexpr double kBeamCosine = 0.88;

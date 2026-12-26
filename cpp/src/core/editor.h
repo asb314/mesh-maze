@@ -21,8 +21,8 @@ inline constexpr int kWaterWay = kFireWay + 1;
 inline constexpr int kWayOptionCount = kWaterWay + kWaterCount - 1;
 
 // Lo que pone Tool::Light: más o menos luz, niebla, la linterna, o una lámpara o un aplique, encendidos o apagados.
-enum class LightOption { Lit, Dim, Dark, Fog, Flashlight, Lamp, LampOff, Sconce, SconceOff };
-inline constexpr int kLightOptionCount = 9;
+enum class LightOption { Lit, Dim, Dark, Flickering, Fog, Flashlight, Lamp, LampOff, Sconce, SconceOff };
+inline constexpr int kLightOptionCount = 10;
 
 // Con Tool::Lock, además de los colores: una puerta sin llave, una secreta, una pared agrietada, una emboscada, una ventana, con
 // vidrio o sin él, o un lanzaclavos.

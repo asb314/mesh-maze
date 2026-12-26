@@ -228,7 +228,7 @@ the maze is 2D.
 | `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, another one for a [timed](#timed-doors) lever, and another one back. With "no key", "secret", "cracked" and "ambush", as many as you like. "Window" and "no glass" put a window, also in the outer walls, and "nail trap", a [nail trap](#nail-traps), which shoots from that wall towards the cell you click; the dashed line shows where the nails go | removes it; where there was a secret, a cracked one or an ambush, it leaves the wall |
 | `8` | Walls | what the walls of that cell are made of | makes them plain |
 | `9` | Objects | puts one against the wall you click next to; on one already there, changes the model | removes it |
-| `0` | Light | lit, dim, dark or [fog](#fog); also by dragging. With "Flashlight", the cell where the player finds it. With the lamps and sconces, as with the objects | lit; removes the fog, the flashlight or the lamp |
+| `0` | Light | lit, dim, dark, [flickering](#failing-lamps) or [fog](#fog); also by dragging. With "Flashlight", the cell where the player finds it. With the lamps and sconces, as with the objects | lit; removes the fog, the flashlight or the lamp |
 
 Pressing the number of the current tool again goes to its next option: the next wall, object, door color, weapon...
 
@@ -242,7 +242,7 @@ Pressing the number of the current tool again goes to its next option: the next 
   disappears.
 - **Lamps**: a lit lamp or sconce in a dark cell lights it, and a little the ones next to it. Lamps hang from the
   ceiling and sewer covers go in the floor, wherever you click; the rest go on the wall you click next to.
-- **Light**: dark cells have a black square inside, and dim ones a gray one. Without a flashlight in the level,
+- **Light**: dark cells have a black square inside, dim ones a gray one, and flickering ones stripes. Without a flashlight in the level,
   the player carries one from the start.
 - **Floors**: the wheel, `Page Up` and `Page Down`, or the numbers on the left. If you change floor while
   dragging a corridor, the corridor goes up or down.
@@ -320,8 +320,8 @@ floor 2
 - Optional lines: `tip:`, the tip shown at the start; `seed:`, which decides the cracks, the objects, the harmless
   characters and the random walks; and one `walls 1` block per floor, with one letter per cell: `B` brick, `S`
   stone, `M` metal, `W` wood, `T` tile and `.` plain.
-- For the dark, a `lights 1` block per floor, also with one letter per cell: `.` lit, `-` dim and `x` dark. The
-  floors without it are lit.
+- For the dark, a `lights 1` block per floor, also with one letter per cell: `.` lit, `-` dim, `x` dark and
+  `~` where [the lamps fail](#failing-lamps). The floors without it are lit.
 - For the [burning floor](#burning-floor), a `ground 1` block per floor: `~` burns and `.` does not.
 - `clever: yes` makes the guards [clever](#clever-guards), and `skill: calm` or `skill: nightmare` changes the
   [difficulty](#difficulty).
@@ -358,6 +358,20 @@ by itself, like the exit, the crystals, the keys and the guards. They are in lev
 - The map also shows the dark areas, dimmer.
 
 How bright each kind of cell is, and how far guards see in it, is in `src/core/light.cpp`.
+
+### Failing lamps
+
+As in DOOM, in some places the lights go on and off. They are in some random mazes; in "Custom", with "Light: Flickering".
+
+- All of them go out at once, stay out for a couple of seconds, and glow weakly for a moment before they come back: that is
+  your warning.
+- The rhythm never changes. With the light on, guards see you from as far as always; with it off, only from 1 cell.
+  So wait for the dark, and cross.
+- You hear them hum, and a clunk when they go on and off.
+- The flashlight lights your way when they go out, but then the guards see you.
+- On the map, those cells have stripes.
+
+The rhythm is in `src/core/light.h`, and `stepLights` (`src/core/session.cpp`) follows it.
 
 ### Fog
 

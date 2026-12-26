@@ -127,7 +127,12 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 			}
 			// La oscuridad, un velo que deja a la vista el borde: así se sabe también de qué es la pared.
 			const Light light = marks.lights[cell];
-			if (light != Light::Lit) {
+			if (light == Light::Flickering) { // donde fallan las lámparas, a rayas
+				const Rect rect = rectOf({x, floor, z});
+				for (const float along : {0.16f, 0.42f, 0.68f}) {
+					canvas.fillRect({rect.x + along * m_side, rect.y + 0.13f * m_side, 0.14f * m_side, 0.74f * m_side}, {0, 0, 0.02f, 0.65f}, 0.04f * m_side);
+				}
+			} else if (light != Light::Lit) {
 				const float margin = m_side * 0.13f;
 				const Rect rect = rectOf({x, floor, z});
 				canvas.fillRect({rect.x + margin, rect.y + margin, m_side - 2 * margin, m_side - 2 * margin}, {0, 0, 0.02f, light == Light::Dim ? 0.4f : 0.8f}, margin);

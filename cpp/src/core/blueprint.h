@@ -138,7 +138,7 @@ struct Blueprint {
 	// ¿Hay más de un material?
 	bool hasZones() const;
 	// ¿Hay algún sitio a oscuras?
-	bool hasDark() const;
+	bool hasDark() const; // siempre, o cuando fallan las lámparas
 	// ¿Tapa alguna puerta, con llave o sin ella, ese lado de esa celda?
 	bool hasDoor(int cell, int direction) const;
 	// La que no lleva llave y tapa ese lado de esa celda, o nullptr.

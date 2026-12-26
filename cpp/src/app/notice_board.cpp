@@ -239,6 +239,10 @@ void NoticeBoard::update(double seconds, const Session& session) {
 		m_hasWaded = true;
 		m_pondLeft = kSecretSeconds;
 	}
+	if (session.plannedLights()[session.currentCell()] == Light::Flickering && !m_hasFlickered && !session.guards().empty()) {
+		m_hasFlickered = true;
+		m_flickerLeft = kTipSeconds;
+	}
 	if (session.isInWater() && !m_hasDived) {
 		m_hasDived = true;
 		m_waterLeft = kTipSeconds;
@@ -246,6 +250,7 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	m_fireLeft -= seconds;
 	m_toxicLeft -= seconds;
 	m_pondLeft -= seconds;
+	m_flickerLeft -= seconds;
 	m_waterLeft -= seconds;
 	m_tipLeft -= seconds;
 	m_caughtLeft -= seconds;
@@ -332,6 +337,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("Toxic water! Get out quickly: it eats your hearts away"), m_toxicLeft);
 	} else if (m_pondLeft > 0) {
 		show(tr("The water slows you down, and the guards nearby hear you splash"), m_pondLeft);
+	} else if (m_flickerLeft > 0) {
+		show(tr("The lamps fail here. When they go out, the guards hardly see you: cross then"), m_flickerLeft);
 	} else if (m_waterLeft > 0 && session.isInWater()) {
 		show(tr("You swim where you look, and nobody sees you down here. Watch your air!"), m_waterLeft);
 	} else if (m_teleportLeft > 0) {

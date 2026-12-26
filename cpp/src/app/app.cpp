@@ -260,10 +260,10 @@ void App::prepareSession(const Blueprint& blueprint) {
 		const bool isPlain = i >= fixed || hasTrap || (hasCracks && looks[i].detail == Detail::Crack);
 		looks[i].detail = isPlain ? Detail::None : looks[i].detail;
 	}
-	const std::vector<PanelLight> lights = lightPanels(m_session->layout(), panels, m_session->lights(), blueprint.gravity);
+	const std::vector<PanelLight> lights = lightPanels(m_session->layout(), panels, m_session->plannedLights(), blueprint.gravity);
 	std::vector<bool> toxic;
 	std::transform(blueprint.waters.begin(), blueprint.waters.end(), std::back_inserter(toxic), [](Water water) { return water == Water::ToxicPond; });
-	m_renderer.setPanels(panels, looks, lights, findGlows(layout, panels, propsOf(blueprint), blueprint.burning, toxic));
+	m_renderer.setPanels(panels, looks, lights, findGlows(layout, panels, propsOf(blueprint), blueprint.burning, toxic, m_session->plannedLights()));
 	m_renderer.setProps(blueprint);
 	m_renderer.setFog(blueprint, m_session->lights());
 	m_mapLook = {0.55, mapPitchFor(m_session->maze())};
@@ -462,6 +462,12 @@ void App::playEvents(double seconds) {
 			break;
 		case GameEvent::LeverPulled:
 			m_notices.showLever(m_session->locks()[m_session->lastLever()].color);
+			break;
+		case GameEvent::LightsChanged:
+			m_renderer.setFog(m_session->blueprint(), m_session->lights()); // también brilla según la luz que haya
+			if (m_session->flicker() != Light::Dim && !isSilent(hearLamps(*m_session))) {
+				m_sounds.play(Sound::Lamps);
+			}
 			break;
 		case GameEvent::Teleported:
 			m_sounds.play(Sound::Teleport);
@@ -718,6 +724,8 @@ void App::updateAmbience() {
 		ambience.fire = hearFire(*m_session);
 		ambience.toxic = hearToxicWater(*m_session);
 		ambience.fountain = hearFountain(*m_session);
+		ambience.lamps = m_session->flicker() == Light::Dark ? Hearing{} : hearLamps(*m_session);
+		ambience.areLampsStarting = m_session->flicker() == Light::Dim;
 		ambience.isUnderwater = m_session->isInWater();
 		ambience.echo = ambience.isUnderwater ? 0 : measureEcho(*m_session);
 	}

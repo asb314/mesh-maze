@@ -10,6 +10,17 @@ namespace meshmaze::shaders {
 // Primera línea de todos: la versión de GLSL.
 inline constexpr const char* kVersion = "#version 330 core\n";
 
+// Deshace packLight (light.h): la luz que hay siempre y, según cómo estén las lámparas que fallan, la que dan ellas. Va delante de
+// los sombreadores de vértices de paredes y objetos.
+inline constexpr const char* kUnpackLight = R"(
+uniform float power; // de 0, apagadas, a 1
+
+float unpackLight(float light) {
+	float flickering = floor(light / 8.0);
+	return light - 8.0 * flickering + flickering / 64.0 * power;
+}
+)";
+
 // Las luces y la niebla, iguales para paredes y objetos: si no, los objetos parecerían pegados encima. Va delante de todos
 // los sombreadores de fragmentos en 3D. `range` es la distancia del ojo al punto, menos en guardLight.
 inline constexpr const char* kLights = R"(
@@ -169,7 +180,7 @@ in float axis;   // eje al que mira el panel: 0 = x, 1 = y (suelos y techos), 2 
 in vec2 layers;  // material de cada cara (la de menor coordenada y la otra), o -1 si es lisa
 in float detail; // qué lleva encima: los valores de Detail, en decor.h
 in vec2 glows;   // lo que brilla en cada cara: los valores de Glow, en prop.h
-in vec4 lightLow;  // luz en las esquinas de cada cara (ver PanelLight, en light.h)
+in vec4 lightLow;  // luz en las esquinas de cada cara (ver PanelLight, en light.h), con packLight
 in vec4 lightHigh;
 uniform mat4 viewProjection;
 uniform vec3 eye;
@@ -192,7 +203,8 @@ void main() {
 	vAxis = int(axis);
 	bool isLow = vOffset[vAxis] > 0.0; // la cara que da al ojo
 	vLayer = int(isLow ? layers.x : layers.y);
-	vLight = isLow ? lightLow : lightHigh;
+	vec4 light = isLow ? lightLow : lightHigh;
+	vLight = vec4(unpackLight(light.x), unpackLight(light.y), unpackLight(light.z), unpackLight(light.w));
 	vDetail = int(detail);
 	vGlow = isLow ? glows.x : glows.y;
 	// Un color por orientación (el suelo y el techo siempre azules), para no perder el norte.
@@ -245,6 +257,7 @@ const float LAMP_GLOW = 1.0;
 const float FIRE_GLOW = 2.0;
 const float TOXIC_GLOW = 3.0;
 const float TOXIC_WALL_GLOW = 4.0;
+const float FAILING_LAMP_GLOW = 5.0;
 // Cuánto tapa en la malla cada pared visible lo que tiene detrás: 0 nada, 1 todo.
 const float PANEL_OPACITY = 0.4;
 
@@ -379,11 +392,13 @@ Skin getSkin() {
 }
 
 // El resplandor de una lámpara encendida en su techo, o el de un aplique en su pared. Se acaba antes del borde.
+uniform float power; // el de unpackLight
+
 vec3 lightLamp() {
 	vec2 point = panelPoint() - 0.5;
 	point.y -= vAxis == 1 ? 0.0 : 0.2; // a la altura de kSconceHeight, en prop.h
 	float reach = length(point);
-	return (vGlow == LAMP_GLOW ? 1.0 : 0.0) * LAMP_COLOR * 1.1 * exp(-5.0 * reach) * smoothstep(0.62, 0.2, reach);
+	return (vGlow == LAMP_GLOW ? 1.0 : vGlow == FAILING_LAMP_GLOW ? power : 0.0) * LAMP_COLOR * 1.1 * exp(-5.0 * reach) * smoothstep(0.62, 0.2, reach);
 }
 
 // La luz verde del agua tóxica: tiñe la pared que tiene al lado, más cuanto más abajo.
@@ -591,7 +606,7 @@ inline constexpr const char* kPropVertex = R"(
 in vec3 position;
 in vec3 normal;       // hacia dónde mira la superficie
 in vec3 color;
-in float light;       // la que hay en su celda; más de 1, brilla solo: es el cristal de una lámpara encendida
+in float light;       // la que hay en su celda, con packLight; más de 1, brilla solo: es el cristal de una lámpara encendida
 uniform mat4 viewProjection;
 uniform vec3 eye;
 out vec3 vOffset;     // del ojo al punto
@@ -602,7 +617,7 @@ out vec3 vColor;
 void main() {
 	vOffset = position - eye;
 	vNormal = normal;
-	vLight = light;
+	vLight = unpackLight(light);
 	vColor = color;
 	gl_Position = viewProjection * vec4(position, 1.0);
 }

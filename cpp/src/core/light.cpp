@@ -5,6 +5,7 @@
 #include "core/random.h"
 
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 
 namespace meshmaze {
@@ -39,15 +40,19 @@ std::array<float, 4> lightCorners(const Maze& layout, const std::vector<Light>& 
 			spread(3, 1, oppositeOf(rise));
 			spread(3, 2, oppositeOf(side));
 		}
-		double total = 0;
+		double steady = 0;
+		double flickering = 0;
 		int count = 0;
 		for (const int member : group) {
 			if (member >= 0) {
-				total += brightnessOf(cells[member]);
+				const bool isFlickering = cells[member] == Light::Flickering;
+				const double low = brightnessOf(isFlickering ? Light::Dark : cells[member]);
+				steady += low;
+				flickering += isFlickering ? brightnessOf(Light::Lit) - low : 0;
 				++count;
 			}
 		}
-		corners[corner] = static_cast<float>(total / count);
+		corners[corner] = packLight(steady / count, flickering / count);
 	}
 	return corners;
 }
@@ -55,23 +60,42 @@ std::array<float, 4> lightCorners(const Maze& layout, const std::vector<Light>& 
 } // namespace
 
 const char* nameLight(Light light) {
-	const char* names[] = {tr("Lit"), tr("Dim"), tr("Dark")};
+	const char* names[] = {tr("Lit"), tr("Dim"), tr("Dark"), tr("Flickering")};
 	static_assert(std::size(names) == kLightCount);
 	return names[static_cast<int>(light)];
 }
 
 const char* nameLighting(Lighting lighting) {
-	const char* names[] = {tr("Everywhere"), tr("Dark zones"), tr("Nowhere")};
+	const char* names[] = {tr("Everywhere"), tr("Dark zones"), tr("Nowhere"), tr("Flickering")};
 	static_assert(std::size(names) == kLightingCount);
 	return names[static_cast<int>(lighting)];
 }
 
 double brightnessOf(Light light) {
-	return light == Light::Lit ? 1 : light == Light::Dim ? 0.3 : 0.02;
+	return light == Light::Dim ? 0.3 : light == Light::Dark ? 0.02 : 1;
+}
+
+Light flickerAt(double seconds) {
+	const double time = std::fmod(seconds, kFlickerLit + kFlickerDark + kFlickerDim);
+	return time < kFlickerLit ? Light::Lit : time < kFlickerLit + kFlickerDark ? Light::Dark : Light::Dim;
+}
+
+double powerAt(Light flicker) {
+	const double low = brightnessOf(Light::Dark);
+	return (brightnessOf(flicker) - low) / (1 - low);
+}
+
+float packLight(double steady, double flickering) {
+	return static_cast<float>(steady + 8 * std::round(64 * flickering)); // la primera nunca llega a 8
+}
+
+float packLight(Light light) {
+	const double low = brightnessOf(light == Light::Flickering ? Light::Dark : light);
+	return packLight(low, brightnessOf(light) - low);
 }
 
 int sightAt(Light light, bool hasFlashlightOn) {
-	if (hasFlashlightOn || light == Light::Lit) {
+	if (hasFlashlightOn || light == Light::Lit || light == Light::Flickering) {
 		return kGuardSight;
 	}
 	return light == Light::Dim ? 3 : 1;
@@ -79,7 +103,7 @@ int sightAt(Light light, bool hasFlashlightOn) {
 
 std::vector<Light> paintLights(const Maze& layout, Lighting lighting, const std::string& seed) {
 	std::vector<Light> cells(layout.links.size(), lighting == Lighting::Nowhere ? Light::Dark : Light::Lit);
-	if (lighting != Lighting::Zones) {
+	if (lighting != Lighting::Zones && lighting != Lighting::Flickering) {
 		return cells;
 	}
 	Random random("luces:" + seed);
@@ -104,6 +128,10 @@ std::vector<Light> paintLights(const Maze& layout, Lighting lighting, const std:
 			}
 		}
 		left -= static_cast<int>(zone.size());
+	}
+	if (lighting == Lighting::Flickering) {
+		std::replace(cells.begin(), cells.end(), Light::Dark, Light::Flickering);
+		return cells;
 	}
 	// Y alrededor, penumbra.
 	for (int cell = 0; cell < layout.cellCount(); ++cell) {
