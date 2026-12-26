@@ -60,6 +60,7 @@ void App::openResult() {
 
 void App::startTyping() {
 	m_typedName = m_progress.player.empty() ? kNoName : m_progress.player;
+	m_typedAddress = m_progress.partnerAddress;
 	m_isNameFresh = true;
 	m_canType = false;
 }
@@ -70,6 +71,10 @@ void App::updateTyping() {
 }
 
 void App::typeName(const std::string& text) {
+	if (m_screen == Screen::Address && m_canType) {
+		typeAddress(text);
+		return;
+	}
 	if (m_screen != Screen::PlayerName || !m_canType) {
 		return;
 	}
@@ -114,7 +119,7 @@ void App::acceptName() {
 	m_progress.player = name.empty() ? kNoName : name;
 	save();
 	if (!m_newScore) {
-		openScreen(Screen::Title);
+		openScreen(m_optionsFrom);
 		return;
 	}
 	m_newScore->player = m_progress.player;

@@ -13,6 +13,9 @@ struct Look {
 	double pitch = 0; // levantarla o bajarla
 };
 
+// Hasta dónde se puede mirar hacia arriba y hacia abajo.
+inline constexpr double kPitchLimit = 1.55;
+
 // Lo que abarca la vista de arriba abajo.
 inline constexpr double kFieldOfView = 75 * std::numbers::pi / 180;
 

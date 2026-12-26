@@ -40,9 +40,13 @@ struct Order {
 inline constexpr int kOrderKindCount = 11;
 
 Order stepOrder(const PlayerInput& input);
+PlayerInput inputOf(const Order& step); // y al revés
 // Gira lo que quepa en números enteros, y se lo resta a `turn`: lo que sobra, para la próxima vez.
 Order turnOrder(Look& turn);
+Look turnOf(const Order& turn);
 Order cheatsOrder(const Cheats& cheats);
+// ¿Es una orden que ha podido salir del juego? Un fichero o un mensaje de la red pueden traer cualquier cosa.
+bool isSound(const Order& order);
 
 // Cumple esa orden; si es un paso, da solo uno. Devuelve false si es una comprobación y el jugador no está donde estaba al
 // grabarla: han cambiado las reglas del juego, y lo que sigue ya no tendría sentido.

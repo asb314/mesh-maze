@@ -1,6 +1,6 @@
 # Mesh Maze (C++)
 
-The full game, for one player: 3D mazes with corridors in all six directions. It has 70 mazes in seven [levels](#levels-and-mazes), with three
+The full game, for one person or [two over the network](#playing-together): 3D mazes with corridors in all six directions. It has 70 mazes in seven [levels](#levels-and-mazes), with three
 stars each, forty-seven of them drawn by hand; three difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
 [scores with your name](#names-and-scores) and a level editor. It grew out of the [web version](../README.md), which stays separate as a prototype.
 
@@ -306,6 +306,50 @@ middle of it, or when you load another game. "Resume your game", in the main men
 A saved game is a [recording](#recordings) that has not finished. To go on, the game plays it again in an instant, up to where you
 left it, and stays paused. If the rules have changed in a new version, the maze starts again from the beginning. Runs over an hour
 cannot be saved, and neither can the tests of the editor. It is in `src/app/save_screens.cpp`.
+
+### Playing together
+
+Two people can play the same maze, each on their own computer, on the same network.
+
+1. One of them chooses "Play together" → "Create a game", and waits.
+2. The other one chooses "Play together" → "Join a game", and then the game, which appears with the name of whoever created it. If it
+   does not appear, "Type the address" asks for the one that the first computer shows.
+3. The person who created the game chooses the mazes, from the usual menu. All of them are open, and the random ones and your own levels
+   will do too.
+
+What is for both and what is not:
+
+- Keys, levers, doors, crystals, the idol, the map, the hint and the clock are for both. So is the friend, if there is one.
+- Hearts, weapons, powers, the flashlight, the gas mask and bottles are for each one. What you pick up is still there for the other person.
+- If a guard catches you, only you go back to the start.
+- The maze ends when you are both at the same exit. Whoever gets there first waits, and nobody sees them.
+- A blue label says where the other person is, through the walls, and so does the blue arrow on the [map](#the-map).
+- The game does not stop for the pause menu or when you change windows: the other person is still playing.
+- There are no [cheats](#cheats), saved games, recordings, ghost or [table of scores](#names-and-scores), and it does not count for the stars
+  or to open levels. Those are for one person alone.
+
+Things to know:
+
+- The two computers need the same version of the game. It checks this when they meet, and also that they calculate exactly the same.
+- The first time you create a game, Windows may ask whether to let Mesh Maze through the firewall. Say yes for private networks. It uses
+  UDP ports 5029, for the game, and 5030, to be found.
+- It is made for a home network. Over the internet, UDP port 5029 of the person who creates the game has to be open in their router, and
+  the other one has to type the address. That has not been tested.
+- To try it with one computer, open the game twice with `mesh_maze.exe --local`: then it only listens inside the computer, and the firewall
+  does not ask. `--data other/progress.txt` gives the second one its own name and settings.
+
+How it works. It is what the original DOOM did, and strategy games like Age of Empires: *lockstep*.
+
+- The computers do not send each other how the maze is, only [what each person does](https://gafferongames.com/post/deterministic_lockstep/):
+  walking, turning, shooting. Each one plays the whole game, and with the same orders it always comes out the same. So it takes about 2 KB per
+  second for each person, however many guards there are.
+- What you do happens a moment later, about 50 ms, which is the time it takes to reach the other computer. The game adjusts that margin by itself to how the
+  network is. Your view turns at once, because that is where you would notice.
+- It goes over UDP, with the [ENet](https://github.com/lsalzman/enet) library. A lost packet does not have to be asked for again: each one
+  carries everything that the other computer has not yet said it has.
+- Every half a second they compare a summary of the two games. If they were not the same, the game would stop and say so.
+
+It is in `src/net`, which knows nothing about windows or menus, and the screens are in `src/app/company_screens.cpp`.
 
 ### The level editor
 
@@ -1202,7 +1246,7 @@ You need [CMake](https://cmake.org) 3.21 or later and [MSYS2](https://www.msys2.
 these packages (from its UCRT64 terminal):
 
 ```
-pacman -S mingw-w64-ucrt-x86_64-{gcc,make,sdl3,sdl3-ttf}
+pacman -S mingw-w64-ucrt-x86_64-{gcc,make,sdl3,sdl3-ttf,enet}
 ```
 
 From this folder, in any terminal:
@@ -1233,8 +1277,9 @@ to be installed. The version is in the first lines of `CMakeLists.txt`.
 2. `src/core/blueprint.h`: the plan of a level, everything that exists before you start playing.
 3. `src/core/session.cpp`: what happens during a run.
 4. `src/app/app.cpp`: how it all comes together in each frame.
-5. `src/core/editor.cpp`: what each editor tool does.
-6. `src/render/shaders.h`: how the walls are painted. It is the most technical part.
+5. `src/net/lockstep.h`: how two computers play the same game.
+6. `src/core/editor.cpp`: what each editor tool does.
+7. `src/render/shaders.h`: how the walls are painted. It is the most technical part.
 
 [schema.md](schema.md) says what is in each file. It is in Spanish, like the code comments.
 
@@ -1266,6 +1311,6 @@ commands are in `src/app/script.h`. A script makes no noise and does not touch t
 
 ## License
 
-[MIT](../LICENSE). `third_party/doctest` has its own, also MIT, next to it. The drawings in
+[MIT](../LICENSE). `third_party/doctest` has its own, also MIT, next to it, and so does ENet, which plays over the network, in `third_party/enet`. The drawings in
 `assets/sprites` are from the Freedoom project, all but the heart, the axe, the bottles and the gas mask, under a BSD license that is in the same folder. Those in `assets/sounds` also
 have their own licenses, all of them free, in that folder.

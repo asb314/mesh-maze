@@ -142,6 +142,9 @@ std::string Progress::toText() const {
 	if (!player.empty()) {
 		text << "player " << player << '\n';
 	}
+	if (!partnerAddress.empty()) {
+		text << "partner " << partnerAddress << '\n';
+	}
 	text << "language " << static_cast<int>(settings.language) << '\n';
 	text << "volume " << settings.volume << '\n';
 	text << "music " << settings.music << '\n';
@@ -202,6 +205,10 @@ Progress Progress::fromText(const std::string& text) {
 		if (name == "player") {
 			std::getline(words, progress.player);
 			progress.player = cleanName(progress.player);
+			continue;
+		}
+		if (name == "partner") {
+			words >> progress.partnerAddress;
 			continue;
 		}
 		// El resto son números. Se leen todos y se ajustan a lo permitido.

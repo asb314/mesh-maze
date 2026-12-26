@@ -11,14 +11,15 @@ cpp/
 ├── src/
 │   ├── main.cpp        abre la ventana y lleva el bucle principal
 │   ├── core/           las reglas del juego; sin ventana, gráficos ni sonido
+│   ├── net/            jugar dos personas en red; sin ventana ni menús
 │   ├── render/         dibujo con OpenGL
 │   ├── audio/          sonidos
 │   └── app/            menús, marcador, teclado, ratón y mando
-├── tests/              pruebas de core/, de los objetos y de las figuras, con un jugador automático (`bot.h`)
-└── third_party/        doctest (pruebas)
+├── tests/              pruebas de core/, de la red (con una de mentira y con la de verdad, sin salir del ordenador), de los objetos y de las figuras, con un jugador automático (`bot.h`)
+└── third_party/        doctest (pruebas) y la licencia de ENet
 ```
 
-`core` no conoce a nadie. `render` y `audio` conocen a `core`. `app` los junta a todos.
+`core` no conoce a nadie. `net`, `render` y `audio` conocen a `core`. `app` los junta a todos.
 
 ## core: las reglas
 
@@ -88,6 +89,17 @@ cpp/
 | `letters.h` | lo que se escribe con el teclado: limpiar un nombre (`cleanName`) y borrar la última letra |
 | `progress.h` | `Progress`: lo que se guarda entre partidas. Las estrellas, las medallas y los tiempos de la campaña, por dificultad (`recordIdOf`), y qué niveles ocultos se han encontrado (`isListed`) |
 
+## net: jugar en red
+
+| Fichero | Qué hay |
+|---|---|
+| `lockstep.h` | `Lockstep`: juega la misma partida en los dos ordenadores mandando solo lo que hace cada persona; el margen, el ritmo y el resumen con el que se comparan. No sabe de conexiones: da y toma bytes |
+| `company.h` | `Company`: dos personas juntas, desde que una crea la partida y la otra se une hasta que se van; se saludan, reparten el laberinto y llevan su `Lockstep` |
+| `connection.h` | `Connection`: la conexión, con ENet: lo que tiene que llegar seguro y lo que va sin garantía, y por qué se corta (`Farewell`) |
+| `finder.h` | encontrar partidas en la red: `Finder` pregunta a todos los ordenadores y `Beacon` contesta |
+| `bytes.h` | escribir y leer los paquetes, con los números en los menos bytes posibles; lo que llega mal no se lee nunca de más |
+| `enet_library.h` | enciende y apaga ENet; solo para los `.cpp` de esta carpeta |
+
 ## render, audio y app
 
 | Fichero | Qué hay |
@@ -116,6 +128,7 @@ cpp/
 | `app/replay_screens.cpp` | las grabaciones, en `App`: guardarlas, la lista y verlas |
 | `app/score_screens.cpp` | los nombres y las puntuaciones, en `App`: pedir el nombre al acabar (`openResult`, `acceptName`) y ver las tablas |
 | `app/save_screens.cpp` | las partidas guardadas, en `App`: guardar (`saveGame`), la lista de diez y cargar; y la que se queda a medias al salir (`keepSession`, `resumeGame`) |
+| `app/company_screens.cpp` | jugar con otra persona, en `App`: crear una partida, unirse, esperar, y lo que cambia en la partida y en los menús (`updateCompany`, `playTogether`) |
 | `app/menu.h` | `Menu`: lista de opciones con teclado y ratón |
 | `app/editor_screen.h` | `EditorScreen`: la pantalla del editor, con sus botones (las cosas del suelo, en una rejilla de dibujos), el ratón y el teclado |
 | `app/plan_view.h` | `PlanView`: el plano de una planta, y qué celda hay bajo el ratón; lo usan el editor y el mapa |
@@ -133,6 +146,9 @@ cpp/
 
 1. `main.cpp` pasa los eventos a `App::handleEvent`.
 2. `App::update` da a `Session::step` los pasos de 1/120 s que toquen, y convierte sus avisos en sonidos.
+   Entre dos, en cambio, los da `Lockstep`: `App::command` no cumple las órdenes, sino que se las pasa a `Lockstep::command`, y se
+   cumplen unos pasos después, a la vez en los dos ordenadores. `Company::update` recibe lo que haya llegado antes de avanzar, y
+   `Company::send` manda lo hecho después; las dos, en todas las pantallas.
 3. `App::draw` pide la `Scene` a `scene_builder`, la dibuja con `Renderer` y pone encima el marcador o el
    menú con `Canvas`. El editor va aparte: `EditorScreen` prepara su `Scene` y dibuja sus botones.
 
@@ -306,6 +322,8 @@ cpp/
 - **SDL3_ttf**: convertir texto en imágenes.
 - **libpng**: leer los dibujos de las figuras; SDL3_ttf ya la necesitaba.
 - **Freedoom**: esos dibujos, libres (licencia BSD). El corazón, el hacha, las botellas y la careta son nuestros: los dibuja `make_sprites.py`.
+- **ENet** (MIT): mandar y recibir por UDP. Hace lo que le falta a UDP y siempre hay que escribir: saber si la otra persona sigue ahí, y que lo
+  que tiene que llegar (el saludo, el laberinto) llegue, aunque sea grande. Va dentro del exe. SDL no trae red.
 - **OpenGL 3.3**: dibujo en 3D; lo trae el controlador de la tarjeta gráfica.
 - **CPack** (viene con CMake): hace el ZIP. Lleva las licencias de las DLL, que son de MSYS2.
 - **doctest**: pruebas; va incluido en `third_party/`.

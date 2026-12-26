@@ -76,9 +76,9 @@ int countKnown(const Session& session) {
 
 } // namespace
 
-App::App(SDL_Window* window, const std::string& savePath)
+App::App(SDL_Window* window, const std::string& savePath, bool isLocal)
 	: m_window(window), m_savePath(savePath), m_library(savePath.empty() ? "" : folderOf(savePath) + "levels/"),
-	  m_recordings(savePath.empty() ? "" : folderOf(savePath) + "recordings/"), m_saves(savePath.empty() ? "" : folderOf(savePath) + "saves/") {
+	  m_recordings(savePath.empty() ? "" : folderOf(savePath) + "recordings/"), m_saves(savePath.empty() ? "" : folderOf(savePath) + "saves/"), m_isLocal(isLocal) {
 	if (!savePath.empty()) {
 		m_progress = Progress::fromText(loadText(savePath).value_or(""));
 		m_scores = ScoreTable::fromText(loadText(scoresPath()).value_or(""));
@@ -225,6 +225,12 @@ void App::answerEditor() {
 }
 
 void App::startSession(const Blueprint& blueprint) {
+	if (isTogether() && m_origin != Origin::Test) { // en compañía, los empieza quien ha creado la partida, y para las dos
+		if (const auto maze = m_company->start({m_origin == Origin::Campaign ? m_levelIndex : -1, blueprint})) {
+			beginTogether(*maze);
+		}
+		return;
+	}
 	prepareSession(blueprint);
 	m_track = {};
 	loadGhost();
@@ -272,9 +278,10 @@ void App::raiseWalls(const Session& session) {
 	m_renderer.setFog(blueprint, session.lights());
 }
 
-// Lo que hace falta para jugar un laberinto y también para ver una grabación.
-void App::prepareSession(const Blueprint& blueprint) {
-	m_session = std::make_unique<Session>(blueprint);
+// Lo que hace falta para jugar un laberinto y también para ver una grabación. Si juegan varias personas, `me` es la que se maneja aquí.
+void App::prepareSession(const Blueprint& blueprint, int players, int me) {
+	m_session = std::make_unique<Session>(blueprint, players);
+	m_session->watch(me);
 	m_song = blueprint.seed;
 	m_sounds.setMusic(m_progress.settings.musicStyle, m_song);
 	raiseWalls(*m_session);
@@ -305,17 +312,26 @@ void App::command(const Order& order) {
 	if (order.kind != Order::Kind::Turn) {
 		applyTurn(); // lo que ha girado antes, va antes
 	}
+	if (isInCompany()) { // se cumplirá dentro de unos pasos, a la vez en los dos ordenadores
+		playSoundOf(order);
+		m_company->game()->command(order);
+		return;
+	}
 	m_recording.add(order);
 	obey(order);
 }
 
-// Cumple una orden, sea de quien juega o de una grabación. Devuelve lo mismo que giveOrder.
-bool App::obey(const Order& order) {
+void App::playSoundOf(const Order& order) {
 	if (order.kind == Order::Kind::Hint) {
 		m_sounds.play(Sound::Hint);
 	} else if (order.kind == Order::Kind::Flashlight) {
 		m_sounds.play(Sound::Switch);
 	}
+}
+
+// Cumple una orden, sea de quien juega o de una grabación. Devuelve lo mismo que giveOrder.
+bool App::obey(const Order& order) {
+	playSoundOf(order);
 	return giveOrder(*m_session, order);
 }
 
@@ -359,6 +375,10 @@ void App::saveGhost() const {
 
 void App::finishSession() {
 	m_isRecord = false;
+	if (isInCompany()) { // ni récords ni puntuaciones: los de siempre son de una persona sola
+		openScreen(Screen::Won);
+		return;
+	}
 	readSavedGame();
 	if (m_savedGame && m_savedGame->source == sourceOf()) {
 		SDL_RemovePath(savedGamePath().c_str()); // ya no está a medias
@@ -406,7 +426,7 @@ std::string App::sessionTitle() const {
 	case Origin::Own:
 		break;
 	}
-	return blueprint.name;
+	return isInCompany() ? tr(blueprint.name) : blueprint.name; // quien se une no sabe de dónde ha salido
 }
 
 // El marcador lleva la dificultad en otra línea; en las grabaciones y al terminar, va con el título.
@@ -526,30 +546,30 @@ void App::playEvents(double seconds) {
 		case GameEvent::Caught:
 			m_sounds.play(Sound::Caught);
 			m_notices.showCaught(Harm::Guard);
-			openScreen(Screen::Playing); // por si estaba mirando el mapa
+			closeMap();
 			break;
 		case GameEvent::Crushed:
 			m_sounds.play(Sound::Caught);
 			m_notices.showCaught(Harm::Crusher);
-			openScreen(Screen::Playing);
+			closeMap();
 			break;
 		case GameEvent::BlownUp:
 			m_notices.showCaught(Harm::Blast);
-			openScreen(Screen::Playing);
+			closeMap();
 			break;
 		case GameEvent::Burned:
 			m_notices.showHurt(Harm::Fire);
 			break;
 		case GameEvent::BurnedUp:
 			m_notices.showCaught(Harm::Fire);
-			openScreen(Screen::Playing);
+			closeMap();
 			break;
 		case GameEvent::Poisoned:
 			m_notices.showHurt(Harm::Toxic);
 			break;
 		case GameEvent::Dissolved:
 			m_notices.showCaught(Harm::Toxic);
-			openScreen(Screen::Playing);
+			closeMap();
 			break;
 		case GameEvent::Splashed:
 			m_sounds.play(Sound::Splash);
@@ -567,21 +587,21 @@ void App::playEvents(double seconds) {
 		case GameEvent::Drowned:
 			m_sounds.play(Sound::Choke);
 			m_notices.showCaught(Harm::Water);
-			openScreen(Screen::Playing);
+			closeMap();
 			break;
 		case GameEvent::Scorched:
 			m_notices.showHurt(Harm::Fireball);
 			break;
 		case GameEvent::ShotDown:
 			m_notices.showCaught(Harm::Fireball);
-			openScreen(Screen::Playing);
+			closeMap();
 			break;
 		case GameEvent::Nailed:
 			m_notices.showHurt(Harm::Nails);
 			break;
 		case GameEvent::NailedDown:
 			m_notices.showCaught(Harm::Nails);
-			openScreen(Screen::Playing);
+			closeMap();
 			break;
 		case GameEvent::Mauled:
 			m_sounds.play(Sound::Bite);
@@ -613,7 +633,7 @@ void App::playEvents(double seconds) {
 		case GameEvent::TimeOut:
 			m_sounds.play(Sound::Caught);
 			m_notices.showCaught(Harm::Clock);
-			openScreen(Screen::Playing);
+			closeMap();
 			break;
 		case GameEvent::InvisibilityTaken:
 			m_sounds.play(Sound::Power);
@@ -671,7 +691,7 @@ void App::playEvents(double seconds) {
 		case GameEvent::Suffocated:
 			m_sounds.play(Sound::Cough);
 			m_notices.showCaught(Harm::Gas);
-			openScreen(Screen::Playing);
+			closeMap();
 			break;
 		case GameEvent::ItemLeft:
 			m_notices.showLeftItem();
@@ -719,6 +739,13 @@ void App::playEvents(double seconds) {
 			m_sounds.play(Sound::Friend);
 			break;
 		}
+	}
+}
+
+// Al volver al principio, por si estaba mirando el mapa. En compañía puede ser también en la pausa, y ahí se queda.
+void App::closeMap() {
+	if (m_screen == Screen::Map) {
+		openScreen(Screen::Playing);
 	}
 }
 
@@ -852,7 +879,9 @@ void App::handleEvent(const SDL_Event& event) {
 		if (m_editor) {
 			m_editor->releaseMouse();
 		}
-		pause();
+		if (!isInCompany()) { // ahí no se para: la otra persona sigue jugando
+			pause();
+		}
 		break;
 	case SDL_EVENT_WINDOW_FOCUS_GAINED:
 		// Puede volver de cambiar sus ficheros con otro programa.
@@ -896,7 +925,7 @@ void App::handleEvent(const SDL_Event& event) {
 	case SDL_EVENT_MOUSE_BUTTON_DOWN:
 		if (isMenuScreen() && event.button.button == SDL_BUTTON_LEFT) {
 			const SDL_FPoint point = toCanvas(event.button.x, event.button.y);
-			if ((m_screen != Screen::PlayerName || m_canType) && m_menu.click(point.x, point.y)) {
+			if (((m_screen != Screen::PlayerName && m_screen != Screen::Address) || m_canType) && m_menu.click(point.x, point.y)) {
 				m_sounds.play(Sound::MenuPick);
 			}
 		} else if (isInControl() && event.button.button == SDL_BUTTON_LEFT) {
@@ -979,7 +1008,7 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 		openScreen(Screen::Editor); // la misma tecla prueba el nivel y vuelve
 		return;
 	}
-	if (m_screen == Screen::PlayerName && handleNameKey(key)) {
+	if ((m_screen == Screen::PlayerName && handleNameKey(key)) || (m_screen == Screen::Address && handleAddressKey(key))) {
 		return;
 	}
 	if (key == SDL_SCANCODE_ESCAPE) {
@@ -992,7 +1021,7 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 		saveGame();
 		return;
 	}
-	if (key == SDL_SCANCODE_F3 && (m_screen == Screen::Title || (isInGame && !m_replay && m_origin != Origin::Test))) {
+	if (key == SDL_SCANCODE_F3 && !isTogether() && (m_screen == Screen::Title || (isInGame && !m_replay && m_origin != Origin::Test))) {
 		openSaves(false);
 		return;
 	}
@@ -1130,7 +1159,7 @@ void App::changeView(int step) {
 
 // Los códigos se escriben durante la partida, sin abrir nada, como en DOOM.
 void App::typeCode(SDL_Keycode key) {
-	if (key < SDLK_A || key > SDLK_Z || m_replay) {
+	if (key < SDLK_A || key > SDLK_Z || m_replay || isInCompany()) { // en compañía no valen
 		return;
 	}
 	const std::optional<Cheat> cheat = m_codeReader.type(static_cast<char>(key));
@@ -1183,7 +1212,7 @@ void App::goBack() {
 		}
 		break;
 	case Screen::PlayerName:
-		openScreen(m_newScore ? Screen::Won : Screen::Title);
+		openScreen(m_newScore ? Screen::Won : m_optionsFrom);
 		m_newScore.reset();
 		break;
 	case Screen::Cheats:
@@ -1198,7 +1227,24 @@ void App::goBack() {
 		openScreen(Screen::Editor);
 		break;
 	case Screen::Won:
+		if (isTogether() && !m_company->isHost()) {
+			break; // espera al próximo
+		}
 		openScreen(m_origin == Origin::Test ? Screen::Editor : Screen::Title);
+		break;
+	case Screen::Company:
+		openScreen(Screen::Title);
+		break;
+	case Screen::Join:
+		openScreen(Screen::Company);
+		break;
+	case Screen::Address:
+		openScreen(Screen::Join);
+		break;
+	case Screen::Lobby:
+		if (!isTogether()) { // si están juntas, para irse hay que elegirlo
+			leaveCompany();
+		}
 		break;
 	case Screen::OneRecording:
 		openScreen(Screen::Recordings);
@@ -1369,17 +1415,26 @@ PlayerInput App::readInput() const {
 void App::update(double seconds) {
 	m_time += seconds;
 	m_screenTime += seconds;
+	updateCompany(seconds);
 	updateAmbience();
 	readSticks(seconds);
+	play(seconds);
+	if (m_company) {
+		m_company->send();
+	}
+}
+
+// Lo que toque según la pantalla: escribir, seguir con la partida, con la grabación...
+void App::play(double seconds) {
 	if (m_screen == Screen::Editor && m_editor->isInside()) {
 		const Look turn = readKeyTurn(seconds);
 		m_editor->turnInside(turn.yaw, turn.pitch);
 		m_editor->moveInside(readInput(), seconds);
 	}
-	if (m_screen == Screen::PlayerName) {
+	if (m_screen == Screen::PlayerName || m_screen == Screen::Address) {
 		updateTyping();
 	}
-	if (isMenuScreen()) {
+	if (isMenuScreen() && !isInCompany()) { // en compañía no se para nunca
 		return;
 	}
 	const bool isClosing = m_screen == Screen::Playing && (m_isZoomHeld || m_heldKeys.contains(SDL_SCANCODE_Z));
@@ -1389,15 +1444,21 @@ void App::update(double seconds) {
 		updateReplay(seconds);
 		return;
 	}
-	const Look turn = readKeyTurn(seconds);
-	look(turn.yaw, turn.pitch);
-	if (m_screen == Screen::Review) {
+	if (!isMenuScreen()) {
+		const Look turn = readKeyTurn(seconds);
+		look(turn.yaw, turn.pitch);
+	}
+	if (m_screen == Screen::Review && !isInCompany()) {
 		return; // la partida ya ha terminado
 	}
 	m_notices.update(seconds, *m_session);
 
 	// Se dan todos los pasos de 1/120 s que caben en el tiempo pasado; el resto queda para luego.
 	applyTurn();
+	if (isInCompany()) {
+		playTogether(seconds);
+		return;
+	}
 	const Order step = stepOrder(isInControl() ? readInput() : PlayerInput{});
 	m_pending += seconds * m_cheats.speed / 100;
 	while (m_pending >= kStepSeconds) {
@@ -1494,13 +1555,13 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 			view.height = height * 2 / 3;
 		}
 	} else if (isMap) {
-		const bool showAll = m_screen == Screen::Review || m_cheats.has(Cheat::Map);
+		const bool showAll = m_screen == Screen::Review || seesWholeMap();
 		scene = buildMapScene(*m_session, m_mapLook, m_mapDistance, showAll ? MapScope::WithRest : MapScope::Discovered, m_time);
 	} else {
 		const double clock = m_session->seconds() > 0 ? m_session->seconds() + m_pending : 0; // el fantasma sale a la vez que el jugador
 		const std::optional<Stance> ghost = m_ghost && m_progress.settings.showGhost && !m_replay ? m_ghost->stanceAt(clock) : std::nullopt;
 		scene = buildPlayScene(*m_session, hint, m_progress.settings.view, m_progress.settings.reflections, m_pending / kStepSeconds, m_time, ghost);
-		scene.camera.look = m_replay ? m_replayLook : scene.camera.look;
+		scene.camera.look = shownLook();
 		scene.camera.zoom = zoomFactor();
 		for (Figure& figure : scene.figures) {
 			figure.stance.position[1] -= figure.kind == FigureKind::Held ? 0.8 * m_zoom : 0; // el arma se baja, para que no tape
@@ -1513,9 +1574,34 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 		// Dónde está el jugador.
 		scene.addCube(m_session->position(), 0.26, 0, palette::kPlayer, 2);
 		scene.addPoint(m_session->position(), palette::kPlayer, 0.3);
+		for (int number = 0; number < m_session->playerCount(); ++number) {
+			if (number != m_session->watched()) {
+				scene.addCube(m_session->player(number).position, 0.26, 0, palette::kPartner, 2);
+				scene.addPoint(m_session->player(number).position, palette::kPartner, 0.3);
+			}
+		}
 	}
 	m_renderer.draw(scene, view, static_cast<float>(height) / Canvas::kHeight);
 	return scene.camera;
+}
+
+// Hacia dónde se mira. En compañía, contando lo que ya se ha girado aunque aún no haya llegado a la partida: si no, el ratón iría con
+// retraso.
+Look App::shownLook() const {
+	if (m_replay) {
+		return m_replayLook;
+	}
+	Look look = m_session->look();
+	if (isInCompany()) {
+		const Look turn = m_company->game()->pendingTurn();
+		look.yaw += turn.yaw;
+		look.pitch = std::clamp(look.pitch + turn.pitch, -kPitchLimit, kPitchLimit);
+	}
+	return look;
+}
+
+bool App::seesWholeMap() const {
+	return m_cheats.has(Cheat::Map) && !isInCompany();
 }
 
 // La flecha gira poco a poco hacia donde tiene que señalar. Sin camino, no se ve.
@@ -1547,6 +1633,7 @@ void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 	drawEscapeAlarm(m_canvas, *m_session);
 	drawStatus(m_canvas, *m_session, sessionTitle());
 	drawGuardMarkers(m_canvas, *m_session, camera);
+	drawPartnerMarker(m_canvas, *m_session, m_partner, m_pending / kStepSeconds, camera);
 	if (m_replay) {
 		drawReplayBar();
 	} else if (m_progress.settings.keyLights) {
@@ -1562,7 +1649,7 @@ void App::drawMap(const std::vector<int>& hint) {
 	std::string legend = tr("Green: your route · Blue: ways not taken · {view}: floor by floor · {map}: back");
 	if (isInControl()) {
 		m_canvas.drawMask(static_cast<float>(m_session->maskShare()), m_time);
-		m_floorMap.draw(m_canvas, *m_session, hint, m_cheats.has(Cheat::Map));
+		m_floorMap.draw(m_canvas, *m_session, hint, seesWholeMap());
 		legend = m_session->maze().size[1] == 1 ? tr("Green: your route · {view}: in 3D · {map}: back")
 				 : m_usesGamepad				? tr("Green: your route · D-pad: floor · {view}: in 3D · {map}: back")
 												: tr("Green: your route · Wheel: floor · {view}: in 3D · {map}: back");
@@ -1582,9 +1669,13 @@ void App::drawMap(const std::vector<int>& hint) {
 
 void App::drawNotices() {
 	const std::string& tip = m_session->blueprint().tip;
-	const bool isOurs = m_origin == Origin::Campaign || m_replay; // los de los niveles propios, tal como estén escritos
+	const bool isOurs = m_origin == Origin::Campaign || m_replay || isInCompany(); // los de los niveles propios, tal como estén escritos
 	m_notices.draw(m_canvas, *m_session, isOurs ? tr(tip) : tip, m_gamepad, m_usesGamepad);
 	m_notices.drawNews(m_canvas);
+	constexpr double kPatience = 0.6; // segundos: un tropiezo de la red no merece un aviso
+	if (isInCompany() && m_company->game()->waited() > kPatience) {
+		drawNotice(m_canvas, tr("Waiting for {}...", m_partner), 320);
+	}
 }
 
 std::string App::describe() const {
@@ -1595,6 +1686,16 @@ std::string App::describe() const {
 	}
 	if (m_replay) {
 		text += " grabacion=" + formatTime(m_replay->seconds(), true) + "/" + formatTime(m_replay->length(), true) + (m_isReplayPaused ? " parada" : "") + (m_isReplayBroken ? " rota" : "");
+	}
+	if (m_company) {
+		text += " compañía=" + std::to_string(static_cast<int>(m_company->state())) + " fin=" + std::to_string(static_cast<int>(m_company->end())) + " con=" + m_company->partner();
+	}
+	if (isInCompany()) {
+		const Lockstep& game = *m_company->game();
+		text += " paso=" + std::to_string(game.steps()) + " paradas=" + std::to_string(game.stalls()) + " adelanto=" + std::to_string(game.lead()) + " ping=" + std::to_string(m_company->ping());
+		for (int number = 0; number < m_session->playerCount(); ++number) {
+			text += " celda" + std::to_string(number) + "=" + std::to_string(m_session->player(number).cell);
+		}
 	}
 	if (m_session) {
 		text += " nivel=" + std::to_string(m_levelIndex + 1) + " celda=" + std::to_string(m_session->currentCell()) +

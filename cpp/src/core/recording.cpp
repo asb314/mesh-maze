@@ -41,21 +41,6 @@ bool isPlainChange(const Order& order) {
 	return order.kind == Order::Kind::Weapon && order.a == 0;
 }
 
-// ¿Es una orden que ha podido salir del juego? El fichero lo puede haber cambiado cualquiera.
-bool isSound(const Order& order) {
-	const auto isWithin = [](int value, int most) { return value >= -most && value <= most; };
-	switch (order.kind) {
-	case Order::Kind::Step:
-		return isWithin(order.a, 100) && isWithin(order.b, 100) && order.c >= 0 && order.c < 8 && order.times > 0 && order.times <= kMostSteps;
-	case Order::Kind::Weapon:
-		return order.a >= -1 && order.a <= kWeaponCount;
-	case Order::Kind::Turn:
-		return isWithin(order.a, 100'000'000) && isWithin(order.b, 100'000'000);
-	default:
-		return true;
-	}
-}
-
 // Lee las primeras líneas, hasta la de las órdenes.
 std::optional<Recording> readTop(std::istream& lines) {
 	std::string line;
@@ -88,9 +73,27 @@ std::optional<Recording> readTop(std::istream& lines) {
 
 } // namespace
 
+bool isSound(const Order& order) {
+	const auto isWithin = [](int value, int most) { return value >= -most && value <= most; };
+	switch (order.kind) {
+	case Order::Kind::Step:
+		return isWithin(order.a, 100) && isWithin(order.b, 100) && order.c >= 0 && order.c < 8 && order.times > 0 && order.times <= kMostSteps;
+	case Order::Kind::Weapon:
+		return order.a >= -1 && order.a <= kWeaponCount;
+	case Order::Kind::Turn:
+		return isWithin(order.a, 100'000'000) && isWithin(order.b, 100'000'000);
+	default:
+		return true;
+	}
+}
+
 Order stepOrder(const PlayerInput& input) {
 	const int buttons = (input.up ? ButtonUp : 0) | (input.down ? ButtonDown : 0) | (input.fire ? ButtonFire : 0);
 	return {Order::Kind::Step, roundTo(input.forward, kInputPrecision), roundTo(input.right, kInputPrecision), buttons};
+}
+
+PlayerInput inputOf(const Order& step) {
+	return {step.a / kInputPrecision, step.b / kInputPrecision, (step.c & ButtonUp) != 0, (step.c & ButtonDown) != 0, (step.c & ButtonFire) != 0};
 }
 
 Order turnOrder(Look& turn) {
@@ -98,6 +101,10 @@ Order turnOrder(Look& turn) {
 	turn.yaw -= order.a / kTurnPrecision;
 	turn.pitch -= order.b / kTurnPrecision;
 	return order;
+}
+
+Look turnOf(const Order& turn) {
+	return {turn.a / kTurnPrecision, turn.b / kTurnPrecision};
 }
 
 Order cheatsOrder(const Cheats& cheats) {
@@ -111,13 +118,10 @@ Order cheatsOrder(const Cheats& cheats) {
 bool giveOrder(Session& session, const Order& order) {
 	switch (order.kind) {
 	case Order::Kind::Step:
-		session.step(
-			{order.a / kInputPrecision, order.b / kInputPrecision, (order.c & ButtonUp) != 0, (order.c & ButtonDown) != 0, (order.c & ButtonFire) != 0},
-			kStepSeconds
-		);
+		session.step(inputOf(order), kStepSeconds);
 		break;
 	case Order::Kind::Turn:
-		session.turn(order.a / kTurnPrecision, order.b / kTurnPrecision);
+		session.turn(turnOf(order).yaw, turnOf(order).pitch);
 		break;
 	case Order::Kind::Hint:
 		session.showHint();

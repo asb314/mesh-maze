@@ -24,7 +24,7 @@ int nearestDirection(const Vec3& arrow) {
 
 // Etiqueta sobre un punto del laberinto, con lo lejos que está. Fuera de la pantalla se pega al borde.
 void drawMarker(Canvas& canvas, const Camera& camera, const Vec3& point, const char* name, Rgba color, bool isAiming = false) {
-	char text[48];
+	char text[96];
 	std::snprintf(text, sizeof(text), "%s · %.1f", name, length(point - camera.eye));
 	const float width = std::max(104.0f, canvas.textWidth(text, 15) + 20);
 	const Matrix matrix = viewProjectionOf(camera, canvas.width() / Canvas::kHeight);
@@ -544,6 +544,15 @@ const char* nameGoal(const Session& session) {
 void drawGoalMarker(Canvas& canvas, const Session& session, const Camera& camera) {
 	const Vec3 goal = centerOf(session.maze().cellOf(session.goal()));
 	drawMarker(canvas, camera, goal, tr(nameGoal(session)), palette::kGold, session.weapon().has_value());
+}
+
+void drawPartnerMarker(Canvas& canvas, const Session& session, const std::string& name, double blend, const Camera& camera) {
+	for (int number = 0; number < session.playerCount(); ++number) {
+		if (number != session.watched()) {
+			const Color3& color = palette::kPartner;
+			drawMarker(canvas, camera, session.bodyAt(number, blend) + Vec3{0, 0.4, 0}, name.c_str(), {color[0], color[1], color[2]}, session.weapon().has_value());
+		}
+	}
 }
 
 // La puerta de color a la que tiene que ver el final del camino: por su llave, por su palanca o porque la cruza. Sin

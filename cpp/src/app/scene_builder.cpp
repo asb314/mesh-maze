@@ -1164,20 +1164,32 @@ void sinkFigures(std::vector<Figure>& figures, const Session& session) {
 	}
 }
 
-// El jugador, para los espejos. Al que nadie puede ver tampoco se ve él.
-void addSelf(Scene& scene, const Session& session, double blend) {
-	if (session.isUnseen()) {
-		return;
-	}
+// Las personas que juegan. A la que mira, solo en los espejos. A quien nadie puede ver tampoco se le ve el reflejo, pero la otra persona
+// sí la adivina.
+void addPlayers(Scene& scene, const Session& session, double blend) {
 	constexpr double kStrideSpeed = 1.2; // celdas por segundo a las que ya da pasos enteros
-	const double speed = length(session.positionAt(1) - session.positionAt(0)) / kStepSeconds;
-	scene.reflectedFigures.push_back({
-		.kind = FigureKind::Player,
-		.isFloating = !session.hasGravity(),
-		.stance = {.position = session.bodyAt(blend), .yaw = session.look().yaw, .walked = session.walked(), .stride = std::min(1.0, speed / kStrideSpeed)},
-		.isGesturing = session.isFlashing(),
-		.light = session.isFlashing() ? 1 : std::max(roomLightAt(session, session.position()), 0.12),
-	});
+	constexpr double kTooClose = 0.3;	 // al empezar están casi en el mismo sitio, y taparía toda la vista
+	for (int number = 0; number < session.playerCount(); ++number) {
+		const Player& player = session.player(number);
+		const bool isSelf = number == session.watched();
+		const bool isUnseen = isSelf ? session.isUnseen() : player.powerLeft[static_cast<int>(Power::Invisibility)] > 0;
+		const Vec3 position = session.bodyAt(number, blend);
+		if (isSelf ? isUnseen : length(player.positionAt(blend) - scene.camera.eye) < kTooClose) {
+			continue;
+		}
+		const double speed = length(player.positionAt(1) - player.positionAt(0)) / kStepSeconds;
+		const bool isShooting = player.shotAge < kFlashSeconds && traitsOf(player.weapon).reach == 0;
+		const double glow = player.isFlashlightOn ? 0.45 : 0.12; // con la linterna encendida se ve de lejos
+		(isSelf ? scene.reflectedFigures : scene.figures).push_back({
+			.kind = FigureKind::Player,
+			.variant = isSelf ? 0 : 1,
+			.isFloating = !session.hasGravity(),
+			.stance = {.position = position, .yaw = player.look.yaw, .walked = player.walked, .stride = std::min(1.0, speed / kStrideSpeed)},
+			.isGesturing = isShooting,
+			.light = isShooting ? 1 : std::max(roomLightAt(session, player.position), glow),
+			.opacity = isUnseen ? 0.35 : 1,
+		});
+	}
 }
 
 void addHintPath(Scene& scene, const Session& session, const std::vector<int>& path, const Vec3& offset, double lineWidth) {
@@ -1234,7 +1246,7 @@ Scene buildPlayScene(
 	addDoors(scene, session);
 	addWindows(scene, session);
 	addMirrors(scene, session);
-	addSelf(scene, session, blend);
+	addPlayers(scene, session, blend);
 	addKeys(scene, session, time, showEveryCell);
 	addTeleports(scene, session, time, showEveryCell);
 	if (!session.hasFlashlight()) {

@@ -22,7 +22,6 @@ namespace {
 
 constexpr double kPi = std::numbers::pi;
 // No se deja mirar recto arriba o abajo: ahí «adelante» deja de tener sentido.
-constexpr double kPitchLimit = 1.55;
 // A esta distancia se coge un cristal.
 constexpr double kReach = 0.48;
 // Y a esta del centro de su celda, en x y en z, lleva un teletransporte: en un pasillo no se puede esquivar.

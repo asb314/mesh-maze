@@ -130,6 +130,12 @@ void FloorMap::draw(Canvas& canvas, const Session& session, const std::vector<in
 			marks.arrows.push_back({guard.position(), guard.stanceAt(1).yaw, palette::kRed});
 		}
 	}
+	for (int number = 0; number < session.playerCount(); ++number) {
+		const Color3& color = palette::kPartner;
+		if (number != session.watched()) {
+			marks.arrows.push_back({session.player(number).position, session.player(number).look.yaw, {color[0], color[1], color[2]}});
+		}
+	}
 	marks.arrows.push_back({session.position(), session.look().yaw, {1, 1, 1}});
 	m_plan.draw(canvas, describeKnown(session, showAll), m_floor, marks);
 	if (maze.size[1] > 1) {

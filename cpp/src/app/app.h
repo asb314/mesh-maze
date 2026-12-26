@@ -17,6 +17,7 @@
 #include "core/session.h"
 #include "core/talk.h"
 #include "core/thing_sound.h"
+#include "net/company.h"
 #include "render/canvas.h"
 #include "render/renderer.h"
 
@@ -53,6 +54,10 @@ enum class Screen {
 	Saves,		  // las partidas guardadas: seguir una o, si no caben más, elegir cuál se sustituye
 	PlayerName,	  // escribir el nombre: al acabar, para la tabla, o desde el menú principal
 	Scores,		  // las tablas de puntuaciones
+	Company,	  // jugar con otra persona en red: crear una partida o unirse
+	Join,		  // las que hay en la red
+	Address,	  // escribir la dirección de una que no sale
+	Lobby,		  // esperar a la otra persona, o a que elija laberinto; también, por qué se ha cortado
 };
 
 // De dónde ha salido el laberinto que se está jugando.
@@ -65,13 +70,14 @@ enum class Origin {
 };
 
 // Junta todas las piezas: recibe el teclado, el ratón y el mando, avanza la partida y manda dibujar.
-// Está en cinco ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), replay_screens.cpp (las
-// grabaciones), save_screens.cpp (las partidas guardadas) y score_screens.cpp (los nombres y las puntuaciones). El editor de niveles va aparte, en EditorScreen.
+// Está en seis ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), replay_screens.cpp (las
+// grabaciones), save_screens.cpp (las partidas guardadas), score_screens.cpp (los nombres y las puntuaciones) y company_screens.cpp (jugar
+// con otra persona). El editor de niveles va aparte, en EditorScreen.
 class App {
 public:
 	// `savePath` es el fichero del progreso; los niveles propios van en una carpeta a su lado. Vacío, no se
-	// guarda nada.
-	App(SDL_Window* window, const std::string& savePath);
+	// guarda nada. Con `isLocal`, solo se juega en compañía dentro de este ordenador (ver Connection::host).
+	App(SDL_Window* window, const std::string& savePath, bool isLocal = false);
 
 	// El bucle principal (main.cpp) llama a estas tres en cada fotograma, en este orden.
 	void handleEvent(const SDL_Event& event);
@@ -79,6 +85,8 @@ public:
 	void draw();
 
 	bool isRunning() const { return m_isRunning; }
+	// Hay otra persona al otro lado: un guion no puede ir más deprisa que el reloj.
+	bool needsRealTime() const { return m_company || m_finder; }
 	// Estado en una línea, para las pruebas con guion.
 	std::string describe() const;
 
@@ -103,6 +111,7 @@ private:
 	bool handleEditorEvent(const SDL_Event& event);
 	void answerEditor();
 	void playEvents(double seconds);
+	void closeMap();
 	void showBrokenProps();
 	void playRecordings(const std::vector<GameEvent>& events, double seconds);
 	void updateAmbience();
@@ -117,9 +126,10 @@ private:
 	void closeEditor();
 	void startSession(const Blueprint& blueprint);
 	void raiseWalls(const Session& session);
-	void prepareSession(const Blueprint& blueprint);
+	void prepareSession(const Blueprint& blueprint, int players = 1, int me = 0);
 	void listenAnew();
 	void command(const Order& order);
+	void playSoundOf(const Order& order);
 	bool obey(const Order& order);
 	void applyTurn();
 	void pause();
@@ -128,9 +138,13 @@ private:
 	void goBack();
 	void save() const;
 	void applySettings();
+	void play(double seconds);
+	Look shownLook() const;
+	bool seesWholeMap() const;
 	bool isMenuScreen() const;
 	bool isInControl() const;
 	std::string campaignId() const;
+	bool areLevelsOpen() const;
 	std::vector<int> listedLevels(int chapter) const;
 	int countChapters() const;
 	std::string ghostPath() const;
@@ -157,6 +171,10 @@ private:
 	void buildFreeMazeMenu();
 	void buildWonMenu();
 	void buildPausedMenu();
+	MenuItem skillItem();
+	MenuItem ownLevelsItem();
+	MenuItem nameItem();
+	MenuItem scoresItem();
 	void buildOwnLevelsMenu();
 	void buildOwnLevelMenu();
 	void openOwnLevel(const std::string& path);
@@ -233,6 +251,34 @@ private:
 	void drawScores();
 	void drawScoreRows(const std::vector<Score>& scores, int marked, float top);
 
+	// company_screens.cpp
+	bool isTogether() const;
+	bool isInCompany() const;
+	void hostCompany();
+	void joinCompany(const std::string& address, int port);
+	void updateCompany(double seconds);
+	void beginTogether(const Company::SharedMaze& maze);
+	void playTogether(double seconds);
+	void leaveCompany();
+	std::string ownName(int number) const;
+	void typeAddress(const std::string& text);
+	bool handleAddressKey(SDL_Scancode key);
+	void acceptAddress();
+	MenuItem partItem();
+	void buildCompanyMenu();
+	void buildJoinMenu();
+	void buildAddressMenu();
+	void buildLobbyMenu();
+	void buildTogetherTitleMenu();
+	void buildTogetherPausedMenu();
+	void buildTogetherWonMenu();
+	std::string describeEnd() const;
+	void drawHeading(const std::string& title, const std::vector<std::string>& lines);
+	void drawCompany();
+	void drawJoin();
+	void drawAddress();
+	void drawLobby();
+
 	static constexpr int kFileColumns = 5; // las casillas de «Mis niveles» y de «Grabaciones»
 
 	SDL_Window* m_window;
@@ -247,7 +293,7 @@ private:
 	ScoreTable m_scores;
 
 	Screen m_screen = Screen::Title;
-	Screen m_optionsFrom = Screen::Title; // a dónde se vuelve desde Opciones, Ayuda, las partidas guardadas y las puntuaciones
+	Screen m_optionsFrom = Screen::Title; // a dónde se vuelve desde Opciones, Ayuda, el nombre, las partidas guardadas y las puntuaciones
 	Menu m_menu;
 	bool m_isRunning = true;
 	double m_time = 0;		 // segundos desde que se abrió el juego
@@ -295,7 +341,12 @@ private:
 	Cheats m_cheats;
 	CheatCodeReader m_codeReader;
 	NoticeBoard m_notices;
-	std::string m_partner;				 // el nombre de la otra persona, si son dos
+	bool m_isLocal;						 // solo dentro de este ordenador
+	std::unique_ptr<Company> m_company;	 // la otra persona, si se juega en compañía
+	std::unique_ptr<Finder> m_finder;	 // mientras se buscan partidas en la red
+	std::string m_partner;				 // cómo se llama la otra persona
+	std::string m_ownAddresses;			 // las de este ordenador, para que se las diga
+	std::string m_typedAddress;
 	Talk m_talk;							// quién habla
 	std::optional<CryListener> m_cries;		// quién grita
 	std::optional<ThingListener> m_things; // y qué puertas, ascensores y objetos suenan

@@ -23,6 +23,11 @@ KEYS
 	F11                full screen
 	An Xbox-style gamepad works too.
 
+WITH ANOTHER PERSON
+	Two people can play the same maze, each on their own computer, on the same network, both with this version. One chooses "Play
+	together", "Create a game"; the other, "Play together", "Join a game". If Windows asks, let Mesh Maze through on private
+	networks.
+
 LANGUAGE / IDIOMA
 	The game starts in English. Para ponerlo en español: Options, Language.
 
@@ -39,6 +44,8 @@ LICENSES
 	The drawings of the creatures, the weapons and the barrels are from the Freedoom project,
 	https://freedoom.github.io, under the BSD license in "licenses\freedoom". So are the cries of the monsters and many of the
 	noises. The voices are synthetic. Where each sound comes from is in "licenses\sounds".
+
+	Playing over the network uses ENet, http://enet.bespin.org, under the MIT license in "licenses\enet".
 
 	The DLL files are free libraries, unmodified, as built by the MSYS2 project. Their licenses are in the
 	"licenses" folder and their source code is at https://packages.msys2.org.

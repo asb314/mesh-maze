@@ -80,7 +80,27 @@ if(NOT MSVC)
 	target_compile_options(mesh_maze_core PUBLIC -ffp-contract=off)
 endif()
 
-# 2. Las pruebas.
+# 2. Jugar en red. Lo que no necesita conexión va aparte (lockstep), para poder probarlo con una red de mentira.
+find_path(ENET_INCLUDE_DIR enet/enet.h REQUIRED)
+if(MINGW)
+	find_library(ENET_LIBRARY libenet.a REQUIRED) # dentro del exe: una DLL menos
+else()
+	find_library(ENET_LIBRARY enet REQUIRED)
+endif()
+add_library(mesh_maze_net STATIC
+	src/net/lockstep.cpp
+	src/net/connection.cpp
+	src/net/finder.cpp
+	src/net/company.cpp
+)
+target_include_directories(mesh_maze_net PRIVATE ${ENET_INCLUDE_DIR})
+target_link_libraries(mesh_maze_net PUBLIC mesh_maze_core PRIVATE ${ENET_LIBRARY})
+if(WIN32)
+	target_link_libraries(mesh_maze_net PRIVATE ws2_32 winmm iphlpapi)
+endif()
+target_compile_options(mesh_maze_net PRIVATE ${MESH_MAZE_WARNINGS})
+
+# 3. Las pruebas.
 enable_testing()
 add_executable(mesh_maze_tests
 	tests/test_main.cpp
@@ -123,6 +143,8 @@ add_executable(mesh_maze_tests
 	tests/friend_tests.cpp
 	tests/survivor_tests.cpp
 	tests/company_tests.cpp
+	tests/lockstep_tests.cpp
+	tests/connection_tests.cpp
 	tests/security_camera_tests.cpp
 	tests/lift_tests.cpp
 	tests/power_tests.cpp
@@ -159,7 +181,7 @@ add_executable(mesh_maze_tests
 	src/render/reflection.cpp
 	src/render/shape.cpp
 )
-target_link_libraries(mesh_maze_tests PRIVATE mesh_maze_core)
+target_link_libraries(mesh_maze_tests PRIVATE mesh_maze_core mesh_maze_net)
 target_include_directories(mesh_maze_tests PRIVATE third_party tests)
 target_compile_options(mesh_maze_tests PRIVATE ${MESH_MAZE_WARNINGS})
 # Una prueba busca en el código los textos sin traducir.
@@ -170,7 +192,7 @@ if(MINGW)
 endif()
 add_test(NAME mesh_maze_tests COMMAND mesh_maze_tests)
 
-# 3. El juego.
+# 4. El juego.
 if(MESH_MAZE_BUILD_APP)
 	find_package(SDL3 CONFIG REQUIRED)
 	find_package(SDL3_ttf CONFIG REQUIRED)
@@ -220,6 +242,7 @@ if(MESH_MAZE_BUILD_APP)
 		src/app/replay_screens.cpp
 		src/app/save_screens.cpp
 		src/app/score_screens.cpp
+		src/app/company_screens.cpp
 		src/app/scene_builder.cpp
 		src/app/screens.cpp
 		src/app/script.cpp
@@ -242,7 +265,7 @@ if(MESH_MAZE_BUILD_APP)
 		${MESH_MAZE_SPRITES}
 		${MESH_MAZE_SOUNDS}
 	)
-	target_link_libraries(mesh_maze PRIVATE mesh_maze_core SDL3_ttf::SDL3_ttf SDL3::SDL3 OpenGL::GL PNG::PNG)
+	target_link_libraries(mesh_maze PRIVATE mesh_maze_core mesh_maze_net SDL3_ttf::SDL3_ttf SDL3::SDL3 OpenGL::GL PNG::PNG)
 	target_compile_options(mesh_maze PRIVATE ${MESH_MAZE_WARNINGS})
 	if(WIN32)
 		enable_language(RC)
@@ -267,7 +290,7 @@ if(MESH_MAZE_BUILD_APP)
 		)
 	endif()
 
-	# 4. El ZIP para pasar el juego a otra persona: `cpack --preset release`.
+	# 5. El ZIP para pasar el juego a otra persona: `cpack --preset release`.
 	if(MINGW)
 		install(TARGETS mesh_maze
 			RUNTIME_DEPENDENCIES
@@ -281,6 +304,7 @@ if(MESH_MAZE_BUILD_APP)
 		install(FILES ../LICENSE DESTINATION . RENAME LICENSE.txt)
 		install(FILES assets/sprites/LICENSE.txt DESTINATION licenses/freedoom)
 		install(FILES assets/sounds/LICENSE.txt DESTINATION licenses/sounds)
+		install(FILES third_party/enet/LICENSE.txt DESTINATION licenses/enet) # va dentro del exe, y MSYS2 no la trae
 		# Las licencias de esas DLL, que piden ir con ellas. Si cambia alguna DLL, revisar la lista.
 		foreach(name IN ITEMS
 			SDL3 SDL3_ttf brotli bzip2 freetype gcc-libs gettext-runtime glib2 graphite2 harfbuzz libiconv libpng pcre2

@@ -125,10 +125,18 @@ void App::openScreen(Screen screen) {
 	if (screen != Screen::Playing && screen != Screen::Map) {
 		m_replay.reset();
 	}
-	const Screen withoutSession[] = {Screen::Title, Screen::OwnLevels, Screen::OwnLevel, Screen::Recordings, Screen::OneRecording};
+	const Screen withoutSession[] = {Screen::Title, Screen::OwnLevels, Screen::OwnLevel, Screen::Recordings, Screen::OneRecording, Screen::Company, Screen::Join, Screen::Address, Screen::Lobby};
 	if (std::find(std::begin(withoutSession), std::end(withoutSession), screen) != std::end(withoutSession)) {
 		m_session.reset();
+		if (m_company) {
+			m_company->stop(); // la otra persona espera a que se elija otro
+		}
 		showBackdrop();
+	}
+	if (screen != Screen::Join) {
+		m_finder.reset();
+	} else if (!m_finder) {
+		m_finder = std::make_unique<Finder>(kSearchPort, m_isLocal);
 	}
 	m_isRemoving = false;
 	m_isFirePending = false; // un clic de antes no dispara al volver
@@ -142,7 +150,7 @@ void App::openScreen(Screen screen) {
 	m_isMouseAwake = false;
 	m_restX = -1;
 	captureMouse();
-	if (screen == Screen::PlayerName) { // SDL solo manda letras escritas mientras se le pide
+	if (screen == Screen::PlayerName || screen == Screen::Address) { // SDL solo manda letras escritas mientras se le pide
 		startTyping();
 		SDL_StartTextInput(m_window);
 	} else if (screen != Screen::Editor) {
@@ -159,6 +167,10 @@ void App::buildMenu() {
 	};
 	switch (m_screen) {
 	case Screen::Title: {
+		if (isTogether()) {
+			buildTogetherTitleMenu();
+			break;
+		}
 		const int next = m_progress.nextLevel();
 		readSavedGame();
 		std::vector<MenuItem> items;
@@ -174,18 +186,11 @@ void App::buildMenu() {
 			items.push_back(loadItem());
 		}
 		items.insert(items.end(), {
-			{tr("Difficulty"), {}, nameSkill(m_progress.skill), [this](int step) {
-				 m_progress.skill = cycle(m_progress.skill, step, kSkillCount);
-				 save();
-				 buildMenu();
-			 }},
+			skillItem(),
 			{tr("Random maze"), open(Screen::FreeMaze)},
 			{tr("Maze of the day"), [this] { startDailyMaze(); }},
-			{tr("My levels"), [this] {
-				 m_library.refresh();
-				 m_page = 0;
-				 openScreen(Screen::OwnLevels);
-			 }},
+			{tr("Play together"), open(Screen::Company)},
+			ownLevelsItem(),
 			{tr("Recordings"), [this] {
 				 m_recordings.refresh();
 				 m_page = 0;
@@ -194,8 +199,8 @@ void App::buildMenu() {
 			{tr("Options"), openAndReturn(Screen::Options)},
 			{tr("How to play"), openAndReturn(Screen::Help)},
 			{tr("Quit"), [this] { m_isRunning = false; }},
-			{tr("Name: {}", m_progress.player.empty() ? "—" : m_canvas.shorten(m_progress.player, 21, 130)), open(Screen::PlayerName)},
-			{tr("Best scores"), [this] { openScores(""); }},
+			nameItem(),
+			scoresItem(),
 		});
 		m_menu.setItems(items);
 		break;
@@ -204,7 +209,7 @@ void App::buildMenu() {
 		std::vector<MenuItem> items;
 		for (const int i : listedLevels(m_chapter)) {
 			MenuItem item{tr(campaignLevels()[i].name), [this, i] { startLevel(i); }};
-			item.enabled = m_progress.isUnlocked(i) || m_cheats.has(Cheat::Levels);
+			item.enabled = m_progress.isUnlocked(i) || areLevelsOpen();
 			items.push_back(item);
 		}
 		for (int i = 0; i < countChapters(); ++i) { // y las pestañas, para el ratón
@@ -237,6 +242,18 @@ void App::buildMenu() {
 	case Screen::Scores:
 		buildScoresMenu();
 		break;
+	case Screen::Company:
+		buildCompanyMenu();
+		break;
+	case Screen::Join:
+		buildJoinMenu();
+		break;
+	case Screen::Address:
+		buildAddressMenu();
+		break;
+	case Screen::Lobby:
+		buildLobbyMenu();
+		break;
 	case Screen::Help:
 		m_menu.setItems({{tr("Back"), [this] { goBack(); }}});
 		break;
@@ -265,12 +282,41 @@ void App::buildMenu() {
 }
 
 // Opciones, Ayuda, las partidas guardadas y las puntuaciones se abren desde varios sitios, y al cerrarlas se vuelve al que era.
+// Las opciones del menú principal que también están cuando se juega en compañía.
+MenuItem App::skillItem() {
+	return {tr("Difficulty"), {}, nameSkill(m_progress.skill), [this](int step) {
+				m_progress.skill = cycle(m_progress.skill, step, kSkillCount);
+				save();
+				buildMenu();
+			}};
+}
+
+MenuItem App::ownLevelsItem() {
+	return {tr("My levels"), [this] {
+				m_library.refresh();
+				m_page = 0;
+				openScreen(Screen::OwnLevels);
+			}};
+}
+
+MenuItem App::nameItem() {
+	return {tr("Name: {}", m_progress.player.empty() ? "—" : m_canvas.shorten(m_progress.player, 21, 130)), [this] { openAside(Screen::PlayerName); }};
+}
+
+MenuItem App::scoresItem() {
+	return {tr("Best scores"), [this] { openScores(""); }};
+}
+
 void App::openAside(Screen screen) {
 	m_optionsFrom = m_screen;
 	openScreen(screen);
 }
 
 void App::buildPausedMenu() {
+	if (isInCompany()) {
+		buildTogetherPausedMenu();
+		return;
+	}
 	std::vector<MenuItem> items = {
 		{tr("Continue"), [this] { openScreen(Screen::Playing); }},
 		{tr("Restart"), [this] { restartSession(); }},
@@ -306,7 +352,7 @@ void App::buildOptionsMenu() {
 			buildMenu();
 		};
 	};
-	m_menu.setItems({
+	std::vector<MenuItem> items = {
 		{tr("Language"), {}, kLanguageNames[static_cast<int>(settings.language)], apply([](Settings& s, int step) {
 			 s.language = cycle(s.language, step, kLanguageCount);
 		 })},
@@ -343,9 +389,12 @@ void App::buildOptionsMenu() {
 		{tr("Full screen"), {}, yesOrNo(settings.fullscreen), apply([](Settings& s, int) {
 			 s.fullscreen = !s.fullscreen;
 		 })},
-		{tr("Cheats"), [this] { openScreen(Screen::Cheats); }},
-		{tr("Back"), [this] { goBack(); }},
-	});
+	};
+	if (!isTogether()) { // en compañía no valen
+		items.push_back({tr("Cheats"), [this] { openScreen(Screen::Cheats); }});
+	}
+	items.push_back({tr("Back"), [this] { goBack(); }});
+	m_menu.setItems(items);
 }
 
 void App::buildCheatsMenu() {
@@ -537,6 +586,10 @@ void App::buildFreeMazeMenu() {
 }
 
 void App::buildWonMenu() {
+	if (isInCompany()) {
+		buildTogetherWonMenu();
+		return;
+	}
 	std::vector<MenuItem> items;
 	if (m_origin == Origin::Test) {
 		items.push_back({tr("Back to the editor"), [this] { openScreen(Screen::Editor); }});
@@ -748,6 +801,18 @@ void App::drawScreen() {
 	case Screen::Scores:
 		drawScores();
 		break;
+	case Screen::Company:
+		drawCompany();
+		break;
+	case Screen::Join:
+		drawJoin();
+		break;
+	case Screen::Address:
+		drawAddress();
+		break;
+	case Screen::Lobby:
+		drawLobby();
+		break;
 	case Screen::EditorExit:
 		m_canvas.drawText(tr("There are unsaved changes"), 40, middle, 170, palette::kText, Align::Center);
 		m_menu.placeRows(middle, 270, 360);
@@ -755,6 +820,9 @@ void App::drawScreen() {
 		break;
 	case Screen::Paused:
 		m_canvas.drawText(tr("Paused"), 48, middle, 120, palette::kText, Align::Center);
+		if (isInCompany()) {
+			m_canvas.drawText(tr("The game goes on: {} is still playing", m_partner), 19, middle, 178, palette::kTextDim, Align::Center);
+		}
 		m_menu.placeRows(middle, 206, 360, 616);
 		m_menu.drawRows(m_canvas);
 		drawChallenges(620);
@@ -790,6 +858,9 @@ void App::drawTitle() {
 	if (m_savedGame && m_menu.selected() == 0) {
 		subtitle = m_savedGame->title + " · " + formatTime(m_savedGame->seconds);
 	}
+	if (isTogether() && !isOnSkill) {
+		subtitle = tr("You are playing with {}: choose a maze for both", m_partner);
+	}
 	m_canvas.drawText(subtitle, 22, middle, 152, palette::kTextDim, Align::Center);
 	m_menu.placeRows(middle, 206, 360, 626, 2);
 	const int last = static_cast<int>(m_menu.items().size()) - 1; // el nombre y las puntuaciones van abajo, uno al lado del otro
@@ -803,6 +874,11 @@ void App::drawTitle() {
 		m_canvas.fillRect({middle + 48, 631, 15, 15}, palette::kMedal, 7.5f);
 		m_canvas.drawText(std::to_string(medals), 24, middle + 70, 622, palette::kMedal);
 	}
+}
+
+// En compañía se puede elegir cualquiera: cada persona irá por un nivel distinto.
+bool App::areLevelsOpen() const {
+	return m_cheats.has(Cheat::Levels) || isTogether();
 }
 
 // Los diez laberintos de ese nivel que salen en la lista. Los ocultos, cuando se han encontrado, o con el truco que los abre todos.
@@ -871,7 +947,7 @@ void App::drawLevels() {
 		m_menu.place(count + i, rect);
 		const bool isHere = i == m_chapter;
 		m_canvas.fillRect(rect, isHere || count + i == m_menu.selected() ? palette::kButtonSelected : palette::kButton, 9);
-		const bool isOpen = m_progress.isUnlocked(i * kMazesPerChapter) || m_cheats.has(Cheat::Levels);
+		const bool isOpen = m_progress.isUnlocked(i * kMazesPerChapter) || areLevelsOpen();
 		m_canvas.drawTextIn(rect, m_menu.items()[count + i].label, 19, isHere ? palette::kGold : isOpen ? palette::kText : palette::kTextOff);
 	}
 
@@ -1120,7 +1196,7 @@ void App::drawWon() {
 		m_canvas.drawText(count, 19, middle, y - 4, isAll ? palette::kGold : palette::kTextDim, Align::Center);
 		y += 24;
 	}
-	const int streak = m_origin == Origin::Daily ? m_progress.streakOn(m_day) : 0;
+	const int streak = m_origin == Origin::Daily && !isInCompany() ? m_progress.streakOn(m_day) : 0;
 	if (streak > 1) {
 		m_canvas.drawText(tr("{} days in a row · Your longest streak: {}", streak, m_progress.daily.bestStreak), 19, middle, y + 6, palette::kGreen, Align::Center);
 	} else if (m_isRecord) {
@@ -1131,6 +1207,9 @@ void App::drawWon() {
 
 	m_menu.placeRows(middle, 398, 360, 694);
 	m_menu.drawRows(m_canvas);
+	if (isTogether() && !m_company->isHost()) {
+		m_canvas.drawText(tr("{} is choosing the next maze", m_partner), 19, middle, 650, palette::kTextDim, Align::Center);
+	}
 
 	// Destello dorado al llegar, que se apaga en un segundo.
 	const float flash = std::max(0.0f, 1 - elapsed / 0.9f);

@@ -4,6 +4,7 @@
 //     mesh_maze                          jugar
 //     mesh_maze --data progress.txt      guardar el progreso en ese fichero
 //     mesh_maze --script script.txt      probar el juego con un guion (ver app/script.h)
+//     mesh_maze --local                  jugar en compañía solo dentro de este ordenador, con dos ventanas: así no pregunta el cortafuegos
 #include "app/app.h"
 #include "app/script.h"
 #include "app/text_file.h"
@@ -28,16 +29,20 @@ using namespace meshmaze;
 struct Arguments {
 	std::string dataPath;
 	std::string scriptPath;
+	bool isLocal = false;
 };
 
 Arguments readArguments(int argc, char* argv[]) {
 	Arguments arguments;
-	for (int i = 1; i + 1 < argc; ++i) {
+	for (int i = 1; i < argc; ++i) {
 		const std::string name = argv[i];
-		if (name == "--data") {
+		const bool hasValue = i + 1 < argc;
+		if (name == "--data" && hasValue) {
 			arguments.dataPath = argv[++i];
-		} else if (name == "--script") {
+		} else if (name == "--script" && hasValue) {
 			arguments.scriptPath = argv[++i];
+		} else if (name == "--local") {
+			arguments.isLocal = true;
 		}
 	}
 	// Un guion no toca el progreso de verdad: solo guarda si se le dice dónde.
@@ -73,7 +78,7 @@ void saveShot(SDL_Window* window, const std::string& path) {
 }
 
 void runGame(SDL_Window* window, const Arguments& arguments) {
-	App app(window, arguments.dataPath);
+	App app(window, arguments.dataPath, arguments.isLocal);
 	Uint64 previous = SDL_GetTicksNS();
 	while (app.isRunning()) {
 		SDL_Event event;
@@ -98,7 +103,7 @@ void runScript(SDL_Window* window, const Arguments& arguments) {
 	if (!commands) {
 		fail("Cannot read " + arguments.scriptPath);
 	}
-	App app(window, arguments.dataPath);
+	App app(window, arguments.dataPath, arguments.isLocal);
 	Script script(*commands);
 	const Script::Actions actions = {
 		[&](const std::string& path) { saveShot(window, path); },
@@ -109,6 +114,7 @@ void runScript(SDL_Window* window, const Arguments& arguments) {
 		},
 	};
 	app.draw();
+	Uint64 next = 0; // cuándo toca el próximo fotograma, si hay otra persona al otro lado
 	while (app.isRunning() && script.advance(actions, kFrameSeconds)) {
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {
@@ -116,6 +122,12 @@ void runScript(SDL_Window* window, const Arguments& arguments) {
 		}
 		app.update(kFrameSeconds);
 		app.draw();
+		if (app.needsRealTime()) {
+			const auto frame = static_cast<Uint64>(kFrameSeconds * 1e9);
+			const Uint64 now = SDL_GetTicksNS();
+			next = std::max(next + frame, now);
+			SDL_DelayPrecise(next - now);
+		}
 	}
 	if (glGetError() != GL_NO_ERROR) {
 		std::puts("ERROR de OpenGL");

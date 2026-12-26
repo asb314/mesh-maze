@@ -17,6 +17,7 @@ inline constexpr Color3 kCross = {0.25f, 0.85f, 0.4f}; // la de los botiquines
 inline constexpr Color3 kFlashlight = {0.95f, 0.97f, 1.0f};
 inline constexpr Color3 kLadder = {0.9f, 0.62f, 0.28f};
 inline constexpr Color3 kPlayer = {0.3f, 1.0f, 0.65f};
+inline constexpr Color3 kPartner = {0.35f, 0.72f, 1.0f}; // la otra persona, si juegan dos
 inline constexpr Color3 kPassage = {0.33f, 0.42f, 0.62f};
 inline constexpr Color3 kNearby = {1.0f, 1.0f, 1.0f};
 inline constexpr Color3 kUnseen = {0.22f, 0.24f, 0.29f}; // en el mapa, con el truco, lo que aún no ha visto
