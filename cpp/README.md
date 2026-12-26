@@ -324,6 +324,10 @@ What is for everybody and what is not:
 
 - Keys, levers, doors, crystals, the idol, the map, the hint and the clock are for everybody. So is the friend, if there is one.
 - Hearts, weapons, powers, the flashlight, the gas mask and bottles are for each one. What you pick up is still there for the others.
+- You can hurt each other, as in DOOM. A shot takes one heart, or two if it is a strong one: a shotgun up close, a rocket next to you, the
+  strength power. Then there is a second of truce. Whoever loses the last heart goes back to the start. Nobody can be hurt at the start, nor
+  while waiting at the exit. The aim, which forgives a little with guards, does not with people: you only hit them if you point at them.
+  Whoever creates the game can turn it off with "Friendly fire", where they see who has joined. Barrels hurt everybody all the same.
 - If a guard catches you, only you go back to the start.
 - The maze ends when everybody is at the same exit. Whoever gets there first waits, and nobody sees them.
 - Each person has a color, the same on all the computers: green for whoever created the game, and then blue, orange and pink. It is the one

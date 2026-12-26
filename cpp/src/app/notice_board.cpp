@@ -27,8 +27,10 @@ float fade(double left) {
 	return static_cast<float>(std::min(1.0, left));
 }
 
-std::string describeEnd(Harm harm) {
+std::string describeEnd(Harm harm, const std::string& partner) {
 	switch (harm) {
+	case Harm::Partner:
+		return tr("{} has brought you down! Back to the start, with your crystals", partner);
 	case Harm::Blast:
 		return tr("Too close to the blast! Back to the start, with your crystals");
 	case Harm::Fire:
@@ -52,8 +54,10 @@ std::string describeEnd(Harm harm) {
 	}
 }
 
-std::string describeHurt(Harm harm, int hearts) {
+std::string describeHurt(Harm harm, int hearts, const std::string& partner) {
 	switch (harm) {
+	case Harm::Partner:
+		return tr("{} has hit you!", partner) + " " + trCount(hearts, "You have 1 heart left", "You have {} hearts left");
 	case Harm::Blast:
 		return trCount(hearts, "The blast got you! You have 1 heart left", "The blast got you! You have {} hearts left");
 	case Harm::Fire:
@@ -335,10 +339,10 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("There is no way to the exit from here"), 1);
 	} else if (m_caughtLeft > 0) {
 		flash(m_caughtLeft - kCaughtSeconds + 0.8, 0.6);
-		show(describeEnd(m_caughtBy), m_caughtLeft);
+		show(describeEnd(m_caughtBy, m_partner), m_caughtLeft);
 	} else if (m_hurtLeft > 0) {
 		flash(m_hurtLeft - kHurtSeconds + 0.5, 0.7);
-		show(describeHurt(m_hurtBy, session.hearts()), m_hurtLeft);
+		show(describeHurt(m_hurtBy, session.hearts(), m_partner), m_hurtLeft);
 	} else if (session.isWaiting()) {
 		show(tr("You have made it to the exit! The maze ends when everybody is here"), 1);
 	} else if (m_gasLeft > 0 && session.isByGas() && !session.isMaskOn() && !session.hasPower(Power::Suit)) {

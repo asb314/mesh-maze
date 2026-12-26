@@ -60,6 +60,7 @@ public:
 	struct SharedMaze {
 		int level = -1; // cuál es de la campaña, o -1: así cada una ve el título en su idioma
 		Blueprint blueprint;
+		bool hasFriendlyFire = true; // ver Session
 	};
 	// Solo quien ha creado la partida. Empieza de cero, aunque estuvieran con otro, y juegan las que estén en este momento.
 	std::optional<SharedMaze> start(const SharedMaze& maze);

@@ -75,8 +75,9 @@ inline constexpr double kDrawSeconds = 0.3;	 // lo que se tarda en sacar otra ar
 // Es solo lógica: no dibuja ni lee el teclado, y por eso se puede probar sin abrir una ventana.
 class Session {
 public:
-	// `players` es cuántas personas juegan a la vez, en cooperativo: la salida es para cuando han llegado todas.
-	explicit Session(const Blueprint& blueprint, int players = 1);
+	// `players` es cuántas personas juegan a la vez, en cooperativo: la salida es para cuando han llegado todas. Con `hasFriendlyFire`, lo
+	// que dispara una también hiere a las demás, como en DOOM.
+	explicit Session(const Blueprint& blueprint, int players = 1, bool hasFriendlyFire = true);
 	explicit Session(const Level& level) : Session(createBlueprint(level)) {}
 
 	// Avanza la partida un instante, con lo que hace cada persona. Conviene que `seconds` sea siempre el mismo (ver App::update).
@@ -384,16 +385,19 @@ private:
 	void smash(const Missile& bottle, int target);
 	bool strikeWith(Weapon weapon);
 	std::optional<GameEvent> hurtTarget(int target, int damage, bool isBlow);
+	int playerAt(int target) const;
+	bool canShoot(int shooter, int number) const;
+	void shootPartner(int number, int shooter, int damage);
 	int damageOf(Weapon weapon) const;
 	std::vector<Hit> traceWeapon(Weapon weapon) const;
-	std::vector<Target> listTargets() const;
+	std::vector<Target> listTargets(int shooter) const;
 	std::vector<Target> listBreakable(const Vec3& from, const Vec3& aim) const;
 	int breakGlassAlong(const Hit& hit, const Vec3& from, const Vec3& aim, double range);
 	void breakGlass(int cell, int direction);
 	void breakProp(FragileProp& prop);
 	void breakMirrorAt(const Vec3& point);
 	void stepBarrels(double seconds);
-	void explode(const Vec3& position);
+	void explode(const Vec3& position, int shooter = -1);
 	void breakWall(Secret& secret);
 	void openSecret(const Secret& secret);
 	void makeNoise(int cell, int reach);
@@ -419,6 +423,7 @@ private:
 	double m_age = 0; // segundos desde que empezó, también antes de que eche a andar
 	std::vector<Player> m_players;
 	int m_who = 0; // a cuál se mira
+	bool m_hasFriendlyFire = true;
 	std::vector<Lock> m_locks;
 	std::vector<Door> m_doors;
 	std::vector<Secret> m_secrets;

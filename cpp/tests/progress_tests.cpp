@@ -12,6 +12,7 @@ TEST_CASE("Lo guardado se lee igual") {
 	progress.settings.is3dMap = true;
 	progress.settings.showGhost = false;
 	progress.settings.reflections = false;
+	progress.settings.hasFriendlyFire = false;
 	progress.difficulty = Difficulty::Hard;
 	progress.freeMaze.size = 9;
 	progress.freeMaze.gravity = true;
@@ -35,6 +36,7 @@ TEST_CASE("Lo guardado se lee igual") {
 	CHECK(loaded.settings.music == 0);
 	CHECK(loaded.settings.musicStyle == MusicStyle::Thrash);
 	CHECK_FALSE(loaded.settings.voices);
+	CHECK_FALSE(loaded.settings.hasFriendlyFire);
 	CHECK(Progress::fromText("music 5\n").settings.musicStyle == MusicStyle::Heavy); // los ficheros de antes de que hubiera estilos
 	CHECK(loaded.settings.view == WallView::Doom);
 	CHECK(loaded.settings.is3dMap);

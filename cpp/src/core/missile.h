@@ -19,6 +19,7 @@ inline constexpr int kMissileKindCount = 4;
 struct Missile {
 	MissileKind kind = MissileKind::Fireball;
 	std::optional<int> thrower; // qué vigilante lo ha lanzado; si ha sido el jugador, nada
+	int shooter = 0;			// y entonces, qué persona
 	int damage = 1;
 	Vec3 position;
 	Vec3 previous; // la de un instante antes, para dibujarlo sin tirones

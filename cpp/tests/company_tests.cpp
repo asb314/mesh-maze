@@ -277,7 +277,7 @@ TEST_CASE("Cada persona rescatada sigue a quien la encuentra") {
 TEST_CASE("Un barril que explota le quita vida a las dos") {
 	Blueprint plan = createCorridor({{ItemKind::Pistol, 1}});
 	plan.items.push_back({ItemKind::Barrel, 5});
-	Session session(plan, 2);
+	Session session(plan, 2, false); // sin fuego amigo: la segunda está en medio, y pararía los tiros
 	REQUIRE(send(session, 1, 4));
 	session.turn(std::numbers::pi / 2 - session.look().yaw, 0);
 	while (session.position()[0] < 4.6) {
@@ -356,6 +356,121 @@ TEST_CASE("Quien se va no deja a los demás esperando en la salida") {
 	session.watch(0);
 	wait(session, 0.1);
 	CHECK(session.isFinished());
+}
+
+namespace {
+
+// La primera persona, con esa arma, a una celda de la segunda y mirándola; las dos, lejos del inicio.
+Session createDuel(ItemKind weapon, bool hasFriendlyFire = true) {
+	Session session(createCorridor({{weapon, 2}, {ItemKind::Ammo, 1}}), 2, hasFriendlyFire);
+	REQUIRE(send(session, 1, 5));
+	REQUIRE(send(session, 0, 4));
+	const Vec3 way = session.player(1).position - session.position();
+	session.turn(angleOf(way[0], -way[2]) - session.look().yaw, -session.look().pitch);
+	return session;
+}
+
+void fire(Session& session) {
+	session.watch(0);
+	session.step({.fire = true}, kFrame);
+}
+
+} // namespace
+
+TEST_CASE("Una persona puede herir a otra, y derribarla") {
+	Session session = createDuel(ItemKind::Pistol);
+	CHECK(session.hasHearts()); // aquí solo los quita eso
+	CHECK_FALSE(session.isOnTarget()); // la mira no se pone roja con quien va contigo
+	fire(session);
+	CHECK(session.player(1).hearts == kHearts - 1);
+	CHECK(session.player(0).hearts == kHearts);
+	CHECK(hasHeard(session, 1, GameEvent::HurtByPartner));
+	CHECK(session.player(1).newsFrom == 0);
+	CHECK(hasHeard(session, 0, GameEvent::PartnerHurt));
+	CHECK(session.player(0).newsFrom == 1);
+
+	wait(session, 0.5);
+	fire(session); // en la tregua no cuenta
+	CHECK(session.player(1).hearts == kHearts - 1);
+	for (int shot = 0; shot < 2; ++shot) {
+		wait(session, 1.1);
+		fire(session);
+	}
+	CHECK(session.player(1).cell == 0);
+	CHECK(session.player(1).hearts == kHearts);
+	CHECK(session.timesCaught() == 1);
+	CHECK(hasHeard(session, 1, GameEvent::DownedByPartner));
+	CHECK(hasHeard(session, 0, GameEvent::PartnerDowned));
+}
+
+TEST_CASE("Un disparo fuerte quita dos corazones, la armadura para uno y el cohete hiere a quien pille") {
+	Session close = createDuel(ItemKind::Shotgun);
+	fire(close);
+	CHECK(close.player(1).hearts == kHearts - 2);
+
+	Session burst = createDuel(ItemKind::Plasma);
+	for (int frame = 0; frame < 110; ++frame) { // siete descargas, y dentro de la misma tregua
+		fire(burst);
+	}
+	CHECK(burst.player(1).hearts == kHearts - 1);
+
+	Session rocket = createDuel(ItemKind::Launcher);
+	fire(rocket);
+	wait(rocket, 0.5);
+	CHECK(rocket.player(1).hearts == kHearts - 2);
+
+	Session shielded(createCorridor({{ItemKind::Pistol, 2}, {ItemKind::Armor, 5}}), 2);
+	REQUIRE(send(shielded, 1, 6));
+	REQUIRE(send(shielded, 0, 4));
+	shielded.turn(std::numbers::pi / 2 - shielded.look().yaw, 0);
+	REQUIRE(shielded.player(1).hasArmor);
+	fire(shielded);
+	CHECK(shielded.player(1).hearts == kHearts);
+	CHECK_FALSE(shielded.player(1).hasArmor);
+}
+
+TEST_CASE("Sin fuego amigo, los disparos pasan de largo y los cohetes solo hieren a quien los lanza") {
+	for (const ItemKind weapon : {ItemKind::Pistol, ItemKind::Plasma, ItemKind::Axe}) {
+		Session session = createDuel(weapon, false);
+		CHECK_FALSE(session.hasHearts());
+		fire(session);
+		wait(session, 0.5);
+		CHECK(session.player(1).hearts == kHearts);
+	}
+	Session session = createDuel(ItemKind::Launcher, false);
+	session.turn(0, -std::numbers::pi / 3); // al suelo
+	fire(session);
+	wait(session, 0.5);
+	CHECK(session.player(0).hearts < kHearts);
+	CHECK(session.player(1).hearts == kHearts);
+}
+
+TEST_CASE("En el inicio y esperando en la salida no se puede herir a nadie") {
+	Session session(createCorridor({{ItemKind::Pistol, 1}}), 3);
+	REQUIRE(send(session, 0, 1));
+	REQUIRE(send(session, 1, 11));
+	for (const int victim : {2, 1}) { // la que sigue en el inicio, y la que espera
+		REQUIRE(send(session, 0, victim == 2 ? 1 : 10));
+		const Vec3 way = session.player(victim).position - session.position();
+		session.turn(angleOf(way[0], -way[2]) - session.look().yaw, 0);
+		fire(session);
+		wait(session, 0.5);
+		CHECK(session.player(victim).hearts == kHearts);
+	}
+	CHECK_FALSE(hasHeard(session, 0, GameEvent::PartnerHurt));
+}
+
+TEST_CASE("Apuntando a un vigilante no se le da a quien está a su lado") {
+	Blueprint plan = createCorridor({{ItemKind::Pistol, 1}});
+	plan.guards = {{7, Patrol::Still}};
+	Session session(plan, 2);
+	REQUIRE(send(session, 1, 4));
+	REQUIRE(send(session, 0, 2));
+	// A la persona, por un lado: la puntería que se perdona con los vigilantes, con ella no.
+	const Vec3 way = session.player(1).position - session.position();
+	session.turn(angleOf(way[0], -way[2]) + 0.13 - session.look().yaw, 0);
+	fire(session);
+	CHECK(session.player(1).hearts == kHearts);
 }
 
 TEST_CASE("La partida sale igual se mire a quien se mire") {

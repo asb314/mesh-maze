@@ -212,7 +212,8 @@ cpp/
   que salir iguales (`company_tests.cpp` lo comprueba). Son de todas las llaves, las puertas, los cristales, el ídolo, el mapa y el reloj;
   las demás cosas del suelo están para cada una (`Item::takenBy`, `hasTaken`). Cada vigilante va a por una (`choosePrey`), y la
   partida acaba cuando están todas en la misma salida: a quien espera en ella no la ve nadie (`isWaiting`). Quien se va
-  (`leave`) sigue en la lista, para que las demás no cambien de número, pero ya no cuenta para nada (`Player::isGone`).
+  (`leave`) sigue en la lista, para que las demás no cambien de número, pero ya no cuenta para nada (`Player::isGone`). Con el fuego amigo, las demás
+  personas también son blancos (`listTargets`, `canShoot`), y lo que les pasa va aparte, en `shootPartner`.
 - `Session` tiene tres laberintos. `layout()`, con todas las puertas abiertas menos las secretas sin descubrir, que para
   todos son una pared: con él se mueven los vigilantes. `maze()`, por dónde puede pasar el jugador: faltan además los
   pasos cerrados con llave, y con él se buscan caminos. `walls()`, lo que hay en este instante: faltan también las

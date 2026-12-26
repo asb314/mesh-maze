@@ -38,7 +38,7 @@ Hit follow(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, c
 	for (double range = 0;; range += kStep) {
 		for (std::size_t i = 0; i < targets.size(); ++i) {
 			const Vec3 way = targets[i].position - point;
-			const double radius = std::min(kWidest, targets[i].radius + help * range);
+			const double radius = std::min(kWidest, targets[i].radius + (targets[i].isExact ? 0 : help * range));
 			if (targets[i].radius > 0 && way[0] * way[0] + way[2] * way[2] < radius * radius && std::abs(way[1]) < kHalfHeight) {
 				hit.position = point;
 				hit.target = static_cast<int>(i);

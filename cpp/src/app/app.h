@@ -126,7 +126,7 @@ private:
 	void closeEditor();
 	void startSession(const Blueprint& blueprint);
 	void raiseWalls(const Session& session);
-	void prepareSession(const Blueprint& blueprint, int players = 1, int me = 0);
+	void prepareSession(const Blueprint& blueprint, int players = 1, int me = 0, bool hasFriendlyFire = true);
 	void listenAnew();
 	void command(const Order& order);
 	void playSoundOf(const Order& order);

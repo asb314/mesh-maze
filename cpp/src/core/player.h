@@ -60,6 +60,7 @@ struct Player {
 	double air = 1;
 	double choke = 0; // segundos que lleva sin aire desde el último corazón perdido
 	std::array<double, kPowerCount> powerLeft = {};
+	double truce = 0; // segundos que faltan para que otra persona pueda volver a herirla
 
 	// Lo que lleva.
 	bool hasArmor = false;

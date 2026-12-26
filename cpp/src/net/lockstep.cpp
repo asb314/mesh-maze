@@ -12,6 +12,7 @@ namespace meshmaze {
 
 namespace {
 
+constexpr int kVersion = 3;			   // hay que subirlo cuando cambien los mensajes, o las reglas entre varias personas
 constexpr int kCheckSteps = 60;		   // cada cuántos pasos se hace un resumen: dos por segundo
 constexpr std::size_t kKeptChecks = 16;
 constexpr int kMostAhead = 1000;	   // más pasos por delante no los puede llevar nadie: algo va mal
@@ -147,6 +148,7 @@ std::uint32_t digestOf(const Session& session) {
 
 std::uint32_t digestOfRules() {
 	Digest digest;
+	digest.add(kVersion);
 	const std::vector<Level>& levels = campaignLevels();
 	for (std::size_t number = 0; number < levels.size(); number += 9) {
 		const Blueprint plan = createBlueprint(levels[number]);

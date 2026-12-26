@@ -164,7 +164,7 @@ void App::beginTogether(const Company::SharedMaze& maze) {
 	m_ghost.reset();
 	m_track = {};
 	m_recording = {};
-	prepareSession(maze.blueprint, m_company->game()->players(), m_company->game()->me());
+	prepareSession(maze.blueprint, m_company->game()->players(), m_company->game()->me(), maze.hasFriendlyFire);
 }
 
 // Lo que en una partida de una sola persona hace play(). Los pasos los da Lockstep, cuando sabe lo que hacen todas.
@@ -262,6 +262,11 @@ void App::buildLobbyMenu() {
 	if (isTogether()) {
 		if (m_company->isHost()) {
 			items.push_back({tr("Choose the maze"), [this] { openScreen(Screen::Title); }});
+			items.push_back({tr("Friendly fire"), {}, m_progress.settings.hasFriendlyFire ? tr("Yes") : tr("No"), [this](int) {
+								 m_progress.settings.hasFriendlyFire = !m_progress.settings.hasFriendlyFire;
+								 save();
+								 buildMenu();
+							 }});
 		}
 		items.push_back({tr("Options"), [this] { openAside(Screen::Options); }});
 		items.push_back({tr("How to play"), [this] { openAside(Screen::Help); }});
@@ -354,6 +359,7 @@ void App::drawCompany() {
 		{
 			tr("Up to four people in the same maze, each on their own computer, on the same network."),
 			tr("Keys, doors and crystals are for everybody. The maze ends when everybody is at the exit."),
+			tr("Mind where you shoot: you can hurt each other, too."),
 		}
 	);
 	m_menu.placeRows(m_canvas.width() / 2, 290, 360);

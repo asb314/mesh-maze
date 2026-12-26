@@ -10,7 +10,7 @@
 namespace meshmaze {
 
 // Lo que le ha hecho daño.
-enum class Harm { Guard, Spider, Blast, Fire, Toxic, Gas, Fireball, Nails, Boss, Wraith, Water, Crusher, Clock }; // Clock: se le ha acabado el tiempo con el ídolo
+enum class Harm { Guard, Spider, Blast, Fire, Toxic, Gas, Fireball, Nails, Boss, Wraith, Water, Crusher, Clock, Partner }; // Clock: se le ha acabado el tiempo con el ídolo; Partner: le ha dado otra persona
 
 // Los avisos que salen durante la partida: el consejo del nivel, una puerta cerrada, la linterna, un truco...
 // Lleva la cuenta de cuánto le queda a cada uno y enseña solo el más urgente.
@@ -20,6 +20,7 @@ public:
 	void start();
 	void showCaught(Harm harm); // lo ha mandado al principio
 	void showHurt(Harm harm);	// le ha quitado corazones
+	void showPartner(const std::string& name) { m_partner = name; } // de quién habla Harm::Partner
 	void showAmbush();
 	void showCrack();			   // ha empujado una pared agrietada
 	void showFlashlight(); // acaba de coger la linterna
@@ -52,6 +53,7 @@ private:
 	double m_hurtLeft = 0;
 	Harm m_caughtBy = Harm::Guard;
 	Harm m_hurtBy = Harm::Spider;
+	std::string m_partner;
 	double m_fireLeft = 0;
 	bool m_hasBurned = false; // el suelo que quema, también solo la primera vez
 	double m_toxicLeft = 0;

@@ -226,7 +226,7 @@ void App::answerEditor() {
 
 void App::startSession(const Blueprint& blueprint) {
 	if (isTogether() && m_origin != Origin::Test) { // en compañía, los empieza quien ha creado la partida, y para todas
-		if (const auto maze = m_company->start({m_origin == Origin::Campaign ? m_levelIndex : -1, blueprint})) {
+		if (const auto maze = m_company->start({m_origin == Origin::Campaign ? m_levelIndex : -1, blueprint, m_progress.settings.hasFriendlyFire})) {
 			beginTogether(*maze);
 		}
 		return;
@@ -279,8 +279,8 @@ void App::raiseWalls(const Session& session) {
 }
 
 // Lo que hace falta para jugar un laberinto y también para ver una grabación. Si juegan varias personas, `me` es la que se maneja aquí.
-void App::prepareSession(const Blueprint& blueprint, int players, int me) {
-	m_session = std::make_unique<Session>(blueprint, players);
+void App::prepareSession(const Blueprint& blueprint, int players, int me, bool hasFriendlyFire) {
+	m_session = std::make_unique<Session>(blueprint, players, hasFriendlyFire);
 	m_session->watch(me);
 	m_song = blueprint.seed;
 	m_sounds.setMusic(m_progress.settings.musicStyle, m_song);
@@ -739,6 +739,21 @@ void App::playEvents(double seconds) {
 			m_sounds.play(Sound::Locked);
 			m_notices.showNews(tr("{} is no longer in the game", nameInGame(m_session->player(m_session->watched()).newsFrom)));
 			break;
+		case GameEvent::HurtByPartner:
+			m_notices.showPartner(nameInGame(m_session->player(m_session->watched()).newsFrom));
+			m_notices.showHurt(Harm::Partner);
+			break;
+		case GameEvent::DownedByPartner:
+			m_notices.showPartner(nameInGame(m_session->player(m_session->watched()).newsFrom));
+			m_notices.showCaught(Harm::Partner);
+			closeMap();
+			break;
+		case GameEvent::PartnerHurt:
+			m_notices.showNews(tr("You have hit {}!", nameInGame(m_session->player(m_session->watched()).newsFrom)));
+			break;
+		case GameEvent::PartnerDowned:
+			m_notices.showNews(tr("You have brought {} down: they go back to the start", nameInGame(m_session->player(m_session->watched()).newsFrom)));
+			break;
 		case GameEvent::ExitWaiting:
 			m_sounds.play(Sound::Friend);
 			break;
@@ -807,10 +822,13 @@ void App::playRecordings(const std::vector<GameEvent>& events, double seconds) {
 	if (has({GameEvent::Burned, GameEvent::BurnedUp, GameEvent::Poisoned, GameEvent::Dissolved, GameEvent::Scorched, GameEvent::ShotDown})) {
 		m_sounds.playRecording("flame", kOwn);
 	}
-	if (has({GameEvent::Caught, GameEvent::BlownUp, GameEvent::BurnedUp, GameEvent::ShotDown, GameEvent::NailedDown, GameEvent::Drowned, GameEvent::Dissolved, GameEvent::Suffocated})) {
+	if (has({GameEvent::Caught, GameEvent::BlownUp, GameEvent::BurnedUp, GameEvent::ShotDown, GameEvent::NailedDown, GameEvent::Drowned, GameEvent::Dissolved, GameEvent::Suffocated, GameEvent::DownedByPartner})) {
 		m_sounds.playRecording("player_caught", kOwn);
-	} else if (has({GameEvent::Bitten, GameEvent::Blasted, GameEvent::Burned, GameEvent::Scorched, GameEvent::Nailed, GameEvent::Mauled, GameEvent::Clawed, GameEvent::Poisoned, GameEvent::Gassed})) {
+	} else if (has({GameEvent::Bitten, GameEvent::Blasted, GameEvent::Burned, GameEvent::Scorched, GameEvent::Nailed, GameEvent::Mauled, GameEvent::Clawed, GameEvent::Poisoned, GameEvent::Gassed, GameEvent::HurtByPartner})) {
 		m_sounds.playRecording("player_hurt", kOwn);
+	}
+	if (has({GameEvent::PartnerHurt, GameEvent::PartnerDowned})) { // el quejido de la otra persona
+		m_sounds.playRecording("player_hurt", {0.35, 0.35});
 	}
 }
 

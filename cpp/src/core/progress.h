@@ -32,6 +32,7 @@ struct Settings {
 	Language language = Language::English;
 	bool is3dMap = false; // el mapa, entero y en 3D; si no, por plantas
 	bool showGhost = true; // ver por dónde iba la mejor partida (ghost.h)
+	bool hasFriendlyFire = true; // en las partidas en compañía que cree: los disparos también hieren a las demás personas
 };
 
 struct LevelRecord {

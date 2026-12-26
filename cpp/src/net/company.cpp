@@ -302,12 +302,13 @@ std::optional<Company::SharedMaze> Company::start(const SharedMaze& maze) {
 			bytes.addNumber(static_cast<std::uint64_t>(m_round));
 			addNames(bytes, m_playing, number);
 			bytes.addSigned(maze.level);
+			bytes.add(maze.hasFriendlyFire ? 1 : 0);
 			bytes.addText(text);
 			m_connection->send(guest.peer, bytes.bytes(), Connection::Channel::Sure);
 		}
 	}
 	tellPeople();
-	return SharedMaze{maze.level, *blueprint};
+	return SharedMaze{maze.level, *blueprint, maze.hasFriendlyFire};
 }
 
 void Company::stop() {
@@ -371,6 +372,7 @@ bool Company::readMaze(ByteReader& reader) {
 	}
 	const std::int64_t level = reader.takeSigned();
 	maze.level = level >= 0 && level < static_cast<std::int64_t>(campaignLevels().size()) ? static_cast<int>(level) : -1;
+	maze.hasFriendlyFire = reader.take() != 0;
 	std::string error;
 	const std::optional<Blueprint> blueprint = readBlueprint(reader.takeText(), error);
 	if (!reader.isFine() || !reader.isOver() || !blueprint || !isPlayable(*blueprint)) {

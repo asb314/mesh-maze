@@ -70,6 +70,7 @@ struct ItemPlan {
 struct Target {
 	Vec3 position; // a media altura de la celda
 	double radius = 0; // si es negativo, no se le puede dar
+	bool isExact = false; // con este no se perdona la puntería: hay que apuntarle justo a él
 };
 
 struct Hit {
