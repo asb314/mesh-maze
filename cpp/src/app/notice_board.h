@@ -32,6 +32,7 @@ public:
 	void showBrokenArmor();
 	void showClosedExit();			// ha llegado a la salida sin el ídolo, o con un jefe en pie
 	void showScared(); // a una de las personas rescatadas
+	void showCamera(bool isAlarm);	// lo está viendo una cámara, o ya ha dado la alarma
 	void showFight();				// dos monstruos se pelean
 	void showFallenBoss();
 	void showTeleport();			// acaba de aparecer en otro sitio
@@ -58,6 +59,9 @@ private:
 	double m_pondLeft = 0;
 	bool m_hasWaded = false;
 	double m_crusherLeft = 0;
+	double m_cameraLeft = 0;
+	double m_spottedLeft = 0;
+	double m_alarmLeft = 0;
 	double m_flickerLeft = 0;
 	bool m_hasFlickered = false; // donde fallan las lámparas
 	double m_waterLeft = 0;

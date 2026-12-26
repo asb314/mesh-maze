@@ -68,6 +68,10 @@ inline constexpr Color3 kTrap = {1.0f, 0.95f, 0.62f}; // un lanzaclavos, en el m
 inline constexpr Color3 kCrusher = {1.0f, 0.76f, 0.08f}; // las franjas de una prensa, con las negras, y su hierro
 inline constexpr Color3 kCrusherStripe = {0.05f, 0.05f, 0.06f};
 inline constexpr Color3 kCrusherIron = {0.36f, 0.35f, 0.38f};
+inline constexpr Color3 kCameraBody = {0.78f, 0.8f, 0.84f}; // una cámara de seguridad, y su luz: tranquila, cuando ve al jugador y en la alarma
+inline constexpr Color3 kCameraCalm = {0.25f, 1.0f, 0.5f};
+inline constexpr Color3 kCameraWary = {1.0f, 0.7f, 0.1f};
+inline constexpr Color3 kCameraAlarm = {1.0f, 0.12f, 0.08f};
 inline constexpr Color3 kTrapPlate = {0.42f, 0.44f, 0.5f}; // y su placa, sus agujeros al rojo y los clavos
 inline constexpr Color3 kTrapGlow = {1.0f, 0.42f, 0.1f};
 inline constexpr Color3 kNail = {0.86f, 0.88f, 0.92f};
@@ -137,6 +141,7 @@ inline constexpr Rgba kItems[] = {
 	{0.35f, 0.78f, 0.5f},
 	{0.45f, 0.82f, 1.0f},
 	{1.0f, 0.55f, 0.15f},
+	{0.55f, 0.95f, 0.75f},
 };
 static_assert(std::size(kItems) == kItemKindCount);
 inline constexpr Color3 kFountain = {0.5f, 0.9f, 1.0f}; // lo que brilla mientras quede por beber

@@ -128,6 +128,7 @@ void NoticeBoard::start() {
 	m_barrelLeft = kTipSeconds;
 	m_trapLeft = kTipSeconds;
 	m_crusherLeft = kTipSeconds;
+	m_cameraLeft = kTipSeconds;
 	m_broodLeft = kTipSeconds;
 }
 
@@ -196,6 +197,10 @@ void NoticeBoard::showScared() {
 	m_itemLeft = 0;
 }
 
+void NoticeBoard::showCamera(bool isAlarm) {
+	(isAlarm ? m_alarmLeft : m_spottedLeft) = kHurtSeconds;
+}
+
 void NoticeBoard::showFight() {
 	m_fightLeft = m_hasFought ? m_fightLeft : kSecretSeconds;
 	m_hasFought = true;
@@ -236,6 +241,9 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	}
 	if (m_tipLeft <= 0 && session.isByCrusher()) {
 		m_crusherLeft -= seconds;
+	}
+	if (m_tipLeft <= 0 && session.isByCamera()) {
+		m_cameraLeft -= seconds;
 	}
 	if (session.clingingCount() > 0) {
 		m_broodLeft -= seconds;
@@ -289,6 +297,8 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	m_teleportLeft -= seconds;
 	m_codeLeft -= seconds;
 	m_scaredLeft -= seconds;
+	m_spottedLeft -= seconds;
+	m_alarmLeft -= seconds;
 	m_speechLeft -= seconds;
 }
 
@@ -317,6 +327,10 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("Your armor took the blow, and it is broken. Run!"), m_armorLeft);
 	} else if (m_ambushLeft > 0) {
 		show(tr("An ambush! A wall is opening"), m_ambushLeft);
+	} else if (m_alarmLeft > 0) {
+		show(tr("The alarm! Every guard is coming to where the camera sees you"), m_alarmLeft);
+	} else if (m_spottedLeft > 0) {
+		show(tr("A camera sees you! Get out of its way before it raises the alarm"), m_spottedLeft);
 	} else if (m_bossLeft > 0) {
 		show(session.isExitClosed() ? tr("The colossus has fallen!") : tr("The colossus has fallen! The exit is open"), m_bossLeft);
 	} else if (m_secretLeft > 0) {
@@ -376,6 +390,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("The little spiders slow you down. Light scares them: {light}"), m_broodLeft);
 	} else if (m_crusherLeft > 0 && session.isByCrusher()) {
 		show(tr("A crusher: it shakes before it comes down. Cross as soon as it goes up"), m_crusherLeft);
+	} else if (m_cameraLeft > 0 && session.isByCamera()) {
+		show(tr("A camera: it sees where its lights run. Cross when it turns, or shoot it down"), m_cameraLeft);
 	} else if (m_trapLeft > 0 && session.isByTrap()) {
 		show(tr("A nail trap: it glows red before it shoots. Cross right after"), m_trapLeft);
 	} else if (m_barrelLeft > 0 && session.isByBarrel()) {

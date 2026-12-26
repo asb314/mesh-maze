@@ -147,6 +147,18 @@ void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time, d
 		scene.addLine(base + Vec3{0, 0.03, 0}, base + Vec3{0, -0.08, 0}, color, 5);
 		return;
 	}
+	if (kind == ItemKind::Camera) { // en el techo, con lo que ve desde ahí
+		const Vec3 top = center + Vec3{0, 0.36, 0};
+		scene.addCube(top, 0.07, time, color, 4);
+		for (int corner = 0; corner < 4; ++corner) {
+			const double angle = std::numbers::pi / 2 * corner + time;
+			const double next = angle + std::numbers::pi / 2;
+			const Vec3 foot = {0.2 * std::cos(angle), -0.5, 0.2 * std::sin(angle)};
+			scene.addLine(top, top + foot, color, 2);
+			scene.addLine(top + foot, top + Vec3{0.2 * std::cos(next), -0.5, 0.2 * std::sin(next)}, color, 2);
+		}
+		return;
+	}
 	if (kind == ItemKind::Fountain) { // el pilón, el pie y el agua que cae a los lados
 		scene.addRing(center + Vec3{0, -0.05, 0}, {0.15, 0, 0}, {0, 0, 0.15}, color, 4);
 		scene.addLine(center + Vec3{0, 0.1, 0}, center + Vec3{0, -0.2, 0}, color, 5);
@@ -675,6 +687,49 @@ void addLadders(Scene& scene, const Session& session, double range) {
 	}
 }
 
+// Las cámaras de seguridad. Sobre el suelo, dos filas de puntos de luz que se alejan de ella dicen hasta dónde está mirando.
+void addCameras(Scene& scene, const Session& session, double range, double time) {
+	constexpr double kSpacing = 0.25; // entre un punto y el siguiente
+	constexpr double kLane = 0.24;	  // y del medio del pasillo a cada fila
+	for (const SecurityCamera& camera : session.cameras()) {
+		const Vec3& center = camera.position();
+		if (length(center - scene.camera.eye) > range) {
+			continue;
+		}
+		const double light = std::clamp(lightAt(scene, session, camera.cell(), center), 0.15, 1.0);
+		const Color3 body = scale(palette::kCameraBody, light);
+		const Color3 dark = scale(palette::kCameraBody, 0.2 * light);
+		scene.addBlock(center + Vec3{0, 0.13, 0}, {0.06, 0.01, 0.06}, body);
+		scene.addBlock(center + Vec3{0, 0.08, 0}, {0.014, 0.05, 0.014}, dark);
+		// Mira algo hacia abajo; rota, se queda colgando.
+		const Vec3 aim = camera.aim();
+		const double drop = camera.isBroken() ? 1.25 : 0.35;
+		const Vec3 forward = aim * std::cos(drop) - Vec3{0, std::sin(drop), 0};
+		const Vec3 up = aim * std::sin(drop) + Vec3{0, std::cos(drop), 0};
+		const Vec3 side = {-aim[2], 0, aim[0]};
+		scene.addTurnedBlock(center + forward * 0.02, std::array{forward * 0.115, up * 0.045, side * 0.05}, body);
+		scene.addTurnedBlock(center + forward * 0.01 + up * 0.052, std::array{forward * 0.14, up * 0.007, side * 0.06}, scale(body, 0.75));
+		scene.addTurnedBlock(center + forward * 0.145, std::array{forward * 0.012, up * 0.034, side * 0.036}, dark);
+		if (camera.isBroken()) {
+			continue;
+		}
+		const bool isAlarm = camera.alert() >= 1;
+		const Color3& color = isAlarm ? palette::kCameraAlarm : camera.alert() > 0 ? palette::kCameraWary : palette::kCameraCalm;
+		const bool isOn = camera.alert() <= 0 || std::fmod(time, isAlarm ? 0.3 : 0.2) < 0.13; // avisa parpadeando
+		scene.addPoint(center + forward * 0.175, isOn ? color : scale(color, 0.3), 0.05);
+		if (isAlarm && isOn) {
+			scene.guardLights.push_back({center - Vec3{0, 0.1, 0}, 0.9});
+		}
+		const double reach = session.reachOf(camera) + 0.45;
+		for (double along = 0.5 + std::fmod(0.6 * time, kSpacing); camera.direction() >= 0 && along < reach; along += kSpacing) {
+			const double size = 0.024 * std::min({1.0, 4 * (along - 0.5), 2 * (reach - along)}); // crecen al salir y menguan al llegar
+			for (const double lane : {-kLane, kLane}) {
+				scene.addPoint(center + aim * along + side * lane - Vec3{0, kCameraHeight + 0.47, 0}, color, size);
+			}
+		}
+	}
+}
+
 // Las prensas: un bloque de hierro que llena su celda, con planchas remachadas a los lados y el canto de abajo a franjas amarillas
 // y negras. En el suelo, un marco igual dice dónde cae, aunque ahora esté arriba.
 void addCrushers(Scene& scene, const Session& session, double range, double time) {
@@ -1185,6 +1240,7 @@ Scene buildPlayScene(
 	addMissiles(scene, session, blend);
 	addTraps(scene, session, blend);
 	addCrushers(scene, session, kTrapRange, time);
+	addCameras(scene, session, kTrapRange, time);
 	addShooting(scene, session);
 	addSpiderlings(scene, session, blend, time);
 	sinkFigures(scene.figures, session);
@@ -1257,6 +1313,11 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 	for (const Survivor& survivor : session.survivors()) {
 		if (!survivor.isFollowing() && isShown(maze.indexAt(survivor.position()))) {
 			addItemMark(scene, survivor.position(), ItemKind::Survivor, time);
+		}
+	}
+	for (const SecurityCamera& camera : session.cameras()) {
+		if (!camera.isBroken() && isShown(camera.cell())) {
+			addItemMark(scene, centerOf(maze.cellOf(camera.cell())), ItemKind::Camera, time);
 		}
 	}
 	for (const Barrel& barrel : session.barrels()) {

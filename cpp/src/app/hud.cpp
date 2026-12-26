@@ -200,6 +200,12 @@ void drawItemIcon(Canvas& canvas, float x, float y, ItemKind kind, const Rgba& c
 		fill(23, -12, 4, 15, 2);
 		fill(3, 0, 24, 4, 2);
 		break;
+	case ItemKind::Camera: // el soporte, el cuerpo y el objetivo
+		fill(11, -13, 5, 7, 0);
+		fill(2, -7, 20, 13, 3);
+		fill(21, -4, 7, 7, 1);
+		canvas.fillRect({x + 5 * size, y - 3 * size, 5 * size, 5 * size}, palette::kDark, 2.5f * size);
+		break;
 	case ItemKind::Medikit: // un maletín con su asa y su cruz
 		fill(10, -12, 10, 5, 2);
 		fill(3, -8, 24, 18, 3);

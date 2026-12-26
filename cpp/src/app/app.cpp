@@ -658,6 +658,14 @@ void App::playEvents(double seconds) {
 			m_sounds.play(Sound::Locked);
 			m_notices.showScared();
 			break;
+		case GameEvent::CameraSpotted:
+			m_sounds.play(Sound::Beep);
+			m_notices.showCamera(false);
+			break;
+		case GameEvent::CameraAlarm:
+			m_sounds.play(Sound::Alarm);
+			m_notices.showCamera(true);
+			break;
 		case GameEvent::PowerEnded:
 			m_sounds.play(Sound::PowerEnd);
 			break;

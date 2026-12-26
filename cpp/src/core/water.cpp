@@ -38,7 +38,7 @@ bool hasDryThing(const Blueprint& blueprint, int cell) {
 	const auto isBeside = [&](const auto& thing) { return thing.cell == cell || maze.neighborOf(thing.cell, thing.direction) == cell; };
 	return cell == maze.exit || blueprint.hasTeleport(cell) ||
 		   std::any_of(blueprint.guards.begin(), blueprint.guards.end(), isHere) ||
-		   std::any_of(blueprint.items.begin(), blueprint.items.end(), [&](const ItemPlan& item) { return item.cell == cell && (item.kind == ItemKind::Barrel || isPerson(item.kind)); }) ||
+		   std::any_of(blueprint.items.begin(), blueprint.items.end(), [&](const ItemPlan& item) { return item.cell == cell && (item.kind == ItemKind::Barrel || item.kind == ItemKind::Camera || isPerson(item.kind)); }) ||
 		   std::any_of(blueprint.doors.begin(), blueprint.doors.end(), isBeside) || std::any_of(blueprint.traps.begin(), blueprint.traps.end(), isBeside) ||
 		   std::any_of(blueprint.locks.begin(), blueprint.locks.end(), [&](const LockPlan& lock) { return lock.hasDoor() && isBeside(lock); });
 }

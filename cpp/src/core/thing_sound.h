@@ -48,6 +48,7 @@ private:
 		std::vector<double> trapWaits;
 		std::vector<bool> shakingCrushers;
 		std::vector<bool> lowCrushers;
+		std::vector<bool> brokenCameras;
 	};
 	static Known look(const Session& session);
 

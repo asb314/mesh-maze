@@ -164,7 +164,7 @@ are no weapons, only a pistol, a shotgun too, or all five; with weapons come [ba
 explode](#barrels-and-cracked-walls), and one of the secret doors is a cracked wall. The times are the median of a
 simulated player who does not know the maze: the shortest and the longest runs are quite far from it. Chance also
 decides how many of the locked doors open with a [lever](#levers) instead of a key, how many of the levers are [timed](#timed-doors), whether the [lamps fail](#failing-lamps) and, except in the easy ones, how
-many pairs of [teleporters](#teleporters), how many cells with a [burning floor](#burning-floor), how many [nail traps](#nail-traps) and [crushers](#crushers), how many
+many pairs of [teleporters](#teleporters), how many cells with a [burning floor](#burning-floor), how many [nail traps](#nail-traps) and [crushers](#crushers), whether there are [security cameras](#security-cameras), how many
 [lifts](#lifts), banks of [fog](#fog), [flooded corners](#water), with or without a [current](#currents), [ponds](#ponds), [toxic ponds](#toxic-water) and [fountains](#fountains) there are, whether there are [bottles](#bottles) to throw, how many of the guards are [shooters or
 hunters](#shooters-and-hunters), whether you have to escape with the [idol](#the-idol-and-the-escape) or find some
 [powers](#powers) or [medikits and the like](#medikits-armor-and-strength), and whether someone waits for you in an
@@ -239,7 +239,7 @@ the maze is 2D.
 | `1` | Passages | dragging opens a corridor; a click next to a wall removes it or puts it back | dragging closes it |
 | `2` | Ways up, floor | opens the way to the floor above, with a ladder or a lift; or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers). With "Current", dragging makes the water [flow](#currents) that way, and a click turns it | closes the way; removes the teleporter, the fire, the water or the crusher, or stops the current |
 | `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
-| `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend) or someone to [rescue](#people-to-rescue): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
+| `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend), someone to [rescue](#people-to-rescue) or a [security camera](#security-cameras): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss or wraith; explorers, robots and critters: adds or drags one | removes it |
 | `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, another one for a [timed](#timed-doors) lever, and another one back. With "no key", "secret", "cracked" and "ambush", as many as you like. "Window" and "no glass" put a window, also in the outer walls, and "nail trap", a [nail trap](#nail-traps), which shoots from that wall towards the cell you click; the dashed line shows where the nails go | removes it; where there was a secret, a cracked one or an ambush, it leaves the wall |
 | `8` | Walls | what the walls of that cell are made of | makes them plain |
@@ -314,6 +314,7 @@ floor 2
 - `T` two [bottles](#bottles) to throw.
 - `W` a [fountain](#fountains). It hangs on one of the walls of its cell, so it needs one that is whole, and it cannot be under water.
 - `@` a [friend](#a-friend), only one. And `Y` each person to [rescue](#people-to-rescue).
+- `w` a [security camera](#security-cameras). It hangs from the ceiling, so there can be no hatch above it, and it needs a corridor to look along.
 - `a` `b` `c` are the keys, and `A` `B` `C`, their doors: violet, orange and white. A door goes in the gap of
   a wall, or in place of `^` if it is in a hatch.
 - `levers: a c`, a line above the drawing: those keys are [levers](#levers). `timed: c`: and that one is [timed](#timed-doors).
@@ -776,6 +777,23 @@ slowly. They are in level 59 and in random mazes (up to 3, or 5 with "Custom").
 - On the map they are a square of yellow dashes.
 
 How long each part takes is at the top of `src/core/crusher.h`; what it does to each one, in `crush` (`src/core/session.cpp`).
+
+### Security cameras
+
+In some random mazes with guards there are up to four cameras on the ceiling. They do not hurt you, but they call the ones who do.
+
+- A camera looks along each corridor that leaves its cell, one after another: a little over 2 seconds each. **While it turns, it sees
+  nothing.** In a dead end it looks at the wall half of the time.
+- The two rows of lights on the floor run away from it as far as it sees: 5 cells, or less if there is a wall or a closed door.
+- It has the same eyes as a guard: in the dark it only sees the next cell, [fog](#fog) shortens its sight, and it does not see you
+  under water or with [invisibility](#powers). Nor right below it, or at the start.
+- When it sees you it stops, beeps and turns yellow. You have one second to get out of its way. After that it turns red and
+  **every guard in the maze comes to where you are**, again and again while it sees you.
+- One shot breaks it, and so does an explosion next to it. The guards may hear the shot.
+- You can also use one: let it see you, leave, and the guards will be there and not where you are going.
+- On the map they are a small green camera, until you break them.
+
+Its times are at the top of `src/core/security_camera.h`; what it sees, in `isSeenBy` (`src/core/session.cpp`).
 
 ### Levers
 

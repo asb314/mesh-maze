@@ -9,6 +9,7 @@
 #include "core/door.h"
 #include "core/fire.h"
 #include "core/friend.h"
+#include "core/security_camera.h"
 #include "core/survivor.h"
 #include "core/guard.h"
 #include "core/level.h"
@@ -48,7 +49,7 @@ enum class GameEvent {
 	AxeSwung, AxeStuck, PlasmaFired, RocketFired, Clawed,
 	Splashed, Surfaced, Drowning, Drowned, Waded, Poisoned, Dissolved,
 	BottlesTaken, BottleThrown, BottleBroken, Drank, DoorTick, LightsChanged, Crushed,
-	SurvivorJoined, SurvivorScared,
+	SurvivorJoined, SurvivorScared, CameraSpotted, CameraAlarm,
 };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita
@@ -217,6 +218,10 @@ public:
 	// ¿Tiene cerca y a la vista un lanzaclavos?
 	bool isByTrap() const;
 	bool isByCrusher() const; // y una prensa
+	bool isByCamera() const;  // y una cámara de seguridad
+	// Las rotas también están: siguen colgando.
+	const std::vector<SecurityCamera>& cameras() const { return m_cameras; }
+	int reachOf(const SecurityCamera& camera) const; // cuántas celdas tiene ahora delante, sin contar la suya
 	// ¿Tiene cerca y a la vista un barril entero, y un arma? Conviene decirle lo que pasa si le da.
 	bool isByBarrel() const;
 	// La que lleva en la mano; vacío si aún no ha encontrado ninguna.
@@ -326,6 +331,8 @@ private:
 	void stepMissiles(double seconds);
 	void stepTraps(double seconds);
 	bool sweep(Volley& volley, double seconds);
+	void stepCameras(double seconds);
+	bool isSeenBy(const SecurityCamera& camera) const;
 	void stepSpiderlings(double seconds);
 	void sendToStart(GameEvent reason);
 	bool isUntouchable() const { return m_cheats.has(Cheat::God) || m_cheats.has(Cheat::Flight); }
@@ -421,6 +428,7 @@ private:
 	std::vector<Trap> m_traps;
 	std::vector<Volley> m_volleys;
 	std::vector<Crusher> m_crushers;
+	std::vector<SecurityCamera> m_cameras;
 	std::array<bool, kWeaponCount> m_hasWeapon = {};
 	std::array<int, kWeaponCount> m_ammo = {};
 	Weapon m_weapon = Weapon::Pistol; // la última que eligió

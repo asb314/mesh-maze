@@ -214,6 +214,8 @@ void Session::placeThings(const CornerList& corners) {
 			m_barrels.push_back({item.cell, standInCorner(layout(), item.cell, corners[item.cell])});
 		} else if (item.kind == ItemKind::Survivor) {
 			m_survivors.emplace_back(layout(), item.cell);
+		} else if (item.kind == ItemKind::Camera) {
+			m_cameras.emplace_back(layout(), item.cell);
 		} else {
 			m_items.push_back({item.kind, item.cell, centerOf(m_maze.cellOf(item.cell))});
 			if (item.kind == ItemKind::Fountain) { // algo más cerca de su pared, pero sin que haga falta arrimarse
@@ -316,6 +318,7 @@ void Session::step(const PlayerInput& input, double seconds) {
 		shoot();
 	}
 	if (m_started && !m_finished) {
+		stepCameras(seconds);
 		callHunters(seconds);
 		stepGuards(seconds);
 		stepFriend(seconds);
@@ -615,6 +618,49 @@ bool Session::isByTrap() const {
 	return std::any_of(m_traps.begin(), m_traps.end(), [&](const Trap& trap) {
 		return length(centerOf(m_walls.cellOf(trap.cell)) - m_position) < kTrapNotice && canSee(m_walls, hasGravity(), m_current, trap.cell, 4);
 	});
+}
+
+bool Session::isByCamera() const {
+	return std::any_of(m_cameras.begin(), m_cameras.end(), [&](const SecurityCamera& camera) {
+		return !camera.isBroken() && length(camera.position() - m_position) < kTrapNotice && canSee(m_walls, hasGravity(), m_current, camera.cell(), 4);
+	});
+}
+
+int Session::reachOf(const SecurityCamera& camera) const {
+	int cell = camera.cell();
+	int reach = 0;
+	while (camera.direction() >= 0 && reach < kGuardSight) {
+		cell = m_walls.hasLink(cell, camera.direction()) ? m_walls.neighborOf(cell, camera.direction()) : m_walls.beyondWindow(cell, camera.direction());
+		if (cell < 0) {
+			break;
+		}
+		++reach;
+	}
+	return reach;
+}
+
+// ¿Lo tiene delante? Ve lo mismo que un vigilante: menos a oscuras y con niebla, y nada si es invisible o está bajo el agua.
+bool Session::isSeenBy(const SecurityCamera& camera) const {
+	const int direction = camera.direction();
+	if (isSafe() || direction < 0) {
+		return false;
+	}
+	const int axis = axisOf(direction);
+	const int ahead = (m_walls.cellOf(m_current)[axis] - m_walls.cellOf(camera.cell())[axis]) * signOf(direction);
+	const auto sight = static_cast<int>(std::lround(sightFrom(camera.position()) * traitsOf(m_blueprint.skill).sight));
+	return ahead > 0 && canSee(m_walls, hasGravity(), camera.cell(), m_current, sight);
+}
+
+void Session::stepCameras(double seconds) {
+	for (SecurityCamera& camera : m_cameras) {
+		const SecurityCamera::News news = camera.step(isSeenBy(camera), seconds);
+		if (news == SecurityCamera::News::Spotted) {
+			m_events.push_back(GameEvent::CameraSpotted);
+		} else if (news == SecurityCamera::News::Alarm) {
+			m_events.push_back(GameEvent::CameraAlarm);
+			makeNoise(m_current, m_roads.cellCount()); // se oye en todo el laberinto
+		}
+	}
 }
 
 // Mueve las prensas. Mientras están bajas, su celda queda cerrada: ni se pasa ni se ve a través.
@@ -930,8 +976,11 @@ std::optional<GameEvent> Session::hurtTarget(int target, int damage, bool isBlow
 	number -= m_spiderlings.size();
 	if (number < m_barrels.size()) {
 		m_barrels[number].ignite();
-	} else {
-		breakProp(m_fragileProps[number - m_barrels.size()]);
+	} else if (number -= m_barrels.size(); number < m_fragileProps.size()) {
+		breakProp(m_fragileProps[number]);
+	} else if (SecurityCamera& camera = m_cameras[number - m_fragileProps.size()]; !camera.isBroken()) {
+		camera.smash();
+		m_impacts.push_back({camera.position()});
 	}
 	return std::nullopt;
 }
@@ -1040,6 +1089,11 @@ void Session::explode(const Vec3& position) {
 			breakProp(prop);
 		}
 	}
+	for (SecurityCamera& camera : m_cameras) {
+		if (isInside(camera.cell())) {
+			camera.smash();
+		}
+	}
 	for (Barrel& other : m_barrels) {
 		if (isInside(other.cell)) { // al de al lado, siempre: esté en la esquina que esté
 			other.ignite();
@@ -1123,13 +1177,17 @@ std::vector<Target> Session::listTargets() const {
 	return targets;
 }
 
-// Y los adornos que se rompen. No cuentan los que quedan detrás: el jugador puede tener uno pegado a la espalda. Tampoco los
+// Y los adornos que se rompen y, detrás, las cámaras. No cuentan los que quedan detrás: el jugador puede tener uno pegado a la espalda. Tampoco los
 // espejos, que van aparte (breakMirrorAt).
 std::vector<Target> Session::listBreakable(const Vec3& from, const Vec3& aim) const {
 	std::vector<Target> fragile;
 	for (const FragileProp& prop : m_fragileProps) {
 		const bool isOut = prop.isBroken || prop.prop.kind == PropKind::Mirror || dot(prop.position - from, aim) <= 0;
 		fragile.push_back({prop.position, isOut ? -1 : kFragileRadius});
+	}
+	for (const SecurityCamera& camera : m_cameras) {
+		const bool isOut = camera.isBroken() || dot(camera.position() - from, aim) <= 0;
+		fragile.push_back({camera.position(), isOut ? -1 : kCameraRadius});
 	}
 	return fragile;
 }
@@ -1164,12 +1222,13 @@ bool Session::isOnTarget() const {
 	}
 	const std::vector<Hit> hits = traceWeapon(*held);
 	const auto count = static_cast<int>(m_guards.size() + m_spiderlings.size() + m_barrels.size()); // los adornos no cuentan
+	const int cameras = count + static_cast<int>(m_fragileProps.size());
 	const double reach = traitsOf(*held).reach;
 	return std::any_of(hits.begin(), hits.end(), [&](const Hit& hit) {
 		if (hit.target >= 0 && hit.target < static_cast<int>(m_guards.size()) && m_guards[hit.target].isUnseen()) {
 			return false; // la mira no delata a un espectro
 		}
-		return hit.target >= 0 && hit.target < count && (reach == 0 || length(hit.position - m_position) <= reach);
+		return ((hit.target >= 0 && hit.target < count) || hit.target >= cameras) && (reach == 0 || length(hit.position - m_position) <= reach);
 	});
 }
 
@@ -1631,8 +1690,9 @@ void Session::take(Item& item) {
 		}
 		m_events.push_back(GameEvent::AmmoTaken);
 		break;
-	case ItemKind::Barrel: // van aparte, en m_barrels y en m_survivors
+	case ItemKind::Barrel: // van aparte, en m_barrels, en m_survivors y en m_cameras
 	case ItemKind::Survivor:
+	case ItemKind::Camera:
 		break;
 	case ItemKind::Idol:
 		takeIdol();

@@ -58,6 +58,7 @@ ThingListener::Known ThingListener::look(const Session& session) {
 		.trapWaits = listWaits(session),
 		.shakingCrushers = check(session.crushers(), [](const Crusher& crusher) { return crusher.isShaking(); }),
 		.lowCrushers = check(session.crushers(), [](const Crusher& crusher) { return crusher.isLow(); }),
+		.brokenCameras = check(session.cameras(), [](const SecurityCamera& camera) { return camera.isBroken(); }),
 	};
 }
 
@@ -132,6 +133,11 @@ std::vector<HeardThing> ThingListener::listen(const Session& session, const std:
 			addNear(ThingSound::CrusherFall, place);
 		} else if (!before.shakingCrushers[i] && m_known.shakingCrushers[i]) {
 			addNear(ThingSound::CrusherShake, place);
+		}
+	}
+	for (std::size_t i = 0; i < before.brokenCameras.size(); ++i) {
+		if (!before.brokenCameras[i] && m_known.brokenCameras[i]) {
+			addLoud(ThingSound::GlassBreak, session.cameras()[i].position(), kBreakRange);
 		}
 	}
 	const auto has = [&](GameEvent event) { return std::find(events.begin(), events.end(), event) != events.end(); };

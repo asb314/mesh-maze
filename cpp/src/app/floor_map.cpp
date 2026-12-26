@@ -44,6 +44,11 @@ Blueprint describeKnown(const Session& session, bool showAll) {
 			plan.items.push_back({ItemKind::Survivor, cell});
 		}
 	}
+	for (const SecurityCamera& camera : session.cameras()) {
+		if (!camera.isBroken() && isKnown(camera.cell())) {
+			plan.items.push_back({ItemKind::Camera, camera.cell()});
+		}
+	}
 	for (const Barrel& barrel : session.barrels()) {
 		if (barrel.state != Barrel::State::Gone && isKnown(barrel.cell)) {
 			plan.items.push_back({ItemKind::Barrel, barrel.cell});

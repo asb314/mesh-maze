@@ -90,6 +90,9 @@ std::string describeLevel(const Blueprint& blueprint) {
 	if (const std::size_t people = blueprint.survivorCells().size(); people > 0) {
 		text += " · " + trCount(static_cast<long long>(people), "1 person to rescue", "{} people to rescue");
 	}
+	if (const auto cameras = std::count_if(blueprint.items.begin(), blueprint.items.end(), [](const ItemPlan& item) { return item.kind == ItemKind::Camera; }); cameras > 0) {
+		text += " · " + trCount(cameras, "1 camera", "{} cameras");
+	}
 	if (blueprint.hasWeapons()) {
 		text += std::string(" · ") + tr("weapons");
 	}
@@ -465,6 +468,9 @@ void App::buildFreeMazeMenu() {
 		 })},
 		{tr("Crushers"), {}, std::to_string(level.crushers), apply([](Level& l, int step) {
 			 l.crushers = std::clamp(l.crushers + step, 0, kMaxCrushers);
+		 })},
+		{tr("Security cameras"), {}, std::to_string(level.cameras), apply([](Level& l, int step) {
+			 l.cameras = std::clamp(l.cameras + step, 0, kMaxCameras);
 		 })},
 		{tr("Powers"), {}, std::to_string(level.powers), apply([](Level& l, int step) {
 			 l.powers = std::clamp(l.powers + step, 0, kMaxPowers);

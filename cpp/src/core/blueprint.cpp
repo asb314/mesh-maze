@@ -11,6 +11,7 @@
 #include "core/fog.h"
 #include "core/fountain.h"
 #include "core/friend.h"
+#include "core/security_camera.h"
 #include "core/survivor.h"
 #include "core/lift.h"
 #include "core/lock.h"
@@ -311,10 +312,14 @@ Maze layoutWithoutSecrets(const Blueprint& blueprint) {
 }
 
 std::vector<Prop> propsOf(const Blueprint& blueprint) {
-	const auto isCrushed = [&](const Prop& prop) { return blueprint.crushers[prop.cell]; }; // debajo de una prensa no dura nada
+	// Debajo de una prensa no dura nada, y del mismo sitio no cuelgan una lámpara y una cámara.
+	const auto isLost = [&](const Prop& prop) {
+		const auto isCamera = [&](const ItemPlan& item) { return item.kind == ItemKind::Camera && item.cell == prop.cell; };
+		return blueprint.crushers[prop.cell] || (prop.wall == Up && std::any_of(blueprint.items.begin(), blueprint.items.end(), isCamera));
+	};
 	if (blueprint.props) {
 		std::vector<Prop> props = *blueprint.props;
-		std::erase_if(props, isCrushed);
+		std::erase_if(props, isLost);
 		return props;
 	}
 	std::vector<Prop> props = placeProps(blueprint.layout, blueprint.materials, blueprint.seed);
@@ -332,7 +337,7 @@ std::vector<Prop> propsOf(const Blueprint& blueprint) {
 		const bool isBehind = std::any_of(blueprint.items.begin(), blueprint.items.end(), [&](const ItemPlan& item) {
 			return item.kind == ItemKind::Fountain && item.cell == prop.cell && wallOfFountain(blueprint, item.cell) == prop.wall;
 		});
-		return isCrushed(prop) || isBehind || prop.cell == blueprint.secretExit || blueprint.findWindow(prop.cell, prop.wall) || blueprint.findTrap(prop.cell, prop.wall) || isUnder || isDrowned || isWet || isRuined;
+		return isLost(prop) || isBehind || prop.cell == blueprint.secretExit || blueprint.findWindow(prop.cell, prop.wall) || blueprint.findTrap(prop.cell, prop.wall) || isUnder || isDrowned || isWet || isRuined;
 	});
 	return props;
 }
@@ -522,6 +527,7 @@ Blueprint createBlueprint(const Level& level) {
 	placeCrushers(blueprint, level.crushers);
 	placeCurrents(blueprint, level.currents);
 	placeSurvivors(blueprint, level.survivors);
+	placeCameras(blueprint, level.cameras);
 	return blueprint;
 }
 

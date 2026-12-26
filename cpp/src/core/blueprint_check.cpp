@@ -226,7 +226,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		}
 	};
 	for (const ItemPlan& item : blueprint.items) {
-		if (item.kind != ItemKind::Barrel && item.kind != ItemKind::Idol && item.kind != ItemKind::Survivor && withLuck[item.cell] == kUnreachable) {
+		if (item.kind != ItemKind::Barrel && item.kind != ItemKind::Idol && item.kind != ItemKind::Survivor && item.kind != ItemKind::Camera && withLuck[item.cell] == kUnreachable) {
 			minor.push_back({false, describeUnreachable(item.kind), item.cell});
 			break; // con una basta: al arreglarla se verá la siguiente
 		}
@@ -245,6 +245,8 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			return blueprint.takesHearts() ? nullptr : tr("There is a medikit or a heart, but nothing takes hearts away");
 		case ItemKind::Armor:
 			return blueprint.guards.empty() && !blueprint.hasItem(ItemKind::Barrel) ? tr("There is an armor, but nothing to protect the player from") : nullptr;
+		case ItemKind::Camera:
+			return blueprint.guards.empty() ? tr("There is a security camera, but no guards to call") : nullptr;
 		case ItemKind::Suit:
 			return blueprint.hasFires() || blueprint.hasDeepWater() || blueprint.hasToxicWater() ? nullptr : tr("There is a protective suit, but no burning floor or water");
 		case ItemKind::Strength:

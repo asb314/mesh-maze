@@ -43,6 +43,7 @@ cpp/
 | `window.h` | `Window`: una ventana durante la partida, qué cielo se ve por ella (`skyOf`), dónde caben y cómo se reparten solas (`placeWindows`) |
 | `trap.h` | `Trap` y `Volley`: un lanzaclavos durante la partida y una salva suya, por dónde pasa (`listTrapLine`), dónde caben y cómo se reparten solos (`placeTraps`). Los mueve `Session::stepTraps` |
 | `crusher.h` | `Crusher`: una prensa durante la partida (`height`, `secondsLeft`), dónde cabe y cómo se reparten solas (`placeCrushers`). Las mueve `Session::stepCrushers` |
+| `security_camera.h` | `SecurityCamera`: una cámara de seguridad durante la partida: a qué pasillo mira, cuándo avisa y cuándo da la alarma; dónde cabe (`fitsCamera`) y cómo se reparten solas (`placeCameras`). `Session::stepCameras` le dice si ve al jugador |
 | `teleport.h` | los teletransportes: cómo unen dos celdas de un laberinto (`openTeleports`), dónde caben y cómo se reparten solos (`placeTeleports`) |
 | `fog.h` | la niebla: si la hay entre dos celdas (`isFogBetween`), lo espesa que es en cada una para dibujarla y cómo se reparte sola (`placeFog`) |
 | `water.h` | el agua: cuánto dura el aire, lo que frenan los estanques y a dónde llega su ruido, lo que se aguanta en la tóxica, dónde cabe cada una (`fitsWater`), por dónde se saldría (`findSpill`), los caminos que quitan de en medio los vigilantes (`closeWater`) y cómo se reparten solos los rincones inundados (`placeWater`), sus corrientes (`placeCurrents`) y los estanques (`placePonds`). `pushAt`: hacia dónde empuja la corriente |
@@ -52,7 +53,7 @@ cpp/
 | `survivor.h` | `Survivor`: una persona atrapada: espera, sigue al jugador o, si un vigilante la toca, se queda asustada. Y cómo se reparten solas (`placeSurvivors`) |
 | `talk.h` | `Talk`: qué dicen el amigo, los exploradores y las personas atrapadas, y cuándo. Mira la partida desde fuera |
 | `cry.h` | `CryListener`: qué monstruo grita y por dónde se le oye; también mira desde fuera |
-| `thing_sound.h` | `ThingListener`: lo mismo con las puertas, los ascensores, las paredes que se mueven, los lanzaclavos, las prensas, los golpes, lo que se rompe y lo que explota |
+| `thing_sound.h` | `ThingListener`: lo mismo con las puertas, los ascensores, las paredes que se mueven, los lanzaclavos, las prensas, los golpes, lo que se rompe (también las cámaras) y lo que explota |
 | `lift.h` | `Lift`: un ascensor durante la partida, cómo lleva a quien va encima (`stepLift`), dónde caben y cómo se reparten solos (`placeLifts`) |
 | `escape.h` | la huida con el ídolo: cuánto tiempo se da y dónde se pone (`placeIdol`). La cuenta atrás la lleva `Session::stepEscape` |
 | `power.h` | `Power`: los poderes que duran un rato, cuánto duran y cómo se reparten solos (`placePowers`); y lo que ayuda a aguantar (botiquín, corazón extra, armadura, traje y fuerza): cómo se reparte (`placeSupplies`), dónde van las botellas (`placeBottles`) y qué guardan las cajas y las vasijas (`surpriseIn`) |
@@ -203,6 +204,9 @@ cpp/
 - Las personas atrapadas también son, en el plano, cosas del suelo (`ItemKind::Survivor`), pero en la partida van aparte, en
   `Session::survivors()`: se mueven. `stepSurvivors` lleva la fila (`m_line`). Mientras falte alguna, `goal()` es la más cercana
   (`findNearest`), y no cambia hasta que se recoge o se asusta otra. `findWayOut` pasa a por todas antes que a por el ídolo.
+- Las cámaras de seguridad también son, en el plano, cosas de una celda (`ItemKind::Camera`), y en la partida van en
+  `Session::cameras()`. Ven con los mismos ojos que un vigilante (`sightFrom`), y su alarma es un `makeNoise` que llega a todas partes.
+  Para los disparos van detrás de los adornos que se rompen (`listBreakable`).
 - El amigo es, en el plano, una cosa más de las que se cogen (`ItemKind::Friend`): así el fichero, el editor y las
   comprobaciones ya saben de él. En la partida es `Session::companion()`; `stepFriend` le dice a quién ve y, cuando dispara,
   deja aturdido a ese vigilante (`Guard::rest`).

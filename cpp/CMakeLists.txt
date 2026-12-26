@@ -28,6 +28,7 @@ add_library(mesh_maze_core STATIC
 	src/core/character.cpp
 	src/core/spiderling.cpp
 	src/core/survivor.cpp
+	src/core/security_camera.cpp
 	src/core/weapon.cpp
 	src/core/ambush.cpp
 	src/core/barrel.cpp
@@ -111,6 +112,7 @@ add_executable(mesh_maze_tests
 	tests/water_tests.cpp
 	tests/friend_tests.cpp
 	tests/survivor_tests.cpp
+	tests/security_camera_tests.cpp
 	tests/lift_tests.cpp
 	tests/power_tests.cpp
 	tests/supply_tests.cpp

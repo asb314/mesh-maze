@@ -91,6 +91,8 @@ struct Scene {
 	void addRing(const Vec3& center, const Vec3& u, const Vec3& v, const Color3& color, double width);
 	// Una caja maciza.
 	void addBlock(const Vec3& center, const Vec3& half, const Color3& color);
+	// Y girada como se quiera: `axes` va del centro a tres de sus caras.
+	void addTurnedBlock(const Vec3& center, const std::array<Vec3, 3>& axes, const Color3& color);
 	// Una gema de ocho caras que gira.
 	void addGem(const Vec3& center, double radius, double angle, const Color3& color);
 
