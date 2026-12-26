@@ -650,6 +650,16 @@ void App::playEvents(double seconds) {
 			}
 			m_notices.showItem(ItemKind::Friend);
 			break;
+		case GameEvent::SurvivorJoined:
+			if (!m_progress.settings.voices) {
+				m_sounds.play(Sound::Friend);
+			}
+			m_notices.showItem(ItemKind::Survivor);
+			break;
+		case GameEvent::SurvivorScared:
+			m_sounds.play(Sound::Locked);
+			m_notices.showScared();
+			break;
 		case GameEvent::PowerEnded:
 			m_sounds.play(Sound::PowerEnd);
 			break;

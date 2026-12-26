@@ -76,7 +76,7 @@ void EditorScreen::refresh() {
 		m_problems = checkBlueprint(plan);
 		m_problem = 0;
 		const bool isPlayable = m_problems.empty() || !m_problems[0].isSerious;
-		m_wayOut = isPlayable ? findWayOut(m_preview->maze(), m_preview->locks(), plan.idolCell()) : std::vector<int>{};
+		m_wayOut = isPlayable ? findWayOut(m_preview->maze(), m_preview->locks(), plan.idolCell(), plan.survivorCells()) : std::vector<int>{};
 		m_floor = std::clamp(m_floor, 0, plan.layout.size[1] - 1);
 		if (m_marks.hover.cell >= plan.layout.cellCount()) {
 			m_marks.hover = {};
@@ -263,7 +263,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		}
 	} else if (m_editor.tool == Tool::Crystal) {
 		// Son muchas para una lista: van en una rejilla, con su dibujo.
-		constexpr int kColumns = 4;
+		constexpr int kColumns = 5;
 		constexpr float kIconRow = 36;
 		const float size = (width - (kColumns - 1) * kGap) / kColumns;
 		int slot = 0;
@@ -277,7 +277,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		const char* names[] = {
 			nameWeapon(Weapon::Pistol), nameWeapon(Weapon::Shotgun), tr("Ammunition"), tr("Explosive barrel"), tr("Idol: final escape"), tr("Invisibility"), tr("Night vision"), tr("Floor plan"), tr("Friend"),
 			tr("Medikit"), tr("Extra heart"), tr("Armor"), tr("Protective suit"), tr("Strength"),
-			nameWeapon(Weapon::Axe), nameWeapon(Weapon::Plasma), nameWeapon(Weapon::Launcher), tr("Bottles to throw"), tr("Fountain"),
+			nameWeapon(Weapon::Axe), nameWeapon(Weapon::Plasma), nameWeapon(Weapon::Launcher), tr("Bottles to throw"), tr("Fountain"), tr("Trapped person"),
 		};
 		static_assert(std::size(names) == kItemKindCount);
 		for (int i = 0; i < kItemKindCount; ++i) {
@@ -876,6 +876,7 @@ std::string EditorScreen::helpText() const {
 			tr("Click: a rocket launcher. The blast hurts the player too, and brings down cracked walls · Right button: remove"),
 			tr("Click: two bottles to throw. The guards go to see what broke, wherever it is · Right button: remove"),
 			tr("Click: a fountain on a wall. It is heard from afar, and drinking gives one heart back, once · Right button: remove"),
+			tr("Click: someone who is trapped. The exit stays closed until everybody follows the player · Right button: remove"),
 		};
 		static_assert(static_cast<int>(ItemKind::Medikit) + std::size(uses) == kItemKindCount);
 		return uses[static_cast<int>(*m_editor.item) - static_cast<int>(ItemKind::Medikit)];

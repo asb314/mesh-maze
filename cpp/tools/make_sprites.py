@@ -10,6 +10,7 @@ Cada lámina es una rejilla de celdas iguales.
 - Las demás son una sola fila: cómo cae una criatura, lo que hay por el suelo, las chispas o un arma en la mano.
 """
 
+import colorsys
 import math
 import random
 import re
@@ -33,7 +34,10 @@ CAST = {
 	"monster_colossus": ("cybr", "abcd" "f" "g"),
 	"monster_wraith": ("vile", "abcdef" "g" "q"),
 	"shot_rocket": ("misl", "a"),
+	"character_survivor": ("play", "abcd" "i"),  # con otra ropa (DRESSED); el gesto es de miedo, encogido
 }
+DRESSED = {"character_survivor"}
+STANDING = 56  # lo que mide de alto quien está de pie
 SIDES = "12345"
 # Cómo caen las que se pueden matar: los fotogramas y lo más ancho que puede ser uno, para que quepa en el pasillo.
 DEATHS = {
@@ -158,6 +162,26 @@ def cut(path, is_mirrored, anchors):
 	return image.crop(box), left + box[0]
 
 
+def dress(cell):
+	"""El mismo dibujo con ropa de trabajo: el verde pasa a naranja y el gris de la cabeza, a un casco amarillo."""
+	image, left = cell
+	image = image.copy()
+	for y in range(image.height):
+		for x in range(image.width):
+			red, green, blue, alpha = image.getpixel((x, y))
+			hue, strength, light = colorsys.rgb_to_hsv(red / 255, green / 255, blue / 255)
+			if alpha < 128:
+				continue
+			if 0.2 < hue < 0.5 and strength > 0.25:
+				hue, strength, light = 0.065, 0.9, min(1, 1.55 * light)
+			elif strength < 0.2 and y < 0.17 * STANDING:
+				hue, strength, light = 0.135, 0.85, min(1, 1.35 * light)
+			else:
+				continue
+			image.putpixel((x, y), (*(round(255 * part) for part in colorsys.hsv_to_rgb(hue, strength, light)), alpha))
+	return image, left
+
+
 def cut_thing(folder, name):
 	"""Un dibujo suelto, centrado."""
 	if name == "axe":
@@ -274,6 +298,8 @@ def main():
 	sheets = {}
 	for name, (creature, frames) in CAST.items():
 		sheets[name] = [[cut(*find_sprite(folder, creature, frame, side), anchors) for side in SIDES] for frame in frames]
+		if name in DRESSED:
+			sheets[name] = [[dress(cell) for cell in row] for row in sheets[name]]
 	for name, (creature, frames, widest) in DEATHS.items():
 		sheets[name] = [[shrink(cut(*find_sprite(folder, creature, frame, "0"), anchors), widest) for frame in frames]]
 	for name, files in THINGS.items():

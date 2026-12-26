@@ -193,6 +193,13 @@ void drawItemIcon(Canvas& canvas, float x, float y, ItemKind kind, const Rgba& c
 		fill(10, -9, 10, 9, 4);
 		fill(5, 1, 20, 11, 4);
 		break;
+	case ItemKind::Survivor: // con los brazos en alto
+		fill(10, -11, 10, 9, 4);
+		fill(9, 0, 12, 12, 3);
+		fill(3, -12, 4, 15, 2);
+		fill(23, -12, 4, 15, 2);
+		fill(3, 0, 24, 4, 2);
+		break;
 	case ItemKind::Medikit: // un maletín con su asa y su cruz
 		fill(10, -12, 10, 5, 2);
 		fill(3, -8, 24, 18, 3);
@@ -461,7 +468,7 @@ void drawGauge(Canvas& canvas, float top, ItemKind kind, double part) {
 	canvas.fillRect({58, top + 13, 94 * static_cast<float>(part), 8}, color, 4);
 }
 
-// Los poderes, con lo que les queda, y el amigo, con lo que lleva recargado.
+// Los poderes, con lo que les queda; el amigo, con lo que lleva recargado; y las personas rescatadas.
 void drawPowers(Canvas& canvas, const Session& session) {
 	const Rgba veils[] = {{0.55f, 0.65f, 1.0f, 0.13f}, {0.05f, 0.8f, 0.2f, 0.16f}, {1.0f, 0.6f, 0.2f, 0.09f}, {0.8f, 0.15f, 1.0f, 0.11f}}; // en el orden de Power
 	const ItemKind kinds[] = {ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Suit, ItemKind::Strength};
@@ -481,6 +488,13 @@ void drawPowers(Canvas& canvas, const Session& session) {
 	}
 	if (session.hasCompanion()) {
 		drawGauge(canvas, top, ItemKind::Friend, session.companion()->readiness());
+		top += 40;
+	}
+	if (const auto count = static_cast<int>(session.survivors().size()); count > 0) { // cuántas personas lo siguen ya
+		const Rgba& color = palette::kItems[static_cast<int>(ItemKind::Survivor)];
+		canvas.fillRect({14, top, 150, 34}, palette::kPanel, 10);
+		drawItemIcon(canvas, 22, top + 17, ItemKind::Survivor, color, 0.9f);
+		canvas.drawText(tr("{} of {}", count - session.missingCount(), count), 17, 66, top + 6, session.needsRescue() ? palette::kText : palette::kGold);
 	}
 }
 
@@ -498,13 +512,18 @@ void drawBossBar(Canvas& canvas, const Session& session) {
 	canvas.fillRect({track.x, track.y, track.w * static_cast<float>(boss->health()) / kBossHealth, track.h}, palette::kRed, 4);
 }
 
+// A dónde hay que ir ahora. En inglés, para tr.
+const char* nameGoal(const Session& session) {
+	return session.needsRescue() ? "person" : session.needsIdol() ? "idol" : "exit";
+}
+
 void drawGoalMarker(Canvas& canvas, const Session& session, const Camera& camera) {
 	const Vec3 goal = centerOf(session.maze().cellOf(session.goal()));
-	drawMarker(canvas, camera, goal, session.needsIdol() ? tr("idol") : tr("exit"), palette::kGold, session.weapon().has_value());
+	drawMarker(canvas, camera, goal, tr(nameGoal(session)), palette::kGold, session.weapon().has_value());
 }
 
 // La puerta de color a la que tiene que ver el final del camino: por su llave, por su palanca o porque la cruza. Sin
-// ninguna, nullptr: lleva al ídolo o a la salida.
+// ninguna, nullptr: lleva a una persona, al ídolo o a la salida.
 const Lock* lockAtEnd(const Session& session, const std::vector<int>& way) {
 	const auto isAtEnd = [&](const Lock& lock) {
 		if (lock.isOpen || way.empty()) {
@@ -525,7 +544,7 @@ void drawArrowLabel(Canvas& canvas, const Session& session, const std::vector<in
 	std::string text = tr("There is no way to the exit from here");
 	if (!way.empty()) {
 		const Lock* lock = lockAtEnd(session, way);
-		const char* place = !lock ? (session.needsIdol() ? "idol" : "exit") : lock->hasKey ? "{} door" : lock->isLever ? "{} lever" : "{} key";
+		const char* place = !lock ? nameGoal(session) : lock->hasKey ? "{} door" : lock->isLever ? "{} lever" : "{} key";
 		const std::string name = lock ? tr(place, nameLock(lock->color)) : tr(std::string(place));
 		const std::size_t steps = way.size() - 1;
 		text = steps == 1 ? tr("{} · 1 step", name) : steps > 1 ? tr("{} · {} steps", name, steps) : name;

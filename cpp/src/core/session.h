@@ -9,6 +9,7 @@
 #include "core/door.h"
 #include "core/fire.h"
 #include "core/friend.h"
+#include "core/survivor.h"
 #include "core/guard.h"
 #include "core/level.h"
 #include "core/lift.h"
@@ -47,6 +48,7 @@ enum class GameEvent {
 	AxeSwung, AxeStuck, PlasmaFired, RocketFired, Clawed,
 	Splashed, Surfaced, Drowning, Drowned, Waded, Poisoned, Dissolved,
 	BottlesTaken, BottleThrown, BottleBroken, Drank, DoorTick, LightsChanged, Crushed,
+	SurvivorJoined, SurvivorScared,
 };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita
@@ -156,9 +158,13 @@ public:
 	double escapeLeft() const { return m_escapeLeft; }
 	// El jefe que queda en pie, o nullptr. Mientras, la salida también está cerrada; no para quien vuela con el truco.
 	const Guard* boss() const;
-	bool isExitClosed() const { return needsIdol() || (boss() && !m_cheats.has(Cheat::Flight)); }
-	// A dónde hay que ir: al ídolo, mientras falte, o a la salida.
-	int goal() const { return needsIdol() ? m_idol : m_maze.exit; }
+	bool isExitClosed() const { return needsRescue() || needsIdol() || (boss() && !m_cheats.has(Cheat::Flight)); }
+	// Las personas atrapadas, y cuántas no lo siguen aún. Mientras falte una, la salida también está cerrada.
+	const std::vector<Survivor>& survivors() const { return m_survivors; }
+	int missingCount() const { return static_cast<int>(m_survivors.size() - m_line.size()); }
+	bool needsRescue() const { return missingCount() > 0; }
+	// A dónde hay que ir: a por la persona que falte, al ídolo o a la salida.
+	int goal() const { return needsRescue() ? m_rescue : needsIdol() ? m_idol : m_maze.exit; }
 	// Los segundos que le quedan de un poder, o 0.
 	double powerLeft(Power power) const { return m_powerLeft[static_cast<int>(power)]; }
 	bool hasPower(Power power) const { return powerLeft(power) > 0; }
@@ -347,6 +353,9 @@ private:
 	double pace() const;
 	void stepCharacters(double seconds);
 	void stepFriend(double seconds);
+	void stepSurvivors(double seconds);
+	std::vector<int> listMissing() const;
+	void chooseRescue();
 	Light lightHere() const { return m_lights[m_current]; }
 
 	Blueprint m_blueprint;
@@ -395,6 +404,9 @@ private:
 	bool m_hasArmor = false;
 	std::vector<Character> m_characters;
 	std::optional<Friend> m_friend;
+	std::vector<Survivor> m_survivors;
+	std::vector<int> m_line; // los que lo siguen (su sitio en m_survivors), del primero de la fila al último
+	int m_rescue = -1;		 // la celda de la próxima persona a por la que ir
 	int m_timesCaught = 0;
 	bool m_hasFlashlight = true;
 	bool m_isFlashlightOn = false;

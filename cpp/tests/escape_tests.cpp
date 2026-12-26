@@ -165,8 +165,8 @@ TEST_CASE("Al azar, el ídolo queda lejos de la salida y se puede volver sin má
 		CHECK(checkBlueprint(plan).empty());
 		Session session(plan);
 		CAPTURE(number);
-		CHECK(session.goal() == plan.idolCell());
-		const std::vector<int> way = findWayOut(session.maze(), session.locks(), plan.idolCell());
+		CHECK((session.needsRescue() || session.goal() == plan.idolCell()));
+		const std::vector<int> way = findWayOut(session.maze(), session.locks(), plan.idolCell(), plan.survivorCells());
 		CHECK(way.size() > 20);
 		CHECK(way.back() == plan.layout.exit);
 	}

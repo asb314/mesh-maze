@@ -11,6 +11,7 @@
 #include "core/fog.h"
 #include "core/fountain.h"
 #include "core/friend.h"
+#include "core/survivor.h"
 #include "core/lift.h"
 #include "core/lock.h"
 #include "core/power.h"
@@ -275,6 +276,16 @@ bool Blueprint::hasToxicWater() const {
 	return std::any_of(waters.begin(), waters.end(), isToxic);
 }
 
+std::vector<int> Blueprint::survivorCells() const {
+	std::vector<int> cells;
+	for (const ItemPlan& item : items) {
+		if (item.kind == ItemKind::Survivor) {
+			cells.push_back(item.cell);
+		}
+	}
+	return cells;
+}
+
 bool Blueprint::hasCurrents() const {
 	return std::any_of(currents.begin(), currents.end(), [](int direction) { return direction >= 0; });
 }
@@ -510,6 +521,7 @@ Blueprint createBlueprint(const Level& level) {
 	placeFountains(blueprint, level.fountains);
 	placeCrushers(blueprint, level.crushers);
 	placeCurrents(blueprint, level.currents);
+	placeSurvivors(blueprint, level.survivors);
 	return blueprint;
 }
 

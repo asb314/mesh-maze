@@ -200,6 +200,12 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		}
 	}
 
+	for (const int cell : blueprint.survivorCells()) {
+		if (reachable[cell] == kUnreachable) {
+			serious.push_back({true, withLuck[cell] < kUnreachable ? tr("There is someone trapped behind a secret door or an ambush, and the exit is closed without them") : tr("There is someone trapped who can't be reached, and the exit is closed without them"), cell});
+		}
+	}
+
 	const auto describeUnreachable = [](ItemKind kind) {
 		if (isPower(kind)) {
 			return tr("There is a power that can't be reached");
@@ -220,7 +226,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		}
 	};
 	for (const ItemPlan& item : blueprint.items) {
-		if (item.kind != ItemKind::Barrel && item.kind != ItemKind::Idol && withLuck[item.cell] == kUnreachable) {
+		if (item.kind != ItemKind::Barrel && item.kind != ItemKind::Idol && item.kind != ItemKind::Survivor && withLuck[item.cell] == kUnreachable) {
 			minor.push_back({false, describeUnreachable(item.kind), item.cell});
 			break; // con una basta: al arreglarla se verá la siguiente
 		}

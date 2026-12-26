@@ -84,6 +84,9 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 	}
 	level.crushers = random.below(recipe.hazards + 1);
 	level.currents = random.below(level.pools + 1);
+	if (level.guards + level.spiders > 0 && random.next() < 0.35) {
+		level.survivors = 1 + random.below(kMaxSurvivors);
+	}
 	return level;
 }
 

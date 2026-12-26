@@ -77,7 +77,7 @@ public:
 					gap[i] = std::min(gap[i], steps[i]);
 				}
 			}
-			if (goal != maze.exit && !m_session.needsIdol()) {
+			if (goal != maze.exit && !m_session.needsIdol() && !m_session.needsRescue()) {
 				gap[maze.exit] = 0; // ni huyendo: ahí se acaba la partida
 			}
 			const int here = m_session.currentCell();
@@ -611,7 +611,7 @@ private:
 				if (!maze.hasLink(cell, direction)) {
 					continue;
 				}
-				if (next == maze.exit && goal != maze.exit && !m_session.needsIdol()) {
+				if (next == maze.exit && goal != maze.exit && !m_session.needsIdol() && !m_session.needsRescue()) {
 					continue; // por ahí no se pasa: se acabaría la partida
 				}
 				if (steps[place] + 1 > ahead || gap[next] >= 3) {

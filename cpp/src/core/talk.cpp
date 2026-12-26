@@ -14,7 +14,7 @@ constexpr double kCallSeconds = 8;
 constexpr double kWarningSeconds = 15;
 constexpr double kExplorerSeconds = 10;
 constexpr double kVoiceRange = 12; // a los pasos a los que ya no se oye a nadie
-constexpr double kCompanionVoice = 0.7; // el amigo va al lado: se le oye siempre igual de bien
+constexpr double kCompanionVoice = 0.7; // quien va al lado: se le oye siempre igual de bien
 
 struct PhrasePlan {
 	const char* file;
@@ -33,6 +33,11 @@ constexpr PhrasePlan kPhrases[] = {
 	{"friend_win", "We made it!"},
 	{"explorer_way", "This way!"},
 	{"explorer_go", "That is the way."},
+	{"survivor_here", "Help! Get me out of here!"},
+	{"survivor_joined", "Thank you! I'm right behind you."},
+	{"survivor_all", "That's all of us. Let's get out!"},
+	{"survivor_scared", "Don't leave me here!"},
+	{"survivor_win", "We're out! Thank you!"},
 };
 static_assert(std::size(kPhrases) == kPhraseCount);
 
@@ -58,15 +63,18 @@ std::string phraseFile(Phrase phrase) {
 	return std::string(chosenLanguage() == Language::Spanish ? "es_" : "en_") + kPhrases[static_cast<int>(phrase)].file;
 }
 
-bool isFriendly(Phrase phrase) {
-	return phrase < Phrase::ExplorerWay;
+Speaker speakerOf(Phrase phrase) {
+	return phrase < Phrase::ExplorerWay ? Speaker::Friend : phrase < Phrase::SurvivorHere ? Speaker::Explorer : Speaker::Survivor;
 }
 
 std::optional<Speech> Talk::listen(const Session& session, const std::vector<GameEvent>& events, double seconds) {
-	for (double* wait : {&m_silence, &m_callWait, &m_warningWait, &m_explorerWait}) {
+	for (double* wait : {&m_silence, &m_callWait, &m_warningWait, &m_explorerWait, &m_helpWait}) {
 		*wait = std::max(0.0, *wait - seconds);
 	}
 	std::optional<Speech> speech = hearFriend(session, events);
+	if (!speech) {
+		speech = hearSurvivors(session, events);
+	}
 	if (!speech) {
 		speech = hearExplorers(session);
 	}
@@ -127,6 +135,37 @@ std::optional<Speech> Talk::hearFriend(const Session& session, const std::vector
 	}
 	m_warningWait = kWarningSeconds;
 	return say(m_warnings++ % 2 == 0 ? Phrase::FriendCareful : Phrase::FriendListen);
+}
+
+std::optional<Speech> Talk::hearSurvivors(const Session& session, const std::vector<GameEvent>& events) {
+	const std::vector<Survivor>& survivors = session.survivors();
+	const auto say = [](Phrase phrase) { return Speech{phrase, {kCompanionVoice, kCompanionVoice}}; };
+	if (survivors.empty()) {
+		return {};
+	}
+	if (contains(events, {GameEvent::ExitReached})) {
+		return say(Phrase::SurvivorWin);
+	}
+	if (contains(events, {GameEvent::SurvivorJoined})) {
+		return say(session.needsRescue() ? Phrase::SurvivorJoined : Phrase::SurvivorAll);
+	}
+	// De las que no lo siguen, la que está más cerca.
+	const Maze& layout = session.layout();
+	const std::vector<int> steps = stepsFrom(layout, session.currentCell());
+	const Survivor* nearest = nullptr;
+	int fewest = kFriendCall + 1;
+	for (const Survivor& survivor : survivors) {
+		if (const int away = steps[layout.indexAt(survivor.position())]; !survivor.isFollowing() && away < fewest) {
+			nearest = &survivor;
+			fewest = away;
+		}
+	}
+	const bool isNews = contains(events, {GameEvent::SurvivorScared});
+	if (!nearest || (!isNews && (m_helpWait > 0 || m_silence > 0))) {
+		return {};
+	}
+	m_helpWait = kCallSeconds;
+	return Speech{nearest->isScared() ? Phrase::SurvivorScared : Phrase::SurvivorHere, hearPoint(session, layout, nearest->position(), kVoiceRange)};
 }
 
 std::optional<Speech> Talk::hearExplorers(const Session& session) {

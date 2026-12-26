@@ -160,6 +160,7 @@ struct Blueprint {
 	// ¿Hay algo que quite corazones? Un vigilante normal, no: al que toca lo atrapa.
 	bool takesHearts() const;
 	int idolCell() const; // dónde está el ídolo, o -1 si no lo hay
+	std::vector<int> survivorCells() const; // y las personas atrapadas
 	bool hasTeleport(int cell) const;
 	bool hasLift(int cell) const;
 	bool hasFires() const;

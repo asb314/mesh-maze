@@ -24,12 +24,15 @@ import numpy as np
 RATE = 22050
 ROOT = Path(__file__).resolve().parent.parent
 
-# Quién habla en cada idioma: la voz de Piper y lo deprisa que va (menos de 1, más deprisa).
+# Quién habla en cada idioma: la voz de Piper, lo deprisa que va (menos de 1, más deprisa) y a qué velocidad se toca después:
+# con más de 1, más aguda. Así, dos personas pueden tener la misma voz sin que se note.
 SPEAKERS = {
-	("en", "friend"): ("en_US-joe-medium", 1.1),
-	("es", "friend"): ("es_ES-davefx-medium", 0.95),
-	("en", "explorer"): ("en_US-john-medium", 0.95),
-	("es", "explorer"): ("es_MX-ald-medium", 0.95),
+	("en", "friend"): ("en_US-joe-medium", 1.1, 1),
+	("es", "friend"): ("es_ES-davefx-medium", 0.95, 1),
+	("en", "explorer"): ("en_US-john-medium", 0.95, 1),
+	("es", "explorer"): ("es_MX-ald-medium", 0.95, 1),
+	("en", "survivor"): ("en_US-joe-medium", 1.2, 1.22),
+	("es", "survivor"): ("es_ES-davefx-medium", 1.1, 1.2),
 }
 # Fichero de salida: el de Freedoom y a qué velocidad se toca: con más de 1, más agudo y más corto.
 CRIES = {
@@ -123,13 +126,15 @@ def main():
 	loaded = {}
 	for file, *texts in read_phrases():
 		for language, text in zip(("en", "es"), texts):
-			voice, pace = SPEAKERS[language, file.split("_")[0]]
+			voice, pace, pitch = SPEAKERS[language, file.split("_")[0]]
 			if voice not in loaded:
 				loaded[voice] = piper.PiperVoice.load(str(voices / f"{voice}.onnx"))
 			# Sin azar: así, la misma frase sale siempre igual.
 			settings = piper.SynthesisConfig(length_scale=pace, noise_scale=0, noise_w_scale=0)
 			chunks = [chunk.audio_float_array for chunk in loaded[voice].synthesize(text, settings)]
-			write_wav(output / f"{language}_{file}.wav", polish(np.concatenate(chunks)))
+			samples = np.concatenate(chunks)
+			samples = samples if pitch == 1 else np.interp(np.arange(0, len(samples) - 1, pitch), np.arange(len(samples)), samples)
+			write_wav(output / f"{language}_{file}.wav", polish(samples))
 			print(language, file, text)
 
 

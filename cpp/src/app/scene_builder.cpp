@@ -137,6 +137,16 @@ void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time, d
 		scene.addLine(base + Vec3{0, 0.05, 0}, base + Vec3{0, -0.06, 0}, color, 5);
 		return;
 	}
+	if (kind == ItemKind::Survivor) { // con los brazos en alto
+		scene.addRing(base + Vec3{0, 0.09, 0}, {std::cos(time) * 0.06, 0, std::sin(time) * 0.06}, {0, 0.06, 0}, color, 4);
+		for (const double x : {-0.1, 0.1}) {
+			const Vec3 out = {x * std::cos(time), 0, x * std::sin(time)};
+			scene.addLine(base + Vec3{0, 0.02, 0}, base + out + Vec3{0, 0.17, 0}, color, 5);
+			scene.addLine(base + Vec3{0, -0.08, 0}, base + out * 0.6 + Vec3{0, -0.2, 0}, color, 5);
+		}
+		scene.addLine(base + Vec3{0, 0.03, 0}, base + Vec3{0, -0.08, 0}, color, 5);
+		return;
+	}
 	if (kind == ItemKind::Fountain) { // el pilón, el pie y el agua que cae a los lados
 		scene.addRing(center + Vec3{0, -0.05, 0}, {0.15, 0, 0}, {0, 0, 0.15}, color, 4);
 		scene.addLine(center + Vec3{0, 0.1, 0}, center + Vec3{0, -0.2, 0}, color, 5);
@@ -581,6 +591,16 @@ void addFigures(Scene& scene, const Session& session, double blend, double time)
 			.isGesturing = companion->isAiming(),
 			.isInPain = companion->secondsSinceShot() < 0.15,
 			.light = std::max(roomLightAt(session, stance.position), 0.3), // lleva un farol, como los exploradores
+		});
+	}
+	for (const Survivor& survivor : session.survivors()) {
+		const Stance stance = survivor.stanceAt(blend);
+		scene.figures.push_back({
+			.kind = FigureKind::Survivor,
+			.isFloating = !session.hasGravity(),
+			.stance = stance,
+			.isGesturing = survivor.isScared(),
+			.light = std::max(roomLightAt(session, stance.position), 0.3), // llevan una luz en el casco
 		});
 	}
 	constexpr FigureKind kKinds[] = {FigureKind::Explorer, FigureKind::Robot, FigureKind::Critter}; // en el orden de CharacterKind
@@ -1232,6 +1252,11 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 	for (const Item& item : session.items()) {
 		if ((!item.taken || item.kind == ItemKind::Fountain) && isShown(item.cell)) { // una fuente de la que ya ha bebido sigue ahí, apagada
 			addItemMark(scene, centerOf(maze.cellOf(item.cell)), item.kind, time, item.taken ? 0.4 : 1);
+		}
+	}
+	for (const Survivor& survivor : session.survivors()) {
+		if (!survivor.isFollowing() && isShown(maze.indexAt(survivor.position()))) {
+			addItemMark(scene, survivor.position(), ItemKind::Survivor, time);
 		}
 	}
 	for (const Barrel& barrel : session.barrels()) {

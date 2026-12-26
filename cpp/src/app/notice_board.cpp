@@ -111,6 +111,8 @@ std::string describeItem(ItemKind kind) {
 		return tr("You drink, and get one heart back. This fountain has no more to give");
 	case ItemKind::Friend:
 		return tr("A friend! They warn you of the guards nearby and, every so often, stop the one chasing you");
+	case ItemKind::Survivor:
+		return tr("They follow you now. If a guard touches one of them, they get scared and stay there");
 	default:
 		return tr("A map of the whole maze · {map}: look at it");
 	}
@@ -187,6 +189,11 @@ void NoticeBoard::showBrokenArmor() {
 
 void NoticeBoard::showClosedExit() {
 	m_closedLeft = kSecretSeconds;
+}
+
+void NoticeBoard::showScared() {
+	m_scaredLeft = kSecretSeconds;
+	m_itemLeft = 0;
 }
 
 void NoticeBoard::showFight() {
@@ -281,6 +288,7 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	m_bossLeft -= seconds;
 	m_teleportLeft -= seconds;
 	m_codeLeft -= seconds;
+	m_scaredLeft -= seconds;
 	m_speechLeft -= seconds;
 }
 
@@ -289,7 +297,7 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		drawNotice(canvas, nameControls(text, gamepad, useGamepad), kTop, fade(left));
 	};
 	if (m_speechLeft > 0) {
-		const std::string speaker = isFriendly(m_phrase) ? tr("Friend") : nameCharacter(CharacterKind::Explorer);
+		const std::string speaker = speakerOf(m_phrase) == Speaker::Friend ? tr("Friend") : speakerOf(m_phrase) == Speaker::Survivor ? tr("Trapped person") : nameCharacter(CharacterKind::Explorer);
 		drawNotice(canvas, speaker + ": " + phraseText(m_phrase), kSpeechTop, fade(m_speechLeft));
 	}
 	// La pantalla se tiñe de rojo y se aclara en menos de un segundo.
@@ -310,13 +318,19 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 	} else if (m_ambushLeft > 0) {
 		show(tr("An ambush! A wall is opening"), m_ambushLeft);
 	} else if (m_bossLeft > 0) {
-		show(session.needsIdol() ? tr("The colossus has fallen!") : tr("The colossus has fallen! The exit is open"), m_bossLeft);
+		show(session.isExitClosed() ? tr("The colossus has fallen!") : tr("The colossus has fallen! The exit is open"), m_bossLeft);
 	} else if (m_secretLeft > 0) {
 		show(tr("A secret is revealed! {} of {}", session.foundSecrets(), session.secretCount()), m_secretLeft);
+	} else if (m_scaredLeft > 0) {
+		show(tr("A guard has scared one of them! They won't move from there: go back for them"), m_scaredLeft);
+	} else if (m_itemLeft > 0 && m_item == ItemKind::Survivor && !session.needsRescue()) {
+		show(tr("Everybody is with you: the exit is open"), m_itemLeft);
 	} else if (m_itemLeft > 0) {
 		show(describeItem(m_item), m_itemLeft);
 	} else if (m_leftLeft > 0) {
 		show(tr("You don't need it now: it stays here for later"), m_leftLeft);
+	} else if (m_closedLeft > 0 && session.needsRescue()) {
+		show(session.missingCount() == 1 ? tr("The exit is closed: there is someone left to rescue") : tr("The exit is closed: there are {} people left to rescue", session.missingCount()), m_closedLeft);
 	} else if (m_closedLeft > 0 && session.needsIdol()) {
 		show(tr("The exit is closed: bring the idol"), m_closedLeft);
 	} else if (m_closedLeft > 0 && session.isExitClosed()) {

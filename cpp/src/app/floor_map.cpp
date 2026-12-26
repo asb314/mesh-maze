@@ -39,6 +39,11 @@ Blueprint describeKnown(const Session& session, bool showAll) {
 			plan.items.push_back({item.kind, item.cell});
 		}
 	}
+	for (const Survivor& survivor : session.survivors()) {
+		if (const int cell = session.layout().indexAt(survivor.position()); !survivor.isFollowing() && isKnown(cell)) {
+			plan.items.push_back({ItemKind::Survivor, cell});
+		}
+	}
 	for (const Barrel& barrel : session.barrels()) {
 		if (barrel.state != Barrel::State::Gone && isKnown(barrel.cell)) {
 			plan.items.push_back({ItemKind::Barrel, barrel.cell});

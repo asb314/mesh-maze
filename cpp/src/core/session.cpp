@@ -78,13 +78,13 @@ constexpr double kSecretSeconds = 1.3;
 constexpr double kSecretGap = 0.75;
 
 // Diez segundos de margen, dos por celda del camino, quince por vigilante, que obliga a esperar o a dar
-// un rodeo, sesenta por un jefe, que hay que derribarlo, y diez por llave, o por el ídolo, que hay que encontrar. Redondeado
+// un rodeo, sesenta por un jefe, que hay que derribarlo, y diez por llave, persona o ídolo, que hay que encontrar. Redondeado
 // hacia arriba a múltiplos de cinco.
-double targetFor(const Maze& maze, const std::vector<Lock>& locks, const std::vector<GuardPlan>& guards, int idol) {
-	const std::size_t cells = findWayOut(maze, locks, idol).size();
+double targetFor(const Maze& maze, const std::vector<Lock>& locks, const std::vector<GuardPlan>& guards, int idol, const std::vector<int>& people) {
+	const std::size_t cells = findWayOut(maze, locks, idol, people).size();
 	const std::size_t steps = cells > 0 ? cells - 1 : 0;
 	const auto bosses = static_cast<std::size_t>(std::count_if(guards.begin(), guards.end(), [](const GuardPlan& guard) { return guard.kind == GuardKind::Boss; }));
-	const std::size_t total = 10 + 2 * steps + 15 * guards.size() + 45 * bosses + 10 * locks.size() + (idol >= 0 ? 10 : 0);
+	const std::size_t total = 10 + 2 * steps + 15 * guards.size() + 45 * bosses + 10 * (locks.size() + people.size()) + (idol >= 0 ? 10 : 0);
 	return std::ceil(static_cast<double>(total) / 5) * 5;
 }
 
@@ -153,7 +153,7 @@ Session::Session(const Blueprint& blueprint)
 	}
 	m_hasFlashlight = blueprint.flashlight < 0;
 	m_idol = blueprint.idolCell();
-	m_targetSeconds = targetFor(m_maze, m_locks, blueprint.guards, m_idol);
+	m_targetSeconds = targetFor(m_maze, m_locks, blueprint.guards, m_idol, blueprint.survivorCells());
 	m_visited.assign(m_maze.links.size(), false);
 	m_crossed.assign(m_maze.links.size(), 0);
 	m_visited[m_maze.start] = true;
@@ -163,6 +163,7 @@ Session::Session(const Blueprint& blueprint)
 	placeGuards();
 	placeCharacters(corners);
 	standAtStart();
+	chooseRescue();
 }
 
 // Al empezar, y cada vez que lo atrapa un vigilante.
@@ -211,6 +212,8 @@ void Session::placeThings(const CornerList& corners) {
 	for (const ItemPlan& item : m_blueprint.items) {
 		if (item.kind == ItemKind::Barrel) {
 			m_barrels.push_back({item.cell, standInCorner(layout(), item.cell, corners[item.cell])});
+		} else if (item.kind == ItemKind::Survivor) {
+			m_survivors.emplace_back(layout(), item.cell);
 		} else {
 			m_items.push_back({item.kind, item.cell, centerOf(m_maze.cellOf(item.cell))});
 			if (item.kind == ItemKind::Fountain) { // algo más cerca de su pared, pero sin que haga falta arrimarse
@@ -316,6 +319,7 @@ void Session::step(const PlayerInput& input, double seconds) {
 		callHunters(seconds);
 		stepGuards(seconds);
 		stepFriend(seconds);
+		stepSurvivors(seconds);
 		stepMissiles(seconds);
 		stepTraps(seconds);
 		stepSpiderlings(seconds);
@@ -663,7 +667,7 @@ void Session::crush(Crusher& crusher) {
 	if (isKill || isWound) {
 		m_events.push_back(isKill ? GameEvent::EnemyKilled : GameEvent::EnemyHurt);
 	}
-	bool isBlocked = isWound || (m_friend && isUnder(*m_friend));
+	bool isBlocked = isWound || (m_friend && isUnder(*m_friend)) || std::any_of(m_survivors.begin(), m_survivors.end(), isUnder);
 	if (m_current == crusher.cell && !m_cheats.has(Cheat::Walls)) { // quien atraviesa paredes, también la atraviesa a ella
 		if (isUntouchable() || breakArmor()) {
 			isBlocked = true;
@@ -717,6 +721,10 @@ void Session::sendToStart(GameEvent reason) {
 	if (hasCompanion()) {
 		m_friend->comeTo(layout(), m_current); // vuelve con él
 	}
+	for (const int index : m_line) { // y las personas que ya ha rescatado
+		m_survivors[index].comeTo(layout(), m_current);
+	}
+	chooseRescue();
 	for (Guard& guard : m_guards) {
 		guard.reset(m_maze);
 	}
@@ -1226,6 +1234,58 @@ void Session::stepFriend(double seconds) {
 	}
 }
 
+// Van en fila: cada una sigue a la de delante, y la primera, al jugador o a su amigo.
+void Session::stepSurvivors(double seconds) {
+	bool isNews = false;
+	for (std::size_t i = 0; i < m_survivors.size(); ++i) {
+		Survivor& survivor = m_survivors[i];
+		if (!survivor.isFollowing() && layout().indexAt(survivor.position()) == m_current) {
+			survivor.join();
+			m_line.push_back(static_cast<int>(i));
+			spring(survivor.home());
+			m_events.push_back(GameEvent::SurvivorJoined);
+			isNews = true;
+		}
+	}
+	for (Survivor& survivor : m_survivors) {
+		if (!survivor.isFollowing()) {
+			survivor.step({layout(), hasGravity(), m_position, m_position, m_lastCell}, seconds);
+		}
+	}
+	Vec3 leader = hasCompanion() ? m_friend->position() : m_position;
+	for (const int index : m_line) {
+		m_survivors[index].step({layout(), hasGravity(), m_position, leader, m_lastCell}, seconds);
+		leader = m_survivors[index].position();
+	}
+	for (Survivor& survivor : m_survivors) {
+		const bool isTouched = std::any_of(m_guards.begin(), m_guards.end(), [&](const Guard& guard) { return guard.touches(survivor.position()); });
+		if (isTouched && survivor.canBeScared() && !isUntouchable()) {
+			survivor.scare();
+			m_events.push_back(GameEvent::SurvivorScared);
+			isNews = true;
+		}
+	}
+	if (isNews) {
+		std::erase_if(m_line, [&](int index) { return !m_survivors[index].isFollowing(); });
+		chooseRescue();
+	}
+}
+
+std::vector<int> Session::listMissing() const {
+	std::vector<int> cells;
+	for (const Survivor& survivor : m_survivors) {
+		if (!survivor.isFollowing()) {
+			cells.push_back(layout().indexAt(survivor.position()));
+		}
+	}
+	return cells;
+}
+
+// La más cercana. No cambia mientras va hacia ella, aunque pase cerca de otra: si no, podría ir y venir sin parar.
+void Session::chooseRescue() {
+	m_rescue = findNearest(m_maze, m_locks, m_current, listMissing());
+}
+
 bool Session::isGuided() const {
 	return std::any_of(m_characters.begin(), m_characters.end(), [](const Character& character) { return character.pointing().has_value(); });
 }
@@ -1571,7 +1631,8 @@ void Session::take(Item& item) {
 		}
 		m_events.push_back(GameEvent::AmmoTaken);
 		break;
-	case ItemKind::Barrel: // van aparte, en m_barrels
+	case ItemKind::Barrel: // van aparte, en m_barrels y en m_survivors
+	case ItemKind::Survivor:
 		break;
 	case ItemKind::Idol:
 		takeIdol();
@@ -1623,7 +1684,7 @@ void Session::takeIdol() {
 	m_hasIdol = true;
 	Maze fromHere = m_maze;
 	fromHere.start = m_idol;
-	const std::vector<int> path = findWayOut(fromHere, m_locks, -1);
+	const std::vector<int> path = findWayOut(fromHere, m_locks, -1, listMissing());
 	const auto crushers = std::count_if(path.begin(), path.end(), [&](int cell) { return m_blueprint.crushers[cell]; });
 	m_escapeLeft = m_blueprint.escapeSeconds > 0 ? m_blueprint.escapeSeconds : secondsToEscape(static_cast<int>(path.size())) + 2.0 * static_cast<double>(crushers); // puede que haya que esperarlas
 	m_events.push_back(GameEvent::IdolTaken);
@@ -1750,7 +1811,8 @@ void Session::touchDoors(double seconds) {
 		};
 		const auto isAliveNear = [&](const auto& someone) { return someone.isAlive() && isNear(someone); };
 		const bool isPushed = isNear(*this) || std::any_of(m_guards.begin(), m_guards.end(), isAliveNear) ||
-							  std::any_of(m_spiderlings.begin(), m_spiderlings.end(), isAliveNear) || std::any_of(m_characters.begin(), m_characters.end(), isNear) || (m_friend && isNear(*m_friend));
+							  std::any_of(m_spiderlings.begin(), m_spiderlings.end(), isAliveNear) || std::any_of(m_characters.begin(), m_characters.end(), isNear) || (m_friend && isNear(*m_friend)) ||
+							  std::any_of(m_survivors.begin(), m_survivors.end(), isNear);
 		door.wait = isPushed ? kDoorWait : door.wait - seconds;
 		if (door.isOpen && door.wait <= 0 && isInDoorway(door.cell, door.direction)) {
 			door.wait = kDoorWait;

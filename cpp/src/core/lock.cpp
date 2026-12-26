@@ -154,9 +154,19 @@ std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, 
 	return path;
 }
 
-std::vector<int> findWayOut(Maze maze, std::vector<Lock> locks, int idol) {
+int findNearest(Maze maze, const std::vector<Lock>& locks, int from, const std::vector<int>& people) {
+	for (const Lock& lock : locks) {
+		setLink(maze, lock.cell, lock.direction, true);
+	}
+	const std::vector<int> steps = stepsFrom(maze, from);
+	const auto nearest = std::min_element(people.begin(), people.end(), [&](int one, int other) { return steps[one] < steps[other]; });
+	return nearest == people.end() ? -1 : *nearest;
+}
+
+std::vector<int> findWayOut(Maze maze, std::vector<Lock> locks, int idol, std::vector<int> people) {
 	std::vector<int> way = {maze.start};
-	int goal = idol >= 0 ? idol : maze.exit;
+	const auto chooseGoal = [&] { return !people.empty() ? findNearest(maze, locks, way.back(), people) : idol >= 0 ? idol : maze.exit; };
+	int goal = chooseGoal();
 	while (way.back() != goal) {
 		const std::vector<int> path = findNextPath(maze, locks, way.back(), goal);
 		if (path.empty()) {
@@ -171,7 +181,11 @@ std::vector<int> findWayOut(Maze maze, std::vector<Lock> locks, int idol) {
 				setLink(maze, lock.cell, lock.direction, true);
 			}
 		}
-		goal = cell == goal ? maze.exit : goal;
+		const bool isJoined = std::erase_if(people, [&](int person) { return std::find(path.begin(), path.end(), person) != path.end(); }) > 0;
+		if (cell == goal || isJoined) {
+			idol = cell == idol && people.empty() ? -1 : idol;
+			goal = chooseGoal();
+		}
 	}
 	return way;
 }

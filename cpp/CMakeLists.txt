@@ -27,6 +27,7 @@ add_library(mesh_maze_core STATIC
 	src/core/guard.cpp
 	src/core/character.cpp
 	src/core/spiderling.cpp
+	src/core/survivor.cpp
 	src/core/weapon.cpp
 	src/core/ambush.cpp
 	src/core/barrel.cpp
@@ -47,6 +48,7 @@ add_library(mesh_maze_core STATIC
 	src/core/fog.cpp
 	src/core/water.cpp
 	src/core/fountain.cpp
+	src/core/follower.cpp
 	src/core/friend.cpp
 	src/core/talk.cpp
 	src/core/cry.cpp
@@ -108,6 +110,7 @@ add_executable(mesh_maze_tests
 	tests/timed_door_tests.cpp
 	tests/water_tests.cpp
 	tests/friend_tests.cpp
+	tests/survivor_tests.cpp
 	tests/lift_tests.cpp
 	tests/power_tests.cpp
 	tests/supply_tests.cpp

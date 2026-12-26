@@ -87,6 +87,9 @@ std::string describeLevel(const Blueprint& blueprint) {
 	if (doors > 0) {
 		text += " · " + trCount(doors, "1 door", "{} doors");
 	}
+	if (const std::size_t people = blueprint.survivorCells().size(); people > 0) {
+		text += " · " + trCount(static_cast<long long>(people), "1 person to rescue", "{} people to rescue");
+	}
 	if (blueprint.hasWeapons()) {
 		text += std::string(" · ") + tr("weapons");
 	}
@@ -467,6 +470,9 @@ void App::buildFreeMazeMenu() {
 			 l.bottles = std::clamp(l.bottles + step, 0, kMaxBottles);
 		 })},
 		{tr("Friend"), {}, yesOrNo(level.hasFriend), apply([](Level& l, int) { l.hasFriend = !l.hasFriend; })},
+		{tr("People to rescue"), {}, std::to_string(level.survivors), apply([](Level& l, int step) {
+			 l.survivors = std::clamp(l.survivors + step, 0, kMaxSurvivors);
+		 })},
 		{tr("Idol and escape"), {}, yesOrNo(level.hasIdol), apply([](Level& l, int) { l.hasIdol = !l.hasIdol; })},
 	};
 	if (m_progress.difficulty == Difficulty::Custom) {

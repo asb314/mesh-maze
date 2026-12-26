@@ -9,19 +9,21 @@
 
 namespace meshmaze {
 
-// Lo que dicen las personas del laberinto: el amigo del jugador y los exploradores. Cada frase está grabada en los dos
-// idiomas (assets/sounds) y, a la vez, sale escrita.
+// Lo que dicen las personas del laberinto: el amigo del jugador, los exploradores y las que hay que rescatar. Cada frase está
+// grabada en los dos idiomas (assets/sounds) y, a la vez, sale escrita.
 enum class Phrase {
 	FriendHere, FriendJoined, FriendCareful, FriendListen, FriendGo, FriendReady, FriendAgain, FriendSecret, FriendWin,
 	ExplorerWay, ExplorerGo,
+	SurvivorHere, SurvivorJoined, SurvivorAll, SurvivorScared, SurvivorWin,
 };
-inline constexpr int kPhraseCount = 11;
+inline constexpr int kPhraseCount = 16;
+enum class Speaker { Friend, Explorer, Survivor };
 
 const char* phraseText(Phrase phrase); // en el idioma del jugador
 std::string phraseFile(Phrase phrase); // su grabación en ese idioma: "es_friend_here"
-bool isFriendly(Phrase phrase);		   // la dice el amigo; si no, un explorador
+Speaker speakerOf(Phrase phrase);
 
-// A cuántos pasos llama el amigo al jugador, mientras lo espera.
+// A cuántos pasos llaman al jugador el amigo y las personas atrapadas, mientras lo esperan.
 inline constexpr int kFriendCall = 7;
 
 struct Speech {
@@ -37,13 +39,16 @@ public:
 
 private:
 	std::optional<Speech> hearFriend(const Session& session, const std::vector<GameEvent>& events);
+	std::optional<Speech> hearSurvivors(const Session& session, const std::vector<GameEvent>& events);
 	std::optional<Speech> hearExplorers(const Session& session);
 
-	// Segundos que faltan para poder decir algo más, para volver a llamar, para otro aviso y para que hable otro explorador.
+	// Segundos que faltan para poder decir algo más, para volver a llamar, para otro aviso, para que hable otro explorador y para otro grito de
+	// socorro.
 	double m_silence = 0;
 	double m_callWait = 0;
 	double m_warningWait = 0;
 	double m_explorerWait = 0;
+	double m_helpWait = 0;
 	bool m_wasNear = false;	 // ya había un vigilante cerca
 	bool m_isReloading = false;
 	bool m_wasGuided = false; // ya había un explorador señalando

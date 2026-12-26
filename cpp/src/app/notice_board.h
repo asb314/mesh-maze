@@ -31,6 +31,7 @@ public:
 	void showLeftItem();			// está encima de algo que ahora no le hace falta
 	void showBrokenArmor();
 	void showClosedExit();			// ha llegado a la salida sin el ídolo, o con un jefe en pie
+	void showScared(); // a una de las personas rescatadas
 	void showFight();				// dos monstruos se pelean
 	void showFallenBoss();
 	void showTeleport();			// acaba de aparecer en otro sitio
@@ -75,6 +76,7 @@ private:
 	bool m_hasLeft = false; // también se explica solo la primera vez
 	double m_armorLeft = 0;
 	double m_closedLeft = 0;
+	double m_scaredLeft = 0;
 	double m_fightLeft = 0;
 	bool m_hasFought = false; // se explica solo la primera vez
 	double m_bossLeft = 0;

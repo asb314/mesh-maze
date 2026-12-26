@@ -45,8 +45,11 @@ std::vector<LockPlan> placeLocks(Maze& maze, int count, const std::string& seed)
 // hay forma de llegar.
 std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, int from, int goal);
 
-// Todo el camino de quien ya se sabe el laberinto: del inicio a por cada llave que haga falta, a por el
+// De esas personas, cuál le queda más cerca a quien está en `from`, contando con abrir las puertas. -1 si no hay ninguna.
+int findNearest(Maze maze, const std::vector<Lock>& locks, int from, const std::vector<int>& people);
+
+// Todo el camino de quien ya se sabe el laberinto: del inicio a por cada persona atrapada, y cada llave que haga falta, a por el
 // ídolo, si lo hay (`idol`, o -1), y a la salida. Vacío si no hay forma de salir.
-std::vector<int> findWayOut(Maze maze, std::vector<Lock> locks, int idol);
+std::vector<int> findWayOut(Maze maze, std::vector<Lock> locks, int idol, std::vector<int> people = {});
 
 } // namespace meshmaze

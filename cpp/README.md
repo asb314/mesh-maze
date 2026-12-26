@@ -168,7 +168,7 @@ many pairs of [teleporters](#teleporters), how many cells with a [burning floor]
 hunters](#shooters-and-hunters), whether you have to escape with the [idol](#the-idol-and-the-escape) or find some
 [powers](#powers) or [medikits and the like](#medikits-armor-and-strength), and whether someone waits for you in an
 [ambush](#ambushes). In half of the hard and extreme ones, the guards are [clever](#clever-guards), and sometimes a
-[friend](#a-friend) waits for you. With "Custom" you choose everything by hand, from size 3 to 12.
+[friend](#a-friend) waits for you, or there are [people to rescue](#people-to-rescue). With "Custom" you choose everything by hand, from size 3 to 12.
 
 The difficulties are in `src/core/difficulty.cpp`.
 
@@ -224,7 +224,7 @@ the maze is 2D.
 | `1` | Passages | dragging opens a corridor; a click next to a wall removes it or puts it back | dragging closes it |
 | `2` | Ways up, floor | opens the way to the floor above, with a ladder or a lift; or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers). With "Current", dragging makes the water [flow](#currents) that way, and a click turns it | closes the way; removes the teleporter, the fire, the water or the crusher, or stops the current |
 | `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
-| `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains) or a [friend](#a-friend): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
+| `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend) or someone to [rescue](#people-to-rescue): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss or wraith; explorers, robots and critters: adds or drags one | removes it |
 | `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, another one for a [timed](#timed-doors) lever, and another one back. With "no key", "secret", "cracked" and "ambush", as many as you like. "Window" and "no glass" put a window, also in the outer walls, and "nail trap", a [nail trap](#nail-traps), which shoots from that wall towards the cell you click; the dashed line shows where the nails go | removes it; where there was a secret, a cracked one or an ambush, it leaves the wall |
 | `8` | Walls | what the walls of that cell are made of | makes them plain |
@@ -249,7 +249,7 @@ Pressing the number of the current tool again goes to its next option: the next 
   dragging a corridor, the corridor goes up or down.
 - **3D**: dragging the background turns it and the wheel zooms. The floor shown on the plan is bright and
   the others are dimmed.
-- **Way out**: the "Way out · 32 steps" button draws it, passing by any keys it needs. You can see at a
+- **Way out**: the "Way out · 32 steps" button draws it, passing by any keys it needs and anyone to rescue. You can see at a
   glance whether the crystals are off the path and the guards are on it.
 - **Test**: `F5` plays the level from the start and `F6`, from the cell under the mouse. `F7` flies through it by itself, with
   the [guided flight](#cheats): a quick way to see that it can be finished. `F5` or `Esc` go back to the editor, just as
@@ -298,7 +298,7 @@ floor 2
 - `K` a medikit, `H` an extra heart, `V` an armor, `U` a protective suit and `Q` strength: [what helps you](#medikits-armor-and-strength).
 - `T` two [bottles](#bottles) to throw.
 - `W` a [fountain](#fountains). It hangs on one of the walls of its cell, so it needs one that is whole, and it cannot be under water.
-- `@` a [friend](#a-friend), only one.
+- `@` a [friend](#a-friend), only one. And `Y` each person to [rescue](#people-to-rescue).
 - `a` `b` `c` are the keys, and `A` `B` `C`, their doors: violet, orange and white. A door goes in the gap of
   a wall, or in place of `^` if it is in a hatch.
 - `levers: a c`, a line above the drawing: those keys are [levers](#levers). `timed: c`: and that one is [timed](#timed-doors).
@@ -679,6 +679,23 @@ they come with you.
 
 How they behave is in `src/core/friend.cpp`, and the times, in `friend.h`.
 
+### People to rescue
+
+In some random mazes with guards there are up to three people trapped, in orange overalls and a yellow helmet. **The exit stays closed
+until they are all with you**. A counter at the top left says how many you have.
+
+- They shout for help when you are up to 7 steps away, and the marker, the hint and the arrow lead you to the nearest one. Go up to
+  them and they follow you in a line, by your same doors, ladders and flooded corridors.
+- The guards chase you, not them. But if one touches somebody in the line, that person gets scared, kneels down and stays there. You
+  have to go back for them, so **the last in line pays for a chase**: lose the guard before you turn round.
+- Once picked up again, they hold out for 4 seconds: enough to get away from the guard who scared them.
+- If you get caught, the ones who follow you go back to the start with you. The scared ones stay where they were.
+- A [crusher](#crushers) that touches one of them goes back up.
+- With an [idol](#the-idol-and-the-escape) in the maze too, fetch it last: with it in your hands, the clock is running.
+
+How they behave is in `src/core/survivor.cpp`; how they walk behind you, as your friend does, in `follower.cpp`; and the line, in
+`Session::stepSurvivors`.
+
 ### What they look like
 
 Guards, spiders, characters, weapons and barrels are drawn as in DOOM: flat pictures that always face you, with each
@@ -688,7 +705,7 @@ creature drawn from eight sides. The drawings are not the ones from DOOM, which 
 They are in `assets/sprites`, and go inside the program when you build it. The name of each file starts with what it is:
 
 - `monster_`: a guard or a spider, like `monster_soldier.png`; with `_death` at the end, how it falls.
-- `character_`: the explorer, the robot, the critter and the friend.
+- `character_`: the explorer, the robot, the critter, the friend and the people to rescue.
 - `weapon_`: a weapon in your hand.
 - `shot_`: what flies: a fireball, plasma, a rocket or a bottle.
 - `barrel.png` is the barrel and its explosion; `items.png`, everything you pick up; and `impacts.png`, sparks and blood.
@@ -986,7 +1003,7 @@ Headphones are recommended: the sound helps you find your way.
 - Long, straight corridors have an echo and a light breeze. Bends do not.
 - The music is separate: you can turn it down or off in "Options". While you are being chased it gets quieter
   by itself, so that you can hear the guard's hum.
-- The people speak, in the language of the game: your [friend](#a-friend) and the explorers. What they say is also written
+- The people speak, in the language of the game: your [friend](#a-friend), the explorers and the [people to rescue](#people-to-rescue). What they say is also written
   on the screen. "Options" → "Voices" silences them, and then you only read it.
 - Each monster has its own voice. It roars when it sees you, growls now and then, complains when it is hit and cries out
   when it dies. You hear it from the side it would come from.
