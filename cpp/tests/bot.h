@@ -4,6 +4,9 @@
 #include "core/session.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <sstream>
+#include <string>
 
 namespace meshmaze {
 
@@ -328,6 +331,46 @@ public:
 			const int goal = m_session.maze().indexOf(cell);
 			return goTo(goal) && m_session.currentCell() == goal;
 		});
+	}
+
+	// Lanza una botella hacia el centro de esa celda, desde donde está. False si no tiene o si no se rompe.
+	bool throwTo(const Cell& cell) {
+		const int left = m_session.bottles();
+		const Vec3 target = centerOf(m_session.maze().cellOf(m_session.maze().indexOf(cell)));
+		const Vec3 way = target - m_session.position();
+		m_session.turn(std::atan2(way[0], -way[2]) - m_session.look().yaw, -m_session.look().pitch);
+		m_session.throwBottle();
+		const auto isFlying = [this] { return std::any_of(m_session.missiles().begin(), m_session.missiles().end(), [](const Missile& missile) { return missile.isFlying(); }); };
+		for (int frame = 0; frame < 240 && isFlying(); ++frame) {
+			m_session.step({0.001, 0, false, false}, kFrame);
+		}
+		return m_session.bottles() == left - 1 && !m_session.missiles().empty() && !isFlying();
+	}
+
+	// Sigue un recorrido escrito: las celdas por las que pasa, `wait` para esperar medio segundo, `open` para abrir la puerta de al
+	// lado y `throw`, con una celda detrás, para lanzar hacia ella una botella. False si algo no sale o si lo atrapan.
+	bool play(const std::string& steps) {
+		std::istringstream words(steps);
+		const auto readCell = [](const std::string& word, Cell& cell) { return std::sscanf(word.c_str(), "%d,%d,%d", &cell[0], &cell[1], &cell[2]) == 3; };
+		for (std::string word; words >> word;) {
+			Cell cell;
+			if (word == "wait") {
+				for (int frame = 0; frame < 60; ++frame) {
+					m_session.step({0.001, 0, false, false}, kFrame);
+				}
+			} else if (word == "open") {
+				if (!openDoors()) {
+					return false;
+				}
+			} else if (word == "throw") {
+				if (!(words >> word) || !readCell(word, cell) || !throwTo(cell)) {
+					return false;
+				}
+			} else if (!readCell(word, cell) || !goTo(m_session.maze().indexOf(cell))) {
+				return false;
+			}
+		}
+		return m_session.timesCaught() == 0;
 	}
 
 	// Va por esas celdas y, en cada una, dispara a quien vea hasta que no quede nadie a la vista. True si no queda ninguno.

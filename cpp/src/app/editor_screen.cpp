@@ -264,7 +264,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		const char* names[] = {
 			nameWeapon(Weapon::Pistol), nameWeapon(Weapon::Shotgun), tr("Ammunition"), tr("Explosive barrel"), tr("Idol: final escape"), tr("Invisibility"), tr("Night vision"), tr("Floor plan"), tr("Friend"),
 			tr("Medikit"), tr("Extra heart"), tr("Armor"), tr("Protective suit"), tr("Strength"),
-			nameWeapon(Weapon::Axe), nameWeapon(Weapon::Plasma), nameWeapon(Weapon::Launcher),
+			nameWeapon(Weapon::Axe), nameWeapon(Weapon::Plasma), nameWeapon(Weapon::Launcher), tr("Bottles to throw"),
 		};
 		static_assert(std::size(names) == kItemKindCount);
 		for (int i = 0; i < kItemKindCount; ++i) {
@@ -843,6 +843,7 @@ std::string EditorScreen::helpText() const {
 			tr("Click: an axe. It makes no noise, and fells in one blow whoever isn't ready · Right button: remove"),
 			tr("Click: a plasma rifle, which fires in bursts · Right button: remove"),
 			tr("Click: a rocket launcher. The blast hurts the player too, and brings down cracked walls · Right button: remove"),
+			tr("Click: two bottles to throw. The guards go to see what broke, wherever it is · Right button: remove"),
 		};
 		static_assert(static_cast<int>(ItemKind::Medikit) + std::size(uses) == kItemKindCount);
 		return uses[static_cast<int>(*m_editor.item) - static_cast<int>(ItemKind::Medikit)];

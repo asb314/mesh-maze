@@ -70,10 +70,10 @@ std::array<std::string, 6> moveLabels(const Gamepad& gamepad, bool useGamepad);
 void drawTools(Canvas& canvas, const Session& session, WallView view, const std::array<std::string, 4>& labels);
 std::array<std::string, 4> toolLabels(const Gamepad& gamepad, bool useGamepad);
 
-// Las armas que lleva y su munición, abajo a la izquierda, con la que tiene en la mano encendida. Y el punto de mira.
-// `labels` son las teclas de disparar y de cambiar de arma.
-void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::string, 2>& labels);
-std::array<std::string, 2> weaponLabels(const Gamepad& gamepad, bool useGamepad);
+// Las armas que lleva y su munición, abajo a la izquierda, con la que tiene en la mano encendida; a su lado, las botellas. Y el
+// punto de mira. `labels` son las teclas de disparar, de cambiar de arma y de lanzar una botella.
+void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::string, 3>& labels);
+std::array<std::string, 3> weaponLabels(const Gamepad& gamepad, bool useGamepad);
 
 // Una frase en una caja, centrada. `y` es su borde de arriba y `opacity` va de 0 a 1.
 void drawNotice(Canvas& canvas, const std::string& text, float y, float opacity = 1);

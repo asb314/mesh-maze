@@ -49,7 +49,7 @@ TEST_CASE("Cada hoja trae todos sus dibujos, con los pies en el suelo y sin toca
 				}
 				// Una criatura llena su dibujo; un arma, una caída, un cartucho o una chispa pueden ocupar muy poco.
 				CHECK(count > (planOf(sheet).steps > 0 ? width * height / 8 : 8));
-				CHECK((feet > 0 || sheet == Sheet::Impacts)); // las chispas van por el aire
+				CHECK((feet > 0 || sheet == Sheet::Impacts || sheet == Sheet::Bottle)); // las chispas y las botellas van por el aire
 				CHECK((edge == 0 || isHeld(sheet))); // un arma en la mano puede llegar hasta arriba en su dibujo más alto
 			}
 		}

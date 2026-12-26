@@ -2089,4 +2089,86 @@ water 2
 ~~~..~~.
 )";
 
+const char* const kCellarDrawing = R"(mesh-maze 1
+gravity: yes
+clever: yes
+guard 1: still
+guard 2: still
+
+floor 1
++---+---+---+---+---+---+---+---+---+
+| *    ^  T                 |  ^    |
++---+---+---+-:-+---+---+   +---+   +
+|   |   |   |   |   |   |   |   |   |
++---+---+---+   +---+---+   +---+   +
+|   |   |   |             1         |
++---+---+---+   +---+---+---+---+   +
+|   |   |   |   |   |   |   |   | * |
++---+---+---+   +---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+
+
+floor 2
++---+---+---+---+---+---+---+---+---+
+| S     |   |   |   |   |   |     T |
++---+---+---+---+---+---+---+---+   +
+|   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+   +
+|   |   |   |   |   |   | * |   |   |
++---+---+---+---+---+---+   +---+   +
+|   | E |   |   |   |   |   |   |   |
++---+   +---+---+---+---+   +---+   +
+|   |         2                     |
++---+---+---+---+---+---+---+---+---+
+
+walls 1
+BBBBBBBSS
+BBBSBBBBS
+BBBSBBBBS
+BBBSBBBBS
+BBBSBBBBB
+
+walls 2
+WWWWWWWWW
+WWWWWWWWW
+WWWWWWWWW
+WWWWWWWWW
+BBBBBBBBB
+
+lights 1
+.........
+.........
+.........
+...-.....
+...-.....
+
+lights 2
+.........
+.........
+......x.-
+......x.-
+..xxxxxx-
+
+objects
+barrel 1,1,1 south 1
+barrel 5,1,1 north 2
+crate 6,1,1 north 3
+shelf 3,1,1 north 1
+shelf 5,1,3 north 1
+shelf 6,1,3 south 1
+shelf 8,1,3 north 1
+barrel 9,1,4 south 3
+sconce 7,1,2 west 2
+lamp 7,1,3 up 1
+lamp 4,1,1 up 1
+sconce 9,1,2 east 1
+lamp 4,1,3 up 2
+picture 1,2,1 north 4
+plant 1,2,1 west 1
+shelf 9,2,1 north 1
+lamp 9,2,1 up 1
+crate 7,2,3 north 1
+sconce 2,2,4 west 1
+)";
+
 } // namespace meshmaze

@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
-The full game: 3D mazes with corridors in all six directions. It has 57 levels with three stars each,
-thirty-six of them drawn by hand, and three difficulties; random mazes, a maze of the day and a level editor. It grew out of the
+The full game: 3D mazes with corridors in all six directions. It has 58 levels with three stars each,
+thirty-seven of them drawn by hand, and three difficulties; random mazes, a maze of the day and a level editor. It grew out of the
 [web version](../README.md), which stays separate as a prototype.
 
 The game starts in English. For Spanish: "Options" → "Language".
@@ -21,6 +21,7 @@ crystals and beating the target time. They can be won in different runs.
 | `E` | right stick, pressed in | pull a [lever](#levers), or push the wall in front of you: some are [secret doors](#secret-doors) |
 | Left button or `Ctrl` | `RT` | shoot, once you find a [weapon](#weapons) |
 | `Q` or the wheel | `LT` | change weapon; `5` to `9` pick one: pistol, shotgun, axe, plasma rifle and rocket launcher |
+| `R` | left stick, pressed in | throw a [bottle](#bottles), if you have any |
 | `F` or `1` | `RB` | flashlight, on and off |
 | `Tab` or `2` | `LB` | [map](#the-map) of what you have seen; you can keep walking with it open |
 | `H` or `3` | `Y` | hint: shows the way for 8 seconds and adds 15 to the clock |
@@ -137,7 +138,8 @@ one is built around one idea:
 | 54 · The heist | a bit of everything, with an optional door |
 | 55 · The hall of mirrors | two [wraiths](#wraiths) that only the mirrors and the puddles show: you look for them there before each step, and find yourself too |
 | 56 · The cistern | two guards walk around it, and everything below is [flooded](#water): you dive for the key, which is in a room with no doors, and come up next to the exit |
-| 57 · The lair | the last one: a hall with pillars, and [the colossus](#the-colossus) in front of the exit |
+| 57 · The wine cellar | two guards stand still in the only way: you throw [bottles](#bottles) to move the first one, and to make the second one walk past you in the dark |
+| 58 · The lair | the last one: a hall with pillars, and [the colossus](#the-colossus) in front of the exit |
 
 You can leave them for later: finishing the generated ones is enough to go on.
 
@@ -160,7 +162,7 @@ explode](#barrels-and-cracked-walls), and one of the secret doors is a cracked w
 simulated player who does not know the maze: the shortest and the longest runs are quite far from it. Chance also
 decides how many of the locked doors open with a [lever](#levers) instead of a key and, except in the easy ones, how
 many pairs of [teleporters](#teleporters), how many cells with a [burning floor](#burning-floor), how many [nail traps](#nail-traps), how many
-[lifts](#lifts), banks of [fog](#fog) and [flooded corners](#water) there are, how many of the guards are [shooters or
+[lifts](#lifts), banks of [fog](#fog) and [flooded corners](#water) there are, whether there are [bottles](#bottles) to throw, how many of the guards are [shooters or
 hunters](#shooters-and-hunters), whether you have to escape with the [idol](#the-idol-and-the-escape) or find some
 [powers](#powers) or [medikits and the like](#medikits-armor-and-strength), and whether someone waits for you in an
 [ambush](#ambushes). In half of the hard and extreme ones, the guards are [clever](#clever-guards), and sometimes a
@@ -292,6 +294,7 @@ floor 2
   line, the game works them out from the distance.
 - `I` invisibility, `N` night vision and `M` a map of the level: the [powers](#powers).
 - `K` a medikit, `H` an extra heart, `V` an armor, `U` a protective suit and `Q` strength: [what helps you](#medikits-armor-and-strength).
+- `T` two [bottles](#bottles) to throw.
 - `@` a [friend](#a-friend), only one.
 - `a` `b` `c` are the keys, and `A` `B` `C`, their doors: violet, orange and white. A door goes in the gap of
   a wall, or in place of `^` if it is in a hatch.
@@ -342,7 +345,7 @@ only change its name, it does not.
 
 Some corridors are dim, and others have no light at all: you only see what is right next to you and what shines
 by itself, like the exit, the crystals, the keys and the guards. They are in levels 9, 12, 18, 20, 22, 24, 25, 29,
-30, 49, 56 and from 37 to 39, and in some random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
+30, 49, 56, 57 and from 37 to 39, and in some random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
 
 - The flashlight (`F`) lights where you look. It has no battery: use it as much as you like.
 - In level 9 you have to find it first. In the rest you always carry it.
@@ -389,7 +392,7 @@ same place as the fog.
 
 They are monsters with a red light that patrol the corridors: a serpent, a worm and an armored brute. These three do
 the same. They appear from level 16 on, except in 21, 22, 31, 33, 35, 37, 41, 45, 47, 55
-and 57, and in random mazes (from 0 to 3).
+and 58, and in random mazes (from 0 to 3).
 
 - They see in a straight line, up to 5 cells, or what the [difficulty](#difficulty) says; less if you are in the dark. When they spot you they stop for a
   moment and then follow you, a little slower than you; on ladders, at half speed. If they lose sight of you for
@@ -454,7 +457,7 @@ The fights are in `duel` and `strike` (`src/core/session.cpp`), and how each one
 
 ### The colossus
 
-The boss: a machine on three legs, as tall as the corridor, in level 57. In your own levels you can put one too. The exit is
+The boss: a machine on three legs, as tall as the corridor, in level 58. In your own levels you can put one too. The exit is
 closed until it falls.
 
 - It holds out 30 hits, seven times as many as a guard, and shooting it does not stop it. The bar at the top shows what it has left.
@@ -499,8 +502,8 @@ The bites are in `src/core/session.cpp`, and how the little ones move, in `src/c
 ### Weapons
 
 There is a pistol in levels 26, 27, 30, 40 and 46, a pistol and a shotgun in level 29, an axe in level 49, a rocket launcher in
-level 50, and a pistol, a shotgun and a plasma rifle in level 57. Random mazes have one, two or all five. You pick them up, and the
-boxes of ammunition, by passing over them. You never need to use them to finish a level, except in levels 49 and 57.
+level 50, and a pistol, a shotgun and a plasma rifle in level 58. Random mazes have one, two or all five. You pick them up, and the
+boxes of ammunition, by passing over them. You never need to use them to finish a level, except in levels 49 and 58.
 
 | | Each shot | Ready again in | Heard from | It comes with | Each box adds |
 |---|---|---|---|---|---|
@@ -533,9 +536,23 @@ boxes of ammunition, by passing over them. You never need to use them to finish 
 The numbers of each weapon are in `src/core/weapon.cpp`; what a shot does, in `shoot` and `stepMissiles`
 (`src/core/session.cpp`).
 
+### Bottles
+
+As in Thief, you can throw something so that the guards go somewhere else. There are bottles, two in each place, in level 57 and in
+random mazes with guards (in up to 4 places). The number you have left is at the bottom left, and `R` throws one.
+
+- It flies straight to where you look and breaks on the first thing it hits. It goes through windows, and breaks their glass.
+- **The guards less than 10 steps away go to see what broke**, look around for a moment and go back. Going through the windows with
+  no glass, the noise can be in a place you cannot reach.
+- It does no harm. The guard you hit knows where you are, and comes for you. A bottle does not set off barrels.
+- In the dark, with the flashlight off, a guard on its way to the noise walks past you if you are two cells out of its path.
+- If you get caught, the bottles are back in their places, so you cannot run out of them.
+
+How far they are heard is in `src/core/missile.h`; what they do, in `throwBottle` and `smash` (`src/core/session.cpp`).
+
 ### Barrels and cracked walls
 
-The dark metal barrels with a red and yellow shield explode with a single shot. They are in levels 26, 30 and 57, and in the
+The dark metal barrels with a red and yellow shield explode with a single shot. They are in levels 26, 30 and 58, and in the
 random mazes with weapons. The wooden ones and the drums in bright colors are harmless: they are only objects.
 
 Vases and wooden crates and barrels break with a shot, or with a blast next to them, and leave their pieces on the floor.
@@ -599,7 +616,7 @@ They are in `assets/sprites`, and go inside the program when you build it. The n
 - `monster_`: a guard or a spider, like `monster_soldier.png`; with `_death` at the end, how it falls.
 - `character_`: the explorer, the robot, the critter and the friend.
 - `weapon_`: a weapon in your hand.
-- `shot_`: what flies: a fireball, plasma or a rocket.
+- `shot_`: what flies: a fireball, plasma, a rocket or a bottle.
 - `barrel.png` is the barrel and its explosion; `items.png`, everything you pick up; and `impacts.png`, sparks and blood.
 
 You can change them with any image editor that keeps the grid; `tools/make_sprites.py` explains it, and makes the sheets
@@ -608,7 +625,7 @@ from a copy of Freedoom. Which one each creature uses, and its size, is in `src/
 ### Keys and doors
 
 There are violet, orange and white doors, and each one opens with the key of its color. They appear from
-level 29 on, except in 30, 37, 38, 39, 41, from 43 to 51, 53, 55 and 57, and in random mazes (from 0 to 3).
+level 29 on, except in 30, 37, 38, 39, 41, from 43 to 51, 53, 55, 57 and 58, and in random mazes (from 0 to 3).
 
 - You pick up keys by passing over them. If you have its key, a door opens by itself when you get close, and
   it never closes again.
@@ -626,7 +643,7 @@ always a way around.
 ### Nail traps
 
 As in Quake, some walls shoot nails: a metal plate with holes, which sends a volley down the whole corridor every few seconds. They
-are in levels 47, 50 and 57, and in random mazes (up to 5).
+are in levels 47, 50 and 58, and in random mazes (up to 5).
 
 - **They warn you**: the holes click and glow red for a moment before they shoot. Cross right after.
 - Stepping aside does not help, because the nails fill the corridor. Turning a corner does. They are faster than you.
@@ -715,12 +732,12 @@ How long they last, and where they go in random mazes, is in `src/core/power.h` 
 
 ### Medikits, armor and strength
 
-As in DOOM and Quake, some things on the floor help you to hold out. They are in levels 45, 46, 47 and 57, and in random mazes (up to
+As in DOOM and Quake, some things on the floor help you to hold out. They are in levels 45, 46, 47 and 58, and in random mazes (up to
 6), but only those that are of some use there.
 
 - **The medikit** gives you back one heart.
 - **The extra heart** fills them all and adds one more. When you lose that one, it does not come back. It is well hidden:
-  behind a secret door in levels 45 and 57 and, in random mazes, in the dead end that is furthest out of your way.
+  behind a secret door in levels 45 and 58 and, in random mazes, in the dead end that is furthest out of your way.
 - **The armor** takes the next blow for you, whatever it is: a guard that catches you, a bite, a ball of fire, some nails or a blast.
   Then it breaks, and stuns the guards less than two cells away for two and a half seconds. It does not help with the burning floor.
 - **The protective suit** lets you walk on the [burning floor](#burning-floor) and breathe under [water](#water) for 30 seconds.
@@ -735,7 +752,7 @@ Where they go in random mazes, and what is inside the crates, is in `src/core/po
 ### Doors without a key
 
 They are made of wood or metal, like the walls around them. In a hatch they are a lid: a manhole cover or some
-planks. They are in levels 23, 24, 25, 29, 46 and 57, and in random mazes (up to 12).
+planks. They are in levels 23, 24, 25, 29, 46 and 58, and in random mazes (up to 12).
 
 - They open by themselves when anyone gets close, and close behind them. Stepping on a lid makes you fall.
 - Closed, they block the view: go through one, and the guard loses sight of you.
@@ -746,7 +763,7 @@ How they open is in `touchDoors` (`src/core/session.cpp`); where they go, in `sr
 ### Secret doors
 
 As in DOOM, some walls are doors. Stand in front of one and push it with `E`: it goes up into the ceiling and stays
-open. They are in levels 25, 28, 31, 33, 45, 46, 52 and 57, and in random mazes (up to 5).
+open. They are in levels 25, 28, 31, 33, 45, 46, 52 and 58, and in random mazes (up to 5).
 
 - **How to spot one**: it does not quite fit, and leaves a thin slit all around, just inside its edges. In the solid
   and DOOM views the slit is dark; in the mesh view, a brighter line. It also has no cracks, pipes or objects.
@@ -776,7 +793,7 @@ What opens each one, and where they go in random mazes, is in `src/core/ambush.c
 
 Some walls have a window. The ones in the outer walls show a landscape: mountains, woods and lakes. The others show another
 part of the maze, one that takes a while to reach. Some have no glass: they are just an opening. They are in every level
-made by the generator, in level 27, from 35 to 49, in 51, 56, 57 and in random mazes; "Custom" can turn them off.
+made by the generator, in level 27, from 35 to 49, in 51, from 56 to 58 and in random mazes; "Custom" can turn them off.
 
 - Nobody goes through a window, with or without glass.
 - **You see through them, and so do the guards**: one that spots you through a window comes for you the long way around.

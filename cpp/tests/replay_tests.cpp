@@ -30,7 +30,7 @@ Recording playWildly(const Blueprint& blueprint, int seconds, const Cheats& chea
 		give(turnOrder(turn));
 		const int choice = random.below(20);
 		if (choice < 4) {
-			const Order::Kind kinds[] = {Order::Kind::Push, Order::Kind::Flashlight, Order::Kind::Weapon, Order::Kind::Hint};
+			const Order::Kind kinds[] = {Order::Kind::Push, Order::Kind::Flashlight, Order::Kind::Weapon, Order::Kind::Hint, Order::Kind::Throw};
 			give({kinds[choice]});
 		}
 		const PlayerInput input = {random.below(5) == 0 ? -0.37 : 1.0, (random.below(3) - 1) * 0.5, random.below(4) == 0, random.below(6) == 0, random.below(5) == 0};

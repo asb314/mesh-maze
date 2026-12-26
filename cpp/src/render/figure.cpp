@@ -39,6 +39,9 @@ constexpr int kStaveFrames = 2; // en los primeros de la explosión aún se ve e
 constexpr double kBallHeight = 0.18;
 constexpr int kBallFrames = 2;
 constexpr double kBallFrame = 0.1;
+// Una botella va dando vueltas y, al romperse, saltan sus trozos.
+constexpr int kBottleFrames = 4;
+constexpr double kBottleFrame = 0.075;
 
 // Lo que hace el arma al disparar: qué dibujo toca hasta que han pasado esos segundos. Después, el primero.
 struct HeldFrame {
@@ -105,7 +108,7 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"monster_trilobite_death", 6, 1, 0, 0.89},
 		{"monster_soldier_death", 5, 1, 0, 0.7},
 		{"monster_spider_death", 9, 1, 0, 0.59},
-		{"items", 14, 1, 0, 0.752},
+		{"items", 15, 1, 0, 0.752},
 		{"impacts", 7, 1, 0, 0.19},
 		{"barrel", 6, 1, 0, 0.79},
 		{"shot_fireball", 5, 1, 0, 0.48},
@@ -120,6 +123,7 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"shot_rocket", 5, 1, 1, 0.2},
 		{"monster_wraith", 5, 8, 6, 0.95},
 		{"monster_wraith_death", 9, 1, 0, 0.85},
+		{"shot_bottle", 8, 1, 0, 0.48},
 	};
 	static_assert(std::size(kPlans) == kSheetCount);
 	return kPlans[static_cast<int>(sheet)];
@@ -145,7 +149,7 @@ Sheet sheetOf(const Figure& figure) {
 	case FigureKind::Wraith:
 		return isDead(figure) ? Sheet::WraithDeath : Sheet::Wraith;
 	case FigureKind::Missile: {
-		constexpr Sheet kMissiles[] = {Sheet::Fireball, Sheet::PlasmaBolt, Sheet::Rocket}; // en el orden de MissileKind
+		constexpr Sheet kMissiles[] = {Sheet::Fireball, Sheet::PlasmaBolt, Sheet::Rocket, Sheet::Bottle}; // en el orden de MissileKind
 		static_assert(std::size(kMissiles) == kMissileKindCount);
 		return kMissiles[figure.variant];
 	}
@@ -195,8 +199,10 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 		const int burst = first + static_cast<int>(figure.age / kBlastSeconds * (plan.columns - first));
 		board.column = isDead(figure) ? std::min(burst, plan.columns - 1) : blink;
 	} else if (figure.kind == FigureKind::Missile && !isCreature) {
-		const int burst = kBallFrames + static_cast<int>(figure.age / kBallFrame);
-		board.column = isDead(figure) ? std::min(burst, plan.columns - 1) : static_cast<int>(time / kBallFrame) % kBallFrames;
+		const int flying = sheet == Sheet::Bottle ? kBottleFrames : kBallFrames;
+		const double frame = sheet == Sheet::Bottle ? kBottleFrame : kBallFrame;
+		const int burst = flying + static_cast<int>(figure.age / frame);
+		board.column = isDead(figure) ? std::min(burst, plan.columns - 1) : static_cast<int>(time / frame) % flying;
 	} else if (figure.kind == FigureKind::Held) {
 		board.column = heldColumnAt(sheet, figure.age);
 	} else if (figure.kind == FigureKind::Impact) {

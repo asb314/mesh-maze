@@ -31,7 +31,7 @@ cpp/
 | `movement.h` | un instante de movimiento, volando (`stepFlight`) o andando (`stepWalk`) |
 | `traveler.h` | `Traveler`: quien se mueve solo de celda en celda, y en qué postura va; lo usan vigilantes, arañas pequeñas y personajes |
 | `guard.h` | `Guard`: un vigilante de cualquiera de las clases de `GuardKind` (normal, araña grande, tirador, cazador, jefe o espectro), con su ronda, lo que ve y oye, cómo persigue, cómo se pelea con otro (`duel`) y los tiros que aguanta |
-| `missile.h` | `Missile`: algo que vuela y revienta: la bola de fuego de un tirador o de un jefe, o el plasma y los cohetes del jugador. Los mueve `Session::stepMissiles` |
+| `missile.h` | `Missile`: algo que vuela y revienta: la bola de fuego de un tirador o de un jefe, o el plasma, los cohetes y las botellas del jugador. Los mueve `Session::stepMissiles` |
 | `weapon.h` | `Weapon`: las armas y sus números, lo que se encuentra por el suelo (`ItemPlan`) y hasta dónde llega una bala (`traceShot`) |
 | `spiderling.h` | `Spiderling`: una araña pequeña: cómo sigue a su madre, se sube al jugador y huye de la linterna |
 | `character.h` | `Character`: un explorador, un robot o un bicho: por dónde pasea, cómo se aparta y, si es un bicho, a dónde huye |
@@ -51,7 +51,7 @@ cpp/
 | `thing_sound.h` | `ThingListener`: lo mismo con las puertas, los ascensores, las paredes que se mueven, los lanzaclavos, los golpes, lo que se rompe y lo que explota |
 | `lift.h` | `Lift`: un ascensor durante la partida, cómo lleva a quien va encima (`stepLift`), dónde caben y cómo se reparten solos (`placeLifts`) |
 | `escape.h` | la huida con el ídolo: cuánto tiempo se da y dónde se pone (`placeIdol`). La cuenta atrás la lleva `Session::stepEscape` |
-| `power.h` | `Power`: los poderes que duran un rato, cuánto duran y cómo se reparten solos (`placePowers`); y lo que ayuda a aguantar (botiquín, corazón extra, armadura, traje y fuerza): cómo se reparte (`placeSupplies`) y qué guardan las cajas y las vasijas (`surpriseIn`) |
+| `power.h` | `Power`: los poderes que duran un rato, cuánto duran y cómo se reparten solos (`placePowers`); y lo que ayuda a aguantar (botiquín, corazón extra, armadura, traje y fuerza): cómo se reparte (`placeSupplies`), dónde van las botellas (`placeBottles`) y qué guardan las cajas y las vasijas (`surpriseIn`) |
 | `fire.h` | el suelo que quema: cuánto se aguanta, dónde cabe y cómo se reparte solo (`placeFires`) |
 | `lock.h` | `Lock`: una puerta de color y su llave o su palanca, dónde se ponen, qué hace falta abrir y el camino entero a la salida |
 | `cheats.h` | `Cheats`: qué trucos están puestos, y los códigos que los ponen |
@@ -151,6 +151,8 @@ cpp/
 - El plasma y los cohetes no: `Session::launch` los pone en la lista de `Missile`, con las bolas de fuego, y `stepMissiles` los mueve
   hasta que dan en algo. Un cohete acaba en `explode`, como un barril. El hacha va como una bala que solo llega a `reach`, y
   `Guard::isUnready` dice si pilla a alguien desprevenido.
+- Una botella es otro `Missile`, que lanza `Session::throwBottle` con una orden suya (`Order::Kind::Throw`). Donde se rompe,
+  `Session::smash` llama a los vigilantes con `makeNoise`, igual que un disparo. Si atrapan al jugador, vuelven a su sitio.
 - `Blueprint::items` lleva las armas, las cajas de munición y los barriles que explotan. Como las luces, en el fichero solo
   se escriben si los hay. `Session` aparta los barriles en su propia lista, porque no se cogen.
 - Un tiro solo prende el barril (`Barrel::ignite`); a los dos décimos de segundo, `Session::explode` tira las paredes

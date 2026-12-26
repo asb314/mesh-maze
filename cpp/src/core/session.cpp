@@ -88,7 +88,7 @@ double targetFor(const Maze& maze, const std::vector<Lock>& locks, const std::ve
 }
 
 double speedOf(MissileKind kind) {
-	return kind == MissileKind::Fireball ? kFireballSpeed : traitsOf(kind == MissileKind::Rocket ? Weapon::Launcher : Weapon::Plasma).speed;
+	return kind == MissileKind::Fireball ? kFireballSpeed : kind == MissileKind::Bottle ? kBottleSpeed : traitsOf(kind == MissileKind::Rocket ? Weapon::Launcher : Weapon::Plasma).speed;
 }
 
 } // namespace
@@ -488,6 +488,12 @@ void Session::stepMissiles(double seconds) {
 			} else {
 				blasts.push_back(missile.position);
 			}
+		} else if (missile.kind == MissileKind::Bottle) {
+			if (hit.isOutside) {
+				missile.burstAge = kGone;
+			} else {
+				smash(missile, hit.target);
+			}
 		} else if (!missile.thrower) {
 			if (const std::optional<GameEvent> event = hurtTarget(hit.target, missile.damage, false)) {
 				m_events.push_back(*event);
@@ -501,7 +507,7 @@ void Session::stepMissiles(double seconds) {
 		if (hit.target < 0 && !hit.isOutside) {
 			breakMirrorAt(missile.position);
 		}
-		if (missile.kind != MissileKind::Rocket && length(missile.position - m_position) < kBurstNear) {
+		if (missile.kind != MissileKind::Rocket && missile.kind != MissileKind::Bottle && length(missile.position - m_position) < kBurstNear) {
 			m_events.push_back(GameEvent::FireballBurst);
 		}
 	}
@@ -590,8 +596,9 @@ void Session::sendToStart(GameEvent reason) {
 	m_hasIdol = false; // vuelve a su sitio
 	m_missiles.clear();
 	for (Item& item : m_items) {
-		item.taken = item.taken && item.kind != ItemKind::Idol;
+		item.taken = item.taken && item.kind != ItemKind::Idol && item.kind != ItemKind::Bottles;
 	}
+	m_bottles = 0; // y las botellas al suyo: puede que sin ellas no haya forma de pasar
 	standAtStart();
 	if (hasCompanion()) {
 		m_friend->comeTo(layout(), m_current); // vuelve con él
@@ -714,6 +721,35 @@ void Session::launch(Weapon weapon) {
 		.previous = m_position,
 		.direction = basisOf(m_look).forward,
 	});
+}
+
+void Session::throwBottle() {
+	if (m_finished || !hasBottle() || m_reload > 0) {
+		return;
+	}
+	m_started = true; // se puede lanzar desde el inicio, sin dar un paso
+	m_bottles -= hasEndlessAmmo() ? 0 : 1;
+	m_reload = kThrowSeconds;
+	m_missiles.push_back({
+		.kind = MissileKind::Bottle,
+		.thrower = std::nullopt,
+		.damage = 0,
+		.position = m_position,
+		.previous = m_position,
+		.direction = basisOf(m_look).forward,
+	});
+	m_events.push_back(GameEvent::BottleThrown);
+}
+
+// Una botella se rompe contra eso (ver hurtTarget). A un barril no lo enciende. Al vigilante que le da no le hace daño, pero
+// ya sabe quién ha sido; los demás van a mirar donde ha sonado.
+void Session::smash(const Missile& bottle, int target) {
+	const int firstBarrel = static_cast<int>(m_guards.size() + m_spiderlings.size());
+	if (target < firstBarrel || target >= firstBarrel + static_cast<int>(m_barrels.size())) {
+		hurtTarget(target, bottle.damage, false);
+	}
+	makeNoise(m_walls.indexAt(bottle.position), kBottleNoise);
+	m_events.push_back(GameEvent::BottleBroken);
 }
 
 // Las armas que dan al instante. Devuelve false si no han dado en nada, ni en una pared.
@@ -1413,6 +1449,10 @@ void Session::take(Item& item) {
 		break;
 	case ItemKind::Strength:
 		start(Power::Strength, GameEvent::StrengthTaken);
+		break;
+	case ItemKind::Bottles:
+		m_bottles += kBottlesFound;
+		m_events.push_back(GameEvent::BottlesTaken);
 		break;
 	}
 }

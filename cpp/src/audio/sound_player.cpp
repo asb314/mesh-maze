@@ -232,6 +232,13 @@ std::vector<float> makeSamples(Sound sound) {
 		addNote(samples, 0.2, 392, 0.3, 0.12);
 		addNote(samples, 0.2, 1031, 0.2, 0.06);
 		break;
+	case Sound::Bottles: // dos vidrios que chocan, dos veces
+		for (const double start : {0.0, 0.13}) {
+			addNote(samples, start, 2093, 0.35, 0.12);
+			addNote(samples, start, 3322, 0.22, 0.06);
+			addNote(samples, start + 0.012, 2637, 0.3, 0.09);
+		}
+		break;
 	case Sound::ArmorBreak: // una chapa que se parte: tonos que no casan entre sí, y los trozos al caer
 		addNoise(samples, 0, 0.18, 0.5, 0.8);
 		for (const double tone : {311.0, 487.0, 743.0, 1151.0, 1733.0}) {

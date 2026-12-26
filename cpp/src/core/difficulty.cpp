@@ -70,6 +70,9 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 		level.weapons = kMostWeapons;
 	}
 	level.pools = random.below(recipe.hazards + 1);
+	if (level.guards + level.spiders + level.ambushes > 0) {
+		level.bottles = random.below(recipe.hazards + 2);
+	}
 	return level;
 }
 

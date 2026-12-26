@@ -18,6 +18,11 @@ int findItem(const Session& session, ItemKind kind) {
 	return std::find_if(session.items().begin(), session.items().end(), isIt)->cell;
 }
 
+// Una botella por la ventana, y el primer vigilante deja libre el paso. Otra al fondo del pasillo a oscuras, y el segundo pasa de
+// largo por delante del rincón del cristal.
+constexpr const char* kCellarPlan = "2,0,0 0,0,0 3,0,0 throw 3,0,4 5,0,0 wait wait wait 6,0,2 8,0,2 8,0,3 8,0,0 8,1,0 8,1,4 6,1,4 throw 8,1,4 "
+									"6,1,2 wait wait wait wait wait wait 1,1,4";
+
 // Juega hasta la celda de antes de la salida.
 bool reachDoorstep(Session& session, const Level& level) {
 	Bot bot(session);
@@ -26,6 +31,9 @@ bool reachDoorstep(Session& session, const Level& level) {
 	}
 	if (level.id == "h26" || level.id == "h27") {
 		return bot.follow(level.id == "h26" ? kAlarmPlan : kCompanyPlan);
+	}
+	if (level.id == "h37") {
+		return bot.play(kCellarPlan);
 	}
 	if (level.id == "h28") {
 		return bot.goTo(findItem(session, ItemKind::Suit)) && bot.follow({{8, 0, 1}});
@@ -71,7 +79,7 @@ bool leave(Session& session) {
 }
 
 // En las otras dos dificultades, los vigilantes están en otro sitio a cada momento y en algunos niveles el camino de siempre no vale.
-// Aquí hay uno que sí: las celdas por las que pasa, `wait` para esperar medio segundo y `open` para abrir la puerta de al lado.
+// Aquí hay uno que sí (ver Bot::play).
 struct Walkthrough {
 	std::string level;
 	Skill skill;
@@ -93,24 +101,6 @@ const Walkthrough kWalkthroughs[] = {
 	{"h36", Skill::Nightmare, "3,2,0 0,2,0 3,2,0 2,1,1 0,1,2 1,0,3 2,1,2 4,2,2 4,1,2 wait wait wait wait 5,1,1 6,1,3 6,2,3 open 7,2,2"},
 };
 
-bool play(Session& session, const std::string& steps) {
-	Bot bot(session);
-	std::istringstream words(steps);
-	for (std::string word; words >> word;) {
-		if (word == "wait") {
-			for (int frame = 0; frame < 60; ++frame) {
-				session.step({0.001, 0, false, false}, 1.0 / 120);
-			}
-			continue;
-		}
-		Cell cell;
-		if (word == "open" ? !bot.openDoors() : std::sscanf(word.c_str(), "%d,%d,%d", &cell[0], &cell[1], &cell[2]) != 3 || !bot.goTo(session.maze().indexOf(cell))) {
-			return false;
-		}
-	}
-	return session.timesCaught() == 0;
-}
-
 // Con esa dificultad se puede llegar a la salida, aunque lo atrapen por el camino.
 void checkCampaign(Skill skill) {
 	for (const Level& level : campaignLevels()) {
@@ -120,7 +110,7 @@ void checkCampaign(Skill skill) {
 		Session session(blueprint);
 		const auto isIt = [&](const Walkthrough& plan) { return plan.level == level.id && plan.skill == skill; };
 		const auto* plan = std::find_if(std::begin(kWalkthroughs), std::end(kWalkthroughs), isIt);
-		CHECK((plan != std::end(kWalkthroughs) ? play(session, plan->steps) : reachDoorstep(session, level) && leave(session)));
+		CHECK((plan != std::end(kWalkthroughs) ? Bot(session).play(plan->steps) : reachDoorstep(session, level) && leave(session)));
 		CHECK(session.isFinished());
 	}
 }
@@ -145,7 +135,7 @@ TEST_CASE("Todos los niveles se pueden terminar con las tres estrellas") {
 		Session full(level);
 		CHECK((level.drawing || static_cast<int>(full.crystals().size()) == level.crystals));
 		Bot fullBot(full);
-		if (level.id == "h05" || level.id == "h26" || level.id == "h27") {
+		if (level.id == "h05" || level.id == "h26" || level.id == "h27" || level.id == "h37") {
 			REQUIRE(reachDoorstep(full, level)); // de paso, los coge todos
 		}
 		if (level.id == "h21") {

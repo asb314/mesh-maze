@@ -102,7 +102,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			setLink(closed, lock.cell, lock.direction, false);
 		}
 	}
-	const Maze withPlainDoors = closed;
+	const Maze withPlainDoors = closed; // solo cerradas las de color: las demás se abren solas
 	for (const DoorPlan& door : blueprint.doors) {
 		setLink(closed, door.cell, door.direction, false);
 	}
@@ -154,7 +154,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			minor.push_back({false, tr("The {} teleporter leads nowhere: it needs its pair", nameTeleport(color)), std::max(pair.one, pair.other)});
 		}
 		for (const int cell : {pair.one, pair.other}) {
-			if (pair.isWhole() && closed.linkCount(cell) == 0) {
+			if (pair.isWhole() && withPlainDoors.linkCount(cell) == 0) {
 				minor.push_back({false, tr("The {} teleporter can leave the player shut in", nameTeleport(color)), cell});
 			}
 		}
@@ -183,9 +183,26 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		}
 	}
 
+	const auto describeUnreachable = [](ItemKind kind) {
+		if (isPower(kind)) {
+			return tr("There is a power that can't be reached");
+		}
+		switch (kind) {
+		case ItemKind::Medikit:
+		case ItemKind::Heart:
+		case ItemKind::Armor:
+			return tr("There is a medikit, a heart or an armor that can't be reached");
+		case ItemKind::Friend:
+			return tr("There is a friend who can't be reached");
+		case ItemKind::Bottles:
+			return tr("There are bottles that can't be reached");
+		default:
+			return tr("There is a weapon or a box of ammunition that can't be reached");
+		}
+	};
 	for (const ItemPlan& item : blueprint.items) {
 		if (item.kind != ItemKind::Barrel && item.kind != ItemKind::Idol && withLuck[item.cell] == kUnreachable) {
-			minor.push_back({false, isPower(item.kind) ? tr("There is a power that can't be reached") : !isWeapon(item.kind) && item.kind >= ItemKind::Medikit ? tr("There is a medikit, a heart or an armor that can't be reached") : item.kind == ItemKind::Friend ? tr("There is a friend who can't be reached") : tr("There is a weapon or a box of ammunition that can't be reached"), item.cell});
+			minor.push_back({false, describeUnreachable(item.kind), item.cell});
 			break; // con una basta: al arreglarla se verá la siguiente
 		}
 	}
@@ -207,6 +224,8 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			return blueprint.hasFires() || blueprint.hasWater() ? nullptr : tr("There is a protective suit, but no burning floor or water");
 		case ItemKind::Strength:
 			return blueprint.hasWeapons() ? nullptr : tr("There is strength, but no weapon to use it with");
+		case ItemKind::Bottles:
+			return blueprint.guards.empty() ? tr("There are bottles to throw, but no guard to hear them") : nullptr;
 		default:
 			return nullptr;
 		}
@@ -257,8 +276,8 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		}
 	}
 
-	// Con un hacha, que no se gasta, siempre se puede con él. Y si uno lanza bolas y hay otro de distinta clase, se los puede hacer
-	// pelear, y entonces dejan pasar.
+	// A uno quieto en medio del paso se lo puede apartar con una botella. Con un hacha, que no se gasta, siempre se puede con él. Y si
+	// uno lanza bolas y hay otro de distinta clase, se los puede hacer pelear, y entonces dejan pasar.
 	const bool canFight = blueprint.hasItem(ItemKind::Axe) || std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [&](const GuardPlan& thrower) {
 		const bool isThrower = thrower.kind == GuardKind::Shooter || thrower.kind == GuardKind::Boss;
 		return isThrower && std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [&](const GuardPlan& other) { return other.kind != thrower.kind; });
@@ -277,7 +296,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		if (steps[guard.cell] <= 2) {
 			minor.push_back({false, tr("Guard {} is too close to the start", number), guard.cell});
 		}
-		if (guard.patrol == Patrol::Still && !canFight && steps[layout.exit] < kUnreachable && guard.cell != layout.exit && !canAvoid(layout, guard.cell)) {
+		if (guard.patrol == Patrol::Still && !canFight && !blueprint.hasItem(ItemKind::Bottles) && steps[layout.exit] < kUnreachable && guard.cell != layout.exit && !canAvoid(layout, guard.cell)) {
 			minor.push_back({false, tr("Guard {} stands still in the only way to the exit", number), guard.cell});
 		}
 		if (guard.patrol == Patrol::Route) {

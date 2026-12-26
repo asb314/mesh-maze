@@ -21,7 +21,7 @@ Places listPlaces(const Blueprint& blueprint, const Maze& maze) {
 	const std::vector<int> steps = stepsFrom(maze, maze.start);
 	Places places;
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		if (steps[cell] < kUnreachable && !blueprint.isTaken(cell) && !blueprint.burning[cell]) {
+		if (steps[cell] < kUnreachable && !blueprint.isTaken(cell) && !blueprint.burning[cell] && !blueprint.flooded[cell]) {
 			(maze.linkCount(cell) == 1 ? places.deadEnds : places.others).push_back(cell);
 		}
 	}
@@ -88,6 +88,17 @@ void placeSupplies(Blueprint& blueprint, int count) {
 		if (*kind != ItemKind::Medikit) {
 			kinds.erase(kind); // de lo demás, uno de cada
 		}
+		places.erase(place);
+	}
+}
+
+void placeBottles(Blueprint& blueprint, int count) {
+	Places free = listPlaces(blueprint, layoutWithoutSecrets(blueprint));
+	Random random("botellas:" + blueprint.seed);
+	for (int number = 0; number < count && !blueprint.guards.empty() && !free.best().empty(); ++number) {
+		std::vector<int>& places = free.best();
+		const auto place = places.begin() + random.below(static_cast<int>(places.size()));
+		blueprint.items.push_back({ItemKind::Bottles, *place});
 		places.erase(place);
 	}
 }

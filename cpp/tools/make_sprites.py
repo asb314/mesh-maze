@@ -11,6 +11,7 @@ Cada lámina es una rejilla de celdas iguales.
 """
 
 import math
+import random
 import re
 import sys
 from pathlib import Path
@@ -48,13 +49,13 @@ DEATHS = {
 # Dibujos sueltos: lo que se coge, en el orden de ItemKind (core/weapon.h) y sin lo que se dibuja aparte; los de una chispa y los de la sangre; un
 # barril, con sus luces encendidas y apagadas, y cómo explota; y una bola de fuego, volando y al reventar.
 THINGS = {
-	"items": ["pista0", "shota0", "ammoa0", "pinsa0", "pvisa0", "pmapa0", "media0", "heart", "arm1a0", "suita0", "pinva0", "axe", "plasa0", "launa0"],
+	"items": ["pista0", "shota0", "ammoa0", "pinsa0", "pvisa0", "pmapa0", "media0", "heart", "arm1a0", "suita0", "pinva0", "axe", "plasa0", "launa0", "bottles"],
 	"impacts": ["puffa0", "puffb0", "puffc0", "puffd0", "bludc0", "bludb0", "bluda0"],
 	"barrel": ["bar1a0", "bar1b0", "bexpc0", "mislb0", "mislc0", "misld0"],
 	"shot_fireball": ["bal1a0", "bal1b0", "bal1c0", "bal1d0", "bal1e0"],
 	"shot_plasma": ["plssa0", "plssb0", "plsea0", "plseb0", "plsec0", "plsed0", "plsee0"],
 }
-# Dos cosas no son de Freedoom. Un corazón, del rojo más oscuro al blanco del brillo...
+# Tres cosas no son de Freedoom. Un corazón, del rojo más oscuro al blanco del brillo...
 HEART = """
 ...22222.....22222...
 ..2333332...2333332..
@@ -77,7 +78,7 @@ HEART = """
 ..........1..........
 """
 HEART_COLORS = {"1": (74, 6, 10), "2": (132, 10, 16), "3": (204, 22, 28), "4": (246, 74, 70), "5": (255, 196, 188)}
-# ...y un hacha: cada pieza, su color y sus esquinas. La mano la coge por el (0, 0); el filo queda arriba, a la izquierda.
+# ...un hacha: cada pieza, su color y sus esquinas. La mano la coge por el (0, 0); el filo queda arriba, a la izquierda.
 AXE = [
 	((58, 36, 20), [(-5, 34), (5, 34), (4, -98), (-4, -98)]),  # el mango
 	((116, 74, 40), [(-3, 33), (2, 33), (2, -97), (-3, -97)]),
@@ -89,6 +90,19 @@ AXE = [
 	((58, 63, 73), [(-9, -93), (7, -93), (7, -69), (-9, -69)]),  # donde entra el mango
 	((112, 119, 131), [(-7, -92), (5, -92), (5, -89), (-7, -89)]),
 ]
+# ...y una botella, alrededor de su centro.
+BOTTLE = [
+	((10, 44, 24), [(-3, -16), (3, -16), (3, -8), (7, -3), (7, 15), (5, 16), (-5, 16), (-7, 15), (-7, -3), (-3, -8)]),
+	((26, 108, 56), [(-2, -15), (2, -15), (2, -7), (6, -2), (6, 14), (-6, 14), (-6, -2), (-2, -7)]),
+	((46, 156, 84), [(-1, -12), (1, -12), (1, -7), (4, -2), (4, 13), (-4, 13), (-4, -2), (-1, -7)]),
+	((168, 236, 188), [(-4, -1), (-3, -2), (-3, 12), (-4, 12)]),  # el brillo
+	((216, 200, 158), [(-6, 2), (6, 2), (6, 9), (-6, 9)]),  # la etiqueta
+	((150, 50, 44), [(-3, 5), (3, 5), (3, 6), (-3, 6)]),
+	((118, 82, 48), [(-2, -18), (2, -18), (2, -14), (-2, -14)]),  # el corcho
+]
+BOTTLE_TURNS = (0, 90, 180, 270)  # al volar da vueltas
+BOTTLE_BURSTS = 4  # y al romperse, salta en trozos
+BOTTLE_CANVAS = 48
 # Lo más ancho que puede ser uno: una explosión tiene que caber en el pasillo.
 WIDEST_THING = 80
 # El arma en la mano. Cada fotograma puede llevar otro encima: el fogonazo.
@@ -147,7 +161,12 @@ def cut(path, is_mirrored, anchors):
 def cut_thing(folder, name):
 	"""Un dibujo suelto, centrado."""
 	if name == "axe":
-		image = draw_axe((160, 160), (28, 90), 78, 0.42)
+		image = draw_shape(AXE, (160, 160), (28, 90), 78, 0.42)
+		image = image.crop(image.getchannel("A").getbbox())
+		return image, -(image.width // 2)
+	if name == "bottles":  # van de dos en dos
+		image = draw_shape(BOTTLE, (64, 64), (26, 30), -6, 0.75)
+		image.alpha_composite(draw_shape(BOTTLE, (64, 64), (37, 33), 8, 0.75))
 		image = image.crop(image.getchannel("A").getbbox())
 		return image, -(image.width // 2)
 	if name != "heart":
@@ -161,16 +180,16 @@ def cut_thing(folder, name):
 	return image, -(image.width // 2)
 
 
-def draw_axe(size, hand, angle, scale):
-	"""El hacha, cogida en ese punto e inclinada esos grados a la derecha."""
+def draw_shape(parts, size, middle, angle, scale):
+	"""El hacha o la botella, con su (0, 0) en ese punto e inclinada esos grados a la derecha."""
 	detail = 4  # se dibuja más grande y se encoge: así los bordes inclinados salen limpios
 	image = Image.new("RGBA", (size[0] * detail, size[1] * detail))
 	pen = ImageDraw.Draw(image)
 	turn = math.radians(angle)
-	for color, corners in AXE:
+	for color, corners in parts:
 		pen.polygon(
 			[
-				((hand[0] + scale * (x * math.cos(turn) - y * math.sin(turn))) * detail, (hand[1] + scale * (x * math.sin(turn) + y * math.cos(turn))) * detail)
+				((middle[0] + scale * (x * math.cos(turn) - y * math.sin(turn))) * detail, (middle[1] + scale * (x * math.sin(turn) + y * math.cos(turn))) * detail)
 				for x, y in corners
 			],
 			fill=color,
@@ -180,9 +199,22 @@ def draw_axe(size, hand, angle, scale):
 	return small
 
 
+def draw_burst(step):
+	"""La botella, rota: sus trozos, cada vez más lejos, más abajo y más pequeños. Son los mismos en todos los pasos."""
+	luck = random.Random(7)
+	parts = []
+	for number in range(16):
+		way, speed, spin = luck.uniform(0, 2 * math.pi), luck.uniform(2.5, 6), luck.uniform(0, 2 * math.pi)
+		x, y = speed * (step + 0.6) * math.cos(way), speed * (step + 0.6) * math.sin(way) + 0.9 * step * step
+		size = luck.uniform(2.5, 4.5) * (1 - 0.17 * step)
+		color = BOTTLE[number % 4][0] if number % 5 else BOTTLE[4][0]
+		parts.append((color, [(x + size * stretch * math.cos(spin + turn), y + size * stretch * math.sin(spin + turn)) for turn, stretch in ((0, 1.3), (2.2, 0.8), (4.1, 0.9))]))
+	return draw_shape(parts, (BOTTLE_CANVAS, BOTTLE_CANVAS), (BOTTLE_CANVAS / 2, BOTTLE_CANVAS / 2), 0, 1)
+
+
 def cut_swing(folder, hand, angle, grip):
 	"""El hacha en la mano, tal como sale en la pantalla."""
-	screen = draw_axe((2 * SCREEN_MIDDLE, SCREEN_BOTTOM), hand, angle, 0.9)
+	screen = draw_shape(AXE, (2 * SCREEN_MIDDLE, SCREEN_BOTTOM), hand, angle, 0.9)
 	if grip == "fist":  # el derecho, de los dos que hay en el dibujo
 		both = Image.open(folder / "pungb0.png").convert("RGBA")
 		fist, middle = both.crop((both.width // 2, 0, both.width, both.height)), (44, 24)
@@ -249,6 +281,9 @@ def main():
 	for name, files in HELD.items():
 		sheets[name] = [[cut_held(folder, anchors, file) for file in files]]
 	sheets["weapon_axe"] = [[cut_swing(folder, *swing) for swing in SWINGS]]
+	middle = BOTTLE_CANVAS // 2
+	flying = [draw_shape(BOTTLE, (BOTTLE_CANVAS, BOTTLE_CANVAS), (middle, middle), turn, 0.95) for turn in BOTTLE_TURNS]
+	sheets["shot_bottle"] = [[(image, -middle) for image in flying + [draw_burst(step) for step in range(BOTTLE_BURSTS)]]]
 	for name, rows in sheets.items():
 		sheet, columns = make_sheet(rows)
 		sheet.save(output / f"{name}.png", optimize=True)

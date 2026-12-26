@@ -471,6 +471,7 @@ Blueprint createBlueprint(const Level& level) {
 	placeTraps(blueprint, level.traps);
 	placeSupplies(blueprint, level.supplies);
 	placeWater(blueprint, level.pools);
+	placeBottles(blueprint, level.bottles);
 	return blueprint;
 }
 

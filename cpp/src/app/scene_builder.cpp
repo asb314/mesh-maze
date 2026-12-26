@@ -187,6 +187,13 @@ void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time) {
 		trace({{0, 0.13}, {0.04, 0.05}}, color);
 		return;
 	}
+	if (kind == ItemKind::Bottles) { // dos, una un poco más arriba que la otra
+		for (const std::array<double, 2>& place : {std::array{-0.07, 0.02}, std::array{0.07, -0.02}}) {
+			const auto [x, y] = place;
+			trace({{x - 0.05, y - 0.13}, {x + 0.05, y - 0.13}, {x + 0.05, y + 0.02}, {x + 0.018, y + 0.07}, {x + 0.018, y + 0.14}, {x - 0.018, y + 0.14}, {x - 0.018, y + 0.07}, {x - 0.05, y + 0.02}, {x - 0.05, y - 0.13}}, color);
+		}
+		return;
+	}
 	const auto at = [&](double x, double y) { return base + side * x + Vec3{0, y, 0}; };
 	if (kind == ItemKind::Plasma || kind == ItemKind::Launcher) { // un cuerpo grueso; el del cohete, con la boca abierta
 		const double tip = kind == ItemKind::Launcher ? 0.26 : 0.2;
@@ -395,6 +402,7 @@ void addMissiles(Scene& scene, const Session& session, double blend) {
 	for (const Missile& missile : session.missiles()) {
 		const bool isPlasma = missile.kind == MissileKind::Plasma;
 		const bool isRocket = missile.kind == MissileKind::Rocket;
+		const bool isBottle = missile.kind == MissileKind::Bottle;
 		Vec3 position = missile.previous + (missile.position - missile.previous) * blend;
 		if (isRocket && !missile.isFlying()) {
 			// La explosión llena el pasillo: junto a una pared, la cortaría. De cerca no se aparta tanto, que se vería a un lado.
@@ -417,9 +425,12 @@ void addMissiles(Scene& scene, const Session& session, double blend) {
 			.variant = static_cast<int>(missile.kind),
 			.isFloating = true,
 			.stance = {.position = position, .yaw = std::atan2(missile.direction[0], -missile.direction[2])},
-			.light = 1,
+			.light = isBottle ? std::max(brightnessAt(session, session.walls().indexAt(position)), 0.25) : 1,
 			.age = missile.burstAge,
 		});
+		if (isBottle) {
+			continue; // no alumbra
+		}
 		const double strength = 1.2 * (1 - std::max(0.0, missile.burstAge) / kBurstSeconds);
 		if (!isPlasma) {
 			scene.guardLights.push_back({position, strength});

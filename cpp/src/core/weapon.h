@@ -33,12 +33,13 @@ inline constexpr int kSurprise = 3;
 
 // Lo que hay por el suelo. Una caja lleva munición para todas las armas; y los barriles no se cogen: explotan (barrel.h).
 // Después, el ídolo que abre la salida (escape.h), dos poderes que duran un rato (power.h) y el plano, que enseña el mapa
-// entero. Y un amigo, que espera ahí a que el jugador lo recoja (friend.h).
+// entero. Y un amigo, que espera ahí a que el jugador lo recoja (friend.h). Las botellas van de dos en dos y se lanzan, para que
+// los vigilantes vayan a ver qué se ha roto (missile.h).
 enum class ItemKind {
 	Pistol, Shotgun, Ammo, Barrel, Idol, Invisibility, NightVision, Plan, Friend, Medikit, Heart, Armor, Suit, Strength,
-	Axe, Plasma, Launcher,
+	Axe, Plasma, Launcher, Bottles,
 };
-inline constexpr int kItemKindCount = 17;
+inline constexpr int kItemKindCount = 18;
 ItemKind itemOf(Weapon weapon);
 std::optional<Weapon> weaponOf(ItemKind kind); // vacío si no es un arma
 inline bool isWeapon(ItemKind kind) {

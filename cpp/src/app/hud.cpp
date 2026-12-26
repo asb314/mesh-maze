@@ -88,6 +88,25 @@ void drawSight(Canvas& canvas, const Session& session, Weapon weapon) {
 	}
 }
 
+// Las botellas que le quedan y su tecla: abajo a la izquierda o, si lleva armas, encima de ellas. Sin armas no hay punto de mira:
+// para lanzar basta con un punto.
+void drawBottles(Canvas& canvas, const Session& session, const std::string& label) {
+	const bool isArmed = session.weapon().has_value();
+	const float top = Canvas::kHeight - (isArmed ? 130 : 66);
+	const Rect slot = {20, top + 6, 84, 48};
+	canvas.fillRect({14, top, 96, 60}, palette::kPanel, 12);
+	canvas.fillRect(slot, palette::kButton, 7);
+	drawItemIcon(canvas, slot.x + 8, slot.y + 18, ItemKind::Bottles, palette::kItems[static_cast<int>(ItemKind::Bottles)]);
+	canvas.drawText(session.hasEndlessAmmo() ? "∞" : std::to_string(session.bottles()), 22, slot.x + slot.w - 9, slot.y + 2, palette::kText, Align::Right);
+	canvas.drawTextIn({slot.x + 34, slot.y + 29, slot.w - 34, 18}, label, 14, palette::kTextDim);
+	if (!isArmed) {
+		const float middleX = canvas.width() / 2;
+		const float middleY = Canvas::kHeight / 2;
+		canvas.fillRect({middleX - 3.5f, middleY - 3.5f, 7, 7}, {0, 0, 0, 0.55f}, 3.5f);
+		canvas.fillRect({middleX - 2, middleY - 2, 4, 4}, palette::kText, 2);
+	}
+}
+
 } // namespace
 
 void drawKeyIcon(Canvas& canvas, float x, float y, const Rgba& color, float size) {
@@ -212,6 +231,13 @@ void drawItemIcon(Canvas& canvas, float x, float y, ItemKind kind, const Rgba& c
 		canvas.fillRect({x + 26.5f * size, y - 7 * size, 2 * size, 8 * size}, palette::kDark, size);
 		fill(8, 0, 5, 9, 1.5f);
 		fill(16, 0, 4, 6, 1.5f);
+		break;
+	case ItemKind::Bottles: // dos: el corcho, el cuello, el cuerpo y la etiqueta
+		for (const float left : {3.0f, 17.0f}) {
+			fill(left + 3, -14, 4, 9, 1);
+			fill(left, -5, 10, 18, 2.5f);
+			canvas.fillRect({x + (left + 2) * size, y + 2 * size, 6 * size, 5 * size}, palette::kDark, size);
+		}
 		break;
 	case ItemKind::Plan: // una hoja con un camino
 		fill(3, -10, 24, 20, 2);
@@ -653,11 +679,14 @@ void drawTools(Canvas& canvas, const Session& session, WallView view, const std:
 	}
 }
 
-std::array<std::string, 2> weaponLabels(const Gamepad& gamepad, bool useGamepad) {
-	return {nameControls("{fire}", gamepad, useGamepad), nameControls("{weapon}", gamepad, useGamepad)};
+std::array<std::string, 3> weaponLabels(const Gamepad& gamepad, bool useGamepad) {
+	return {nameControls("{fire}", gamepad, useGamepad), nameControls("{weapon}", gamepad, useGamepad), nameControls("{throw}", gamepad, useGamepad)};
 }
 
-void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::string, 2>& labels) {
+void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::string, 3>& labels) {
+	if (session.hasBottle()) {
+		drawBottles(canvas, session, labels[2]);
+	}
 	const std::optional<Weapon> held = session.weapon();
 	if (!held) {
 		return;

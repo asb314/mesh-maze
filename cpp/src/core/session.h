@@ -45,6 +45,7 @@ enum class GameEvent {
 	GuardsFighting, GuardStruck, NailsStuck, Nailed, NailedDown, Mauled, BossFallen,
 	AxeSwung, AxeStuck, PlasmaFired, RocketFired, Clawed,
 	Splashed, Surfaced, Drowning, Drowned,
+	BottlesTaken, BottleThrown, BottleBroken,
 };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita
@@ -97,6 +98,8 @@ public:
 	void changeWeapon(int step = 1);
 	// Coge esa, si la tiene.
 	void takeOut(Weapon weapon);
+	// Lanza una botella hacia donde mira, si le queda alguna.
+	void throwBottle();
 	// Se pueden poner y quitar a media partida.
 	void setCheats(const Cheats& cheats);
 	// Devuelve lo ocurrido desde la última vez que se llamó.
@@ -202,6 +205,8 @@ public:
 	int ammoOf(Weapon weapon) const { return m_ammo[static_cast<int>(weapon)]; }
 	bool hasEndlessAmmo() const { return m_cheats.has(Cheat::Ammo); }
 	bool isLoaded(Weapon weapon) const { return ammoOf(weapon) > 0 || hasEndlessAmmo() || !traitsOf(weapon).needsAmmo(); }
+	int bottles() const { return m_bottles; }
+	bool hasBottle() const { return m_bottles > 0 || hasEndlessAmmo(); }
 	// Segundos desde el último disparo y desde que ha sacado el arma: con ellos se dibuja lo que hace.
 	double secondsSinceShot() const { return m_shotAge; }
 	double secondsSinceDraw() const { return m_drawAge; }
@@ -298,6 +303,7 @@ private:
 	bool isSafe() const { return m_current == m_maze.start || isUntouchable(); }
 	void shoot();
 	void launch(Weapon weapon);
+	void smash(const Missile& bottle, int target);
 	bool strikeWith(Weapon weapon);
 	std::optional<GameEvent> hurtTarget(int target, int damage, bool isBlow);
 	int damageOf(Weapon weapon) const;
@@ -343,6 +349,7 @@ private:
 	bool m_hasHearts = false; // hay algo que los quita
 	double m_heat = 0;
 	double m_air = 1;
+	int m_bottles = 0;
 	double m_choke = 0; // segundos que lleva sin aire desde el último corazón perdido
 	double m_callWait = 0; // lo que falta para volver a avisar a los cazadores
 	int m_lastCell = -1;   // en qué celda estaba el jugador antes que en esta

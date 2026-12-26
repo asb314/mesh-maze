@@ -11,8 +11,9 @@ enum class MissileKind {
 	Fireball, // la que lanza un tirador o un jefe (guard.h). Si da a un monstruo de otra clase, se pelean
 	Plasma,	  // una descarga del rifle del jugador
 	Rocket,	  // su cohete, que explota como un barril
+	Bottle,	  // una botella que lanza el jugador. No hace daño: el ruido se lleva a los vigilantes a donde se rompe
 };
-inline constexpr int kMissileKindCount = 3;
+inline constexpr int kMissileKindCount = 4;
 
 // Va recto hasta dar en algo. Lo mueve Session::stepMissiles.
 struct Missile {
@@ -31,8 +32,13 @@ struct Missile {
 // Celdas por segundo. El jugador anda a 1,7 y vuela a 1,9: corriendo delante de una bola de fuego, lo alcanza. Las de lo suyo
 // están en weapon.cpp.
 inline constexpr double kFireballSpeed = 2.6;
+inline constexpr double kBottleSpeed = 6;
 // A esta distancia de su línea, da al jugador. En un pasillo queda sitio para apartarse.
 inline constexpr double kFireballReach = 0.22;
+// Las botellas que hay en cada sitio, a cuántos pasos se oye una al romperse y lo que se tarda en poder lanzar otra.
+inline constexpr int kBottlesFound = 2;
+inline constexpr int kBottleNoise = 9;
+inline constexpr double kThrowSeconds = 0.5;
 // Lo que se los ve reventar.
 inline constexpr double kBurstSeconds = 0.3;
 inline constexpr double kBlastSeconds = 0.45; // una explosión: la de un barril y la de un cohete

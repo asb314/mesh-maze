@@ -435,6 +435,9 @@ void App::buildFreeMazeMenu() {
 		{tr("Medikits and more"), {}, std::to_string(level.supplies), apply([](Level& l, int step) {
 			 l.supplies = std::clamp(l.supplies + step, 0, kMaxSupplies);
 		 })},
+		{tr("Bottles to throw"), {}, std::to_string(level.bottles), apply([](Level& l, int step) {
+			 l.bottles = std::clamp(l.bottles + step, 0, kMaxBottles);
+		 })},
 		{tr("Friend"), {}, yesOrNo(level.hasFriend), apply([](Level& l, int) { l.hasFriend = !l.hasFriend; })},
 		{tr("Idol and escape"), {}, yesOrNo(level.hasIdol), apply([](Level& l, int) { l.hasIdol = !l.hasIdol; })},
 	};
@@ -776,6 +779,7 @@ void App::drawHelp() {
 		{"{light}", tr("Flashlight. In the dark, with it off, guards only see you up close")},
 		{"{push}", tr("Pull a lever, or push the wall in front of you: some are secret doors")},
 		{"{fire} · {weapon}", tr("With a weapon: shoot, and change it (or 5 to 9). The noise attracts guards")},
+		{"{throw}", tr("Throw a bottle, if you have any: the guards go to see what broke")},
 		{"{map}", tr("Map of what you have seen. You can walk with it open")},
 		{"{hint}", tr("Hint: shows the way for 8 seconds and adds 15 to the clock")},
 		{"{view}", tr("See the walls as a mesh, solid or DOOM style")},
@@ -786,7 +790,7 @@ void App::drawHelp() {
 	for (const auto& [key, meaning] : lines) {
 		m_canvas.drawText(nameControls(key), 20, middle - 305, y, palette::kGold, Align::Right);
 		m_canvas.drawText(meaning, 20, middle - 278, y, palette::kText);
-		y += 29.5f;
+		y += 27;
 	}
 	m_canvas.drawText(tr("The keys below light up where there is a way: white if you have not crossed it, green if you have."), 18, middle, y + 6, palette::kTextDim, Align::Center);
 	m_canvas.drawText(tr("With gravity, stepping on a hatch drops you to the floor below. It doesn't hurt."), 18, middle, y + 33, palette::kTextDim, Align::Center);

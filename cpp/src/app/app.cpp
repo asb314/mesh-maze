@@ -46,6 +46,8 @@ SDL_Scancode keyOfButton(SDL_GamepadButton button, bool isMenu) {
 		return isMenu ? SDL_SCANCODE_UNKNOWN : SDL_SCANCODE_F;
 	case SDL_GAMEPAD_BUTTON_RIGHT_STICK:
 		return isMenu ? SDL_SCANCODE_UNKNOWN : SDL_SCANCODE_E;
+	case SDL_GAMEPAD_BUTTON_LEFT_STICK:
+		return isMenu ? SDL_SCANCODE_UNKNOWN : SDL_SCANCODE_R;
 	case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER:
 	case SDL_GAMEPAD_BUTTON_BACK:
 		return SDL_SCANCODE_TAB;
@@ -476,6 +478,8 @@ void App::playEvents(double seconds) {
 		case GameEvent::AxeStuck:
 		case GameEvent::PlasmaFired:
 		case GameEvent::RocketFired:
+		case GameEvent::BottleThrown:
+		case GameEvent::BottleBroken:
 			break; // esto solo suena (playRecordings) o ya está hecho
 		case GameEvent::GuardAlerted:
 			m_sounds.play(Sound::Alert);
@@ -595,6 +599,10 @@ void App::playEvents(double seconds) {
 			m_sounds.play(Sound::Power);
 			m_notices.showItem(ItemKind::Strength);
 			break;
+		case GameEvent::BottlesTaken:
+			m_sounds.play(Sound::Bottles);
+			m_notices.showItem(ItemKind::Bottles);
+			break;
 		case GameEvent::ItemLeft:
 			m_notices.showLeftItem();
 			break;
@@ -657,7 +665,7 @@ void App::playRecordings(const std::vector<GameEvent>& events, double seconds) {
 	if (has({GameEvent::RocketFired})) {
 		m_sounds.playRecording("rocket", kOwn);
 	}
-	if (has({GameEvent::AxeSwung})) {
+	if (has({GameEvent::AxeSwung, GameEvent::BottleThrown})) { // cortan el aire igual
 		m_sounds.playRecording("axe_swing", kOwn);
 	}
 	if (has({GameEvent::AxeStuck})) {
@@ -905,6 +913,11 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 	case SDL_SCANCODE_E: // la de «usar», que en DOOM era el espacio
 		if (isInControl()) {
 			command({Order::Kind::Push});
+		}
+		break;
+	case SDL_SCANCODE_R: // ningún código de los de escribir la lleva: una botella rota no se puede deshacer
+		if (isInControl()) {
+			command({Order::Kind::Throw});
 		}
 		break;
 	case SDL_SCANCODE_PAGEUP:

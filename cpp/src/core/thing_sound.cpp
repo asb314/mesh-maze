@@ -125,6 +125,13 @@ std::vector<HeardThing> ThingListener::listen(const Session& session, const std:
 		}
 	}
 	const auto has = [&](GameEvent event) { return std::find(events.begin(), events.end(), event) != events.end(); };
+	if (has(GameEvent::BottleBroken)) {
+		for (const Missile& missile : session.missiles()) {
+			if (missile.kind == MissileKind::Bottle && missile.burstAge >= 0 && missile.burstAge < 0.05) {
+				addLoud(ThingSound::GlassBreak, missile.position, kBreakRange);
+			}
+		}
+	}
 	if (has(GameEvent::NailsStuck)) {
 		for (const Volley& volley : session.volleys()) {
 			if (volley.stuckAge >= 0 && volley.stuckAge < 0.05) {

@@ -285,6 +285,10 @@ TEST_CASE("Si las dos bocas dan a la misma celda, la pista lleva a la buena") {
 
 TEST_CASE("Una boca cuya única salida es una puerta cerrada puede dejar encerrado") {
 	Blueprint plan = createShores(true);
-	plan.locks[0] = {plan.layout.indexOf({0, 0, 1}), East, 1};
+	const int cell = plan.layout.indexOf({0, 0, 1});
+	plan.locks[0] = {cell, East, 1};
 	CHECK(hasProblem(plan, "The blue teleporter can leave the player shut in"));
+	plan.locks[0] = {};
+	plan.doors = {{cell, East}}; // una sin llave se abre sola
+	CHECK_FALSE(hasProblem(plan, "The blue teleporter can leave the player shut in"));
 }

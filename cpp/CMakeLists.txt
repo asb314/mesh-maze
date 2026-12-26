@@ -97,6 +97,7 @@ add_executable(mesh_maze_tests
 	tests/escape_tests.cpp
 	tests/fire_tests.cpp
 	tests/fog_tests.cpp
+	tests/bottle_tests.cpp
 	tests/water_tests.cpp
 	tests/friend_tests.cpp
 	tests/lift_tests.cpp

@@ -13,9 +13,9 @@ namespace meshmaze {
 namespace {
 
 constexpr const char* kHeader = "mesh-maze-recording 1";
-constexpr char kLetters[] = {'s', 't', 'h', 'p', 'f', 'w', 'c', 'k'}; // en el orden de Order::Kind
+constexpr char kLetters[] = {'s', 't', 'h', 'p', 'f', 'w', 'c', 'k', 'b'}; // en el orden de Order::Kind
 static_assert(std::size(kLetters) == kOrderKindCount);
-constexpr int kNumbers[] = {4, 2, 0, 0, 0, 1, 1, 3}; // cuántos números lleva cada una; ver isPlainChange
+constexpr int kNumbers[] = {4, 2, 0, 0, 0, 1, 1, 3, 0}; // cuántos números lleva cada una; ver isPlainChange
 static_assert(std::size(kNumbers) == kOrderKindCount);
 
 enum Button { ButtonUp = 1, ButtonDown = 2, ButtonFire = 4 };
@@ -139,6 +139,9 @@ bool giveOrder(Session& session, const Order& order) {
 		session.setCheats(cheats);
 		break;
 	}
+	case Order::Kind::Throw:
+		session.throwBottle();
+		break;
 	case Order::Kind::Check: {
 		const Order now = checkOrder(session);
 		return std::max({std::abs(now.a - order.a), std::abs(now.b - order.b), std::abs(now.c - order.c)}) <= kPlaceMargin;

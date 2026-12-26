@@ -14,7 +14,7 @@ namespace meshmaze {
 
 enum class Sound {
 	MenuMove, MenuPick, Step, Landing, Crystal, Hint, Win, Alert, Caught, Key, Locked, Bite, Skitter, Switch, Secret, Push,
-	Empty, Draw, Weapon, Ammo, Teleport, Idol, Tick, Power, PowerEnd, Heal, Armor, ArmorBreak, Friend, Splash, Gasp, Choke, Ambush,
+	Empty, Draw, Weapon, Ammo, Teleport, Idol, Tick, Power, PowerEnd, Heal, Armor, ArmorBreak, Friend, Splash, Gasp, Choke, Bottles, Ambush,
 };
 inline constexpr int kSoundCount = static_cast<int>(Sound::Ambush) + 1; // Ambush tiene que seguir siendo el último
 

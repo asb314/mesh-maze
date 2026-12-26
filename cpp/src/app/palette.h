@@ -129,6 +129,7 @@ inline constexpr Rgba kItems[] = {
 	{0.86f, 0.89f, 0.95f},
 	{0.42f, 0.62f, 1.0f},
 	{0.62f, 0.74f, 0.56f},
+	{0.35f, 0.78f, 0.5f},
 };
 static_assert(std::size(kItems) == kItemKindCount);
 inline constexpr Color3 kPlasma = {0.3f, 0.5f, 1.0f};

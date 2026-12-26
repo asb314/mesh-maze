@@ -72,6 +72,7 @@ const std::vector<Level>& campaignLevels() {
 		{.id = "h08", .name = "The heist", .tip = "A bit of everything. The white door is optional: it hides a crystal.", .drawing = kHeistDrawing},
 		{.id = "h35", .name = "The hall of mirrors", .tip = "Two wraiths walk here, and only the mirrors and the puddles show them. That one in white is you.", .drawing = kHallDrawing},
 		{.id = "h36", .name = "The cistern", .tip = "The key is in a room with no doors. Dive in through the hatch: the guards won't follow you, but your air runs out.", .drawing = kCisternDrawing},
+		{.id = "h37", .name = "The wine cellar", .tip = "The guards go where a bottle breaks. In the dark, keep the light off, step aside and let them walk past.", .drawing = kCellarDrawing},
 		{.id = "h32", .name = "The lair", .tip = "The exit is closed until the colossus falls. Take cover behind the pillars: it throws three in a row.", .drawing = kLairDrawing},
 	};
 	return levels;

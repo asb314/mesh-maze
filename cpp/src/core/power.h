@@ -27,6 +27,8 @@ void placePowers(Blueprint& blueprint, int count);
 // Y lo que ayuda a aguantar: botiquines, un corazón de más, una armadura, el traje y la fuerza; también, solo lo que sirva. El
 // corazón va al rincón que más aparta de la salida.
 void placeSupplies(Blueprint& blueprint, int count);
+// Y las botellas, si hay vigilantes que las oigan.
+void placeBottles(Blueprint& blueprint, int count);
 
 // Lo que sale al romper una caja, un barril de madera o un jarrón: casi siempre, nada. Depende de dónde está y del laberinto, y
 // no de la suerte: al repetir una partida, sale lo mismo.
