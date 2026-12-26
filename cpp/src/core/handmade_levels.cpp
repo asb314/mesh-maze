@@ -2517,4 +2517,141 @@ characters
 critter 11,1,1
 )";
 
+// La mina inundada. El río da vueltas siempre hacia el mismo lado y sube a cinco sitios: las dos puntas de la galería del oeste, dos
+// cámaras sin más salida que él, con una persona cada una, y la galería del este, con la tercera y la salida. A contracorriente no
+// llega el aire para dar la vuelta. Arriba, cada galería tiene su vigilante, y dentro del agua no entra ninguno.
+const char* const kMineDrawing = R"(mesh-maze 1
+gravity: yes
+name: The mine
+tip: The river goes round and round: ride it, and count your air. Nobody gets out until everybody is with you.
+seed: h41
+clever: yes
+guard 1: route 1,2,1 1,2,7 4,2,7 4,2,1
+guard 2: route 10,2,7 12,2,7 12,2,1 10,2,1
+
+floor 1
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |  ^       ^        |   |   |   |
++---+---+---+---+   +---+   +---+   +---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+   +---+   +---+   +---+---+---+
+|   |   |   |   |   |   | * |   |  ^|   |   |   |
++---+---+---+---+   +---+---+---+   +---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+   +---+---+---+   +---+---+---+
+|   |   |   |   |  ^       ^        |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+
+
+floor 2
++---+---+---+---+---+---+---+---+---+---+---+---+
+|             1 |   | Y       K |   | 2         |
++   +   +---+   +---+---+   +---+---+   +   +   +
+|   | * |   |       |   |   |   |   |   | E |   |
++   +---+---+   +---+---+---+---+---+   +---+   +
+|   |   |   |   |   |   |   |   |   |   |   |   |
++   +---+---+   +---+---+---+---+---+   +---+   +
+|               |   |   |   |   |               |
++   +---+---+   +---+---+---+---+---+   +---+   +
+|   |   |   |   |   |   |   |   |   |   |   |   |
++   +---+---+   +---+---+---+---+---+   +---+   +
+|   | S |   |       |   |   |   |   |   | Y |   |
++   +   +---+   +---+---+   +---+---+   +   +   +
+|               |   | Y       * |   |           |
++---+---+---+---+---+---+---+---+---+---+---+---+
+
+walls 1
+SSSSSSSSSSSS
+SSSSSSSSSSSS
+SSSSSSSSSSSS
+SSSSSSSSSSSS
+SSSSSSSSSSSS
+SSSSSSSSSSSS
+SSSSSSSSSSSS
+
+walls 2
+WWWWSBBBSWWW
+WWWWSBBBSWWW
+WWWWSBBBSWWW
+WWWWSBBBSWWW
+WWWWSBBBSWWW
+WWWWSBBBSWWW
+WWWWSBBBSWWW
+
+lights 2
+-----...----
+-----...----
+-----...----
+-----...----
+-----...----
+-----...----
+-----...----
+
+water 1
+............
+....~~~~~...
+....~.~.~...
+....~.~.~...
+....~...~...
+....~~~~~...
+............
+
+current 1
+............
+....>>>>v...
+....^...v...
+....^...v...
+....^...v...
+....^<<<<...
+............
+
+objects
+crate 1,2,1 north 6
+crate 2,2,1 north 2
+crate 3,2,1 south 5
+barrel 4,2,1 north 2
+barrel 6,2,1 west 6
+barrel 8,2,1 east 1
+crate 10,2,1 north 1
+crate 11,2,1 north 6
+crate 1,2,2 west 4
+barrel 4,2,2 west 1
+vine 5,1,4 west 2
+crate 1,2,4 west 3
+vine 9,2,4 west 5
+crate 12,2,4 east 3
+barrel 10,2,5 east 2
+vine 6,1,6 north 5
+barrel 4,2,6 west 2
+crate 11,2,6 north 2
+crate 12,2,6 east 2
+barrel 1,2,7 south 1
+crate 2,2,7 south 4
+crate 3,2,7 north 1
+barrel 6,2,7 north 1
+crate 11,2,7 south 2
+lamp 1,2,1 up 5
+sconce 6,2,1 south 2
+lamp 8,2,1 up 1
+lamp 10,2,1 up 6
+lamp 11,2,1 up 5
+lamp 2,2,2 up 5
+lamp 10,2,2 up 6
+sconce 1,2,3 east 5
+lamp 12,2,3 up 4
+sconce 2,2,4 south 4
+sconce 3,2,4 south 5
+sconce 11,2,4 north 4
+sconce 10,2,5 west 4
+lamp 9,1,6 up 6
+sconce 1,2,6 east 4
+sconce 10,2,6 west 4
+sconce 1,2,7 west 5
+lamp 8,2,7 up 1
+puddle 6,2,7 down 3
+)";
+
 } // namespace meshmaze

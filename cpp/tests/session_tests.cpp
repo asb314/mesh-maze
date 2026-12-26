@@ -63,11 +63,16 @@ bool reachDoorstep(Session& session, const Level& level) {
 		return false;
 	}
 	const std::vector<int> path = findPath(session.maze(), session.maze().start, session.maze().exit);
-	do { // si lo atrapan con el ídolo, vuelve a por él
-		if ((session.needsIdol() && !bot.sneakTo(session.goal())) || !bot.sneakTo(path[path.size() - 2])) {
+	do { // si lo atrapan con el ídolo, vuelve a por él; y si se asusta alguien, a por esa persona
+		while (session.needsRescue() || session.needsIdol()) {
+			if (!bot.sneakTo(session.goal())) {
+				return false;
+			}
+		}
+		if (!bot.sneakTo(path[path.size() - 2])) {
 			return false;
 		}
-	} while (session.needsIdol());
+	} while (session.needsRescue() || session.needsIdol());
 	return true;
 }
 
@@ -101,6 +106,8 @@ const Walkthrough kWalkthroughs[] = {
 	{"h36", Skill::Nightmare, "3,2,0 0,2,0 3,2,0 2,1,1 0,1,2 1,0,3 2,1,2 4,2,2 4,1,2 wait wait wait wait 5,1,1 6,1,3 6,2,3 open 7,2,2"},
 	{"h39", Skill::Nightmare, "0,1,3 wait wait wait wait 0,1,1 2,1,2 2,1,1 4,1,1 wait 3,1,1 1,1,2 wait 0,1,1 2,1,0 4,1,1 3,0,2 1,0,1 3,0,0 6,0,0 7,0,2 4,0,2 6,1,2 open 8,1,0"},
 	{"h40", Skill::Nightmare, "3,0,6 6,0,6 8,0,6 wait wait wait wait wait wait wait wait 7,0,4 8,0,2 9,0,0 6,0,0 3,0,0 0,0,0 pull 3,0,0 6,0,0 9,0,0 8,0,2 9,0,4 10,0,2 10,1,1 10,1,4 wait 9,1,5 7,1,4 7,1,2 4,1,2 7,1,2 6,1,0 3,1,0 2,1,2 0,1,2"},
+	{"h41", Skill::Calm, "3,1,6 4,0,5 6,1,5 5,1,6 6,0,5 8,0,4 8,0,1 6,1,1 5,1,0 6,0,1 wait wait wait wait 8,1,3 9,1,5 10,1,5 9,1,5 9,1,2 10,1,0 10,1,1"},
+	{"h41", Skill::Nightmare, "3,1,6 4,0,5 6,1,5 5,1,6 6,0,5 8,0,4 8,0,1 6,1,1 5,1,0 6,0,1 8,0,2 9,1,3 9,1,6 10,1,5 11,1,5 11,1,2 10,1,0 10,1,1"},
 };
 
 // Con esa dificultad se puede llegar a la salida, aunque lo atrapen por el camino.
@@ -175,6 +182,9 @@ TEST_CASE("Todos los niveles se pueden terminar con las tres estrellas") {
 		for (const Crystal& crystal : full.crystals()) {
 			REQUIRE((crystal.taken || fullBot.sneakTo(crystal.cell)));
 			CHECK(crystal.taken);
+		}
+		if (full.needsRescue()) {
+			REQUIRE(reachDoorstep(full, level));
 		}
 		REQUIRE(leave(full));
 		CHECK(full.isFinished());

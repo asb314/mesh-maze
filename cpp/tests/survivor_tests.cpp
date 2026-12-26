@@ -231,6 +231,35 @@ TEST_CASE("Piden socorro, dan las gracias y avisan de que ya están todas") {
 	CHECK(phrases == std::vector{Phrase::SurvivorHere, Phrase::SurvivorJoined, Phrase::SurvivorAll, Phrase::SurvivorWin});
 }
 
+TEST_CASE("En la campaña hay personas y corrientes en la mina, y en ningún otro nivel") {
+	for (const Level& level : campaignLevels()) {
+		CAPTURE(level.name);
+		const Blueprint plan = createBlueprint(level);
+		CHECK(plan.survivorCells().size() == (level.id == "h41" ? 3 : 0));
+		CHECK(plan.hasCurrents() == (level.id == "h41"));
+	}
+}
+
+TEST_CASE("En la mina, el aire llega para dar la vuelta entera a favor de la corriente, y en contra no") {
+	const auto level = std::find_if(campaignLevels().begin(), campaignLevels().end(), [](const Level& l) { return l.id == "h41"; });
+	REQUIRE(level != campaignLevels().end());
+	Blueprint plan = createBlueprint(*level);
+	plan.layout.start = plan.layout.indexOf({4, 0, 1});
+	std::vector<int> loop = {plan.layout.start}; // celda a celda, que si no el jugador simulado sale a atajar por la galería
+	do {
+		loop.push_back(plan.layout.neighborOf(loop.back(), plan.currents[loop.back()]));
+	} while (loop.back() != plan.layout.start);
+	CHECK(loop.size() == 17);
+	for (const bool isAgainst : {false, true}) {
+		Session session(plan);
+		for (const int cell : loop) {
+			Bot(session).goTo(cell);
+		}
+		CHECK((session.timesCaught() > 0) == isAgainst); // quien se ahoga vuelve al principio
+		std::reverse(loop.begin(), loop.end());
+	}
+}
+
 TEST_CASE("En los laberintos al azar se puede llegar a todas, y sacarlas") {
 	for (int seed = 0; seed < 40; ++seed) {
 		CAPTURE(seed);

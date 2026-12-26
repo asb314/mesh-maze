@@ -140,11 +140,15 @@ int followHint(const Blueprint& blueprint) {
 	std::vector<Lock> locks = session.locks();
 	int cell = maze.start;
 	int goal = session.goal();
+	std::vector<int> people = blueprint.survivorCells();
 	for (int steps = 0; steps < 10 * maze.cellCount(); ++steps) {
 		if (cell == goal && goal == maze.exit) {
 			return steps;
 		}
-		goal = cell == goal ? maze.exit : goal;
+		if (cell == goal) { // y ahora, a por la persona más cercana o, si no queda ninguna, a la salida
+			std::erase(people, cell);
+			goal = people.empty() ? maze.exit : findNearest(maze, locks, cell, people);
+		}
 		const std::vector<int> path = findNextPath(maze, locks, cell, goal);
 		if (path.empty()) {
 			return -1;
@@ -175,7 +179,7 @@ TEST_CASE("Quien sigue la pista paso a paso llega a la salida, sin dar vueltas")
 		const Session session(blueprint);
 		const int steps = followHint(blueprint);
 		REQUIRE(steps > 0);
-		CHECK(steps <= static_cast<int>(findWayOut(session.maze(), session.locks(), blueprint.idolCell()).size()) + 4);
+		CHECK(steps <= static_cast<int>(findWayOut(session.maze(), session.locks(), blueprint.idolCell(), blueprint.survivorCells()).size()) + 4);
 	}
 }
 

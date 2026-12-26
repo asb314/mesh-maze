@@ -287,6 +287,8 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"The demolition", "La demolición"},
 	{"The factory", "La fábrica"},
 	{"When the lights go out, cross. When a crusher goes up, run. And whoever runs after you never looks up.", "Cuando se apaguen las luces, cruza. Cuando suba una prensa, corre. Y quien corre detrás de ti nunca mira hacia arriba."},
+	{"The mine", "La mina"},
+	{"The river goes round and round: ride it, and count your air. Nobody gets out until everybody is with you.", "El río da vueltas y más vueltas: déjate llevar, y cuenta el aire. No sale nadie hasta que estéis todos."},
 	{"The gardens", "Los jardines"},
 	{"Splash on one side of the pond and go in by the other. The green water takes hearts, and fountains give them back.", "Chapotea por un lado del estanque y entra por el otro. El agua verde quita corazones, y las fuentes los devuelven."},
 	{"The wine cellar", "La bodega"},
