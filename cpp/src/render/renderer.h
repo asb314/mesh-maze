@@ -29,6 +29,7 @@ struct Scene {
 	Cell mazeSize = {1, 1, 1};
 	Cell exitCell = {0, 0, 0};
 	double exitLight = 1.5;
+	Cell secretCell = {-9, -9, -9}; // la salida secreta, cuando ya se ha visto; si no, fuera del laberinto
 	// Luces rojas de los vigilantes y, detrás, de lo que vuela. Alumbran las paredes de alrededor. Las que pasan de
 	// kMaxRedLights no se ven.
 	struct GuardLight {

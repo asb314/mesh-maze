@@ -34,6 +34,9 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 	if (before.layout.exit != maze.exit) {
 		return maze.exit;
 	}
+	if (before.secretExit != after.secretExit) {
+		return after.secretExit >= 0 ? after.secretExit : before.secretExit;
+	}
 	for (const auto& [one, other] : {std::pair{&after.crystals, &before.crystals}, {&before.crystals, &after.crystals}, {&after.lifts, &before.lifts}, {&before.lifts, &after.lifts}}) {
 		for (const int cell : *one) {
 			if (std::find(other->begin(), other->end(), cell) == other->end()) {
@@ -276,6 +279,16 @@ void Editor::apply(const Spot& spot) {
 		break;
 	case Tool::Start:
 	case Tool::Exit: {
+		if (tool == Tool::Exit && m_isErasing) {
+			plan.secretExit = plan.secretExit == cell ? -1 : plan.secretExit; // la otra se mueve, pero no se quita
+			break;
+		}
+		if (tool == Tool::Exit && putsSecretExit) {
+			if (makeRoom(cell)) {
+				plan.secretExit = cell;
+			}
+			break;
+		}
 		int& mine = tool == Tool::Start ? plan.layout.start : plan.layout.exit;
 		int& other = tool == Tool::Start ? plan.layout.exit : plan.layout.start;
 		if (m_isErasing || mine == cell) {
@@ -659,6 +672,7 @@ void Editor::removeThings(int cell) {
 	std::erase(m_blueprint.crystals, cell);
 	std::erase_if(m_blueprint.items, [&](const ItemPlan& other) { return other.cell == cell; });
 	m_blueprint.flashlight = m_blueprint.flashlight == cell ? -1 : m_blueprint.flashlight;
+	m_blueprint.secretExit = m_blueprint.secretExit == cell ? -1 : m_blueprint.secretExit;
 	for (TeleportPlan& pair : m_blueprint.teleports) {
 		pair.remove(cell);
 	}
@@ -717,6 +731,9 @@ void Editor::chooseNextOption() {
 	switch (tool) {
 	case Tool::Hatch:
 		way = next(way, kWayOptionCount);
+		break;
+	case Tool::Exit:
+		putsSecretExit = !putsSecretExit;
 		break;
 	case Tool::Crystal: {
 		// El cristal y cada arma.
@@ -845,6 +862,7 @@ void Editor::resize(const Cell& size) {
 	}
 	std::erase_if(plan.items, [](const ItemPlan& other) { return other.cell < 0; });
 	plan.flashlight = move(plan.flashlight);
+	plan.secretExit = move(plan.secretExit);
 	for (TeleportPlan& pair : plan.teleports) {
 		pair = {move(pair.one), move(pair.other)};
 	}

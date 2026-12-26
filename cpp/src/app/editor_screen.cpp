@@ -205,6 +205,9 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		}
 		addSample(tr("Burning floor"), {palette::kFire[0], palette::kFire[1], palette::kFire[2]}, m_editor.way == kFireWay, [this] { m_editor.way = kFireWay; });
 		addSample(tr("Water"), {palette::kWater[0], palette::kWater[1], palette::kWater[2]}, m_editor.way == kWaterWay, [this] { m_editor.way = kWaterWay; });
+	} else if (m_editor.tool == Tool::Exit) {
+		addSample(tr("The exit"), palette::kGold, !m_editor.putsSecretExit, [this] { m_editor.putsSecretExit = false; });
+		addSample(tr("Secret exit"), {palette::kSecret[0], palette::kSecret[1], palette::kSecret[2]}, m_editor.putsSecretExit, [this] { m_editor.putsSecretExit = true; });
 	} else if (m_editor.tool == Tool::Material) {
 		for (int i = 0; i < kMaterialCount - 1; ++i) {
 			const auto material = static_cast<Material>(i);
@@ -419,7 +422,7 @@ void EditorScreen::requestTest(bool isFromHere) {
 	m_testCell = isFromHere ? m_marks.hover.cell : -1;
 	if (isFromHere && m_testCell < 0) {
 		notify(tr("To test from a cell, point at it and press F6"), palette::kGold);
-	} else if (m_testCell == blueprint().layout.exit) {
+	} else if (m_testCell == blueprint().layout.exit || m_testCell == blueprint().secretExit) {
 		notify(tr("There is nothing to test from the exit"), palette::kGold);
 	} else if (!isFromHere && !m_problems.empty() && m_problems[0].isSerious) {
 		m_problem = 0;
@@ -803,6 +806,9 @@ std::string EditorScreen::helpText() const {
 	if (m_editor.tool == Tool::Hatch && m_editor.way == kWaterWay) {
 		return tr("Click, or drag: water up to the ceiling. The player swims, for as long as the air lasts, and guards don't go in · Right button: remove");
 	}
+	if (m_editor.tool == Tool::Exit && m_editor.putsSecretExit) {
+		return tr("Click, or drag: another way to finish, with no sign that leads to it. Hide it behind a secret door · Right button: remove");
+	}
 	if (m_editor.putsTeleports()) {
 		return tr("Click twice, in two cells: you go into one and come out of the other · Drag: move it · Right button: remove");
 	}
@@ -885,7 +891,7 @@ void EditorScreen::drawStatus(Canvas& canvas, double time) {
 	text = canvas.shorten(text, 17, room - 20);
 	canvas.drawText(text, 17, kMargin + 20, m_problemRect.y, color);
 	const bool isInView = m_view.contains(m_mouseX, m_mouseY);
-	const bool hasOptions = m_editor.tool >= Tool::Crystal || m_editor.tool == Tool::Hatch;
+	const bool hasOptions = m_editor.tool >= Tool::Exit || m_editor.tool == Tool::Hatch;
 	const char* keys = isInView	   ? tr("Drag the background: turn · Wheel: zoom")
 					   : hasOptions ? tr("Same number again: next option · Wheel: floor · F6: test from here")
 									: tr("Wheel: floor · F6: test from here");

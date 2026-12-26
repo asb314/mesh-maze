@@ -120,6 +120,7 @@ private:
 	bool isMenuScreen() const;
 	bool isInControl() const;
 	std::string campaignId() const;
+	std::vector<int> listedLevels() const;
 	std::string ghostPath() const;
 	void loadGhost();
 	void saveGhost() const;

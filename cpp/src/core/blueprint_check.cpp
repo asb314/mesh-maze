@@ -119,6 +119,14 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		serious.push_back({true, tr("There is no way from the start to the exit"), layout.exit});
 	}
 
+	if (const int secret = blueprint.secretExit; secret >= 0) {
+		if (withLuck[secret] == kUnreachable) {
+			minor.push_back({false, tr("The secret exit can't be reached"), secret});
+		} else if (steps[layout.exit] < kUnreachable && !canAvoid(layout, secret)) {
+			minor.push_back({false, tr("The secret exit is in the only way to the other one"), secret});
+		}
+	}
+
 	for (int color = 0; color < kMaxDoors; ++color) {
 		const LockPlan& lock = blueprint.locks[color];
 		const char* name = nameLock(color);

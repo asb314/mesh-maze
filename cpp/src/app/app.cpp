@@ -347,6 +347,12 @@ void App::finishSession() {
 		m_isRecord = m_progress.addDailyResult(m_day, m_session->stars(), m_session->seconds());
 		save();
 	}
+	if (m_origin == Origin::Campaign) { // el oculto se encuentra por la salida secreta o, con el truco de los niveles, jugándolo
+		const Level& found = campaignLevels()[m_session->hasTakenSecretExit() ? levelAfter(m_levelIndex, true) : m_levelIndex];
+		if (found.isHidden()) {
+			m_progress.markFound(found.id);
+		}
+	}
 	if (m_origin == Origin::Campaign || m_origin == Origin::Own) {
 		const bool isOwn = m_origin == Origin::Own;
 		const std::string id = isOwn ? levelIdOf(m_session->blueprint()) : campaignId();
@@ -370,7 +376,7 @@ std::string App::sessionTitle() const {
 	const Blueprint& blueprint = m_session->blueprint();
 	switch (m_origin) {
 	case Origin::Campaign:
-		return std::to_string(m_levelIndex + 1) + " · " + tr(blueprint.name);
+		return numberOf(m_levelIndex) + " · " + tr(blueprint.name);
 	case Origin::Random:
 		return tr(blueprint.name) + " · " + blueprint.seed;
 	case Origin::Daily:

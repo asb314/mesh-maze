@@ -410,10 +410,12 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor, cons
 		canvas.fillRect(box, palette::kGreen, box.w / 2);
 		canvas.drawTextIn(box, "▶", box.w * 0.6f, palette::kDark);
 	}
-	if (isHere(maze.exit)) {
-		const Rect box = middleOf(maze.exit, 0.56f);
-		canvas.fillRect(box, palette::kGold, box.w * 0.2f);
-		canvas.drawTextIn(box, "⚑", box.w * 0.75f, palette::kDark);
+	for (const auto& [exit, color] : {std::pair{maze.exit, palette::kGold}, {plan.secretExit, toRgba(palette::kSecret, 1)}}) {
+		if (isHere(exit)) {
+			const Rect box = middleOf(exit, 0.56f);
+			canvas.fillRect(box, color, box.w * 0.2f);
+			canvas.drawTextIn(box, "⚑", box.w * 0.75f, palette::kDark);
+		}
 	}
 	for (const int crystal : plan.crystals) {
 		if (isHere(crystal)) {

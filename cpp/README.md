@@ -1,8 +1,8 @@
 # Mesh Maze (C++)
 
 The full game: 3D mazes with corridors in all six directions. It has 58 levels with three stars each,
-thirty-seven of them drawn by hand, and three difficulties; random mazes, a maze of the day and a level editor. It grew out of the
-[web version](../README.md), which stays separate as a prototype.
+thirty-seven of them drawn by hand, three difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day
+and a level editor. It grew out of the [web version](../README.md), which stays separate as a prototype.
 
 The game starts in English. For Spanish: "Options" → "Language".
 
@@ -62,7 +62,7 @@ and the white arrow is you.
 
 - Closed doors hide what is behind them, and what is in the dark only shows up close, or with the flashlight on it.
 - Crystals, keys, doors and weapons appear once you have seen them. The exit is always there, because its label already
-  says where it is.
+  says where it is; a [secret one](#the-secret-exit), pink, when you have seen it.
 - Your route is green. The `▲` `▼` arrows are the ways to other floors, and turn green when you take them.
 - The wheel, `Page Up` and `Page Down`, or the D-pad, show the other floors. On the left, the white dot is your floor and
   the golden one, the floor of the exit.
@@ -221,7 +221,7 @@ the maze is 2D.
 |---|---|---|---|
 | `1` | Passages | dragging opens a corridor; a click next to a wall removes it or puts it back | dragging closes it |
 | `2` | Ways up, floor | opens the way to the floor above, with a ladder or a lift; or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or floods the cell with [water](#water) | closes the way; removes the teleporter, the fire or the water |
-| `3` `4` | Start and exit | places or drags them | |
+| `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
 | `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength) or a [friend](#a-friend): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss or wraith; explorers, robots and critters: adds or drags one | removes it |
 | `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, and back. With "no key", "secret", "cracked" and "ambush", as many as you like. "Window" and "no glass" put a window, also in the outer walls, and "nail trap", a [nail trap](#nail-traps), which shoots from that wall towards the cell you click; the dashed line shows where the nails go | removes it; where there was a secret, a cracked one or an ambush, it leaves the wall |
@@ -287,7 +287,7 @@ floor 2
 +---+---+---+
 ```
 
-- `S` start, `E` exit, `*` crystal, `1` `2` `3` guards, `F` flashlight (without it, you carry one from the start).
+- `S` start, `E` exit, `e` a [secret exit](#the-secret-exit), `*` crystal, `1` `2` `3` guards, `F` flashlight (without it, you carry one from the start).
 - `P` a pistol, `G` a shotgun, `X` an axe, `Z` a plasma rifle, `J` a rocket launcher, `!` a box of ammunition for all of them
   and `O` a barrel that explodes.
 - `R` the [idol](#the-idol-and-the-escape), only one, and `escape: 40`, a line above the drawing: the seconds to get out with it. Without that
@@ -763,7 +763,7 @@ How they open is in `touchDoors` (`src/core/session.cpp`); where they go, in `sr
 ### Secret doors
 
 As in DOOM, some walls are doors. Stand in front of one and push it with `E`: it goes up into the ceiling and stays
-open. They are in levels 25, 28, 31, 33, 45, 46, 52 and 58, and in random mazes (up to 5).
+open. They are in levels 25, 28, 31, 33, 45, 46, 52, 56 and 58, and in random mazes (up to 5).
 
 - **How to spot one**: it does not quite fit, and leaves a thin slit all around, just inside its edges. In the solid
   and DOOM views the slit is dark; in the mesh view, a brighter line. It also has no cracks, pipes or objects.
@@ -774,6 +774,20 @@ open. They are in levels 25, 28, 31, 33, 45, 46, 52 and 58, and in random mazes 
 - The map shows the ones you have found, in pink. The end of the level says how many there were; they give no star.
 
 How they open is in `push` (`src/core/session.cpp`); where they go in random mazes, in `src/core/secret.cpp`.
+
+### The secret exit
+
+As in DOOM, one of the levels has another exit, and it leads to a hidden level. It is a pink cell instead of a golden one,
+and nothing points to it: neither a label, nor the hint, nor the friend, nor the explorers.
+
+- When you finish that level by the usual exit, the last screen says that there is another one.
+- The hidden level appears at the end of the list, with a `?` for a number, once you have found it. It counts for the
+  three difficulties, and its three stars are added to the total of the main menu. The [cheat](#cheats) that opens all the levels
+  shows it too.
+- After it you go on with the level that came next.
+- In your own levels you can put one too, with the `4` of the editor. There it is just another way to finish.
+
+Which level leads to which is in `Level::hiddenBehind` (`src/core/level.h`): do not look if you want to find it by yourself.
 
 ### Ambushes
 

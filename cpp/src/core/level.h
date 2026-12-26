@@ -72,10 +72,20 @@ struct Level {
 	int bottles = 0;		   // sitios con botellas que lanzar (missile.h)
 	// Si está hecho a mano, su dibujo (handmade_levels.h). Entonces solo cuentan el nombre y el consejo.
 	const char* drawing = nullptr;
+	// Si es un nivel oculto, el `id` de aquel cuya salida secreta lleva hasta él.
+	const char* hiddenBehind = nullptr;
+
+	bool isHidden() const { return hiddenBehind != nullptr; }
 };
 
 // Los niveles del juego, en orden. Para añadir uno basta con añadir una línea en level.cpp. Los generados
-// presentan lo nuevo, y los hechos a mano que van detrás le dan una vuelta.
+// presentan lo nuevo, y los hechos a mano que van detrás le dan una vuelta. Los ocultos van al final.
 const std::vector<Level>& campaignLevels();
+
+// Qué nivel va después de ese, o -1 si no hay más. Por la salida secreta se va al oculto, y de este, al que seguía a aquel.
+int levelAfter(int levelIndex, bool byTheSecretExit);
+
+// Con qué número sale en la lista: el suyo o, si es oculto, «?».
+std::string numberOf(int levelIndex);
 
 } // namespace meshmaze

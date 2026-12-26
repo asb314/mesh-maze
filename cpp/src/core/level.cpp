@@ -3,6 +3,8 @@
 #include "core/handmade_levels.h"
 #include "core/language.h"
 
+#include <algorithm>
+
 namespace meshmaze {
 
 const char* nameMaterial(Material material) {
@@ -74,8 +76,29 @@ const std::vector<Level>& campaignLevels() {
 		{.id = "h36", .name = "The cistern", .tip = "The key is in a room with no doors. Dive in through the hatch: the guards won't follow you, but your air runs out.", .drawing = kCisternDrawing},
 		{.id = "h37", .name = "The wine cellar", .tip = "The guards go where a bottle breaks. In the dark, keep the light off, step aside and let them walk past.", .drawing = kCellarDrawing},
 		{.id = "h32", .name = "The lair", .tip = "The exit is closed until the colossus falls. Take cover behind the pillars: it throws three in a row.", .drawing = kLairDrawing},
+		{.id = "h38", .name = "The screen saver", .tip = "Bricks, one floor and a rat, like on the computers of 1995. Nobody is after you here.", .drawing = kSaverDrawing, .hiddenBehind = "h36"},
 	};
 	return levels;
+}
+
+int levelAfter(int levelIndex, bool byTheSecretExit) {
+	const std::vector<Level>& all = campaignLevels();
+	const auto find = [&](auto isIt) {
+		const auto found = std::find_if(all.begin(), all.end(), isIt);
+		return found == all.end() ? -1 : static_cast<int>(found - all.begin());
+	};
+	if (byTheSecretExit) {
+		if (const int hidden = find([&](const Level& level) { return level.isHidden() && level.hiddenBehind == all[levelIndex].id; }); hidden >= 0) {
+			return hidden;
+		}
+	}
+	const int last = all[levelIndex].isHidden() ? find([&](const Level& level) { return level.id == all[levelIndex].hiddenBehind; }) : levelIndex;
+	const int next = last + 1;
+	return next < static_cast<int>(all.size()) && !all[next].isHidden() ? next : -1;
+}
+
+std::string numberOf(int levelIndex) {
+	return campaignLevels()[levelIndex].isHidden() ? "?" : std::to_string(levelIndex + 1);
 }
 
 } // namespace meshmaze

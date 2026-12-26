@@ -76,12 +76,17 @@ struct Progress {
 	int streakOn(const std::string& day) const;
 	// Apunta una partida terminada con trucos: abre el nivel siguiente, pero el tiempo no cuenta.
 	void markFinished(const std::string& levelId);
+	// Ha llegado a la salida secreta que lleva a ese nivel oculto: desde ahora sale en la lista.
+	void markFound(const std::string& levelId);
+	// ¿Sale en la lista? Los ocultos, cuando se han encontrado, en cualquier dificultad.
+	bool isListed(int levelIndex) const;
 	// El primer nivel está siempre abierto; los demás, al terminar el anterior o uno posterior, en cualquier dificultad. Los
 	// hechos a mano no cierran el paso: con terminar el generado de antes, basta.
 	bool isUnlocked(int levelIndex) const;
-	// Primer nivel sin terminar en la dificultad elegida, o el último si están todos.
+	// Primer nivel sin terminar en la dificultad elegida, o el último si están todos. Los ocultos no cuentan.
 	int nextLevel() const;
 	int starTotal() const;
+	int mostStars() const; // las que hay en los niveles que salen en la lista
 
 	std::string toText() const;
 	// Las líneas que no entiende se las salta: un fichero estropeado no impide jugar.

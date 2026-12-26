@@ -111,6 +111,7 @@ struct Blueprint {
 	std::vector<bool> foggy;		 // y en cuáles hay niebla (fog.h)
 	std::vector<bool> flooded;		 // o agua hasta el techo (water.h)
 	std::vector<int> lifts;			 // de cuáles se sube en ascensor, y no por una escalera (lift.h)
+	int secretExit = -1;			 // la otra salida, escondida, o -1 si no la hay; en la campaña lleva a un nivel oculto (level.h)
 	int flashlight = -1;			 // dónde está la linterna, o -1 si se lleva desde el principio
 	std::optional<std::vector<Prop>> props; // los objetos, si se han puesto a mano (ver propsOf)
 	std::vector<int> crystals;

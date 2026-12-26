@@ -56,7 +56,7 @@ cpp/
 | `lock.h` | `Lock`: una puerta de color y su llave o su palanca, dónde se ponen, qué hace falta abrir y el camino entero a la salida |
 | `cheats.h` | `Cheats`: qué trucos están puestos, y los códigos que los ponen |
 | `language.h` | `tr`: los textos del juego en el idioma elegido, y sus traducciones |
-| `level.h` | `Level`, la receta de un nivel, y la lista de los del juego |
+| `level.h` | `Level`, la receta de un nivel, y la lista de los del juego. Los ocultos (`hiddenBehind`) van al final, y `levelAfter` dice cuál sigue a cada uno |
 | `handmade_levels.h` | los dibujos de los niveles hechos a mano, cada uno con su idea explicada en el `.cpp` |
 | `blueprint.h` | `Blueprint`: el plano de un nivel, con todo en su sitio. Sale de una receta, de un fichero o del editor |
 | `blueprint_text.h` | el plano como texto dibujado: escribirlo y leerlo |
@@ -74,7 +74,7 @@ cpp/
 | `discovery.h` | `Discovery`: lo que el jugador ha descubierto, pisándolo o viéndolo; es lo que sale en el mapa. También si se ve un punto desde otro (`isInSight`) |
 | `session.h` | `Session`: una partida, con jugador, cristales, llaves, puertas, secretos, ventanas, vigilantes, arañas y corazones, personajes, linterna, armas, barriles, reloj, pista y estrellas |
 | `hearing.h` | con qué fuerza llegan a cada oído los vigilantes y la salida, y cuánto eco hay |
-| `progress.h` | `Progress`: lo que se guarda entre partidas. Las estrellas y los tiempos de la campaña, por dificultad (`recordIdOf`) |
+| `progress.h` | `Progress`: lo que se guarda entre partidas. Las estrellas y los tiempos de la campaña, por dificultad (`recordIdOf`), y qué niveles ocultos se han encontrado (`isListed`) |
 
 ## render, audio y app
 
@@ -139,6 +139,8 @@ cpp/
 - `Blueprint::props` está vacío mientras los objetos se reparten solos; `propsOf` da los que haya. En el fichero, los
   objetos, las luces y la linterna solo se escriben si se usan: así los niveles de antes conservan su récord, que va
   con su contenido.
+- La salida secreta es `Blueprint::secretExit`, una celda aparte: la de `Maze::exit` es la que cuenta para buscar caminos, dar
+  pistas y puntuar. Al pisarla, la partida termina igual, y `Session::hasTakenSecretExit` lo dice.
 - `Blueprint::characters` va igual, con `charactersOf`. Cada personaje lleva su trozo de laberinto (`groundOf`), solo con
   los pasos por los que puede ir: así no hay que comprobar nada mientras anda.
 - Una figura es una lámina plana que da la cara al jugador, como en DOOM. La hoja de una criatura tiene cinco columnas (los

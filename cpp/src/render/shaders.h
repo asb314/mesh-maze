@@ -216,6 +216,7 @@ flat in float vGlow;
 flat in vec4 vLight;
 uniform vec3 exitCell;
 uniform float exitLight;
+uniform vec3 secretCell; // la salida secreta
 uniform vec4 door;      // color de la puerta que se dibuja y de qué clase es (DoorStyle); con 0, es una pared
 uniform float doorLight; // la luz que hay delante de ella
 uniform float lift;      // si es una puerta secreta, cuánto ha subido; si no, -1
@@ -232,6 +233,7 @@ const float LOCKED = 1.0;
 const float METAL = 3.0;
 const float REMOTE = 4.0;
 const vec3 GOLD = vec3(1.0, 0.78, 0.3);
+const vec3 PINK = vec3(1.0, 0.42, 0.72);
 // Los valores de Glow.
 const float LAMP_GLOW = 1.0;
 const float FIRE_GLOW = 2.0;
@@ -248,16 +250,16 @@ float grid(float divisions) {
 	return mix(line, 0.2, smoothstep(0.25, 0.7, max(pixel.x, pixel.y)));
 }
 
-// ¿Es una cara de la celda de salida? Por dentro o, con algo de margen, también por fuera.
-bool isExit(float margin) {
+// ¿Es una cara de esa celda? Por dentro o, con algo de margen, también por fuera.
+bool isIn(vec3 cell, float margin) {
 	vec3 point = vOffset + eye;
 	point[vAxis] -= sign(vOffset[vAxis]) * 0.01;
-	return all(lessThan(abs(point - exitCell - 0.5), vec3(0.5 + margin)));
+	return all(lessThan(abs(point - cell - 0.5), vec3(0.5 + margin)));
 }
 
-// La salida tiene luz propia: se ve encendida desde lejos, sin que la distancia la apague.
+// Las salidas tienen luz propia: se ven encendidas desde lejos, sin que la distancia las apague.
 vec3 lightExit(vec3 color, vec3 lit) {
-	return isExit(0.0) ? color * GOLD * exitLight : lit;
+	return isIn(exitCell, 0.0) ? color * GOLD * exitLight : isIn(secretCell, 0.0) ? color * PINK * 1.5 : lit;
 }
 
 // La luz roja de los vigilantes. No llega a las caras que le dan la espalda: así no se cuela por detrás de una pared.
@@ -516,7 +518,7 @@ vec4 getPaint() {
 	if (mode == XRAY) {
 		float strength = 0.6 * grid(4.0) + 1.3 * grid(1.0) + 0.8 * cracks;
 		vec3 paint = vGlow == FIRE_GLOW ? vec3(1.0, 0.35, 0.05) : vColor;
-		vec3 color = isExit(0.02) ? GOLD * exp(-0.12 * range) : paint * exp(-0.4 * range) * min(room + flashlight, 1.3);
+		vec3 color = isIn(exitCell, 0.02) ? GOLD * exp(-0.12 * range) : isIn(secretCell, 0.02) ? PINK * exp(-0.12 * range) : paint * exp(-0.4 * range) * min(room + flashlight, 1.3);
 		return vec4(color * strength, 1.0);
 	}
 

@@ -144,12 +144,12 @@ TEST_CASE("Que sean astutos se guarda en el fichero, y se cambia en el editor") 
 	CHECK(Progress::fromText(progress.toText()).freeMaze.cleverGuards);
 }
 
-TEST_CASE("En la campaña son astutos desde el nivel de la alarma hasta el final, menos los espectros") {
+TEST_CASE("En la campaña son astutos desde el nivel de la alarma hasta el final, menos los espectros y donde no hay nadie") {
 	bool isLate = false;
 	for (const Level& level : campaignLevels()) {
 		CAPTURE(level.id);
 		isLate = isLate || level.id == "h26";
-		CHECK(createBlueprint(level).cleverGuards == (isLate && level.id != "h35"));
+		CHECK(createBlueprint(level).cleverGuards == (isLate && level.id != "h35" && !level.isHidden()));
 	}
 }
 

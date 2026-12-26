@@ -265,7 +265,7 @@ bool Blueprint::hasWater() const {
 }
 
 bool Blueprint::isTaken(int cell) const {
-	return hasTeleport(cell) || cell == layout.start || cell == layout.exit || cell == flashlight || std::find(crystals.begin(), crystals.end(), cell) != crystals.end() ||
+	return hasTeleport(cell) || cell == layout.start || cell == layout.exit || cell == secretExit || cell == flashlight || std::find(crystals.begin(), crystals.end(), cell) != crystals.end() ||
 		   std::any_of(locks.begin(), locks.end(), [&](const LockPlan& lock) { return lock.keyCell == cell; }) ||
 		   std::any_of(items.begin(), items.end(), [&](const ItemPlan& item) { return item.cell == cell; });
 }
@@ -287,12 +287,12 @@ std::vector<Prop> propsOf(const Blueprint& blueprint) {
 	std::vector<Prop> props = placeProps(blueprint.layout, blueprint.materials, blueprint.seed);
 	placeFixtures(props, blueprint.layout, blueprint.materials, blueprint.lights, blueprint.seed);
 	placeReflections(props, blueprint.layout, blueprint.materials, blueprint.gravity, blueprint.seed);
-	// Ni en una ventana o un lanzaclavos, ni una alcantarilla o un charco debajo de un teletransporte o de un ascensor. Donde
+	// Ni en la salida secreta, ni en una ventana o un lanzaclavos, ni una alcantarilla o un charco debajo de un teletransporte o de un ascensor. Donde
 	// quema el suelo, solo lo que cuelga, y bajo el agua, las lámparas y las enredaderas.
 	std::erase_if(props, [&](const Prop& prop) {
 		const bool isHanging = prop.kind == PropKind::Picture || prop.kind == PropKind::Mirror || isLamp(prop.kind);
 		const bool isUnder = prop.wall == Down && (blueprint.hasTeleport(prop.cell) || (prop.kind == PropKind::Puddle && blueprint.hasLift(prop.cell)));
-		return blueprint.findWindow(prop.cell, prop.wall) || blueprint.findTrap(prop.cell, prop.wall) || isUnder || (blueprint.burning[prop.cell] && !isHanging) || (blueprint.flooded[prop.cell] && !isLamp(prop.kind) && prop.kind != PropKind::Vine);
+		return prop.cell == blueprint.secretExit || blueprint.findWindow(prop.cell, prop.wall) || blueprint.findTrap(prop.cell, prop.wall) || isUnder || (blueprint.burning[prop.cell] && !isHanging) || (blueprint.flooded[prop.cell] && !isLamp(prop.kind) && prop.kind != PropKind::Vine);
 	});
 	return props;
 }

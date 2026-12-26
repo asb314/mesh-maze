@@ -55,6 +55,9 @@ Blueprint describeKnown(const Session& session, bool showAll) {
 	if (session.hasFlashlight() || !isKnown(plan.flashlight)) {
 		plan.flashlight = -1;
 	}
+	if (plan.secretExit >= 0 && !isKnown(plan.secretExit)) {
+		plan.secretExit = -1;
+	}
 	plan.locks = {}; // las llaves sin puerta no están en la partida
 	for (const Lock& lock : session.locks()) {
 		LockPlan& known = plan.locks[lock.color];

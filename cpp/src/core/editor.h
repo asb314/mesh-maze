@@ -56,6 +56,7 @@ public:
 	// Herramienta elegida y lo que pone.
 	Tool tool = Tool::Passage;
 	int way = kLadderWay;				  // lo que pone Tool::Hatch
+	bool putsSecretExit = false;		  // con Tool::Exit, pone la secreta
 	int lock = 0;						  // color de la puerta o la llave, kNoColor, kSecretColor...
 	Material material = Material::Stone;
 	PropKind prop = PropKind::Barrel;

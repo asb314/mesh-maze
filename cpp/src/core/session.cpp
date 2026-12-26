@@ -1359,7 +1359,7 @@ void Session::touchThings() {
 		m_events.push_back(GameEvent::ItemLeft); // solo al llegar
 	}
 	m_leftItem = left;
-	const bool isAtExit = m_current == m_maze.exit;
+	const bool isAtExit = m_current == m_maze.exit || m_current == m_blueprint.secretExit;
 	if (isAtExit && !isExitClosed()) {
 		m_finished = true;
 		m_events.push_back(GameEvent::ExitReached);

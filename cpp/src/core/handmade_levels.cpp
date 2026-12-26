@@ -2021,7 +2021,7 @@ floor 1
 +---+---+---+---+---+---+---+---+
 |   |   |   |   |   |   |   |   |
 +---+---+---+---+---+---+---+---+
-|   |  ^     *  |   |   |   |   |
+|   |  ^     *  ?e  |   |   |   |
 +---+---+---+---+---+---+---+---+
 
 floor 2
@@ -2080,7 +2080,7 @@ water 1
 ........
 ........
 ........
-.~~~....
+.~~~~...
 
 water 2
 ........
@@ -2169,6 +2169,50 @@ shelf 9,2,1 north 1
 lamp 9,2,1 up 1
 crate 7,2,3 north 1
 sconce 2,2,4 west 1
+)";
+
+// El nivel oculto, al que se llega por la salida secreta del aljibe. Es el laberinto de ladrillo de un salvapantallas de los años noventa:
+// una sola planta, sin vigilantes, y una rata. El cristal más escondido está detrás de una puerta secreta.
+const char* const kSaverDrawing = R"(mesh-maze 1
+gravity: yes
+
+floor 1
++---+---+---+---+---+---+---+---+---+---+---+---+
+|S          |                       |        *  |
++---+---+   +   +---+---+---+---+   +   +   +---+
+|       |   |   |               |       |       |
++   +   +   +   +   +---+---+   +---+   +---+   +
+|   |       |E  |           |               |   |
++   +---+---+---+   +---+   +---+   +   +---+   +
+|   |               |       |       |       |   |
++   +---+   +   +---+   +   +   +---+   +   +   +
+|           |           |   |   |       |       |
++   +---+---+---+---+---+   +   +   +---+---+   +
+|       |*              |       |   |*  ?   |   |
++   +   +---+---+   +   +   +   +   +---+   +   +
+|   |       |       |       |                   |
++   +---+   +   +---+   +   +   +---+   +   +---+
+|       |       |*      |   |       |   |       |
++   +   +---+   +---+---+   +---+---+   +---+   +
+|   |       |   |           |       |   |*  |   |
++   +---+   +---+   +---+---+   +   +   +   +   +
+|       |                       |               |
++---+---+---+---+---+---+---+---+---+---+---+---+
+
+walls 1
+BBBBBBBBBBBB
+BBBBBBBBBBBB
+BBBBBBBBBBBB
+BBBBBBBBBBBB
+BBBBBBBBBBBB
+BBBBBBBBBBBB
+BBBBBBBBBBBB
+BBBBBBBBBBBB
+BBBBBBBBBBBB
+BBBBBBBBBBBB
+
+characters
+critter 11,1,1
 )";
 
 } // namespace meshmaze

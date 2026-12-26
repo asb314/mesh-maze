@@ -62,8 +62,20 @@ void Progress::markFinished(const std::string& levelId) {
 	levels[levelId].stars |= StarExit;
 }
 
+void Progress::markFound(const std::string& levelId) {
+	levels.try_emplace(levelId); // con todo a cero: encontrado, pero sin terminar
+}
+
+bool Progress::isListed(int levelIndex) const {
+	const Level& level = campaignLevels()[levelIndex];
+	return !level.isHidden() || levels.contains(level.id);
+}
+
 bool Progress::isUnlocked(int levelIndex) const {
 	const std::vector<Level>& all = campaignLevels();
+	if (all[levelIndex].isHidden()) {
+		return isListed(levelIndex);
+	}
 	int previous = levelIndex - 1;
 	while (previous >= 0 && all[previous].drawing) {
 		--previous;
@@ -73,25 +85,34 @@ bool Progress::isUnlocked(int levelIndex) const {
 		for (int any = 0; any < kSkillCount; ++any) {
 			stars |= recordOf(recordIdOf(level.id, static_cast<Skill>(any))).stars;
 		}
-		return (stars & StarExit) != 0;
+		return (stars & StarExit) != 0 && !level.isHidden();
 	};
 	return previous < 0 || std::any_of(all.begin() + previous, all.end(), isFinished);
 }
 
 int Progress::nextLevel() const {
-	const int count = static_cast<int>(campaignLevels().size());
-	for (int i = 0; i < count; ++i) {
-		if (campaignRecordOf(i).stars == 0) {
-			return i;
+	int level = 0;
+	for (int next = level; next >= 0; next = levelAfter(level, false)) {
+		level = next;
+		if (campaignRecordOf(level).stars == 0) {
+			break;
 		}
 	}
-	return count - 1;
+	return level;
 }
 
 int Progress::starTotal() const {
 	int total = 0;
 	for (int i = 0; i < static_cast<int>(campaignLevels().size()); ++i) {
 		total += std::popcount(campaignRecordOf(i).stars);
+	}
+	return total;
+}
+
+int Progress::mostStars() const {
+	int total = 0;
+	for (int i = 0; i < static_cast<int>(campaignLevels().size()); ++i) {
+		total += isListed(i) ? 3 : 0;
 	}
 	return total;
 }

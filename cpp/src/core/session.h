@@ -251,6 +251,7 @@ public:
 	int takenCount() const;
 	bool isHintVisible() const { return m_hintLeft > 0 || m_cheats.has(Cheat::Hint); }
 	bool isFinished() const { return m_finished; }
+	bool hasTakenSecretExit() const { return m_finished && m_current == m_blueprint.secretExit; }
 	// Estrellas ganadas: suma de Star. Es 0 hasta que se llega a la salida. Con trucos solo
 	// se gana esa: los cristales y el tiempo ya no tendrían mérito.
 	unsigned stars() const;

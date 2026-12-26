@@ -168,7 +168,7 @@ void App::buildMenu() {
 	}
 	case Screen::Levels: {
 		std::vector<MenuItem> items;
-		for (int i = 0; i < static_cast<int>(campaignLevels().size()); ++i) {
+		for (const int i : listedLevels()) {
 			MenuItem item{tr(campaignLevels()[i].name), [this, i] { startLevel(i); }};
 			item.enabled = m_progress.isUnlocked(i) || m_cheats.has(Cheat::Levels);
 			items.push_back(item);
@@ -454,8 +454,8 @@ void App::buildWonMenu() {
 		items.push_back({tr("Back to the editor"), [this] { openScreen(Screen::Editor); }});
 	} else if (m_origin == Origin::Random) {
 		items.push_back({tr("Another maze"), [this] { startFreeMaze(); }});
-	} else if (m_origin == Origin::Campaign && m_levelIndex + 1 < static_cast<int>(campaignLevels().size())) {
-		items.push_back({tr("Next level"), [this] { startLevel(m_levelIndex + 1); }});
+	} else if (const int next = m_origin == Origin::Campaign ? levelAfter(m_levelIndex, m_session->hasTakenSecretExit()) : -1; next >= 0) {
+		items.push_back({campaignLevels()[next].isHidden() ? tr("Go to the hidden level") : tr("Next level"), [this, next] { startLevel(next); }});
 	}
 	items.push_back({tr("Play again"), [this] { restartSession(); }});
 	items.push_back({tr("See your route"), [this] { openScreen(Screen::Review); }});
@@ -689,9 +689,19 @@ void App::drawTitle() {
 	m_canvas.drawText(subtitle, 22, middle, 152, palette::kTextDim, Align::Center);
 	m_menu.placeRows(middle, 206, 360, 626);
 	m_menu.drawRows(m_canvas);
-	const int total = static_cast<int>(campaignLevels().size()) * 3;
-	const std::string stars = "★ " + std::to_string(m_progress.starTotal()) + " / " + std::to_string(total);
+	const std::string stars = "★ " + std::to_string(m_progress.starTotal()) + " / " + std::to_string(m_progress.mostStars());
 	m_canvas.drawText(stars, 24, middle, 622, palette::kGold, Align::Center);
+}
+
+// Los niveles que salen en la lista. Los ocultos, cuando se han encontrado, o con el truco que los abre todos.
+std::vector<int> App::listedLevels() const {
+	std::vector<int> levels;
+	for (int i = 0; i < static_cast<int>(campaignLevels().size()); ++i) {
+		if (m_progress.isListed(i) || m_cheats.has(Cheat::Levels)) {
+			levels.push_back(i);
+		}
+	}
+	return levels;
 }
 
 void App::drawLevels() {
@@ -699,14 +709,15 @@ void App::drawLevels() {
 	const std::string skill = m_progress.skill == Skill::Normal ? "" : std::string(" · ") + nameSkill(m_progress.skill);
 	m_canvas.drawText(tr("Choose level") + skill, 44, middle, 40, palette::kText, Align::Center);
 	m_menu.placeCards(middle, 96, 146, 46);
+	const std::vector<int> levels = listedLevels();
 	for (int i = 0; i < static_cast<int>(m_menu.items().size()); ++i) {
 		const MenuItem& item = m_menu.items()[i];
 		const Rect& rect = item.rect;
-		const LevelRecord record = m_progress.campaignRecordOf(i);
+		const LevelRecord record = m_progress.campaignRecordOf(levels[i]);
 		const float cardMiddle = rect.x + rect.w / 2;
 		m_canvas.fillRect(rect, i == m_menu.selected() ? palette::kButtonSelected : palette::kButton, 12);
 		const Rgba& color = item.enabled ? palette::kText : palette::kTextOff;
-		m_canvas.drawText(m_canvas.shorten(std::to_string(i + 1) + " · " + item.label, 15, rect.w - 8), 15, cardMiddle, rect.y + 2, color, Align::Center);
+		m_canvas.drawText(m_canvas.shorten(numberOf(levels[i]) + " · " + item.label, 15, rect.w - 8), 15, cardMiddle, rect.y + 2, color, Align::Center);
 		if (!item.enabled) {
 			m_canvas.drawText(tr("Locked"), 13, cardMiddle, rect.y + 23, palette::kTextOff, Align::Center);
 		} else if (record.stars == 0) {
@@ -830,7 +841,7 @@ void App::drawWon() {
 	const Rect card = {middle - 290, 60, 580, 640};
 	m_canvas.fillRect({card.x - 3, card.y - 3, card.w + 6, card.h + 6}, palette::kGold, 19);
 	m_canvas.fillRect(card, palette::kDark, 16);
-	m_canvas.drawText(tr("You reached the exit!"), 38, middle, 78, palette::kGold, Align::Center);
+	m_canvas.drawText(session.hasTakenSecretExit() ? tr("You found the secret exit!") : tr("You reached the exit!"), 38, middle, 78, palette::kGold, Align::Center);
 	std::string title = titleWithSkill();
 	if (const int times = session.timesCaught(); times > 0) {
 		title += " · " + trCount(times, "caught once", "caught {} times");
@@ -873,6 +884,10 @@ void App::drawWon() {
 	}
 	if (const std::size_t guards = session.guards().size(); guards > 0 && (session.blueprint().hasWeapons() || session.killCount() > 0)) {
 		addCount(tr("Guards down: {} of {}", session.killCount(), guards), session.killCount(), guards);
+	}
+	if (session.blueprint().secretExit >= 0 && !session.hasTakenSecretExit()) { // si nadie lo dijera, casi nadie la buscaría
+		count += (count.empty() ? "" : " · ") + std::string(tr("There is another exit"));
+		isAll = false;
 	}
 	if (!count.empty()) {
 		m_canvas.drawText(count, 19, middle, y - 4, isAll ? palette::kGold : palette::kTextDim, Align::Center);

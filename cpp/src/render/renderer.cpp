@@ -560,6 +560,7 @@ void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode) {
 	m_wallProgram.set("mode", mode);
 	m_wallProgram.set("exitCell", toFloat(scene.exitCell[0]), toFloat(scene.exitCell[1]), toFloat(scene.exitCell[2]));
 	m_wallProgram.set("exitLight", toFloat(scene.exitLight));
+	m_wallProgram.set("secretCell", toFloat(scene.secretCell[0]), toFloat(scene.secretCell[1]), toFloat(scene.secretCell[2]));
 	m_wallProgram.set("colorMap", 0);
 	m_wallProgram.set("normalMap", 1);
 	m_wallProgram.set("jointReach", toFloat(kJointReach));

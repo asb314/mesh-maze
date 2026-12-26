@@ -60,6 +60,18 @@ void addExit(Scene& scene, const Session& session, double time) {
 	scene.addGem(exit, 0.15, -time, palette::kExit);
 }
 
+// La secreta es igual, de otro color, y no se enseña hasta que se ha visto: en la malla se vería a través de las paredes.
+void addSecretExit(Scene& scene, const Session& session, double time, const CellFilter& isShown) {
+	const int cell = session.blueprint().secretExit;
+	if (cell < 0 || !isShown(cell)) {
+		return;
+	}
+	const Vec3 exit = centerOf(session.maze().cellOf(cell));
+	scene.addCube(exit, 0.22, time, palette::kSecret, 3);
+	scene.addGem(exit, 0.15, -time, palette::kSecret);
+	scene.secretCell = session.maze().cellOf(cell);
+}
+
 // El ídolo: una figura de oro, a bloques, sobre un pedestal de piedra. Brilla algo aunque esté a oscuras.
 void addIdol(Scene& scene, const Vec3& center, double light) {
 	const Color3 gold = scale(palette::kIdol, std::max(light, 0.55));
@@ -951,6 +963,7 @@ Scene buildPlayScene(
 	scene.exitLight = session.isExitClosed() ? 0.25 : 1.5 + 0.25 * std::sin(time * 3); // late despacio, para llamar la atención
 
 	addExit(scene, session, time);
+	addSecretExit(scene, session, time, [&](int cell) { return session.discovery().hasSeenInside(cell); });
 	addCrystals(scene, session, time, showEveryCell);
 	addDoors(scene, session);
 	addWindows(scene, session);
@@ -1025,6 +1038,7 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 
 	scene.addBox(center, center, palette::kFrame, 1.5);
 	addExit(scene, session, time); // siempre: durante la partida, su etiqueta ya dice dónde está
+	addSecretExit(scene, session, time, isShown);
 	addCrystals(scene, session, time, isShown);
 	if (!session.hasFlashlight() && isShown(session.blueprint().flashlight)) {
 		addFlashlight(scene, centerOf(maze.cellOf(session.blueprint().flashlight)), time);
