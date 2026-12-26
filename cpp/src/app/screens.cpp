@@ -125,7 +125,7 @@ void App::openScreen(Screen screen) {
 	if (screen != Screen::Playing && screen != Screen::Map) {
 		m_replay.reset();
 	}
-	const Screen withoutSession[] = {Screen::Title, Screen::OwnLevels, Screen::OwnLevel, Screen::Recordings, Screen::OneRecording, Screen::Company, Screen::Join, Screen::Address, Screen::Lobby};
+	const Screen withoutSession[] = {Screen::Title, Screen::OwnLevels, Screen::OwnLevel, Screen::Recordings, Screen::OneRecording, Screen::Company, Screen::Join, Screen::Address, Screen::NetworkTest, Screen::Lobby};
 	if (std::find(std::begin(withoutSession), std::end(withoutSession), screen) != std::end(withoutSession)) {
 		m_session.reset();
 		if (m_company) {
@@ -137,6 +137,11 @@ void App::openScreen(Screen screen) {
 		m_finder.reset();
 	} else if (!m_finder) {
 		m_finder = std::make_unique<Finder>(kSearchPort, m_isLocal);
+	}
+	if (screen != Screen::NetworkTest) {
+		m_networkTest.reset();
+	} else if (!m_networkTest) {
+		startNetworkTest();
 	}
 	m_isRemoving = false;
 	m_isFirePending = false; // un clic de antes no dispara al volver
@@ -255,6 +260,7 @@ void App::buildMenu() {
 		buildLobbyMenu();
 		break;
 	case Screen::Help:
+	case Screen::NetworkTest:
 		m_menu.setItems({{tr("Back"), [this] { goBack(); }}});
 		break;
 	case Screen::FreeMaze:
@@ -809,6 +815,9 @@ void App::drawScreen() {
 		break;
 	case Screen::Address:
 		drawAddress();
+		break;
+	case Screen::NetworkTest:
+		drawNetworkTest();
 		break;
 	case Screen::Lobby:
 		drawLobby();

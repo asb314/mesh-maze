@@ -12,6 +12,8 @@ using Bytes = std::vector<std::uint8_t>;
 // casi todos lo son.
 class ByteWriter {
 public:
+	ByteWriter() { m_bytes.reserve(64); } // casi todos los mensajes caben sin pedir más memoria
+
 	void add(std::uint8_t byte) { m_bytes.push_back(byte); }
 	void addNumber(std::uint64_t value) {
 		while (value >= 0x80) {

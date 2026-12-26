@@ -18,7 +18,7 @@ inline constexpr Farewell kLastFarewell = Farewell::OutOfSync;
 
 // La conexión de un ordenador con otros: quien crea la partida, con todos; quien se une, solo con el que la ha creado. La lleva ENet, una
 // biblioteca pensada para juegos: va por UDP, y a la vez sabe si cada uno sigue ahí, parte los mensajes largos y repite los que no pueden
-// faltar. Fuera de este fichero y de finder.cpp nadie la usa.
+// faltar. Fuera de este fichero y de datagram.cpp nadie la usa.
 class Connection {
 public:
 	enum class Channel {

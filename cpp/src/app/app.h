@@ -18,6 +18,7 @@
 #include "core/talk.h"
 #include "core/thing_sound.h"
 #include "net/company.h"
+#include "net/network_test.h"
 #include "render/canvas.h"
 #include "render/renderer.h"
 
@@ -57,6 +58,7 @@ enum class Screen {
 	Company,	  // jugar con otras personas en red: crear una partida o unirse
 	Join,		  // las que hay en la red
 	Address,	  // escribir la dirección de una que no sale
+	NetworkTest,  // probar la red: qué ordenadores se ven, y cuánto tardan en contestar
 	Lobby,		  // esperar a que entren, o a que se elija laberinto; también, por qué se ha cortado
 };
 
@@ -86,7 +88,7 @@ public:
 
 	bool isRunning() const { return m_isRunning; }
 	// Hay alguien al otro lado: un guion no puede ir más deprisa que el reloj.
-	bool needsRealTime() const { return m_company || m_finder; }
+	bool needsRealTime() const { return m_company || m_finder || m_networkTest; }
 	// Estado en una línea, para las pruebas con guion.
 	std::string describe() const;
 
@@ -256,6 +258,7 @@ private:
 	bool isInCompany() const;
 	void hostCompany();
 	void joinCompany(const std::string& address, int port);
+	void startNetworkTest();
 	void updateCompany(double seconds);
 	void beginTogether(const Company::SharedMaze& maze);
 	void playTogether(double seconds);
@@ -281,6 +284,7 @@ private:
 	void drawCompany();
 	void drawJoin();
 	void drawAddress();
+	void drawNetworkTest();
 	void drawLobby();
 
 	static constexpr int kFileColumns = 5; // las casillas de «Mis niveles» y de «Grabaciones»
@@ -348,6 +352,7 @@ private:
 	bool m_isLocal;						 // solo dentro de este ordenador
 	std::unique_ptr<Company> m_company;	 // las demás personas, si se juega en compañía
 	std::unique_ptr<Finder> m_finder;	 // mientras se buscan partidas en la red
+	std::unique_ptr<NetworkTest> m_networkTest; // mientras se prueba
 	std::string m_ownAddresses;			 // las de este ordenador, para que se las diga
 	std::string m_typedAddress;
 	Talk m_talk;							// quién habla

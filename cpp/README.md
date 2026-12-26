@@ -339,12 +339,29 @@ What is for everybody and what is not:
 Things to know:
 
 - All the computers need the same version of the game. It checks this when they meet, and also that they calculate exactly the same.
-- The first time you create a game, Windows may ask whether to let Mesh Maze through the firewall. Say yes for private networks. It uses
-  UDP ports 5029, for the game, and 5030, to be found. The computers that join do not need it.
+- The first time you create a game, Windows may ask whether to let Mesh Maze through the firewall. Say yes. It uses UDP ports 5029, for the
+  game, and 5030, to be found. The computers that join do not need it.
+- Windows has separate permissions for private and public networks, and it often takes the one at home for a public one. If so, make it
+  private in the Windows network settings, or the permission will be no use.
 - It is made for a home network. Over the internet, UDP port 5029 of the person who creates the game has to be open in their router, and
   the others have to type the address. That has not been tested.
 - To try it with one computer, open the game several times with `mesh_maze.exe --local`: then it only listens inside the computer, and the
   firewall does not ask. `--data other/progress.txt` gives each one its own name and settings.
+
+If something does not work, or before you start, "Play together" → "Test the network". Open it on all the computers at once. It says:
+
+- Whether this computer is connected and with which address, whether the ports are free, and whether the Windows firewall lets the game
+  through. It only looks: the permission is changed in Windows.
+- Which other computers it sees. It sends them ten messages per second through the same ports as the game, and shows how long they take to
+  come back, normally and when it goes badly, and how many are lost in five seconds.
+
+| What it says | When |
+|---|---|
+| Very good | nearly all the messages come back in 60 ms or less, and at most 3% are lost |
+| With some delay | up to 200 ms, and up to 10% lost |
+| Too slow | anything worse |
+| It can be heard, but it doesn't answer | its messages arrive and yours do not: usually, its firewall |
+| It has another version of the game | they cannot play together |
 
 How it works. It is what the original DOOM did, and strategy games like Age of Empires: *lockstep*.
 

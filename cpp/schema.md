@@ -97,6 +97,9 @@ cpp/
 | `company.h` | `Company`: hasta cuatro personas juntas (`kMostPlayers`), desde que una crea la partida hasta que se va; saluda a las que se unen, les dice quiénes están, reparte los laberintos y lleva su `Lockstep`. Quien entra a mitad de un laberinto espera al siguiente |
 | `connection.h` | `Connection`: la conexión con uno o con varios ordenadores, con ENet: lo que tiene que llegar seguro y lo que va sin garantía, y por qué se corta (`Farewell`) |
 | `finder.h` | encontrar partidas en la red: `Finder` pregunta a todos los ordenadores y `Beacon` contesta |
+| `network_test.h` | `NetworkTest`: probar la red antes de jugar. Los ordenadores que lo abren se buscan y miden cuánto tardan sus mensajes, en un hilo aparte; `rateNetwork` dice qué tal irá |
+| `firewall.h` | `checkFirewall`: si el cortafuegos de Windows deja entrar al juego. Solo mira |
+| `datagram.h` | `DatagramSocket`: paquetes UDP sueltos, para `finder.cpp` y `network_test.cpp`; solo para los `.cpp` de esta carpeta |
 | `bytes.h` | escribir y leer los paquetes, con los números en los menos bytes posibles; lo que llega mal no se lee nunca de más |
 | `enet_library.h` | enciende y apaga ENet; solo para los `.cpp` de esta carpeta |
 
@@ -128,7 +131,7 @@ cpp/
 | `app/replay_screens.cpp` | las grabaciones, en `App`: guardarlas, la lista y verlas |
 | `app/score_screens.cpp` | los nombres y las puntuaciones, en `App`: pedir el nombre al acabar (`openResult`, `acceptName`) y ver las tablas |
 | `app/save_screens.cpp` | las partidas guardadas, en `App`: guardar (`saveGame`), la lista de diez y cargar; y la que se queda a medias al salir (`keepSession`, `resumeGame`) |
-| `app/company_screens.cpp` | jugar con otras personas, en `App`: crear una partida, unirse, esperar, y lo que cambia en la partida y en los menús (`updateCompany`, `playTogether`) |
+| `app/company_screens.cpp` | jugar con otras personas, en `App`: crear una partida, unirse, probar la red (`drawNetworkTest`), esperar, y lo que cambia en la partida y en los menús (`updateCompany`, `playTogether`) |
 | `app/menu.h` | `Menu`: lista de opciones con teclado y ratón |
 | `app/editor_screen.h` | `EditorScreen`: la pantalla del editor, con sus botones (las cosas del suelo, en una rejilla de dibujos), el ratón y el teclado |
 | `app/plan_view.h` | `PlanView`: el plano de una planta, y qué celda hay bajo el ratón; lo usan el editor y el mapa |

@@ -25,8 +25,9 @@ KEYS
 
 WITH OTHER PEOPLE
 	Up to four people can play the same maze, each on their own computer, on the same network, all with this version. One chooses "Play
-	together", "Create a game"; the others, "Play together", "Join a game". If Windows asks, let Mesh Maze through on private
-	networks.
+	together", "Create a game"; the others, "Play together", "Join a game". If Windows asks, let Mesh Maze through. If the others
+	do not appear, open "Play together", "Test the network" on all the
+	computers: it says what is wrong.
 
 LANGUAGE / IDIOMA
 	The game starts in English. Para ponerlo en español: Options, Language.

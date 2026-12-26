@@ -90,13 +90,16 @@ endif()
 add_library(mesh_maze_net STATIC
 	src/net/lockstep.cpp
 	src/net/connection.cpp
+	src/net/datagram.cpp
 	src/net/finder.cpp
+	src/net/firewall.cpp
+	src/net/network_test.cpp
 	src/net/company.cpp
 )
 target_include_directories(mesh_maze_net PRIVATE ${ENET_INCLUDE_DIR})
 target_link_libraries(mesh_maze_net PUBLIC mesh_maze_core PRIVATE ${ENET_LIBRARY})
 if(WIN32)
-	target_link_libraries(mesh_maze_net PRIVATE ws2_32 winmm iphlpapi)
+	target_link_libraries(mesh_maze_net PRIVATE ws2_32 winmm iphlpapi ole32 oleaut32 uuid)
 endif()
 target_compile_options(mesh_maze_net PRIVATE ${MESH_MAZE_WARNINGS})
 
@@ -145,6 +148,7 @@ add_executable(mesh_maze_tests
 	tests/company_tests.cpp
 	tests/lockstep_tests.cpp
 	tests/connection_tests.cpp
+	tests/network_tests.cpp
 	tests/security_camera_tests.cpp
 	tests/lift_tests.cpp
 	tests/power_tests.cpp

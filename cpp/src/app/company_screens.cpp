@@ -110,6 +110,11 @@ void App::joinCompany(const std::string& address, int port) {
 	openScreen(Screen::Lobby);
 }
 
+void App::startNetworkTest() {
+	m_ownAddresses = m_isLocal ? kThisComputer : describeAddresses();
+	m_networkTest = std::make_unique<NetworkTest>(m_progress.player, splitAddress(m_progress.partnerAddress).first, m_isLocal);
+}
+
 void App::leaveCompany() {
 	const bool isGuest = !m_company->isHost();
 	m_company.reset(); // al irse se despide
@@ -234,6 +239,7 @@ void App::buildCompanyMenu() {
 	m_menu.setItems({
 		{tr("Create a game"), [this] { hostCompany(); }},
 		{tr("Join a game"), [this] { openScreen(Screen::Join); }},
+		{tr("Test the network"), [this] { openScreen(Screen::NetworkTest); }},
 		{tr("Name: {}", m_progress.player.empty() ? "—" : m_progress.player), [this] { openAside(Screen::PlayerName); }},
 		{tr("Back"), [this] { goBack(); }},
 	});
@@ -388,6 +394,109 @@ void App::drawAddress() {
 	const std::string caret = std::fmod(m_time, 1.0) < 0.6 ? "|" : " ";
 	m_canvas.drawTextIn(box, m_canvas.shorten(m_typedAddress, 28, box.w - 40) + caret, 28, palette::kText);
 	m_menu.placeRows(middle, 400, 360);
+	m_menu.drawRows(m_canvas);
+}
+
+// Cómo está este ordenador y, debajo, los demás que están en esta misma pantalla.
+void App::drawNetworkTest() {
+	constexpr float kSize = 19;
+	constexpr float kSmall = 16;
+	constexpr float kDot = 13;
+	const float width = std::min(940.0f, m_canvas.width() - 40);
+	const float left = (m_canvas.width() - width) / 2;
+	const float column = left + 0.38f * width;
+	const float right = left + width - 20;
+	float y = 0;
+	const auto drawPanel = [&](float top, float height) {
+		m_canvas.fillRect({left, top, width, height}, palette::kPanel, 10);
+		y = top + 14;
+	};
+	// Un punto de color, de qué se habla y cómo está.
+	const auto drawCheck = [&](const Rgba& color, const std::string& what, const std::string& state) {
+		m_canvas.fillRect({left + 20, y + 7, kDot, kDot}, color, kDot / 2);
+		m_canvas.drawText(m_canvas.shorten(what, kSize, column - left - 60), kSize, left + 44, y, palette::kText);
+		m_canvas.drawText(m_canvas.shorten(state, kSize, right - column), kSize, column, y, palette::kText);
+		y += 32;
+	};
+	const auto drawNote = [&](const std::string& text) {
+		m_canvas.drawText(m_canvas.shorten(text, kSmall, right - left - 44), kSmall, left + 44, y, palette::kTextDim);
+		y += 26;
+	};
+
+	m_canvas.drawText(tr("Test the network"), 44, m_canvas.width() / 2, 40, palette::kText, Align::Center);
+
+	drawPanel(112, 182);
+	const bool isConnected = !m_ownAddresses.empty();
+	drawCheck(isConnected ? palette::kGreen : palette::kRed, tr("This computer"), isConnected ? m_ownAddresses : tr("It isn't connected to any network"));
+	const bool arePortsFree = m_networkTest->arePortsFree();
+	drawCheck(
+		arePortsFree ? palette::kGreen : palette::kGold,
+		tr("UDP ports {} and {}", kGamePort, kSearchPort),
+		arePortsFree ? tr("Free") : tr("Another program is using them. Another Mesh Maze?")
+	);
+	const FirewallReport firewall = m_networkTest->firewall();
+	using State = FirewallReport::State;
+	switch (firewall.state) {
+	case State::Unknown:
+		break;
+	case State::Open:
+		drawCheck(palette::kGreen, tr("Windows firewall"), tr("It lets the game through"));
+		break;
+	case State::Unasked:
+		drawCheck(palette::kGold, tr("Windows firewall"), tr("Nobody has allowed the game yet"));
+		drawNote(tr("If Windows asks, say yes. It is only needed to create games, not to join them."));
+		break;
+	case State::Blocked:
+		drawCheck(palette::kRed, tr("Windows firewall"), tr("It lets nobody in"));
+		drawNote(tr("You can join games, but not create them. Allow Mesh Maze in the Windows firewall."));
+		break;
+	}
+	if (firewall.isPublic && firewall.state != State::Open) {
+		drawNote(tr("Windows treats this network as public. If it is the one at home, make it private in the Windows settings."));
+	}
+
+	const std::vector<NetworkTest::Computer> others = m_networkTest->computers();
+	drawPanel(308, 306);
+	m_canvas.drawText(tr("Other computers"), 23, left + 20, y, palette::kText);
+	y += 36;
+	m_canvas.drawText(tr("Open this same screen on them. If all goes well, each one appears on the others."), kSmall, left + 20, y, palette::kTextDim);
+	y += 34;
+	for (const NetworkTest::Computer& other : others) {
+		const std::string who = other.name.empty() ? other.address : other.name + " · " + other.address;
+		const std::string numbers = tr("{} ms, at times {} · {} % lost", other.ping, other.slowest, other.lost);
+		switch (rateNetwork(other)) {
+		case NetworkQuality::Measuring:
+			drawCheck(palette::kTextOff, who, tr("Measuring..."));
+			break;
+		case NetworkQuality::OtherVersion:
+			drawCheck(palette::kRed, who, tr("It has another version of the game"));
+			break;
+		case NetworkQuality::Silent:
+			drawCheck(palette::kRed, who, tr("It can be heard, but it doesn't answer: its firewall?"));
+			break;
+		case NetworkQuality::Good:
+			drawCheck(palette::kGreen, who, tr("Very good") + (" · " + numbers));
+			break;
+		case NetworkQuality::Fair:
+			drawCheck(palette::kGold, who, tr("With some delay") + (" · " + numbers));
+			break;
+		case NetworkQuality::Poor:
+			drawCheck(palette::kRed, who, tr("Too slow") + (" · " + numbers));
+			break;
+		}
+	}
+	if (others.empty()) {
+		constexpr double kPatience = 6; // segundos
+		if (m_screenTime < kPatience) {
+			drawCheck(palette::kTextOff, tr("Looking for them..."), "");
+		} else {
+			drawCheck(palette::kGold, tr("Nobody answers yet"), "");
+			drawNote(tr("Are they on the same network? On guest ones, computers can't see each other."));
+			drawNote(tr("If they have to be reached by address, write it once in Join a game: it is also tried here."));
+		}
+	}
+
+	m_menu.placeRows(m_canvas.width() / 2, 636, 360);
 	m_menu.drawRows(m_canvas);
 }
 

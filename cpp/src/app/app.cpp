@@ -1261,6 +1261,7 @@ void App::goBack() {
 		openScreen(Screen::Title);
 		break;
 	case Screen::Join:
+	case Screen::NetworkTest:
 		openScreen(Screen::Company);
 		break;
 	case Screen::Address:

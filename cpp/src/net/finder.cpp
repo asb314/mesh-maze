@@ -4,7 +4,7 @@
 #include "core/player.h"
 #include "net/bytes.h"
 #include "net/connection.h"
-#include "net/enet_library.h"
+#include "net/datagram.h"
 
 #ifdef _WIN32
 #include <iphlpapi.h>
@@ -23,48 +23,6 @@ constexpr const char* kAnswer = "mesh-maze! 2";
 constexpr double kAskSeconds = 1;	 // cada cuánto se pregunta
 constexpr double kForgetSeconds = 4; // sin contestar en este tiempo, ya no está
 constexpr std::size_t kMostGames = 8;
-constexpr std::size_t kLargest = 200; // bytes
-
-struct Datagram {
-	ENetAddress from = {};
-	Bytes bytes;
-};
-
-ENetSocket openSocket(bool canBroadcast) {
-	const ENetSocket socket = enet_socket_create(ENET_SOCKET_TYPE_DATAGRAM);
-	if (socket != ENET_SOCKET_NULL) {
-		enet_socket_set_option(socket, ENET_SOCKOPT_NONBLOCK, 1);
-		enet_socket_set_option(socket, ENET_SOCKOPT_BROADCAST, canBroadcast ? 1 : 0);
-	}
-	return socket;
-}
-
-void sendTo(ENetSocket socket, const ENetAddress& address, const Bytes& bytes) {
-	Bytes copy = bytes;
-	ENetBuffer buffer;
-	buffer.data = copy.data();
-	buffer.dataLength = copy.size();
-	enet_socket_send(socket, &address, &buffer, 1);
-}
-
-std::optional<Datagram> receive(ENetSocket socket) {
-	Datagram datagram;
-	datagram.bytes.resize(kLargest);
-	ENetBuffer buffer;
-	buffer.data = datagram.bytes.data();
-	buffer.dataLength = datagram.bytes.size();
-	const int size = enet_socket_receive(socket, &datagram.from, &buffer, 1);
-	if (size <= 0) {
-		return std::nullopt;
-	}
-	datagram.bytes.resize(static_cast<std::size_t>(size));
-	return datagram;
-}
-
-std::string nameOf(const ENetAddress& address) {
-	char text[64] = {};
-	return enet_address_get_host_ip(&address, text, sizeof text) == 0 ? text : "";
-}
 
 } // namespace
 
@@ -108,39 +66,24 @@ std::vector<LocalNetwork> listNetworks() {
 // ---------------------------------------------------------------------------------------------
 
 struct Beacon::Socket {
-	EnetLibrary library;
-	ENetSocket socket = ENET_SOCKET_NULL;
-	int port = 0;
-
-	~Socket() {
-		if (socket != ENET_SOCKET_NULL) {
-			enet_socket_destroy(socket);
-		}
-	}
+	DatagramSocket socket;
 };
 
 Beacon::Beacon(const std::string& name, int gamePort, int searchPort, bool isLocal) : m_socket(std::make_unique<Socket>()), m_name(name), m_gamePort(gamePort) {
-	m_socket->socket = openSocket(false);
-	ENetAddress address = {ENET_HOST_ANY, static_cast<enet_uint16>(searchPort)};
-	if (isLocal) {
-		enet_address_set_host_ip(&address, "127.0.0.1");
-	}
-	if (m_socket->socket != ENET_SOCKET_NULL && enet_socket_bind(m_socket->socket, &address) == 0 && enet_socket_get_address(m_socket->socket, &address) == 0) {
-		m_socket->port = address.port;
-	}
+	m_socket->socket.bind(searchPort, isLocal);
 }
 
 Beacon::~Beacon() = default;
 
 int Beacon::port() const {
-	return m_socket->port;
+	return m_socket->socket.port();
 }
 
 void Beacon::update() {
-	if (m_socket->port == 0) {
+	if (port() == 0) {
 		return;
 	}
-	while (const std::optional<Datagram> question = receive(m_socket->socket)) {
+	while (const std::optional<Datagram> question = m_socket->socket.receive()) {
 		ByteReader reader(question->bytes);
 		if (reader.takeText() == kQuestion && reader.isFine() && reader.isOver() && m_people < kMostPlayers) {
 			ByteWriter answer;
@@ -148,7 +91,7 @@ void Beacon::update() {
 			answer.addText(m_name);
 			answer.addNumber(static_cast<std::uint64_t>(m_gamePort));
 			answer.addNumber(static_cast<std::uint64_t>(m_people));
-			sendTo(m_socket->socket, question->from, answer.bytes());
+			m_socket->socket.send(question->from, answer.bytes());
 		}
 	}
 }
@@ -158,18 +101,10 @@ void Beacon::update() {
 // ---------------------------------------------------------------------------------------------
 
 struct Finder::Socket {
-	EnetLibrary library;
-	ENetSocket socket = ENET_SOCKET_NULL;
-
-	~Socket() {
-		if (socket != ENET_SOCKET_NULL) {
-			enet_socket_destroy(socket);
-		}
-	}
+	DatagramSocket socket;
 };
 
 Finder::Finder(int searchPort, bool isLocal) : m_socket(std::make_unique<Socket>()), m_searchPort(searchPort) {
-	m_socket->socket = openSocket(true);
 	if (isLocal) {
 		m_targets = {"127.0.0.1"};
 		return;
@@ -182,18 +117,14 @@ Finder::Finder(int searchPort, bool isLocal) : m_socket(std::make_unique<Socket>
 Finder::~Finder() = default;
 
 bool Finder::update(double seconds) {
-	if (m_socket->socket == ENET_SOCKET_NULL) {
-		return false;
-	}
 	m_wait -= seconds;
 	if (m_wait <= 0) {
 		m_wait = kAskSeconds;
 		ByteWriter question;
 		question.addText(kQuestion);
 		for (const std::string& target : m_targets) {
-			ENetAddress address = {0, static_cast<enet_uint16>(m_searchPort)};
-			if (enet_address_set_host_ip(&address, target.c_str()) == 0) {
-				sendTo(m_socket->socket, address, question.bytes());
+			if (const std::optional<ENetAddress> address = addressOf(target, m_searchPort)) {
+				m_socket->socket.send(*address, question.bytes());
 			}
 		}
 	}
@@ -201,7 +132,7 @@ bool Finder::update(double seconds) {
 		game.age += seconds;
 	}
 	bool hasChanged = std::erase_if(m_games, [](const Game& game) { return game.age > kForgetSeconds; }) > 0;
-	while (const std::optional<Datagram> answer = receive(m_socket->socket)) {
+	while (const std::optional<Datagram> answer = m_socket->socket.receive()) {
 		ByteReader reader(answer->bytes);
 		const bool isAnswer = reader.takeText() == kAnswer;
 		const std::string name = cleanName(reader.takeText());
