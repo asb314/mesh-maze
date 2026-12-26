@@ -422,7 +422,7 @@ void EditorScreen::requestTest(bool isFromHere) {
 	m_testCell = isFromHere ? m_marks.hover.cell : -1;
 	if (isFromHere && m_testCell < 0) {
 		notify(tr("To test from a cell, point at it and press F6"), palette::kGold);
-	} else if (m_testCell == blueprint().layout.exit || m_testCell == blueprint().secretExit) {
+	} else if (isFromHere && (m_testCell == blueprint().layout.exit || m_testCell == blueprint().secretExit)) {
 		notify(tr("There is nothing to test from the exit"), palette::kGold);
 	} else if (!isFromHere && !m_problems.empty() && m_problems[0].isSerious) {
 		m_problem = 0;
