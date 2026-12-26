@@ -41,6 +41,9 @@ bool Progress::addResult(const std::string& levelId, unsigned stars, double seco
 }
 
 bool Progress::addDailyResult(const std::string& day, unsigned stars, double seconds) {
+	if (day < daily.day) {
+		return false; // uno de otro día que se quedó a medias, y ya se ha terminado otro posterior
+	}
 	if (daily.day != day) {
 		daily.streak = isNextDay(daily.day, day) ? daily.streak + 1 : 1;
 		daily.bestStreak = std::max(daily.bestStreak, daily.streak);

@@ -9,6 +9,8 @@
 
 namespace meshmaze {
 
+inline constexpr std::uint64_t kMaxSavedBytes = 24 * 1024 * 1024; // la más larga que se guarda no llega
+
 // Una partida guardada, tal como sale en la lista. El laberinto y las órdenes se leen al abrirla.
 struct RecordingFile {
 	std::string path;

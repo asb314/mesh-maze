@@ -5,6 +5,7 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <numbers>
 #include <string>
 
@@ -89,6 +90,45 @@ TEST_CASE("Todos los niveles: una partida grabada sale igual al repetirla, tambi
 			CHECK(second.guards()[guard].position() == first.guards()[guard].position());
 		}
 	}
+}
+
+TEST_CASE("Una partida a medias se guarda, y al seguirla acaba como si no se hubiera dejado") {
+	for (const char* id : {"h07", "h25", "h41"}) {
+		CAPTURE(id);
+		const auto level = std::find_if(campaignLevels().begin(), campaignLevels().end(), [&](const Level& other) { return other.id == id; });
+		REQUIRE(level != campaignLevels().end());
+		const Recording whole = playWildly(createBlueprint(*level), 40);
+		Session once(whole.blueprint);
+		REQUIRE(replay(whole, once));
+
+		// La primera mitad, a un fichero.
+		Recording half;
+		half.blueprint = whole.blueprint;
+		half.source = std::string("campaign ") + id;
+		Session before(whole.blueprint);
+		Playback playback(whole);
+		while (playback.seconds() < 17) {
+			const Order order = *playback.next();
+			half.add(order.kind == Order::Kind::Step ? Order{order.kind, order.a, order.b, order.c} : order);
+			giveOrder(before, order);
+		}
+		half.seal(before);
+		const std::optional<Recording> kept = Recording::fromText(half.toText());
+		REQUIRE(kept);
+		CHECK(kept->source == half.source);
+		CHECK(Recording::readHeader(half.toText())->source == half.source);
+
+		// Y la otra, después de cargarla.
+		Session after(kept->blueprint);
+		REQUIRE(replay(*kept, after));
+		while (const Order* order = playback.next()) {
+			CHECK(giveOrder(after, *order));
+		}
+		CHECK(after.position() == once.position());
+		CHECK(after.seconds() == once.seconds());
+		CHECK(after.hearts() == once.hearts());
+	}
+	CHECK(playWildly(createBlueprint(campaignLevels()[0]), 5).toText().find("source") == std::string::npos); // solo en las que están a medias
 }
 
 TEST_CASE("De la grabación se lee aparte lo que sale en la lista") {

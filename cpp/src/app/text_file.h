@@ -13,6 +13,9 @@ std::optional<std::string> loadText(const std::string& path, std::uint64_t maxBy
 // Lo escribe aparte y luego le cambia el nombre: si se va la luz a medias, lo que había sigue entero.
 bool saveText(const std::string& path, const std::string& text);
 
+// La carpeta de un fichero, con su barra; vacía si es la actual.
+std::string folderOf(const std::string& path);
+
 // Las carpetas de los niveles y de las grabaciones. La ruta acaba en barra; vacía, no hay carpeta.
 // Todos sus «.txt», sin los de las carpetas de dentro.
 std::vector<std::string> listTexts(const std::string& folder);

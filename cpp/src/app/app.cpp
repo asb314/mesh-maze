@@ -58,12 +58,6 @@ SDL_Scancode keyOfButton(SDL_GamepadButton button, bool isMenu) {
 	}
 }
 
-// La carpeta de un fichero, con su barra; vacía si es la actual.
-std::string folderOf(const std::string& path) {
-	const std::size_t slash = path.find_last_of("/\\");
-	return slash == std::string::npos ? "" : path.substr(0, slash + 1);
-}
-
 int countKeys(const Session& session) {
 	const std::vector<Lock>& locks = session.locks();
 	return static_cast<int>(std::count_if(locks.begin(), locks.end(), [](const Lock& lock) { return lock.hasKey; }));
@@ -345,6 +339,10 @@ void App::saveGhost() const {
 
 void App::finishSession() {
 	m_isRecord = false;
+	readSavedGame();
+	if (m_savedGame && m_savedGame->source == sourceOf()) {
+		SDL_RemovePath(savedGamePath().c_str()); // ya no está a medias
+	}
 	if (m_origin == Origin::Daily && !m_session->hasCheated()) {
 		m_isRecord = m_progress.addDailyResult(m_day, m_session->stars(), m_session->seconds());
 		save();
@@ -774,6 +772,7 @@ void App::handleEvent(const SDL_Event& event) {
 	}
 	switch (event.type) {
 	case SDL_EVENT_QUIT:
+		keepSession();
 		if (m_editor) {
 			m_editor->finishInput();
 		}

@@ -105,7 +105,7 @@ cpp/
 | `app/app.h` | `App`: pantalla actual, entrada, partida y ajustes |
 | `app/gamepad.h` | `Gamepad`: el mando, y el nombre de cada tecla o botón para los textos |
 | `app/screens.cpp` | los menús de `App` |
-| `app/replay_screens.cpp` | las grabaciones, en `App`: guardarlas, la lista y verlas |
+| `app/replay_screens.cpp` | las grabaciones, en `App`: guardarlas, la lista y verlas; y dejar la partida a medias (`keepSession`) y seguirla (`resumeGame`) |
 | `app/menu.h` | `Menu`: lista de opciones con teclado y ratón |
 | `app/editor_screen.h` | `EditorScreen`: la pantalla del editor, con sus botones (las cosas del suelo, en una rejilla de dibujos), el ratón y el teclado |
 | `app/plan_view.h` | `PlanView`: el plano de una planta, y qué celda hay bajo el ratón; lo usan el editor y el mapa |
@@ -259,11 +259,12 @@ cpp/
 - `App` tiene los trucos (`Cheats`) y se los pasa a `Session`, que aplica los de la partida. La velocidad y el mapa
   entero los aplica `App`.
 - `progress.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Van por nombre
-  interno (`n01` a `n21`, generados; `h01` a `h35`, hechos a mano), así que se puede cambiar el orden, y con la dificultad detrás si no es la
+  interno (`n01` a `n21`, generados; `h01` a `h41`, hechos a mano), así que se puede cambiar el orden, y con la dificultad detrás si no es la
   normal (`n01-nightmare`). Los niveles propios van igual, con un número sacado de su contenido.
 - `ghosts/*.txt`: la mejor partida de cada laberinto: de cuál es y, en cada línea, el sitio y el giro en centésimas.
 - `recordings/*.txt`: las partidas grabadas: título, fecha, tiempo y estrellas; una orden por línea (`s` pasos, `t` giros, `k` dónde
   tiene que estar...); y, desde `level`, el laberinto, escrito como los niveles.
+- `saved-game.txt`: la partida a medias, si hay. Es una grabación con una línea más, `source`, que dice de qué nivel es (`App::sourceOf`).
 - `levels/*.txt`: un nivel propio por fichero, siempre en inglés. El formato está en el README.
 
 ## Dependencias

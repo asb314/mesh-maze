@@ -142,8 +142,13 @@ void App::buildMenu() {
 	switch (m_screen) {
 	case Screen::Title: {
 		const int next = m_progress.nextLevel();
-		const std::string first = m_progress.starTotal() == 0 ? tr("Play") : tr("Continue: level {}", next + 1);
-		m_menu.setItems({
+		readSavedGame();
+		std::vector<MenuItem> items;
+		if (m_savedGame) {
+			items.push_back({tr("Resume your game"), [this] { resumeGame(); }});
+		}
+		const std::string first = m_progress.starTotal() == 0 ? tr("Play") : tr(m_savedGame ? "Play level {}" : "Continue: level {}", next + 1);
+		items.insert(items.end(), {
 			{first, [this, next] { startLevel(next); }},
 			{tr("Choose level"), open(Screen::Levels)},
 			{tr("Difficulty"), {}, nameSkill(m_progress.skill), [this](int step) {
@@ -167,6 +172,7 @@ void App::buildMenu() {
 			{tr("How to play"), openAndReturn(Screen::Help)},
 			{tr("Quit"), [this] { m_isRunning = false; }},
 		});
+		m_menu.setItems(items);
 		break;
 	}
 	case Screen::Levels: {
@@ -243,7 +249,10 @@ void App::buildPausedMenu() {
 	items.push_back(recordingItem());
 	items.push_back({tr("Options"), [this] { openAside(Screen::Options); }});
 	items.push_back({tr("How to play"), [this] { openAside(Screen::Help); }});
-	items.push_back({tr("Main menu"), [this] { openScreen(Screen::Title); }});
+	items.push_back({canKeepSession() ? tr("Save and exit") : tr("Main menu"), [this] {
+						 keepSession();
+						 openScreen(Screen::Title);
+					 }});
 	m_menu.setItems(items);
 }
 
@@ -719,7 +728,10 @@ void App::drawTitle() {
 	const float middle = m_canvas.width() / 2;
 	m_canvas.drawText("MESH MAZE", 84, middle, 44, palette::kText, Align::Center);
 	const bool isOnSkill = static_cast<bool>(m_menu.items()[m_menu.selected()].change); // el único ajuste que hay aquí
-	const char* subtitle = isOnSkill ? describeSkill(m_progress.skill) : tr("A maze in all three dimensions");
+	std::string subtitle = isOnSkill ? describeSkill(m_progress.skill) : tr("A maze in all three dimensions");
+	if (m_savedGame && m_menu.selected() == 0) {
+		subtitle = m_savedGame->title + " · " + formatTime(m_savedGame->seconds);
+	}
 	m_canvas.drawText(subtitle, 22, middle, 152, palette::kTextDim, Align::Center);
 	m_menu.placeRows(middle, 206, 360, 626);
 	m_menu.drawRows(m_canvas);

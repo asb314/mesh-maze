@@ -176,6 +176,13 @@ private:
 	void buildOneRecordingMenu();
 	void drawRecordings();
 	void drawOneRecording();
+	std::string savedGamePath() const;
+	void readSavedGame();
+	std::string sourceOf() const;
+	bool canKeepSession() const;
+	void keepSession();
+	bool readSource(const std::string& source);
+	void resumeGame();
 
 	static constexpr int kFileColumns = 5; // las casillas de «Mis niveles» y de «Grabaciones»
 
@@ -203,6 +210,7 @@ private:
 	Look m_turn;						 // lo que hay que girar la cabeza antes del próximo paso
 	Recording m_recording;				 // la partida, que se va grabando sola
 	int m_savedSteps = -1;				 // por qué paso iba cuando se guardó en un fichero
+	std::optional<Recording> m_savedGame; // la partida a medias, si hay: solo lo que sale en el menú
 	std::optional<Playback> m_replay;	 // la grabación que se está viendo, si se está viendo alguna
 	std::unique_ptr<Session> m_kept;	 // mientras tanto, la partida que se acaba de jugar
 	Look m_replayLook;					 // hacia dónde se mira en ella, sin tirones

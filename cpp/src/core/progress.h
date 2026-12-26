@@ -68,7 +68,7 @@ struct Progress {
 	// Apunta una partida terminada: suma las estrellas y se queda con el mejor tiempo.
 	// Devuelve true si es un récord.
 	bool addResult(const std::string& levelId, unsigned stars, double seconds);
-	// Lo mismo, con el laberinto de ese día.
+	// Lo mismo, con el laberinto de ese día. Si ya ha terminado el de un día posterior, no cuenta.
 	bool addDailyResult(const std::string& day, unsigned stars, double seconds);
 	// Lo hecho en el de ese día: nada, si el último terminado es otro.
 	LevelRecord dailyRecordOf(const std::string& day) const;

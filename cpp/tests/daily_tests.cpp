@@ -53,5 +53,8 @@ TEST_CASE("Los días seguidos se suman, y se pierden al faltar uno") {
 	progress.addDailyResult("2026-12-28", StarExit, 90);
 	CHECK(progress.streakOn("2026-12-28") == 1);
 	CHECK(progress.daily.bestStreak == 2);
+	CHECK(!progress.addDailyResult("2026-12-27", StarExit, 20)); // se quedó a medias, y se termina tarde
+	CHECK(progress.streakOn("2026-12-28") == 1);
+	CHECK(progress.daily.record.bestSeconds == 90);
 	CHECK(Progress::fromText("daily\ndaily ayer x\n").daily.day.empty());
 }

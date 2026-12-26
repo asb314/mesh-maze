@@ -30,6 +30,11 @@ bool saveText(const std::string& path, const std::string& text) {
 	return true;
 }
 
+std::string folderOf(const std::string& path) {
+	const std::size_t slash = path.find_last_of("/\\");
+	return slash == std::string::npos ? "" : path.substr(0, slash + 1);
+}
+
 std::vector<std::string> listTexts(const std::string& folder) {
 	std::vector<std::string> paths;
 	int count = 0;

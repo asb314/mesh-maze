@@ -53,6 +53,7 @@ struct Recording {
 	std::string date;
 	double seconds = 0; // lo que marcaba el reloj al acabar
 	unsigned stars = 0; // 0 si no llegó a la salida
+	std::string source; // solo en una partida a medias: de qué nivel es (ver App::keepSession)
 	Blueprint blueprint;
 	std::vector<Order> orders;
 	int steps = 0; // los que suman todas las órdenes
@@ -61,6 +62,8 @@ struct Recording {
 	void add(const Order& order);
 	// Hay que llamarla después de cada paso: de vez en cuando apunta dónde está el jugador.
 	void check(const Session& session);
+	// Lo apunta ahora mismo: al dejar la partida a medias.
+	void seal(const Session& session);
 	// ¿Es más larga de lo que se guarda?
 	bool isTooLong() const;
 

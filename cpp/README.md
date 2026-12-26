@@ -212,6 +212,20 @@ While you watch one:
 
 What is recorded and how it is repeated is in `src/core/recording.cpp`; the screens, in `src/app/replay_screens.cpp`.
 
+### Leaving a run half-way
+
+"Save and exit", in the pause menu, keeps the run as it is, and "Resume your game", in the main menu, goes on with it. Closing the
+window in the middle of a run saves it too.
+
+- There is only one: when you leave another run half-way, it takes the place of the first. Runs under 10 seconds are not kept, so
+  you can take a look at a level without losing yours.
+- When you reach the exit, it goes away.
+- It is a [recording](#recordings), in `saved-game.txt`, next to the progress. To go on, the game plays it again in an instant, up to where
+  you left it. If the rules have changed in a new version, the maze starts again from the beginning.
+- Runs over an hour cannot be kept, and neither can the tests of the editor.
+
+It is in `src/app/replay_screens.cpp`.
+
 ### The level editor
 
 "My levels" → "New level", or "Edit" on an existing one. You use it with mouse and keyboard.
