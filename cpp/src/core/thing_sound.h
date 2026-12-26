@@ -17,8 +17,9 @@ enum class ThingSound {
 	Explosion, FireballThrow, FireballBurst,
 	TrapClick, NailsFly, NailsHit, // un lanzaclavos: al ponerse al rojo, al disparar y al dar en la pared de enfrente
 	Blow,						   // un monstruo pega a otro
+	CrusherShake, CrusherFall,
 };
-inline constexpr int kThingSoundCount = 18;
+inline constexpr int kThingSoundCount = 20;
 const char* thingFile(ThingSound sound);
 
 struct HeardThing {
@@ -45,6 +46,8 @@ private:
 		std::vector<bool> brokenWindows;
 		std::vector<bool> blownBarrels;
 		std::vector<double> trapWaits;
+		std::vector<bool> shakingCrushers;
+		std::vector<bool> lowCrushers;
 	};
 	static Known look(const Session& session);
 

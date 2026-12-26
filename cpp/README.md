@@ -221,7 +221,7 @@ the maze is 2D.
 | Key | Tool | Left button | Right button |
 |---|---|---|---|
 | `1` | Passages | dragging opens a corridor; a click next to a wall removes it or puts it back | dragging closes it |
-| `2` | Ways up, floor | opens the way to the floor above, with a ladder or a lift; or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water) | closes the way; removes the teleporter, the fire or the water |
+| `2` | Ways up, floor | opens the way to the floor above, with a ladder or a lift; or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers) | closes the way; removes the teleporter, the fire, the water or the crusher |
 | `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
 | `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains) or a [friend](#a-friend): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss or wraith; explorers, robots and critters: adds or drags one | removes it |
@@ -327,6 +327,7 @@ floor 2
   [difficulty](#difficulty).
 - For the [fog](#fog), a `fog 1` block per floor: `~` is foggy and `.` is not. And for the [water](#water), a `water 1` block:
   `~` is flooded up to the ceiling and `-` is a [pond](#ponds); and if it is [toxic](#toxic-water), `X` and `x`.
+- For the [crushers](#crushers), a `ceiling 1` block per floor: `v` is one and `.` is not.
 - To place the objects yourself, an `objects` block with one per line: `picture 3,1,2 north 5` is the kind, the
   cell (column, floor and row), the wall and, if you want, the model. The kinds are `barrel`, `crate`, `plant`,
   `vine`, `vase`, `shelf`, `picture`, `mirror`, `outlet` (a drainpipe) and `sconce`; and, with `down` and `up` instead of a
@@ -707,6 +708,23 @@ are in levels 47, 50 and 59, and in random mazes (up to 5).
 - In random mazes they sweep three cells at most, so there is always time to cross. The map shows the ones you have seen, in pale yellow.
 
 How often they shoot is at the top of `src/core/trap.h`; where they go in random mazes, in `placeTraps` (`src/core/trap.cpp`).
+
+### Crushers
+
+As in DOOM, some ceilings come down: a block of iron with a yellow and black edge, which drops every few seconds and goes back up
+slowly. They are in random mazes (up to 3, or 5 with "Custom").
+
+- **They warn you**: the block shakes and creaks for a moment before it drops. The stripes on the floor show where it lands, also
+  when it is up.
+- It flattens whoever is under it: you go back to the start, with your crystals. An [armor](#medikits-armor-and-strength) takes
+  the blow, and the block goes back up.
+- While it is down, it is a wall: nobody passes, and the guards cannot see you through it.
+- The guards on their round wait for it to go up. The ones running after you do not look: **lead them under it**. A
+  [bottle](#bottles) that breaks under it also draws them there. They die; [the colossus](#the-colossus) only loses ten hits.
+- There may be a crystal or a key under it.
+- On the map they are a square of yellow dashes.
+
+How long each part takes is at the top of `src/core/crusher.h`; what it does to each one, in `crush` (`src/core/session.cpp`).
 
 ### Levers
 

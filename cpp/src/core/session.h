@@ -4,6 +4,7 @@
 #include "core/blueprint.h"
 #include "core/character.h"
 #include "core/cheats.h"
+#include "core/crusher.h"
 #include "core/discovery.h"
 #include "core/door.h"
 #include "core/fire.h"
@@ -45,7 +46,7 @@ enum class GameEvent {
 	GuardsFighting, GuardStruck, NailsStuck, Nailed, NailedDown, Mauled, BossFallen,
 	AxeSwung, AxeStuck, PlasmaFired, RocketFired, Clawed,
 	Splashed, Surfaced, Drowning, Drowned, Waded, Poisoned, Dissolved,
-	BottlesTaken, BottleThrown, BottleBroken, Drank, DoorTick, LightsChanged,
+	BottlesTaken, BottleThrown, BottleBroken, Drank, DoorTick, LightsChanged, Crushed,
 };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita
@@ -205,8 +206,10 @@ public:
 	const std::vector<Missile>& missiles() const { return m_missiles; }
 	const std::vector<Trap>& traps() const { return m_traps; }
 	const std::vector<Volley>& volleys() const { return m_volleys; }
+	const std::vector<Crusher>& crushers() const { return m_crushers; }
 	// ¿Tiene cerca y a la vista un lanzaclavos?
 	bool isByTrap() const;
+	bool isByCrusher() const; // y una prensa
 	// ¿Tiene cerca y a la vista un barril entero, y un arma? Conviene decirle lo que pasa si le da.
 	bool isByBarrel() const;
 	// La que lleva en la mano; vacío si aún no ha encontrado ninguna.
@@ -286,6 +289,9 @@ private:
 	void touchFire(double seconds);
 	void wade(double seconds);
 	void stepLights(double seconds);
+	void stepCrushers(double seconds);
+	void crush(Crusher& crusher);
+	void pushAside(int cell);
 	void breathe(double seconds);
 	void take(Item& item);
 	bool isNeeded(ItemKind kind) const;
@@ -401,6 +407,7 @@ private:
 	std::vector<Missile> m_missiles;
 	std::vector<Trap> m_traps;
 	std::vector<Volley> m_volleys;
+	std::vector<Crusher> m_crushers;
 	std::array<bool, kWeaponCount> m_hasWeapon = {};
 	std::array<int, kWeaponCount> m_ammo = {};
 	Weapon m_weapon = Weapon::Pistol; // la última que eligió

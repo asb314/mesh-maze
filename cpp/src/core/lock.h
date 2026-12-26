@@ -33,7 +33,7 @@ struct Lock {
 const char* nameLock(int color); // «violeta», «naranja»... en el idioma del jugador
 
 // Convierte la puerta de una palanca en una puerta con tiempo: da para ir de la palanca a la puerta sin entretenerse.
-void setTimer(Lock& lock, const Maze& layout, bool gravity);
+void setTimer(Lock& lock, const Maze& layout, const Blueprint& blueprint);
 
 // Pone puertas en el camino a la salida y esconde cada llave antes de su puerta. Una puerta cerrada es
 // un paso que falta en `maze`: así, chocar y ver funcionan sin saber nada de puertas.

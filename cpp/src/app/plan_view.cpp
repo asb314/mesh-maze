@@ -139,6 +139,11 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 			}
 		}
 	}
+	for (int cell = 0; cell < maze.cellCount(); ++cell) {
+		if (plan.crushers[cell] && maze.cellOf(cell)[1] == floor && knowsCell(marks, cell)) {
+			drawCrusher(canvas, rectOf(maze.cellOf(cell)));
+		}
+	}
 	if (marks.session) {
 		drawRoute(canvas, maze, floor, *marks.session);
 	}
@@ -156,6 +161,22 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 		}
 	}
 	drawHover(canvas, maze, floor, marks);
+}
+
+// Una prensa: un marco a franjas, como el que tiene en el suelo.
+void PlanView::drawCrusher(Canvas& canvas, const Rect& cell) const {
+	constexpr int kDashes = 4;
+	const float inset = 0.1f * m_side;
+	const float length = (m_side - 2 * inset) / (2 * kDashes - 1);
+	const float thickness = std::max(2.0f, 0.09f * m_side);
+	const Rgba color = {palette::kCrusher[0], palette::kCrusher[1], palette::kCrusher[2]};
+	for (int i = 0; i < kDashes; ++i) {
+		const float along = inset + 2 * static_cast<float>(i) * length;
+		for (const float across : {inset, m_side - inset - thickness}) {
+			canvas.fillRect({cell.x + along, cell.y + across, length, thickness}, color);
+			canvas.fillRect({cell.x + across, cell.y + along, thickness, length}, color);
+		}
+	}
 }
 
 // Por dónde ha pasado el jugador, de una celda a otra.

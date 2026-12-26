@@ -40,7 +40,7 @@ std::vector<bool> check(const Things& things, Test test) {
 const char* thingFile(ThingSound sound) {
 	static constexpr const char* kFiles[] = {
 		"door_open", "door_close", "gate_open", "door_close", "lift_start", "lift_stop", "wall_slide", "wall_fall", "wood_break", "vase_break", "glass_break",
-		"explosion", "fireball_throw", "fireball_burst", "trap_click", "nails_fly", "nails_hit", "blow",
+		"explosion", "fireball_throw", "fireball_burst", "trap_click", "nails_fly", "nails_hit", "blow", "crusher_shake", "crusher_fall",
 	};
 	static_assert(std::size(kFiles) == kThingSoundCount);
 	return kFiles[static_cast<int>(sound)];
@@ -56,6 +56,8 @@ ThingListener::Known ThingListener::look(const Session& session) {
 		.brokenWindows = check(session.windows(), [](const Window& window) { return window.glass == Window::Glass::Broken; }),
 		.blownBarrels = check(session.barrels(), [](const Barrel& barrel) { return barrel.state == Barrel::State::Gone; }),
 		.trapWaits = listWaits(session),
+		.shakingCrushers = check(session.crushers(), [](const Crusher& crusher) { return crusher.isShaking(); }),
+		.lowCrushers = check(session.crushers(), [](const Crusher& crusher) { return crusher.isLow(); }),
 	};
 }
 
@@ -122,6 +124,14 @@ std::vector<HeardThing> ThingListener::listen(const Session& session, const std:
 			addNear(ThingSound::NailsFly, place);
 		} else if (trap.isGlowing() && before.trapWaits[i] >= kTrapWarning) {
 			addNear(ThingSound::TrapClick, place);
+		}
+	}
+	for (std::size_t i = 0; i < before.lowCrushers.size(); ++i) {
+		const Vec3 place = centerOf(session.layout().cellOf(session.crushers()[i].cell));
+		if (!before.lowCrushers[i] && m_known.lowCrushers[i]) {
+			addNear(ThingSound::CrusherFall, place);
+		} else if (!before.shakingCrushers[i] && m_known.shakingCrushers[i]) {
+			addNear(ThingSound::CrusherShake, place);
 		}
 	}
 	const auto has = [&](GameEvent event) { return std::find(events.begin(), events.end(), event) != events.end(); };

@@ -224,7 +224,7 @@ bool Guard::duel(const Maze& layout, const Maze& maze, bool gravity, const Vec3&
 		isBlow = m_blow <= 0;
 		m_blow = isBlow ? kBlowSeconds : m_blow;
 	} else if (!isStunned && !aim(rival, canSee(maze, gravity, here, there), seconds)) {
-		m_traveler.moveTo(layout, gravity, there, rival, chaseSpeed() * seconds);
+		m_traveler.moveTo(layout, gravity, there, rival, chaseSpeed() * seconds, 0, true);
 	}
 	m_traveler.finish(seconds, rival);
 	if (m_anger <= 0) {
@@ -316,7 +316,7 @@ bool Guard::aim(const Vec3& prey, bool isInView, double seconds) {
 // Va detrás del jugador o, si no lo persigue, sigue con su ronda.
 void Guard::move(const Maze& layout, bool gravity, const Vec3& player, double seconds) {
 	if (isChasing()) {
-		m_traveler.moveTo(layout, gravity, layout.indexAt(player), player, chaseSpeed() * seconds);
+		m_traveler.moveTo(layout, gravity, layout.indexAt(player), player, chaseSpeed() * seconds, 0, true);
 		return;
 	}
 	const Vec3 goal = centerOf(layout.cellOf(m_target));

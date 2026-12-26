@@ -510,6 +510,11 @@ void App::playEvents(double seconds) {
 			m_notices.showCaught(Harm::Guard);
 			openScreen(Screen::Playing); // por si estaba mirando el mapa
 			break;
+		case GameEvent::Crushed:
+			m_sounds.play(Sound::Caught);
+			m_notices.showCaught(Harm::Crusher);
+			openScreen(Screen::Playing);
+			break;
 		case GameEvent::BlownUp:
 			m_notices.showCaught(Harm::Blast);
 			openScreen(Screen::Playing);

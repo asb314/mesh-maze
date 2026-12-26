@@ -13,6 +13,7 @@ namespace {
 // Lo que se tarda en salir de la palanca y cruzar la puerta, y en cada paso. Subir o bajar una escalera cuesta más.
 constexpr double kStartSeconds = 3;
 constexpr double kStepSeconds = 0.9;
+constexpr double kCrusherSeconds = 2; // lo que puede haber que esperar a que suba una prensa
 constexpr double kLadderSeconds = 2;
 
 } // namespace
@@ -23,7 +24,7 @@ const char* nameLock(int color) {
 	return names[color];
 }
 
-void setTimer(Lock& lock, const Maze& layout, bool gravity) {
+void setTimer(Lock& lock, const Maze& layout, const Blueprint& blueprint) {
 	Maze closed = layout;
 	setLink(closed, lock.cell, lock.direction, false);
 	const std::vector<int> steps = stepsFrom(closed, lock.keyCell);
@@ -33,8 +34,8 @@ void setTimer(Lock& lock, const Maze& layout, bool gravity) {
 	const std::vector<int> path = findPath(closed, lock.keyCell, isBefore ? lock.cell : beyond);
 	lock.openSeconds = kStartSeconds;
 	for (std::size_t i = 1; i < path.size(); ++i) {
-		const bool isLadder = gravity && layout.cellOf(path[i])[1] != layout.cellOf(path[i - 1])[1];
-		lock.openSeconds += isLadder ? kLadderSeconds : kStepSeconds;
+		const bool isLadder = blueprint.gravity && layout.cellOf(path[i])[1] != layout.cellOf(path[i - 1])[1];
+		lock.openSeconds += (isLadder ? kLadderSeconds : kStepSeconds) + (blueprint.crushers[path[i]] ? kCrusherSeconds : 0);
 	}
 	lock.openSeconds = std::ceil(lock.openSeconds);
 }

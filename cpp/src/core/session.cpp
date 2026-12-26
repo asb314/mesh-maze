@@ -101,7 +101,7 @@ Session::Session(const Blueprint& blueprint)
 		if (lock.hasDoor() && lock.hasKey()) {
 			m_locks.push_back({color, lock.cell, lock.direction, lock.keyCell, lock.isLever});
 			if (lock.isTimed) {
-				setTimer(m_locks.back(), m_layout, blueprint.gravity);
+				setTimer(m_locks.back(), m_layout, blueprint);
 			}
 			setLink(m_maze, lock.cell, lock.direction, false);
 		}
@@ -135,6 +135,15 @@ Session::Session(const Blueprint& blueprint)
 	}
 	for (const TrapPlan& trap : blueprint.traps) {
 		m_traps.push_back(setTrap(m_layout, trap));
+	}
+	for (int cell = 0; cell < m_layout.cellCount(); ++cell) {
+		if (blueprint.crushers[cell]) {
+			m_crushers.push_back(setCrusher(m_layout, cell));
+		}
+	}
+	if (!m_crushers.empty()) {
+		m_layout.perils.assign(m_layout.links.size(), Maze::Peril::None);
+		m_roads.perils = m_layout.perils;
 	}
 	for (const int cell : blueprint.crystals) {
 		m_crystals.push_back({cell});
@@ -287,6 +296,7 @@ void Session::step(const PlayerInput& input, double seconds) {
 	touchLocks(seconds);
 	touchDoors(seconds);
 	raiseSecrets(seconds);
+	stepCrushers(seconds);
 	m_discovery.look(m_walls, hasGravity(), m_position, m_look, m_lights, m_blueprint.foggy, m_isFlashlightOn || isFlashing() || hasPower(Power::NightVision));
 	stepCharacters(seconds);
 	m_shotAge += seconds;
@@ -411,6 +421,7 @@ void Session::searchFrom(Guard& guard, int trail) {
 		const std::vector<int> spots = other.spots();
 		taken.insert(taken.end(), spots.begin(), spots.end());
 	}
+	std::transform(m_crushers.begin(), m_crushers.end(), std::back_inserter(taken), [](const Crusher& crusher) { return crusher.cell; }); // ahí no se para a mirar
 	guard.search(m_roads, pickSpots(m_roads, trail, m_roads.indexAt(guard.position()), taken));
 }
 
@@ -423,7 +434,8 @@ void Session::callHunters(double seconds) {
 	}
 	m_callWait = kCallSeconds;
 	const std::vector<int> path = findNextPath(m_maze, m_locks, m_current, goal());
-	const int steps = std::min(kCutSteps, static_cast<int>(path.size()) - 2); // delante de la salida, no encima
+	int steps = std::min(kCutSteps, static_cast<int>(path.size()) - 2); // delante de la salida, no encima
+	steps -= steps > 0 && m_blueprint.crushers[path[steps]] ? 1 : 0;	 // ni debajo de una prensa
 	const int cell = steps < 1 || path[1] == m_lastCell ? m_current : path[steps];
 	for (Guard& guard : m_guards) {
 		if (guard.kind() == GuardKind::Hunter) {
@@ -595,6 +607,88 @@ bool Session::sweep(Volley& volley, double seconds) {
 bool Session::isByTrap() const {
 	return std::any_of(m_traps.begin(), m_traps.end(), [&](const Trap& trap) {
 		return length(centerOf(m_walls.cellOf(trap.cell)) - m_position) < kTrapNotice && canSee(m_walls, hasGravity(), m_current, trap.cell, 4);
+	});
+}
+
+// Mueve las prensas. Mientras están bajas, su celda queda cerrada: ni se pasa ni se ve a través.
+void Session::stepCrushers(double seconds) {
+	for (Crusher& crusher : m_crushers) {
+		const bool wasLow = crusher.isLow();
+		crusher.step(seconds);
+		if (crusher.isLow() && !wasLow) {
+			crush(crusher);
+		}
+		if (const bool isLow = crusher.isLow(); isLow != wasLow) {
+			for (const int direction : {East, West, South, North}) {
+				if (m_layout.hasLink(crusher.cell, direction)) {
+					setLink(m_walls, crusher.cell, direction, !isLow);
+				}
+			}
+			if (isLow) {
+				pushAside(crusher.cell);
+			}
+		}
+		const double left = crusher.secondsLeft();
+		const Maze::Peril peril = left <= 0 ? Maze::Peril::Now : left < kCrusherCaution ? Maze::Peril::Soon : Maze::Peril::None;
+		m_layout.perils[crusher.cell] = m_roads.perils[crusher.cell] = peril;
+	}
+}
+
+// Cae sobre quien esté debajo. Si da con algo más duro que ella, vuelve a subir: un jefe, la armadura, el amigo o el jugador con
+// el truco de no hacerse daño.
+void Session::crush(Crusher& crusher) {
+	const auto isUnder = [&](const auto& someone) { return m_walls.indexAt(someone.position()) == crusher.cell; };
+	bool isWound = false;
+	bool isKill = false;
+	for (Guard& guard : m_guards) {
+		if (guard.isAlive() && isUnder(guard)) {
+			guard.hurt(guard.kind() == GuardKind::Boss ? kCrusherDamage : guard.health());
+			(guard.isAlive() ? isWound : isKill) = true;
+			m_impacts.push_back({guard.position(), true});
+		}
+	}
+	for (Spiderling& spiderling : m_spiderlings) {
+		if (spiderling.isAlive() && isUnder(spiderling)) {
+			spiderling.die();
+			isKill = true;
+		}
+	}
+	if (isKill || isWound) {
+		m_events.push_back(isKill ? GameEvent::EnemyKilled : GameEvent::EnemyHurt);
+	}
+	bool isBlocked = isWound || (m_friend && isUnder(*m_friend));
+	if (m_current == crusher.cell && !m_cheats.has(Cheat::Walls)) { // quien atraviesa paredes, también la atraviesa a ella
+		if (isUntouchable() || breakArmor()) {
+			isBlocked = true;
+		} else {
+			sendToStart(GameEvent::Crushed);
+		}
+	}
+	if (isBlocked) {
+		crusher.bounce();
+	}
+}
+
+// Una prensa acaba de bajar: si el jugador está al lado y asomaba dentro, se queda fuera.
+void Session::pushAside(int cell) {
+	const Body& body = hasGravity() ? kWalkBody : kFlyBody;
+	if (m_cheats.has(Cheat::Walls) || m_current == cell || !hitsWall(m_walls, m_position, body)) {
+		return;
+	}
+	const Vec3 center = centerOf(m_walls.cellOf(cell));
+	const double reach = 0.501 + body.side;
+	for (const int axis : {0, 2}) {
+		const double away = m_position[axis] - center[axis];
+		if (std::abs(away) > 0.5 && std::abs(away) < reach) {
+			m_position[axis] = center[axis] + (away > 0 ? reach : -reach);
+		}
+	}
+	m_walker.position = m_position;
+}
+
+bool Session::isByCrusher() const {
+	return std::any_of(m_crushers.begin(), m_crushers.end(), [&](const Crusher& crusher) {
+		return m_layout.areLinked(crusher.cell, m_current) || (length(centerOf(m_walls.cellOf(crusher.cell)) - m_position) < kTrapNotice && canSee(m_layout, hasGravity(), m_current, crusher.cell, 4));
 	});
 }
 
@@ -1516,8 +1610,9 @@ void Session::takeIdol() {
 	m_hasIdol = true;
 	Maze fromHere = m_maze;
 	fromHere.start = m_idol;
-	const int cells = static_cast<int>(findWayOut(fromHere, m_locks, -1).size());
-	m_escapeLeft = m_blueprint.escapeSeconds > 0 ? m_blueprint.escapeSeconds : secondsToEscape(cells);
+	const std::vector<int> path = findWayOut(fromHere, m_locks, -1);
+	const auto crushers = std::count_if(path.begin(), path.end(), [&](int cell) { return m_blueprint.crushers[cell]; });
+	m_escapeLeft = m_blueprint.escapeSeconds > 0 ? m_blueprint.escapeSeconds : secondsToEscape(static_cast<int>(path.size())) + 2.0 * static_cast<double>(crushers); // puede que haya que esperarlas
 	m_events.push_back(GameEvent::IdolTaken);
 }
 

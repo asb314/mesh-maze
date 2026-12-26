@@ -1,5 +1,6 @@
 #include "core/editor.h"
 
+#include "core/crusher.h"
 #include "core/fire.h"
 #include "core/fountain.h"
 #include "core/lift.h"
@@ -25,7 +26,7 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 		return -1;
 	}
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.waters[cell] != after.waters[cell]) {
+		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.waters[cell] != after.waters[cell] || before.crushers[cell] != after.crushers[cell]) {
 			return cell;
 		}
 	}
@@ -147,6 +148,7 @@ void Editor::commit() {
 	for (int cell = 0; cell < m_blueprint.layout.cellCount(); ++cell) {
 		m_blueprint.burning[cell] = m_blueprint.burning[cell] && fitsFire(m_blueprint, cell);
 		m_blueprint.waters[cell] = fitsWater(m_blueprint, cell, m_blueprint.waters[cell]) ? m_blueprint.waters[cell] : Water::None;
+		m_blueprint.crushers[cell] = m_blueprint.crushers[cell] && fitsCrusher(m_blueprint, cell);
 	}
 	std::erase_if(m_blueprint.items, [&](const ItemPlan& other) { return other.kind == ItemKind::Fountain && wallOfFountain(m_blueprint, other.cell) < 0; });
 	if (m_blueprint.props) {
@@ -351,6 +353,8 @@ void Editor::applyWay(int cell) {
 		}
 	} else if (way == kFireWay) {
 		plan.burning[cell] = !m_isErasing && fitsFire(plan, cell);
+	} else if (way == kCrusherWay) {
+		plan.crushers[cell] = !m_isErasing && fitsCrusher(plan, cell);
 	} else if (way >= kWaterWay) {
 		plan.burning[cell] = plan.burning[cell] && m_isErasing; // una cosa o la otra: al revés lo hace fitsWater
 		if (m_isErasing || fitsWater(plan, cell, water())) {
@@ -821,6 +825,7 @@ void Editor::resize(const Cell& size) {
 	plan.burning = empty.burning;
 	plan.foggy = empty.foggy;
 	plan.waters = empty.waters;
+	plan.crushers = empty.crushers;
 	Maze& to = plan.layout;
 
 	// El número de cada celda cambia con las medidas. Las que ya no caben pasan a ser -1.
@@ -857,6 +862,7 @@ void Editor::resize(const Cell& size) {
 		}
 		plan.burning[index] = near == cell && old.burning[from.indexOf(near)];
 		plan.waters[index] = near == cell ? old.waters[from.indexOf(near)] : Water::None;
+		plan.crushers[index] = near == cell && old.crushers[from.indexOf(near)];
 	}
 	to.start = moveInside(from.start);
 	to.exit = moveInside(from.exit);

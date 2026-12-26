@@ -94,7 +94,7 @@ bool Spiderling::step(const Surroundings& around, double seconds) {
 
 void Spiderling::run(const Surroundings& around, const Vec3& goal, double distance) {
 	const double lane = (m_number - (kBroodSize - 1) / 2.0) * kLaneWidth;
-	m_traveler.moveTo(around.layout, around.gravity, around.layout.indexAt(goal), goal, distance, lane);
+	m_traveler.moveTo(around.layout, around.gravity, around.layout.indexAt(goal), goal, distance, lane, true);
 }
 
 // Asustada, busca un sitio cercano: el más alejado del jugador de los que alcanza antes que él.

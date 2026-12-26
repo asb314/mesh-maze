@@ -29,7 +29,7 @@ cpp/
 | `random.h` | `Random`: números al azar a partir de una semilla |
 | `maze.h` | `Maze`: crear el laberinto, buscar caminos, listar paredes y chocar con ellas |
 | `movement.h` | un instante de movimiento, volando (`stepFlight`) o andando (`stepWalk`) |
-| `traveler.h` | `Traveler`: quien se mueve solo de celda en celda, y en qué postura va; lo usan vigilantes, arañas pequeñas y personajes |
+| `traveler.h` | `Traveler`: quien se mueve solo de celda en celda, y en qué postura va; lo usan vigilantes, arañas pequeñas y personajes. Se para delante de una prensa (`Maze::perils`) |
 | `guard.h` | `Guard`: un vigilante de cualquiera de las clases de `GuardKind` (normal, araña grande, tirador, cazador, jefe o espectro), con su ronda, lo que ve y oye, cómo persigue, cómo se pelea con otro (`duel`) y los tiros que aguanta |
 | `missile.h` | `Missile`: algo que vuela y revienta: la bola de fuego de un tirador o de un jefe, o el plasma, los cohetes y las botellas del jugador. Los mueve `Session::stepMissiles` |
 | `weapon.h` | `Weapon`: las armas y sus números, lo que se encuentra por el suelo (`ItemPlan`) y hasta dónde llega una bala (`traceShot`) |
@@ -42,6 +42,7 @@ cpp/
 | `barrel.h` | `Barrel`: un barril que explota durante la partida, a qué celdas llega (`listBlastCells`), en qué esquina se pone (`standInCorner`, que también usan las palancas), y cómo se reparten solos, con la pared agrietada que tiran (`placeBarrels`) |
 | `window.h` | `Window`: una ventana durante la partida, qué cielo se ve por ella (`skyOf`), dónde caben y cómo se reparten solas (`placeWindows`) |
 | `trap.h` | `Trap` y `Volley`: un lanzaclavos durante la partida y una salva suya, por dónde pasa (`listTrapLine`), dónde caben y cómo se reparten solos (`placeTraps`). Los mueve `Session::stepTraps` |
+| `crusher.h` | `Crusher`: una prensa durante la partida (`height`, `secondsLeft`), dónde cabe y cómo se reparten solas (`placeCrushers`). Las mueve `Session::stepCrushers` |
 | `teleport.h` | los teletransportes: cómo unen dos celdas de un laberinto (`openTeleports`), dónde caben y cómo se reparten solos (`placeTeleports`) |
 | `fog.h` | la niebla: si la hay entre dos celdas (`isFogBetween`), lo espesa que es en cada una para dibujarla y cómo se reparte sola (`placeFog`) |
 | `water.h` | el agua: cuánto dura el aire, lo que frenan los estanques y a dónde llega su ruido, lo que se aguanta en la tóxica, dónde cabe cada una (`fitsWater`), por dónde se saldría (`findSpill`), los caminos que quitan de en medio los vigilantes (`closeWater`) y cómo se reparten solos los rincones inundados (`placeWater`) y los estanques (`placePonds`) |
@@ -49,7 +50,7 @@ cpp/
 | `friend.h` | `Friend`: el amigo que acompaña al jugador: cómo lo sigue, cuándo dispara, y dónde se pone solo (`placeFriend`) |
 | `talk.h` | `Talk`: qué dicen el amigo y los exploradores, y cuándo. Mira la partida desde fuera |
 | `cry.h` | `CryListener`: qué monstruo grita y por dónde se le oye; también mira desde fuera |
-| `thing_sound.h` | `ThingListener`: lo mismo con las puertas, los ascensores, las paredes que se mueven, los lanzaclavos, los golpes, lo que se rompe y lo que explota |
+| `thing_sound.h` | `ThingListener`: lo mismo con las puertas, los ascensores, las paredes que se mueven, los lanzaclavos, las prensas, los golpes, lo que se rompe y lo que explota |
 | `lift.h` | `Lift`: un ascensor durante la partida, cómo lleva a quien va encima (`stepLift`), dónde caben y cómo se reparten solos (`placeLifts`) |
 | `escape.h` | la huida con el ídolo: cuánto tiempo se da y dónde se pone (`placeIdol`). La cuenta atrás la lleva `Session::stepEscape` |
 | `power.h` | `Power`: los poderes que duran un rato, cuánto duran y cómo se reparten solos (`placePowers`); y lo que ayuda a aguantar (botiquín, corazón extra, armadura, traje y fuerza): cómo se reparte (`placeSupplies`), dónde van las botellas (`placeBottles`) y qué guardan las cajas y las vasijas (`surpriseIn`) |
@@ -156,6 +157,9 @@ cpp/
   `Guard::isUnready` dice si pilla a alguien desprevenido.
 - Una botella es otro `Missile`, que lanza `Session::throwBottle` con una orden suya (`Order::Kind::Throw`). Donde se rompe,
   `Session::smash` llama a los vigilantes con `makeNoise`, igual que un disparo. Si atrapan al jugador, vuelven a su sitio.
+- Una prensa abajo es una pared más: `Session::stepCrushers` cierra su celda en `walls()` y la abre al subir. Antes de caer lo avisa en
+  `Maze::perils`, y por ahí se guían quienes esperan delante: `Traveler`, el vuelo guiado (`steer`) y el robot de las pruebas.
+  `Session::crush` dice qué le pasa a quien esté debajo.
 - `Blueprint::items` lleva las armas, las cajas de munición y los barriles que explotan. Como las luces, en el fichero solo
   se escriben si los hay. `Session` aparta los barriles en su propia lista, porque no se cogen.
 - Un tiro solo prende el barril (`Barrel::ignite`); a los dos décimos de segundo, `Session::explode` tira las paredes

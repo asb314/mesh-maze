@@ -26,6 +26,13 @@ inline int oppositeOf(int direction) {
 
 // Un laberinto. No tiene por qué ser un cubo: con una sola planta es uno en 2D.
 struct Maze {
+	// Si conviene entrar ahora en una celda con una prensa (crusher.h).
+	enum class Peril : std::uint8_t {
+		None,
+		Soon, // no da tiempo a cruzarla despacio
+		Now,  // está abajo: no se cabe
+	};
+
 	Cell size = {0, 0, 0}; // celdas a lo ancho (x), plantas (y) y celdas al fondo (z)
 	// Un número por celda. Si su bit d está encendido, hay paso en la dirección d.
 	std::vector<std::uint8_t> links;
@@ -38,6 +45,8 @@ struct Maze {
 	std::vector<int> jumps;
 	// En qué celdas la subida es un ascensor, y no una escalera (ver markLifts, en lift.h). Vacío, si no hay ninguno.
 	std::vector<bool> lifts;
+	// Y el peligro que hay en cada una. Vacío, si no hay prensas. Quien va solo por el laberinto se para delante (ver Traveler).
+	std::vector<Peril> perils;
 	int start = 0;
 	int exit = 0;
 
@@ -55,6 +64,7 @@ struct Maze {
 	int beyondWindow(int index, int direction) const;
 	// A dónde lleva el teletransporte de esa celda, o -1.
 	int jumpFrom(int index) const { return jumps.empty() ? -1 : jumps[index]; }
+	Peril perilOf(int index) const { return perils.empty() ? Peril::None : perils[index]; }
 	bool hasLift(int index) const { return !lifts.empty() && lifts[index]; }
 	// ¿Se puede estar en la celda? A una sin ningún paso no se llega: es como si fuera de piedra.
 	bool isInUse(int index) const { return links[index] != 0 || index == start; }

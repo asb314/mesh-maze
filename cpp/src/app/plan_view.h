@@ -63,6 +63,7 @@ private:
 	void drawCharacters(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;
 	void drawDoor(Canvas& canvas, const Maze& maze, int floor, int cell, int direction, const Rgba& color) const;
 	void drawWindows(Canvas& canvas, const Blueprint& plan, int floor) const;
+	void drawCrusher(Canvas& canvas, const Rect& cell) const;
 	void drawTraps(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
 	void drawThings(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
 	void drawHover(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;

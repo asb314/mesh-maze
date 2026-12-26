@@ -53,13 +53,13 @@ NOISES = {
 	"wood_break": ("bfh1_wood_breaking_04 bfh1_wood_falling_01", 0.9, 0.3), "vase_break": ("bfh1_breaking_01", 1, 0.28),
 	"glass_break": ("bfh1_glass_breaking_06", 1, 0.28),
 	"trap_click": ("dstink dstink", 0.8, 0.14), "nails_fly": ("dsskeswg", 0.9, 0.2), "nails_hit": ("dstink dstink dstink", 1.5, 0.16),
-	"blow": ("dspunch", 1, 0.3),
+	"blow": ("dspunch", 1, 0.3), "crusher_shake": ("dspstart", 0.7, 0.14), "crusher_fall": ("dspstop", 0.6, 0.4),
 	"axe_swing": ("dsskeswg", 1.25, 0.16), "axe_hit": ("dstink dstink", 0.55, 0.2),
 	"plasma": ("dsplasma", 1.15, 0.2), "rocket": ("dsrlaunc", 1, 0.34),
 	"fireball_throw": ("dsfirsht", 1.2, 0.2), "fireball_burst": ("dsfirxpl", 1, 0.25), "flame": ("dsflamst", 1, 0.25),
 }
 LONGEST = 2.4  # segundos; lo que sobra se apaga poco a poco
-SHORT = {"plasma": 0.4}  # y estos, menos: en una ráfaga se pisarían unos a otros
+SHORT = {"plasma": 0.4, "crusher_shake": 0.75}  # y estos, menos: en una ráfaga se pisarían unos a otros, y la prensa ya habría caído
 
 
 def read_sound(path, speed):

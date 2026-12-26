@@ -65,6 +65,9 @@ inline constexpr Color3 kGlass = {0.5f, 0.85f, 1.0f}; // las ventanas, con vidri
 inline constexpr Color3 kOpenWindow = {0.42f, 0.55f, 0.95f}; // y sin él
 
 inline constexpr Color3 kTrap = {1.0f, 0.95f, 0.62f}; // un lanzaclavos, en el mapa
+inline constexpr Color3 kCrusher = {1.0f, 0.76f, 0.08f}; // las franjas de una prensa, con las negras, y su hierro
+inline constexpr Color3 kCrusherStripe = {0.05f, 0.05f, 0.06f};
+inline constexpr Color3 kCrusherIron = {0.36f, 0.35f, 0.38f};
 inline constexpr Color3 kTrapPlate = {0.42f, 0.44f, 0.5f}; // y su placa, sus agujeros al rojo y los clavos
 inline constexpr Color3 kTrapGlow = {1.0f, 0.42f, 0.1f};
 inline constexpr Color3 kNail = {0.86f, 0.88f, 0.92f};

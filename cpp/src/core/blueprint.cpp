@@ -5,6 +5,7 @@
 #include "core/blueprint_text.h"
 #include "core/decor.h"
 #include "core/door.h"
+#include "core/crusher.h"
 #include "core/escape.h"
 #include "core/fire.h"
 #include "core/fog.h"
@@ -274,6 +275,10 @@ bool Blueprint::hasToxicWater() const {
 	return std::any_of(waters.begin(), waters.end(), isToxic);
 }
 
+bool Blueprint::hasCrushers() const {
+	return std::find(crushers.begin(), crushers.end(), true) != crushers.end();
+}
+
 bool Blueprint::isTaken(int cell) const {
 	return hasTeleport(cell) || cell == layout.start || cell == layout.exit || cell == secretExit || cell == flashlight || std::find(crystals.begin(), crystals.end(), cell) != crystals.end() ||
 		   std::any_of(locks.begin(), locks.end(), [&](const LockPlan& lock) { return lock.keyCell == cell; }) ||
@@ -291,8 +296,11 @@ Maze layoutWithoutSecrets(const Blueprint& blueprint) {
 }
 
 std::vector<Prop> propsOf(const Blueprint& blueprint) {
+	const auto isCrushed = [&](const Prop& prop) { return blueprint.crushers[prop.cell]; }; // debajo de una prensa no dura nada
 	if (blueprint.props) {
-		return *blueprint.props;
+		std::vector<Prop> props = *blueprint.props;
+		std::erase_if(props, isCrushed);
+		return props;
 	}
 	std::vector<Prop> props = placeProps(blueprint.layout, blueprint.materials, blueprint.seed);
 	placeFixtures(props, blueprint.layout, blueprint.materials, blueprint.lights, blueprint.seed);
@@ -309,7 +317,7 @@ std::vector<Prop> propsOf(const Blueprint& blueprint) {
 		const bool isBehind = std::any_of(blueprint.items.begin(), blueprint.items.end(), [&](const ItemPlan& item) {
 			return item.kind == ItemKind::Fountain && item.cell == prop.cell && wallOfFountain(blueprint, item.cell) == prop.wall;
 		});
-		return isBehind || prop.cell == blueprint.secretExit || blueprint.findWindow(prop.cell, prop.wall) || blueprint.findTrap(prop.cell, prop.wall) || isUnder || isDrowned || isWet || isRuined;
+		return isCrushed(prop) || isBehind || prop.cell == blueprint.secretExit || blueprint.findWindow(prop.cell, prop.wall) || blueprint.findTrap(prop.cell, prop.wall) || isUnder || isDrowned || isWet || isRuined;
 	});
 	return props;
 }
@@ -366,7 +374,7 @@ std::vector<CharacterPlan> charactersOf(const Blueprint& blueprint) {
 }
 
 bool fitsCharacter(const Blueprint& blueprint, int cell) {
-	return !blueprint.isTaken(cell) && !blueprint.burning[cell] && blueprint.waters[cell] == Water::None && !(blueprint.gravity && blueprint.layout.hasLink(cell, Down));
+	return !blueprint.isTaken(cell) && !blueprint.burning[cell] && !blueprint.crushers[cell] && blueprint.waters[cell] == Water::None && !(blueprint.gravity && blueprint.layout.hasLink(cell, Down));
 }
 
 Maze groundOf(const Blueprint& blueprint, const CharacterPlan& character) {
@@ -407,7 +415,7 @@ std::vector<bool> patrolZone(const Blueprint& blueprint, const GuardPlan& guard)
 	const std::vector<int> fromHome = stepsFrom(maze, guard.cell);
 	std::vector<bool> zone(fromHome.size());
 	for (std::size_t cell = 0; cell < zone.size(); ++cell) {
-		zone[cell] = fromHome[cell] == 0 || (fromHome[cell] <= kPatrolRange && fromStart[cell] > kSafeSteps);
+		zone[cell] = fromHome[cell] == 0 || (fromHome[cell] <= kPatrolRange && fromStart[cell] > kSafeSteps && !blueprint.crushers[cell]); // debajo de una prensa no se paran
 	}
 	return zone;
 }
@@ -454,6 +462,7 @@ Blueprint createBlueprint(const Level& level) {
 	blueprint.burning.assign(maze.links.size(), false);
 	blueprint.foggy.assign(maze.links.size(), false);
 	blueprint.waters.assign(maze.links.size(), Water::None);
+	blueprint.crushers.assign(maze.links.size(), false);
 	blueprint.doors = placeDoors(blueprint, level.plainDoors);
 	blueprint.crystals = placeCrystals(blueprint, level.crystals);
 	blueprint.guards = placeGuards(maze, guards);
@@ -494,6 +503,7 @@ Blueprint createBlueprint(const Level& level) {
 	placePonds(blueprint, level.toxicPonds, Water::ToxicPond);
 	placePonds(blueprint, level.ponds, Water::Pond);
 	placeFountains(blueprint, level.fountains);
+	placeCrushers(blueprint, level.crushers);
 	return blueprint;
 }
 
@@ -507,6 +517,7 @@ Blueprint createEmptyBlueprint(const Cell& size) {
 	blueprint.burning.assign(blueprint.layout.links.size(), false);
 	blueprint.foggy.assign(blueprint.layout.links.size(), false);
 	blueprint.waters.assign(blueprint.layout.links.size(), Water::None);
+	blueprint.crushers.assign(blueprint.layout.links.size(), false);
 	return blueprint;
 }
 

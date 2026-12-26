@@ -11,7 +11,7 @@ namespace meshmaze {
 
 namespace {
 
-constexpr double kWaitOffset = 0.2;	   // lo que se acerca, desde el medio de la celda, a una puerta que se está abriendo
+constexpr double kWaitOffset = 0.2;	   // lo que se acerca, desde el medio de la celda, a una puerta que se está abriendo o a una prensa
 constexpr double kOpenEnough = 0.85;   // y cuánto tiene que haberse abierto para pasar
 constexpr double kHatchMargin = 0.06;  // lo centrado que hay que estar para pasar por una trampilla
 constexpr double kHeightMargin = 0.25; // y a qué distancia de media altura, para pasar por un lado
@@ -60,7 +60,8 @@ Steering steer(const Session& session, const std::vector<int>& path) {
 	const Vec3 next = centerOf(maze.cellOf(path[1]));
 	const Vec3 way = next - center; // mide 1 y va por un solo eje
 	const bool isVertical = way[1] != 0;
-	const bool isWaiting = isShut(session.layout(), session.locks(), current, path[1]) || isShut(session.layout(), session.doors(), current, path[1]);
+	const bool isCrushing = session.layout().perilOf(path[1]) != Maze::Peril::None; // una prensa: espera a que suba
+	const bool isWaiting = isCrushing || isShut(session.layout(), session.locks(), current, path[1]) || isShut(session.layout(), session.doors(), current, path[1]);
 	steering.sight = centerOf(maze.cellOf(path[std::min<std::size_t>(path.size() - 1, 2)]));
 	if (isVertical && session.hasGravity()) {
 		// Por la trampilla, que está en una esquina: primero se pone debajo o encima. Ahí ya se abre la puerta, si la hay.

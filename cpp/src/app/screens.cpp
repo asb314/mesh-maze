@@ -446,6 +446,9 @@ void App::buildFreeMazeMenu() {
 		{tr("Nail traps"), {}, std::to_string(level.traps), apply([](Level& l, int step) {
 			 l.traps = std::clamp(l.traps + step, 0, kMaxTraps);
 		 })},
+		{tr("Crushers"), {}, std::to_string(level.crushers), apply([](Level& l, int step) {
+			 l.crushers = std::clamp(l.crushers + step, 0, kMaxCrushers);
+		 })},
 		{tr("Powers"), {}, std::to_string(level.powers), apply([](Level& l, int step) {
 			 l.powers = std::clamp(l.powers + step, 0, kMaxPowers);
 		 })},

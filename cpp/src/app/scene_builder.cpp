@@ -655,6 +655,62 @@ void addLadders(Scene& scene, const Session& session, double range) {
 	}
 }
 
+// Las prensas: un bloque de hierro que llena su celda, con planchas remachadas a los lados y el canto de abajo a franjas amarillas
+// y negras. En el suelo, un marco igual dice dónde cae, aunque ahora esté arriba.
+void addCrushers(Scene& scene, const Session& session, double range, double time) {
+	constexpr double kHalf = 0.485; // casi hasta las paredes
+	constexpr double kBand = 0.05;	// la mitad de lo alto que es el canto
+	constexpr int kStripes = 8;
+	constexpr double kStripe = kHalf / kStripes; // la mitad de una franja
+	const Maze& maze = session.layout();
+	for (const Crusher& crusher : session.crushers()) {
+		const Vec3 floor = centerOf(maze.cellOf(crusher.cell)) - Vec3{0, 0.5, 0};
+		if (length(floor + Vec3{0, 0.5, 0} - scene.camera.eye) > range) {
+			continue;
+		}
+		const double shake = crusher.isShaking() ? 0.012 * std::sin(70 * time) - 0.02 : 0;
+		const double bottom = 0.93 * crusher.height() + shake;
+		const double light = std::clamp(lightAt(scene, session, crusher.cell, floor + Vec3{0, bottom, 0}), 0.12, 1.0);
+		// Un trozo de cada uno de sus cuatro lados: de qué altura a cuál, a qué lado del medio y cuánto sobresale. Lo que ya ha
+		// entrado en el techo no se dibuja.
+		const auto addToSides = [&](double from, double to, double along, double half, double out, const Color3& color) {
+			const double high = std::min(bottom + to, 0.998);
+			const double middle = (bottom + from + high) / 2;
+			const double rise = (high - bottom - from) / 2;
+			if (rise <= 0) {
+				return;
+			}
+			for (const double side : {-1.0, 1.0}) {
+				scene.addBlock(floor + Vec3{along, middle, side * (kHalf - 0.03)}, {half, rise, out}, color);
+				scene.addBlock(floor + Vec3{side * (kHalf - 0.03), middle, along}, {out, rise, half}, color);
+			}
+		};
+		addToSides(0, 1, 0, kHalf - 0.03, 0.002, scale(palette::kCrusherIron, 0.45 * light));
+		for (const double from : {0.13, 0.42, 0.71}) {
+			for (const double along : {-0.225, 0.225}) {
+				addToSides(from, from + 0.27, along, 0.215, 0.012, scale(palette::kCrusherIron, light));
+				for (const double rivet : {-0.185, 0.185}) {
+					addToSides(from + 0.025, from + 0.045, along + rivet, 0.01, 0.018, scale(palette::kCrusherIron, 1.7 * light));
+					addToSides(from + 0.225, from + 0.245, along + rivet, 0.01, 0.018, scale(palette::kCrusherIron, 1.7 * light));
+				}
+			}
+		}
+		scene.addBlock(floor + Vec3{0, bottom + 0.012, 0}, {kHalf - 0.05, 0.01, kHalf - 0.05}, scale(palette::kCrusherIron, light));
+		const auto addStripes = [&](double height, double half, double inside, double depth) {
+			for (int i = 0; i < kStripes; ++i) {
+				const double along = (2 * i + 1) * kStripe - kHalf;
+				const Color3 color = scale(i % 2 == 0 ? palette::kCrusher : palette::kCrusherStripe, light);
+				for (const double side : {-1.0, 1.0}) {
+					scene.addBlock(floor + Vec3{along, height, side * inside}, {kStripe, half, depth}, color);
+					scene.addBlock(floor + Vec3{side * inside, height, -along}, {depth, half, kStripe}, color);
+				}
+			}
+		};
+		addStripes(bottom + kBand, kBand, kHalf - 0.03, 0.03);
+		addStripes(0.003, 0.003, kHalf - 0.025, 0.025);
+	}
+}
+
 // Los ascensores: la plataforma, con el borde pintado, y las cuatro guías por las que sube.
 void addLifts(Scene& scene, const Session& session, double range) {
 	const Maze& maze = session.layout();
@@ -1073,6 +1129,7 @@ Scene buildPlayScene(
 	}
 	addMissiles(scene, session, blend);
 	addTraps(scene, session, blend);
+	addCrushers(scene, session, kTrapRange, time);
 	addShooting(scene, session);
 	addSpiderlings(scene, session, blend, time);
 	sinkFigures(scene.figures, session);
@@ -1190,6 +1247,13 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 			scene.addLine(wall, tip, palette::kTrap, 2.5);
 		}
 	}
+	// Las prensas, un cuadrado en su techo y otro en su suelo.
+	for (const Crusher& crusher : session.crushers()) {
+		if (showAll || discovery.knows(crusher.cell)) {
+			addFrame(scene, session, crusher.cell, Up, 0.42, palette::kCrusher, 3);
+			addFrame(scene, session, crusher.cell, Down, 0.42, palette::kCrusher, 1.5);
+		}
+	}
 	// Los vigilantes solo salen en el mapa cuando pasan por lo ya explorado.
 	for (const Guard& guard : session.guards()) {
 		if (guard.isAlive() && (showAll || (!guard.isUnseen() && session.hasVisited(maze.indexAt(guard.position()))))) {
@@ -1205,8 +1269,8 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 		}
 		const Vec3 from = centerOf(maze.cellOf(index));
 		const bool isBright = brightFloor < 0 || maze.cellOf(index)[1] == brightFloor;
-		const Light lit = session.lights()[index]; // lo que está a oscuras, también en el mapa
-		const double light = lit == Light::Lit ? 1 : lit == Light::Dim ? 0.7 : 0.4;
+		const Light lit = session.plannedLights()[index]; // lo que está a oscuras, también en el mapa
+		const double light = lit == Light::Lit ? 1 : lit == Light::Dark ? 0.4 : 0.7;
 		const auto shade = [&](const Color3& color) { return scale(color, (isBright ? 1 : 0.42) * light); };
 		if (scope == MapScope::WithRest && !discovery.knows(index)) {
 			// Lo que no ha visto, en gris.

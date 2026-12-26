@@ -13,6 +13,7 @@ constexpr double kPi = std::numbers::pi;
 constexpr double kHatchShare = 0.5;
 constexpr double kTurnSpeed = 7;   // radianes por segundo
 constexpr double kStrideSpeed = 6; // lo deprisa que echa a andar y se para
+constexpr double kWaitingPlace = 0.15; // dónde espera a una prensa: a eso del centro de su celda
 
 // Punto al que ir para pasar de una celda a la vecina: un poco más allá de la puerta, para que cambie de celda, y a esa
 // distancia de su centro.
@@ -47,7 +48,7 @@ void Traveler::placeIn(const Maze& maze, int cell) {
 	m_previous = m_now;
 }
 
-void Traveler::moveTo(const Maze& layout, bool gravity, int cell, const Vec3& point, double distance, double lane) {
+void Traveler::moveTo(const Maze& layout, bool gravity, int cell, const Vec3& point, double distance, double lane, bool isRash) {
 	Vec3& position = m_now.position;
 	Vec3 goal = point;
 	const int current = layout.indexAt(position);
@@ -61,7 +62,13 @@ void Traveler::moveTo(const Maze& layout, bool gravity, int cell, const Vec3& po
 			m_routeTo = cell;
 			m_routeNext = path[1];
 		}
-		goal = gateOf(layout, gravity, current, m_routeNext, position, lane);
+		const Maze::Peril peril = layout.perilOf(m_routeNext);
+		if (peril == Maze::Peril::Now || (peril == Maze::Peril::Soon && !isRash)) {
+			const Vec3 center = centerOf(layout.cellOf(current));
+			goal = center + (centerOf(layout.cellOf(m_routeNext)) - center) * kWaitingPlace;
+		} else {
+			goal = gateOf(layout, gravity, current, m_routeNext, position, lane);
+		}
 	}
 	const Vec3 way = goal - position;
 	const double left = length(way);

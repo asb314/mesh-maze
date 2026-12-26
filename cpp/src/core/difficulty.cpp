@@ -82,6 +82,7 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 	if (level.lighting == Lighting::Zones && random.next() < 0.4) {
 		level.lighting = Lighting::Flickering;
 	}
+	level.crushers = random.below(recipe.hazards + 1);
 	return level;
 }
 

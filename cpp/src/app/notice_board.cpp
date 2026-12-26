@@ -40,6 +40,8 @@ std::string describeEnd(Harm harm) {
 		return tr("Nailed! Back to the start, with your crystals");
 	case Harm::Water:
 		return tr("You ran out of air! Back to the start, with your crystals");
+	case Harm::Crusher:
+		return tr("Flattened! Back to the start, with your crystals");
 	case Harm::Clock:
 		return tr("Time is up! The idol is back in its place, and you at the start");
 	default:
@@ -123,6 +125,7 @@ void NoticeBoard::start() {
 	m_guideLeft = kTipSeconds;
 	m_barrelLeft = kTipSeconds;
 	m_trapLeft = kTipSeconds;
+	m_crusherLeft = kTipSeconds;
 	m_broodLeft = kTipSeconds;
 }
 
@@ -223,6 +226,9 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	}
 	if (m_tipLeft <= 0 && session.isByTrap()) {
 		m_trapLeft -= seconds;
+	}
+	if (m_tipLeft <= 0 && session.isByCrusher()) {
+		m_crusherLeft -= seconds;
 	}
 	if (session.clingingCount() > 0) {
 		m_broodLeft -= seconds;
@@ -347,6 +353,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tip, m_tipLeft);
 	} else if (m_broodLeft > 0 && session.clingingCount() > 0) {
 		show(tr("The little spiders slow you down. Light scares them: {light}"), m_broodLeft);
+	} else if (m_crusherLeft > 0 && session.isByCrusher()) {
+		show(tr("A crusher: it shakes before it comes down. Cross as soon as it goes up"), m_crusherLeft);
 	} else if (m_trapLeft > 0 && session.isByTrap()) {
 		show(tr("A nail trap: it glows red before it shoots. Cross right after"), m_trapLeft);
 	} else if (m_barrelLeft > 0 && session.isByBarrel()) {
