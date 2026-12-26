@@ -243,7 +243,7 @@ TEST_CASE("Provisiones: al azar salen solo las que sirven, repartidas, y el cora
 	std::set<ItemKind> seen;
 	for (int number = 0; number < 120; ++number) {
 		Level level = createRandomLevel(static_cast<Difficulty>(1 + number % 4), "provisiones" + std::to_string(number));
-		level.bottles = 0; // van detrás, y tienen sus pruebas
+		level.bottles = level.fountains = 0; // van detrás, y tienen sus pruebas
 		CHECK((level.supplies >= 0 && level.supplies <= kMaxSupplies));
 		const Blueprint plan = createBlueprint(level);
 		level.supplies = 0;
@@ -302,7 +302,7 @@ TEST_CASE("Provisiones: cada cosa del suelo tiene su dibujo en la lámina") {
 	std::set<int> columns;
 	for (int i = 0; i < kItemKindCount; ++i) {
 		const auto kind = static_cast<ItemKind>(i);
-		if (kind == ItemKind::Barrel || kind == ItemKind::Idol || kind == ItemKind::Friend) {
+		if (kind == ItemKind::Barrel || kind == ItemKind::Idol || kind == ItemKind::Friend || kind == ItemKind::Fountain) {
 			continue; // estos se dibujan de otra forma
 		}
 		const Board board = placeBoard({.kind = FigureKind::Item, .variant = i}, 0.75, {3, 0.5, 3}, {}, 0);

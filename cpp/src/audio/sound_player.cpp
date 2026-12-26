@@ -226,6 +226,16 @@ std::vector<float> makeSamples(Sound sound) {
 		addNote(samples, 0.1, 659, 0.25, 0.12);
 		addNote(samples, 0.2, 1047, 0.5, 0.12);
 		break;
+	case Sound::Drink: // tres tragos, y se siente uno mejor
+		for (int gulp = 0; gulp < 3; ++gulp) {
+			addNoise(samples, 0.24 * gulp, 0.07, 0.12, 0.35);
+			addNote(samples, 0.24 * gulp + 0.05, 240 + 35 * gulp, 0.07, 0.2);
+			addNote(samples, 0.24 * gulp + 0.09, 340 + 45 * gulp, 0.06, 0.14);
+		}
+		addNote(samples, 0.75, 659, 0.25, 0.09);
+		addNote(samples, 0.85, 1047, 0.5, 0.09);
+		limitPeaks(samples, 0.4f);
+		break;
 	case Sound::Armor: // las hebillas, y un golpe en la chapa
 		addNoise(samples, 0, 0.05, 0.5, 0.35);
 		addNoise(samples, 0.11, 0.05, 0.5, 0.35);
@@ -462,7 +472,7 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 
 	constexpr double kSilence = 0.001;
 	const auto isQuiet = [](const Ambience& a) {
-		return std::max({a.guards.left, a.guards.right, a.exit.left, a.exit.right, a.fire.left, a.fire.right, a.toxic.left, a.toxic.right, a.echo, a.isUnderwater ? 1.0 : 0.0}) < kSilence;
+		return std::max({a.guards.left, a.guards.right, a.exit.left, a.exit.right, a.fire.left, a.fire.right, a.toxic.left, a.toxic.right, a.fountain.left, a.fountain.right, a.echo, a.isUnderwater ? 1.0 : 0.0}) < kSilence;
 	};
 	if (isQuiet(ambience) && isQuiet(m_current) && m_urgency < kSilence && m_depth < kSilence && m_echoLeft <= 0) {
 		return;
@@ -486,6 +496,8 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 		approach(m_current.fire.right, ambience.fire.right);
 		approach(m_current.toxic.left, ambience.toxic.left);
 		approach(m_current.toxic.right, ambience.toxic.right);
+		approach(m_current.fountain.left, ambience.fountain.left);
+		approach(m_current.fountain.right, ambience.fountain.right);
 		approach(m_current.echo, ambience.echo);
 		approach(m_urgency, ambience.isChased ? 1 : 0);
 		approach(m_depth, ambience.isUnderwater ? 1 : 0);
@@ -523,10 +535,15 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 		const double bubble = 0.06 * m_bubble.next(m_airRandom, 5, 0.07, 260, 680);
 		// El agua tóxica: burbujas gordas que revientan, sobre un siseo muy flojo.
 		const double slime = 0.3 * m_slimeBubble.next(m_airRandom, 7, 0.11, 95, 260) + 0.02 * noise + 1.2 * m_rumble[1];
+		// Una fuente: el ruido del agua al caer, que no es ni grave ni muy agudo, y el gorgoteo donde cae.
+		m_fall[0] += (noise - m_fall[0]) * 0.3;
+		m_fall[1] += (m_fall[0] - m_fall[1]) * 0.06;
+		const double drips = m_drips[0].next(m_airRandom, 14, 0.05, 520, 1150) + m_drips[1].next(m_airRandom, 9, 0.07, 330, 720);
+		const double fountain = 0.16 * (m_fall[0] - m_fall[1]) * (0.85 + 0.15 * std::sin(kTurn * 0.9 * m_exitTime)) + 0.05 * drips;
 		const double water = m_depth * (2.6 * m_rumble[1] * (0.8 + 0.2 * std::sin(kTurn * 0.4 * m_exitTime)) + bubble);
 
-		const double left = hum * m_current.guards.left + song * m_current.exit.left + fire * m_current.fire.left + slime * m_current.toxic.left + air + water + m_echo[0][m_echoAt];
-		const double right = hum * m_current.guards.right + song * m_current.exit.right + fire * m_current.fire.right + slime * m_current.toxic.right + air + water + m_echo[1][m_echoAt];
+		const double left = hum * m_current.guards.left + song * m_current.exit.left + fire * m_current.fire.left + slime * m_current.toxic.left + fountain * m_current.fountain.left + air + water + m_echo[0][m_echoAt];
+		const double right = hum * m_current.guards.right + song * m_current.exit.right + fire * m_current.fire.right + slime * m_current.toxic.right + fountain * m_current.fountain.right + air + water + m_echo[1][m_echoAt];
 		samples.push_back(static_cast<float>(left));
 		samples.push_back(static_cast<float>(right));
 		m_echo[0][m_echoAt] = 0;

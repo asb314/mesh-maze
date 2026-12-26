@@ -423,10 +423,14 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor, cons
 			canvas.drawTextIn(middleOf(crystal, 1), "◆", m_side * 0.5f, palette::kCyan);
 		}
 	}
+	const auto isUsed = [&](const ItemPlan& item) { // una fuente de la que ya ha bebido
+		return marks.session && item.kind == ItemKind::Fountain && std::any_of(marks.session->items().begin(), marks.session->items().end(), [&](const Item& other) { return other.cell == item.cell && other.taken; });
+	};
 	for (const ItemPlan& item : plan.items) {
 		if (isHere(item.cell)) {
 			const Rect box = middleOf(item.cell, 0.6f);
-			drawItemIcon(canvas, box.x, box.y + box.h / 2, item.kind, palette::kItems[static_cast<int>(item.kind)], box.w / 30);
+			const Rgba& color = isUsed(item) ? palette::kTextOff : palette::kItems[static_cast<int>(item.kind)];
+			drawItemIcon(canvas, box.x, box.y + box.h / 2, item.kind, color, box.w / 30);
 		}
 	}
 	for (int color = 0; color < kMaxTeleports; ++color) {

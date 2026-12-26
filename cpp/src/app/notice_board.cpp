@@ -105,6 +105,8 @@ std::string describeItem(ItemKind kind) {
 		return tr("Four times the strength for a while: one shot brings a guard down");
 	case ItemKind::Bottles:
 		return tr("Two bottles · {throw}: throw one, and the guards will go to see what broke");
+	case ItemKind::Fountain:
+		return tr("You drink, and get one heart back. This fountain has no more to give");
 	case ItemKind::Friend:
 		return tr("A friend! They warn you of the guards nearby and, every so often, stop the one chasing you");
 	default:

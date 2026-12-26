@@ -445,7 +445,7 @@ public:
 			const std::vector<int> steps = stepsFrom(maze, m_session.currentCell());
 			int goal = isArmed ? there : -1;
 			for (const Item& item : m_session.items()) {
-				const bool isUseful = isWeapon(item.kind) || (item.kind == ItemKind::Ammo && m_session.weapon()) || (item.kind == ItemKind::Medikit && m_session.hearts() < 2);
+				const bool isUseful = isWeapon(item.kind) || (item.kind == ItemKind::Ammo && m_session.weapon()) || ((item.kind == ItemKind::Medikit || item.kind == ItemKind::Fountain) && m_session.hearts() < 2);
 				if (!item.taken && isUseful && (goal < 0 || steps[item.cell] < steps[goal])) {
 					goal = item.cell;
 				}

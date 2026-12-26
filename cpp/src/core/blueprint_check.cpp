@@ -212,6 +212,8 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			return tr("There is a friend who can't be reached");
 		case ItemKind::Bottles:
 			return tr("There are bottles that can't be reached");
+		case ItemKind::Fountain:
+			return tr("There is a fountain that can't be reached");
 		default:
 			return tr("There is a weapon or a box of ammunition that can't be reached");
 		}

@@ -5,6 +5,7 @@
 #include "core/ambush.h"
 #include "core/escape.h"
 #include "core/fog.h"
+#include "core/fountain.h"
 #include "core/power.h"
 #include "core/search.h"
 
@@ -196,6 +197,10 @@ void Session::placeThings(const CornerList& corners) {
 			m_barrels.push_back({item.cell, standInCorner(layout(), item.cell, corners[item.cell])});
 		} else {
 			m_items.push_back({item.kind, item.cell, centerOf(m_maze.cellOf(item.cell))});
+			if (item.kind == ItemKind::Fountain) { // algo más cerca de su pared, pero sin que haga falta arrimarse
+				const int wall = wallOfFountain(m_blueprint, item.cell);
+				m_items.back().position[axisOf(wall)] += 0.2 * signOf(wall);
+			}
 			if (item.kind == ItemKind::Friend) {
 				m_friend.emplace(layout(), item.cell);
 			}
@@ -1394,6 +1399,7 @@ void Session::touchThings() {
 bool Session::isNeeded(ItemKind kind) const {
 	switch (kind) {
 	case ItemKind::Medikit:
+	case ItemKind::Fountain:
 		return m_hearts < fullHearts();
 	case ItemKind::Heart:
 		return m_hearts < mostHearts();
@@ -1474,6 +1480,10 @@ void Session::take(Item& item) {
 	case ItemKind::Bottles:
 		m_bottles += kBottlesFound;
 		m_events.push_back(GameEvent::BottlesTaken);
+		break;
+	case ItemKind::Fountain:
+		++m_hearts;
+		m_events.push_back(GameEvent::Drank);
 		break;
 	}
 }

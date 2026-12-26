@@ -35,7 +35,7 @@ Blueprint describeKnown(const Session& session, bool showAll) {
 	}
 	plan.items.clear();
 	for (const Item& item : session.items()) {
-		if (!item.taken && isKnown(item.cell)) {
+		if ((!item.taken || item.kind == ItemKind::Fountain) && isKnown(item.cell)) { // la fuente sigue ahí: PlanView la apaga
 			plan.items.push_back({item.kind, item.cell});
 		}
 	}

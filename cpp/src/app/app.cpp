@@ -621,6 +621,10 @@ void App::playEvents(double seconds) {
 			m_sounds.play(Sound::Bottles);
 			m_notices.showItem(ItemKind::Bottles);
 			break;
+		case GameEvent::Drank:
+			m_sounds.play(Sound::Drink);
+			m_notices.showItem(ItemKind::Fountain);
+			break;
 		case GameEvent::ItemLeft:
 			m_notices.showLeftItem();
 			break;
@@ -712,6 +716,7 @@ void App::updateAmbience() {
 		ambience.exit = hearExit(*m_session);
 		ambience.fire = hearFire(*m_session);
 		ambience.toxic = hearToxicWater(*m_session);
+		ambience.fountain = hearFountain(*m_session);
 		ambience.isUnderwater = m_session->isInWater();
 		ambience.echo = ambience.isUnderwater ? 0 : measureEcho(*m_session);
 	}

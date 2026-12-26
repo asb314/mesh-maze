@@ -8,6 +8,7 @@
 #include "core/escape.h"
 #include "core/fire.h"
 #include "core/fog.h"
+#include "core/fountain.h"
 #include "core/friend.h"
 #include "core/lift.h"
 #include "core/lock.h"
@@ -295,7 +296,7 @@ std::vector<Prop> propsOf(const Blueprint& blueprint) {
 	std::vector<Prop> props = placeProps(blueprint.layout, blueprint.materials, blueprint.seed);
 	placeFixtures(props, blueprint.layout, blueprint.materials, blueprint.lights, blueprint.seed);
 	placeReflections(props, blueprint.layout, blueprint.materials, blueprint.gravity, blueprint.seed);
-	// Ni en la salida secreta, ni en una ventana o un lanzaclavos, ni una alcantarilla o un charco debajo de un teletransporte o de un ascensor. Donde
+	// Ni en la salida secreta, ni en una ventana, un lanzaclavos o una fuente, ni una alcantarilla o un charco debajo de un teletransporte o de un ascensor. Donde
 	// quema el suelo o el agua es tóxica, solo lo que cuelga; en un estanque, también las plantas; y bajo el agua, las lámparas y las enredaderas.
 	std::erase_if(props, [&](const Prop& prop) {
 		const bool isHanging = prop.kind == PropKind::Picture || prop.kind == PropKind::Mirror || isLamp(prop.kind);
@@ -304,7 +305,10 @@ std::vector<Prop> propsOf(const Blueprint& blueprint) {
 		const bool isDrowned = isDeep(water) && !isLamp(prop.kind) && prop.kind != PropKind::Vine;
 		const bool isWet = water == Water::Pond && !isHanging && prop.kind != PropKind::Vine && prop.kind != PropKind::Plant;
 		const bool isRuined = (blueprint.burning[prop.cell] || water == Water::ToxicPond) && !isHanging;
-		return prop.cell == blueprint.secretExit || blueprint.findWindow(prop.cell, prop.wall) || blueprint.findTrap(prop.cell, prop.wall) || isUnder || isDrowned || isWet || isRuined;
+		const bool isBehind = std::any_of(blueprint.items.begin(), blueprint.items.end(), [&](const ItemPlan& item) {
+			return item.kind == ItemKind::Fountain && item.cell == prop.cell && wallOfFountain(blueprint, item.cell) == prop.wall;
+		});
+		return isBehind || prop.cell == blueprint.secretExit || blueprint.findWindow(prop.cell, prop.wall) || blueprint.findTrap(prop.cell, prop.wall) || isUnder || isDrowned || isWet || isRuined;
 	});
 	return props;
 }
@@ -487,6 +491,7 @@ Blueprint createBlueprint(const Level& level) {
 	placeBottles(blueprint, level.bottles);
 	placePonds(blueprint, level.toxicPonds, Water::ToxicPond);
 	placePonds(blueprint, level.ponds, Water::Pond);
+	placeFountains(blueprint, level.fountains);
 	return blueprint;
 }
 

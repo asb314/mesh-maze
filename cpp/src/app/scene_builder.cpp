@@ -1,13 +1,16 @@
 #include "app/scene_builder.h"
 
 #include "app/palette.h"
+#include "core/fountain.h"
 #include "core/recording.h"
+#include "render/prop_maker.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <functional>
 #include <initializer_list>
+#include <numbers>
 
 namespace meshmaze {
 
@@ -105,9 +108,9 @@ void addCrystals(Scene& scene, const Session& session, double time, const CellFi
 }
 
 // Algo que se coge, hecho con líneas: para el mapa y para verla a través de las paredes de la malla.
-void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time) {
+void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time, double strength = 1) {
 	const Rgba& paint = palette::kItems[static_cast<int>(kind)];
-	const Color3 color = {paint.r, paint.g, paint.b};
+	const Color3 color = scale({paint.r, paint.g, paint.b}, strength);
 	const Vec3 base = center + Vec3{0, 0.03 * std::sin(time * 2), 0};
 	if (kind == ItemKind::Ammo) {
 		scene.addCube(base, 0.09, time, color, 4);
@@ -132,6 +135,19 @@ void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time) {
 			scene.addLine(base + Vec3{0, -0.06, 0}, base + out * 0.6 + Vec3{0, -0.18, 0}, color, 5);
 		}
 		scene.addLine(base + Vec3{0, 0.05, 0}, base + Vec3{0, -0.06, 0}, color, 5);
+		return;
+	}
+	if (kind == ItemKind::Fountain) { // el pilón, el pie y el agua que cae a los lados
+		scene.addRing(center + Vec3{0, -0.05, 0}, {0.15, 0, 0}, {0, 0, 0.15}, color, 4);
+		scene.addLine(center + Vec3{0, 0.1, 0}, center + Vec3{0, -0.2, 0}, color, 5);
+		for (int jet = 0; jet < 4; ++jet) {
+			const double angle = std::numbers::pi / 2 * jet + time;
+			for (int drop = 0; drop < 3; ++drop) {
+				const double age = std::fmod(0.9 * time + drop / 3.0, 1.0);
+				const Vec3 fall = {0.12 * age * std::cos(angle), 0.1 + 0.1 * age - 0.25 * age * age, 0.12 * age * std::sin(angle)};
+				scene.addPoint(center + fall, color, 0.02);
+			}
+		}
 		return;
 	}
 	if (kind == ItemKind::Idol) {
@@ -236,7 +252,7 @@ void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time) {
 // Por el suelo, las que nadie ha cogido.
 void addItems(Scene& scene, const Session& session, WallView view, double time) {
 	for (const Item& item : session.items()) {
-		if (item.taken || item.kind == ItemKind::Friend) { // el amigo es una figura más
+		if (item.taken || item.kind == ItemKind::Friend || item.kind == ItemKind::Fountain) { // el amigo es una figura más, y la fuente, un objeto
 			continue;
 		}
 		if (item.kind == ItemKind::Idol) {
@@ -679,7 +695,7 @@ void addSparks(Scene& scene, const Session& session, double time) {
 			const double angle = 2.4 * spark + 5.1 * std::floor(turn); // cada vez sale de un sitio
 			const double reach = 0.14 + 0.3 * std::abs(std::sin(7.0 * angle));
 			const Vec3 place = {reach * std::cos(angle) + 0.03 * std::sin(6 * time + spark), 0.6 * rise, reach * std::sin(angle)};
-			scene.addPoint(floor + place, scale(palette::kFire, 1.5 * (1 - rise)), 0.028 * (1 - 0.6 * rise));
+			scene.addPoint(floor + place, scale(palette::kFire, 1.5 - 0.9 * rise), 0.028 * (1 - rise)); // mengua: si se apagara, se vería un punto negro
 		}
 	}
 }
@@ -723,6 +739,46 @@ void addBubbles(Scene& scene, const Session& session, double time) {
 				const double away = 0.06 * std::sin(2.6 * bubble + 7 * age);
 				addBubble(scene.camera.eye + basis.forward * 0.3 + basis.right * away + Vec3{0, 0.4 * rise - 0.14, 0}, 0.8 * (1 - rise / 1.1), 0.006 + 0.002 * (bubble % 3));
 			}
+		}
+	}
+}
+
+// El agua de las fuentes: las gotas que caen, las que salpican y las ondas que hacen. Mientras quede por beber, sube además un brillo.
+void addFountains(Scene& scene, const Session& session, double time) {
+	for (const Item& item : session.items()) {
+		const Vec3 center = centerOf(session.layout().cellOf(item.cell));
+		if (item.kind != ItemKind::Fountain || length(center - scene.camera.eye) > kSparkRange) {
+			continue;
+		}
+		const int wall = wallOfFountain(session.blueprint(), item.cell);
+		Vec3 out = {0, 0, 0};
+		out[axisOf(wall)] = -signOf(wall);
+		const Vec3 along = {out[2], 0, out[0]};
+		const auto place = [&](const Vec3& point) { return center + along * point[0] + Vec3{0, point[1] - 0.5, 0} + out * (point[2] - 0.5); };
+		const double light = std::max(0.25, brightnessAt(session, item.cell));
+		const auto ageOf = [&](double turnsPerSecond, double shift) { return std::fmod(turnsPerSecond * time + shift + 0.37 * item.cell, 1.0); };
+		const Vec3 fall = kFountainWater - kFountainMouth;
+		for (int drop = 0; drop < 8; ++drop) {
+			const double age = ageOf(2.1, drop / 8.0);
+			const double aside = 0.008 * std::sin(2.4 * drop);
+			scene.addPoint(place(kFountainMouth + Vec3{aside, fall[1] * age * age, fall[2] * age + 0.004}), scale(palette::kBubble, light), 0.009);
+		}
+		for (int splash = 0; splash < 5; ++splash) { // salta y vuelve a caer
+			const double age = ageOf(2.6, 0.21 * splash);
+			const double angle = 2.4 * splash + 1.7 * std::floor(2.6 * time + 0.21 * splash + 0.37 * item.cell);
+			const Vec3 hop = {0.035 * age * std::cos(angle), 0.16 * age * (1 - age), 0.035 * age * std::sin(angle)};
+			scene.addPoint(place(kFountainWater + hop), scale(palette::kBubble, 0.8 * light), 0.006);
+		}
+		for (int ripple = 0; ripple < 2; ++ripple) {
+			const double age = ageOf(1.1, 0.5 * ripple);
+			const double radius = 0.01 + 0.03 * age;
+			scene.addRing(place(kFountainWater + Vec3{0, 0.002, 0}), along * radius, out * radius, scale(palette::kBubble, light * (0.85 - 0.2 * age)), 2 * (1 - age));
+		}
+		for (int spark = 0; spark < 4 && !item.taken; ++spark) {
+			const double age = ageOf(0.45, 0.25 * spark);
+			const double angle = 2.4 * spark + 0.6 * time;
+			const Vec3 rise = {0.1 * std::cos(angle), 0.03 + 0.17 * age, 0.03 * std::sin(angle)};
+			scene.addPoint(place(kFountainWater + rise), palette::kFountain, 0.015 * (1 - age));
 		}
 	}
 }
@@ -1047,6 +1103,7 @@ Scene buildPlayScene(
 	}
 	addSparks(scene, session, time);
 	addBubbles(scene, session, time);
+	addFountains(scene, session, time);
 	if (session.hasGravity()) {
 		const double range = view == WallView::Mesh ? kLadderRangeMesh : kLadderRange;
 		addLadders(scene, session, range);
@@ -1077,8 +1134,8 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 		addFlashlight(scene, centerOf(maze.cellOf(session.blueprint().flashlight)), time);
 	}
 	for (const Item& item : session.items()) {
-		if (!item.taken && isShown(item.cell)) {
-			addItemMark(scene, centerOf(maze.cellOf(item.cell)), item.kind, time);
+		if ((!item.taken || item.kind == ItemKind::Fountain) && isShown(item.cell)) { // una fuente de la que ya ha bebido sigue ahí, apagada
+			addItemMark(scene, centerOf(maze.cellOf(item.cell)), item.kind, time, item.taken ? 0.4 : 1);
 		}
 	}
 	for (const Barrel& barrel : session.barrels()) {

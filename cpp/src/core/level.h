@@ -29,6 +29,7 @@ inline constexpr int kMaxSupplies = 6;
 inline constexpr int kMaxPools = 4;
 inline constexpr int kMaxBottles = 4;
 inline constexpr int kMaxPonds = 4;
+inline constexpr int kMaxFountains = 4;
 inline constexpr int kMaxFogs = 5;
 inline constexpr int kMaxTraps = 5;
 inline constexpr int kMostWeapons = 3; // ver Level::weapons
@@ -73,6 +74,7 @@ struct Level {
 	int bottles = 0;		   // sitios con botellas que lanzar (missile.h)
 	int ponds = 0;			   // estanques; solo con gravedad (water.h)
 	int toxicPonds = 0;		   // y estanques de agua tóxica, igual
+	int fountains = 0;		   // fuentes de las que beber (fountain.h)
 	// Si está hecho a mano, su dibujo (handmade_levels.h). Entonces solo cuentan el nombre y el consejo.
 	const char* drawing = nullptr;
 	// Si es un nivel oculto, el `id` de aquel cuya salida secreta lleva hasta él.

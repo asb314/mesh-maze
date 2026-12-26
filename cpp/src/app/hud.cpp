@@ -239,6 +239,15 @@ void drawItemIcon(Canvas& canvas, float x, float y, ItemKind kind, const Rgba& c
 			canvas.fillRect({x + (left + 2) * size, y + 2 * size, 6 * size, 5 * size}, palette::kDark, size);
 		}
 		break;
+	case ItemKind::Fountain: // los dos chorros, el pilón y el pie
+		for (const float left : {8.0f, 19.0f}) {
+			fill(left, -9, 3, 11, 1.5f);
+		}
+		fill(11, -13, 8, 5, 2.5f);
+		fill(2, 2, 26, 5, 2);
+		fill(12, 6, 6, 5, 0);
+		fill(7, 10, 16, 3, 1);
+		break;
 	case ItemKind::Plan: // una hoja con un camino
 		fill(3, -10, 24, 20, 2);
 		canvas.fillRect({x + 7 * size, y - 5 * size, 3 * size, 11 * size}, palette::kDark);

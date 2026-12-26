@@ -11,6 +11,7 @@ namespace {
 constexpr double kGuardRange = 9;
 constexpr double kExitRange = 10;
 constexpr double kFireRange = 5; // y el agua tóxica
+constexpr double kFountainRange = 9;
 // Lo que se carga a un oído un sonido que viene justo de su lado. Con 1, el otro no oiría nada.
 constexpr double kSideShare = 0.85;
 
@@ -25,7 +26,7 @@ Hearing shareOut(const Session& session, double loudness, const Vec3& source) {
 
 // Cómo se oye la celda más cercana de las que cumplen `isSource`. Tiene que haber alguna.
 template <typename Test>
-Hearing hearNearest(const Session& session, Test isSource) {
+Hearing hearNearest(const Session& session, double range, Test isSource) {
 	const Maze& layout = session.layout();
 	const std::vector<int> steps = stepsFrom(layout, session.currentCell());
 	int nearest = -1;
@@ -34,7 +35,7 @@ Hearing hearNearest(const Session& session, Test isSource) {
 			nearest = cell;
 		}
 	}
-	return hearPoint(session, layout, centerOf(layout.cellOf(nearest)), kFireRange);
+	return hearPoint(session, layout, centerOf(layout.cellOf(nearest)), range);
 }
 
 } // namespace
@@ -84,11 +85,17 @@ Hearing hearExit(const Session& session) {
 }
 
 Hearing hearFire(const Session& session) {
-	return session.blueprint().hasFires() ? hearNearest(session, [&](int cell) { return session.blueprint().burning[cell]; }) : Hearing{};
+	return session.blueprint().hasFires() ? hearNearest(session, kFireRange, [&](int cell) { return session.blueprint().burning[cell]; }) : Hearing{};
 }
 
 Hearing hearToxicWater(const Session& session) {
-	return session.blueprint().hasToxicWater() ? hearNearest(session, [&](int cell) { return isToxic(session.blueprint().waters[cell]); }) : Hearing{};
+	return session.blueprint().hasToxicWater() ? hearNearest(session, kFireRange, [&](int cell) { return isToxic(session.blueprint().waters[cell]); }) : Hearing{};
+}
+
+Hearing hearFountain(const Session& session) {
+	const std::vector<Item>& items = session.items();
+	const auto isFountain = [&](int cell) { return std::any_of(items.begin(), items.end(), [&](const Item& item) { return item.kind == ItemKind::Fountain && item.cell == cell; }); };
+	return session.blueprint().hasItem(ItemKind::Fountain) ? hearNearest(session, kFountainRange, isFountain) : Hearing{};
 }
 
 double measureEcho(const Session& session) {

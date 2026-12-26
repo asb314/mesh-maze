@@ -1,5 +1,6 @@
 #include "render/prop_maker.h"
 
+#include "core/fountain.h"
 #include "core/random.h"
 #include "core/window.h"
 #include "render/shape.h"
@@ -503,6 +504,65 @@ void addOutlet(Shape& shape, int variant) {
 	}
 }
 
+// Una fuente: una losa con una cabeza de león, que echa el agua, y debajo medio pilón con su pie. Las hay de tres piedras.
+void addFountain(Shape& shape, int variant) {
+	constexpr Color kStones[] = {{0.74, 0.65, 0.5}, {0.5, 0.54, 0.58}, {0.73, 0.72, 0.68}};
+	constexpr Color kWater = {0.3, 0.56, 0.7};
+	constexpr Color kDark = {0.06, 0.06, 0.07};
+	const Color stone = kStones[variant % 3];
+	shape.box({0, 0.34, 0.01}, {0.17, 0.34, 0.01}, 0, shade(stone, 0.8));
+	shape.ball({0, 0.68, 0.006}, {0.17, 0.1, 0.016}, shade(stone, 0.8));
+	for (const int side : {-1, 1}) {
+		shape.box({side * 0.18, 0.33, 0.018}, {0.022, 0.33, 0.018}, 0, stone);
+		shape.box({side * 0.18, 0.674, 0.021}, {0.03, 0.014, 0.021}, 0, shade(stone, 1.1));
+	}
+	// El león: la melena, la cara, el morro, los ojos y la boca.
+	constexpr double kFace = 0.565;
+	constexpr int kCurls = 11;
+	for (int curl = 0; curl < kCurls; ++curl) {
+		const double angle = 2 * kPi * (curl + 0.5) / kCurls;
+		shape.ball({0.064 * std::cos(angle), kFace + 0.064 * std::sin(angle), 0.028}, {0.026, 0.026, 0.016}, shade(stone, 0.72));
+	}
+	shape.ball({0, kFace, 0.036}, {0.052, 0.056, 0.03}, stone);
+	shape.ball({0, kFace - 0.022, 0.062}, {0.027, 0.02, 0.016}, shade(stone, 1.12));
+	for (const int side : {-1, 1}) {
+		shape.ball({side * 0.021, kFace + 0.014, 0.062}, {0.0075, 0.006, 0.005}, kDark);
+	}
+	shape.ball({0, kFountainMouth[1], 0.066}, {0.015, 0.011, 0.012}, kDark);
+	// El pilón: media figura de torno, para que no salga por el otro lado de la pared.
+	const auto turn = [&](double fromRadius, double fromHeight, double toRadius, double toHeight, const Color& color) {
+		constexpr int kSides = 12;
+		const auto at = [&](int side, double radius, double height) {
+			const double angle = kPi * side / kSides;
+			return Vec3{radius * std::cos(angle), height, radius * std::sin(angle)};
+		};
+		for (int side = 0; side < kSides; ++side) {
+			shape.quad(at(side + 1, fromRadius, fromHeight), at(side, fromRadius, fromHeight), at(side, toRadius, toHeight), at(side + 1, toRadius, toHeight), color);
+		}
+	};
+	constexpr double kBrim = 0.355;
+	turn(0.1, 0, 0.1, 0.035, shade(stone, 0.85));
+	turn(0.1, 0.035, 0.055, 0.05, shade(stone, 0.95));
+	turn(0.055, 0.05, 0.045, 0.19, shade(stone, 0.8));
+	turn(0.045, 0.19, 0.125, 0.25, shade(stone, 0.7));
+	turn(0.125, 0.25, 0.155, 0.325, stone);
+	turn(0.167, 0.325, 0.167, kBrim, shade(stone, 1.05));
+	turn(0.155, 0.325, 0.167, 0.325, shade(stone, 0.6));
+	turn(0.167, kBrim, 0.145, kBrim, shade(stone, 1.15));
+	turn(0.145, kBrim, 0.145, kFountainWater[1], shade(stone, 0.6));
+	turn(0.145, kFountainWater[1], 0, kFountainWater[1], kWater);
+	// El chorro. Las gotas que caen por él son cosa de cada instante (app/scene_builder.cpp).
+	constexpr int kParts = 5;
+	const auto fall = [&](int part, int side) {
+		const double t = static_cast<double>(part) / kParts;
+		const double wide = 0.013 - 0.004 * t;
+		return Vec3{side * wide, kFountainMouth[1] + (kFountainWater[1] - kFountainMouth[1]) * t * t, kFountainMouth[2] + (kFountainWater[2] - kFountainMouth[2]) * t};
+	};
+	for (int part = 0; part < kParts; ++part) {
+		shape.quad(fall(part + 1, -1), fall(part + 1, 1), fall(part, 1), fall(part, -1), shade(kWater, 1.5), shade(kWater, 1.3));
+	}
+}
+
 // Una lámpara tiene dos partes: el armazón, y el cristal, que si está encendida brilla solo.
 constexpr Color kGlassOff = {0.4, 0.42, 0.44};
 
@@ -688,6 +748,13 @@ std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& br
 		}
 	}
 	const Maze& maze = plan.layout;
+	for (const ItemPlan& item : plan.items) {
+		const int wall = item.kind == ItemKind::Fountain ? wallOfFountain(plan, item.cell) : -1;
+		if (wall >= 0) {
+			Shape shape(values, frameOf(maze, {PropKind::Picture, item.cell, wall}), {static_cast<float>(brightnessOf(lights[item.cell]))});
+			addFountain(shape, item.cell);
+		}
+	}
 	for (const WindowPlan& window : plan.windows) {
 		const int beyond = maze.neighborOf(window.cell, window.direction);
 		if (!maze.isInUse(window.cell) && (beyond < 0 || !maze.isInUse(beyond))) {

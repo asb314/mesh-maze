@@ -45,7 +45,7 @@ enum class GameEvent {
 	GuardsFighting, GuardStruck, NailsStuck, Nailed, NailedDown, Mauled, BossFallen,
 	AxeSwung, AxeStuck, PlasmaFired, RocketFired, Clawed,
 	Splashed, Surfaced, Drowning, Drowned, Waded, Poisoned, Dissolved,
-	BottlesTaken, BottleThrown, BottleBroken,
+	BottlesTaken, BottleThrown, BottleBroken, Drank,
 };
 
 // Picaduras de araña que aguanta el jugador: con la última, vuelve al principio. Un barril que explota a su lado le quita

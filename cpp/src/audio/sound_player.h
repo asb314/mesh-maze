@@ -14,7 +14,7 @@ namespace meshmaze {
 
 enum class Sound {
 	MenuMove, MenuPick, Step, Landing, Crystal, Hint, Win, Alert, Caught, Key, Locked, Bite, Skitter, Switch, Secret, Push,
-	Empty, Draw, Weapon, Ammo, Teleport, Idol, Tick, Power, PowerEnd, Heal, Armor, ArmorBreak, Friend, Splash, Wade, Gasp, Choke, Bottles, Ambush,
+	Empty, Draw, Weapon, Ammo, Teleport, Idol, Tick, Power, PowerEnd, Heal, Armor, ArmorBreak, Friend, Splash, Wade, Gasp, Choke, Bottles, Drink, Ambush,
 };
 inline constexpr int kSoundCount = static_cast<int>(Sound::Ambush) + 1; // Ambush tiene que seguir siendo el último
 
@@ -25,6 +25,7 @@ struct Ambience {
 	Hearing exit; // el canto de la salida
 	Hearing fire; // el crepitar del suelo que quema
 	Hearing toxic; // el borboteo del agua tóxica
+	Hearing fountain; // el agua que cae en una fuente
 	double echo = 0; // cuánto resuena el sitio, de 0 a 1
 	bool isUnderwater = false; // un rumor de burbujas, y la música llega apagada
 };
@@ -93,6 +94,8 @@ private:
 	std::array<double, 2> m_rumble = {0, 0};
 	Bubble m_bubble;
 	Bubble m_slimeBubble; // las del agua tóxica: más graves y más largas
+	std::array<double, 2> m_fall = {0, 0}; // el agua que cae: su ruido, sin lo más agudo, y lo grave que se le quita
+	std::array<Bubble, 2> m_drips; // y el gorgoteo en el pilón
 	// El eco que está por llegar, un anillo por oído: m_echoAt es el valor que toca ahora.
 	std::array<std::vector<float>, 2> m_echo;
 	std::size_t m_echoAt = 0;

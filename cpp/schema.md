@@ -45,6 +45,7 @@ cpp/
 | `teleport.h` | los teletransportes: cómo unen dos celdas de un laberinto (`openTeleports`), dónde caben y cómo se reparten solos (`placeTeleports`) |
 | `fog.h` | la niebla: si la hay entre dos celdas (`isFogBetween`), lo espesa que es en cada una para dibujarla y cómo se reparte sola (`placeFog`) |
 | `water.h` | el agua: cuánto dura el aire, lo que frenan los estanques y a dónde llega su ruido, lo que se aguanta en la tóxica, dónde cabe cada una (`fitsWater`), por dónde se saldría (`findSpill`), los caminos que quitan de en medio los vigilantes (`closeWater`) y cómo se reparten solos los rincones inundados (`placeWater`) y los estanques (`placePonds`) |
+| `fountain.h` | las fuentes: de qué pared cuelga cada una (`wallOfFountain`) y cómo se reparten solas (`placeFountains`) |
 | `friend.h` | `Friend`: el amigo que acompaña al jugador: cómo lo sigue, cuándo dispara, y dónde se pone solo (`placeFriend`) |
 | `talk.h` | `Talk`: qué dicen el amigo y los exploradores, y cuándo. Mira la partida desde fuera |
 | `cry.h` | `CryListener`: qué monstruo grita y por dónde se le oye; también mira desde fuera |
@@ -73,7 +74,7 @@ cpp/
 | `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`) y desde dónde se ve al jugador (`sightAt`) |
 | `discovery.h` | `Discovery`: lo que el jugador ha descubierto, pisándolo o viéndolo; es lo que sale en el mapa. También si se ve un punto desde otro (`isInSight`) |
 | `session.h` | `Session`: una partida, con jugador, cristales, llaves, puertas, secretos, ventanas, vigilantes, arañas y corazones, personajes, linterna, armas, barriles, reloj, pista y estrellas |
-| `hearing.h` | con qué fuerza llegan a cada oído los vigilantes, la salida, el suelo que quema y el agua tóxica, y cuánto eco hay |
+| `hearing.h` | con qué fuerza llegan a cada oído los vigilantes, la salida, el suelo que quema, el agua tóxica y las fuentes, y cuánto eco hay |
 | `progress.h` | `Progress`: lo que se guarda entre partidas. Las estrellas y los tiempos de la campaña, por dificultad (`recordIdOf`), y qué niveles ocultos se han encontrado (`isListed`) |
 
 ## render, audio y app
@@ -86,7 +87,7 @@ cpp/
 | `render/shaders.h` | los programas de la tarjeta gráfica (GLSL) |
 | `render/renderer.h` | `Scene`, lo que hay que dibujar, y `Renderer`, que lo dibuja en 3D |
 | `render/texture_maker.h` | ladrillo, piedra, metal, madera y azulejo, pintados con código |
-| `render/prop_maker.h` | la forma de cada objeto y el marco de cada ventana, con triángulos (`buildProps`) |
+| `render/prop_maker.h` | la forma de cada objeto, de cada fuente y del marco de cada ventana, con triángulos (`buildProps`) |
 | `render/figure.h` | los vigilantes, las arañas, los personajes, las armas, los barriles y las chispas: qué hoja de dibujos usa cada uno, y qué dibujo toca y dónde se pone (`placeBoard`) |
 | `render/picture.h` | `Picture`: leer un PNG y agrandarlo sin que se noten los píxeles |
 | `render/sprite_files.h` | los PNG de `assets/sprites`, que van dentro del programa |
@@ -206,6 +207,8 @@ cpp/
   suelo le tape los pies (`sinkFigures`), y al jugador se le bajan los ojos (`Session::positionAt`). El agua limpia es un espejo tumbado más
   (`pondIn`, en `render/reflection.h`), una por celda. La tóxica también, sin reflejo; `findGlows` tiñe de verde las paredes de al lado, y
   el daño lo lleva `touchFire`, como el del suelo que quema.
+- Una fuente es, en el plano, una cosa más de las que se cogen (`ItemKind::Fountain`), como el amigo. En la partida, `Item::taken` dice si ya se
+  ha bebido de ella. La piedra se dibuja con los objetos (`buildProps`), y el agua que cae, en cada instante (`addFountains`).
 - `Blueprint::burning` dice en qué celdas quema el suelo. El calor lo lleva `Session::touchFire`, y el dibujo del suelo
   sale del mismo sitio que el resplandor de las lámparas (`findGlows`).
 - Las ventanas van en `Blueprint::windows`, dichas siempre desde el mismo lado (`windowAt`), como las puertas. `openWindows`

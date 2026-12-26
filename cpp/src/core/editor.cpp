@@ -1,6 +1,7 @@
 #include "core/editor.h"
 
 #include "core/fire.h"
+#include "core/fountain.h"
 #include "core/lift.h"
 #include "core/teleport.h"
 #include "core/trap.h"
@@ -147,6 +148,7 @@ void Editor::commit() {
 		m_blueprint.burning[cell] = m_blueprint.burning[cell] && fitsFire(m_blueprint, cell);
 		m_blueprint.waters[cell] = fitsWater(m_blueprint, cell, m_blueprint.waters[cell]) ? m_blueprint.waters[cell] : Water::None;
 	}
+	std::erase_if(m_blueprint.items, [&](const ItemPlan& other) { return other.kind == ItemKind::Fountain && wallOfFountain(m_blueprint, other.cell) < 0; });
 	if (m_blueprint.props) {
 		// Los objetos que se han quedado sin pared, sin suelo o sin techo desaparecen.
 		std::erase_if(*m_blueprint.props, [&](const Prop& other) { return !fitsHere(other); });

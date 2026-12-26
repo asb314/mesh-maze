@@ -162,7 +162,7 @@ explode](#barrels-and-cracked-walls), and one of the secret doors is a cracked w
 simulated player who does not know the maze: the shortest and the longest runs are quite far from it. Chance also
 decides how many of the locked doors open with a [lever](#levers) instead of a key and, except in the easy ones, how
 many pairs of [teleporters](#teleporters), how many cells with a [burning floor](#burning-floor), how many [nail traps](#nail-traps), how many
-[lifts](#lifts), banks of [fog](#fog), [flooded corners](#water), [ponds](#ponds) and [toxic ponds](#toxic-water) there are, whether there are [bottles](#bottles) to throw, how many of the guards are [shooters or
+[lifts](#lifts), banks of [fog](#fog), [flooded corners](#water), [ponds](#ponds), [toxic ponds](#toxic-water) and [fountains](#fountains) there are, whether there are [bottles](#bottles) to throw, how many of the guards are [shooters or
 hunters](#shooters-and-hunters), whether you have to escape with the [idol](#the-idol-and-the-escape) or find some
 [powers](#powers) or [medikits and the like](#medikits-armor-and-strength), and whether someone waits for you in an
 [ambush](#ambushes). In half of the hard and extreme ones, the guards are [clever](#clever-guards), and sometimes a
@@ -222,7 +222,7 @@ the maze is 2D.
 | `1` | Passages | dragging opens a corridor; a click next to a wall removes it or puts it back | dragging closes it |
 | `2` | Ways up, floor | opens the way to the floor above, with a ladder or a lift; or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water) | closes the way; removes the teleporter, the fire or the water |
 | `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
-| `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength) or a [friend](#a-friend): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
+| `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains) or a [friend](#a-friend): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss or wraith; explorers, robots and critters: adds or drags one | removes it |
 | `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, and back. With "no key", "secret", "cracked" and "ambush", as many as you like. "Window" and "no glass" put a window, also in the outer walls, and "nail trap", a [nail trap](#nail-traps), which shoots from that wall towards the cell you click; the dashed line shows where the nails go | removes it; where there was a secret, a cracked one or an ambush, it leaves the wall |
 | `8` | Walls | what the walls of that cell are made of | makes them plain |
@@ -295,6 +295,7 @@ floor 2
 - `I` invisibility, `N` night vision and `M` a map of the level: the [powers](#powers).
 - `K` a medikit, `H` an extra heart, `V` an armor, `U` a protective suit and `Q` strength: [what helps you](#medikits-armor-and-strength).
 - `T` two [bottles](#bottles) to throw.
+- `W` a [fountain](#fountains). It hangs on one of the walls of its cell, so it needs one that is whole, and it cannot be under water.
 - `@` a [friend](#a-friend), only one.
 - `a` `b` `c` are the keys, and `A` `B` `C`, their doors: violet, orange and white. A door goes in the gap of
   a wall, or in place of `^` if it is in a hatch.
@@ -412,8 +413,19 @@ floor](#burning-floor), but more slowly.
 - The random mazes with gravity have ponds of up to two cells (up to 3 ponds, or 4 with "Custom"). In your own levels, the editor warns
   you if there is too much of it in a row and no suit.
 
-The rules of both are with the rest of the water; `wade` and `touchFire` (`src/core/session.cpp`) apply them. They are drawn by
+The rules of ponds and toxic water are with those of the rest of the water; `wade` and `touchFire` (`src/core/session.cpp`) apply them. They are drawn by
 `getPond` and `getToxic` (`src/render/shaders.h`).
+
+### Fountains
+
+A stone lion spits water into a basin. There are fountains on the walls of random mazes, mostly at the crossings (up to 2, or 4 with "Custom").
+
+- You hear the water fall from up to nine steps away, from the side you would reach it by. So they help you find your way, even in the
+  dark.
+- **Drinking gives you one heart back**, once in each fountain. Just walk up to it. If you have all your hearts, it waits for you.
+- Until you drink, something sparkles over the basin. Afterwards the water keeps falling, and on the map the fountain turns grey.
+
+Where they go is in `src/core/fountain.cpp`; how they are made, in `addFountain` (`src/render/prop_maker.cpp`).
 
 ### Guards
 
@@ -912,7 +924,7 @@ Headphones are recommended: the sound helps you find your way.
 - Each monster has its own voice. It roars when it sees you, growls now and then, complains when it is hit and cries out
   when it dies. You hear it from the side it would come from.
 - Doors, lifts, secret walls, fireballs and nail traps also sound from where they are. The floor that burns crackles and the
-  toxic water bubbles, a few cells away.
+  toxic water bubbles, a few cells away. [Fountains](#fountains) are heard from further.
 - Under water there are only bubbles, and the music comes through muffled.
 - "Options" → "Music style" changes the kind of music: heavy metal, which is the one it starts with, thrash metal (faster),
   doom metal (slow and heavy) or calm, long chords in the background. In the first three each level has its own song,
