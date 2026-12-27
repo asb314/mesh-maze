@@ -134,8 +134,32 @@ TEST_CASE("Entre dos celdas de campo hay un seto; entre el campo y una terraza, 
 	}
 }
 
+TEST_CASE("Un balcón es de la casa de la que sale; un puente entre dos prados, de madera") {
+	Blueprint plan = createEmptyBlueprint({3, 2, 1});
+	Maze& maze = plan.layout;
+	setLink(maze, maze.indexOf({0, 1, 0}), East, true);
+	setLink(maze, maze.indexOf({1, 1, 0}), East, true);
+	std::fill(plan.materials.begin(), plan.materials.end(), Material::Field);
+	plan.materials[maze.indexOf({0, 1, 0})] = Material::Wood;
+	plan.materials[maze.indexOf({1, 1, 0})] = plan.materials[maze.indexOf({2, 1, 0})] = Material::OpenAir;
+	CHECK(materialUnder(maze, plan.materials, maze.indexOf({2, 1, 0})) == Material::Wood);
+	plan.materials[maze.indexOf({0, 1, 0})] = Material::Tile;
+	CHECK(materialUnder(maze, plan.materials, maze.indexOf({2, 1, 0})) == Material::Tile);
+	plan.materials[maze.indexOf({0, 1, 0})] = Material::Field;
+	CHECK(materialUnder(maze, plan.materials, maze.indexOf({2, 1, 0})) == Material::Wood);
+	plan.materials[maze.indexOf({2, 0, 0})] = Material::Brick; // y con algo debajo, de lo que haya
+	CHECK(materialUnder(maze, plan.materials, maze.indexOf({2, 1, 0})) == Material::Brick);
+}
+
 TEST_CASE("Se dibujan las fachadas, ninguna dos veces, y nada donde hay aire") {
-	for (const Blueprint& plan : {createHouse(), createBlueprint(campaignLevels()[levelAfter(69, false)])}) {
+	std::vector<Blueprint> plans = {createHouse()};
+	for (const Level& level : campaignLevels()) {
+		if (const Blueprint plan = createBlueprint(level); hasOutdoors(plan.materials)) {
+			plans.push_back(plan);
+		}
+	}
+	for (const Blueprint& plan : plans) {
+		CAPTURE(plan.name);
 		REQUIRE(hasOutdoors(plan.materials));
 		const Maze maze = withAirs(plan);
 		std::vector<Panel> panels = listWalls(maze);
@@ -200,6 +224,7 @@ TEST_CASE("El fichero guarda las zonas al aire libre y sus objetos") {
 	plan.materials[plan.layout.indexOf({0, 0, 1})] = Material::Castle;
 	plan.props = std::vector<Prop>{
 		{PropKind::Tree, plan.layout.start, East, 5}, {PropKind::Bush, plan.layout.start, South, 1}, {PropKind::Banner, plan.layout.indexOf({0, 0, 1}), West, 2}, {PropKind::SuitOfArmor, plan.layout.indexOf({0, 0, 1}), North, 3},
+		{PropKind::Tombstone, plan.layout.indexOf({0, 0, 2}), Down, 2}, {PropKind::Hay, plan.layout.indexOf({0, 0, 2}), South, 4},
 	};
 	const std::string text = writeBlueprint(plan);
 	std::string error;
@@ -237,11 +262,19 @@ TEST_CASE("En el editor, sacar una habitación al aire libre quita lo que colgab
 	CHECK(editor.blueprint().props->front().kind == PropKind::Barrel);
 }
 
-TEST_CASE("El castillo es el único nivel de la campaña al aire libre: se empieza en el campo y se sale por lo más alto") {
+TEST_CASE("Los laberintos del nivel 8 son al aire libre, y ningún otro. En todos se empieza en el campo") {
+	int count = 0;
 	for (const Level& level : campaignLevels()) {
 		CAPTURE(level.id);
-		CHECK(hasOutdoors(createBlueprint(level).materials) == (level.id == "h49"));
+		const Blueprint plan = createBlueprint(level);
+		const bool isLast = !level.isHidden() && chapterOf(count++) == 7;
+		CHECK(hasOutdoors(plan.materials) == isLast);
+		CHECK((!isLast || plan.materials[plan.layout.start] == Material::Field));
+		CHECK((skyOf(plan) == Sky::Night) == (isLast ? level.id == "h51" : plan.hasDark()));
 	}
+}
+
+TEST_CASE("Del castillo se sale por lo más alto") {
 	const auto castle = std::find_if(campaignLevels().begin(), campaignLevels().end(), [](const Level& level) { return level.id == "h49"; });
 	const Blueprint plan = createBlueprint(*castle);
 	Session session(plan);

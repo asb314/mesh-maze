@@ -3,6 +3,7 @@
 #include "core/light.h"
 #include "core/outdoors.h"
 #include "core/prop.h"
+#include "core/window.h"
 
 #include <algorithm>
 #include <cmath>
@@ -84,6 +85,37 @@ void addCypress(Shape& shape, const Vec3& base, double size, const Color& leaf, 
 	addLeaves(shape, center, half, 70, 0.022 * size, leaf, random);
 }
 
+// Una rama: un palo de `from` a `to` que se va afinando.
+void addLimb(Shape& shape, const Vec3& from, const Vec3& to, double thick, double thin, const Color& color) {
+	const Vec3 way = to - from;
+	const Vec3 side = Vec3{way[2] + 1e-3, 0, -way[0]} * (1 / std::hypot(way[2] + 1e-3, way[0]));
+	const Vec3 front = cross(way, side) * (1 / length(way));
+	constexpr int kFaces = 5;
+	const auto around = [&](int face) { return side * std::cos(2 * kPi * face / kFaces) + front * std::sin(2 * kPi * face / kFaces); };
+	for (int face = 0; face < kFaces; ++face) {
+		const Color tone = shade(color, 0.85 + 0.3 * (face % 2));
+		shape.quad(from + around(face) * thick, from + around(face + 1) * thick, to + around(face + 1) * thin, to + around(face) * thin, tone);
+	}
+}
+
+// Un árbol seco: del tronco salen ramas, y de cada una, otras dos o tres.
+void addDeadTree(Shape& shape, const Vec3& base, double size, Random& random) {
+	constexpr Color kBark = {0.3, 0.27, 0.24};
+	const auto grow = [&](const auto& self, const Vec3& from, const Vec3& way, double thick, int left) -> void {
+		const Vec3 to = from + way;
+		addLimb(shape, from, to, thick, 0.62 * thick, shade(kBark, 0.8 + 0.3 * random.next()));
+		const int count = left > 0 ? 2 + random.below(2) : 0;
+		const double start = 2 * kPi * random.next();
+		for (int i = 0; i < count; ++i) {
+			const double turn = start + 2 * kPi * i / count + 0.5 * spread(random);
+			const double reach = length(way) * (0.6 + 0.2 * random.next());
+			const double lean = 0.65 + 0.3 * random.next();
+			self(self, to, Vec3{lean * std::cos(turn), 1 - 0.5 * lean, lean * std::sin(turn)} * reach, 0.6 * thick, left - 1);
+		}
+	};
+	grow(grow, base, Vec3{0.04 * spread(random), 0.5, 0.04 * spread(random)} * size, 0.045 * size, 3);
+}
+
 // La valla, en los ejes de una pared: postes y dos travesaños, por dentro.
 void addFence(Shape& shape, Random& random) {
 	constexpr Color kWood = {0.5, 0.37, 0.23};
@@ -124,6 +156,18 @@ void addBattlement(Shape& shape, const Color& stone, Random& random) {
 	}
 }
 
+// Lo mismo en una casa: una barandilla de madera.
+void addBalustrade(Shape& shape, Random& random) {
+	constexpr Color kWood = {0.45, 0.31, 0.18};
+	constexpr double kTop = 0.47;
+	shape.box({0, kRailHeight + 0.01, 0}, {0.5, 0.012, 0.035}, 0, shade(kWood, 0.9));
+	shape.box({0, kTop, 0}, {0.5, 0.014, 0.03}, 0, shade(kWood, 1.15));
+	for (int post = 0; post < 8; ++post) {
+		const double along = (post + 0.5) / 8 - 0.5;
+		shape.box({along, (kRailHeight + kTop) / 2, 0}, {0.012, (kTop - kRailHeight) / 2, 0.012}, 0, shade(kWood, 0.85 + 0.25 * random.next()));
+	}
+}
+
 // Lo alto de un seto, que tiene su grueso. Y si está suelto, sus dos cantos, de arriba abajo.
 void addHedgeTop(Shape& shape, bool isLoose, Random& random) {
 	constexpr Color kLeaf = {0.24, 0.42, 0.13};
@@ -159,12 +203,202 @@ void addGrass(Shape& shape, const Vec3& corner, Random& random) {
 	}
 }
 
+// El tejado de una casa: cada celda pone el suyo, según lo que mida la casa ahí a lo ancho. Lo llevan las que no son de castillo ni de metal,
+// donde encima solo hay aire.
+struct RoofPlan {
+	const Maze& maze;
+	const std::vector<Material>& materials;
+	const std::vector<Space>& spaces;
+
+	bool has(int cell) const {
+		const Material material = materials[cell];
+		const bool isHouse = material == Material::Brick || material == Material::Stone || material == Material::Wood || material == Material::Tile || material == Material::Plain;
+		const int above = maze.neighborOf(cell, Up);
+		return isHouse && spaces[cell] == Space::Inside && maze.isInUse(cell) && (above < 0 || (spaces[above] == Space::Open && !maze.isInUse(above)));
+	}
+	// ¿Sigue por ese lado el mismo tejado?
+	bool goesOn(int cell, int direction) const {
+		const int beyond = maze.neighborOf(cell, direction);
+		return beyond >= 0 && has(beyond) && materials[beyond] == materials[cell];
+	}
+	// Cuántas celdas le quedan por ese lado.
+	int countPast(int cell, int direction) const {
+		int count = 0;
+		for (int at = cell; goesOn(at, direction); at = maze.neighborOf(at, direction)) {
+			++count;
+		}
+		return count;
+	}
+};
+
+void addRoof(Shape& shape, const RoofPlan& plan, int cell, Random& random) {
+	constexpr double kEaves = 0.09; // lo que asoma por fuera de las paredes
+	constexpr double kSlope = 0.62;
+	constexpr double kTallest = 0.93; // sin llegar a la planta siguiente
+	constexpr int kRows = 6; // las hiladas de tejas de cada celda
+	constexpr int kTiles = 6;
+	const Material material = plan.materials[cell];
+	const Color cover = material == Material::Brick ? Color{0.62, 0.27, 0.16} : material == Material::Stone ? Color{0.3, 0.34, 0.41} : material == Material::Wood ? Color{0.62, 0.5, 0.27} : material == Material::Tile ? Color{0.24, 0.42, 0.38} : Color{0.42, 0.3, 0.19};
+	const Cell place = plan.maze.cellOf(cell);
+	const int counts[] = {plan.countPast(cell, East), plan.countPast(cell, West), plan.countPast(cell, South), plan.countPast(cell, North)};
+	const double base = place[1] + 1;
+	const auto tint = [&] { return shade(cover, 0.78 + 0.4 * random.next()); };
+	// Una casa de una sola celda, como lo alto de una torre, lleva un chapitel de cuatro caras.
+	if (counts[0] + counts[1] + counts[2] + counts[3] == 0) {
+		const Vec3 top = {place[0] + 0.5, base + 1.15, place[2] + 0.5};
+		const auto corner = [&](int turn, double share) {
+			const double x = turn % 4 == 0 || turn % 4 == 3 ? -1 : 1;
+			const double z = turn % 4 < 2 ? 1 : -1;
+			const Vec3 foot = {top[0] + x * (0.5 + kEaves), base - 0.05, top[2] + z * (0.5 + kEaves)};
+			return foot + (top - foot) * share;
+		};
+		constexpr int kCourses = 9;
+		for (int turn = 0; turn < 4; ++turn) {
+			for (int course = 0; course < kCourses; ++course) {
+				const double low = static_cast<double>(course) / kCourses;
+				const double high = static_cast<double>(course + 1) / kCourses;
+				shape.quad(corner(turn, low), corner(turn + 1, low), corner(turn + 1, high), corner(turn, high), tint());
+			}
+			shape.quad(corner(turn + 1, 0), corner(turn, 0), {top[0], base - 0.05, top[2]}, {top[0], base - 0.05, top[2]}, shade(cover, 0.45));
+		}
+		shape.ball(top, {0.03, 0.05, 0.03}, {0.8, 0.65, 0.3});
+		return;
+	}
+	// El caballete va a lo largo de la casa. `u` es a lo largo y `v`, a lo ancho.
+	const bool isAlongX = counts[0] + counts[1] >= counts[2] + counts[3];
+	const int ahead = isAlongX ? East : South;
+	const int aside = isAlongX ? South : East;
+	const double u0 = isAlongX ? place[0] : place[2];
+	const double v0 = isAlongX ? place[2] : place[0];
+	const int after = counts[isAlongX ? 2 : 0];
+	const int before = counts[isAlongX ? 3 : 1];
+	const double from = v0 - before;
+	const double to = v0 + 1 + after;
+	const double middle = (from + to) / 2;
+	const double slope = std::min(kSlope, kTallest / (middle - from));
+	const auto heightAt = [&](double v) { return base + slope * (middle - from - std::abs(v - middle)); };
+	const auto at = [&](double u, double v, double lift) {
+		const double y = heightAt(v) + lift;
+		return isAlongX ? Vec3{u, y, v} : Vec3{v, y, u};
+	};
+	// Una casa igual de ancha al lado sigue el mismo tejado; si no, ahí se acaba.
+	const auto isEnd = [&](int direction) {
+		const int beyond = plan.maze.neighborOf(cell, direction);
+		return !plan.goesOn(cell, direction) || plan.countPast(beyond, aside) != after || plan.countPast(beyond, aside + 1) != before;
+	};
+	const bool isFirst = isEnd(ahead + 1);
+	const bool isLast = isEnd(ahead);
+	const double start = u0 - (isFirst ? kEaves : 0);
+	const double stop = u0 + 1 + (isLast ? kEaves : 0);
+	std::vector<double> edges = {v0 - (before == 0 ? kEaves : 0)};
+	for (int row = 1; row < kRows; ++row) {
+		edges.push_back(v0 + static_cast<double>(row) / kRows);
+	}
+	edges.push_back(v0 + 1 + (after == 0 ? kEaves : 0));
+	for (std::size_t row = 1; row < edges.size(); ++row) {
+		// Una hilada, que con la casa de ancho impar parte por la mitad el caballete.
+		const double low = edges[row - 1];
+		const double high = edges[row];
+		const bool isFar = (low + high) / 2 > middle; // la vertiente de más allá
+		const double foot = isFar ? high : low;
+		const double head = isFar ? low : high;
+		for (int tile = 0; tile < kTiles; ++tile) {
+			const double a = start + (stop - start) * tile / kTiles;
+			const double b = start + (stop - start) * (tile + 1) / kTiles;
+			const Color color = tint();
+			const bool isTurned = isFar == isAlongX;
+			shape.quad(at(isTurned ? a : b, foot, 0.035), at(isTurned ? b : a, foot, 0.035), at(isTurned ? b : a, head, 0.018), at(isTurned ? a : b, head, 0.018), shade(color, 0.72), color); // cada hilada pisa a la de abajo
+		}
+		shape.quad(at(start, low, 0), at(stop, low, 0), at(stop, high, 0), at(start, high, 0), shade(cover, 0.45)); // por debajo
+	}
+	// Los hastiales: la pared que cierra cada punta.
+	const Color wall = shade(stoneOf(material), 1.05);
+	for (const bool isFarEnd : {false, true}) {
+		if (!(isFarEnd ? isLast : isFirst)) {
+			continue;
+		}
+		const double u = u0 + (isFarEnd ? 1 : 0);
+		for (int part = 0; part < kRows; ++part) {
+			const double a = v0 + static_cast<double>(part) / kRows;
+			const double b = v0 + static_cast<double>(part + 1) / kRows;
+			const auto footAt = [&](double v) { return isAlongX ? Vec3{u, base - 0.01, v} : Vec3{v, base - 0.01, u}; };
+			const bool isTurned = isFarEnd == isAlongX;
+			shape.quad(footAt(isTurned ? b : a), footAt(isTurned ? a : b), at(u, isTurned ? a : b, 0.005), at(u, isTurned ? b : a, 0.005), shade(wall, 0.9 + 0.12 * (part % 2)));
+		}
+	}
+}
+
 } // namespace
+
+void addTombstones(Shape& shape, int variant, Random& random) {
+	constexpr Color kStones[] = {{0.5, 0.51, 0.52}, {0.42, 0.44, 0.43}, {0.56, 0.54, 0.49}};
+	constexpr Color kMoss = {0.27, 0.36, 0.2};
+	for (const int side : {-1, 1}) {
+		const int model = (variant + (side > 0 ? 2 : 0)) % 4;
+		const Color stone = shade(kStones[(variant + (side > 0 ? 1 : 0)) % 3], 0.85 + 0.25 * random.next());
+		const Vec3 foot = {0.31 * side, 0, (variant < 3 ? 0.3 : -0.3) * side};
+		const double turn = 0.12 * spread(random);
+		shape.ball(foot + Vec3{0, 0.004, 0.0}, {0.12, 0.03, 0.13}, {0.25, 0.22, 0.14}); // la tierra
+		const Vec3 head = foot + Vec3{0, 0, -0.07};
+		shape.box(head + Vec3{0, 0.02, 0}, {0.095, 0.02, 0.04}, turn, shade(stone, 0.75));
+		switch (model) {
+		case 0: // una losa redondeada, con unas letras
+			shape.box(head + Vec3{0, 0.12, 0}, {0.072, 0.085, 0.018}, turn, stone);
+			shape.ball(head + Vec3{0, 0.205, 0}, {0.072, 0.06, 0.018}, stone);
+			for (int line = 0; line < 3; ++line) {
+				shape.box(head + Vec3{0, 0.17 - 0.03 * line, 0}, {0.045 - 0.008 * line, 0.004, 0.0195}, turn, shade(stone, 0.45));
+			}
+			break;
+		case 1: // una cruz
+			shape.box(head + Vec3{0, 0.18, 0}, {0.017, 0.145, 0.015}, turn, stone);
+			shape.box(head + Vec3{0, 0.225, 0}, {0.07, 0.017, 0.015}, turn, stone);
+			break;
+		case 2: // un pilar en punta
+			shape.lathe(head, {{{0.045, 0.04}, {0.032, 0.25}, stone}, {{0.032, 0.25}, {0, 0.31}, shade(stone, 1.1)}}, true, 4);
+			break;
+		default: // una losa partida, con su trozo en el suelo
+			shape.box(head + Vec3{-0.012, 0.09, 0}, {0.06, 0.055, 0.018}, turn, stone);
+			shape.box(head + Vec3{-0.035, 0.155, 0}, {0.034, 0.025, 0.018}, turn, shade(stone, 0.95));
+			shape.box(foot + Vec3{0.03, 0.035, 0.05}, {0.05, 0.012, 0.04}, turn + 0.6, shade(stone, 0.9));
+			break;
+		}
+		shape.ball(head + Vec3{0.05 * spread(random), 0.045, 0.012}, {0.045, 0.014, 0.03}, kMoss);
+	}
+}
+
+void addHay(Shape& shape, int variant, Random& random) {
+	constexpr Color kStraw = {0.8, 0.64, 0.28};
+	constexpr Color kTwine = {0.42, 0.28, 0.14};
+	const auto addBale = [&](double x, double y) {
+		const Color straw = shade(kStraw, 0.85 + 0.25 * random.next());
+		const Vec3 center = {x, y + 0.058, 0.08};
+		shape.box(center, {0.105, 0.056, 0.066}, 0, straw);
+		for (const int side : {-1, 1}) {
+			shape.box(center + Vec3{0.05 * side, 0, 0}, {0.004, 0.0585, 0.0685}, 0, kTwine);
+		}
+		for (int straws = 0; straws < 26; ++straws) { // las que se salen, por delante
+			const Vec3 foot = center + Vec3{0.1 * spread(random), 0.04 * spread(random), 0.066};
+			const Vec3 tip = foot + Vec3{0.03 * spread(random), 0.015 * spread(random), 0.012 * random.next()};
+			shape.quad(foot, foot + Vec3{0, 0.004, 0}, tip + Vec3{0, 0.003, 0}, tip, shade(straw, 0.7 + 0.6 * random.next()));
+		}
+	};
+	const int count = 1 + variant % 3; // una, dos o tres pacas; a partir de la mitad, corridas hacia el otro lado
+	const double shift = variant < 3 ? 0.0 : 0.02;
+	addBale(shift, 0.004);
+	if (count > 1) {
+		addBale(shift + 0.012, 0.12);
+	}
+	if (count > 2) {
+		addBale(shift - 0.01, 0.236);
+	}
+}
 
 void addTree(Shape& shape, const Vec3& base, double size, int variant, Random& random) {
 	constexpr Color kGreens[] = {{0.27, 0.45, 0.14}, {0.38, 0.5, 0.15}};
 	constexpr Color kDarks[] = {{0.13, 0.32, 0.17}, {0.2, 0.36, 0.2}};
-	if (variant == kSlimTree) {
+	if (variant == kDeadTree) {
+		addDeadTree(shape, base, size, random);
+	} else if (variant == kSlimTree) {
 		addCypress(shape, base, size, {0.15, 0.32, 0.14}, random);
 	} else if (variant == 2 || variant == 3) {
 		addPine(shape, base, size, kDarks[variant - 2], random);
@@ -212,13 +446,23 @@ void addScenery(std::vector<float>& values, const Blueprint& plan) {
 	};
 	for (const Railing& railing : listRailings(maze, plan.materials)) {
 		Shape shape(values, frameAt(railing.cell, railing.direction), tail);
-		if (railing.isBattlement) {
+		const bool isHouse = railing.material == Material::Wood || railing.material == Material::Brick || railing.material == Material::Tile || railing.material == Material::Plain;
+		if (railing.isBattlement && isHouse) {
+			addBalustrade(shape, random);
+		} else if (railing.isBattlement) {
 			addBattlement(shape, stoneOf(railing.material), random);
 		} else {
 			addFence(shape, random);
 		}
 	}
 	Shape world(values, {}, tail);
+	const RoofPlan roofs = {maze, plan.materials, spaces};
+	for (int cell = 0; cell < maze.cellCount(); ++cell) {
+		if (roofs.has(cell)) {
+			addRoof(world, roofs, cell, random);
+		}
+	}
+	const bool isNight = skyOf(plan) == Sky::Night;
 	const auto isInside = [&](int cell, int direction) {
 		const int beyond = maze.neighborOf(cell, direction);
 		return beyond >= 0 && spaces[beyond] == Space::Inside;
@@ -235,7 +479,8 @@ void addScenery(std::vector<float>& values, const Blueprint& plan) {
 			for (const double side : {0.28, 0.72}) {
 				const Vec3 foot = corner + Vec3{side, 0, 0.3 + 0.4 * random.next()};
 				const int variant = random.below(4);
-				addTree(world, foot, 0.95 + 0.4 * random.next(), isWalled ? kSlimTree : variant, random);
+				const bool isDead = isNight && variant < 2; // de noche dan más miedo
+				addTree(world, foot, 0.95 + 0.4 * random.next(), isDead ? kDeadTree : isWalled ? kSlimTree : variant, random);
 			}
 			continue;
 		}

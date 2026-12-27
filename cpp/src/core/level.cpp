@@ -89,6 +89,11 @@ const std::vector<Level>& campaignLevels() {
 		{.id = "h48", .name = "The reactor", .tip = "The exit is the core, behind four windows, and you go in from above. One lever is under the cameras, and the other, in the gas.", .drawing = kReactorDrawing, .exposedFrom = Skill::Nightmare},
 		{.id = "h32", .name = "The lair", .tip = "The exit is closed until the colossus falls. Take cover behind the pillars: it throws three in a row.", .drawing = kLairDrawing},
 		{.id = "h49", .name = "The castle", .tip = "The gate is closed. Look for an old well among the trees: the way out is at the top of the highest tower.", .drawing = kCastleDrawing},
+		{.id = "h50", .name = "The village", .tip = "Every house has two doors. Look through the windows before you go out: three guards walk these streets. The gate opens from the bell tower.", .drawing = kVillageDrawing},
+		{.id = "h51", .name = "The cemetery", .tip = "The crypts are joined under the ground, and what lives there is afraid of the light. Not all the graves are asleep.", .drawing = kCemeteryDrawing},
+		{.id = "h52", .name = "The ravine", .tip = "The bridge is broken: go down one side of the ravine and up the other. The shooters only see you from the ledge right across; step into a cave.", .drawing = kRavineDrawing},
+		{.id = "h53", .name = "The monastery", .tip = "Two guards walk around the cloister, always one across from the other. Walk between them, at their pace, and wait in the cells.", .drawing = kMonasteryDrawing},
+		{.id = "h54", .name = "The tournament", .tip = "Every weapon in the ring has a rival: when you take it, a gate opens. The last one is the champion, and nobody leaves until it falls.", .drawing = kTournamentDrawing},
 		{.id = "h38", .name = "The screen saver", .tip = "Bricks, one floor and a rat, like on the computers of 1995. Nobody is after you here.", .drawing = kSaverDrawing, .hiddenBehind = "h36"},
 	};
 	return levels;

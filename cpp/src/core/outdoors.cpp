@@ -146,7 +146,29 @@ Material materialUnder(const Maze& layout, const std::vector<Material>& material
 	while (below >= 0 && materials[below] == Material::OpenAir) {
 		below = layout.neighborOf(below, Down);
 	}
-	return below < 0 || materials[below] == Material::Field ? Material::Castle : materials[below];
+	if (below >= 0 && materials[below] != Material::Field) {
+		return materials[below];
+	}
+	if (materials[cell] != Material::OpenAir) {
+		return Material::Castle;
+	}
+	// Por la misma planta, hasta el primer edificio.
+	std::vector<int> queue = {cell};
+	for (std::size_t i = 0; i < queue.size(); ++i) {
+		for (const int direction : kSides) {
+			const int beyond = layout.neighborOf(queue[i], direction);
+			if (!layout.hasLink(queue[i], direction) || std::find(queue.begin(), queue.end(), beyond) != queue.end()) {
+				continue;
+			}
+			if (materials[beyond] != Material::OpenAir && materials[beyond] != Material::Field) {
+				return materials[beyond];
+			}
+			if (materials[beyond] == Material::OpenAir) {
+				queue.push_back(beyond);
+			}
+		}
+	}
+	return Material::Wood; // un puente entre dos prados
 }
 
 double groundOutside(const Maze& layout, const std::vector<Material>& materials) {

@@ -11,6 +11,7 @@ using Color = std::array<double, 3>; // rojo, verde y azul, de 0 a 1
 
 // El mismo color, más claro o más oscuro.
 Color shade(const Color& color, double factor);
+Vec3 cross(const Vec3& a, const Vec3& b);
 
 // Unos ejes propios: dónde está su origen y hacia dónde apuntan los tres. Con ellos se coloca y se gira una forma.
 struct Frame {

@@ -69,7 +69,7 @@ constexpr const char* kPropLegend =
 	"# objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.\n";
 constexpr const char* kFixtureLegend =
 	"# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not and 7 to 9 flicker.\n";
-constexpr const char* kCastlePropLegend = "# also tree, bush, banner and armor (a suit of armor).\n";
+constexpr const char* kCastlePropLegend = "# also tree, bush, banner, armor (a suit of armor), hay and, with down, tombstone.\n";
 constexpr const char* kMirrorLegend = "# also mirror, and puddle (its wall is down).\n";
 constexpr const char* kCharacterLegend = "# characters: explorer, robot or critter; and its cell (column, floor, row).\n";
 constexpr const char* kIdolLegend = "# R the idol: the exit opens when someone takes it, and then the clock runs down.\n";
@@ -100,7 +100,7 @@ static_assert(std::size(kWaterLetters) == kWaterCount);
 constexpr char kCurrentLetters[] = {'.', '>', '<', 'u', 'd', 'v', '^'}; // quieta y, después, en el orden de Direction
 static_assert(std::size(kCurrentLetters) == kDirectionCount + 1);
 constexpr char kCeilingLetters[] = {'.', 'v'}; // si es una prensa o no
-constexpr const char* kPropNames[] = {"barrel", "crate", "plant", "vine", "vase", "shelf", "picture", "mirror", "puddle", "drain", "outlet", "tree", "bush", "banner", "armor", "lamp", "sconce"}; // en el de PropKind
+constexpr const char* kPropNames[] = {"barrel", "crate", "plant", "vine", "vase", "shelf", "picture", "mirror", "puddle", "drain", "outlet", "tree", "bush", "banner", "armor", "tombstone", "hay", "lamp", "sconce"}; // en el de PropKind
 static_assert(std::size(kPropNames) == kPropKindCount);
 constexpr const char* kCharacterNames[] = {"explorer", "robot", "critter"}; // en el de CharacterKind
 static_assert(std::size(kCharacterNames) == kCharacterKindCount);

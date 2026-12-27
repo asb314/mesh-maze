@@ -78,14 +78,14 @@ void prefer(std::vector<int>& walls, Condition isGood) {
 const char* nameProp(PropKind kind) {
 	const char* names[] = {
 		tr("Barrels"), tr("Crates"), tr("Plant"), tr("Vines"), tr("Vase"), tr("Bookshelf"), tr("Picture"),
-		tr("Mirror"), tr("Puddle"), tr("Sewer cover"), tr("Drainpipe"), tr("Tree"), tr("Bush"), tr("Banner"), tr("Armor"), tr("Lamp"), tr("Sconce"),
+		tr("Mirror"), tr("Puddle"), tr("Sewer cover"), tr("Drainpipe"), tr("Tree"), tr("Bush"), tr("Banner"), tr("Armor"), tr("Tombstones"), tr("Hay"), tr("Lamp"), tr("Sconce"),
 	};
 	static_assert(std::size(names) == kPropKindCount);
 	return names[static_cast<int>(kind)];
 }
 
 int countVariants(PropKind kind) {
-	return kind == PropKind::Picture ? kPictureCount * kFrameCount : kind == PropKind::Mirror ? kWallMirror + 1 : isLamp(kind) ? 3 * kLampModels : 6;
+	return kind == PropKind::Picture ? kPictureCount * kFrameCount : kind == PropKind::Mirror ? kWallMirror + 1 : kind == PropKind::Tree ? 7 : isLamp(kind) ? 3 * kLampModels : 6;
 }
 
 MirrorShape mirrorShapeOf(int variant) {
@@ -148,11 +148,11 @@ bool isReflective(PropKind kind) {
 }
 
 int fixedWallOf(PropKind kind) {
-	return kind == PropKind::Lamp ? Up : kind == PropKind::Drain || kind == PropKind::Puddle ? Down : -1;
+	return kind == PropKind::Lamp ? Up : kind == PropKind::Drain || kind == PropKind::Puddle || kind == PropKind::Tombstone ? Down : -1;
 }
 
 bool fitsProp(const Maze& layout, const Prop& prop, const std::vector<std::uint8_t>& airs) {
-	const bool isStanding = prop.kind == PropKind::Barrel || prop.kind == PropKind::Crate || prop.kind == PropKind::Plant || prop.kind == PropKind::Vase || prop.kind == PropKind::Tree || prop.kind == PropKind::Bush || prop.kind == PropKind::SuitOfArmor;
+	const bool isStanding = prop.kind == PropKind::Barrel || prop.kind == PropKind::Crate || prop.kind == PropKind::Plant || prop.kind == PropKind::Vase || prop.kind == PropKind::Tree || prop.kind == PropKind::Bush || prop.kind == PropKind::SuitOfArmor || prop.kind == PropKind::Hay;
 	if (!airs.empty() && !isStanding && (airs[prop.cell] >> prop.wall & 1) != 0) {
 		return false;
 	}

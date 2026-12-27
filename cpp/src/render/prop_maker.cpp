@@ -770,6 +770,12 @@ std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& br
 		case PropKind::SuitOfArmor:
 			addSuitOfArmor(shape, prop.variant);
 			break;
+		case PropKind::Tombstone:
+			addTombstones(shape, prop.variant, random);
+			break;
+		case PropKind::Hay:
+			addHay(shape, prop.variant, random);
+			break;
 		case PropKind::Lamp:
 			if (isCastle) {
 				addChandelier(shape, glass, isLit(prop));

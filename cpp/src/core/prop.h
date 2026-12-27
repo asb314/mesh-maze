@@ -13,8 +13,8 @@ namespace meshmaze {
 // Los objetos que adornan el laberinto. Como el resto de la decoración (decor.h), sirven de referencia: «he pasado
 // por el cuadro del barco» se recuerda mejor que un pasillo de ladrillo. Solo cambian algo las lámparas y los
 // apliques encendidos, que alumbran los sitios a oscuras (ver lightsOf, en blueprint.h).
-enum class PropKind { Barrel, Crate, Plant, Vine, Vase, Shelf, Picture, Mirror, Puddle, Drain, Outlet, Tree, Bush, Banner, SuitOfArmor, Lamp, Sconce };
-inline constexpr int kPropKindCount = 17;
+enum class PropKind { Barrel, Crate, Plant, Vine, Vase, Shelf, Picture, Mirror, Puddle, Drain, Outlet, Tree, Bush, Banner, SuitOfArmor, Tombstone, Hay, Lamp, Sconce };
+inline constexpr int kPropKindCount = 19;
 inline constexpr int kLampKindCount = 2; // las lámparas, que van las últimas
 const char* nameProp(PropKind kind); // en el idioma del jugador
 
@@ -68,7 +68,7 @@ bool isTorch(const Prop& prop, Material building); // en un edificio de ese mate
 
 bool isReflective(PropKind kind); // un espejo o un charco: se dibujan con su reflejo (render/reflection.h)
 
-// Las lámparas van siempre en el techo, y las alcantarillas y los charcos, en el suelo: esa «pared». Los demás eligen, y
+// Las lámparas van siempre en el techo, y las alcantarillas, los charcos y las lápidas, en el suelo: esa «pared». Los demás eligen, y
 // es -1.
 int fixedWallOf(PropKind kind);
 

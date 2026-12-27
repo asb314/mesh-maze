@@ -32,13 +32,14 @@ std::vector<Panel> listOutdoorWalls(const Maze& layout, const std::vector<Panel>
 struct Railing {
 	int cell = 0;
 	int direction = East;
-	bool isBattlement = false;
+	bool isBattlement = false; // o barandilla, según de qué sea
 	Material material = Material::Castle; // el de las almenas
 };
 std::vector<Railing> listRailings(const Maze& layout, const std::vector<Material>& materials);
 Panel lowWallAt(const Maze& layout, const Railing& railing); // el murete de unas almenas: una pared cortada a la altura de kRailHeight
 
-// De qué es el edificio en el que está esa celda: en una azotea, el que hay debajo. En el campo, como en un castillo.
+// De qué es el edificio en el que está esa celda: en una azotea, el que hay debajo; en un balcón o una pasarela sobre el campo, el de al lado.
+// Un puente entre dos prados es de madera, y en el propio campo todo es como en un castillo.
 Material materialUnder(const Maze& layout, const std::vector<Material>& materials, int cell);
 
 // A qué altura está el campo; el paisaje sigue desde ahí. Sin campo, por debajo de todo.

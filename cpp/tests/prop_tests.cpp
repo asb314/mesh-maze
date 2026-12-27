@@ -66,7 +66,7 @@ TEST_CASE("Hay de todo, los mismos con la misma semilla, y los cuadros tardan en
 			CHECK(pictures.insert(prop.variant).second);
 		}
 	}
-	CHECK(static_cast<int>(counts.size()) == kPropKindCount - 10); // lámparas, alcantarillas y reflejos van aparte, y los del castillo y el campo no salen en estas zonas
+	CHECK(static_cast<int>(counts.size()) == kPropKindCount - 12); // lámparas, alcantarillas y reflejos van aparte, y los del castillo y el campo no salen en estas zonas
 	CHECK(static_cast<int>(pictures.size()) > kPictureCount);
 	CHECK(props.size() * 2 < plan.layout.links.size()); // sin llenarlo todo: dejarían de servir de referencia
 
@@ -131,6 +131,24 @@ TEST_CASE("Las lámparas del techo y las alcantarillas no llegan a donde llegan 
 			}
 			CHECK(isRight);
 		}
+	}
+}
+
+TEST_CASE("Las lápidas dejan libre el medio de la celda, y se ve por encima de ellas") {
+	Blueprint plan = createEmptyBlueprint({3, 1, 3});
+	const int cell = plan.layout.indexOf({1, 0, 1});
+	for (int variant = 0; variant < countVariants(PropKind::Tombstone); ++variant) {
+		CAPTURE(variant);
+		plan.props = {{PropKind::Tombstone, cell, Down, variant}};
+		const std::vector<float> values = buildProps(plan);
+		REQUIRE(!values.empty());
+		bool isRight = true;
+		for (std::size_t i = 0; i < values.size(); i += kPropVertexSize) {
+			const double x = std::abs(values[i] - 1.5);
+			const double z = std::abs(values[i + 2] - 1.5);
+			isRight = isRight && values[i + 1] < 0.38 && x < 0.5 && z < 0.5 && std::max(x, z) > 0.14;
+		}
+		CHECK(isRight);
 	}
 }
 

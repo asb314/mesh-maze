@@ -9,11 +9,11 @@ namespace {
 
 constexpr double kPi = std::numbers::pi;
 
+} // namespace
+
 Vec3 cross(const Vec3& a, const Vec3& b) {
 	return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
 }
-
-} // namespace
 
 Color shade(const Color& color, double factor) {
 	return {color[0] * factor, color[1] * factor, color[2] * factor};

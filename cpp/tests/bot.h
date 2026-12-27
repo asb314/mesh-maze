@@ -134,6 +134,23 @@ public:
 		return true;
 	}
 
+	// Abre la puerta que tiene al lado, si lleva su llave.
+	bool openBeside() {
+		for (const Lock& lock : m_session.locks()) {
+			const int here = m_session.currentCell();
+			const int other = m_session.maze().neighborOf(lock.cell, lock.direction);
+			if (!lock.isOpen && lock.hasKey && !lock.isLever && (here == lock.cell || here == other)) {
+				const Vec3 beyond = centerOf(m_session.maze().cellOf(here == lock.cell ? other : lock.cell));
+				face(beyond[0], beyond[2]);
+				for (int frame = 0; frame < 120 && !lock.isOpen; ++frame) {
+					m_session.step({1, 0, false, false}, kFrame);
+				}
+				return lock.isOpen;
+			}
+		}
+		return false;
+	}
+
 	// Coge todas las llaves y abre todas las puertas, en orden.
 	bool openDoors() {
 		for (const Lock& lock : m_session.locks()) {
@@ -412,7 +429,7 @@ public:
 					m_session.step({0.001, 0, false, false}, kFrame);
 				}
 			} else if (word == "open") {
-				if (!openDoors()) {
+				if (!openBeside() && !openDoors()) {
 					return false;
 				}
 			} else if (word == "pull") {
@@ -517,6 +534,16 @@ public:
 			}
 		}
 		return false;
+	}
+
+	// Coge las armas una a una y, cada vez, derriba a quien salga.
+	bool joust() {
+		for (const Item& item : m_session.items()) {
+			if (isWeapon(item.kind) && !(goTo(item.cell) && hunt())) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 private:
