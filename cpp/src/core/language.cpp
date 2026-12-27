@@ -85,6 +85,8 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"View", "Vista"},
 	{"Mesh", "Malla"},
 	{"Solid", "Sólida"},
+	{"Textured", "Con textura"},
+	{"Solid color", "De color sólido"},
 	{"DOOM", "DOOM"},
 	{"Key lights", "Teclas encendidas"},
 	{"Exit label", "Etiqueta de la salida"},

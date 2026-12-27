@@ -316,6 +316,8 @@ cpp/
   dice en qué caras).
 - Los materiales van en dos pilas de imágenes (`sampler2DArray`): color y brillo, y relieve y distancia a la
   junta. Cada panel dice qué capa toca en cada cara. Las grietas y tuberías las dibuja el sombreador.
+  Con las paredes de color sólido (`Settings::wallTextures`), `App::applyGraphics` pasa los colores del mapa en `DrawQuality::wallColors`
+  y `getSolidSkin` los pone en lugar de la textura; ni la geometría ni las reglas cambian.
 - La luz de cada cara va en sus cuatro esquinas y el sombreador la mezcla. Cada esquina es la media de las celdas que
   se comunican ahí, así que no pasa a través de las paredes. La linterna es un foco que sale de los ojos: su cuenta
   está en `shaders.h` y, para lo que se dibuja con líneas, repetida en `renderer.cpp` (`flashlightAt`).

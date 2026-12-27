@@ -214,6 +214,7 @@ std::string Progress::toText() const {
 	text << "exitlabel " << settings.exitLabel << '\n';
 	text << "guardlabels " << settings.guardLabels << '\n';
 	text << "view " << static_cast<int>(settings.view) << '\n';
+	text << "walltextures " << settings.wallTextures << '\n';
 	text << "reflections " << settings.reflections << '\n';
 	text << "window " << settings.windowWidth << ' ' << settings.windowHeight << '\n';
 	text << "resolution " << settings.resolution << '\n';
@@ -329,6 +330,8 @@ Progress Progress::fromText(const std::string& text) {
 			settings.guardLabels = value != 0;
 		} else if (name == "view") {
 			settings.view = static_cast<WallView>(std::clamp(value, 0, kWallViewCount - 1));
+		} else if (name == "walltextures") {
+			settings.wallTextures = value != 0;
 		} else if (name == "reflections") {
 			settings.reflections = value != 0;
 		} else if (name == "window" && values.size() >= 2) {

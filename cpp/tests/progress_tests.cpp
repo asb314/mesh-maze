@@ -15,6 +15,7 @@ TEST_CASE("Lo guardado se lee igual") {
 	progress.settings.is3dMap = true;
 	progress.settings.showGhost = false;
 	progress.settings.reflections = false;
+	progress.settings.wallTextures = false;
 	progress.party = {false, true, 20, 5};
 	progress.arena = "mi arena";
 	progress.arenaSize = ArenaSize::Large;
@@ -77,6 +78,8 @@ TEST_CASE("Lo guardado se lee igual") {
 	CHECK(loaded.settings.is3dMap);
 	CHECK(!loaded.settings.showGhost);
 	CHECK(!loaded.settings.reflections);
+	CHECK(!loaded.settings.wallTextures);
+	CHECK(Progress().settings.wallTextures);
 	CHECK(loaded.difficulty == Difficulty::Hard);
 	CHECK(loaded.freeMaze.size == 9);
 	CHECK(loaded.freeMaze.guards == 2);

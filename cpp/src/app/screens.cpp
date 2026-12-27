@@ -389,6 +389,10 @@ void App::buildOptionsMenu() {
 			 s.invertMouse = !s.invertMouse;
 		 })},
 		viewItem(),
+		{tr("Walls"), {}, settings.wallTextures ? tr("Textured") : tr("Solid color"), apply([this](Settings& s, int) {
+			 s.wallTextures = !s.wallTextures;
+			 applyGraphics();
+		 })},
 		{tr("Key lights"), {}, yesOrNo(settings.keyLights), apply([](Settings& s, int) {
 			 s.keyLights = !s.keyLights;
 		 })},

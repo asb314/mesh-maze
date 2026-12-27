@@ -599,6 +599,15 @@ void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode, boo
 	m_wallProgram.set("secretCell", toFloat(scene.secretCell[0]), toFloat(scene.secretCell[1]), toFloat(scene.secretCell[2]));
 	m_wallProgram.set("colorMap", 0);
 	m_wallProgram.set("normalMap", 1);
+	m_wallProgram.set("hasTextures", m_quality.wallColors.empty() ? 1 : 0);
+	if (!m_quality.wallColors.empty()) {
+		std::vector<float> colors;
+		for (const Material material : kTextured) {
+			append(colors, m_quality.wallColors[static_cast<int>(material)]);
+			colors.push_back(1);
+		}
+		m_wallProgram.setList("wallColors", colors.data(), static_cast<int>(std::size(kTextured)));
+	}
 	m_wallProgram.set("jointReach", toFloat(kJointReach));
 	m_wallProgram.set("lineWidth", toFloat(m_quality.scale));
 	glActiveTexture(GL_TEXTURE1);

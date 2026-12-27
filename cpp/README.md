@@ -48,6 +48,10 @@ tell them apart by the pattern of the lines, and on the map, by the color of the
 pipes, which only appear in the other two views, are always in the same places in each level and serve as
 landmarks. In custom random mazes, the option is "Wall: By zones".
 
+If you prefer them without a pattern, "Options" → "Walls: Solid color" paints each zone in one flat color, the same as on the map, in the
+three views. The cracks and pipes go away with the textures, so the objects are the landmarks that are left. What you need to see is still
+there: doors, cracked walls, the slit of the [secret doors](#secret-doors), fire and water.
+
 There are also objects to remember places by, in the three views: barrels, crates, potted plants, vines,
 vases, bookshelves, pictures and [mirrors](#mirrors-and-puddles). Each kind of wall has its own (the plain ones, none), and
 they are more common at junctions and dead ends. None of the eight pictures is repeated until all of them are up, and then

@@ -34,6 +34,7 @@ struct Settings {
 	bool exitLabel = false;	  // la salida o, mientras falten, el ídolo y las personas a las que hay que rescatar
 	bool guardLabels = false; // los vigilantes que van a por el jugador
 	WallView view = WallView::Mesh;
+	bool wallTextures = true; // ladrillos, juntas, grietas...; si no, cada pared lleva solo el color de su material
 	bool reflections = true; // en los espejos y los charcos; cada uno es dibujar el laberinto otra vez
 	Language language = Language::English;
 	bool is3dMap = false; // el mapa, entero y en 3D; si no, por plantas

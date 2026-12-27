@@ -131,6 +131,7 @@ struct DrawQuality {
 	double gamma = 1; // con más de 1, lo oscuro se aclara
 	bool hasFullFog = true; // la niebla, con jirones; si no, lisa
 	bool hasGlow = true;	// el resplandor (bloom.h)
+	std::vector<Color3> wallColors; // uno por Material, para pintar cada pared de un solo color; vacío, con su textura
 };
 
 // Dibuja el mundo en 3D. Los menús y el texto van aparte, en Canvas.

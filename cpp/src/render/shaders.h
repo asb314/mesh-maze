@@ -321,6 +321,8 @@ uniform float lift;      // si es una puerta secreta, cuánto ha subido; si no, 
 uniform int crack;       // 1, una pared agrietada; 2, el boquete que deja al caer; 0, ni una cosa ni otra
 uniform sampler2DArray colorMap;  // color y brillo
 uniform sampler2DArray normalMap; // relieve y distancia a la junta más cercana
+uniform bool hasTextures;         // si no, cada pared va del color de su material, sin dibujo
+uniform vec4 wallColors[5];       // y son estos, uno por capa
 uniform float jointReach;         // la distancia que en normalMap vale 1
 uniform float lineWidth;          // los píxeles que mide aquí uno de la ventana (DrawQuality::scale)
 out vec4 fragment;
@@ -477,6 +479,11 @@ Skin getSkin() {
 	return skin;
 }
 
+// Lo mismo, sin dibujo ni relieve.
+Skin getSolidSkin() {
+	return Skin(wallColors[vLayer].rgb, vec3(0.0, 0.0, 1.0), 0.0);
+}
+
 // El resplandor de una lámpara encendida en su techo, o el de un aplique en su pared. Se acaba antes del borde.
 uniform float power; // el de unpackLight
 
@@ -515,6 +522,12 @@ vec3 lightFire() {
 	return vec3(0.22, 0.03, 0.0) * beat + mix(vec3(1.0, 0.2, 0.02), vec3(1.0, 0.8, 0.3), fire) * 1.5 * fire;
 }
 
+// Se tiñe a medias con el color de la orientación, para seguir sabiendo cuál es el suelo. Sin dibujo, menos: el color es lo único que
+// distingue una zona de otra.
+vec3 tintSkin(Skin skin) {
+	return skin.color * 1.6 * mix(vec3(dot(vColor, vec3(0.42))), vColor, hasTextures ? 0.45 : 0.2);
+}
+
 // Material iluminado por la linterna del jugador. El relieve dice hacia dónde mira cada punto de la
 // superficie, y con eso se calculan la sombra y el brillo.
 vec3 getTextured(Skin skin, float range) {
@@ -522,14 +535,13 @@ vec3 getTextured(Skin skin, float range) {
 	vec3 halfway = normalize(light + toPanel(-vOffset / max(range, 1e-4)));
 	float diffuse = max(dot(skin.relief, light), 0.0);
 	float shine = skin.gloss * pow(max(dot(skin.relief, halfway), 0.0), 40.0);
-	// Se tiñe a medias con el color de la orientación, para seguir sabiendo cuál es el suelo.
-	vec3 tint = 1.6 * mix(vec3(dot(vColor, vec3(0.42))), vColor, 0.45);
-	return skin.color * tint * (0.2 + 0.95 * diffuse) + 0.5 * shine;
+	return tintSkin(skin) * (0.2 + 0.95 * diffuse) + 0.5 * shine;
 }
 
 // Material con el relieve «pintado», como en DOOM: la luz viene siempre de arriba a la izquierda.
 vec3 getPainted(Skin skin) {
-	vec3 tint = 1.9 * mix(vec3(dot(vColor, vec3(0.42))), vColor, 0.25);
+	// Los colores solos son más claros que las texturas.
+	vec3 tint = (hasTextures ? 1.9 : 1.25) * mix(vec3(dot(vColor, vec3(0.42))), vColor, 0.25);
 	return skin.color * tint * (0.85 + dot(skin.relief.xy, vec2(-0.6, 0.8)));
 }
 
@@ -627,7 +639,7 @@ vec4 getPaint(float hole) {
 	float room = roomLight(mix(mix(vLight.x, vLight.y, vUv.x), mix(vLight.z, vLight.w, vUv.x), vUv.y), vOffset);
 	float flashlight = flashlightAt(vOffset);
 	if (mode == XRAY) {
-		float strength = 0.6 * grid(4.0) + 1.3 * grid(1.0) + 0.8 * cracks;
+		float strength = (hasTextures ? 0.6 * grid(4.0) : 0.0) + 1.3 * grid(1.0) + 0.8 * cracks;
 		vec3 paint = vGlow == FIRE_GLOW ? vec3(1.0, 0.35, 0.05) : vGlow == TOXIC_GLOW ? vec3(0.4, 1.0, 0.1) : vColor;
 		vec3 color = isIn(exitCell, 0.02) ? GOLD * exp(-0.12 * range) : isIn(secretCell, 0.02) ? PINK * exp(-0.12 * range) : paint * exp(-0.4 * range) * min(room + flashlight, 1.3);
 		return vec4(color * strength, 1.0);
@@ -642,26 +654,28 @@ vec4 getPaint(float hole) {
 	float beam = smoothstep(0.02, 0.05, min(margin.x, margin.y));
 
 	if (mode == PANEL) {
-		vec3 color = lightExit(vec3(0.8), vColor * frontLight) + lightGuards() + lightLamp() + 0.6 * lightToxic();
-		float lines = vLayer < 0 ? grid(4.0) : max(joints(), grid(1.0));
+		vec3 paint = hasTextures || vLayer < 0 ? vColor : tintSkin(getSolidSkin());
+		vec3 color = lightExit(vec3(0.8), paint * frontLight) + lightGuards() + lightLamp() + 0.6 * lightToxic();
+		float lines = !hasTextures ? grid(1.0) : vLayer < 0 ? grid(4.0) : max(joints(), grid(1.0));
 		lines = max(max(lines, 0.6 * getGap()), 1.6 * cracks);
 		lines = max(lines, 1.0 - smoothstep(0.0, 0.03, hole)); // el borde del boquete
-		return vec4(color * (0.35 * PANEL_OPACITY + 0.7 * lines) * (0.2 + 0.8 * beam) + 0.7 * lightFire(), PANEL_OPACITY);
+		return vec4(color * ((hasTextures ? 0.35 : 1.5) * PANEL_OPACITY + 0.7 * lines) * (0.2 + 0.8 * beam) + 0.7 * lightFire(), PANEL_OPACITY);
 	}
 
 	bool isPlain = vLayer < 0;
-	Skin skin = isPlain ? Skin(vec3(0.0), vec3(0.0), 0.0) : getSkin();
+	Skin skin = isPlain ? Skin(vec3(0.0), vec3(0.0), 0.0) : hasTextures ? getSkin() : getSolidSkin();
+	float lattice = isPlain && hasTextures ? grid(4.0) : 0.0; // el dibujo de las lisas
 	vec3 color;
 	vec3 lit;
 	if (mode == DOOM) {
-		color = isPlain ? vColor * (0.9 - 0.35 * grid(4.0)) : getPainted(skin);
+		color = isPlain ? vColor * (0.9 - 0.35 * lattice) : getPainted(skin);
 		lit = color * getDoomLight(room, flashlight);
 	} else {
-		color = isPlain ? vColor * (0.8 - 0.3 * grid(4.0)) : getTextured(skin, range);
+		color = isPlain ? vColor * (0.8 - 0.3 * lattice) : getTextured(skin, range);
 		lit = color * (isPlain ? frontLight : light);
 	}
 	lit = lightExit(color, lit) + (0.25 + color) * (lightGuards() + lightLamp() + lightToxic());
-	lit *= 1.0 - 0.75 * getGap();
+	lit *= 1.0 - (hasTextures ? 0.75 : 0.4) * getGap(); // sin dibujo que la disimule, más tenue
 	lit *= 1.0 - 0.92 * cracks;
 	lit *= 0.35 + 0.65 * smoothstep(0.0, 0.05, hole); // lo roto queda más oscuro
 	vec3 fire = lightFire();

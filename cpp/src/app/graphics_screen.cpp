@@ -51,6 +51,7 @@ void App::applyGraphics() {
 		.gamma = std::pow(2.0, (settings.brightness - 5) / 5.0), // de la mitad al doble
 		.hasFullFog = settings.fullFog,
 		.hasGlow = settings.glow,
+		.wallColors = settings.wallTextures ? std::vector<Color3>{} : std::vector<Color3>(std::begin(palette::kMaterials), std::end(palette::kMaterials)), // los del mapa
 	});
 	SDL_GL_SetSwapInterval(settings.vsync ? 1 : 0);
 	if (settings.fullscreen != isFullscreen(m_window)) {
