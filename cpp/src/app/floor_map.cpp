@@ -132,7 +132,7 @@ void FloorMap::draw(Canvas& canvas, const Session& session, const std::vector<in
 	}
 	for (int number = 0; number < session.playerCount(); ++number) {
 		const Color3& color = palette::kPlayers[number];
-		if (number != session.watched() && !session.player(number).isGone) {
+		if (number != session.watched() && !session.player(number).isGone && !session.isVersus()) { // contra las demás, no se dice dónde están
 			marks.arrows.push_back({session.player(number).position, session.player(number).look.yaw, {color[0], color[1], color[2]}});
 		}
 	}
@@ -164,7 +164,7 @@ void FloorMap::drawFloors(Canvas& canvas, const Session& session, bool showAll) 
 		if (floor == m_playerFloor) {
 			canvas.fillRect({rect.x + 3, y + (height - kDot) / 2, kDot, kDot}, {1, 1, 1}, kDot / 2);
 		}
-		if (floor == floorOf(session, maze.exit)) {
+		if (floor == floorOf(session, maze.exit) && !session.isVersus()) {
 			canvas.fillRect({rect.x + rect.w - kDot - 3, y + (height - kDot) / 2, kDot, kDot}, palette::kGold, kDot / 2);
 		}
 		y += height + kGap;

@@ -135,6 +135,7 @@ void runScript(SDL_Window* window, const Arguments& arguments) {
 		}
 		app.update(kFrameSeconds);
 		app.draw();
+		glFinish(); // los fotogramas no se enseñan: sin esperar a la gráfica, se irían amontonando, y al hacer una captura el juego se quedaría parado
 		if (app.needsRealTime()) {
 			waitForFrame(next, kFrameSeconds);
 		}

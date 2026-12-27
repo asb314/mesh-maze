@@ -84,6 +84,9 @@ cpp/
 | `trig.h` | seno, coseno y arco tangente propios: dan lo mismo en cualquier ordenador, y por eso las reglas del juego no usan los de `<cmath>` |
 | `game_event.h` | `GameEvent`: lo que acaba de pasar, para que la app lo haga sonar o lo cuente |
 | `session.h` | `Session`: una partida, con un `Player` por persona y lo que es del laberinto: cristales, llaves, puertas, secretos, ventanas, vigilantes, arañas, personajes, barriles, reloj, pista, estrellas y medallas (`challenges`, los retos que hay; `medals`, los que no ha perdido) |
+| `versus.h` | todos contra todos: las reglas que elige quien crea la partida (`PartyRules`, que también lleva el fuego amigo), las caídas (`Fall`) y lo que tarda en volver cada cosa (`secondsToReturn`) |
+| `arena.h` | los laberintos para jugar todos contra todos: los hechos a mano (`listArenas`), al azar (`createRandomArena`) o a partir de cualquier nivel (`arenaOf`), y dónde se puede aparecer (`listSpots`) |
+| `arena_drawings.h` | los planos de las arenas hechas a mano, en el formato de los ficheros de nivel |
 | `hearing.h` | con qué fuerza llegan a cada oído los vigilantes, la salida, el suelo que quema, el agua tóxica, el gas y las fuentes, y cuánto eco hay |
 | `score.h` | los puntos de una partida (`pointsOf`) y `ScoreTable`: los diez mejores de cada laberinto, con su nombre |
 | `letters.h` | lo que se escribe con el teclado: limpiar un nombre (`cleanName`) y borrar la última letra |
@@ -134,6 +137,7 @@ cpp/
 | `app/score_screens.cpp` | los nombres y las puntuaciones, en `App`: pedir el nombre al acabar (`openResult`, `acceptName`) y ver las tablas |
 | `app/save_screens.cpp` | las partidas guardadas, en `App`: guardar (`saveGame`), la lista de diez y cargar; y la que se queda a medias al salir (`keepSession`, `resumeGame`) |
 | `app/company_screens.cpp` | jugar con otras personas, en `App`: crear una partida, unirse, probar la red (`drawNetworkTest`), esperar, y lo que cambia en la partida y en los menús (`updateCompany`, `playTogether`) |
+| `app/versus_screens.cpp` | jugar todos contra todos, en `App`: elegir la arena, los puntos y el tiempo, y cómo ha quedado |
 | `app/menu.h` | `Menu`: lista de opciones con teclado y ratón |
 | `app/editor_screen.h` | `EditorScreen`: la pantalla del editor, con sus botones (las cosas del suelo, en una rejilla de dibujos), el ratón y el teclado |
 | `app/plan_view.h` | `PlanView`: el plano de una planta, y qué celda hay bajo el ratón; lo usan el editor y el mapa |
@@ -143,6 +147,7 @@ cpp/
 | `app/text_file.h` | leer y guardar ficheros de texto, y lo que comparten esas dos carpetas |
 | `app/scene_builder.h` | convierte la partida en una `Scene`, desde dentro o como mapa |
 | `app/hud.h` | marcador, teclas encendidas, barra de herramientas, armas y mira, y etiquetas de la salida y los vigilantes |
+| `app/versus_hud.h` | lo de un todos contra todos: los puntos, quién acaba de caer y la tabla del final |
 | `app/notice_board.h` | `NoticeBoard`: los avisos de la partida (consejo, puerta cerrada, linterna, armas, barriles, trucos), cuánto duran y cuál va primero |
 | `app/palette.h` | los colores |
 | `app/script.h` | `Script`: jugar con un guion, para probar |
@@ -219,6 +224,11 @@ cpp/
   partida acaba cuando están todas en la misma salida: a quien espera en ella no la ve nadie (`isWaiting`). Quien se va
   (`leave`) sigue en la lista, para que las demás no cambien de número, pero ya no cuenta para nada (`Player::isGone`). Con el fuego amigo, las demás
   personas también son blancos (`listTargets`, `canShoot`), y lo que les pasa va aparte, en `shootPartner`.
+- Todos contra todos (`Session::isVersus`) es la misma `Session` con otras reglas (`PartyRules`). Lo suyo está en `stepVersus` (el reloj, lo que
+  vuelve y quién ha ganado), `fall` (los puntos), `appear` (dónde se vuelve) y `blame` (de quién es la culpa: `Player::foe`). Lo que se coge
+  desaparece para todas y vuelve al rato (`Item::returnLeft`). El plano tiene que pasar antes por `arenaOf`, que le quita lo que solo vale jugando
+  juntas. Tiene inicio y salida, porque un plano no puede ir sin ellos, pero no se usan ni se dibujan. Al dibujar, `addPlayers` esconde a quien
+  está detrás de una pared: con la malla se vería.
 - `Session` tiene tres laberintos. `layout()`, con todas las puertas abiertas menos las secretas sin descubrir, que para
   todos son una pared: con él se mueven los vigilantes. `maze()`, por dónde puede pasar el jugador: faltan además los
   pasos cerrados con llave, y con él se buscan caminos. `walls()`, lo que hay en este instante: faltan también las

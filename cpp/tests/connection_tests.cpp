@@ -1,4 +1,5 @@
 // La conexión de verdad, entre varias partes de este mismo programa. Todo por 127.0.0.1, que no sale del ordenador.
+#include "core/arena.h"
 #include "core/level.h"
 #include "net/company.h"
 
@@ -138,6 +139,27 @@ TEST_CASE("Se encuentran, se dicen cómo se llaman y juegan la misma partida") {
 	CHECK(waitFor({pair.host.get(), pair.guest.get()}, [&] { return pair.guest->takeStop(); }));
 	CHECK(pair.guest->game() == nullptr);
 	CHECK(pair.guest->state() == Company::State::Together);
+}
+
+TEST_CASE("Con el laberinto va cómo se juega, y repetirlo es otra ronda") {
+	Pair pair;
+	REQUIRE(pair.meet());
+	const Blueprint arena = createArena(listArenas()[0]);
+	int lastRound = 0;
+	for (const PartyRules& rules : {PartyRules{.isVersus = true, .goal = 5, .minutes = 0}, PartyRules{.isVersus = true, .goal = 30, .minutes = 20}, PartyRules{.hasFriendlyFire = false}}) {
+		const auto here = pair.host->start({-1, arena, rules});
+		REQUIRE(here);
+		std::optional<Company::SharedMaze> there;
+		REQUIRE(waitFor({pair.host.get(), pair.guest.get()}, [&] { return (there = pair.guest->takeMaze()).has_value(); }));
+		CHECK(there->rules == here->rules);
+		CHECK(there->blueprint == here->blueprint);
+		CHECK(there->rules.isVersus == rules.isVersus);
+		CHECK(there->rules.hasFriendlyFire == rules.hasFriendlyFire);
+		CHECK(there->rules.goal == rules.goal);
+		CHECK(there->rules.minutes == rules.minutes);
+		CHECK(there->rules.round > lastRound);
+		lastRound = there->rules.round;
+	}
 }
 
 TEST_CASE("Caben cuatro, y una quinta no") {

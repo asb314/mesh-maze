@@ -31,6 +31,8 @@ add_library(mesh_maze_core STATIC
 	src/core/security_camera.cpp
 	src/core/weapon.cpp
 	src/core/ambush.cpp
+	src/core/arena.cpp
+	src/core/arena_drawings.cpp
 	src/core/barrel.cpp
 	src/core/block.cpp
 	src/core/blueprint.cpp
@@ -146,6 +148,8 @@ add_executable(mesh_maze_tests
 	tests/friend_tests.cpp
 	tests/survivor_tests.cpp
 	tests/company_tests.cpp
+	tests/versus_tests.cpp
+	tests/arena_tests.cpp
 	tests/lockstep_tests.cpp
 	tests/connection_tests.cpp
 	tests/network_tests.cpp
@@ -247,6 +251,8 @@ if(MESH_MAZE_BUILD_APP)
 		src/app/save_screens.cpp
 		src/app/score_screens.cpp
 		src/app/company_screens.cpp
+		src/app/versus_screens.cpp
+		src/app/versus_hud.cpp
 		src/app/graphics_screen.cpp
 		src/app/scene_builder.cpp
 		src/app/screens.cpp

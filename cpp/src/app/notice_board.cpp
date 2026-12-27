@@ -96,6 +96,26 @@ std::string describeWeapon(Weapon weapon) {
 	}
 }
 
+// Lo que en un todos contra todos se cuenta de otra manera: ni hay vigilantes, ni nada se acaba para siempre.
+std::string describeInVersus(ItemKind kind) {
+	switch (kind) {
+	case ItemKind::Invisibility:
+		return tr("You are hard to see for a while");
+	case ItemKind::Medikit:
+		return tr("A medikit: you get two hearts back");
+	case ItemKind::Heart:
+		return tr("All your hearts, and one more than usual!");
+	case ItemKind::Armor:
+		return tr("An armor: it takes the next blow for you");
+	case ItemKind::Strength:
+		return tr("Four times the strength for a while");
+	case ItemKind::Fountain:
+		return tr("You drink, and get one heart back");
+	default:
+		return "";
+	}
+}
+
 std::string describeItem(ItemKind kind) {
 	switch (kind) {
 	case ItemKind::Idol:
@@ -148,6 +168,13 @@ void NoticeBoard::start() {
 void NoticeBoard::showCaught(Harm harm) {
 	m_caughtBy = harm;
 	m_caughtLeft = kCaughtSeconds;
+	m_fallText.clear();
+}
+
+void NoticeBoard::showFall(const std::string& text) {
+	m_fallText = text;
+	m_caughtLeft = kCaughtSeconds;
+	m_hurtLeft = 0;
 }
 
 void NoticeBoard::showHurt(Harm harm) {
@@ -339,7 +366,7 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("There is no way to the exit from here"), 1);
 	} else if (m_caughtLeft > 0) {
 		flash(m_caughtLeft - kCaughtSeconds + 0.8, 0.6);
-		show(describeEnd(m_caughtBy, m_partner), m_caughtLeft);
+		show(m_fallText.empty() ? describeEnd(m_caughtBy, m_partner) : m_fallText, m_caughtLeft);
 	} else if (m_hurtLeft > 0) {
 		flash(m_hurtLeft - kHurtSeconds + 0.5, 0.7);
 		show(describeHurt(m_hurtBy, session.hearts(), m_partner), m_hurtLeft);
@@ -364,7 +391,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 	} else if (m_itemLeft > 0 && m_item == ItemKind::Survivor && !session.needsRescue()) {
 		show(tr("Everybody is with you: the exit is open"), m_itemLeft);
 	} else if (m_itemLeft > 0) {
-		show(describeItem(m_item), m_itemLeft);
+		const std::string text = session.isVersus() ? describeInVersus(m_item) : "";
+		show(text.empty() ? describeItem(m_item) : text, m_itemLeft);
 	} else if (m_leftLeft > 0) {
 		show(tr("You don't need it now: it stays here for later"), m_leftLeft);
 	} else if (m_closedLeft > 0 && session.needsRescue()) {

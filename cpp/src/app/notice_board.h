@@ -19,6 +19,7 @@ public:
 	// Al empezar un nivel: quita lo que hubiera y enseña su consejo.
 	void start();
 	void showCaught(Harm harm); // lo ha mandado al principio
+	void showFall(const std::string& text); // o, en un todos contra todos, quién lo ha derribado
 	void showHurt(Harm harm);	// le ha quitado corazones
 	void showPartner(const std::string& name) { m_partner = name; } // de quién habla Harm::Partner
 	void showAmbush();
@@ -52,6 +53,7 @@ private:
 	double m_caughtLeft = 0;
 	double m_hurtLeft = 0;
 	Harm m_caughtBy = Harm::Guard;
+	std::string m_fallText;
 	Harm m_hurtBy = Harm::Spider;
 	std::string m_partner;
 	double m_fireLeft = 0;

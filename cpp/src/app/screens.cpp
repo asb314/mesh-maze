@@ -4,6 +4,7 @@
 #include "app/hud.h"
 #include "app/palette.h"
 #include "app/text_file.h"
+#include "app/versus_hud.h"
 #include "core/language.h"
 
 #include <algorithm>
@@ -125,7 +126,7 @@ void App::openScreen(Screen screen) {
 	if (screen != Screen::Playing && screen != Screen::Map) {
 		m_replay.reset();
 	}
-	const Screen withoutSession[] = {Screen::Title, Screen::OwnLevels, Screen::OwnLevel, Screen::Recordings, Screen::OneRecording, Screen::Company, Screen::Join, Screen::Address, Screen::NetworkTest, Screen::Lobby};
+	const Screen withoutSession[] = {Screen::Title, Screen::OwnLevels, Screen::OwnLevel, Screen::Recordings, Screen::OneRecording, Screen::Company, Screen::Join, Screen::Address, Screen::NetworkTest, Screen::Lobby, Screen::Arenas};
 	if (std::find(std::begin(withoutSession), std::end(withoutSession), screen) != std::end(withoutSession)) {
 		m_session.reset();
 		if (m_company) {
@@ -258,6 +259,9 @@ void App::buildMenu() {
 		break;
 	case Screen::Lobby:
 		buildLobbyMenu();
+		break;
+	case Screen::Arenas:
+		buildArenasMenu();
 		break;
 	case Screen::Help:
 	case Screen::NetworkTest:
@@ -741,11 +745,15 @@ void App::saveMaze() {
 
 // ¿Se enseña el laberinto al lado del menú, y no detrás?
 bool App::showsMazeAside() const {
-	return m_screen == Screen::OwnLevel || m_screen == Screen::OneRecording;
+	return m_screen == Screen::OwnLevel || m_screen == Screen::OneRecording || m_screen == Screen::Arenas;
 }
 
-// Detrás de los menús gira un laberinto: el del nivel propio o la grabación que se mira o, si no, uno cualquiera.
+// Detrás de los menús gira un laberinto: el del nivel propio, la grabación o la arena que se mira o, si no, uno cualquiera.
 void App::showBackdrop() {
+	if (m_screen == Screen::Arenas) {
+		m_backdrop = std::make_unique<Session>(createChosenArena(), 1, PartyRules{.isVersus = true});
+		return;
+	}
 	const LevelFile* file = m_screen == Screen::OwnLevel ? m_library.find(m_ownPath) : nullptr;
 	if (file && file->isReadable) {
 		m_backdrop = std::make_unique<Session>(file->blueprint);
@@ -782,7 +790,7 @@ void App::drawScreen() {
 		drawHelp();
 		break;
 	case Screen::Won:
-		drawWon();
+		m_session->isVersus() ? drawVersusResult() : drawWon();
 		break;
 	case Screen::OwnLevels:
 		drawOwnLevels();
@@ -820,6 +828,9 @@ void App::drawScreen() {
 	case Screen::Lobby:
 		drawLobby();
 		break;
+	case Screen::Arenas:
+		drawArenas();
+		break;
 	case Screen::EditorExit:
 		m_canvas.drawText(tr("There are unsaved changes"), 40, middle, 170, palette::kText, Align::Center);
 		m_menu.placeRows(middle, 270, 360);
@@ -829,6 +840,11 @@ void App::drawScreen() {
 		m_canvas.drawText(tr("Paused"), 48, middle, 120, palette::kText, Align::Center);
 		if (isInCompany() && !isLeftAlone()) {
 			m_canvas.drawText(tr("The game goes on. Still playing: {}", listOthers()), 19, middle, 178, palette::kTextDim, Align::Center);
+		}
+		if (m_session->isVersus()) {
+			m_menu.placeRows(middle, drawStandings(m_canvas, *m_session, namesInGame(), 214) + 14, 360);
+			m_menu.drawRows(m_canvas);
+			break;
 		}
 		m_menu.placeRows(middle, 206, 360, 616);
 		m_menu.drawRows(m_canvas);

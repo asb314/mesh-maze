@@ -62,6 +62,14 @@ struct Player {
 	std::array<double, kPowerCount> powerLeft = {};
 	double truce = 0; // segundos que faltan para que otra persona pueda volver a herirla
 
+	// En un todos contra todos (versus.h).
+	int points = 0;
+	int falls = 0;
+	double shield = 0;						// segundos que le quedan a salvo, recién aparecida
+	int foe = -1;							// quién la ha herido, con qué, y cuánto le queda para que su caída sea cosa suya
+	ItemKind foeWeapon = ItemKind::Pistol;
+	double blame = 0;
+
 	// Lo que lleva.
 	bool hasArmor = false;
 	bool hasMask = false;

@@ -4,6 +4,7 @@
 #include "app/palette.h"
 #include "app/scene_builder.h"
 #include "app/text_file.h"
+#include "app/versus_hud.h"
 #include "core/blueprint_text.h"
 #include "core/daily.h"
 #include "core/hearing.h"
@@ -117,13 +118,19 @@ void App::startLevel(int levelIndex) {
 	startSession(blueprint);
 }
 
-void App::startFreeMaze() {
-	// Semilla de cinco letras al azar. Sale en el marcador; en la versión web, la misma semilla con el
-	// mismo tamaño da el mismo laberinto, si no lleva vigilantes ni puertas.
+// Cinco letras al azar.
+std::string App::createSeed() {
 	std::string seed;
 	for (int i = 0; i < 5; ++i) {
 		seed += static_cast<char>('a' + SDL_rand(26));
 	}
+	return seed;
+}
+
+void App::startFreeMaze() {
+	// La semilla sale en el marcador; en la versión web, la misma con el mismo tamaño da el mismo laberinto, si no lleva vigilantes ni
+	// puertas.
+	const std::string seed = createSeed();
 	Level& custom = m_progress.freeMaze;
 	custom.seed = seed;
 	custom.crystals = custom.size;
@@ -229,7 +236,9 @@ void App::answerEditor() {
 
 void App::startSession(const Blueprint& blueprint) {
 	if (isTogether() && m_origin != Origin::Test) { // en compañía, los empieza quien ha creado la partida, y para todas
-		if (const auto maze = m_company->start({m_origin == Origin::Campaign ? m_levelIndex : -1, blueprint, m_progress.settings.hasFriendlyFire})) {
+		PartyRules rules = m_progress.party;
+		rules.isVersus = m_origin == Origin::Arena;
+		if (const auto maze = m_company->start({m_origin == Origin::Campaign ? m_levelIndex : -1, blueprint, rules})) {
 			beginTogether(*maze);
 		}
 		return;
@@ -282,8 +291,8 @@ void App::raiseWalls(const Session& session) {
 }
 
 // Lo que hace falta para jugar un laberinto y también para ver una grabación. Si juegan varias personas, `me` es la que se maneja aquí.
-void App::prepareSession(const Blueprint& blueprint, int players, int me, bool hasFriendlyFire) {
-	m_session = std::make_unique<Session>(blueprint, players, hasFriendlyFire);
+void App::prepareSession(const Blueprint& blueprint, int players, int me, const PartyRules& rules) {
+	m_session = std::make_unique<Session>(blueprint, players, rules);
 	m_session->watch(me);
 	m_song = blueprint.seed;
 	m_sounds.setMusic(m_progress.settings.musicStyle, m_song);
@@ -305,6 +314,8 @@ void App::listenAnew() {
 	m_talk = {};
 	m_cries.emplace(*m_session);
 	m_things.emplace(*m_session);
+	m_fallsSeen = 0;
+	m_stridesHeard.assign(static_cast<std::size_t>(m_session->playerCount()), 0);
 }
 
 // Todo lo que hace quien juega pasa por aquí, y así queda grabado. Mientras ve una grabación no manda nada.
@@ -422,6 +433,8 @@ std::string App::sessionTitle() const {
 		return numberOf(m_levelIndex) + " · " + tr(blueprint.name);
 	case Origin::Random:
 		return tr(blueprint.name) + " · " + blueprint.seed;
+	case Origin::Arena:
+		return tr(blueprint.name);
 	case Origin::Daily:
 		return tr("Maze of the day") + (" · " + m_day);
 	case Origin::Test:
@@ -447,6 +460,9 @@ void App::playEvents(double seconds) {
 	}
 	for (const GameEvent event : events) {
 		switch (event) {
+		case GameEvent::MatchOver:
+			m_sounds.play(m_session->standings().front() == m_session->watched() ? Sound::Win : Sound::Caught);
+			break;
 		case GameEvent::Step:
 			m_sounds.play(Sound::Step);
 			break;
@@ -752,14 +768,47 @@ void App::playEvents(double seconds) {
 			closeMap();
 			break;
 		case GameEvent::PartnerHurt:
+			if (m_session->isVersus()) {
+				break; // con el quejido basta: pasa a cada momento
+			}
 			m_notices.showNews(tr("You have hit {}!", nameInGame(m_session->player(m_session->watched()).newsFrom)));
 			break;
 		case GameEvent::PartnerDowned:
+			if (m_session->isVersus()) {
+				m_sounds.play(Sound::Crystal);
+				m_notices.showNews(tr("You have brought {} down! One point more", nameInGame(m_session->player(m_session->watched()).newsFrom)));
+				break;
+			}
 			m_notices.showNews(tr("You have brought {} down: they go back to the start", nameInGame(m_session->player(m_session->watched()).newsFrom)));
 			break;
 		case GameEvent::ExitWaiting:
 			m_sounds.play(Sound::Friend);
 			break;
+		}
+	}
+	if (m_session->isVersus()) {
+		playVersus();
+	}
+}
+
+// Lo que solo pasa todos contra todos: quién ha derribado a quien juega aquí, y los pasos de las demás.
+void App::playVersus() {
+	const int me = m_session->watched();
+	if (const int falls = m_session->player(me).falls; falls != m_fallsSeen) {
+		m_fallsSeen = falls;
+		const int culprit = m_session->player(me).newsFrom;
+		m_notices.showFall(culprit == me ? tr("You have fallen by yourself: one point less") : tr("{} has brought you down!", nameInGame(culprit)));
+	}
+	constexpr double kStride = 0.6; // celdas, como los de quien juega aquí
+	constexpr double kStepsRange = 4;
+	for (int number = 0; number < m_session->playerCount(); ++number) {
+		const Player& player = m_session->player(number);
+		const auto strides = static_cast<int>(player.walked / kStride);
+		if (std::exchange(m_stridesHeard[number], strides) >= strides || number == me || player.isGone || !m_session->hasGravity()) {
+			continue;
+		}
+		if (const Hearing hearing = hearPoint(*m_session, m_session->layout(), player.position, kStepsRange); !isSilent(hearing)) {
+			m_sounds.play(Sound::Step, hearing);
 		}
 	}
 }
@@ -1107,7 +1156,7 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 		break;
 	case SDL_SCANCODE_H:
 	case SDL_SCANCODE_3:
-		if (!m_session->isHintVisible()) {
+		if (!m_session->isHintVisible() && !m_session->isVersus()) {
 			command({Order::Kind::Hint});
 		}
 		break;
@@ -1264,7 +1313,15 @@ void App::goBack() {
 		if (isTogether() && !m_company->isHost()) {
 			break; // espera al próximo
 		}
+		if (m_origin == Origin::Arena) {
+			openArenas();
+			break;
+		}
 		openScreen(m_origin == Origin::Test ? Screen::Editor : Screen::Title);
+		break;
+	case Screen::Arenas:
+		save(); // lo elegido vale para la próxima vez
+		openScreen(Screen::Lobby);
 		break;
 	case Screen::Company:
 		openScreen(Screen::Title);
@@ -1553,7 +1610,7 @@ void App::drawGame(int width, int height) {
 		drawPlaying(camera, hint);
 		if (hasArrow) {
 			drawArrowLabel(m_canvas, *m_session, way, m_arrow);
-		} else {
+		} else if (!m_session->isVersus()) {
 			drawGoalMarker(m_canvas, *m_session, camera); // con la flecha sobra, y la taparía
 		}
 	} else if (m_screen == Screen::Map) {
@@ -1620,9 +1677,9 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 		}
 	}
 	if (isMap) {
-		// Dónde está cada persona.
+		// Dónde está cada persona. Todos contra todos, solo quien mira.
 		for (int number = 0; number < m_session->playerCount(); ++number) {
-			if (const Player& player = m_session->player(number); !player.isGone) {
+			if (const Player& player = m_session->player(number); !player.isGone && (!m_session->isVersus() || number == m_session->watched())) {
 				const Color3& color = m_session->playerCount() > 1 ? palette::kPlayers[number] : palette::kPlayer;
 				scene.addCube(player.position, 0.26, 0, color, 2);
 				scene.addPoint(player.position, color, 0.3);
@@ -1681,12 +1738,10 @@ void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 	drawEscapeAlarm(m_canvas, *m_session);
 	drawStatus(m_canvas, *m_session, sessionTitle());
 	drawGuardMarkers(m_canvas, *m_session, camera);
-	if (isInCompany()) {
-		std::vector<std::string> names;
-		for (int number = 0; number < m_session->playerCount(); ++number) {
-			names.push_back(nameInGame(number));
-		}
-		drawPartnerMarkers(m_canvas, *m_session, names, m_pending / kStepSeconds, camera);
+	if (isInCompany() && m_session->isVersus()) {
+		drawScoreboard(m_canvas, *m_session, namesInGame());
+	} else if (isInCompany()) {
+		drawPartnerMarkers(m_canvas, *m_session, namesInGame(), m_pending / kStepSeconds, camera);
 	}
 	if (m_replay) {
 		drawReplayBar();
@@ -1709,6 +1764,10 @@ void App::drawMap(const std::vector<int>& hint) {
 												: tr("Green: your route · Wheel: floor · {view}: in 3D · {map}: back");
 	}
 	drawStatus(m_canvas, *m_session, sessionTitle());
+	if (isInCompany() && m_session->isVersus()) {
+		drawScoreboard(m_canvas, *m_session, namesInGame());
+		legend = isInControl() ? tr("{view}: in 3D · {map}: back") : tr("{view}: floor by floor · {map}: back");
+	}
 	if (m_replay) {
 		drawReplayBar();
 	} else {
@@ -1749,6 +1808,7 @@ std::string App::describe() const {
 		text += " paso=" + std::to_string(game.steps()) + " paradas=" + std::to_string(game.stalls()) + " adelanto=" + std::to_string(game.lead()) + " ping=" + std::to_string(m_company->ping());
 		for (int number = 0; number < m_session->playerCount(); ++number) {
 			text += " celda" + std::to_string(number) + "=" + std::to_string(m_session->player(number).cell);
+			text += m_session->isVersus() ? " puntos" + std::to_string(number) + "=" + std::to_string(m_session->player(number).points) : "";
 		}
 	}
 	if (m_session) {

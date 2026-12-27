@@ -41,6 +41,7 @@ std::string App::scoreMaze() const {
 		return levelIdOf(m_session->blueprint());
 	case Origin::Random:
 	case Origin::Test:
+	case Origin::Arena:
 		break;
 	}
 	return "";

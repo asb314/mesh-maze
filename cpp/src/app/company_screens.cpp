@@ -79,6 +79,14 @@ std::string App::nameInGame(int number) const {
 	return namePerson(m_company->nameInGame(number), number);
 }
 
+std::vector<std::string> App::namesInGame() const {
+	std::vector<std::string> names;
+	for (int number = 0; number < m_session->playerCount(); ++number) {
+		names.push_back(nameInGame(number));
+	}
+	return names;
+}
+
 // Las demás: las que juegan o, fuera de un laberinto, las que están conectadas.
 std::string App::listOthers() const {
 	std::string names;
@@ -163,13 +171,13 @@ void App::updateCompany(double seconds) {
 // Empieza en todos los ordenadores el mismo laberinto. No se graba, ni hay fantasma, ni valen los trucos.
 void App::beginTogether(const Company::SharedMaze& maze) {
 	if (!m_company->isHost()) {
-		m_origin = maze.level >= 0 ? Origin::Campaign : Origin::Own;
+		m_origin = maze.rules.isVersus ? Origin::Arena : maze.level >= 0 ? Origin::Campaign : Origin::Own;
 		m_levelIndex = maze.level;
 	}
 	m_ghost.reset();
 	m_track = {};
 	m_recording = {};
-	prepareSession(maze.blueprint, m_company->game()->players(), m_company->game()->me(), maze.hasFriendlyFire);
+	prepareSession(maze.blueprint, m_company->game()->players(), m_company->game()->me(), maze.rules);
 }
 
 // Lo que en una partida de una sola persona hace play(). Los pasos los da Lockstep, cuando sabe lo que hacen todas.
@@ -267,12 +275,23 @@ void App::buildLobbyMenu() {
 	std::vector<MenuItem> items;
 	if (isTogether()) {
 		if (m_company->isHost()) {
-			items.push_back({tr("Choose the maze"), [this] { openScreen(Screen::Title); }});
-			items.push_back({tr("Friendly fire"), {}, m_progress.settings.hasFriendlyFire ? tr("Yes") : tr("No"), [this](int) {
-								 m_progress.settings.hasFriendlyFire = !m_progress.settings.hasFriendlyFire;
-								 save();
-								 buildMenu();
-							 }});
+			PartyRules& rules = m_progress.party;
+			const auto flip = [this](bool PartyRules::* rule) {
+				return [this, rule](int) {
+					m_progress.party.*rule = !(m_progress.party.*rule);
+					save();
+					buildMenu();
+				};
+			};
+			if (rules.isVersus) {
+				items.push_back({tr("Choose the arena"), [this] { openArenas(); }});
+			} else {
+				items.push_back({tr("Choose the maze"), [this] { openScreen(Screen::Title); }});
+			}
+			items.push_back({tr("Mode"), {}, rules.isVersus ? tr("Deathmatch") : tr("Cooperative"), flip(&PartyRules::isVersus)});
+			if (!rules.isVersus) {
+				items.push_back({tr("Friendly fire"), {}, rules.hasFriendlyFire ? tr("Yes") : tr("No"), flip(&PartyRules::hasFriendlyFire)});
+			}
 		}
 		items.push_back({tr("Options"), [this] { openAside(Screen::Options); }});
 		items.push_back({tr("How to play"), [this] { openAside(Screen::Help); }});
@@ -304,6 +323,10 @@ void App::buildTogetherTitleMenu() {
 
 // La partida no se para: las demás siguen.
 void App::buildTogetherPausedMenu() {
+	if (m_session->isVersus()) {
+		buildVersusPausedMenu();
+		return;
+	}
 	std::vector<MenuItem> items = {{tr("Continue"), [this] { openScreen(Screen::Playing); }}};
 	if (m_company->isHost()) {
 		items.push_back({tr("Restart"), [this] { restartSession(); }});
@@ -316,6 +339,10 @@ void App::buildTogetherPausedMenu() {
 }
 
 void App::buildTogetherWonMenu() {
+	if (m_session->isVersus()) {
+		buildVersusWonMenu();
+		return;
+	}
 	std::vector<MenuItem> items;
 	if (m_company->isHost()) {
 		const int next = m_origin == Origin::Campaign ? levelAfter(m_levelIndex, m_session->hasTakenSecretExit()) : -1;
@@ -366,9 +393,10 @@ void App::drawCompany() {
 			tr("Up to four people in the same maze, each on their own computer, on the same network."),
 			tr("Keys, doors and crystals are for everybody. The maze ends when everybody is at the exit."),
 			tr("Mind where you shoot: you can hurt each other, too."),
+			tr("Or everybody against everybody, in arenas made for it: whoever creates the game chooses the mode."),
 		}
 	);
-	m_menu.placeRows(m_canvas.width() / 2, 290, 360);
+	m_menu.placeRows(m_canvas.width() / 2, 312, 360);
 	m_menu.drawRows(m_canvas);
 }
 
@@ -577,7 +605,7 @@ void App::drawLobby() {
 		drawHeading(m_company->people().size() < 2 ? tr("There is no connection") : tr("The game is over"), {describeEnd()});
 		break;
 	}
-	m_menu.placeRows(m_canvas.width() / 2, top, 420);
+	m_menu.placeRows(m_canvas.width() / 2, top, 500);
 	m_menu.drawRows(m_canvas);
 }
 

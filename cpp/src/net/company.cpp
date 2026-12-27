@@ -47,6 +47,33 @@ bool takeNames(ByteReader& bytes, std::vector<std::string>& names, int& place) {
 	return bytes.isFine();
 }
 
+// Cómo se juega. La ronda no hace falta: ya va en el mensaje.
+constexpr std::uint8_t kFriendlyFireBit = 1;
+constexpr std::uint8_t kVersusBit = 2;
+constexpr std::uint64_t kMostGoal = 99;
+constexpr std::uint64_t kMostMinutes = 60;
+
+void addRules(ByteWriter& bytes, const PartyRules& rules) {
+	bytes.add(static_cast<std::uint8_t>((rules.hasFriendlyFire ? kFriendlyFireBit : 0) | (rules.isVersus ? kVersusBit : 0)));
+	bytes.addNumber(static_cast<std::uint64_t>(rules.goal));
+	bytes.addNumber(static_cast<std::uint64_t>(rules.minutes));
+}
+
+// Devuelve false si no puede ser.
+bool takeRules(ByteReader& bytes, PartyRules& rules) {
+	const std::uint8_t bits = bytes.take();
+	rules.hasFriendlyFire = (bits & kFriendlyFireBit) != 0;
+	rules.isVersus = (bits & kVersusBit) != 0;
+	const std::uint64_t goal = bytes.takeNumber();
+	const std::uint64_t minutes = bytes.takeNumber();
+	if (goal < 1 || goal > kMostGoal || minutes > kMostMinutes) {
+		return false;
+	}
+	rules.goal = static_cast<int>(goal);
+	rules.minutes = static_cast<int>(minutes);
+	return bytes.isFine();
+}
+
 } // namespace
 
 Company::Company(const std::string& name, bool isHost) : m_name(name), m_isHost(isHost), m_rules(digestOfRules()) {}
@@ -302,13 +329,15 @@ std::optional<Company::SharedMaze> Company::start(const SharedMaze& maze) {
 			bytes.addNumber(static_cast<std::uint64_t>(m_round));
 			addNames(bytes, m_playing, number);
 			bytes.addSigned(maze.level);
-			bytes.add(maze.hasFriendlyFire ? 1 : 0);
+			addRules(bytes, maze.rules);
 			bytes.addText(text);
 			m_connection->send(guest.peer, bytes.bytes(), Connection::Channel::Sure);
 		}
 	}
 	tellPeople();
-	return SharedMaze{maze.level, *blueprint, maze.hasFriendlyFire};
+	SharedMaze shared = {maze.level, *blueprint, maze.rules};
+	shared.rules.round = m_round;
+	return shared;
 }
 
 void Company::stop() {
@@ -372,10 +401,11 @@ bool Company::readMaze(ByteReader& reader) {
 	}
 	const std::int64_t level = reader.takeSigned();
 	maze.level = level >= 0 && level < static_cast<std::int64_t>(campaignLevels().size()) ? static_cast<int>(level) : -1;
-	maze.hasFriendlyFire = reader.take() != 0;
+	const bool hasRules = takeRules(reader, maze.rules);
+	maze.rules.round = round;
 	std::string error;
 	const std::optional<Blueprint> blueprint = readBlueprint(reader.takeText(), error);
-	if (!reader.isFine() || !reader.isOver() || !blueprint || !isPlayable(*blueprint)) {
+	if (!hasRules || !reader.isFine() || !reader.isOver() || !blueprint || !isPlayable(*blueprint)) {
 		return false;
 	}
 	maze.blueprint = *blueprint;

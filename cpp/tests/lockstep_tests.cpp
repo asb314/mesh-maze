@@ -1,4 +1,5 @@
 // Varios ordenadores que juegan la misma partida, unidos por una red de mentira que tarda, se retrasa y pierde paquetes.
+#include "core/arena.h"
 #include "core/blueprint_text.h"
 #include "core/level.h"
 #include "core/random.h"
@@ -29,7 +30,7 @@ struct Computer {
 	PlayerInput input;
 	Look turned; // todo lo que ha girado la cabeza quien juega ahí
 
-	Computer(const Blueprint& plan, int me, int players) : session(plan, players), link(me, players) { session.watch(me); }
+	Computer(const Blueprint& plan, int me, int players, const PartyRules& rules) : session(plan, players, rules), link(me, players) { session.watch(me); }
 };
 
 struct Packet {
@@ -47,12 +48,14 @@ struct Report {
 	double bytes = 0;	 // por segundo, los que manda quien ha creado la partida
 	double guestBytes = 0; // y los de otra cualquiera
 	std::size_t biggest = 0;
+	int falls = 0; // en un todos contra todos
 };
 
 struct Match {
 	int players = 2;
 	double lateStart = 0.2; // cada una empieza un poco más tarde que la anterior
 	double leaveAt = 1e9;	// cuándo se va la última
+	PartyRules rules = {};
 };
 
 // Juegan todas a lo loco.
@@ -60,7 +63,7 @@ Report playTogether(const Blueprint& plan, const Weather& weather, double second
 	constexpr double kScreens[] = {60, 59.3, 60.4, 143.7}; // no hay dos pantallas iguales
 	std::vector<Computer> computers;
 	for (int me = 0; me < match.players; ++me) {
-		computers.emplace_back(plan, me, match.players);
+		computers.emplace_back(plan, me, match.players, match.rules);
 		computers.back().nextFrame = match.lateStart * me;
 		computers.back().frame = 1 / kScreens[me];
 	}
@@ -139,6 +142,9 @@ Report playTogether(const Blueprint& plan, const Weather& weather, double second
 			report.isSame = report.isSame && (here == 0 || there == 0 || here == there); // 0: en ese no se ha mirado
 		}
 	}
+	for (int who = 0; who < match.players; ++who) {
+		report.falls += computers[0].session.player(who).falls;
+	}
 	report.bytes = sent[0] / seconds;
 	report.guestBytes = sent.back() / seconds;
 	return report;
@@ -170,6 +176,19 @@ TEST_CASE("Y tres, o cuatro") {
 		CHECK(report.bytes < 6000 * players);
 		CHECK(report.guestBytes < 10'000); // la última tiene una pantalla muy rápida
 	}
+}
+
+TEST_CASE("Todos contra todos, también con mala red: las mismas caídas y los mismos puntos en todas partes") {
+	const PartyRules rules = {.isVersus = true, .goal = 99, .round = 1};
+	int falls = 0;
+	for (const Arena& arena : listArenas()) {
+		CAPTURE(arena.id);
+		const Report report = playTogether(createArena(arena), {.delay = 0.02, .jitter = 0.02, .loss = 0.05}, 40, std::string("versus-") + arena.id, {.players = 4, .rules = rules});
+		CHECK(report.isSame);
+		CHECK(report.steps > 120 * 34);
+		falls += report.falls;
+	}
+	CHECK(falls >= 5); // a lo loco, pero alguna hay
 }
 
 TEST_CASE("Si una se va, o se le corta la red, las demás siguen con la misma partida") {

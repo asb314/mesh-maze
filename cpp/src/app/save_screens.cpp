@@ -71,6 +71,7 @@ std::string App::sourceOf() const {
 	case Origin::Own:
 		return "own " + levelIdOf(m_session->blueprint());
 	case Origin::Test:
+	case Origin::Arena:
 		break;
 	}
 	return "";

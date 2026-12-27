@@ -61,6 +61,7 @@ enum class Screen {
 	Address,	  // escribir la dirección de una que no sale
 	NetworkTest,  // probar la red: qué ordenadores se ven, y cuánto tardan en contestar
 	Lobby,		  // esperar a que entren, o a que se elija laberinto; también, por qué se ha cortado
+	Arenas,		  // elegir dónde jugar todos contra todos, y a cuántos puntos
 };
 
 // De dónde ha salido el laberinto que se está jugando.
@@ -70,12 +71,13 @@ enum class Origin {
 	Daily, // el laberinto del día
 	Own,
 	Test, // probar el nivel del editor
+	Arena, // todos contra todos, en red
 };
 
 // Junta todas las piezas: recibe el teclado, el ratón y el mando, avanza la partida y manda dibujar.
-// Está en siete ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), replay_screens.cpp (las
+// Está en ocho ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), replay_screens.cpp (las
 // grabaciones), save_screens.cpp (las partidas guardadas), score_screens.cpp (los nombres y las puntuaciones) company_screens.cpp (jugar
-// con otras personas) y graphics_screen.cpp (los ajustes de la pantalla). El editor de niveles va aparte, en EditorScreen.
+// con otras personas), versus_screens.cpp (jugar contra ellas) y graphics_screen.cpp (los ajustes de la pantalla). El editor de niveles va aparte, en EditorScreen.
 class App {
 public:
 	// `savePath` es el fichero del progreso; los niveles propios van en una carpeta a su lado. Vacío, no se
@@ -120,9 +122,11 @@ private:
 	void closeMap();
 	void showBrokenProps();
 	void playRecordings(const std::vector<GameEvent>& events, double seconds);
+	void playVersus();
 	void updateAmbience();
 	static SDL_DateTime now();
 	static std::string today();
+	static std::string createSeed();
 	void startLevel(int levelIndex);
 	void startFreeMaze();
 	void startDailyMaze();
@@ -132,7 +136,7 @@ private:
 	void closeEditor();
 	void startSession(const Blueprint& blueprint);
 	void raiseWalls(const Session& session);
-	void prepareSession(const Blueprint& blueprint, int players = 1, int me = 0, bool hasFriendlyFire = true);
+	void prepareSession(const Blueprint& blueprint, int players = 1, int me = 0, const PartyRules& rules = {});
 	void listenAnew();
 	void command(const Order& order);
 	void playSoundOf(const Order& order);
@@ -279,6 +283,7 @@ private:
 	bool isLeftAlone() const;
 	std::string namePerson(const std::string& name, int number) const;
 	std::string nameInGame(int number) const;
+	std::vector<std::string> namesInGame() const;
 	std::string listOthers() const;
 	void typeAddress(const std::string& text);
 	bool handleAddressKey(SDL_Scancode key);
@@ -299,6 +304,17 @@ private:
 	void drawAddress();
 	void drawNetworkTest();
 	void drawLobby();
+
+	// versus_screens.cpp
+	std::vector<std::string> listArenaIds() const;
+	Blueprint createChosenArena() const;
+	void openArenas();
+	void startArena();
+	void buildArenasMenu();
+	void buildVersusPausedMenu();
+	void buildVersusWonMenu();
+	void drawArenas();
+	void drawVersusResult();
 
 	static constexpr int kFileColumns = 5; // las casillas de «Mis niveles» y de «Grabaciones»
 
@@ -368,6 +384,9 @@ private:
 	std::unique_ptr<NetworkTest> m_networkTest; // mientras se prueba
 	std::string m_ownAddresses;			 // las de este ordenador, para que se las diga
 	std::string m_typedAddress;
+	std::string m_arenaSeed;			 // la de la próxima arena al azar: la que se ve al elegirla
+	int m_fallsSeen = 0;				 // de las caídas de quien juega aquí, las que ya se han contado
+	std::vector<int> m_stridesHeard;	 // cuántos pasos se le han oído a cada persona
 	Talk m_talk;							// quién habla
 	std::optional<CryListener> m_cries;		// quién grita
 	std::optional<ThingListener> m_things; // y qué puertas, ascensores y objetos suenan

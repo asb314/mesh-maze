@@ -2,7 +2,8 @@
 
 The full game, for one person or [up to four over the network](#playing-together): 3D mazes with corridors in all six directions. It has 70 mazes in seven [levels](#levels-and-mazes), with three
 stars each, forty-seven of them drawn by hand; three difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
-[scores with your name](#names-and-scores) and a level editor. It grew out of the [web version](../README.md), which stays separate as a prototype.
+[scores with your name](#names-and-scores), up to four people on the same network, [together](#playing-together) or
+[against each other](#deathmatch), and a level editor. It grew out of the [web version](../README.md), which stays separate as a prototype.
 
 The game starts in English. For Spanish: "Options" → "Language".
 
@@ -315,7 +316,7 @@ Up to four people, as in DOOM, can play the same maze, each on their own compute
 2. The others choose "Play together" → "Join a game", and then the game, which appears with the name of whoever created it and how many
    people there are. If it does not appear, "Type the address" asks for the one that the first computer shows.
 3. The person who created the game sees who has joined, and chooses the mazes, from the usual menu. All of them are open, and the random
-   ones and your own levels will do too.
+   ones and your own levels will do too. Or, with "Mode", they change to a [deathmatch](#deathmatch).
 
 You can join at any time. If they are in the middle of a maze, you enter the next one. If someone leaves, the others carry on without them;
 if it is the person who created the game, it is over for everybody.
@@ -377,6 +378,40 @@ How it works. It is what the original DOOM did, and strategy games like Age of E
 - Every half a second they compare a summary of their games. If one were not the same as the others, it would leave the game and say so.
 
 It is in `src/net`, which knows nothing about windows or menus, and the screens are in `src/app/company_screens.cpp`.
+
+### Deathmatch
+
+Everybody against everybody, as in DOOM. You meet as for [playing together](#playing-together), and whoever created the game changes "Mode" to
+"Deathmatch" and chooses the arena, how many points it takes to win (5, 10, 15, 20 or 30) and how long it lasts (5, 10, 15 or 20 minutes, or
+no limit).
+
+- Bringing someone down is worth one point, with any weapon or with a barrel. Falling by yourself, in the fire or with your own rocket,
+  takes one away. If someone has hurt you in the last five seconds, the point is theirs, even if the maze finishes the job.
+- Whoever gets to the points first wins, or whoever has the most when the time runs out. If there is a tie, it goes on until it is broken.
+- You have five hearts and a pistol. When you fall, you come back at once in another place, far from the others and where they do not see
+  you, if there is one. You leave behind the weapons you had. For two seconds nobody can hurt you, unless you shoot first.
+- A shot takes more hearts the better the weapon, up to three, and there is hardly any truce between one shot and the next.
+- What someone picks up is gone for everybody, and comes back after a while: ammunition and medikits after 20 seconds, weapons after 15, and
+  powers after 45. Barrels, after 30.
+- There is no exit, and no guards, keys or crystals. The map is open from the start, but it does not say where the others are. With the
+  mesh you see through the walls, but not the people behind them. You can hear their steps when they are near.
+- At the top right are the points and, below, who has just brought down whom, and with what.
+
+| Arena | What it is like |
+|---|---|
+| The ring | one floor: a corridor around a hall with four doors and the rocket launcher in the middle |
+| The rooftop | rooms below and a rooftop above, with two lifts and two ladders |
+| The baths | the best things are in the pool, where you are slow, and its middle is [toxic](#toxic-water) |
+| The foundry | the rocket launcher lies between two [crushers](#crushers), and there is a walkway above |
+| In orbit | no gravity: they can come at you from all six sides |
+| Random arena | a new one each time, in three sizes, with gravity or without |
+
+Your [own levels](#the-level-editor) are in the list, too. The guards, keys, crystals and doors with a lock are taken out of them, and if they
+have no weapons, some are put in. Everything else stays: water, fire, traps, teleporters...
+
+None of the arenas in the table has a dead end: it would be a trap for whoever runs away. The best weapon is where you can be reached from
+every side, and you come back [apart from the others and out of their sight](https://developer.valvesoftware.com/wiki/Deathmatch_Map_Design_Theory).
+The points are [those of DOOM](https://doomwiki.org/wiki/Deathmatch). The rules are in `src/core/versus.h`, and the arenas in `src/core/arena.h`.
 
 ### The level editor
 
@@ -1335,7 +1370,7 @@ to be installed. The version is in the first lines of `CMakeLists.txt`.
 2. `src/core/blueprint.h`: the plan of a level, everything that exists before you start playing.
 3. `src/core/session.cpp`: what happens during a run.
 4. `src/app/app.cpp`: how it all comes together in each frame.
-5. `src/net/lockstep.h`: how several computers play the same game.
+5. `src/net/lockstep.h`: how several computers play the same game. And `src/core/versus.h`: how they play against each other.
 6. `src/core/editor.cpp`: what each editor tool does.
 7. `src/render/shaders.h`: how the walls are painted. It is the most technical part.
 

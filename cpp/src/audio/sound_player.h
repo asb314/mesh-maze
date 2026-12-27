@@ -46,6 +46,7 @@ public:
 	SoundPlayer& operator=(const SoundPlayer&) = delete;
 
 	void play(Sound sound);
+	void play(Sound sound, const Hearing& hearing); // desde donde está quien lo hace
 	// Toca una grabación desde donde dice `hearing`. Las frases tienen un canal para ellas: una corta la anterior.
 	void playRecording(const std::string& name, const Hearing& hearing, bool isSpeech = false);
 	void setVolume(int volume); // de todo, de 0 a 10
@@ -73,6 +74,7 @@ private:
 	};
 
 	static void SDLCALL feedMusic(void* music, SDL_AudioStream* stream, int missing, int total);
+	void playFrom(std::vector<float> samples, double loudness, const Hearing& hearing, bool isSpeech);
 	void addEcho(const std::vector<float>& samples);
 	const std::vector<float>& findRecording(const std::string& name);
 

@@ -1,5 +1,6 @@
 #include "net/lockstep.h"
 
+#include "core/arena.h"
 #include "core/level.h"
 #include "core/random.h"
 
@@ -12,7 +13,7 @@ namespace meshmaze {
 
 namespace {
 
-constexpr int kVersion = 3;			   // hay que subirlo cuando cambien los mensajes, o las reglas entre varias personas
+constexpr int kVersion = 4;			   // hay que subirlo cuando cambien los mensajes, o las reglas entre varias personas
 constexpr int kCheckSteps = 60;		   // cada cuántos pasos se hace un resumen: dos por segundo
 constexpr std::size_t kKeptChecks = 16;
 constexpr int kMostAhead = 1000;	   // más pasos por delante no los puede llevar nadie: algo va mal
@@ -126,6 +127,10 @@ std::uint32_t digestOf(const Session& session) {
 		digest.add(player.hearts);
 		digest.add(player.heat);
 		digest.add(player.air);
+		digest.add(player.points);
+	}
+	for (const Item& item : session.items()) {
+		digest.add(static_cast<std::uint64_t>(item.takenBy));
 	}
 	for (const Guard& guard : session.guards()) {
 		digest.add(guard.position());
@@ -147,13 +152,22 @@ std::uint32_t digestOf(const Session& session) {
 }
 
 std::uint32_t digestOfRules() {
+	struct Trial {
+		Blueprint plan;
+		PartyRules rules;
+	};
+	std::vector<Trial> trials;
+	for (std::size_t number = 0; number < campaignLevels().size(); number += 9) {
+		trials.push_back({createBlueprint(campaignLevels()[number]), {}});
+	}
+	for (const Arena& arena : listArenas()) {
+		trials.push_back({createArena(arena), {.isVersus = true}});
+	}
 	Digest digest;
 	digest.add(kVersion);
-	const std::vector<Level>& levels = campaignLevels();
-	for (std::size_t number = 0; number < levels.size(); number += 9) {
-		const Blueprint plan = createBlueprint(levels[number]);
-		Session session(plan, kMostPlayers);
-		Random random("rules-" + levels[number].id);
+	for (const Trial& trial : trials) {
+		Session session(trial.plan, kMostPlayers, trial.rules);
+		Random random("rules-" + trial.plan.seed);
 		std::vector<PlayerInput> inputs(kMostPlayers);
 		Look turns[kMostPlayers];
 		for (int step = 0; step < 120 * 4; ++step) {

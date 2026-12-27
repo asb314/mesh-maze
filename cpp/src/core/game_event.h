@@ -19,6 +19,7 @@ enum class GameEvent {
 	PartnerCaught, PartnerAtExit, PartnerGone, // en compañía: han atrapado a otra persona, ha llegado a la salida o se ha ido (ver Player::newsFrom)
 	ExitWaiting,							   // y ha llegado a la salida, pero falta alguien
 	HurtByPartner, DownedByPartner, PartnerHurt, PartnerDowned, // otra persona le ha dado, o la ha derribado; y al revés
+	MatchOver, // ha terminado un todos contra todos
 };
 
 } // namespace meshmaze

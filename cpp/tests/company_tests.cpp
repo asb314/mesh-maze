@@ -277,7 +277,7 @@ TEST_CASE("Cada persona rescatada sigue a quien la encuentra") {
 TEST_CASE("Un barril que explota le quita vida a las dos") {
 	Blueprint plan = createCorridor({{ItemKind::Pistol, 1}});
 	plan.items.push_back({ItemKind::Barrel, 5});
-	Session session(plan, 2, false); // sin fuego amigo: la segunda está en medio, y pararía los tiros
+	Session session(plan, 2, {.hasFriendlyFire = false}); // sin fuego amigo: la segunda está en medio, y pararía los tiros
 	REQUIRE(send(session, 1, 4));
 	session.turn(std::numbers::pi / 2 - session.look().yaw, 0);
 	while (session.position()[0] < 4.6) {
@@ -362,7 +362,7 @@ namespace {
 
 // La primera persona, con esa arma, a una celda de la segunda y mirándola; las dos, lejos del inicio.
 Session createDuel(ItemKind weapon, bool hasFriendlyFire = true) {
-	Session session(createCorridor({{weapon, 2}, {ItemKind::Ammo, 1}}), 2, hasFriendlyFire);
+	Session session(createCorridor({{weapon, 2}, {ItemKind::Ammo, 1}}), 2, {.hasFriendlyFire = hasFriendlyFire});
 	REQUIRE(send(session, 1, 5));
 	REQUIRE(send(session, 0, 4));
 	const Vec3 way = session.player(1).position - session.position();

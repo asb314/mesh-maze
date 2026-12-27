@@ -14,8 +14,9 @@ struct Barrel {
 	Vec3 position; // en una esquina de su celda, para no estorbar; a media altura
 	State state = State::Whole;
 	double seconds = 0; // los que lleva así
+	int culprit = -1;	// qué persona lo ha encendido, o -1
 
-	void ignite();
+	void ignite(int who = -1);
 };
 
 inline constexpr double kFuseSeconds = 0.22; // lo que arde: en una cadena, se ve cómo revienta uno tras otro

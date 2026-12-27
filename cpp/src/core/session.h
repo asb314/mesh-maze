@@ -22,10 +22,12 @@
 #include "core/movement.h"
 #include "core/player.h"
 #include "core/power.h"
+#include "core/random.h"
 #include "core/secret.h"
 #include "core/spiderling.h"
 #include "core/teleport.h"
 #include "core/trap.h"
+#include "core/versus.h"
 #include "core/water.h"
 #include "core/weapon.h"
 #include "core/window.h"
@@ -58,6 +60,8 @@ struct Item {
 	int cell = 0;
 	Vec3 position; // en medio de su celda o, si estaba dentro de una caja, donde ha caído
 	unsigned takenBy = 0; // quién lo ha cogido ya, un bit cada persona (ver Session::hasTaken)
+	bool isLoose = false; // estaba dentro de una caja: en un todos contra todos, no vuelve a salir
+	double returnLeft = 0; // y lo demás, sí: los segundos que faltan
 };
 
 // Donde acaba de dar una bala: una chispa o, si ha dado a alguien, sangre. También, el polvo de una pared que cae.
@@ -75,9 +79,9 @@ inline constexpr double kDrawSeconds = 0.3;	 // lo que se tarda en sacar otra ar
 // Es solo lógica: no dibuja ni lee el teclado, y por eso se puede probar sin abrir una ventana.
 class Session {
 public:
-	// `players` es cuántas personas juegan a la vez, en cooperativo: la salida es para cuando han llegado todas. Con `hasFriendlyFire`, lo
-	// que dispara una también hiere a las demás, como en DOOM.
-	explicit Session(const Blueprint& blueprint, int players = 1, bool hasFriendlyFire = true);
+	// `players` es cuántas personas juegan a la vez. Lo normal es que jueguen juntas: la salida es para cuando han llegado todas. Todas contra
+	// todas no hay salida, y se gana por puntos (versus.h).
+	explicit Session(const Blueprint& blueprint, int players = 1, const PartyRules& rules = {});
 	explicit Session(const Level& level) : Session(createBlueprint(level)) {}
 
 	// Avanza la partida un instante, con lo que hace cada persona. Conviene que `seconds` sea siempre el mismo (ver App::update).
@@ -94,6 +98,18 @@ public:
 	// La persona a la que se mira se va a mitad de la partida: sigue sin ella. Lo que era de todos se lo queda la más cercana. La primera no
 	// se puede ir: es la que ha creado la partida.
 	void leave();
+	const PartyRules& rules() const { return m_rules; }
+
+	// Lo de un todos contra todos.
+	bool isVersus() const { return m_rules.isVersus; }
+	// Cuáles son las personas, de la que va primera a la última. Con los mismos puntos, antes la que menos ha caído; las que se han ido, al final.
+	std::vector<int> standings() const;
+	// ¿Van las dos primeras con los mismos puntos? Entonces, al acabarse el tiempo, se sigue.
+	bool isTied() const;
+	double secondsLeft() const { return std::max(0.0, 60.0 * m_rules.minutes - m_seconds); }
+	bool isSuddenDeath() const { return isVersus() && m_rules.minutes > 0 && secondsLeft() <= 0 && !m_finished; }
+	const std::vector<Fall>& falls() const { return m_falls; } // las últimas
+
 	// ¿Está en la salida, esperando a que lleguen los demás? Ahí no le pasa nada.
 	bool isWaiting() const { return playerCount() > 1 && me().isAtExit && !isExitClosed(); }
 
@@ -149,7 +165,7 @@ public:
 	int hearts() const { return me().hearts; }
 	bool hasHearts() const { return m_hasHearts || me().hearts > fullHearts(); }
 	// Con los que empieza, según la dificultad, y los que puede llegar a tener.
-	int fullHearts() const { return m_traits.hearts; }
+	int fullHearts() const { return isVersus() ? kVersusHearts : m_traits.hearts; }
 	int mostHearts() const { return fullHearts() + 1; }
 	// Lleva una armadura: el próximo golpe se lo lleva ella.
 	bool hasArmor() const { return me().hasArmor; }
@@ -325,7 +341,13 @@ private:
 	void placeGuards();
 	void placeThings(const CornerList& corners);
 	void placeCharacters(const CornerList& corners);
+	Player newcomer() const;
+	void standAt(int cell);
 	void standAtStart();
+	void appear(int placed);
+	void fall(GameEvent reason);
+	void blame(int culprit, ItemKind weapon);
+	void stepVersus(double seconds);
 	void leaveWalls();
 	void lookAtOpening();
 	void move(const PlayerInput& input, double seconds);
@@ -380,15 +402,15 @@ private:
 	void sendToStart(GameEvent reason);
 	void releaseHunters();
 	bool isUntouchable() const { return m_cheats.has(Cheat::God) || m_cheats.has(Cheat::Flight); }
-	bool isSafe() const { return me().cell == m_maze.start || isUntouchable() || isWaiting(); }
+	bool isSafe() const { return (!isVersus() && me().cell == m_maze.start) || me().shield > 0 || isUntouchable() || isWaiting(); }
 	void shoot();
 	void launch(Weapon weapon);
 	void smash(const Missile& bottle, int target);
 	bool strikeWith(Weapon weapon);
-	std::optional<GameEvent> hurtTarget(int target, int damage, bool isBlow);
+	std::optional<GameEvent> hurtTarget(int target, int damage, bool isBlow, int shooter);
 	int playerAt(int target) const;
 	bool canShoot(int shooter, int number) const;
-	void shootPartner(int number, int shooter, int damage);
+	void shootPartner(int number, int shooter, int damage, ItemKind weapon);
 	int damageOf(Weapon weapon) const;
 	std::vector<Hit> traceWeapon(Weapon weapon) const;
 	std::vector<Target> listTargets(int shooter) const;
@@ -398,7 +420,7 @@ private:
 	void breakProp(FragileProp& prop);
 	void breakMirrorAt(const Vec3& point);
 	void stepBarrels(double seconds);
-	void explode(const Vec3& position, int shooter = -1);
+	void explode(const Vec3& position, int culprit, ItemKind weapon);
 	void breakWall(Secret& secret);
 	void openSecret(const Secret& secret);
 	void makeNoise(int cell, int reach);
@@ -412,6 +434,8 @@ private:
 	void chooseRescue();
 	Light lightHere() const { return m_lights[me().cell]; }
 
+	PartyRules m_rules;
+	Random m_luck; // en un todos contra todos, para elegir dónde se aparece; en lo demás, nada depende de la suerte
 	Blueprint m_blueprint;
 	SkillTraits m_traits;
 	Maze m_layout;
@@ -424,7 +448,8 @@ private:
 	double m_age = 0; // segundos desde que empezó, también antes de que eche a andar
 	std::vector<Player> m_players;
 	int m_who = 0; // a cuál se mira
-	bool m_hasFriendlyFire = true;
+	std::vector<int> m_spots; // en qué celdas se puede aparecer, en un todos contra todos
+	std::vector<Fall> m_falls;
 	std::vector<Lock> m_locks;
 	std::vector<Door> m_doors;
 	std::vector<Secret> m_secrets;

@@ -451,19 +451,20 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor, cons
 		}
 	}
 
-	if (isHere(maze.start) && marks.session) {
+	const auto isEnd = [&](int cell) { return isHere(cell) && !(marks.session && marks.session->isVersus()); }; // en un todos contra todos no hay inicio ni salida
+	if (isEnd(maze.start) && marks.session) {
 		// En la partida, un aro: con la flecha parecería el jugador.
 		const Rect box = middleOf(maze.start, 0.5f);
 		const float edge = box.w * 0.16f;
 		canvas.fillRect(box, palette::kGreen, box.w / 2);
 		canvas.fillRect({box.x + edge, box.y + edge, box.w - 2 * edge, box.h - 2 * edge}, palette::kDark, box.w / 2 - edge);
-	} else if (isHere(maze.start)) {
+	} else if (isEnd(maze.start)) {
 		const Rect box = middleOf(maze.start, 0.56f);
 		canvas.fillRect(box, palette::kGreen, box.w / 2);
 		canvas.drawTextIn(box, "▶", box.w * 0.6f, palette::kDark);
 	}
 	for (const auto& [exit, color] : {std::pair{maze.exit, palette::kGold}, {plan.secretExit, toRgba(palette::kSecret, 1)}}) {
-		if (isHere(exit)) {
+		if (isEnd(exit)) {
 			const Rect box = middleOf(exit, 0.56f);
 			canvas.fillRect(box, color, box.w * 0.2f);
 			canvas.drawTextIn(box, "⚑", box.w * 0.75f, palette::kDark);

@@ -199,12 +199,14 @@ std::string Progress::toText() const {
 	if (!partnerAddress.empty()) {
 		text << "partner " << partnerAddress << '\n';
 	}
+	text << "friendlyfire " << party.hasFriendlyFire << '\n';
+	text << "versus " << party.isVersus << ' ' << party.goal << ' ' << party.minutes << '\n';
+	text << "arena " << static_cast<int>(arenaSize) << ' ' << arena << '\n';
 	text << "language " << static_cast<int>(settings.language) << '\n';
 	text << "volume " << settings.volume << '\n';
 	text << "music " << settings.music << '\n';
 	text << "musicstyle " << static_cast<int>(settings.musicStyle) << '\n';
 	text << "voices " << settings.voices << '\n';
-	text << "friendlyfire " << settings.hasFriendlyFire << '\n';
 	text << "mouse " << settings.mouseSpeed << '\n';
 	text << "invert " << settings.invertMouse << '\n';
 	text << "fullscreen " << settings.fullscreen << '\n';
@@ -277,6 +279,15 @@ Progress Progress::fromText(const std::string& text) {
 			words >> progress.partnerAddress;
 			continue;
 		}
+		if (name == "arena") {
+			int size = 0;
+			std::string arena;
+			if (words >> size && std::getline(words >> std::ws, arena)) {
+				progress.arenaSize = static_cast<ArenaSize>(std::clamp(size, 0, kArenaSizeCount - 1));
+				progress.arena = arena;
+			}
+			continue;
+		}
 		// El resto son números. Se leen todos y se ajustan a lo permitido.
 		std::vector<int> values;
 		for (int value = 0; words >> value;) {
@@ -297,7 +308,11 @@ Progress Progress::fromText(const std::string& text) {
 		} else if (name == "voices") {
 			settings.voices = value != 0;
 		} else if (name == "friendlyfire") {
-			settings.hasFriendlyFire = value != 0;
+			progress.party.hasFriendlyFire = value != 0;
+		} else if (name == "versus" && values.size() >= 3) {
+			progress.party.isVersus = value != 0;
+			progress.party.goal = stepIn(kGoals, values[1], 0);
+			progress.party.minutes = stepIn(kMinutes, values[2], 0);
 		} else if (name == "mouse") {
 			settings.mouseSpeed = std::clamp(value, 1, 10);
 		} else if (name == "invert") {

@@ -27,7 +27,8 @@ const char* nameSkill(Skill skill);
 // «2 vigilantes · 1 araña», o vacío si no hay.
 std::string describeGuards(const Blueprint& blueprint);
 
-// Nombre del nivel, vigilantes, reloj, cristales, llaves y, si hay arañas, corazones, en la parte de arriba.
+// Nombre del nivel, vigilantes, reloj, cristales, llaves y, si hay arañas, corazones, en la parte de arriba. Todos contra todos, lo que queda de
+// partida y los corazones; los puntos van aparte (versus_hud.h).
 void drawStatus(Canvas& canvas, const Session& session, const std::string& title);
 
 // Etiqueta que señala la salida. Si queda fuera de la pantalla, se pega al borde.
@@ -51,7 +52,7 @@ Rgba arrowColor(const Session& session, const std::vector<int>& way);
 void drawPowers(Canvas& canvas, const Session& session);
 // Lo que le queda a un jefe, arriba, desde que ha visto al jugador.
 void drawBossBar(Canvas& canvas, const Session& session);
-// En los últimos segundos de la cuenta atrás, los bordes de la pantalla laten en rojo.
+// En los últimos segundos de la cuenta atrás, o de un todos contra todos, los bordes de la pantalla laten en rojo.
 void drawEscapeAlarm(Canvas& canvas, const Session& session);
 
 // Lo mismo para cada vigilante que persigue al jugador, en rojo: avisa de por dónde viene. En naranja, los que han oído un

@@ -2,6 +2,7 @@
 
 #include "core/blueprint.h"
 #include "core/player.h"
+#include "core/versus.h"
 #include "net/connection.h"
 #include "net/finder.h"
 #include "net/lockstep.h"
@@ -13,7 +14,7 @@
 
 namespace meshmaze {
 
-// Hasta cuatro personas que juegan juntas, cada una en su ordenador. Una crea la partida y elige los laberintos; las demás se unen, y sus
+// Hasta cuatro personas que juegan juntas o todas contra todas, cada una en su ordenador. Una crea la partida y elige los laberintos; las demás se unen, y sus
 // ordenadores solo hablan con el de ella. Si alguien se va, las demás siguen; si se va quien la ha creado, se acaba para todas.
 //
 // Se puede entrar en cualquier momento, pero a jugar se empieza con el siguiente laberinto: el que ya está a medias no cambia de número de
@@ -60,7 +61,7 @@ public:
 	struct SharedMaze {
 		int level = -1; // cuál es de la campaña, o -1: así cada una ve el título en su idioma
 		Blueprint blueprint;
-		bool hasFriendlyFire = true; // ver Session
+		PartyRules rules = {};
 	};
 	// Solo quien ha creado la partida. Empieza de cero, aunque estuvieran con otro, y juegan las que estén en este momento.
 	std::optional<SharedMaze> start(const SharedMaze& maze);

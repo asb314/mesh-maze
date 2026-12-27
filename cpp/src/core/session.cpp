@@ -3,6 +3,7 @@
 #include "core/pilot.h"
 
 #include "core/ambush.h"
+#include "core/arena.h"
 #include "core/escape.h"
 #include "core/fog.h"
 #include "core/fountain.h"
@@ -14,6 +15,8 @@
 #include <algorithm>
 #include <limits>
 #include <numbers>
+#include <numeric>
+#include <tuple>
 #include <utility>
 
 namespace meshmaze {
@@ -101,8 +104,8 @@ double speedOf(MissileKind kind) {
 
 } // namespace
 
-Session::Session(const Blueprint& blueprint, int players, bool hasFriendlyFire)
-	: m_blueprint(blueprint), m_traits(traitsOf(blueprint.skill)), m_layout(layoutWithoutSecrets(blueprint)), m_roads(m_layout), m_maze(m_layout), m_plannedLights(lightsOf(blueprint)), m_lights(m_plannedLights), m_discovery(m_layout.cellCount()) {
+Session::Session(const Blueprint& blueprint, int players, const PartyRules& rules)
+	: m_rules(rules), m_luck("aparecer:" + std::to_string(rules.round) + ":" + blueprint.seed), m_blueprint(blueprint), m_traits(traitsOf(blueprint.skill)), m_layout(layoutWithoutSecrets(blueprint)), m_roads(m_layout), m_maze(m_layout), m_plannedLights(lightsOf(blueprint)), m_lights(m_plannedLights), m_discovery(m_layout.cellCount()) {
 	for (int color = 0; color < kMaxDoors; ++color) {
 		const LockPlan& lock = blueprint.locks[color];
 		if (lock.hasDoor() && lock.hasKey()) {
@@ -125,8 +128,7 @@ Session::Session(const Blueprint& blueprint, int players, bool hasFriendlyFire)
 	std::replace(m_lights.begin(), m_lights.end(), Light::Flickering, m_flicker);
 	closeWater(m_roads, blueprint);
 	const bool hasWeapons = std::any_of(blueprint.items.begin(), blueprint.items.end(), [](const ItemPlan& item) { return isWeapon(item.kind); });
-	m_hasFriendlyFire = hasFriendlyFire;
-	m_hasHearts = blueprint.takesHearts() || (players > 1 && hasFriendlyFire && hasWeapons);
+	m_hasHearts = blueprint.takesHearts() || isVersus() || (players > 1 && rules.hasFriendlyFire && hasWeapons);
 	m_players.resize(players);
 	if (hasGravity()) {
 		for (Maze* maze : {&m_layout, &m_roads, &m_maze, &m_walls}) {
@@ -160,25 +162,46 @@ Session::Session(const Blueprint& blueprint, int players, bool hasFriendlyFire)
 	for (const int cell : blueprint.crystals) {
 		m_crystals.push_back({cell});
 	}
-	for (Player& player : m_players) {
-		player.hearts = fullHearts();
-		player.hasFlashlight = blueprint.flashlight < 0;
-		player.hasMask = startsWithMask(blueprint);
-	}
+	std::fill(m_players.begin(), m_players.end(), newcomer());
 	m_idol = blueprint.idolCell();
 	m_targetSeconds = targetFor(m_maze, m_locks, blueprint.guards, m_idol, blueprint.survivorCells());
 	m_visited.assign(m_maze.links.size(), false);
 	m_crossed.assign(m_maze.links.size(), 0);
-	m_visited[m_maze.start] = true;
-	m_discovery.enter(m_maze.start);
+	if (isVersus()) { // el laberinto se conoce desde el principio, y la partida ya ha empezado
+		m_discovery.learn(m_layout);
+		m_started = true;
+	} else {
+		m_visited[m_maze.start] = true;
+		m_discovery.enter(m_maze.start);
+	}
 	const CornerList corners = listTakenCorners(blueprint);
 	placeThings(corners);
 	placeGuards();
 	placeCharacters(corners);
+	if (isVersus()) {
+		m_spots = listSpots(blueprint);
+		forEach([&] { appear(m_who); });
+		return;
+	}
 	forEach([&] {
 		standAtStart();
 		chooseRescue();
 	});
+}
+
+// Con lo que empieza cada persona y, en un todos contra todos, también cada vez que vuelve.
+Player Session::newcomer() const {
+	Player player;
+	player.hearts = fullHearts();
+	player.hasFlashlight = m_blueprint.flashlight < 0;
+	player.hasMask = startsWithMask(m_blueprint);
+	if (isVersus()) {
+		constexpr auto kPistol = static_cast<std::size_t>(Weapon::Pistol);
+		player.hasWeapon[kPistol] = true;
+		player.ammo[kPistol] = 2 * traitsOf(Weapon::Pistol).loaded;
+		player.shield = kShieldSeconds;
+	}
+	return player;
 }
 
 void Session::forEach(const std::function<void()>& act) {
@@ -246,13 +269,18 @@ void Session::leave() {
 	releaseHunters();
 }
 
+void Session::standAt(int cell) {
+	me().cell = cell;
+	me().walker = {};
+	me().walker.position = standIn(m_maze, cell);
+	me().position = hasGravity() ? me().walker.position : centerOf(m_maze.cellOf(cell));
+	me().previous = me().position;
+	lookAtOpening();
+}
+
 // Al empezar, y cada vez que lo atrapa un vigilante.
 void Session::standAtStart() {
-	me().cell = m_maze.start;
-	me().walker = {};
-	me().walker.position = standIn(m_maze, me().cell);
-	me().position = hasGravity() ? me().walker.position : centerOf(m_maze.cellOf(me().cell));
-	lookAtOpening();
+	standAt(m_maze.start);
 	if (m_who > 0) { // al lado de la primera, y no en el mismo sitio, si cabe: a la derecha, a la izquierda, detrás...
 		constexpr double kApart = 0.24;
 		const Basis basis = basisOf({me().look.yaw, 0});
@@ -260,12 +288,11 @@ void Session::standAtStart() {
 		for (std::size_t i = 0; i < std::size(sides); ++i) {
 			const Vec3 beside = me().position + sides[(m_who - 1 + i) % std::size(sides)];
 			if (!hitsWall(m_walls, beside, hasGravity() ? kWalkBody : kFlyBody) && !(m_maze.hasLink(me().cell, Down) && isInHatch(beside))) {
-				me().position = me().walker.position = beside;
+				me().position = me().previous = me().walker.position = beside;
 				break;
 			}
 		}
 	}
-	me().previous = me().position;
 }
 
 void Session::placeAt(const Vec3& position, const Look& look, bool hasLight) {
@@ -399,7 +426,12 @@ void Session::stepAll(std::span<const PlayerInput> inputs, double seconds) {
 	touchDoors(seconds);
 	raiseSecrets(seconds);
 	stepCrushers(seconds);
-	forEach([&] { m_discovery.look(m_walls, hasGravity(), me().position, me().look, m_lights, m_blueprint, me().isFlashlightOn || isFlashing() || hasPower(Power::NightVision)); });
+	forEach([&] {
+		if (isVersus()) {
+			return; // ya lo conocen entero
+		}
+		m_discovery.look(m_walls, hasGravity(), me().position, me().look, m_lights, m_blueprint, me().isFlashlightOn || isFlashing() || hasPower(Power::NightVision));
+	});
 	stepCharacters(seconds);
 	for (Player& player : m_players) {
 		player.shotAge += seconds;
@@ -430,6 +462,9 @@ void Session::stepAll(std::span<const PlayerInput> inputs, double seconds) {
 			tellAll(GameEvent::BossFallen);
 		}
 		m_hadBoss = boss() != nullptr;
+	}
+	if (isVersus()) {
+		stepVersus(seconds);
 	}
 	m_who = watched;
 }
@@ -471,7 +506,7 @@ void Session::touchPlace(double seconds) {
 
 void Session::stepGuards(double seconds) {
 	std::vector<bool> isCaught(m_players.size(), false);
-	forEach([&] { me().hearts = me().cell == m_maze.start ? std::max(me().hearts, fullHearts()) : me().hearts; });
+	forEach([&] { me().hearts = me().cell == m_maze.start && !isVersus() ? std::max(me().hearts, fullHearts()) : me().hearts; });
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
 		Guard& guard = m_guards[i];
 		if (canRise(guard)) {
@@ -695,7 +730,7 @@ void Session::stepMissiles(double seconds) {
 			if (const int partner = playerAt(hit.target); partner >= 0) {
 				partners.emplace_back(partner, missile);
 				m_impacts.push_back({missile.position, true});
-			} else if (const std::optional<GameEvent> event = hurtTarget(hit.target, missile.damage, false)) {
+			} else if (const std::optional<GameEvent> event = hurtTarget(hit.target, missile.damage, false, missile.shooter)) {
 				tellAll(*event);
 				m_impacts.push_back({missile.position, true});
 			}
@@ -720,10 +755,10 @@ void Session::stepMissiles(double seconds) {
 		}
 	});
 	for (const auto& [partner, missile] : partners) {
-		shootPartner(partner, missile.shooter, missile.damage);
+		shootPartner(partner, missile.shooter, missile.damage, ItemKind::Plasma);
 	}
 	for (const auto& [point, shooter] : blasts) {
-		explode(point, shooter);
+		explode(point, shooter, ItemKind::Launcher);
 	}
 }
 
@@ -939,6 +974,10 @@ bool Session::isByCrusher() const {
 
 void Session::sendToStart(GameEvent reason) {
 	// De vuelta al principio, sin mover a los demás. Los cristales, lo explorado y el reloj se quedan como estaban.
+	if (isVersus()) {
+		fall(reason);
+		return;
+	}
 	++m_timesCaught;
 	m_wasHurt = true;
 	tell(reason);
@@ -969,6 +1008,110 @@ void Session::sendToStart(GameEvent reason) {
 	}
 	chooseRescue();
 	releaseHunters();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Todos contra todos
+// ---------------------------------------------------------------------------------------------
+
+// Pone a la persona a la que se mira lejos de las demás y, si puede ser, donde no la vean: en uno de los mejores sitios, al azar. Al
+// empezar se colocan de una en una: `placed` es cuántas están ya.
+void Session::appear(int placed) {
+	struct Spot {
+		int cell;
+		bool isSeen;
+		int steps; // hasta la persona más cercana
+	};
+	std::vector<Spot> spots;
+	for (const int cell : m_spots) {
+		spots.push_back({cell, false, kUnreachable});
+	}
+	for (int number = 0; number < placed; ++number) {
+		if (number == m_who || m_players[number].isGone) {
+			continue;
+		}
+		const std::vector<int> steps = stepsFrom(m_maze, m_players[number].cell);
+		for (Spot& spot : spots) {
+			spot.steps = std::min(spot.steps, steps[spot.cell]);
+			spot.isSeen = spot.isSeen || canSee(m_walls, hasGravity(), m_players[number].cell, spot.cell, m_walls.longestSide());
+		}
+	}
+	const auto isBetter = [](const Spot& one, const Spot& other) { return std::tuple(one.isSeen, -one.steps) < std::tuple(other.isSeen, -other.steps); };
+	const Spot best = *std::min_element(spots.begin(), spots.end(), isBetter);
+	std::erase_if(spots, [&](const Spot& spot) { return spot.isSeen != best.isSeen || 4 * spot.steps < 3 * best.steps; });
+	standAt(spots[m_luck.below(static_cast<int>(spots.size()))].cell);
+}
+
+// La persona a la que se mira cae, y aparece en otro sitio con lo puesto. El punto es para quien la ha herido hace poco; si no ha sido
+// nadie, lo pierde ella.
+void Session::fall(GameEvent reason) {
+	++m_timesCaught;
+	const bool isOwnFault = me().blame <= 0;
+	const int culprit = isOwnFault ? m_who : me().foe;
+	m_players[culprit].points += isOwnFault ? -1 : 1;
+	m_falls.push_back({m_who, culprit, me().foeWeapon});
+	Player player = newcomer();
+	player.points = me().points;
+	player.falls = me().falls + 1;
+	player.events = std::move(me().events);
+	player.newsFrom = culprit;
+	me() = std::move(player);
+	tell(reason);
+	if (!isOwnFault) {
+		m_players[culprit].events.push_back(GameEvent::PartnerDowned);
+		m_players[culprit].newsFrom = m_who;
+	}
+	appear(playerCount());
+}
+
+// Si la persona a la que se mira cae dentro de poco, habrá sido cosa de esa.
+void Session::blame(int culprit, ItemKind weapon) {
+	if (isVersus() && culprit >= 0 && culprit != m_who) {
+		me().foe = culprit;
+		me().foeWeapon = weapon;
+		me().blame = kBlameSeconds;
+	}
+}
+
+// El reloj, lo que vuelve a salir y si ha ganado alguien ya.
+void Session::stepVersus(double seconds) {
+	for (Fall& fall : m_falls) {
+		fall.age += seconds;
+	}
+	std::erase_if(m_falls, [](const Fall& fall) { return fall.age > kFallSeconds; });
+	for (Player& player : m_players) {
+		player.shield = std::max(0.0, player.shield - seconds);
+		player.blame = std::max(0.0, player.blame - seconds);
+	}
+	for (Item& item : m_items) {
+		if (item.returnLeft > 0) {
+			item.returnLeft = std::max(0.0, item.returnLeft - seconds);
+			item.takenBy = item.returnLeft > 0 ? item.takenBy : 0;
+		}
+	}
+	const double left = secondsLeft();
+	if (left > 0 && left < 10 && std::ceil(left) < std::ceil(left + seconds)) {
+		tellAll(GameEvent::EscapeTick);
+	}
+	const auto present = std::count_if(m_players.begin(), m_players.end(), [](const Player& player) { return !player.isGone; });
+	const bool isTimeOver = m_rules.minutes > 0 && left <= 0 && !isTied();
+	if (m_players[standings().front()].points >= m_rules.goal || isTimeOver || (playerCount() > 1 && present < 2)) {
+		m_finished = true;
+		tellAll(GameEvent::MatchOver);
+	}
+}
+
+std::vector<int> Session::standings() const {
+	std::vector<int> order(m_players.size());
+	std::iota(order.begin(), order.end(), 0);
+	const auto rankOf = [&](int number) { return std::tuple(m_players[number].isGone, -m_players[number].points, m_players[number].falls); };
+	std::stable_sort(order.begin(), order.end(), [&](int one, int other) { return rankOf(one) < rankOf(other); });
+	return order;
+}
+
+bool Session::isTied() const {
+	const std::vector<int> order = standings();
+	return order.size() > 1 && !m_players[order[1]].isGone && m_players[order[0]].points == m_players[order[1]].points;
 }
 
 // Los que iban a por él, a su sitio.
@@ -1074,6 +1217,7 @@ void Session::shoot() {
 		return;
 	}
 	me().ammo[static_cast<int>(*held)] -= traits.needsAmmo() && !hasEndlessAmmo() ? 1 : 0;
+	me().shield = 0; // a salvo no se dispara
 	me().reload = traits.seconds;
 	me().shotAge = 0;
 	constexpr GameEvent kShots[] = {GameEvent::PistolFired, GameEvent::ShotgunFired, GameEvent::AxeSwung, GameEvent::PlasmaFired, GameEvent::RocketFired}; // en el orden de Weapon
@@ -1125,7 +1269,7 @@ void Session::throwBottle() {
 void Session::smash(const Missile& bottle, int target) {
 	const int firstBarrel = static_cast<int>(m_guards.size() + m_spiderlings.size());
 	if (target < firstBarrel || target >= firstBarrel + static_cast<int>(m_barrels.size())) {
-		hurtTarget(target, bottle.damage, false);
+		hurtTarget(target, bottle.damage, false, bottle.shooter);
 	}
 	makeNoise(m_walls.indexAt(bottle.position), kBottleNoise);
 	tellAll(GameEvent::BottleBroken);
@@ -1144,7 +1288,7 @@ bool Session::strikeWith(Weapon weapon) {
 			continue;
 		}
 		isStuck = true;
-		if (const std::optional<GameEvent> event = hurtTarget(hit.target, damageOf(weapon), reach > 0)) {
+		if (const std::optional<GameEvent> event = hurtTarget(hit.target, damageOf(weapon), reach > 0, m_who)) {
 			worst = worst == GameEvent::EnemyKilled ? worst : event;
 		}
 		const int guards = static_cast<int>(m_guards.size());
@@ -1166,24 +1310,28 @@ bool Session::strikeWith(Weapon weapon) {
 	}
 	for (int number = 0; number < playerCount(); ++number) {
 		if (wounds[number] > 0) {
-			shootPartner(number, m_who, wounds[number]);
+			shootPartner(number, m_who, wounds[number], itemOf(weapon));
 		}
 	}
 	return isStuck;
 }
 
 // Una persona le ha dado a otra.
-void Session::shootPartner(int number, int shooter, int damage) {
+void Session::shootPartner(int number, int shooter, int damage, ItemKind weapon) {
 	const int watched = std::exchange(m_who, number);
 	if (me().truce <= 0) {
-		me().truce = kTruceSeconds;
+		me().truce = isVersus() ? kVersusTruce : kTruceSeconds;
 		me().newsFrom = shooter;
+		blame(shooter, weapon);
 		const int timesCaught = m_timesCaught;
 		if (!breakArmor()) {
-			loseHearts(damage >= kHeavyBlow ? 2 : 1, GameEvent::HurtByPartner, GameEvent::DownedByPartner);
+			const int hearts = isVersus() ? std::min(kDeadliestShot, 1 + damage / 2) : damage >= kHeavyBlow ? 2 : 1;
+			loseHearts(hearts, GameEvent::HurtByPartner, GameEvent::DownedByPartner);
 		}
-		m_players[shooter].events.push_back(m_timesCaught > timesCaught ? GameEvent::PartnerDowned : GameEvent::PartnerHurt);
-		m_players[shooter].newsFrom = number;
+		if (const bool isDowned = m_timesCaught > timesCaught; !isDowned || !isVersus()) { // si no, ya lo ha dicho fall()
+			m_players[shooter].events.push_back(isDowned ? GameEvent::PartnerDowned : GameEvent::PartnerHurt);
+			m_players[shooter].newsFrom = number;
+		}
 	}
 	m_who = watched;
 }
@@ -1192,9 +1340,9 @@ int Session::damageOf(Weapon weapon) const {
 	return traitsOf(weapon).damage * (hasPower(Power::Strength) ? kStrength : 1);
 }
 
-// El jugador le da a uno de los de listTargets o, detrás de ellos, a uno de los de listBreakable. Si es una criatura, dice si la ha
+// Esa persona le da a uno de los de listTargets o, detrás de ellos, a uno de los de listBreakable. Si es una criatura, dice si la ha
 // matado o solo la ha herido.
-std::optional<GameEvent> Session::hurtTarget(int target, int damage, bool isBlow) {
+std::optional<GameEvent> Session::hurtTarget(int target, int damage, bool isBlow, int shooter) {
 	auto number = static_cast<std::size_t>(target);
 	if (target < 0) {
 		return std::nullopt;
@@ -1212,7 +1360,7 @@ std::optional<GameEvent> Session::hurtTarget(int target, int damage, bool isBlow
 	}
 	number -= m_spiderlings.size();
 	if (number < m_barrels.size()) {
-		m_barrels[number].ignite();
+		m_barrels[number].ignite(shooter);
 	} else if (number -= m_barrels.size(); number < m_players.size()) {
 		return std::nullopt; // eso va aparte (shootPartner)
 	} else if (number -= m_players.size(); number < m_fragileProps.size()) {
@@ -1230,11 +1378,12 @@ int Session::playerAt(int target) const {
 	return number >= 0 && number < playerCount() ? number : -1;
 }
 
-// ¿Puede darle una persona a otra? En el inicio y en la salida, no: ahí es donde se espera.
+// ¿Puede darle una persona a otra? Jugando juntas, en el inicio y en la salida, no: ahí es donde se espera.
 bool Session::canShoot(int shooter, int number) const {
 	const Player& player = m_players[number];
 	const bool isWaitingThere = player.cell == m_maze.start || (player.isAtExit && !isExitClosed());
-	return m_hasFriendlyFire && number != shooter && !player.isGone && !isWaitingThere && !isUntouchable();
+	const bool isSpared = isVersus() ? player.shield > 0 : !m_rules.hasFriendlyFire || isWaitingThere;
+	return number != shooter && !player.isGone && !isSpared && !isUntouchable();
 }
 
 // Rompe los vidrios que cruza antes de llegar a esa distancia. Devuelve cuántas ventanas ha cruzado.
@@ -1274,7 +1423,7 @@ void Session::breakProp(FragileProp& prop) {
 	if (const std::optional<ItemKind> kind = surpriseIn(m_blueprint, prop.prop)) {
 		// Cae a medio camino del centro: a la vista y sin meterse en la pared.
 		const Vec3 center = centerOf(m_maze.cellOf(prop.prop.cell));
-		m_items.push_back({*kind, prop.prop.cell, center + (prop.position - center) * 0.5});
+		m_items.push_back({.kind = *kind, .cell = prop.prop.cell, .position = center + (prop.position - center) * 0.5, .isLoose = true});
 	}
 }
 
@@ -1294,14 +1443,17 @@ void Session::stepBarrels(double seconds) {
 		if (barrel.state == Barrel::State::Burning && barrel.seconds >= kFuseSeconds) {
 			barrel.state = Barrel::State::Gone;
 			barrel.seconds = 0;
-			explode(barrel.position);
+			explode(barrel.position, barrel.culprit, ItemKind::Barrel);
+		} else if (isVersus() && barrel.state == Barrel::State::Gone && barrel.seconds >= kBarrelReturn) {
+			barrel.state = Barrel::State::Whole;
 		}
 	}
 }
 
 // Un barril o un cohete, en ese punto. Primero caen las paredes agrietadas y los vidrios que tenga cerca. Después se ve a quién
-// alcanza, también al otro lado de lo que acaba de caer. Sin fuego amigo, un cohete solo hiere a quien lo ha lanzado.
-void Session::explode(const Vec3& position, int shooter) {
+// alcanza, también al otro lado de lo que acaba de caer. Sin fuego amigo, un cohete solo hiere a quien lo ha lanzado; un barril, a
+// cualquiera. `culprit` es de quién es la culpa, o -1.
+void Session::explode(const Vec3& position, int culprit, ItemKind weapon) {
 	tellAll(GameEvent::Exploded);
 	const int cell = m_walls.indexAt(position);
 	const std::vector<int> nearby = listBlastCells(m_walls, cell);
@@ -1348,14 +1500,18 @@ void Session::explode(const Vec3& position, int shooter) {
 	}
 	for (Barrel& other : m_barrels) {
 		if (isInside(other.cell)) { // al de al lado, siempre: esté en la esquina que esté
-			other.ignite();
+			other.ignite(culprit);
 		}
 	}
 	makeNoise(cell, kBlastNoise);
 	forEach([&] {
-		const bool isSpared = !m_hasFriendlyFire && shooter >= 0 && shooter != m_who;
-		if (!isSpared && !isSafe() && isReached(me().position) && !breakArmor()) {
-			loseHearts(length(me().position - position) < kBlastClose ? 2 : 1, GameEvent::Blasted, GameEvent::BlownUp);
+		const bool isSpared = !isVersus() && !m_rules.hasFriendlyFire && weapon == ItemKind::Launcher && culprit != m_who;
+		if (isSpared || isSafe() || !isReached(me().position)) {
+			return;
+		}
+		blame(culprit, weapon);
+		if (!breakArmor()) {
+			loseHearts((length(me().position - position) < kBlastClose ? 2 : 1) + (isVersus() ? 1 : 0), GameEvent::Blasted, GameEvent::BlownUp);
 		}
 	});
 }
@@ -1480,10 +1636,14 @@ bool Session::isOnTarget() const {
 		return false;
 	}
 	const std::vector<Hit> hits = traceWeapon(*held);
-	const auto count = static_cast<int>(m_guards.size() + m_spiderlings.size() + m_barrels.size()); // ni los adornos ni las demás personas cuentan
+	const auto count = static_cast<int>(m_guards.size() + m_spiderlings.size() + m_barrels.size()); // ni los adornos ni, si juegan juntas, las demás personas cuentan
 	const int cameras = count + playerCount() + static_cast<int>(m_fragileProps.size());
 	const double reach = traitsOf(*held).reach;
 	return std::any_of(hits.begin(), hits.end(), [&](const Hit& hit) {
+		if (const int person = playerAt(hit.target); isVersus() && person >= 0) {
+			const bool isInvisible = m_players[person].powerLeft[static_cast<int>(Power::Invisibility)] > 0;
+			return !isInvisible && (reach == 0 || length(hit.position - me().position) <= reach);
+		}
 		if (hit.target >= 0 && hit.target < static_cast<int>(m_guards.size()) && m_guards[hit.target].isUnseen()) {
 			return false; // la mira no delata a un espectro
 		}
@@ -1824,7 +1984,7 @@ void Session::enterCell(int cell) {
 	const std::vector<int> path = m_cheats.has(Cheat::Walls) ? std::vector<int>{me().cell, cell} : findPath(m_walls, me().cell, cell);
 	for (std::size_t i = 1; i < path.size(); ++i) {
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
-			if (m_maze.hasLink(path[i - 1], direction) && m_maze.neighborOf(path[i - 1], direction) == path[i]) {
+			if (!isVersus() && m_maze.hasLink(path[i - 1], direction) && m_maze.neighborOf(path[i - 1], direction) == path[i]) {
 				m_crossed[path[i - 1]] |= static_cast<std::uint8_t>(1 << direction);
 				m_crossed[path[i]] |= static_cast<std::uint8_t>(1 << oppositeOf(direction));
 			}
@@ -1837,6 +1997,9 @@ void Session::enterCell(int cell) {
 }
 
 void Session::visit(int cell) {
+	if (isVersus()) {
+		return; // en el mapa, diría por dónde han pasado las demás
+	}
 	m_visited[cell] = true;
 	m_discovery.enter(cell);
 }
@@ -1967,6 +2130,9 @@ void Session::touchThings() {
 		tell(GameEvent::ItemLeft); // solo al llegar
 	}
 	me().leftItem = left;
+	if (isVersus()) {
+		return; // no hay salida
+	}
 	const bool wasAtExit = me().isAtExit;
 	me().isAtExit = me().cell == m_maze.exit || me().cell == m_blueprint.secretExit;
 	if (!me().isAtExit) {
@@ -2003,7 +2169,8 @@ bool Session::isNeeded(ItemKind kind) const {
 
 void Session::take(Item& item) {
 	const bool isShared = item.kind == ItemKind::Idol || item.kind == ItemKind::Friend || item.kind == ItemKind::Plan; // de estos solo hay uno
-	item.takenBy |= isShared ? ~0u : 1u << m_who;
+	item.takenBy |= isShared || isVersus() ? ~0u : 1u << m_who;
+	item.returnLeft = isVersus() && !item.isLoose ? secondsToReturn(item.kind) : 0;
 	spring(item.cell);
 	const auto start = [&](Power power, GameEvent event) {
 		me().powerLeft[static_cast<int>(power)] = kPowerSeconds[static_cast<int>(power)];
@@ -2055,7 +2222,7 @@ void Session::take(Item& item) {
 		tell(GameEvent::FriendJoined);
 		break;
 	case ItemKind::Medikit:
-		++me().hearts;
+		me().hearts = std::min(fullHearts(), me().hearts + (isVersus() ? 2 : 1));
 		tell(GameEvent::MedikitTaken);
 		break;
 	case ItemKind::Heart: // los llena todos y pone uno más
@@ -2340,7 +2507,7 @@ std::vector<int> Session::hintPath() const {
 }
 
 void Session::showHint() {
-	if (m_finished || isHintVisible()) {
+	if (m_finished || isHintVisible() || isVersus()) {
 		return;
 	}
 	m_hintLeft = kHintSeconds;

@@ -1,9 +1,11 @@
 #pragma once
 
+#include "core/arena.h"
 #include "core/difficulty.h"
 #include "core/language.h"
 #include "core/level.h"
 #include "core/skill.h"
+#include "core/versus.h"
 
 #include <map>
 #include <span>
@@ -33,7 +35,6 @@ struct Settings {
 	Language language = Language::English;
 	bool is3dMap = false; // el mapa, entero y en 3D; si no, por plantas
 	bool showGhost = true; // ver por dónde iba la mejor partida (ghost.h)
-	bool hasFriendlyFire = true; // en las partidas en compañía que cree: los disparos también hieren a las demás personas
 	// Los gráficos.
 	int windowWidth = 1280; // de la ventana, cuando no está a pantalla completa
 	int windowHeight = 720;
@@ -89,6 +90,9 @@ struct Progress {
 	DailyRecord daily;
 	std::string player; // el último nombre que se ha puesto (score.h)
 	std::string partnerAddress; // la última que se ha escrito para unirse a una partida
+	PartyRules party; // cómo se juega en las partidas en compañía que cree
+	std::string arena = "ring"; // para jugar todos contra todos: su id (arena.h), kRandomArena o el nombre de uno de sus niveles
+	ArenaSize arenaSize = ArenaSize::Medium; // el de las que salen al azar
 	Settings settings;
 	Skill skill = Skill::Normal; // la de la campaña: cada una tiene sus propias estrellas y sus tiempos
 	Difficulty difficulty = Difficulty::Medium; // la de los laberintos al azar

@@ -12,7 +12,9 @@ TEST_CASE("Lo guardado se lee igual") {
 	progress.settings.is3dMap = true;
 	progress.settings.showGhost = false;
 	progress.settings.reflections = false;
-	progress.settings.hasFriendlyFire = false;
+	progress.party = {false, true, 20, 5};
+	progress.arena = "mi arena";
+	progress.arenaSize = ArenaSize::Large;
 	progress.settings.windowWidth = 1600;
 	progress.settings.windowHeight = 900;
 	progress.settings.resolution = 70;
@@ -48,7 +50,9 @@ TEST_CASE("Lo guardado se lee igual") {
 	CHECK(loaded.settings.music == 0);
 	CHECK(loaded.settings.musicStyle == MusicStyle::Thrash);
 	CHECK_FALSE(loaded.settings.voices);
-	CHECK_FALSE(loaded.settings.hasFriendlyFire);
+	CHECK(loaded.party == progress.party);
+	CHECK(loaded.arena == "mi arena");
+	CHECK(loaded.arenaSize == ArenaSize::Large);
 	CHECK(loaded.settings.windowWidth == 1600);
 	CHECK(loaded.settings.windowHeight == 900);
 	CHECK(loaded.settings.resolution == 70);

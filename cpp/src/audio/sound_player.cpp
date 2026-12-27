@@ -395,12 +395,20 @@ void SoundPlayer::play(Sound sound) {
 	addEcho(channel.samples);
 }
 
+void SoundPlayer::play(Sound sound, const Hearing& hearing) {
+	playFrom(m_channels[static_cast<int>(sound)].samples, 1, hearing, false);
+}
+
 void SoundPlayer::playRecording(const std::string& name, const Hearing& hearing, bool isSpeech) {
+	if (m_device != 0) {
+		playFrom(findRecording(name), isSpeech ? kSpeechLoudness : kNoiseLoudness, hearing, isSpeech);
+	}
+}
+
+void SoundPlayer::playFrom(std::vector<float> samples, double loudness, const Hearing& hearing, bool isSpeech) {
 	if (m_device == 0) {
 		return;
 	}
-	const double loudness = isSpeech ? kSpeechLoudness : kNoiseLoudness;
-	std::vector<float> samples = findRecording(name);
 	std::vector<float> stereo;
 	stereo.reserve(2 * samples.size());
 	for (float& sample : samples) {

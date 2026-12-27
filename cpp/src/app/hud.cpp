@@ -107,6 +107,46 @@ void drawBottles(Canvas& canvas, const Session& session, const std::string& labe
 	}
 }
 
+// Los corazones, si hay arañas o barriles que los quiten, y la armadura, si la lleva. `right` es hasta dónde pueden llegar.
+void drawHearts(Canvas& canvas, const Session& session, float right) {
+	const int hearts = session.hasHearts() ? std::max(session.fullHearts(), session.hearts()) : 0;
+	if (hearts > 0 || session.hasArmor()) {
+		const float width = static_cast<float>(hearts) * 30 + (session.hasArmor() ? 38 : 0) + 14;
+		const float left = right - width;
+		canvas.fillRect({left, 12, width, 58}, palette::kPanel, 10);
+		for (int i = 0; i < hearts; ++i) {
+			canvas.drawText("♥", 26, left + 22 + static_cast<float>(i) * 30, 21, i < session.hearts() ? palette::kRed : palette::kTextOff, Align::Center);
+		}
+		if (session.hasArmor()) {
+			drawItemIcon(canvas, left + width - 41, 41, ItemKind::Armor, palette::kItems[static_cast<int>(ItemKind::Armor)], 1);
+		}
+	}
+}
+
+// Lo que queda de un todos contra todos, y a cuántos puntos es. Debajo, si aún está a salvo.
+void drawVersusClock(Canvas& canvas, const Session& session) {
+	const float middle = canvas.width() / 2;
+	const Rect clock = {middle - 90, 12, 180, 58};
+	const int minutes = session.rules().minutes;
+	const bool isHot = session.isSuddenDeath() || (minutes > 0 && session.secondsLeft() < 10);
+	canvas.fillRect(clock, isHot ? Rgba{0.75f, 0.06f, 0.04f, 0.9f} : palette::kPanel, 10);
+	const std::string goal = tr("First to {} points", session.rules().goal);
+	if (session.isSuddenDeath()) {
+		canvas.drawText(tr("A tie!"), 24, middle, 10, palette::kText, Align::Center);
+		canvas.drawText(tr("The next point decides"), 15, middle, 43, palette::kText, Align::Center);
+	} else {
+		canvas.drawText(formatTime(minutes > 0 ? std::ceil(session.secondsLeft()) : session.seconds()), 26, middle, 9, palette::kText, Align::Center);
+		canvas.drawText(goal, 15, middle, 43, isHot ? palette::kText : palette::kGold, Align::Center);
+	}
+	if (const double left = session.player(session.watched()).shield; left > 0) {
+		const std::string text = tr("Nobody can hurt you, until you shoot");
+		const float width = canvas.textWidth(text, 15) + 24;
+		canvas.fillRect({middle - width / 2, 76, width, 34}, palette::kPanel, 10);
+		canvas.drawText(text, 15, middle, 78, palette::kGreen, Align::Center);
+		canvas.fillRect({middle - width / 2 + 12, 102, (width - 24) * static_cast<float>(left / kShieldSeconds), 4}, palette::kGreen, 2);
+	}
+}
+
 } // namespace
 
 void drawKeyIcon(Canvas& canvas, float x, float y, const Rgba& color, float size) {
@@ -368,6 +408,12 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 	canvas.drawText(title, 20, 28, 15, palette::kText);
 	canvas.drawText(rules, 15, 28, 43, palette::kTextDim);
 
+	if (session.isVersus()) {
+		drawVersusClock(canvas, session);
+		drawHearts(canvas, session, right + 6);
+		return;
+	}
+
 	// El reloj deja de estar en blanco cuando se pierde la estrella del tiempo. Con el ídolo, su sitio es para la cuenta atrás.
 	const bool isLate = session.seconds() > session.targetSeconds();
 	const Rect clock = {middle - 75, 12, 150, 58};
@@ -406,19 +452,7 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 		}
 		left -= 8;
 	}
-	// Los corazones, si hay arañas o barriles que los quiten, y la armadura, si la lleva.
-	const int hearts = session.hasHearts() ? std::max(session.fullHearts(), session.hearts()) : 0;
-	if (hearts > 0 || session.hasArmor()) {
-		const float width = static_cast<float>(hearts) * 30 + (session.hasArmor() ? 38 : 0) + 14;
-		left -= width;
-		canvas.fillRect({left, 12, width, 58}, palette::kPanel, 10);
-		for (int i = 0; i < hearts; ++i) {
-			canvas.drawText("♥", 26, left + 22 + static_cast<float>(i) * 30, 21, i < session.hearts() ? palette::kRed : palette::kTextOff, Align::Center);
-		}
-		if (session.hasArmor()) {
-			drawItemIcon(canvas, left + width - 41, 41, ItemKind::Armor, palette::kItems[static_cast<int>(ItemKind::Armor)], 1);
-		}
-	}
+	drawHearts(canvas, session, left);
 }
 
 void drawJumpFlash(Canvas& canvas, const Session& session, bool isSoft) {
@@ -464,11 +498,13 @@ void drawAir(Canvas& canvas, const Session& session) {
 }
 
 void drawEscapeAlarm(Canvas& canvas, const Session& session) {
-	if (!session.isEscaping() || session.escapeLeft() > 10) {
+	const bool isEnding = session.isVersus() && session.rules().minutes > 0 && session.secondsLeft() > 0;
+	const double left = isEnding ? session.secondsLeft() : session.escapeLeft();
+	if ((!session.isEscaping() && !isEnding) || left > 10) {
 		return;
 	}
 	// Late una vez por segundo, al compás de la cuenta.
-	const double beat = session.escapeLeft() - std::floor(session.escapeLeft());
+	const double beat = left - std::floor(left);
 	constexpr int kStrips = 12;
 	constexpr float kStrip = 7;
 	for (int strip = 0; strip < kStrips; ++strip) {
@@ -691,7 +727,14 @@ std::array<std::string, 5> toolLabels(const Gamepad& gamepad, bool useGamepad) {
 }
 
 void drawTools(Canvas& canvas, const Session& session, WallView view, const std::array<std::string, 5>& labels) {
-	const int count = session.hasMask() || session.blueprint().hasItem(ItemKind::Mask) ? 5 : 4; // la careta, solo donde la hay
+	std::vector<int> tools = {0, 1, 2, 3};
+	if (session.isVersus()) {
+		std::erase(tools, 2); // no hay a dónde señalar
+	}
+	if (session.hasMask() || session.blueprint().hasItem(ItemKind::Mask)) { // la careta, solo donde la hay
+		tools.push_back(4);
+	}
+	const auto count = static_cast<int>(tools.size());
 	const float size = count == 5 ? 43.0f : 46.0f; // con cinco, algo más estrechas: en una ventana pequeña no cabrían
 	const float step = size + 5;
 	const float width = static_cast<float>(count) * step + 7;
@@ -699,8 +742,9 @@ void drawTools(Canvas& canvas, const Session& session, WallView view, const std:
 	const float top = Canvas::kHeight - 66;
 	canvas.fillRect({left, top, width, 60}, palette::kPanel, 12);
 	const bool isOn[] = {session.isFlashlightOn(), false, session.isHintVisible(), false, session.isMaskOn()};
-	for (int i = 0; i < count; ++i) {
-		const Rect slot = {left + 6 + static_cast<float>(i) * step, top + 6, size, 48};
+	for (int place = 0; place < count; ++place) {
+		const int i = tools[place];
+		const Rect slot = {left + 6 + static_cast<float>(place) * step, top + 6, size, 48};
 		canvas.fillRect(slot, isOn[i] ? palette::kGold : palette::kButton, 7);
 		const Rgba ink = isOn[i] ? palette::kDark : palette::kText;
 		const auto paint = [&](float x, float y, float width, float height, const Rgba& color, float radius = 0) {

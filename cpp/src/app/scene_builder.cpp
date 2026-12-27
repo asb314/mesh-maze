@@ -54,6 +54,9 @@ bool showEveryCell(int) {
 
 // La salida. Mientras falta el ídolo, o queda en pie un jefe, está cerrada: apagada, quieta y sin la gema de dentro.
 void addExit(Scene& scene, const Session& session, double time) {
+	if (session.isVersus()) {
+		return; // no hay
+	}
 	const Vec3 exit = centerOf(session.maze().cellOf(session.maze().exit));
 	if (session.isExitClosed()) {
 		scene.addCube(exit, 0.22, 0, scale(palette::kExit, 0.4), 3);
@@ -1166,6 +1169,15 @@ void sinkFigures(std::vector<Figure>& figures, const Session& session) {
 
 // Las personas que juegan. A la que mira, solo en los espejos. A quien nadie puede ver tampoco se le ve el reflejo, pero las demás sí la
 // adivinan.
+// ¿Se ve desde los ojos algo de quien está en ese punto? Los pies, la cabeza, un hombro o el otro.
+bool isInView(const Session& session, const Vec3& eye, const Vec3& position) {
+	const Vec3 way = position - eye;
+	const double range = std::max(1e-6, std::hypot(way[0], way[2]));
+	const Vec3 side = {0.12 * way[2] / range, 0, -0.12 * way[0] / range};
+	const Vec3 points[] = {position, position + side, position - side, position + Vec3{0, 0.12, 0}, position - Vec3{0, 0.3, 0}};
+	return std::any_of(std::begin(points), std::end(points), [&](const Vec3& point) { return isInSight(session.walls(), session.hasGravity(), eye, point); });
+}
+
 void addPlayers(Scene& scene, const Session& session, double blend) {
 	constexpr double kStrideSpeed = 1.2; // celdas por segundo a las que ya da pasos enteros
 	constexpr double kTooClose = 0.3;	 // al empezar están casi en el mismo sitio, y taparía toda la vista
@@ -1177,6 +1189,9 @@ void addPlayers(Scene& scene, const Session& session, double blend) {
 		if (player.isGone || (isSelf ? isUnseen : length(player.positionAt(blend) - scene.camera.eye) < kTooClose)) {
 			continue;
 		}
+		if (!isSelf && session.isVersus() && scene.walls == WallView::Mesh && !isInView(session, scene.camera.eye, player.positionAt(blend))) {
+			continue; // con la malla se ve lo que hay detrás de las paredes: a quien se busca, no
+		}
 		const double speed = length(player.positionAt(1) - player.positionAt(0)) / kStepSeconds;
 		const bool isShooting = player.shotAge < kFlashSeconds && traitsOf(player.weapon).reach == 0;
 		const double glow = player.isFlashlightOn ? 0.45 : 0.12; // con la linterna encendida se ve de lejos
@@ -1187,7 +1202,7 @@ void addPlayers(Scene& scene, const Session& session, double blend) {
 			.stance = {.position = position, .yaw = player.look.yaw, .walked = player.walked, .stride = std::min(1.0, speed / kStrideSpeed)},
 			.isGesturing = isShooting,
 			.light = isShooting ? 1 : std::max(roomLightAt(session, player.position), glow),
-			.opacity = isUnseen ? 0.35 : 1,
+			.opacity = isUnseen ? 0.35 : player.shield > 0 ? 0.6 : 1,
 		});
 	}
 }
@@ -1234,7 +1249,7 @@ Scene buildPlayScene(
 	scene.camera = {session.positionAt(blend), session.look()};
 	scene.walls = view;
 	scene.mazeSize = maze.size;
-	scene.exitCell = maze.cellOf(maze.exit);
+	scene.exitCell = session.isVersus() ? Cell{-9, -9, -9} : maze.cellOf(maze.exit); // en un todos contra todos no hay salida
 	scene.flashlight = session.isFlashlightOn() ? 1 : 0;
 	scene.nightVision = session.hasPower(Power::NightVision) ? 0.9 : 0;
 	scene.power = powerAt(session.flicker());

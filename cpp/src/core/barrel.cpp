@@ -20,10 +20,11 @@ bool contains(const std::vector<int>& cells, int cell) {
 
 } // namespace
 
-void Barrel::ignite() {
+void Barrel::ignite(int who) {
 	if (state == State::Whole) {
 		state = State::Burning;
 		seconds = 0;
+		culprit = who;
 	}
 }
 
