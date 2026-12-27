@@ -48,7 +48,7 @@ void followGlance(const Maze& walls, bool gravity, const Vec3& eye, const Vec3& 
 		int beyond = -1;
 		if (walls.hasLink(cell, direction) && !(gravity && axis == 1 && !isInHatch(point))) {
 			beyond = walls.neighborOf(cell, direction);
-		} else if (isInWindow(point, axis)) {
+		} else if (walls.isOpenAt(cell, direction, point)) {
 			beyond = walls.beyondWindow(cell, direction);
 		}
 		if (!cross(cell, direction, distance, beyond) || beyond < 0) {
@@ -112,6 +112,7 @@ void Discovery::look(const Maze& walls, bool gravity, const Vec3& eye, const Loo
 			return distance < kReach[static_cast<int>(lights[cell])] || (isInBeam && distance < kBeamReach);
 		};
 
+		const auto isPlace = [&](int cell) { return walls.airs.empty() || walls.isInUse(cell); }; // por el aire pasa la mirada, pero no hay nada que apuntar
 		double fog = 0; // la que lleva atravesada
 		double passed = 0;
 		followGlance(walls, gravity, eye, aim, [&](int cell, int direction, double distance, int beyond) {
@@ -120,10 +121,10 @@ void Discovery::look(const Maze& walls, bool gravity, const Vec3& eye, const Loo
 			if (distance > kReach[0] || fog > kFogReach) {
 				return false;
 			}
-			if (isVisible(cell, distance)) {
+			if (isPlace(cell) && isVisible(cell, distance)) {
 				m_sides[cell] |= static_cast<std::uint8_t>(1 << direction);
 			}
-			if (beyond >= 0) {
+			if (beyond >= 0 && isPlace(beyond)) {
 				m_insides[beyond] = true;
 				if (isVisible(beyond, distance)) {
 					m_sides[beyond] |= static_cast<std::uint8_t>(1 << oppositeOf(direction));

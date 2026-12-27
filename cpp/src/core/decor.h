@@ -18,11 +18,15 @@ std::vector<Material> paintCells(const Maze& layout, Material material, const st
 // Cosas sueltas que rompen la monotonía y sirven de referencia.
 enum class Detail { None, Crack, Pipe };
 
-// Un panel separa dos celdas, y cada cara es del material de la suya.
+// Un panel separa dos celdas, y cada cara es del material de la suya. Pero al aire libre (outdoors.h) se ve la pared de fuera del
+// edificio, y el techo de un castillo es de madera.
 struct PanelLook {
 	Material low = Material::Plain;	 // la cara que da a la celda de menor coordenada
 	Material high = Material::Plain; // la otra
 	Detail detail = Detail::None;
+	// Si esa cara está al aire libre: le da el sol.
+	bool isLowOutside = false;
+	bool isHighOutside = false;
 };
 
 // El aspecto de cada panel, en el mismo orden. Una misma semilla pone los detalles en los mismos sitios.

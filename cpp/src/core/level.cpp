@@ -8,7 +8,7 @@
 namespace meshmaze {
 
 const char* nameMaterial(Material material) {
-	const char* names[] = {tr("Plain"), tr("Brick"), tr("Stone"), tr("Metal"), tr("Wood"), tr("Tile"), tr("By zones")};
+	const char* names[] = {tr("Plain"), tr("Brick"), tr("Stone"), tr("Metal"), tr("Wood"), tr("Tile"), tr("By zones"), tr("Castle"), tr("Field"), tr("Open air")};
 	static_assert(std::size(names) == kMaterialCount);
 	return names[static_cast<int>(material)];
 }
@@ -88,6 +88,7 @@ const std::vector<Level>& campaignLevels() {
 		{.id = "h47", .name = "The pyramid", .tip = "Nobody has been in here for four thousand years, and yet somebody is waiting for you to take the idol. Learn the way out first.", .drawing = kPyramidDrawing},
 		{.id = "h48", .name = "The reactor", .tip = "The exit is the core, behind four windows, and you go in from above. One lever is under the cameras, and the other, in the gas.", .drawing = kReactorDrawing, .exposedFrom = Skill::Nightmare},
 		{.id = "h32", .name = "The lair", .tip = "The exit is closed until the colossus falls. Take cover behind the pillars: it throws three in a row.", .drawing = kLairDrawing},
+		{.id = "h49", .name = "The castle", .tip = "The gate is closed. Look for an old well among the trees: the way out is at the top of the highest tower.", .drawing = kCastleDrawing},
 		{.id = "h38", .name = "The screen saver", .tip = "Bricks, one floor and a rat, like on the computers of 1995. Nobody is after you here.", .drawing = kSaverDrawing, .hiddenBehind = "h36"},
 	};
 	return levels;

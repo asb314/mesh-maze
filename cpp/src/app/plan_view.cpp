@@ -102,6 +102,7 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 		canvas.fillRect(whole, toRgba(palette::kFrame, 1), 6);
 		canvas.fillRect({whole.x + 1.5f, whole.y + 1.5f, whole.w - 3, whole.h - 3}, {0.01f, 0.014f, 0.032f}, 5);
 	}
+	const std::vector<Space> spaces = spacesOf(maze, plan.materials);
 	for (int z = 0; z < maze.size[2]; ++z) {
 		for (int x = 0; x < maze.size[0]; ++x) {
 			const int cell = maze.indexOf({x, floor, z});
@@ -113,6 +114,12 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 			}
 			const float shade = marks.reachable[cell] ? 0.36f : 0.13f;
 			canvas.fillRect(rectOf({x, floor, z}), toRgba(palette::kMaterials[static_cast<int>(plan.materials[cell])], shade));
+			if (spaces[cell] == Space::Grove) { // una arboleda: un árbol visto desde arriba
+				const Rect rect = rectOf({x, floor, z});
+				const float crown = m_side * 0.56f;
+				canvas.fillRect({rect.x + (m_side - crown) / 2, rect.y + (m_side - crown) / 2, crown, crown}, toRgba(palette::kMaterials[static_cast<int>(Material::Field)], 0.62f), crown / 2);
+				canvas.fillRect({rect.x + (m_side - crown * 0.5f) / 2, rect.y + (m_side - crown * 0.5f) / 2, crown * 0.5f, crown * 0.5f}, toRgba(palette::kMaterials[static_cast<int>(Material::Field)], 0.85f), crown / 4);
+			}
 			const Water water = plan.waters[cell];
 			if (plan.burning[cell] || isShallow(water)) { // lo que está en el suelo, sin llegar a las paredes
 				const float edge = m_side * 0.1f;
@@ -328,7 +335,7 @@ void PlanView::drawProps(Canvas& canvas, const Maze& maze, int floor, const Mark
 			}
 			continue;
 		}
-		const bool isFlat = prop.kind == PropKind::Vine || prop.kind == PropKind::Shelf || prop.kind == PropKind::Picture || prop.kind == PropKind::Mirror || prop.kind == PropKind::Outlet;
+		const bool isFlat = prop.kind == PropKind::Vine || prop.kind == PropKind::Shelf || prop.kind == PropKind::Picture || prop.kind == PropKind::Mirror || prop.kind == PropKind::Banner || prop.kind == PropKind::Outlet;
 		const float deep = m_side * (isFlat ? 0.09f : 0.17f);
 		const float wide = m_side * (isFlat ? 0.38f : 0.17f);
 		const Rect rect = rectOf(cell);

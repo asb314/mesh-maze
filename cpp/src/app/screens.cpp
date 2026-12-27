@@ -486,7 +486,7 @@ void App::buildFreeMazeMenu() {
 			 l.longCorridors = !l.longCorridors;
 		 })},
 		{tr("Wall"), {}, nameMaterial(level.material), apply([](Level& l, int step) {
-			 l.material = cycle(l.material, step, kMaterialCount);
+			 l.material = cycle(l.material, step, kWallChoiceCount);
 		 })},
 		{tr("Guards"), {}, std::to_string(level.guards), apply([](Level& l, int step) {
 			 l.guards = std::clamp(l.guards + step, 0, kMaxGuards);

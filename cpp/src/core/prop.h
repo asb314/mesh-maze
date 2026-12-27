@@ -4,6 +4,7 @@
 #include "core/light.h"
 #include "core/maze.h"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -12,8 +13,8 @@ namespace meshmaze {
 // Los objetos que adornan el laberinto. Como el resto de la decoración (decor.h), sirven de referencia: «he pasado
 // por el cuadro del barco» se recuerda mejor que un pasillo de ladrillo. Solo cambian algo las lámparas y los
 // apliques encendidos, que alumbran los sitios a oscuras (ver lightsOf, en blueprint.h).
-enum class PropKind { Barrel, Crate, Plant, Vine, Vase, Shelf, Picture, Mirror, Puddle, Drain, Outlet, Lamp, Sconce };
-inline constexpr int kPropKindCount = 13;
+enum class PropKind { Barrel, Crate, Plant, Vine, Vase, Shelf, Picture, Mirror, Puddle, Drain, Outlet, Tree, Bush, Banner, SuitOfArmor, Lamp, Sconce };
+inline constexpr int kPropKindCount = 17;
 inline constexpr int kLampKindCount = 2; // las lámparas, que van las últimas
 const char* nameProp(PropKind kind); // en el idioma del jugador
 
@@ -43,6 +44,7 @@ MirrorShape mirrorShapeOf(int variant);
 inline constexpr int kLampModels = 3;
 inline constexpr double kSconceHeight = 0.7; // a qué altura van los apliques; también en shaders.h
 inline constexpr double kLampDrop = 0.11;	 // lo que baja del techo una lámpara: nadie llega ahí con los ojos
+inline constexpr double kTorchOut = 0.075;	 // en un castillo son antorchas: lo que se separa de la pared la llama
 
 struct Prop {
 	PropKind kind = PropKind::Barrel;
@@ -62,6 +64,7 @@ bool isFragile(PropKind kind, Material material);
 bool isLamp(PropKind kind); // una lámpara o un aplique
 bool isLit(const Prop& prop); // y además encendido, aunque parpadee
 bool isLoose(const Prop& prop); // que parpadea
+bool isTorch(const Prop& prop, Material building); // en un edificio de ese material (ver materialUnder): los apliques encendidos de un castillo
 
 bool isReflective(PropKind kind); // un espejo o un charco: se dibujan con su reflejo (render/reflection.h)
 
@@ -69,8 +72,9 @@ bool isReflective(PropKind kind); // un espejo o un charco: se dibujan con su re
 // es -1.
 int fixedWallOf(PropKind kind);
 
-// ¿Se puede poner ahí? Hace falta la pared y, según la clase, el suelo en el que se apoya o el techo del que cuelga.
-bool fitsProp(const Maze& layout, const Prop& prop);
+// ¿Se puede poner ahí? Hace falta la pared y, según la clase, el suelo en el que se apoya o el techo del que cuelga. `airs` son los
+// lados que dan al aire libre (listAirs, en outdoors.h): de ellos no se cuelga nada.
+bool fitsProp(const Maze& layout, const Prop& prop, const std::vector<std::uint8_t>& airs = {});
 
 // En qué punto de su pared va: 0 es el centro y ±0,5, las esquinas (+ hacia +x o +z). Cada pared tiene su esquina:
 // así los objetos de una celda no se pisan.

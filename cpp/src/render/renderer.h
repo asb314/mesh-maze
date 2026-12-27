@@ -84,6 +84,8 @@ struct Scene {
 	};
 	std::vector<Pane> panes;
 	Sky sky = Sky::Day;
+	bool hasOutdoors = false; // con zonas al aire libre (core/outdoors.h) hay que dibujar el cielo
+	double ground = -3;		  // a qué altura está el suelo del paisaje
 	std::vector<Figure> figures; // los vigilantes, los personajes, las armas y las chispas
 	std::vector<Mirror> mirrors; // los espejos y los charcos
 	bool hasReflections = true;	 // con false, un espejo es solo una chapa que brilla
@@ -160,7 +162,7 @@ private:
 	void createTextures();
 	void createSheets();
 	void setDoors(const std::vector<Scene::Door>& doors);
-	void setPanes(const std::vector<Scene::Pane>& panes);
+	void setPanes(const Scene& scene);
 	void setMirrors(const std::vector<Mirror>& mirrors);
 	void setLights(const ShaderProgram& program, const Scene& scene, bool hasFog = true) const;
 	void drawWalls(const Scene& scene, const Matrix& matrix, int mode, bool isDepthOnly = false);

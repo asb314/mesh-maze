@@ -114,6 +114,37 @@ const float FOG_THICKNESS = 1.5; // con la que queda detrás de una celda, menos
 const vec3 GAS_COLORS[3] = vec3[](vec3(0.22, 0.52, 0.06), vec3(0.62, 0.48, 0.03), vec3(0.4, 0.13, 0.62));
 const float GAS_THICKNESS = 1.25;
 
+// Al aire libre no alumbra la celda, sino el sol, o la luna. Lo mismo vale para el paisaje (kLandscape).
+uniform int sky; // los valores de Sky, en window.h
+const int SUNSET = 1;
+const int NIGHT = 2;
+const float OUTDOORS = 2.5; // una luz mayor es kDaylight, en light.h
+
+vec3 getSunWay() { // al sureste: se ve desde dos lados
+	return normalize(sky == SUNSET ? vec3(0.78, 0.13, 0.6) : vec3(0.72, 0.36, 0.55));
+}
+
+vec3 getSunColor() {
+	return sky == NIGHT ? vec3(0.85, 0.9, 1.0) : sky == SUNSET ? vec3(1.0, 0.62, 0.3) : vec3(1.0, 0.96, 0.85);
+}
+
+vec3 getHorizon() {
+	return sky == NIGHT ? vec3(0.07, 0.11, 0.2) : sky == SUNSET ? vec3(1.0, 0.55, 0.28) : vec3(0.72, 0.87, 0.98);
+}
+
+// La luz que recibe algo al aire libre: la del cielo, más cuanto más mira hacia arriba, y la del sol, si le da. `toSun` y `toSky` son
+// los cosenos entre hacia dónde mira y esos dos sitios.
+vec3 getDaylight(float toSun, float toSky) {
+	vec3 air = sky == NIGHT ? vec3(0.1, 0.13, 0.2) : sky == SUNSET ? vec3(0.5, 0.36, 0.34) : vec3(0.56, 0.64, 0.76);
+	vec3 beam = getSunColor() * (sky == NIGHT ? 0.3 : sky == SUNSET ? 1.1 : 0.95);
+	return air * (0.82 + 0.28 * toSky) + beam * max(toSun, 0.0);
+}
+
+// Lo lejano se va perdiendo en el aire.
+vec3 addHaze(vec3 color, float range) {
+	return mix(getHorizon(), color, exp(-0.01 * range));
+}
+
 const vec3 WATER_COLOR = vec3(0.04, 0.27, 0.36);
 const vec3 TOXIC_COLOR = vec3(0.13, 0.5, 0.03); // la tóxica, que además tiene luz propia
 const float WATER_THICKNESS = 0.4; // a tres celdas ya se ve mal
@@ -258,7 +289,7 @@ inline constexpr const char* kWallVertex = R"(
 in vec3 position;
 in vec2 uv;      // punto del panel, de 0 a 1
 in float axis;   // eje al que mira el panel: 0 = x, 1 = y (suelos y techos), 2 = z
-in vec2 layers;  // material de cada cara (la de menor coordenada y la otra), o -1 si es lisa
+in vec2 layers;  // dibujo de cada cara (la de menor coordenada y la otra), o -1 si es lisa; al aire libre, 100 más
 in float detail; // qué lleva encima: los valores de Detail, en decor.h
 in vec2 glows;   // lo que brilla en cada cara: los valores de Glow, en prop.h
 in vec4 lightLow;  // luz en las esquinas de cada cara (ver PanelLight, en light.h), con packLight
@@ -273,6 +304,7 @@ flat out vec3 vColor;
 flat out int vAxis;
 flat out vec2 vShift;
 flat out int vLayer;
+flat out int vIsOutside;
 flat out int vDetail;
 flat out float vGlow;
 flat out vec4 vLight;
@@ -284,6 +316,8 @@ void main() {
 	vAxis = int(axis);
 	bool isLow = vOffset[vAxis] > 0.0; // la cara que da al ojo
 	vLayer = int(isLow ? layers.x : layers.y);
+	vIsOutside = vLayer > 50 ? 1 : 0;
+	vLayer -= 100 * vIsOutside;
 	vec4 light = isLow ? lightLow : lightHigh;
 	vLight = vec4(unpackLight(light.x), unpackLight(light.y), unpackLight(light.z), unpackLight(light.w));
 	vDetail = int(detail);
@@ -297,6 +331,7 @@ void main() {
 	// Cada panel empieza la textura en un punto distinto, para que no se note que se repite.
 	vec3 cell = floor(corner + 0.5) + 7.0 * axis;
 	vShift = fract(sin(vec2(dot(cell, vec3(12.99, 78.23, 37.72)), dot(cell, vec3(39.35, 11.14, 83.16)))) * 43.75);
+	vShift *= 1.0 - float(vIsOutside); // al aire libre, no: una fachada es una sola pared, y un prado, un solo prado
 	gl_Position = viewProjection * vec4(place, 1.0);
 }
 )";
@@ -308,7 +343,8 @@ in vec3 vOffset;
 flat in vec3 vColor;
 flat in int vAxis;
 flat in vec2 vShift;
-flat in int vLayer;     // capa del material en colorMap y normalMap, o -1 si la pared es lisa
+flat in int vLayer;     // capa de su dibujo en colorMap y normalMap (Pattern, en texture_maker.h), o -1 si la pared es lisa
+flat in int vIsOutside; // 1, al aire libre
 flat in int vDetail;
 flat in float vGlow;
 flat in vec4 vLight;
@@ -322,13 +358,15 @@ uniform int crack;       // 1, una pared agrietada; 2, el boquete que deja al ca
 uniform sampler2DArray colorMap;  // color y brillo
 uniform sampler2DArray normalMap; // relieve y distancia a la junta más cercana
 uniform bool hasTextures;         // si no, cada pared va del color de su material, sin dibujo
-uniform vec4 wallColors[5];       // y son estos, uno por capa
+uniform vec4 wallColors[8];       // y son estos, uno por capa
 uniform float jointReach;         // la distancia que en normalMap vale 1
 uniform float lineWidth;          // los píxeles que mide aquí uno de la ventana (DrawQuality::scale)
 out vec4 fragment;
 
 const int CRACK = 1;
 const int PIPE = 2;
+const int CASTLE = 5; // los de Pattern, en texture_maker.h
+const int GRASS = 6;
 // Las clases de puerta: con cerradura, de madera, de metal o de las que abre una palanca.
 const float LOCKED = 1.0;
 const float METAL = 3.0;
@@ -525,7 +563,8 @@ vec3 lightFire() {
 // Se tiñe a medias con el color de la orientación, para seguir sabiendo cuál es el suelo. Sin dibujo, menos: el color es lo único que
 // distingue una zona de otra.
 vec3 tintSkin(Skin skin) {
-	return skin.color * 1.6 * mix(vec3(dot(vColor, vec3(0.42))), vColor, hasTextures ? 0.45 : 0.2);
+	float share = hasTextures && vLayer != CASTLE ? 0.45 : 0.2; // en un castillo, también: por dentro es de la misma piedra que por fuera
+	return skin.color * 1.6 * mix(vec3(dot(vColor, vec3(0.42))), vColor, share);
 }
 
 // Material iluminado por la linterna del jugador. El relieve dice hacia dónde mira cada punto de la
@@ -549,6 +588,23 @@ vec3 getPainted(Skin skin) {
 float getDoomLight(float room, float flashlight) {
 	float contrast = vAxis == 0 ? 1.0 : vAxis == 1 ? 0.7 : 0.82;
 	return contrast * fadeDoomLight(room, flashlight);
+}
+
+// Una fachada, un seto o la hierba. Les da la luz del día y no la de una celda, y no llevan vigas.
+vec4 getOutdoors(float range, float cracks, float hole) {
+	Skin skin = vLayer < 0 ? Skin(vec3(0.62, 0.6, 0.57), vec3(0.0, 0.0, 1.0), 0.0) : hasTextures ? getSkin() : getSolidSkin();
+	if (vLayer == GRASS && hasTextures) {
+		skin.color *= 1.95 * getMeadow((vOffset + eye).xz, 1.0); // la hierba dibujada es un gris medio
+	} else if (vLayer >= 0 && !hasTextures) {
+		skin.color *= 0.62; // los colores solos son más claros que las texturas, y al sol deslumbran
+	}
+	vec3 light = getDaylight(dot(skin.relief, toPanel(getSunWay())), dot(skin.relief, toPanel(vec3(0.0, 1.0, 0.0))));
+	light += flashlightAt(vOffset) + 0.6 * flash + nightVision;
+	vec3 color = 1.15 * skin.color * light + (0.25 + skin.color) * (lightGuards() + lightLamp() + lightToxic());
+	color = isIn(exitCell, 0.0) ? 1.6 * skin.color * GOLD * exitLight : isIn(secretCell, 0.0) ? 2.0 * skin.color * PINK : color;
+	color *= (1.0 - 0.6 * getGap()) * (1.0 - 0.92 * cracks) * (0.35 + 0.65 * smoothstep(0.0, 0.05, hole));
+	vec3 fire = lightFire();
+	return vec4(addHaze(fire == vec3(0.0) ? color : 0.35 * color + fire, range), 1.0);
 }
 
 // Una puerta: plancha de color con marco, nervios y una cerradura en medio, partida en dos hojas.
@@ -626,7 +682,11 @@ vec4 getPaint(float hole) {
 			color = getDoor() * (0.4 + 0.8 / (1.0 + 0.12 * range * range)) + lightGuards();
 		} else {
 			color = getPlainDoor();
-			float room = roomLight(doorLight, vOffset);
+			if (doorLight > OUTDOORS && mode != XRAY && mode != PANEL) {
+				vec3 light = getDaylight(toPanel(getSunWay()).z, 0.0) + flashlightAt(vOffset) + 0.6 * flash + nightVision;
+				return vec4(addHaze(1.2 * color * light + (0.25 + color) * lightGuards(), range), 1.0);
+			}
+			float room = roomLight(min(doorLight, 1.0), vOffset);
 			float light = mode == DOOM ? getDoomLight(room, flashlightAt(vOffset)) : fadeLight(room, flashlightAt(vOffset), range);
 			color = 1.4 * color * light + (0.25 + color) * lightGuards();
 		}
@@ -645,9 +705,12 @@ vec4 getPaint(float hole) {
 		return vec4(color * strength, 1.0);
 	}
 
+	if (vIsOutside == 1 && mode != PANEL) {
+		return getOutdoors(range, cracks, hole);
+	}
 	// Alumbra más lo que está cerca y de frente.
 	float facing = abs(vOffset[vAxis]) / max(range, 1e-4);
-	float light = fadeLight(room, flashlight, range);
+	float light = fadeLight(room, flashlight, vIsOutside == 1 ? min(range, 2.0) : range); // en la malla, al aire libre se ve lejos
 	float frontLight = (0.3 + 0.7 * facing) * light;
 	// Marco oscuro en el borde de cada panel, como una viga: separa una celda de la siguiente.
 	vec2 margin = min(vUv, 1.0 - vUv);
@@ -740,7 +803,17 @@ void main() {
 	float range = length(vOffset);
 	vec3 toEye = -vOffset / max(range, 1e-4);
 	vec3 normal = normalize(vNormal);
-	if (vLight > 1.0) {
+	if (vLight > OUTDOORS && mode != PANEL) {
+		normal *= dot(normal, toEye) < 0.0 ? -1.0 : 1.0;
+		vec3 light = getDaylight(dot(normal, getSunWay()), normal.y) + flashlightAt(vOffset) + 0.6 * flash + nightVision;
+		for (int i = 0; i < guardCount; ++i) {
+			vec3 way = guards[i].xyz - vOffset - eye;
+			light += guardGlow(guards[i], length(way)) * max(dot(normal, normalize(way)), 0.0);
+		}
+		fragment = addFog(vec4(addHaze(1.15 * vColor * light, range), 1.0), vOffset, false);
+		return;
+	}
+	if (vLight > 1.0 && vLight < OUTDOORS) {
 		// El centro, casi blanco, y el borde, de su color.
 		float middle = abs(dot(normal, toEye));
 		vec3 glass = mix(vColor, vec3(1.0, 0.97, 0.88), 0.6 * middle * middle) * max(looseLight(vOffset), 0.15);
@@ -754,9 +827,9 @@ void main() {
 		vec3 way = guards[i].xyz - vOffset - eye;
 		glow += guardGlow(guards[i], length(way)) * max(dot(normal, normalize(way)), 0.0);
 	}
-	float room = roomLight(vLight, vOffset);
+	float room = roomLight(min(vLight, 1.0), vOffset);
 	float flashlight = flashlightAt(vOffset);
-	float light = fadeLight(room, flashlight, range);
+	float light = fadeLight(room, flashlight, vLight > OUTDOORS ? min(range, 2.0) : range);
 	vec3 color;
 	if (mode == PANEL) {
 		// En la malla, un holograma: apagado por dentro y con el contorno encendido.
@@ -803,6 +876,12 @@ float getCloud(vec2 point) {
 	return total;
 }
 
+// El color de un prado, en cada sitio: a manchas verdes y amarillentas. `detail` es cuánto se distingue la hierba, de 0 a 1.
+vec3 getMeadow(vec2 place, float detail) {
+	vec3 meadow = mix(vec3(0.33, 0.5, 0.18), vec3(0.62, 0.62, 0.26), smoothstep(0.35, 0.65, getCloud(place * 0.09)));
+	return meadow * (0.86 + 0.28 * mix(0.5, getBlur(place * 3.0), detail));
+}
+
 // En un vidrio roto, a qué distancia del centro llega cada pico, y entre uno y otro, hasta dónde se ha caído.
 float getTip(float number) {
 	float roll = getNoise(vec2(number, 7.0));
@@ -826,11 +905,8 @@ vec2 getShard(vec2 place) {
 // Lo que hay fuera. No es una imagen: se calcula el color de cada punto según hacia dónde se mira. Así se ve igual de
 // nítido de cerca que de lejos, y al moverse, lo cercano se desplaza más que lo lejano, como tras una ventana de verdad.
 inline constexpr const char* kLandscape = R"(
-uniform int sky; // los valores de Sky, en window.h
-
-const int SUNSET = 1;
-const int NIGHT = 2;
-const float GROUND = -3.0; // a qué altura está el suelo de fuera; el del laberinto es 0
+uniform float ground;   // a qué altura está el suelo de fuera; el del laberinto es 0
+uniform vec3 fieldSize; // con zonas al aire libre, lo que mide el laberinto: alrededor sigue el prado. Si no, ceros
 
 // Lo alta que es una cordillera hacia ese lado. `turn` es la dirección, en horizontal.
 float getRidge(vec2 turn, float detail) {
@@ -843,9 +919,9 @@ vec3 getLandscape(vec3 way) {
 	bool isNight = sky == NIGHT;
 	bool isSunset = sky == SUNSET;
 	vec3 zenith = isNight ? vec3(0.015, 0.03, 0.09) : isSunset ? vec3(0.2, 0.24, 0.5) : vec3(0.16, 0.42, 0.86);
-	vec3 horizon = isNight ? vec3(0.07, 0.11, 0.2) : isSunset ? vec3(1.0, 0.55, 0.28) : vec3(0.72, 0.87, 0.98);
-	vec3 sunColor = isNight ? vec3(0.85, 0.9, 1.0) : isSunset ? vec3(1.0, 0.62, 0.3) : vec3(1.0, 0.96, 0.85);
-	vec3 sun = normalize(isSunset ? vec3(0.78, 0.13, 0.6) : vec3(0.72, 0.36, 0.55)); // al sureste: se ve desde dos lados
+	vec3 horizon = getHorizon();
+	vec3 sunColor = getSunColor();
+	vec3 sun = getSunWay();
 	vec3 daylight = sunColor * (isNight ? 0.3 : isSunset ? 0.7 : 1.0);
 
 	float level = max(length(way.xz), 1e-4);
@@ -855,20 +931,24 @@ vec3 getLandscape(vec3 way) {
 
 	// El suelo: prados, bosquecillos y lagos, cada uno en su sitio.
 	if (height < 0.0) {
-		float range = (eye.y - GROUND) / -way.y;
+		float range = (eye.y - ground) / -way.y;
 		vec2 place = eye.xz + way.xz * range;
 		float detail = exp(-0.012 * range); // de lejos se pierde
 		float shore = getCloud(place * 0.045 + 3.0);
+		// Alrededor de un campo, ni lagos ni bosques pintados: tiene que casar con su hierba.
+		vec2 beyond = max(max(-place, place - fieldSize.xz), 0.0);
+		float away = fieldSize.x > 0.0 ? smoothstep(4.0, 16.0, length(beyond)) : 1.0;
+		shore = mix(1.0, shore, away);
+		vec3 landLight = mix(getDaylight(sun.y, 1.0) * 1.1, daylight, away);
 		vec3 land;
 		if (shore < 0.385) {
 			float ripple = 0.24 * detail * (getBlur(vec2(place.x * 1.5, place.y * 5.0 + 0.6 * time)) - 0.5);
 			land = mix(horizon, zenith, 0.55 + ripple) * 0.85 + daylight * 0.5 * pow(max(dot(vec3(way.x, -way.y, way.z), sun), 0.0), 40.0);
 		} else {
-			vec3 meadow = mix(vec3(0.33, 0.5, 0.18), vec3(0.62, 0.62, 0.26), smoothstep(0.35, 0.65, getCloud(place * 0.09)));
-			meadow *= 0.86 + 0.28 * mix(0.5, getBlur(place * 3.0), detail);
+			vec3 meadow = getMeadow(place, detail);
 			vec3 trees = vec3(0.1, 0.25, 0.11) * (0.7 + 0.7 * mix(0.5, getBlur(place * 1.7), detail));
-			meadow = mix(meadow, trees, smoothstep(0.55, 0.62, getCloud(place * 0.16 + 31.0)));
-			land = mix(meadow, vec3(0.72, 0.65, 0.45), smoothstep(0.405, 0.395, shore)) * daylight; // con su orilla de arena
+			meadow = mix(meadow, trees, away * smoothstep(0.55, 0.62, getCloud(place * 0.16 + 31.0)));
+			land = mix(meadow, vec3(0.72, 0.65, 0.45), smoothstep(0.405, 0.395, shore)) * landLight; // con su orilla de arena
 		}
 		return mix(mix(vec3(0.15, 0.3, 0.15) * daylight, horizon, 0.3), land, exp(-0.018 * range));
 	}
@@ -946,6 +1026,7 @@ in vec2 vPlace;
 flat in vec2 vKind;
 flat in float vLight;
 uniform int isGlass;
+uniform float dimness; // en la malla, el cielo queda muy apagado, detrás de las líneas; si no, 0
 out vec4 fragment;
 
 const float BROKEN = 2.0;
@@ -956,7 +1037,11 @@ void main() {
 		if (vKind.x < 0.5) {
 			discard;
 		}
-		fragment = addFog(vec4(getLandscape(vOffset / max(range, 1e-4)), 1.0), vOffset, false);
+		vec3 way = vOffset / max(range, 1e-4);
+		vec3 land = getLandscape(way);
+		// Al aire libre ocupa media pantalla: si no se le pone un tope, todo él resplandece. El sol sí.
+		land = fieldSize.x > 0.0 && dot(way, getSunWay()) < 0.998 ? min(land, vec3(0.84)) : land;
+		fragment = addFog(vec4(land * (1.0 - dimness), 1.0), vOffset, false);
 		return;
 	}
 	if (vKind.y < 0.5) {
@@ -1023,6 +1108,9 @@ uniform vec4 zone;      // el trozo de imagen que está dibujado: dos de sus esq
 out vec4 fragment;
 
 float getLight(float range) {
+	if (light > OUTDOORS) {
+		return min(dot(getDaylight(getSunWay().y, 1.0), vec3(0.33)) + flashlightAt(vOffset), 1.2);
+	}
 	float room = roomLight(light, vOffset);
 	float flashlight = flashlightAt(vOffset);
 	return mode == DOOM ? fadeDoomLight(room, flashlight) : min(fadeLight(room, flashlight, range), 1.2);
@@ -1116,8 +1204,14 @@ vec4 getPond(vec3 way, float range) {
 	wave += 0.4 * vec2(sin(37.0 * place.y + 1.9 * time), sin(33.0 * place.x - 1.7 * time));
 	float slant = 1.0 - abs(way.y);
 	float share = 0.38 + 0.57 * slant * slant;
+	vec3 deep = vec3(0.03, 0.17, 0.2);
+	if (light > OUTDOORS) { // con sol se le ve el color, y el viento la riza: si no, un muro y su reflejo parecen un muro más alto
+		share *= 0.62;
+		deep = mix(vec3(0.05, 0.24, 0.27), 0.5 * getHorizon(), 0.35);
+		wave *= 2.2;
+	}
 	vec3 color = share * getReflected(0.007 * wave * imageSize.y / (0.5 + range), vec3(0.2, 0.3, 0.36) * lit);
-	color += (1.0 - share) * vec3(0.03, 0.17, 0.2) * lit; // el fondo
+	color += (1.0 - share) * deep * lit; // el fondo
 	color += 0.16 * getRipple(place) * vec3(0.55, 0.9, 1.0) * lit * smoothstep(0.0, 0.15, shore);
 	color += (mode == PANEL ? 0.4 : 0.16) * vec3(0.5, 0.85, 0.95) * lit * (1.0 - smoothstep(0.015, 0.05, shore));
 	return vec4(color, 0.9) * smoothstep(0.0, 0.025, shore);
@@ -1201,9 +1295,10 @@ void main() {
 	for (int i = 0; i < guardCount; ++i) {
 		glow += guardGlow(guards[i], length(guards[i].xyz - vOffset - eye));
 	}
-	float room = roomLight(vLight.x, vOffset);
+	float room = roomLight(min(vLight.x, 1.0), vOffset);
 	float flashlight = flashlightAt(vOffset);
-	float light = mode == DOOM ? fadeDoomLight(room, flashlight) : 1.2 * fadeLight(room, flashlight, range);
+	vec3 light = vec3(mode == DOOM ? fadeDoomLight(room, flashlight) : 1.2 * fadeLight(room, flashlight, range));
+	light = vLight.x > OUTDOORS ? 1.15 * getDaylight(0.6, 0.5) + flashlight + 0.6 * flash + nightVision : light;
 	fragment = addFog(vec4(color * (light + 0.5 * glow), 1.0) * opacity * vLight.y, vOffset, true);
 }
 )";

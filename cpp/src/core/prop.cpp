@@ -2,6 +2,7 @@
 
 #include "core/language.h"
 #include "core/movement.h"
+#include "core/outdoors.h"
 #include "core/random.h"
 
 #include <algorithm>
@@ -33,6 +34,12 @@ std::vector<PropKind> kindsOf(Material material) {
 		return {PropKind::Picture, PropKind::Shelf, PropKind::Shelf, PropKind::Crate};
 	case Material::Tile:
 		return {PropKind::Plant, PropKind::Plant, PropKind::Vase, PropKind::Picture};
+	case Material::Castle:
+		return {PropKind::Banner, PropKind::Banner, PropKind::SuitOfArmor, PropKind::SuitOfArmor, PropKind::Barrel};
+	case Material::Field:
+		return {PropKind::Tree, PropKind::Tree, PropKind::Bush};
+	case Material::OpenAir:
+		return {PropKind::Barrel, PropKind::Crate};
 	case Material::Plain:
 	case Material::Mixed:
 		break;
@@ -47,7 +54,7 @@ double chanceIn(const Maze& layout, int cell) {
 
 // Los planos van en el centro de la pared; el resto, en una esquina.
 bool isCentered(PropKind kind) {
-	return kind == PropKind::Picture || kind == PropKind::Mirror || kind == PropKind::Shelf || kind == PropKind::Outlet || isLamp(kind) || fixedWallOf(kind) >= 0;
+	return kind == PropKind::Picture || kind == PropKind::Mirror || kind == PropKind::Shelf || kind == PropKind::Outlet || kind == PropKind::Banner || isLamp(kind) || fixedWallOf(kind) >= 0;
 }
 
 // ¿Hay pared también al otro lado de su esquina?
@@ -71,7 +78,7 @@ void prefer(std::vector<int>& walls, Condition isGood) {
 const char* nameProp(PropKind kind) {
 	const char* names[] = {
 		tr("Barrels"), tr("Crates"), tr("Plant"), tr("Vines"), tr("Vase"), tr("Bookshelf"), tr("Picture"),
-		tr("Mirror"), tr("Puddle"), tr("Sewer cover"), tr("Drainpipe"), tr("Lamp"), tr("Sconce"),
+		tr("Mirror"), tr("Puddle"), tr("Sewer cover"), tr("Drainpipe"), tr("Tree"), tr("Bush"), tr("Banner"), tr("Armor"), tr("Lamp"), tr("Sconce"),
 	};
 	static_assert(std::size(names) == kPropKindCount);
 	return names[static_cast<int>(kind)];
@@ -128,6 +135,10 @@ bool isLit(const Prop& prop) {
 	return isLamp(prop.kind) && (prop.variant < kLampModels || isLoose(prop));
 }
 
+bool isTorch(const Prop& prop, Material building) {
+	return prop.kind == PropKind::Sconce && building == Material::Castle && isLit(prop);
+}
+
 bool isLoose(const Prop& prop) {
 	return isLamp(prop.kind) && prop.variant >= 2 * kLampModels;
 }
@@ -140,7 +151,11 @@ int fixedWallOf(PropKind kind) {
 	return kind == PropKind::Lamp ? Up : kind == PropKind::Drain || kind == PropKind::Puddle ? Down : -1;
 }
 
-bool fitsProp(const Maze& layout, const Prop& prop) {
+bool fitsProp(const Maze& layout, const Prop& prop, const std::vector<std::uint8_t>& airs) {
+	const bool isStanding = prop.kind == PropKind::Barrel || prop.kind == PropKind::Crate || prop.kind == PropKind::Plant || prop.kind == PropKind::Vase || prop.kind == PropKind::Tree || prop.kind == PropKind::Bush || prop.kind == PropKind::SuitOfArmor;
+	if (!airs.empty() && !isStanding && (airs[prop.cell] >> prop.wall & 1) != 0) {
+		return false;
+	}
 	const bool hasLadder = layout.hasLink(prop.cell, Up);
 	if (const int fixed = fixedWallOf(prop.kind); fixed >= 0) {
 		return prop.wall == fixed && !layout.hasLink(prop.cell, fixed);
@@ -152,6 +167,7 @@ bool fitsProp(const Maze& layout, const Prop& prop) {
 	switch (prop.kind) {
 	case PropKind::Picture:
 	case PropKind::Mirror:
+	case PropKind::Banner:
 	case PropKind::Sconce:
 		return true;
 	case PropKind::Vine:
@@ -186,6 +202,7 @@ std::vector<Prop> placeProps(const Maze& layout, const std::vector<Material>& ce
 		std::swap(pictures[i], pictures[random.below(i + 1)]);
 	}
 	int pictureTurn = 0;
+	const std::vector<std::uint8_t> airs = listAirs(layout, cells);
 
 	std::vector<Prop> props;
 	for (int cell = 0; cell < layout.cellCount(); ++cell) {
@@ -201,7 +218,7 @@ std::vector<Prop> placeProps(const Maze& layout, const std::vector<Material>& ce
 		Prop prop{pick(kinds), cell};
 		const auto at = [&](int wall) { return Prop{prop.kind, cell, wall}; };
 		std::vector<int> walls;
-		std::copy_if(std::begin(kWalls), std::end(kWalls), std::back_inserter(walls), [&](int wall) { return fitsProp(layout, at(wall)); });
+		std::copy_if(std::begin(kWalls), std::end(kWalls), std::back_inserter(walls), [&](int wall) { return fitsProp(layout, at(wall), airs); });
 		if (walls.empty()) {
 			continue; // si el que toca no cabe, nada: con otro en su lugar, donde hay muchas trampillas todo serían cuadros
 		}
@@ -232,8 +249,9 @@ void placeFixtures(
 ) {
 	Random random("instalacion:" + seed);
 	const std::vector<Prop> before = props;
+	const std::vector<std::uint8_t> airs = listAirs(layout, cells);
 	const auto isFree = [&](const Prop& prop) {
-		return fitsProp(layout, prop) && std::none_of(before.begin(), before.end(), [&](const Prop& other) { return other.cell == prop.cell && other.wall == prop.wall; });
+		return fitsProp(layout, prop, airs) && std::none_of(before.begin(), before.end(), [&](const Prop& other) { return other.cell == prop.cell && other.wall == prop.wall; });
 	};
 	// Lo pone en una pared libre, mejor si se ve desde un paso que haya enfrente.
 	const auto put = [&](PropKind kind, int cell, int variant) {
@@ -255,7 +273,8 @@ void placeFixtures(
 		const int model = random.below(kLampModels);
 		const bool isBroken = random.next() < 0.12;
 		const int variant = random.below(countVariants(PropKind::Drain));
-		const bool isPlain = layout.linkCount(cell) == 0 || cell == layout.start || cell == layout.exit || cells[cell] == Material::Plain;
+		const bool isOutside = cells[cell] == Material::Field || cells[cell] == Material::OpenAir;
+		const bool isPlain = layout.linkCount(cell) == 0 || cell == layout.start || cell == layout.exit || cells[cell] == Material::Plain || isOutside;
 		if (isPlain) {
 			continue;
 		}

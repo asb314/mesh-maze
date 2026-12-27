@@ -9,6 +9,7 @@
 #include "core/daily.h"
 #include "core/hearing.h"
 #include "core/language.h"
+#include "core/outdoors.h"
 #include "core/pilot.h"
 
 #include <algorithm>
@@ -264,6 +265,12 @@ void App::raiseWalls(const Session& session) {
 	if (session.hasGravity()) {
 		const std::vector<Panel> floors = listHatchPanels(layout);
 		panels.insert(panels.end(), floors.begin(), floors.end());
+	}
+	panels = listOutdoorWalls(layout, panels, blueprint.materials);
+	for (const Railing& railing : listRailings(layout, blueprint.materials)) {
+		if (railing.isBattlement) {
+			panels.push_back(lowWallAt(layout, railing));
+		}
 	}
 	const std::size_t fixed = panels.size();
 	for (const Secret& secret : session.secrets()) {

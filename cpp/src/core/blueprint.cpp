@@ -17,6 +17,7 @@
 #include "core/survivor.h"
 #include "core/lift.h"
 #include "core/lock.h"
+#include "core/outdoors.h"
 #include "core/power.h"
 #include "core/random.h"
 #include "core/secret.h"
@@ -371,8 +372,9 @@ std::vector<Light> lightsOf(const Blueprint& blueprint) {
 	std::vector<Light> lights = blueprint.lights;
 	Maze open = maze; // con sus ventanas
 	openWindows(open, blueprint);
+	const std::vector<Space> spaces = spacesOf(maze, blueprint.materials);
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		const bool isGlowing = blueprint.burning[cell] || isToxic(blueprint.waters[cell]);
+		const bool isGlowing = blueprint.burning[cell] || isToxic(blueprint.waters[cell]) || spaces[cell] == Space::Open; // al aire libre, de noche hay luna
 		lights[cell] = isGlowing && lights[cell] == Light::Dark ? Light::Dim : lights[cell];
 		for (const int direction : {East, West, South, North}) {
 			const bool isOutside = open.hasWindow(cell, direction) && open.beyondWindow(cell, direction) < 0;

@@ -1,0 +1,164 @@
+#include "core/outdoors.h"
+
+#include <algorithm>
+#include <iterator>
+
+namespace meshmaze {
+
+namespace {
+
+constexpr int kSides[] = {East, West, South, North};
+
+// Las dos celdas que separa un panel, o -1 si ahí se acaba el laberinto.
+struct Pair {
+	int low = -1;
+	int high = -1;
+};
+
+Pair pairOf(const Maze& maze, const Panel& panel) {
+	Cell low = panel.corner;
+	--low[panel.axis];
+	return {
+		low[panel.axis] >= 0 ? maze.indexOf(low) : -1,
+		panel.corner[panel.axis] < maze.size[panel.axis] ? maze.indexOf(panel.corner) : -1,
+	};
+}
+
+// ¿Se ve a través de ese lado de una celda al aire libre? Entre dos en las que se puede estar hay un seto o un suelo; pero entre el campo
+// y una terraza, o un puente, solo un murete.
+bool isAir(const Maze& maze, const std::vector<Space>& spaces, const std::vector<Material>& materials, int cell, int direction) {
+	const int beyond = maze.neighborOf(cell, direction);
+	if (spaces[cell] != Space::Open || maze.hasLink(cell, direction)) {
+		return false;
+	}
+	if (beyond < 0) {
+		return direction != Down;
+	}
+	if (spaces[beyond] != Space::Open) {
+		return false;
+	}
+	if (axisOf(direction) == 1) {
+		return !maze.isInUse(direction == Up ? beyond : cell); // en la de arriba, si se puede estar, hay suelo
+	}
+	const bool isTerrace = (materials[cell] == Material::Field) != (materials[beyond] == Material::Field);
+	return !maze.isInUse(cell) || !maze.isInUse(beyond) || isTerrace;
+}
+
+} // namespace
+
+std::vector<Space> spacesOf(const Maze& layout, const std::vector<Material>& materials) {
+	std::vector<Space> spaces(materials.size(), Space::Inside);
+	for (int floor = 0; floor < layout.size[1]; ++floor) { // de abajo arriba
+		for (int z = 0; z < layout.size[2]; ++z) {
+			for (int x = 0; x < layout.size[0]; ++x) {
+				const int cell = layout.indexOf({x, floor, z});
+				const bool isClosed = !layout.isInUse(cell);
+				const int below = layout.neighborOf(cell, Down);
+				const bool isOverOutdoors = below >= 0 && spaces[below] != Space::Inside;
+				if (materials[cell] == Material::Field && isClosed && !isOverOutdoors) {
+					spaces[cell] = Space::Grove;
+				} else if (materials[cell] == Material::Field || materials[cell] == Material::OpenAir || (isClosed && isOverOutdoors)) {
+					spaces[cell] = Space::Open;
+				}
+			}
+		}
+	}
+	return spaces;
+}
+
+bool hasOutdoors(const std::vector<Material>& materials) {
+	return std::any_of(materials.begin(), materials.end(), [](Material material) { return material == Material::Field || material == Material::OpenAir; });
+}
+
+std::vector<std::uint8_t> listAirs(const Maze& layout, const std::vector<Material>& materials) {
+	if (!hasOutdoors(materials)) {
+		return {};
+	}
+	const std::vector<Space> spaces = spacesOf(layout, materials);
+	std::vector<std::uint8_t> airs(layout.links.size(), 0);
+	for (int cell = 0; cell < layout.cellCount(); ++cell) {
+		for (int direction = 0; direction < kDirectionCount; ++direction) {
+			airs[cell] |= static_cast<std::uint8_t>(isAir(layout, spaces, materials, cell, direction) ? 1 << direction : 0);
+		}
+	}
+	return airs;
+}
+
+bool isAirAt(const Maze& layout, const std::vector<Material>& materials, int cell, int direction) {
+	const std::vector<std::uint8_t> airs = listAirs(layout, materials);
+	return !airs.empty() && (airs[cell] >> direction & 1) != 0;
+}
+
+std::vector<Panel> listOutdoorWalls(const Maze& layout, const std::vector<Panel>& panels, const std::vector<Material>& materials) {
+	if (!hasOutdoors(materials)) {
+		return panels;
+	}
+	const std::vector<Space> spaces = spacesOf(layout, materials);
+	std::vector<Panel> walls;
+	std::copy_if(panels.begin(), panels.end(), std::back_inserter(walls), [&](const Panel& panel) {
+		const auto [low, high] = pairOf(layout, panel);
+		return !(low >= 0 && isAir(layout, spaces, materials, low, panel.axis * 2)) && !(high >= 0 && isAir(layout, spaces, materials, high, panel.axis * 2 + 1));
+	});
+	// Lo que asoma al aire desde una celda en la que no se puede estar: si se puede estar en una de las dos, ya está en la lista.
+	for (int cell = 0; cell < layout.cellCount(); ++cell) {
+		if (spaces[cell] == Space::Inside || layout.isInUse(cell)) {
+			continue;
+		}
+		for (int direction = 0; direction < kDirectionCount; ++direction) {
+			const int beyond = layout.neighborOf(cell, direction);
+			const bool isHedge = beyond >= 0 && spaces[cell] == Space::Open && spaces[beyond] == Space::Grove && axisOf(direction) != 1; // una arboleda no tiene tejado
+			if (beyond >= 0 && !layout.isInUse(beyond) && (spaces[beyond] == Space::Inside || isHedge)) {
+				walls.push_back(panelAt(layout, cell, direction));
+			}
+		}
+	}
+	return walls;
+}
+
+std::vector<Railing> listRailings(const Maze& layout, const std::vector<Material>& materials) {
+	std::vector<Railing> railings;
+	if (!hasOutdoors(materials)) {
+		return railings;
+	}
+	const std::vector<Space> spaces = spacesOf(layout, materials);
+	for (int cell = 0; cell < layout.cellCount(); ++cell) {
+		for (const int direction : kSides) {
+			// El murete entre una terraza y el campo es de la terraza.
+			const int beyond = layout.neighborOf(cell, direction);
+			const bool isField = materials[cell] == Material::Field;
+			const bool isTheirs = isField && beyond >= 0 && layout.isInUse(beyond);
+			if (layout.isInUse(cell) && !isTheirs && isAir(layout, spaces, materials, cell, direction)) {
+				railings.push_back({cell, direction, !isField, materialUnder(layout, materials, cell)});
+			}
+		}
+	}
+	return railings;
+}
+
+Panel lowWallAt(const Maze& layout, const Railing& railing) {
+	Panel wall = panelAt(layout, railing.cell, railing.direction);
+	wall.to[wall.axis == 0 ? 0 : 1] = kRailHeight; // de los otros dos ejes, el vertical
+	return wall;
+}
+
+Material materialUnder(const Maze& layout, const std::vector<Material>& materials, int cell) {
+	int below = cell;
+	while (below >= 0 && materials[below] == Material::OpenAir) {
+		below = layout.neighborOf(below, Down);
+	}
+	return below < 0 || materials[below] == Material::Field ? Material::Castle : materials[below];
+}
+
+double groundOutside(const Maze& layout, const std::vector<Material>& materials) {
+	constexpr double kFarBelow = -3; // sin campo, se está en lo alto de un edificio
+	for (int floor = 0; floor < layout.size[1]; ++floor) {
+		for (int cell = 0; cell < layout.cellCount(); ++cell) {
+			if (layout.cellOf(cell)[1] == floor && materials[cell] == Material::Field) {
+				return floor;
+			}
+		}
+	}
+	return kFarBelow;
+}
+
+} // namespace meshmaze

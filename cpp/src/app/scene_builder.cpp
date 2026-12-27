@@ -3,6 +3,7 @@
 #include "app/palette.h"
 #include "core/fountain.h"
 #include "core/light.h"
+#include "core/outdoors.h"
 #include "core/recording.h"
 #include "render/prop_maker.h"
 
@@ -1091,6 +1092,27 @@ void addCurrents(Scene& scene, const Session& session, double time) {
 }
 
 // El agua de las fuentes: las gotas que caen, las que salpican y las ondas que hacen. Mientras quede por beber, sube además un brillo.
+// Las chispas que suben de las antorchas.
+void addTorches(Scene& scene, const Session& session, double time) {
+	for (const Prop& prop : session.torches()) {
+		Vec3 flame = centerOf(session.layout().cellOf(prop.cell));
+		const int axis = axisOf(prop.wall);
+		flame[1] += kSconceHeight - 0.5;
+		flame[axis] += signOf(prop.wall) * (0.5 - kTorchOut);
+		flame[axis == 0 ? 2 : 0] += placeAlong(session.layout(), prop);
+		if (length(flame - scene.camera.eye) > kSparkRange) {
+			continue;
+		}
+		for (int spark = 0; spark < 7; ++spark) {
+			const double turn = 0.9 * time + 0.31 * spark + 0.17 * prop.cell;
+			const double rise = turn - std::floor(turn);
+			const double angle = 2.4 * spark + 5.1 * std::floor(turn);
+			const Vec3 place = {0.016 * std::cos(angle) + 0.012 * std::sin(5 * time + spark), 0.04 + 0.2 * rise, 0.016 * std::sin(angle)};
+			scene.addPoint(flame + place, scale(palette::kFire, 1.6 - 0.8 * rise), 0.024 * (1 - rise)); // mengua, como en addSparks
+		}
+	}
+}
+
 void addFountains(Scene& scene, const Session& session, double time) {
 	for (const Item& item : session.items()) {
 		const Vec3 center = centerOf(session.layout().cellOf(item.cell));
@@ -1260,7 +1282,7 @@ void addDoors(Scene& scene, const Session& session) {
 		// De madera o de metal, según las paredes. Entre dos plantas es una tapa.
 		const Material material = session.blueprint().materials[door.cell];
 		const bool isLid = axisOf(door.direction) == 1;
-		const bool isWood = material == Material::Wood || material == Material::Plain || (material == Material::Brick && !isLid);
+		const bool isWood = material == Material::Wood || material == Material::Plain || material == Material::Castle || material == Material::Field || (material == Material::Brick && !isLid);
 		const Panel panel = panelOf(session, door.cell, door.direction);
 		// La luz, la del lado desde el que se mira.
 		const bool isBeyond = scene.camera.eye[panel.axis] > panel.corner[panel.axis]; // las direcciones de Door van a más
@@ -1280,13 +1302,15 @@ void addDoors(Scene& scene, const Session& session) {
 
 void addWindows(Scene& scene, const Session& session) {
 	scene.sky = skyOf(session.blueprint());
+	scene.hasOutdoors = hasOutdoors(session.blueprint().materials);
+	scene.ground = groundOutside(session.layout(), session.blueprint().materials);
 	for (const Window& window : session.windows()) {
 		const Panel wall = panelAt(session.layout(), window.cell, window.direction);
 		// La luz del vidrio, la del lado desde el que se mira.
 		const bool isHigher = scene.camera.eye[wall.axis] > wall.corner[wall.axis];
 		const bool isHere = isHigher != (signOf(window.direction) > 0);
 		const int side = isHere || window.isOutside ? window.cell : session.layout().neighborOf(window.cell, window.direction);
-		scene.panes.push_back({windowIn(wall), window.isOutside, window.glass, brightnessAt(session, side)});
+		scene.panes.push_back({windowIn(wall), window.isOutside && !scene.hasOutdoors, window.glass, brightnessAt(session, side)}); // con zonas al aire libre, el paisaje ya está alrededor
 	}
 }
 
@@ -1331,6 +1355,38 @@ void sinkFigures(std::vector<Figure>& figures, const Session& session) {
 		const bool isStanding = !figure.isFloating && !figure.isOnFace && figure.kind != FigureKind::Item && figure.kind != FigureKind::Player && figure.kind != FigureKind::Ghost;
 		if (isStanding && isShallow(session.blueprint().waters[session.layout().indexAt(inside)])) {
 			figure.stance.position[1] -= kWadeDepth;
+		}
+	}
+}
+
+// A lo que está al aire libre le da la luz del día, y no la de su celda.
+void lightOutdoors(Scene& scene, const Session& session) {
+	if (!scene.hasOutdoors) {
+		return;
+	}
+	const Maze& maze = session.layout();
+	const auto isOutside = [&](const Vec3& point) { return session.isOutdoors(maze.indexAt(point)); };
+	const bool isEyeOutside = isOutside(scene.camera.eye);
+	for (std::vector<Figure>* figures : {&scene.figures, &scene.reflectedFigures}) {
+		for (Figure& figure : *figures) {
+			if (figure.isOnFace ? isEyeOutside : isOutside(figure.stance.position)) { // lo que se lleva en la mano, como quien lo lleva
+				figure.light = kDaylight;
+			}
+		}
+	}
+	for (Mirror& mirror : scene.mirrors) {
+		Vec3 front = mirror.center;
+		front[mirror.axis] += 0.1 * mirror.side;
+		if (isOutside(front)) {
+			mirror.light = kDaylight;
+		}
+	}
+	for (Scene::Door& door : scene.doors) {
+		// La cara de la puerta que se ve es la del lado de los ojos.
+		Vec3 front = centerOf(door.panel.corner);
+		front[door.panel.axis] += scene.camera.eye[door.panel.axis] > door.panel.corner[door.panel.axis] ? 0 : -1;
+		if (isOutside(front)) {
+			door.light = kDaylight;
 		}
 	}
 }
@@ -1474,11 +1530,13 @@ Scene buildPlayScene(
 	addBubbles(scene, session, time);
 	addCurrents(scene, session, time);
 	addFountains(scene, session, time);
+	addTorches(scene, session, time);
 	if (session.hasGravity()) {
 		const double range = view == WallView::Mesh ? kLadderRangeMesh : kLadderRange;
 		addLadders(scene, session, range);
 		addLifts(scene, session, range);
 	}
+	lightOutdoors(scene, session);
 	return scene;
 }
 

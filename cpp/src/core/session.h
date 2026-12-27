@@ -20,6 +20,7 @@
 #include "core/look.h"
 #include "core/maze.h"
 #include "core/missile.h"
+#include "core/outdoors.h"
 #include "core/movement.h"
 #include "core/player.h"
 #include "core/power.h"
@@ -224,6 +225,7 @@ public:
 	int foundSecrets() const;
 	int secretCount() const;
 	const std::vector<Window>& windows() const { return m_windows; }
+	bool isOutdoors(int cell) const { return m_spaces[cell] == Space::Open; } // al aire libre (outdoors.h)
 	// Puerta cerrada que el jugador tiene delante sin su llave, o -1.
 	int blockingLock() const { return me().blockingLock; }
 	// La puerta de la palanca que hay en su celda, haya tirado ya de ella o no; o -1.
@@ -251,6 +253,7 @@ public:
 	const std::vector<FragileProp>& fragileProps() const { return m_fragileProps; }
 	// Los espejos y los charcos, rotos o no.
 	const std::vector<Prop>& reflectors() const { return m_reflectors; }
+	const std::vector<Prop>& torches() const { return m_torches; } // las encendidas
 	// Las bolas de fuego, y lo que lanza el jugador que no da al instante.
 	const std::vector<Missile>& missiles() const { return m_missiles; }
 	const std::vector<Trap>& traps() const { return m_traps; }
@@ -460,6 +463,7 @@ private:
 	std::vector<Door> m_doors;
 	std::vector<Secret> m_secrets;
 	std::vector<Window> m_windows;
+	std::vector<Space> m_spaces;
 	std::vector<Vec3> m_leverPositions; // una por puerta de color, aunque no lleve palanca
 	int m_lastLever = -1;
 	double m_guideWait = 0; // lo que falta para que los exploradores vuelvan a mirar el camino
@@ -489,6 +493,7 @@ private:
 	std::vector<Barrel> m_barrels;
 	std::vector<FragileProp> m_fragileProps;
 	std::vector<Prop> m_reflectors;
+	std::vector<Prop> m_torches;
 	std::vector<Missile> m_missiles;
 	std::vector<Trap> m_traps;
 	std::vector<Volley> m_volleys;

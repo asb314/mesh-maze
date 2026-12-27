@@ -121,8 +121,21 @@ bool Maze::areLinked(int one, int other) const {
 	return false;
 }
 
+bool Maze::isOpenAt(int index, int direction, const Vec3& point) const {
+	const int axis = axisOf(direction);
+	if (hasAir(index, direction)) {
+		const int beyond = neighborOf(index, direction);
+		const bool hasRail = axis != 1 && (isInUse(index) || (beyond >= 0 && isInUse(beyond)));
+		return !hasRail || point[1] - std::floor(point[1]) > kRailHeight;
+	}
+	return hasWindow(index, direction) && isInWindow(point, axis);
+}
+
 int Maze::beyondWindow(int index, int direction) const {
 	const int beyond = neighborOf(index, direction);
+	if (hasAir(index, direction)) {
+		return beyond;
+	}
 	return beyond >= 0 && hasWindow(index, direction) && hasWindow(beyond, oppositeOf(direction)) ? beyond : -1;
 }
 

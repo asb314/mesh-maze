@@ -11,6 +11,7 @@
 #include "core/teleport.h"
 #include "core/trap.h"
 #include "core/water.h"
+#include "core/outdoors.h"
 #include "core/window.h"
 
 #include <algorithm>
@@ -38,6 +39,7 @@ constexpr const char* kSecretLegend = "# ? a secret door: it looks like a wall u
 constexpr const char* kCrackLegend = "# % a cracked wall: a barrel exploding next to it brings it down.\n";
 constexpr const char* kAmbushLegend = "# & an ambush: a wall that opens by itself when the player takes the nearest thing. Put a guard behind it.\n";
 constexpr const char* kWindowLegend = "# = a window, : a window without glass. They also go in the outer walls, to look at the landscape.\n";
+constexpr const char* kCastleLegend = "# walls: also C castle, F field (outdoors, with hedges; where there is no way in, trees) and A open air (a roof to walk on, or just air).\n";
 constexpr const char* kTrapLegend = "# < > ^ v in a wall: a nail trap, and where it shoots.\n";
 constexpr const char* kSecretExitLegend = "# e another exit, a secret one: hide it well.\n";
 constexpr const char* kFlashlightLegend = "# F the flashlight; if it is not in the drawing, you carry it from the start.\n";
@@ -67,6 +69,7 @@ constexpr const char* kPropLegend =
 	"# objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.\n";
 constexpr const char* kFixtureLegend =
 	"# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not and 7 to 9 flicker.\n";
+constexpr const char* kCastlePropLegend = "# also tree, bush, banner and armor (a suit of armor).\n";
 constexpr const char* kMirrorLegend = "# also mirror, and puddle (its wall is down).\n";
 constexpr const char* kCharacterLegend = "# characters: explorer, robot or critter; and its cell (column, floor, row).\n";
 constexpr const char* kIdolLegend = "# R the idol: the exit opens when someone takes it, and then the clock runs down.\n";
@@ -97,7 +100,7 @@ static_assert(std::size(kWaterLetters) == kWaterCount);
 constexpr char kCurrentLetters[] = {'.', '>', '<', 'u', 'd', 'v', '^'}; // quieta y, después, en el orden de Direction
 static_assert(std::size(kCurrentLetters) == kDirectionCount + 1);
 constexpr char kCeilingLetters[] = {'.', 'v'}; // si es una prensa o no
-constexpr const char* kPropNames[] = {"barrel", "crate", "plant", "vine", "vase", "shelf", "picture", "mirror", "puddle", "drain", "outlet", "lamp", "sconce"}; // en el de PropKind
+constexpr const char* kPropNames[] = {"barrel", "crate", "plant", "vine", "vase", "shelf", "picture", "mirror", "puddle", "drain", "outlet", "tree", "bush", "banner", "armor", "lamp", "sconce"}; // en el de PropKind
 static_assert(std::size(kPropNames) == kPropKindCount);
 constexpr const char* kCharacterNames[] = {"explorer", "robot", "critter"}; // en el de CharacterKind
 static_assert(std::size(kCharacterNames) == kCharacterKindCount);
@@ -113,8 +116,8 @@ constexpr char kGlassWindow = '=';
 constexpr char kOpenWindow = ':';
 constexpr char kTrapLetters[] = {'>', '<', '\0', '\0', 'v', '^'}; // hacia dónde dispara, en el orden de Direction
 
-constexpr char kMaterialLetters[] = {'.', 'B', 'S', 'M', 'W', 'T'}; // en el orden de Material, sin Mixed
-static_assert(std::size(kMaterialLetters) == kMaterialCount - 1);
+constexpr char kMaterialLetters[] = {'.', 'B', 'S', 'M', 'W', 'T', '\n', 'C', 'F', 'A'}; // en el orden de Material; Mixed no sale en los dibujos, y ahí va algo que no se puede escribir
+static_assert(std::size(kMaterialLetters) == kMaterialCount);
 
 // Lo que mide cada celda en el dibujo, contando una de sus paredes.
 constexpr int kCellWidth = 4;
@@ -676,6 +679,7 @@ Cell Reader::readCell(std::string text, int line, const char* problem) const {
 void Reader::readProps(const Block& block) {
 	std::vector<Prop> props;
 	const Maze& maze = blueprint.layout;
+	const std::vector<std::uint8_t> airs = listAirs(maze, blueprint.materials);
 	for (const auto& [number, line] : block.lines) {
 		std::istringstream words(line);
 		std::string kind;
@@ -702,7 +706,7 @@ void Reader::readProps(const Block& block) {
 		if (prop.variant < 0 || prop.variant >= countVariants(prop.kind)) {
 			fail(number, tr("of those there are only {}", countVariants(prop.kind)));
 		}
-		if (!fitsProp(maze, prop)) {
+		if (!fitsProp(maze, prop, airs)) {
 			fail(number, tr("that object doesn't fit there: it needs a wall, and a floor or ceiling without a way"));
 		}
 		if (blueprint.findWindow(prop.cell, prop.wall)) {
@@ -951,7 +955,8 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	std::ostringstream text;
 	text << kHeader << '\n' << kLegend;
 	const bool isAllLit = std::all_of(blueprint.lights.begin(), blueprint.lights.end(), [](Light light) { return light == Light::Lit; });
-	const bool hasFixtures = blueprint.props && std::any_of(blueprint.props->begin(), blueprint.props->end(), [](const Prop& prop) { return prop.kind >= PropKind::Drain; });
+	const bool hasFixtures = blueprint.props && std::any_of(blueprint.props->begin(), blueprint.props->end(), [](const Prop& prop) { return prop.kind == PropKind::Drain || prop.kind == PropKind::Outlet || isLamp(prop.kind); });
+	const bool hasNewProps = blueprint.props && std::any_of(blueprint.props->begin(), blueprint.props->end(), [](const Prop& prop) { return prop.kind >= PropKind::Tree && !isLamp(prop.kind); });
 	const bool hasMirrors = blueprint.props && std::any_of(blueprint.props->begin(), blueprint.props->end(), [](const Prop& prop) { return isReflective(prop.kind); });
 	const bool hasPlainDoors = std::any_of(blueprint.doors.begin(), blueprint.doors.end(), [](const DoorPlan& door) { return !door.isSecret; });
 	const auto hasWall = [&](bool isCracked, bool isAmbush) {
@@ -975,7 +980,9 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	text << (blueprint.hasItem(ItemKind::Friend) ? kFriendLegend : "") << (blueprint.cleverGuards ? kCleverLegend : "") << (blueprint.skill != Skill::Normal ? kSkillLegend : "") << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasAny({ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Plan}) ? kPowerLegend : "");
 	text << (hasAny({ItemKind::Medikit, ItemKind::Heart, ItemKind::Armor}) ? kMedicineLegend : "") << (hasAny({ItemKind::Suit, ItemKind::Strength}) ? kSuitLegend : "") << (blueprint.hasItem(ItemKind::Bottles) ? kBottleLegend : "") << (blueprint.hasItem(ItemKind::Fountain) ? kFountainLegend : "") << (blueprint.hasItem(ItemKind::Survivor) ? kSurvivorLegend : "") << (blueprint.hasItem(ItemKind::Camera) ? kCameraLegend : "") << (blueprint.hasItem(ItemKind::Mask) ? kMaskLegend : "") << (blueprint.hasItem(ItemKind::Cable) ? kCableLegend : "");
 	const bool hasFlicker = std::find(blueprint.lights.begin(), blueprint.lights.end(), Light::Flickering) != blueprint.lights.end();
-	text << (blueprint.hasCurrents() ? kCurrentLegend : "") << (blueprint.hasCrushers() ? kCeilingLegend : "") << (isAllLit ? "" : kLightLegend) << (hasFlicker ? kFlickerLegend : "") << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (hasMirrors ? kMirrorLegend : "") << (blueprint.characters ? kCharacterLegend : "");
+	text << (blueprint.hasCurrents() ? kCurrentLegend : "") << (blueprint.hasCrushers() ? kCeilingLegend : "") << (isAllLit ? "" : kLightLegend) << (hasFlicker ? kFlickerLegend : "") << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (hasMirrors ? kMirrorLegend : "") << (hasNewProps ? kCastlePropLegend : "") << (blueprint.characters ? kCharacterLegend : "");
+	const bool hasNewWalls = std::any_of(blueprint.materials.begin(), blueprint.materials.end(), [](Material material) { return material > Material::Mixed; });
+	text << (hasNewWalls ? kCastleLegend : "");
 	text << "name: " << blueprint.name << '\n';
 	if (!blueprint.tip.empty()) {
 		text << "tip: " << blueprint.tip << '\n';
@@ -1072,6 +1079,9 @@ std::optional<Blueprint> readBlueprint(const std::string& text, std::string& err
 		for (const auto& [number, block] : reader.materials) {
 			reader.readLetters(number - 1, block, kMaterialLetters, reader.blueprint.materials);
 		}
+		// Al leer las paredes aún no se sabía cuáles dan al aire libre: ahí no siempre hay dónde poner una ventana o un lanzaclavos.
+		std::erase_if(reader.blueprint.windows, [&](const WindowPlan& window) { return !fitsWindow(reader.blueprint, window.cell, window.direction); });
+		std::erase_if(reader.blueprint.traps, [&](const TrapPlan& trap) { return !fitsTrap(reader.blueprint, trap.cell, trap.direction); });
 		for (const auto& [number, block] : reader.lights) {
 			reader.readLetters(number - 1, block, kLightLetters, reader.blueprint.lights);
 		}

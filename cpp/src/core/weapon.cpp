@@ -45,7 +45,7 @@ Hit follow(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, c
 				return hit;
 			}
 		}
-		// Al salir de una celda tiene que haber paso o ventana. Por las esquinas se cruzan dos a la vez: se miran de uno en uno.
+		// Al salir de una celda tiene que haber paso, ventana o aire libre. Por las esquinas se cruzan dos a la vez: se miran de uno en uno.
 		const Vec3 next = point + aim * kStep;
 		for (int axis = 0; axis < 3; ++axis) {
 			const int change = static_cast<int>(std::floor(next[axis])) - walls.cellOf(cell)[axis];
@@ -57,11 +57,13 @@ Hit follow(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, c
 				cell = walls.neighborOf(cell, direction);
 				continue;
 			}
-			if (!walls.hasWindow(cell, direction) || !isInWindow(next, axis)) {
+			if (!walls.isOpenAt(cell, direction, next)) {
 				hit.position = point - aim * (2 * kStep); // un poco antes, para que la chispa no quede dentro
 				return hit;
 			}
-			hit.windows.push_back({cell, direction});
+			if (walls.hasWindow(cell, direction)) {
+				hit.windows.push_back({cell, direction});
+			}
 			cell = walls.beyondWindow(cell, direction);
 			if (cell < 0) {
 				hit.position = next;

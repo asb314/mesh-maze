@@ -52,6 +52,7 @@ double brightnessOf(Light light);
 // enciende y se apaga. Lo deshace unpackLight, en shaders.h.
 float packLight(double steady, double flickering);
 float packLight(Light light); // la de una celda
+inline constexpr double kDaylight = 3; // en vez de la luz de la celda, para lo que está al aire libre: le da el sol (ver getDaylight, en shaders.h)
 
 // El brillo en las cuatro esquinas de cada cara de un panel. En medio se mezclan, y así la luz se apaga poco a poco al
 // pasar de una celda a otra. Una esquina junta solo las celdas que se comunican: la luz no se cuela por las paredes.

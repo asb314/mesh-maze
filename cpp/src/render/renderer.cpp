@@ -21,8 +21,13 @@ namespace {
 constexpr int kTextureSize = 512;
 constexpr float kGlowStrength = 2.0f; // cuánto se nota el resplandor
 
-// Los materiales con textura, en el orden de la pila. Los demás no tienen capa (-1).
-constexpr Material kTextured[] = {Material::Brick, Material::Stone, Material::Metal, Material::Wood, Material::Tile};
+// El material de cada dibujo de la pila, para pintarlo de su color.
+constexpr Material kPatternMaterials[] = {
+	Material::Brick, Material::Stone, Material::Metal, Material::Wood, Material::Tile, Material::Castle, Material::Field, Material::Field,
+};
+static_assert(std::size(kPatternMaterials) == kPatternCount);
+constexpr double kSkySide = 100; // la mitad del cubo en el que se pinta el cielo; menos de kFar, contando las esquinas
+constexpr int kSkyVertices = 36;
 
 // Para lo que va pegado a la pantalla, que no se acerca con lo demás.
 Matrix plainMatrixOf(Camera camera, const Viewport& view) {
@@ -30,13 +35,8 @@ Matrix plainMatrixOf(Camera camera, const Viewport& view) {
 	return viewProjectionOf(camera, static_cast<double>(view.width) / view.height);
 }
 
-float layerOf(Material material) {
-	for (std::size_t layer = 0; layer < std::size(kTextured); ++layer) {
-		if (kTextured[layer] == material) {
-			return static_cast<float>(layer);
-		}
-	}
-	return -1;
+float layerOf(Material material, int axis, bool isOutside) {
+	return static_cast<float>(patternOf(material, axis) + (isOutside ? 100 : 0)); // lo deshace el sombreador de paredes
 }
 
 // Los mismos números que en el sombreador de paredes.
@@ -232,7 +232,7 @@ void Scene::addArrow(const Vec3& aim, const Color3& color) {
 }
 
 Renderer::Renderer()
-	: m_wallProgram(std::string(shaders::kVersion) + shaders::kUnpackLight + shaders::kWallVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kWallFragment),
+	: m_wallProgram(std::string(shaders::kVersion) + shaders::kUnpackLight + shaders::kWallVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kNoise + shaders::kWallFragment),
 	  m_lineProgram(std::string(shaders::kVersion) + shaders::kLineVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kColorFragment),
 	  m_pointProgram(std::string(shaders::kVersion) + shaders::kPointVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kColorFragment),
 	  m_solidProgram(std::string(shaders::kVersion) + shaders::kSolidVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kColorFragment),
@@ -261,8 +261,8 @@ Renderer::Renderer()
 void Renderer::createTextures() {
 	// Se pintan todas a la vez, cada una en un hilo: así el juego arranca antes.
 	std::vector<std::future<TextureImage>> images;
-	for (const Material material : kTextured) {
-		images.push_back(std::async(std::launch::async, makeTexture, material, kTextureSize));
+	for (int pattern = 0; pattern < kPatternCount; ++pattern) {
+		images.push_back(std::async(std::launch::async, makeTexture, static_cast<Pattern>(pattern), kTextureSize));
 	}
 	const int count = static_cast<int>(images.size());
 	m_colorMap = createTextureStack(kTextureSize, count);
@@ -336,8 +336,8 @@ void Renderer::setPanels(
 			values.push_back(static_cast<float>(u));
 			values.push_back(static_cast<float>(v));
 			values.push_back(static_cast<float>(panel.axis));
-			values.push_back(layerOf(looks[i].low));
-			values.push_back(layerOf(looks[i].high));
+			values.push_back(layerOf(looks[i].low, panel.axis, looks[i].isLowOutside));
+			values.push_back(layerOf(looks[i].high, panel.axis, looks[i].isHighOutside));
 			values.push_back(static_cast<float>(looks[i].detail));
 			values.push_back(static_cast<float>(glows[i].low));
 			values.push_back(static_cast<float>(glows[i].high));
@@ -433,9 +433,9 @@ void Renderer::setDoors(const std::vector<Scene::Door>& doors) {
 
 // Lo mismo con las ventanas: el vidrio puede romperse. `place` es el punto del hueco, en celdas y contado desde su centro:
 // a lo largo de la pared y hacia arriba.
-void Renderer::setPanes(const std::vector<Scene::Pane>& panes) {
+void Renderer::setPanes(const Scene& scene) {
 	std::vector<float> values;
-	for (const auto& [hole, isOutside, glass, light] : panes) {
+	for (const auto& [hole, isOutside, glass, light] : scene.panes) {
 		for (const auto& [right, top] : {std::pair{0, 0}, {1, 0}, {1, 1}, {0, 0}, {1, 1}, {0, 1}}) {
 			const double along = right ? kWindowTo : kWindowFrom;
 			const double height = top ? kWindowHigh : kWindowLow;
@@ -447,6 +447,18 @@ void Renderer::setPanes(const std::vector<Scene::Pane>& panes) {
 			values.push_back(isOutside ? 1.0f : 0.0f);
 			values.push_back(static_cast<float>(glass));
 			values.push_back(static_cast<float>(light));
+		}
+	}
+	// Y el cielo, si hay zonas al aire libre: un cubo muy grande alrededor de los ojos, pintado con el mismo paisaje.
+	for (int side = 0; side < 6 && scene.hasOutdoors; ++side) {
+		const int axis = side / 2;
+		for (const auto& [across, along] : {std::pair{-1, -1}, {1, -1}, {1, 1}, {-1, -1}, {1, 1}, {-1, 1}}) {
+			Vec3 way;
+			way[axis] = side % 2 == 0 ? 1 : -1;
+			way[(axis + 1) % 3] = across;
+			way[(axis + 2) % 3] = along;
+			append(values, scene.camera.eye + way * kSkySide);
+			values.insert(values.end(), {0.0f, 0.0f, 1.0f, 0.0f, 1.0f});
 		}
 	}
 	m_panes.setData(values.data(), values.size());
@@ -498,6 +510,7 @@ void Renderer::setLights(const ShaderProgram& program, const Scene& scene, bool 
 	}
 	program.set("looseCount", lampCount);
 	program.set("mode", wallModeOf(scene));
+	program.set("sky", static_cast<int>(scene.sky));
 	program.set("time", toFloat(scene.time));
 	const Cell size = hasFog && scene.walls ? m_fogSize : Cell{0, 0, 0}; // en los mapas no hay
 	program.set("fogSize", toFloat(size[0]), toFloat(size[1]), toFloat(size[2]));
@@ -520,17 +533,30 @@ void Renderer::drawPanes(const Scene& scene, const Matrix& matrix, bool isGlass)
 	m_paneProgram.use();
 	m_paneProgram.setMatrix("viewProjection", matrix.data());
 	m_paneProgram.set("isGlass", isGlass ? 1 : 0);
-	m_paneProgram.set("sky", static_cast<int>(scene.sky));
 	setLights(m_paneProgram, scene);
+	m_paneProgram.set("dimness", 0.0f);
+	m_paneProgram.set("ground", static_cast<float>(scene.ground));
+	const Cell field = scene.hasOutdoors ? scene.mazeSize : Cell{0, 0, 0};
+	m_paneProgram.set("fieldSize", static_cast<float>(field[0]), static_cast<float>(field[1]), static_cast<float>(field[2]));
 	m_panes.bind();
 	if (isGlass) {
 		glEnable(GL_BLEND);
 		glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 		glDepthMask(GL_FALSE);
 	}
-	glDrawArrays(GL_TRIANGLES, 0, m_panes.count());
+	const int count = m_panes.count() - (scene.hasOutdoors ? kSkyVertices : 0);
+	glDrawArrays(GL_TRIANGLES, 0, count);
 	glDepthMask(GL_TRUE);
 	glDisable(GL_BLEND);
+	if (scene.hasOutdoors && !isGlass) { // va después de las paredes: así solo se calcula donde se ve
+		if (scene.walls == WallView::Mesh) {
+			m_paneProgram.set("dimness", 0.72f);
+			glEnable(GL_BLEND);
+			glBlendFunc(GL_ONE, GL_ONE);
+		}
+		glDrawArrays(GL_TRIANGLES, count, kSkyVertices);
+		glDisable(GL_BLEND);
+	}
 }
 
 // Con `isOnFace`, las que van pegadas a la pantalla: el arma y las arañas que lleva encima. Ninguna pared las tapa.
@@ -602,11 +628,11 @@ void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode, boo
 	m_wallProgram.set("hasTextures", m_quality.wallColors.empty() ? 1 : 0);
 	if (!m_quality.wallColors.empty()) {
 		std::vector<float> colors;
-		for (const Material material : kTextured) {
+		for (const Material material : kPatternMaterials) {
 			append(colors, m_quality.wallColors[static_cast<int>(material)]);
 			colors.push_back(1);
 		}
-		m_wallProgram.setList("wallColors", colors.data(), static_cast<int>(std::size(kTextured)));
+		m_wallProgram.setList("wallColors", colors.data(), kPatternCount);
 	}
 	m_wallProgram.set("jointReach", toFloat(kJointReach));
 	m_wallProgram.set("lineWidth", toFloat(m_quality.scale));
@@ -773,7 +799,7 @@ void Renderer::draw(const Scene& scene, const Viewport& place, float lineScale) 
 	m_points.setData(scene.points.data(), scene.points.size());
 	m_solids.setData(scene.solids.data(), scene.solids.size());
 	setDoors(scene.doors);
-	setPanes(scene.panes);
+	setPanes(scene);
 	setMirrors(scene.mirrors);
 	glClearColor(0.02f, 0.025f, 0.045f, 1);
 	glDisable(GL_BLEND);

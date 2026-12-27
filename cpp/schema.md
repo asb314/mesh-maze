@@ -80,6 +80,7 @@ cpp/
 | `recording.h` | `Recording`: una partida grabada, con su laberinto y todas las órdenes (`Order`) que se le dieron al jugador; `giveOrder` las cumple y `Playback` las repite. Todo lo que hace quien juega pasa por ahí |
 | `pilot.h` | los trucos que enseñan el camino: `steer`, hacia dónde va en cada momento el vuelo guiado (`Session::glide`), y `pointAlong`, hacia dónde señala la flecha (`Scene::addArrow`) |
 | `decor.h` | de qué es cada pared: las zonas (`paintCells`) y las grietas y tuberías (`dressPanels`) |
+| `outdoors.h` | las zonas al aire libre: de qué clase es cada celda (`spacesOf`), por qué lados hay aire (`listAirs`), qué fachadas y tejados se dibujan (`listOutdoorWalls`) y dónde hay vallas y almenas (`listRailings`) |
 | `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), dónde caben (`fitsProp`) y cómo se reparten solos: los sueltos (`placeProps`) y lámparas, apliques, alcantarillas y desagües (`placeFixtures`), y espejos y charcos (`placeReflections`), y qué lámparas quedan flojas (`loosenLamps`) |
 | `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`), a qué ritmo fallan las lámparas (`flickerAt`), cómo parpadean las flojas (`loosePowerAt`) y desde dónde se ve al jugador (`sightAt`) |
 | `discovery.h` | `Discovery`: lo que el jugador ha descubierto, pisándolo o viéndolo; es lo que sale en el mapa. También si se ve un punto desde otro (`isInSight`), o algo de una persona (`isPersonInSight`) |
@@ -119,8 +120,9 @@ cpp/
 | `render/shaders.h` | los programas de la tarjeta gráfica (GLSL) |
 | `render/renderer.h` | `Scene`, lo que hay que dibujar, y `Renderer`, que lo dibuja en 3D: primero en una imagen aparte, según `DrawQuality`, y luego en la ventana |
 | `render/bloom.h` | `Bloom`, el resplandor de lo que más brilla: lo muy claro de la vista, emborronado, para sumarlo encima |
-| `render/texture_maker.h` | ladrillo, piedra, metal, madera y azulejo, pintados con código |
+| `render/texture_maker.h` | ladrillo, piedra, metal, madera, azulejo, sillares de castillo, hierba y seto, pintados con código. Cada dibujo es un `Pattern`, y `patternOf` dice cuál lleva cada pared, suelo o techo |
 | `render/prop_maker.h` | la forma de cada objeto, de cada fuente y del marco de cada ventana, con triángulos (`buildProps`) |
+| `render/outdoor_props.h` | lo mismo para el campo y los castillos: vallas, almenas, setos, hierba, árboles, arbustos, estandartes, armaduras, antorchas y lámparas de velas; y los árboles de más allá de la valla (`addScenery`) |
 | `render/figure.h` | los vigilantes, las arañas, los personajes, las armas, los barriles y las chispas: qué hoja de dibujos usa cada uno, y qué dibujo toca y dónde se pone (`placeBoard`) |
 | `render/picture.h` | `Picture`: leer un PNG y agrandarlo sin que se noten los píxeles |
 | `render/sprite_files.h` | los PNG de `assets/sprites`, que van dentro del programa |
@@ -300,6 +302,12 @@ cpp/
   dan afuera (`beyondWindow` da -1).
 - La pared de una ventana se dibuja en cuatro trozos alrededor del hueco (`cutPanel`). El hueco se dibuja aparte y dos
   veces: antes de las figuras, el paisaje, y después, el vidrio, que deja ver lo de detrás.
+- El exterior son dos materiales más de `Blueprint::materials` (`Material::Field` y `Material::OpenAir`), así que ni el plano ni el fichero
+  tienen nada nuevo: qué es cada celda se saca de ahí y de si tiene pasos (`spacesOf`). Por los lados que dan al aire no se pasa, porque no hay
+  paso; solo se ve y se dispara. Van en `Maze::airs`, que se rellena en `walls()`, como las ventanas; el murete de las almenas para las balas hasta `kRailHeight`.
+- Las paredes de fuera se dibujan por las dos caras: `listOutdoorWalls` añade las fachadas de lo macizo, y su capa de textura lleva 100 de más, que
+  es como sabe el programa de la tarjeta gráfica que les da la luz del día (`getOutdoors`). El cielo es un cubo que se dibuja detrás de todo cuando
+  `Scene::hasOutdoors`; las ventanas no llevan entonces paisaje pintado, porque se ve el de verdad.
 - Los reflejos: `Renderer::draw` dibuja primero, para cada espejo a la vista, el laberinto desde el otro lado del cristal, en
   una imagen aparte del tamaño de la pantalla. Como cada punto cae ahí donde caerá su reflejo, el espejo solo tiene que copiar
   los píxeles que ocupa. Los que están en el mismo plano, como los charcos de una planta, comparten imagen. El jugador no sale

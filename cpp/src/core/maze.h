@@ -40,6 +40,8 @@ struct Maze {
 	// al jugar y al dibujar (ver openWindows, en window.h). Una que da a otra celda está en las dos; una que da afuera,
 	// solo en la suya.
 	std::vector<std::uint8_t> windows;
+	// Y con los lados que dan al aire libre, sin nada que tape la vista. Casi siempre está vacío (ver listAirs, en outdoors.h).
+	std::vector<std::uint8_t> airs;
 	// Y con los teletransportes: a qué celda lleva cada una, o -1. Casi siempre está vacío: solo lo llevan los laberintos con
 	// los que se buscan caminos para el jugador (ver openTeleports, en teleport.h).
 	std::vector<int> jumps;
@@ -62,7 +64,10 @@ struct Maze {
 	// Celda vecina en esa dirección, o -1 si se sale del laberinto.
 	int neighborOf(int index, int direction) const;
 	bool hasWindow(int index, int direction) const { return !windows.empty() && (windows[index] >> direction & 1) != 0; }
-	// La celda que se ve por la ventana de ese lado, o -1 si no hay ventana o da afuera.
+	bool hasAir(int index, int direction) const { return !airs.empty() && (airs[index] >> direction & 1) != 0; }
+	// ¿Se ve y se dispara por ese punto de ese lado, aunque no se pase? Por una ventana, o al aire libre, por encima de la valla.
+	bool isOpenAt(int index, int direction, const Vec3& point) const;
+	// La celda que se ve por la ventana de ese lado o al aire libre, o -1 si no se ve ninguna o da afuera.
 	int beyondWindow(int index, int direction) const;
 	// A dónde lleva el teletransporte de esa celda, o -1.
 	int jumpFrom(int index) const { return jumps.empty() ? -1 : jumps[index]; }
@@ -101,6 +106,8 @@ inline constexpr double kWindowFrom = 0.24;
 inline constexpr double kWindowTo = 0.76;
 inline constexpr double kWindowLow = 0.36;
 inline constexpr double kWindowHigh = 0.84;
+// Lo que miden la valla del campo y el murete de las almenas: por encima se ve y se dispara.
+inline constexpr double kRailHeight = 0.3;
 // ¿Está ese punto de una pared, que mira al eje `axis`, en el hueco?
 inline bool isInWindow(const Vec3& point, int axis) {
 	const double along = point[2 - axis] - std::floor(point[2 - axis]);

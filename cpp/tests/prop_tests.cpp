@@ -66,7 +66,7 @@ TEST_CASE("Hay de todo, los mismos con la misma semilla, y los cuadros tardan en
 			CHECK(pictures.insert(prop.variant).second);
 		}
 	}
-	CHECK(static_cast<int>(counts.size()) == kPropKindCount - 6); // lámparas, alcantarillas y reflejos van aparte
+	CHECK(static_cast<int>(counts.size()) == kPropKindCount - 10); // lámparas, alcantarillas y reflejos van aparte, y los del castillo y el campo no salen en estas zonas
 	CHECK(static_cast<int>(pictures.size()) > kPictureCount);
 	CHECK(props.size() * 2 < plan.layout.links.size()); // sin llenarlo todo: dejarían de servir de referencia
 

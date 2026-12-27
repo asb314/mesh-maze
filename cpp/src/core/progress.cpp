@@ -382,7 +382,7 @@ Progress Progress::fromText(const std::string& text) {
 			read(level.size, 3, 12);
 			readFlag(level.gravity);
 			readFlag(level.longCorridors);
-			read(material, 0, kMaterialCount - 1);
+			read(material, 0, kWallChoiceCount - 1);
 			read(level.guards, 0, kMaxGuards);
 			read(level.doors, 0, kMaxDoors);
 			read(lighting, 0, kLightingCount - 1);

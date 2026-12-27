@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <iterator>
 #include <limits>
 
 namespace meshmaze {
@@ -268,36 +269,178 @@ SurfaceFunction makeTile(Random& random) {
 	};
 }
 
+// Sillares: piedras grandes y labradas, en hiladas. Con los años les han saltado los cantos y ha salido musgo en las juntas.
+SurfaceFunction makeCastle(Random& random) {
+	constexpr int rows = 5;
+	constexpr int perRow = 3;
+	const std::vector<double> widths = randomValues(random, rows * perRow);
+	const std::vector<double> shifts = randomValues(random, rows);
+	const std::vector<double> tones = randomValues(random, rows * perRow);
+	const std::vector<double> hues = randomValues(random, rows * perRow);
+	const FractalNoise grain(random, 16, 5);
+	const FractalNoise wear(random, 6, 4);
+	const FractalNoise moss(random, 3, 5);
+	return [=](double u, double v) {
+		const int row = static_cast<int>(v * rows);
+		const double alongY = v * rows - row;
+		// En cada hilada, tres piedras de anchos distintos, y la hilada empieza en cualquier sitio.
+		double total = 0;
+		for (int i = 0; i < perRow; ++i) {
+			total += 0.75 + widths[row * perRow + i];
+		}
+		double left = (u + shifts[row] - std::floor(u + shifts[row])) * total;
+		int block = 0;
+		while (block + 1 < perRow && left > 0.75 + widths[row * perRow + block]) {
+			left -= 0.75 + widths[row * perRow + block];
+			++block;
+		}
+		const double wide = (0.75 + widths[row * perRow + block]) / total; // en anchos de panel
+		const double alongX = left / total;
+		const double edge = std::min(std::min(alongX, wide - alongX), std::min(alongY, 1 - alongY) / rows);
+		const double grainHere = grain(u, v);
+		const double wearHere = wear(u, v);
+		const double chip = 0.012 * smooth(0.5, 0.75, wearHere); // donde han saltado los cantos, la junta es más ancha
+		const double body = smooth(0.004 + chip, 0.016 + chip, edge + 0.004 * (grainHere - 0.5)); // 0 en la junta, 1 en la piedra
+		const double cushion = smooth(0.01, 0.05, edge);									  // el centro sobresale un poco
+		const int index = row * perRow + block;
+		const Color stone = mixColor(mixColor({0.44, 0.42, 0.39}, {0.68, 0.64, 0.56}, tones[index]), {0.66, 0.55, 0.4}, 0.45 * hues[index]);
+		const double green = smooth(0.58, 0.76, moss(u, v) + 0.14 * (1 - smooth(0, 0.03, edge)));
+		const Color lichen = mixColor({0.2, 0.24, 0.12}, {0.4, 0.42, 0.24}, grainHere);
+		const Color face = stone * (0.62 + 0.5 * grainHere + 0.2 * (wearHere - 0.5));
+		return Surface{
+			body * (0.55 + 0.14 * cushion + 0.1 * tones[index]) + 0.2 * grainHere + 0.06 * green,
+			mixColor(mixColor(Color{0.24, 0.22, 0.19} * (0.7 + 0.5 * grainHere), face, body), lichen, 0.7 * green),
+			0.04 * body,
+			edge,
+		};
+	};
+}
+
+// Hojas sueltas, todas iguales, tiradas de cualquier manera: una por cuadro de una cuadrícula de `count` por lado. De las que pasan por un
+// punto se ve la que está más arriba.
+class LeafPile {
+public:
+	struct Leaf {
+		double height = -1; // con menos de 0, ahí no hay ninguna
+		double tone = 0;	// de 0 a 1, distinto en cada una
+		double across = 0;	// lo que se aparta de su nervio
+		double middle = 0;	// 1 en el centro y 0 en el borde
+	};
+
+	LeafPile(Random& random, int count, double halfLength, double halfWidth)
+		: m_count(count), m_halfLength(halfLength), m_halfWidth(halfWidth), m_centersX(randomValues(random, count * count)), m_centersY(randomValues(random, count * count)),
+		  m_tones(randomValues(random, count * count)), m_turns(randomValues(random, count * count)) {}
+
+	Leaf operator()(double u, double v) const {
+		const double x = u * m_count;
+		const double y = v * m_count;
+		const int column = static_cast<int>(x);
+		const int row = static_cast<int>(y);
+		Leaf top;
+		for (int j = row - 1; j <= row + 1; ++j) {
+			for (int i = column - 1; i <= column + 1; ++i) {
+				const int index = (i + m_count) % m_count + (j + m_count) % m_count * m_count;
+				const double dx = x - (i + m_centersX[index]);
+				const double dy = y - (j + m_centersY[index]);
+				const double angle = 6.2832 * m_turns[index];
+				const double along = dx * std::cos(angle) + dy * std::sin(angle);
+				const double across = dy * std::cos(angle) - dx * std::sin(angle);
+				const double middle = 1 - std::hypot(along / m_halfLength, across / m_halfWidth); // 1 en el centro y 0 en el borde: un óvalo
+				const double height = middle > 0 ? 0.35 + 0.5 * m_tones[index] + 0.25 * middle : -1;
+				if (height > top.height) {
+					top = {height, m_tones[index], std::abs(across), middle};
+				}
+			}
+		}
+		return top;
+	}
+
+private:
+	int m_count;
+	double m_halfLength;
+	double m_halfWidth;
+	std::vector<double> m_centersX;
+	std::vector<double> m_centersY;
+	std::vector<double> m_tones;
+	std::vector<double> m_turns;
+};
+
+// Hierba: briznas muy finas. El color de verdad se lo da el sombreador, que es el del prado del paisaje: aquí solo va lo que se aparta de
+// él, alrededor de un gris medio.
+SurfaceFunction makeGrass(Random& random) {
+	const LeafPile blades(random, 38, 1, 0.13);
+	const LeafPile others(random, 27, 1, 0.1);
+	const FractalNoise clump(random, 6, 5);
+	return [=](double u, double v) {
+		const LeafPile::Leaf one = blades(u, v);
+		const LeafPile::Leaf other = others(u, v);
+		const LeafPile::Leaf& top = one.height > other.height ? one : other;
+		const double height = std::max(top.height, 0.0);
+		const double shadeHere = (top.height < 0 ? 0.32 : 0.4 + 0.24 * top.tone) + 0.22 * (clump(u, v) - 0.5);
+		return Surface{0.7 * height + 0.3 * clump(u, v), Color{1, 1, 1} * shadeHere, 0, 1};
+	};
+}
+
+// Un seto recortado: hojas pequeñas, muy juntas, con huecos oscuros entre ellas.
+SurfaceFunction makeHedge(Random& random) {
+	const LeafPile leaves(random, 26, 0.95, 0.5);
+	const FractalNoise clump(random, 5, 4);
+	return [=](double u, double v) {
+		const LeafPile::Leaf top = leaves(u, v);
+		const double clumpHere = clump(u, v);
+		const Color deep = {0.05, 0.11, 0.04};
+		const Color leaf = mixColor({0.15, 0.32, 0.09}, {0.36, 0.55, 0.18}, 0.6 * top.tone + 0.4 * clumpHere) * (top.across < 0.05 ? 1.2 : 1.0);
+		const double body = smooth(0, 0.3, top.height) * (0.35 + 0.65 * smooth(0, 0.22, top.middle)); // el borde, en sombra
+		return Surface{std::max(top.height, 0.0) * 0.8 + 0.2 * clumpHere, mixColor(deep, leaf * (0.6 + 0.8 * clumpHere), body), 0.12 * body, 1};
+	};
+}
+
 std::uint8_t toByte(double value) {
 	return static_cast<std::uint8_t>(std::lround(255 * std::clamp(value, 0.0, 1.0)));
 }
 
 } // namespace
 
-TextureImage makeTexture(Material material, int size) {
-	SurfaceFunction getSurface;
-	double relief = 0; // cuánto sobresale lo más alto, en anchos de panel
-	if (material == Material::Stone) {
-		Random random("stone");
-		getSurface = makeStone(random);
-		relief = 0.035;
-	} else if (material == Material::Metal) {
-		Random random("metal");
-		getSurface = makeMetal(random);
-		relief = 0.018;
-	} else if (material == Material::Wood) {
-		Random random("wood");
-		getSurface = makeWood(random);
-		relief = 0.014;
-	} else if (material == Material::Tile) {
-		Random random("tile");
-		getSurface = makeTile(random);
-		relief = 0.012;
-	} else {
-		Random random("brick");
-		getSurface = makeBrick(random);
-		relief = 0.022;
+int patternOf(Material material, int axis) {
+	switch (material) {
+	case Material::Brick:
+		return static_cast<int>(Pattern::Brick);
+	case Material::Stone:
+		return static_cast<int>(Pattern::Stone);
+	case Material::Metal:
+		return static_cast<int>(Pattern::Metal);
+	case Material::Wood:
+		return static_cast<int>(Pattern::Wood);
+	case Material::Tile:
+		return static_cast<int>(Pattern::Tile);
+	case Material::Castle:
+		return static_cast<int>(Pattern::Castle);
+	case Material::Field:
+		return static_cast<int>(axis == 1 ? Pattern::Grass : Pattern::Hedge);
+	case Material::Plain:
+	case Material::Mixed:
+	case Material::OpenAir:
+		break;
 	}
+	return -1;
+}
+
+TextureImage makeTexture(Pattern pattern, int size) {
+	// Cómo se pinta cada uno, con qué semilla y cuánto sobresale lo más alto, en anchos de panel.
+	struct Recipe {
+		const char* seed;
+		SurfaceFunction (*make)(Random&);
+		double relief;
+	};
+	constexpr Recipe kRecipes[] = {
+		{"brick", makeBrick, 0.022}, {"stone", makeStone, 0.035}, {"metal", makeMetal, 0.018}, {"wood", makeWood, 0.014},
+		{"tile", makeTile, 0.012}, {"castle", makeCastle, 0.03}, {"grass", makeGrass, 0.012}, {"hedge", makeHedge, 0.03},
+	};
+	static_assert(std::size(kRecipes) == kPatternCount);
+	const Recipe& recipe = kRecipes[static_cast<int>(pattern)];
+	Random random(recipe.seed);
+	const SurfaceFunction getSurface = recipe.make(random);
+	const double relief = recipe.relief;
 
 	const std::size_t pointCount = static_cast<std::size_t>(size) * size;
 	TextureImage image{size, std::vector<std::uint8_t>(pointCount * 4), std::vector<std::uint8_t>(pointCount * 4)};

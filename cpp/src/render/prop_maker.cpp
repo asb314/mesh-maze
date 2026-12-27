@@ -1,8 +1,10 @@
 #include "render/prop_maker.h"
 
 #include "core/fountain.h"
+#include "core/outdoors.h"
 #include "core/random.h"
 #include "core/window.h"
+#include "render/outdoor_props.h"
 #include "render/shape.h"
 
 #include <algorithm>
@@ -649,6 +651,10 @@ void addWindow(Shape& shape, Material material, bool hasGlass) {
 			return {0.46, 0.29, 0.15};
 		case Material::Tile:
 			return {0.86, 0.88, 0.86};
+		case Material::Castle:
+		case Material::Field:
+		case Material::OpenAir:
+			return {0.6, 0.55, 0.46};
 		default:
 			return {0.8, 0.82, 0.88};
 		}
@@ -691,11 +697,14 @@ void addScraps(Shape& shape, const Prop& prop, Random& random) {
 std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& broken) {
 	std::vector<float> values;
 	const std::vector<Light> lights = lightsOf(plan);
+	const std::vector<Space> spaces = spacesOf(plan.layout, plan.materials);
+	const auto lightIn = [&](int cell) { return spaces[cell] == Space::Open ? static_cast<float>(kDaylight) : packLight(lights[cell]); };
 	for (const Prop& prop : propsOf(plan)) {
-		const float light = packLight(lights[prop.cell]);
+		const float light = lightIn(prop.cell);
 		const float ownLight = lights[prop.cell] == Light::Flickering ? packLight(brightnessOf(Light::Dark), kOwnLight) : kOwnLight;
 		Shape shape(values, frameOf(plan.layout, prop), {light});
 		Shape glass(values, frameOf(plan.layout, prop), {isLit(prop) ? ownLight : light});
+		const bool isCastle = materialUnder(plan.layout, plan.materials, prop.cell) == Material::Castle; // antorchas en vez de apliques, y velas en vez de lámparas
 		const bool isMetal = plan.materials[prop.cell] == Material::Metal; // bidones en vez de barriles, y cajas de chapa
 		Random random("objeto:" + std::to_string(prop.cell) + ":" + std::to_string(prop.variant)); // las hojas, distintas en cada uno
 		if (std::find(broken.begin(), broken.end(), prop) != broken.end()) {
@@ -740,11 +749,40 @@ std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& br
 		case PropKind::Outlet:
 			addOutlet(shape, prop.variant);
 			break;
+		case PropKind::Tree: {
+			// Junto a un edificio, un ciprés, para que la copa no se meta en él; y bajo techo, uno pequeño.
+			const int aside = axisOf(prop.wall) == 0 ? (placeAlong(plan.layout, prop) > 0 ? South : North) : (placeAlong(plan.layout, prop) > 0 ? East : West);
+			const auto isWalled = [&](int direction) {
+				const int beyond = plan.layout.neighborOf(prop.cell, direction);
+				return beyond >= 0 && spaces[beyond] == Space::Inside;
+			};
+			const bool isIndoors = spaces[prop.cell] != Space::Open;
+			const int variant = isIndoors || isWalled(prop.wall) || isWalled(aside) ? kSlimTree : prop.variant;
+			addTree(shape, {0, 0, 0.09}, isIndoors ? 0.66 : 1.05, variant, random);
+			break;
+		}
+		case PropKind::Bush:
+			addBush(shape, {0, 0, 0.085}, prop.variant, random);
+			break;
+		case PropKind::Banner:
+			addBanner(shape, prop.variant);
+			break;
+		case PropKind::SuitOfArmor:
+			addSuitOfArmor(shape, prop.variant);
+			break;
 		case PropKind::Lamp:
-			addLamp(shape, glass, prop.variant % kLampModels, isLit(prop));
+			if (isCastle) {
+				addChandelier(shape, glass, isLit(prop));
+			} else {
+				addLamp(shape, glass, prop.variant % kLampModels, isLit(prop));
+			}
 			break;
 		case PropKind::Sconce:
-			addSconce(shape, glass, prop.variant % kLampModels, isLit(prop));
+			if (isCastle) {
+				addTorch(shape, glass, isLit(prop));
+			} else {
+				addSconce(shape, glass, prop.variant % kLampModels, isLit(prop));
+			}
 			break;
 		}
 	}
@@ -752,7 +790,7 @@ std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& br
 	for (const ItemPlan& item : plan.items) {
 		const int wall = item.kind == ItemKind::Fountain ? wallOfFountain(plan, item.cell) : -1;
 		if (wall >= 0) {
-			Shape shape(values, frameOf(maze, {PropKind::Picture, item.cell, wall}), {packLight(lights[item.cell])});
+			Shape shape(values, frameOf(maze, {PropKind::Picture, item.cell, wall}), {lightIn(item.cell)});
 			addFountain(shape, item.cell);
 		}
 	}
@@ -768,10 +806,11 @@ std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& br
 			frame.origin[axisOf(window.direction)] = panelAt(maze, window.cell, window.direction).corner[axisOf(window.direction)];
 			frame.origin[1] = maze.cellOf(window.cell)[1];
 			frame.out = isBeyond ? frame.out * -1 : frame.out;
-			Shape shape(values, frame, {packLight(lights[cell])});
+			Shape shape(values, frame, {lightIn(cell)});
 			addWindow(shape, plan.materials[cell], window.hasGlass);
 		}
 	}
+	addScenery(values, plan);
 	return values;
 }
 

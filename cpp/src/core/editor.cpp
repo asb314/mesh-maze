@@ -6,6 +6,7 @@
 #include "core/fountain.h"
 #include "core/security_camera.h"
 #include "core/lift.h"
+#include "core/outdoors.h"
 #include "core/teleport.h"
 #include "core/trap.h"
 #include "core/water.h"
@@ -128,7 +129,7 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 
 // ¿Cabe ese objeto, contando con las ventanas y los lanzaclavos?
 bool fitsHere(const Blueprint& plan, const Prop& other) {
-	return fitsProp(plan.layout, other) && !plan.findWindow(other.cell, other.wall) && !plan.findTrap(other.cell, other.wall);
+	return fitsProp(plan.layout, other, listAirs(plan.layout, plan.materials)) && !plan.findWindow(other.cell, other.wall) && !plan.findTrap(other.cell, other.wall);
 }
 
 // Quita lo que ya no cabe donde está, después de cualquier cambio.
@@ -922,7 +923,7 @@ void Editor::chooseNextOption(int step) {
 		lock = next(lock, kLockOptionCount);
 		break;
 	case Tool::Material:
-		material = next(material, kMaterialCount - 1);
+		material = kCellMaterials[next(static_cast<int>(std::find(std::begin(kCellMaterials), std::end(kCellMaterials), material) - std::begin(kCellMaterials)), static_cast<int>(std::size(kCellMaterials)))];
 		break;
 	case Tool::Prop:
 		prop = next(prop, kPropKindCount - kLampKindCount); // las lámparas se ponen con Tool::Light

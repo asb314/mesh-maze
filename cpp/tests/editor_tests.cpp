@@ -443,7 +443,7 @@ TEST_CASE("Puertas sin llave: tantas como se quiera, en cualquier lado, y ocupan
 TEST_CASE("Repetir el número de una herramienta recorre sus opciones y vuelve a la primera") {
 	Desk desk({3, 1, 3});
 	const std::pair<Tool, int> tools[] = {
-		{Tool::Lock, kLockOptionCount}, {Tool::Material, kMaterialCount - 1}, {Tool::Prop, kPropKindCount - kLampKindCount}, {Tool::Light, kLightOptionCount}, {Tool::Crystal, 1 + kItemKindCount}, {Tool::Hatch, kWayOptionCount},
+		{Tool::Lock, kLockOptionCount}, {Tool::Material, static_cast<int>(std::size(kCellMaterials))}, {Tool::Prop, kPropKindCount - kLampKindCount}, {Tool::Light, kLightOptionCount}, {Tool::Crystal, 1 + kItemKindCount}, {Tool::Hatch, kWayOptionCount},
 	};
 	const auto options = [&] { return std::tuple(desk.editor.lock, desk.editor.material, desk.editor.prop, desk.editor.light, desk.editor.item, desk.editor.way); };
 	for (const auto& [tool, count] : tools) {
@@ -665,7 +665,7 @@ TEST_CASE("Miles de órdenes al azar nunca dejan un plano imposible") {
 				editor.tool = static_cast<Tool>(random.below(kToolCount));
 				editor.lock = random.below(kLockOptionCount);
 				editor.way = random.below(kWayOptionCount);
-				editor.material = static_cast<Material>(random.below(kMaterialCount - 1));
+				editor.material = kCellMaterials[random.below(static_cast<int>(std::size(kCellMaterials)))];
 				editor.prop = static_cast<PropKind>(random.below(kPropKindCount));
 				editor.light = static_cast<LightOption>(random.below(kLightOptionCount));
 				editor.item.reset();

@@ -15,7 +15,7 @@ struct Window {
 };
 
 // El paisaje que se ve por las que dan afuera. Donde hay sitios a oscuras es de noche; si no, de día o al atardecer, según
-// la semilla.
+// la semilla. Si hay zonas al aire libre (outdoors.h), solo cuentan ellas: un sótano a oscuras no hace de noche.
 enum class Sky { Day, Sunset, Night }; // los números son los de shaders.h
 Sky skyOf(const Blueprint& blueprint);
 

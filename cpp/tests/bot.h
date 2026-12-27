@@ -476,14 +476,16 @@ public:
 	}
 
 	// Va a por los que queden, sin esconderse: coge armas y munición y dispara a quien ve, moviéndose a los lados. Si lo atrapan,
-	// vuelve. True si no queda ninguno.
+	// vuelve. True si no queda ninguno a su alcance: los que hay detrás de una puerta cerrada, no.
 	bool hunt(double limit = 200) {
 		const double end = m_session.seconds() + limit;
 		while (m_session.seconds() < end) {
 			const Maze& maze = m_session.maze();
+			const std::vector<int> steps = stepsFrom(maze, m_session.currentCell());
 			const Guard* nearest = nullptr;
 			for (const Guard& guard : m_session.guards()) {
-				if (guard.isAlive() && (!nearest || length(guard.position() - m_session.position()) < length(nearest->position() - m_session.position()))) {
+				const bool isWithinReach = steps[maze.indexAt(guard.position())] >= 0 && steps[maze.indexAt(guard.position())] < maze.cellCount();
+				if (guard.isAlive() && isWithinReach && (!nearest || length(guard.position() - m_session.position()) < length(nearest->position() - m_session.position()))) {
 					nearest = &guard;
 				}
 			}
@@ -498,7 +500,6 @@ public:
 				continue;
 			}
 			// Lo más cercano que le sirva: con munición, el enemigo; sin ella, lo que haya por el suelo.
-			const std::vector<int> steps = stepsFrom(maze, m_session.currentCell());
 			int goal = isArmed ? there : -1;
 			for (const Item& item : m_session.items()) {
 				const bool isUseful = isWeapon(item.kind) || (item.kind == ItemKind::Ammo && m_session.weapon()) || ((item.kind == ItemKind::Medikit || item.kind == ItemKind::Fountain) && m_session.hearts() < 2);

@@ -139,6 +139,8 @@ Session::Session(const Blueprint& blueprint, int players, const PartyRules& rule
 		}
 	}
 	openWindows(m_walls, blueprint);
+	m_walls.airs = listAirs(blueprint.layout, blueprint.materials); // con las puertas secretas: detrás también hay sitio
+	m_spaces = spacesOf(blueprint.layout, blueprint.materials);
 	openTeleports(m_maze, blueprint);
 	if (blueprint.hasCurrents()) {
 		m_maze.currents = blueprint.currents;
@@ -339,6 +341,7 @@ void Session::placeThings(const CornerList& corners) {
 	const std::vector<Prop> props = propsOf(m_blueprint);
 	m_fragileProps = listFragile(layout(), props, m_blueprint.materials);
 	std::copy_if(props.begin(), props.end(), std::back_inserter(m_reflectors), [](const Prop& prop) { return isReflective(prop.kind); });
+	std::copy_if(props.begin(), props.end(), std::back_inserter(m_torches), [&](const Prop& prop) { return isTorch(prop, materialUnder(layout(), m_blueprint.materials, prop.cell)); });
 	for (const Prop& prop : props) {
 		if (isLoose(prop) && std::find(m_looseLamps.begin(), m_looseLamps.end(), prop.cell) == m_looseLamps.end()) {
 			m_looseLamps.push_back(prop.cell);
@@ -684,7 +687,7 @@ void Session::stepMissiles(double seconds) {
 		const int cell = m_walls.indexAt(point);
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
 			if (m_walls.neighborOf(cell, direction) == me().cell) {
-				return m_walls.hasLink(cell, direction) || m_walls.hasWindow(cell, direction);
+				return m_walls.hasLink(cell, direction) || m_walls.hasWindow(cell, direction) || m_walls.hasAir(cell, direction);
 			}
 		}
 		return cell == me().cell;
@@ -807,7 +810,7 @@ void Session::sweep(Volley& volley, double seconds) {
 	if (volley.reach >= ahead) {
 		if (m_walls.hasLink(volley.cell, volley.direction)) {
 			volley.cell = m_walls.neighborOf(volley.cell, volley.direction);
-		} else if (m_walls.hasWindow(volley.cell, volley.direction)) {
+		} else if (m_walls.hasWindow(volley.cell, volley.direction) || m_walls.hasAir(volley.cell, volley.direction)) {
 			breakGlass(volley.cell, volley.direction);
 			const int beyond = m_walls.beyondWindow(volley.cell, volley.direction);
 			volley.stuckAge = beyond < 0 ? 2 * kStuckSeconds : -1; // se pierden en el paisaje

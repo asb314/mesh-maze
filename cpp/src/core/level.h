@@ -11,8 +11,14 @@ namespace meshmaze {
 
 // Mixed no es un material más: parte el laberinto en zonas, cada una del suyo (ver decor.h).
 // El orden se guarda en el progreso: los nuevos, al final.
-enum class Material { Plain, Brick, Stone, Metal, Wood, Tile, Mixed };
-inline constexpr int kMaterialCount = 7;
+enum class Material { Plain, Brick, Stone, Metal, Wood, Tile, Mixed, Castle, Field, OpenAir };
+inline constexpr int kMaterialCount = 10;
+// Los que se pueden pedir para un laberinto entero al azar: los dos últimos son para pintar zonas al aire libre (outdoors.h).
+inline constexpr int kWallChoiceCount = kMaterialCount - 2;
+// Y los que puede llevar una celda.
+inline constexpr Material kCellMaterials[] = {
+	Material::Plain, Material::Brick, Material::Stone, Material::Metal, Material::Wood, Material::Tile, Material::Castle, Material::Field, Material::OpenAir,
+};
 const char* nameMaterial(Material material); // en el idioma del jugador
 
 // Los que admite un laberinto al azar, contando las arañas, y los que caben en el sombreador de paredes (shaders.h).

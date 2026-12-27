@@ -46,7 +46,7 @@ ToolText textOf(Tool tool) {
 		{tr("Items, barrels"), tr("Click, or drag: put the one chosen on the left · Right button: remove")},
 		{tr("Characters"), tr("Click: add the one chosen on the left · Drag: move it · Right button: remove it")},
 		{tr("Doors, windows"), tr("Click near a side, or on ▲ ▼: the door · In the middle: its key; again, a lever, or a timed one · Right button: remove")},
-		{tr("Walls"), tr("Click, or drag: what the walls of the cell are made of · Right button: plain")},
+		{tr("Walls, outdoors"), tr("Click, or drag: what the walls of the cell are made of · Right button: plain")},
 		{tr("Objects"), tr("Click near a wall: put it there; on one already there, the next model · Drag: one per cell · Right button: remove")},
 		{tr("Light"), tr("Click, or drag: how much light there is · Right button: lit")},
 		{tr("Copy, paste"), tr("Drag: choose a piece of the floor, to copy it, cut it or empty it · Right button: forget it")},
@@ -207,7 +207,7 @@ void EditorScreen::placeTools() {
 void EditorScreen::placeToolOptions(float x, float y, float width) {
 	const Blueprint& plan = blueprint();
 	// Las listas largas van más apretadas, para que quepan.
-	const bool isLong = m_editor.tool == Tool::Lock || m_editor.tool == Tool::Hatch;
+	const bool isLong = m_editor.tool == Tool::Lock || m_editor.tool == Tool::Hatch || m_editor.tool == Tool::Material;
 	const float height = m_editor.tool == Tool::Hatch ? kSmallRow - 3 : isLong ? kSmallRow : kRow;
 	const auto addSample = [&](const std::string& label, const Rgba& color, bool isOn, std::function<void()> press) {
 		addButton({x, y, width, height}, label, std::move(press), isOn);
@@ -236,22 +236,20 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		addSample(tr("The exit"), palette::kGold, !m_editor.putsSecretExit, [this] { m_editor.putsSecretExit = false; });
 		addSample(tr("Secret exit"), {palette::kSecret[0], palette::kSecret[1], palette::kSecret[2]}, m_editor.putsSecretExit, [this] { m_editor.putsSecretExit = true; });
 	} else if (m_editor.tool == Tool::Material) {
-		for (int i = 0; i < kMaterialCount - 1; ++i) {
-			const auto material = static_cast<Material>(i);
-			const Color3& color = palette::kMaterials[i];
+		for (const Material material : kCellMaterials) {
+			const Color3& color = palette::kMaterials[static_cast<int>(material)];
 			addSample(nameMaterial(material), {color[0], color[1], color[2]}, m_editor.material == material, [this, material] { m_editor.material = material; });
 		}
 	} else if (m_editor.tool == Tool::Prop) {
 		const bool isAutomatic = !plan.props;
-		constexpr float kPropRow = 20; // con las de 27 no caben todas
-		constexpr float kPropGap = 2;
-		addButton({x, y, width, kPropRow}, tr("Automatic"), [this, isAutomatic] { m_editor.setOwnProps(isAutomatic); }, isAutomatic);
-		y += kPropRow + kPropGap + 2;
+		addButton({x, y, width, kSmallRow}, tr("Automatic"), [this, isAutomatic] { m_editor.setOwnProps(isAutomatic); }, isAutomatic);
+		y += kSmallRow + 2 * kSmallGap;
+		const float half = (width - kSmallGap) / 2; // de dos en dos, que son muchos
 		for (int i = 0; i < kPropKindCount - kLampKindCount; ++i) {
 			const auto kind = static_cast<PropKind>(i);
-			addButton({x, y, width, kPropRow}, nameProp(kind), [this, kind] { m_editor.prop = kind; }, m_editor.prop == kind);
+			const Rect rect = {x + static_cast<float>(i % 2) * (half + kSmallGap), y + static_cast<float>(i / 2) * (kSmallRow + kSmallGap), half, kSmallRow};
+			addButton(rect, nameProp(kind), [this, kind] { m_editor.prop = kind; }, m_editor.prop == kind);
 			m_buttons.back().color = palette::kProps[i];
-			y += kPropRow + kPropGap;
 		}
 	} else if (m_editor.tool == Tool::Light) {
 		constexpr float kLightRow = 22;
@@ -989,8 +987,13 @@ void EditorScreen::drawButtons(Canvas& canvas) const {
 			named = isHovered || (button.isOn && !named) ? &button : named;
 		} else if (button.color.a > 0) {
 			constexpr float kMark = 9;
-			canvas.fillRect({button.rect.x + kMark, button.rect.y + (button.rect.h - kMark) / 2, kMark, kMark}, button.color, 3);
-			canvas.drawText(button.label, size, button.rect.x + 34, button.rect.y + (button.rect.h - 1.35f * size) / 2, color);
+			constexpr float kNarrow = 100;
+			const bool isNarrow = button.rect.w < kNarrow; // va media fila: todo más junto
+			const float left = isNarrow ? 19 : 34;
+			const float room = (button.rect.w - left - 3) / canvas.textWidth(button.label, size);
+			const float fit = isNarrow ? std::min(13.0f, size * std::min(1.0f, room)) : size;
+			canvas.fillRect({button.rect.x + (isNarrow ? 5 : kMark), button.rect.y + (button.rect.h - kMark) / 2, kMark, kMark}, button.color, 3);
+			canvas.drawText(button.label, fit, button.rect.x + left, button.rect.y + (button.rect.h - 1.35f * fit) / 2, color);
 		} else {
 			const float room = (button.rect.w - 6) / canvas.textWidth(button.label, size); // si no cabe, más pequeña
 			canvas.drawTextIn(button.rect, button.label, std::floor(size * std::min(1.0f, room)), color);
@@ -1129,6 +1132,12 @@ std::string EditorScreen::helpText() const {
 		};
 		static_assert(static_cast<int>(ItemKind::Medikit) + std::size(uses) == kItemKindCount);
 		return uses[static_cast<int>(*m_editor.item) - static_cast<int>(ItemKind::Medikit)];
+	}
+	if (m_editor.tool == Tool::Material && m_editor.material == Material::Field) {
+		return tr("Outdoors: grass, hedges for walls and a fence at the edge. A cell with no way in has trees · Right button: plain");
+	}
+	if (m_editor.tool == Tool::Material && m_editor.material == Material::OpenAir) {
+		return tr("Outdoors: a roof to walk on, with battlements; a cell with no way in is just air · Right button: plain");
 	}
 	if (m_editor.tool == Tool::Lock && m_editor.lock == kAmbushColor) {
 		return tr("Click near a side of the cell: a wall that opens when the player takes the nearest thing · Right button: remove");

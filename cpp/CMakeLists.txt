@@ -46,6 +46,7 @@ add_library(mesh_maze_core STATIC
 	src/core/secret.cpp
 	src/core/trap.cpp
 	src/core/window.cpp
+	src/core/outdoors.cpp
 	src/core/escape.cpp
 	src/core/crusher.cpp
 	src/core/cable.cpp
@@ -130,6 +131,7 @@ add_executable(mesh_maze_tests
 	tests/search_tests.cpp
 	tests/secret_tests.cpp
 	tests/window_tests.cpp
+	tests/outdoors_tests.cpp
 	tests/fight_tests.cpp
 	tests/trap_tests.cpp
 	tests/boss_tests.cpp
@@ -190,6 +192,7 @@ add_executable(mesh_maze_tests
 	src/app/marks.cpp
 	src/render/camera.cpp
 	src/render/figure.cpp
+	src/render/outdoor_props.cpp
 	src/render/prop_maker.cpp
 	src/render/reflection.cpp
 	src/render/shape.cpp
@@ -276,6 +279,7 @@ if(MESH_MAZE_BUILD_APP)
 		src/render/gl.cpp
 		src/render/bloom.cpp
 		src/render/figure.cpp
+		src/render/outdoor_props.cpp
 		src/render/picture.cpp
 		src/render/prop_maker.cpp
 		src/render/reflection.cpp

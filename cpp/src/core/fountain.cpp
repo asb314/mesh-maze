@@ -1,5 +1,6 @@
 #include "core/fountain.h"
 
+#include "core/outdoors.h"
 #include "core/random.h"
 
 #include <algorithm>
@@ -20,7 +21,7 @@ int wallOfFountain(const Blueprint& blueprint, int cell) {
 	int best = -1;
 	int bestScore = -1;
 	for (const int wall : {North, South, East, West}) {
-		if (maze.hasLink(cell, wall) || blueprint.findWindow(cell, wall) || blueprint.findTrap(cell, wall)) {
+		if (maze.hasLink(cell, wall) || blueprint.findWindow(cell, wall) || blueprint.findTrap(cell, wall) || isAirAt(maze, blueprint.materials, cell, wall)) {
 			continue;
 		}
 		const bool isFree = !blueprint.props || std::none_of(blueprint.props->begin(), blueprint.props->end(), [&](const Prop& prop) { return prop.cell == cell && prop.wall == wall; });

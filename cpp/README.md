@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
-The full game, for one person or [up to four over the network](#playing-together): 3D mazes with corridors in all six directions. It has 70 mazes in seven [levels](#levels-and-mazes), with three
-stars each, forty-seven of them drawn by hand; three difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
+The full game, for one person or [up to four over the network](#playing-together): 3D mazes with corridors in all six directions. It has 71 mazes in eight [levels](#levels-and-mazes), with three
+stars each, forty-eight of them drawn by hand; three difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
 [scores with your name](#names-and-scores), up to four people on the same network, [together](#playing-together) or
 [against each other](#deathmatch), and a level editor. It grew out of the [web version](../README.md), which stays separate as a prototype.
 
@@ -59,7 +59,7 @@ it has another frame. You do not bump into the objects, and they never hide a pa
 barrels [break](#barrels-and-cracked-walls) if you shoot them.
 
 Ceiling lamps and wall sconces come in three models each, lit or unlit: a few are broken, and the ones in dark
-areas are off. Others are [loose](#loose-lamps), and flicker. Sewer covers in the floor and drainpipes in the walls, dry or dripping, complete the set.
+areas are off. In a [castle](#outdoors) they are chandeliers and torches. Others are [loose](#loose-lamps), and flicker. Sewer covers in the floor and drainpipes in the walls, dry or dripping, complete the set.
 
 In some levels you fly in all directions. In others there is gravity: you walk, the vertical passages are
 hatches with a ladder, and stepping on one makes you fall, without damage. And under some of them there is [water](#water).
@@ -67,8 +67,8 @@ hatches with a ladder, and stepping on one makes you fall, without damage. And u
 ### Levels and mazes
 
 As DOOM had episodes of nine maps, the mazes of the game are in levels of ten. Each maze has its name: `L3M06` is the sixth
-maze of level 3 (in Spanish, `N3L06`: nivel 3, laberinto 6). There are seven levels, and an eighth one,
-with just the [hidden maze](#the-secret-exit), that shows up when you find it.
+maze of level 3 (in Spanish, `N3L06`: nivel 3, laberinto 6). Level 8 has only just begun: it has
+one maze, [The castle](#outdoors), and the [hidden one](#the-secret-exit), which shows up when you find it.
 In the rest of this page, "level" also means just one of those mazes.
 
 "Choose level" shows one level at a time: `Page Up` and `Page Down` change it (on the gamepad, `LB` and `RB`), and so do the arrows
@@ -185,7 +185,7 @@ The numbers are in `src/core/skill.cpp`. A simulated player finishes all the lev
 
 ### The levels drawn by hand
 
-A generator makes 23 of the levels, and most of them introduce the rules. The other forty-seven are drawn by hand, and each
+A generator makes 23 of the levels, and most of them introduce the rules. The other forty-eight are drawn by hand, and each
 one is built around one idea:
 
 | Maze | The idea |
@@ -236,7 +236,8 @@ one is built around one idea:
 | L7M06 · The clockwork | nobody is after you: three [levers](#levers), three [doors that close by themselves](#timed-doors), and [nails](#nail-traps) and [crushers](#crushers) in between |
 | L7M08 · The pyramid | nobody on the way in; when you take the [idol](#the-idol-and-the-escape), two walls open, and you run back between the nails and the crushers, or find the secret way down |
 | L7M09 · The reactor | three rings, one above the other, around the exit, which you see through four windows. It is closed from above, and one lever is under the [cameras](#security-cameras) and the other, in the [gas](#toxic-gas) |
-| L7M10 · The lair | the last one: a hall with pillars, and [the colossus](#the-colossus) in front of the exit |
+| L7M10 · The lair | a hall with pillars, and [the colossus](#the-colossus) in front of the exit |
+| L8M01 · The castle | you start [outdoors](#outdoors), in front of a closed gate: an old well leads under the moat to the dungeons, and from there you climb to the courtyard, the wall walk and the top of the highest tower |
 
 You can leave them for later: finishing the generated ones is enough to go on.
 
@@ -472,7 +473,7 @@ the maze is 2D.
 | `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend), someone to [rescue](#people-to-rescue), a [security camera](#security-cameras), a [gas mask](#toxic-gas) or a [broken cable](#broken-cables): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss or wraith; explorers, robots and critters: adds or drags one | removes it |
 | `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, another one for a [timed](#timed-doors) lever, and another one back. With "no key", "secret", "cracked" and "ambush", as many as you like. "Window" and "no glass" put a window, also in the outer walls, and "nail trap", a [nail trap](#nail-traps), which shoots from that wall towards the cell you click; the dashed line shows where the nails go | removes it; where there was a secret, a cracked one or an ambush, it leaves the wall |
-| `8` | Walls | what the walls of that cell are made of | makes them plain |
+| `8` | Walls, outdoors | what the walls of that cell are made of, or "Field" and "Open air", to take it [outdoors](#outdoors); also by dragging | makes them plain |
 | `9` | Objects | puts one against the wall you click next to; on one already there, changes the model | removes it |
 | `0` | Light | lit, dim, dark, [flickering](#failing-lamps), [fog](#fog) or [toxic gas](#toxic-gas) of one of three colors; also by dragging. With "Flashlight", the cell where the player finds it. Lamps and sconces, as the objects: on, off or [loose](#loose-lamps) | lit; removes the fog, the gas, the flashlight or the lamp |
 | `B` | Copy, paste | dragging chooses a [piece of the floor](#copying-and-pasting) | forgets it, or stops pasting |
@@ -489,6 +490,8 @@ Pressing the number of the current tool again goes to its next option: the next 
   disappears.
 - **Lamps**: a lit lamp or sconce in a dark cell lights it, and a little the ones next to it. Lamps hang from the
   ceiling and sewer covers go in the floor, wherever you click; the rest go on the wall you click next to.
+- **Outdoors**: with the `8`, paint the ground of "Field" and open passages in it; the cells you leave closed are woods. Then the roofs and
+  bridges, of "Open air". There is more about it in [its own section](#outdoors).
 - **Light**: dark cells have a black square inside, dim ones a gray one, and flickering ones stripes. Without a flashlight in the level,
   the player carries one from the start.
 - **Floors**: the wheel, `Page Up` and `Page Down`, or the numbers on the left. If you change floor while
@@ -604,7 +607,7 @@ floor 2
   one that [only the mirrors show](#wraiths).
 - Optional lines: `tip:`, the tip shown at the start; `seed:`, which decides the cracks, the objects, the harmless
   characters and the random walks; and one `walls 1` block per floor, with one letter per cell: `B` brick, `S`
-  stone, `M` metal, `W` wood, `T` tile and `.` plain.
+  stone, `M` metal, `W` wood, `T` tile, `C` castle and `.` plain; and, [outdoors](#outdoors), `F` field and `A` open air.
 - For the dark, a `lights 1` block per floor, also with one letter per cell: `.` lit, `-` dim, `x` dark and
   `~` where [the lamps fail](#failing-lamps). The floors without it are lit.
 - For the [burning floor](#burning-floor), a `ground 1` block per floor: `~` burns and `.` does not.
@@ -618,7 +621,7 @@ floor 2
 - For the [crushers](#crushers), a `ceiling 1` block per floor: `v` is one and `.` is not.
 - To place the objects yourself, an `objects` block with one per line: `picture 3,1,2 north 5` is the kind, the
   cell (column, floor and row), the wall and, if you want, the model. The kinds are `barrel`, `crate`, `plant`,
-  `vine`, `vase`, `shelf`, `picture`, `mirror`, `outlet` (a drainpipe) and `sconce`; and, with `down` and `up` instead of a
+  `vine`, `vase`, `shelf`, `picture`, `mirror`, `tree`, `bush`, `banner`, `armor`, `outlet` (a drainpipe) and `sconce`; and, with `down` and `up` instead of a
   wall, `drain` (a sewer cover), `puddle` and `lamp`. Models 1 to 3 of `sconce` and `lamp` are lit, 4 to 6 are off, and 7 to 9 are [loose](#loose-lamps). An
   empty block means no objects; without the block, they are placed by themselves.
 - To place the harmless characters yourself, a `characters` block with one per line: `robot 3,1,2` is the kind and the
@@ -636,7 +639,7 @@ only change its name, it does not.
 
 Some corridors are dim, and others have no light at all: you only see what is right next to you and what shines
 by itself, like the exit, the crystals, the keys and the guards. They are in L1M09, L2M02, L2M08, L2M10, L3M02, L3M04, L3M05, L3M09,
-L3M10, from L4M07 to L4M09, L5M09, from L6M06 to L6M08, from L6M10 to L7M03 and from L7M05 to L7M09, and in some random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
+L3M10, from L4M07 to L4M09, L5M09, from L6M06 to L6M08, from L6M10 to L7M03, from L7M05 to L7M09 and in L8M01, and in some random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
 
 - The flashlight (`F`) lights where you look. It has no battery: use it as much as you like.
 - In L1M09 you have to find it first. In the rest you always carry it.
@@ -742,7 +745,7 @@ costs, `Maze::effortOf`.
 
 ### Ponds
 
-In a pond the water only comes up to your knees. There is a big one in L6M08, and some in L7M07 and in random mazes with gravity (up to 3, or 4 with "Custom").
+In a pond the water only comes up to your knees. There is a big one in L6M08, a moat in L8M01, and some in L7M07 and in random mazes with gravity (up to 3, or 4 with "Custom").
 
 - You wade slowly, at two thirds of your pace, and splash. The guards up to five steps away hear it and come to look. Jumping in is
   louder: eight steps.
@@ -1254,7 +1257,7 @@ As in DOOM, one of the levels has another exit, and it leads to a hidden level. 
 and nothing points to it: neither a label, nor the hint, nor the friend, nor the explorers.
 
 - When you finish that level by the usual exit, the last screen says that there is another one.
-- The hidden level appears at the end of the list, as `L8M01`, once you have found it. It counts for the
+- The hidden level appears at the end of the list, as `L8M02`, once you have found it. It counts for the
   three difficulties, and its three stars are added to the total of the main menu. The [cheat](#cheats) that opens all the levels
   shows it too.
 - After it you go on with the level that came next.
@@ -1281,7 +1284,7 @@ What opens each one, and where they go in random mazes, is in `src/core/ambush.c
 
 Some walls have a window. The ones in the outer walls show a landscape: mountains, woods and lakes. The others show another
 part of the maze, one that takes a while to reach. Some have no glass: they are just an opening. They are in every level
-made by the generator, in L3M07, from L4M05 to L5M09, in L6M01, from L6M06 to L6M09, in L7M03, L7M05, L7M09 and L7M10 and in random mazes; "Custom" can turn them off.
+made by the generator, in L3M07, from L4M05 to L5M09, in L6M01, from L6M06 to L6M09, in L7M03, L7M05, L7M09, L7M10 and L8M01 and in random mazes; "Custom" can turn them off.
 
 - Nobody goes through a window, with or without glass.
 - **You see through them, and so do the guards**: one that spots you through a window comes for you the long way around.
@@ -1291,6 +1294,32 @@ made by the generator, in L3M07, from L4M05 to L5M09, in L6M01, from L6M06 to L6
   lights a little the cells with a window to the outside: there the guards see you from further away.
 
 Where they go in random mazes is in `src/core/window.cpp`; the landscape, in `kLandscape` (`src/render/shaders.h`).
+
+### Outdoors
+
+L8M01 is a castle in the middle of the country, and in your own levels you can go outdoors too. There are two kinds of open-air cell, both
+in the tool `8` of the [editor](#the-level-editor):
+
+- **Field**: grass, with the sky above. Between two cells with no passage there is a hedge, and where the field ends, a fence. A cell with
+  no passages at all is a wood, which you can not enter or see through.
+- **Open air**: a roof, a wall walk or a bridge, with battlements where it ends. With no passages, it is just air.
+
+What is above an open-air cell is air by itself: there is no need to paint it.
+
+- **You see over the battlements, and so do the guards**: from a roof to the field, and from one tower to another. Shots go over them
+  too, but nobody jumps or falls: to come down, use the ladders.
+- From the outside you see the building with its walls, roofs and windows. Beyond the fence, the field goes on to the mountains.
+- It is day or sunset, always the same in each level. If any open-air cell is dark, it is night, with moonlight: those cells are dim, never dark.
+- "Castle", in the same list, is a wall of big stones, with moss and wooden ceilings. Its sconces are torches, and its lamps, chandeliers. Any other wall
+  will do for a building outdoors as well.
+- Among the objects there are trees, bushes, banners and suits of armor. The first two are placed by themselves in the field, and the
+  other two, in castles.
+- For a moat, put a [pond](#ponds) in the field.
+- Random mazes do not go outdoors.
+
+To see one done, open L8M01 as text: it is `kCastleDrawing`, in `src/core/handmade_levels.cpp`. Which cells are outdoors, and what there is between them, is in
+`src/core/outdoors.cpp`; the hedges, the trees and the battlements, in `src/render/outdoor_props.cpp`, and the daylight, in `getDaylight`
+(`src/render/shaders.h`).
 
 ### Mirrors and puddles
 

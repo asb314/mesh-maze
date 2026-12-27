@@ -1,5 +1,6 @@
 #include "core/decor.h"
 
+#include "core/outdoors.h"
 #include "core/random.h"
 
 #include <algorithm>
@@ -73,6 +74,26 @@ std::vector<PanelLook> dressPanels(
 	const std::string& seed
 ) {
 	Random random("detalles:" + seed);
+	const std::vector<Space> spaces = spacesOf(layout, cells);
+	// De qué es la cara de `cell` en el panel que la separa de `beyond`.
+	const auto faceOf = [&](int cell, int beyond, int axis, bool isCeiling) {
+		if (spaces[cell] == Space::Inside) {
+			return isCeiling && cells[cell] == Material::Castle ? Material::Wood : cells[cell];
+		}
+		if (axis == 1 && !isCeiling) { // el suelo: hierba en el campo y, si no, el tejado de lo que haya debajo
+			return cells[cell] == Material::Field ? Material::Field : materialUnder(layout, cells, cell);
+		}
+		if (beyond != cell && spaces[beyond] == Space::Inside) {
+			return cells[beyond]; // la fachada de lo que hay al otro lado
+		}
+		// Entre dos al aire libre, un seto; pero en una azotea, el murete o la pared, que es de lo mismo que el edificio.
+		for (const int owner : {cell, beyond}) {
+			if (cells[owner] == Material::OpenAir && layout.isInUse(owner) && spaces[beyond] != Space::Grove) {
+				return materialUnder(layout, cells, owner);
+			}
+		}
+		return Material::Field;
+	};
 	std::vector<PanelLook> looks;
 	looks.reserve(panels.size());
 	for (const Panel& panel : panels) {
@@ -81,15 +102,21 @@ std::vector<PanelLook> dressPanels(
 		Cell low = panel.corner;
 		high[panel.axis] = std::min(high[panel.axis], layout.size[panel.axis] - 1);
 		low[panel.axis] = std::max(low[panel.axis] - 1, 0);
-		PanelLook look = {cells[layout.indexOf(low)], cells[layout.indexOf(high)]};
+		const int lowCell = layout.indexOf(low);
+		const int highCell = layout.indexOf(high);
+		PanelLook look = {faceOf(lowCell, highCell, panel.axis, panel.axis == 1), faceOf(highCell, lowCell, panel.axis, false)};
+		look.isLowOutside = spaces[lowCell] != Space::Inside;
+		look.isHighOutside = spaces[highCell] != Space::Inside;
 
 		// Una de cada cuatro paredes lleva algo: una grieta (en metal, no) o una tubería. En el suelo y el techo, solo
 		// grietas, y los trozos de alrededor de una trampilla se quedan como están.
 		const double roll = random.next();
-		const bool isWhole = panel.from == Panel{}.from && panel.to == Panel{}.to && !panel.hasWindow;
+		const bool isOutside = look.isLowOutside || look.isHighOutside; // en la hierba y en las fachadas, nada
+		const bool isWhole = panel.from == Panel{}.from && panel.to == Panel{}.to && !panel.hasWindow && !isOutside;
 		const bool isMetal = look.low == Material::Metal || look.high == Material::Metal;
+		const bool isCastle = look.low == Material::Castle || look.high == Material::Castle;
 		if (isWhole && roll < 0.12) {
-			look.detail = panel.axis == 1 ? Detail::None : Detail::Pipe;
+			look.detail = panel.axis == 1 || isCastle ? Detail::None : Detail::Pipe; // en un castillo no había tuberías
 		} else if (isWhole && !isMetal && roll < 0.25) {
 			look.detail = Detail::Crack;
 		}

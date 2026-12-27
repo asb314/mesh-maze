@@ -20,8 +20,14 @@ struct TextureImage {
 	std::vector<std::uint8_t> normal;
 };
 
-// Pinta un material con código, sin ficheros de imagen. Las imágenes casan por los bordes.
-// `material` no puede ser Plain ni Mixed, que no tienen textura propia.
-TextureImage makeTexture(Material material, int size);
+// Los dibujos que hay, en el orden de la pila de texturas. Casi todos son de un material; el campo tiene dos: la hierba del suelo y los
+// setos.
+enum class Pattern { Brick, Stone, Metal, Wood, Tile, Castle, Grass, Hedge }; // Grass, también en shaders.h
+inline constexpr int kPatternCount = 8;
+// El de una cara que mira al eje `axis`, o -1 si va lisa.
+int patternOf(Material material, int axis);
+
+// Lo pinta con código, sin ficheros de imagen. Las imágenes casan por los bordes.
+TextureImage makeTexture(Pattern pattern, int size);
 
 } // namespace meshmaze

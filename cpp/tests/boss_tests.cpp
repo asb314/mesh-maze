@@ -153,9 +153,9 @@ TEST_CASE("El jefe se guarda en el fichero, y se avisa si no se puede con él") 
 	CHECK(checkBlueprint(plan)[0].isSerious);
 }
 
-TEST_CASE("La guarida es el último nivel, y el único con un jefe") {
+TEST_CASE("La guarida cierra el séptimo nivel, y es el único laberinto con un jefe") {
 	const std::vector<Level>& levels = campaignLevels();
-	CHECK(std::find_if(levels.begin(), levels.end(), [](const Level& level) { return level.isHidden(); })[-1].id == "h32"); // detrás, solo los ocultos
+	CHECK(levels[7 * kMazesPerChapter - 1].id == "h32");
 	for (const Level& level : levels) {
 		CAPTURE(level.id);
 		CHECK(createBlueprint(level).hasGuard(GuardKind::Boss) == (level.id == "h32"));
