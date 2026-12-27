@@ -1,7 +1,7 @@
 #include "app/hud.h"
 
+#include "app/marks.h"
 #include "app/palette.h"
-#include "app/partner_marks.h"
 #include "core/language.h"
 
 #include <algorithm>
@@ -21,52 +21,6 @@ int nearestDirection(const Vec3& arrow) {
 		}
 	}
 	return axis * 2 + (arrow[axis] < 0 ? 1 : 0);
-}
-
-constexpr float kMarkerSize = 15; // el de su letra
-
-// Lo que pone una etiqueta: el nombre y lo lejos que está.
-std::string describeMarker(const Camera& camera, const Vec3& point, const std::string& name) {
-	char range[16];
-	std::snprintf(range, sizeof(range), " · %.1f", length(point - camera.eye));
-	return name + range;
-}
-
-float markerWidth(Canvas& canvas, const std::string& text) {
-	return std::max(104.0f, canvas.textWidth(text, kMarkerSize) + 20);
-}
-
-// Dónde va la etiqueta de un punto del laberinto. Fuera de la pantalla se pega al borde.
-Rect placeMarker(Canvas& canvas, const Camera& camera, const Vec3& point, const std::string& text) {
-	const float width = markerWidth(canvas, text);
-	const Matrix matrix = viewProjectionOf(camera, canvas.width() / Canvas::kHeight);
-	auto [x, y, w] = projectPoint(matrix, point); // con w negativa está detrás de la cámara
-	// Margen: a los lados, media etiqueta; en vertical más, para que no la tapen el marcador ni las teclas.
-	const double sideLimit = 1 - (width + 26) / canvas.width();
-	const double reach = std::max(std::abs(x) / sideLimit, std::abs(y) / 0.74);
-	if (reach > 1 || w < 0) {
-		x /= std::max(reach, 1e-6);
-		y /= std::max(reach, 1e-6);
-	}
-	const float centerX = static_cast<float>((x + 1) / 2) * canvas.width();
-	const float centerY = static_cast<float>((1 - y) / 2) * Canvas::kHeight;
-	return {centerX - width / 2, centerY - kMarkHeight / 2, width, kMarkHeight};
-}
-
-// ¿Taparía a lo que se apunta?
-bool isOnSight(const Canvas& canvas, const Rect& box) {
-	return std::hypot(box.x + box.w / 2 - canvas.width() / 2, box.y + box.h / 2 - Canvas::kHeight / 2) < 70;
-}
-
-void drawMarker(Canvas& canvas, const Camera& camera, const Vec3& point, const char* name, Rgba color, bool isAiming = false) {
-	const std::string text = describeMarker(camera, point, name);
-	const Rect box = placeMarker(canvas, camera, point, text);
-	Rgba ink = palette::kDark;
-	if (isAiming && isOnSight(canvas, box)) {
-		color.a = ink.a = 0.25f;
-	}
-	canvas.fillRect(box, color, kMarkHeight / 2);
-	canvas.drawTextIn(box, text, kMarkerSize, ink);
 }
 
 // El punto de mira: un punto y, alrededor, cuatro rayas (la pistola) o dos corchetes que abarcan lo que abre el disparo
@@ -599,44 +553,71 @@ const char* nameGoal(const Session& session) {
 	return session.needsRescue() ? "person" : session.needsIdol() ? "idol" : "exit";
 }
 
-Vec3 goalOf(const Session& session) {
-	return centerOf(session.maze().cellOf(session.goal()));
+void addGoal(std::vector<Label>& labels, const Session& session) {
+	labels.push_back({tr(nameGoal(session)), centerOf(session.maze().cellOf(session.goal())), palette::kGold});
 }
 
-void drawGoalMarker(Canvas& canvas, const Session& session, const Camera& camera) {
-	drawMarker(canvas, camera, goalOf(session), tr(nameGoal(session)), palette::kGold, session.weapon().has_value());
-}
-
-void drawPartnerMarkers(Canvas& canvas, const Session& session, const std::vector<std::string>& names, double blend, const Camera& camera) {
-	// La primera es la de la salida, que ya la dibuja drawGoalMarker: aquí solo está para que las demás no la pisen.
-	const Rect goal = placeMarker(canvas, camera, goalOf(session), describeMarker(camera, goalOf(session), tr(nameGoal(session))));
-	std::vector<int> people = {-1};
-	std::vector<std::string> texts = {""};
-	std::vector<PartnerMark> marks = {{.x = goal.x + goal.w / 2, .y = goal.y + goal.h / 2, .width = goal.w}};
+void addPartners(std::vector<Label>& labels, const Session& session, const std::vector<std::string>& names, double blend) {
 	for (int number = 0; number < session.playerCount(); ++number) {
-		if (number == session.watched() || session.player(number).isGone) {
-			continue;
+		if (number != session.watched() && !session.player(number).isGone) {
+			const Color3& own = palette::kPlayers[number];
+			labels.push_back({names[number], session.bodyAt(number, blend), {own[0], own[1], own[2]}});
 		}
-		const Vec3 body = session.bodyAt(number, blend);
-		people.push_back(number);
-		texts.push_back(describeMarker(camera, body, names[number]));
-		marks.push_back(placeMark(camera, canvas.width(), body, markerWidth(canvas, texts.back())));
+	}
+}
+
+void addGuards(std::vector<Label>& labels, const Session& session) {
+	// Con un amigo, también los que están cerca aunque no hayan visto al jugador: es él quien avisa.
+	const std::vector<int> steps = session.hasCompanion() ? stepsFrom(session.layout(), session.currentCell()) : std::vector<int>();
+	const Rgba& warning = palette::kItems[static_cast<int>(ItemKind::Friend)];
+	for (const Guard& guard : session.guards()) {
+		if (guard.isUnseen()) {
+			continue; // a un espectro hay que buscarlo en los espejos
+		}
+		const auto add = [&](const std::string& name, const Rgba& color) { labels.push_back({name, guard.position(), color, true}); };
+		const bool isNear = guard.isAlive() && !steps.empty() && steps[session.layout().indexAt(guard.position())] <= kFriendWarning;
+		if (guard.isFighting()) {
+			add(tr("fighting"), palette::kGreen);
+		} else if (isNear && guard.isResting()) {
+			add(tr("stunned"), warning);
+		} else if (guard.isChasing()) {
+			add(guard.isAiming() ? tr("aiming") : tr("chasing"), palette::kRed);
+		} else if (guard.isCutting()) {
+			add(tr("cutting you off"), palette::kPlanHatch);
+		} else if (guard.isLooking()) {
+			add(tr("looking for you"), palette::kPlanHatch);
+		} else if (guard.isSearching()) {
+			add(tr("heard you"), palette::kPlanHatch);
+		} else if (isNear) {
+			add(tr("nearby"), warning);
+		}
+	}
+}
+
+void drawLabels(Canvas& canvas, const Session& session, const Camera& camera, const std::vector<Label>& labels) {
+	constexpr float kSize = 15;
+	std::vector<std::string> texts;
+	std::vector<Mark> marks;
+	for (const Label& label : labels) {
+		char range[16];
+		std::snprintf(range, sizeof(range), " · %.1f", length(label.body - camera.eye));
+		texts.push_back(label.name + range);
+		marks.push_back(placeMark(camera, canvas.width(), label.body, std::max(104.0f, canvas.textWidth(texts.back(), kSize) + 20)));
 	}
 	spreadMarks(marks, canvas.width());
-	for (std::size_t i = 1; i < marks.size(); ++i) {
-		const PartnerMark& mark = marks[i];
-		const Rect box = {mark.x - mark.width / 2, mark.y - kMarkHeight / 2, mark.width, kMarkHeight};
-		// Rellena de su color, si no hay nada en medio; si la tapa una pared, solo las letras.
-		const Color3& own = palette::kPlayers[people[i]];
-		const bool isSeen = isPersonInSight(session.walls(), session.hasGravity(), camera.eye, session.player(people[i]).positionAt(blend));
-		Rgba color = {own[0], own[1], own[2]};
+	for (std::size_t i = 0; i < marks.size(); ++i) {
+		const Mark& mark = marks[i];
+		// Rellena de su color, si no hay nada en medio; si lo tapa una pared, solo las letras.
+		const bool isSeen = isPersonInSight(session.walls(), session.hasGravity(), camera.eye, labels[i].body);
+		Rgba color = labels[i].color;
 		Rgba paper = isSeen ? color : palette::kPanel;
 		Rgba ink = isSeen ? palette::kDark : color;
-		if (session.weapon() && isOnSight(canvas, box)) {
-			color.a = paper.a = ink.a = 0.25f;
+		if (session.weapon() && !labels[i].isEnemy && std::hypot(mark.x - canvas.width() / 2, mark.y - Canvas::kHeight / 2) < 70) {
+			color.a = paper.a = ink.a = 0.25f; // que no tape a lo que se apunta
 		}
+		const Rect box = {mark.x - mark.width / 2, mark.y - kMarkHeight / 2, mark.width, kMarkHeight};
 		canvas.fillRect(box, paper, kMarkHeight / 2);
-		canvas.drawTextIn(box, texts[i], kMarkerSize, ink);
+		canvas.drawTextIn(box, texts[i], kSize, ink);
 		// La flecha, pegada a la etiqueta por el lado hacia el que señala.
 		const float away = std::min(box.w / 2 / std::max(std::abs(mark.aimX), 1e-3f), box.h / 2 / std::max(std::abs(mark.aimY), 1e-3f)) + kMarkArrow;
 		canvas.fillArrow(mark.x + mark.aimX * away, mark.y + mark.aimY * away, kMarkArrow, mark.aimX, mark.aimY, color);
@@ -677,33 +658,6 @@ void drawArrowLabel(Canvas& canvas, const Session& session, const std::vector<in
 	const Rect box = {(canvas.width() - width) / 2, 208, width, 28};
 	canvas.fillRect(box, palette::kPanel, 10);
 	canvas.drawTextIn(box, text, 17, arrowColor(session, way));
-}
-
-void drawGuardMarkers(Canvas& canvas, const Session& session, const Camera& camera) {
-	// Con un amigo, también los que están cerca aunque no hayan visto al jugador: es él quien avisa.
-	const std::vector<int> steps = session.hasCompanion() ? stepsFrom(session.layout(), session.currentCell()) : std::vector<int>();
-	const Rgba& warning = palette::kItems[static_cast<int>(ItemKind::Friend)];
-	for (const Guard& guard : session.guards()) {
-		if (guard.isUnseen()) {
-			continue; // a un espectro hay que buscarlo en los espejos
-		}
-		const bool isNear = guard.isAlive() && !steps.empty() && steps[session.layout().indexAt(guard.position())] <= kFriendWarning;
-		if (guard.isFighting()) {
-			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("fighting"), palette::kGreen);
-		} else if (isNear && guard.isResting()) {
-			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("stunned"), warning);
-		} else if (guard.isChasing()) {
-			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, guard.isAiming() ? tr("aiming") : tr("chasing"), palette::kRed); // encima
-		} else if (guard.isCutting()) {
-			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("cutting you off"), palette::kPlanHatch);
-		} else if (guard.isLooking()) {
-			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("looking for you"), palette::kPlanHatch);
-		} else if (guard.isSearching()) {
-			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("heard you"), palette::kPlanHatch);
-		} else if (isNear) {
-			drawMarker(canvas, camera, guard.position() + Vec3{0, 0.36, 0}, tr("nearby"), warning);
-		}
-	}
 }
 
 std::array<std::string, 6> moveLabels(const Gamepad& gamepad, bool useGamepad) {

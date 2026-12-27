@@ -1,4 +1,4 @@
-#include "app/partner_marks.h"
+#include "app/marks.h"
 
 #include <algorithm>
 #include <cmath>
@@ -18,7 +18,7 @@ float reachToSide(float screenWidth, float width) {
 	return screenWidth / 2 - width / 2 - kArrowRoom;
 }
 
-bool overlaps(const PartnerMark& one, const PartnerMark& other) {
+bool overlaps(const Mark& one, const Mark& other) {
 	constexpr float kGap = 6;
 	const float tall = kMarkHeight + kGap + (one.isAhead != other.isAhead ? kMarkArrow : 0);
 	return std::abs(one.x - other.x) < (one.width + other.width) / 2 + kGap && std::abs(one.y - other.y) < tall;
@@ -26,7 +26,7 @@ bool overlaps(const PartnerMark& one, const PartnerMark& other) {
 
 } // namespace
 
-PartnerMark placeMark(const Camera& camera, float screenWidth, const Vec3& body, float width) {
+Mark placeMark(const Camera& camera, float screenWidth, const Vec3& body, float width) {
 	const Basis basis = basisOf(camera.look);
 	const Vec3 way = body - camera.eye;
 	const double right = dot(way, basis.right);
@@ -34,7 +34,7 @@ PartnerMark placeMark(const Camera& camera, float screenWidth, const Vec3& body,
 	const double forward = dot(way, basis.forward);
 	const double scale = kMiddle / halfViewOf(camera); // de celdas, a una celda de distancia, a unidades de la pantalla
 	const float sideReach = reachToSide(screenWidth, width);
-	PartnerMark mark = {.width = width};
+	Mark mark = {.width = width};
 
 	// Delante: se le ve algo, aunque sea un hombro o los pies.
 	const double size = scale / std::max(forward, kNearest);
@@ -62,16 +62,16 @@ PartnerMark placeMark(const Camera& camera, float screenWidth, const Vec3& body,
 	return mark;
 }
 
-void spreadMarks(std::vector<PartnerMark>& marks, float screenWidth) {
+void spreadMarks(std::vector<Mark>& marks, float screenWidth) {
 	for (std::size_t i = 1; i < marks.size(); ++i) {
-		const auto isFree = [&](const PartnerMark& mark) {
+		const auto isFree = [&](const Mark& mark) {
 			const bool isInside = std::abs(mark.x - screenWidth / 2) <= reachToSide(screenWidth, mark.width) + 1 && std::abs(mark.y - kMiddle) <= kReach + 1;
-			return isInside && std::none_of(marks.begin(), marks.begin() + static_cast<std::ptrdiff_t>(i), [&](const PartnerMark& placed) { return overlaps(mark, placed); });
+			return isInside && std::none_of(marks.begin(), marks.begin() + static_cast<std::ptrdiff_t>(i), [&](const Mark& placed) { return overlaps(mark, placed); });
 		};
 		// En el borde de arriba y en el de abajo, hacia los lados; en lo demás, hacia arriba o hacia abajo.
 		const bool isSideways = !marks[i].isAhead && std::abs(marks[i].y - kMiddle) > kReach - 1;
 		constexpr float kStep = 4;
-		const PartnerMark wanted = marks[i];
+		const Mark wanted = marks[i];
 		for (int step = 0; step < 200 && !isFree(marks[i]); ++step) {
 			const float away = kStep * static_cast<float>(step / 2 + 1) * (step % 2 == 0 ? -1.0f : 1.0f); // cada vez más lejos, a un lado y a otro
 			marks[i] = wanted;

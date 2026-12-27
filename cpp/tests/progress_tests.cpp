@@ -8,7 +8,10 @@ using namespace meshmaze;
 TEST_CASE("Lo guardado se lee igual") {
 	Progress progress;
 	progress.addResult("n01", StarExit | StarTime, 23.45);
-	progress.settings = {3, 0, MusicStyle::Thrash, false, 8, true, true, false, WallView::Doom};
+	progress.settings = {3, 0, MusicStyle::Thrash, false, 8, true, true, false};
+	progress.settings.view = WallView::Doom;
+	progress.settings.exitLabel = true;
+	progress.settings.guardLabels = true;
 	progress.settings.is3dMap = true;
 	progress.settings.showGhost = false;
 	progress.settings.reflections = false;
@@ -67,6 +70,10 @@ TEST_CASE("Lo guardado se lee igual") {
 	CHECK(loaded.settings.showFps);
 	CHECK(Progress::fromText("music 5\n").settings.musicStyle == MusicStyle::Heavy); // los ficheros de antes de que hubiera estilos
 	CHECK(loaded.settings.view == WallView::Doom);
+	CHECK(loaded.settings.exitLabel);
+	CHECK(loaded.settings.guardLabels);
+	CHECK_FALSE(Progress().settings.exitLabel); // hay que pedirlas
+	CHECK_FALSE(Progress().settings.guardLabels);
 	CHECK(loaded.settings.is3dMap);
 	CHECK(!loaded.settings.showGhost);
 	CHECK(!loaded.settings.reflections);

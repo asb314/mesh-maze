@@ -87,6 +87,8 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"Solid", "Sólida"},
 	{"DOOM", "DOOM"},
 	{"Key lights", "Teclas encendidas"},
+	{"Exit label", "Etiqueta de la salida"},
+	{"Guard labels", "Etiquetas de los vigilantes"},
 	{"Full screen", "Pantalla completa"},
 
 	// Trucos

@@ -146,8 +146,8 @@ cpp/
 | `app/recording_library.h` | `RecordingLibrary`: una carpeta de partidas, la de «Grabaciones» o la de las guardadas |
 | `app/text_file.h` | leer y guardar ficheros de texto, y lo que comparten esas dos carpetas |
 | `app/scene_builder.h` | convierte la partida en una `Scene`, desde dentro o como mapa |
-| `app/hud.h` | marcador, teclas encendidas, barra de herramientas, armas y mira, y etiquetas de la salida, los vigilantes y las demás personas |
-| `app/partner_marks.h` | dónde va la etiqueta de cada persona con la que se juega y hacia dónde señala su flecha, sin que se tapen (`placeMark`, `spreadMarks`) |
+| `app/hud.h` | marcador, teclas encendidas, barra de herramientas, armas y mira, y las etiquetas que señalan (`drawLabels`): la salida y los vigilantes, solo si se piden en las opciones, y las demás personas |
+| `app/marks.h` | dónde va cada etiqueta (la salida, los vigilantes y las personas con las que se juega) y hacia dónde señala su flecha, sin que se tapen (`placeMark`, `spreadMarks`) |
 | `app/versus_hud.h` | lo de un todos contra todos: los puntos, quién acaba de caer y la tabla del final |
 | `app/notice_board.h` | `NoticeBoard`: los avisos de la partida (consejo, puerta cerrada, linterna, armas, barriles, trucos), cuánto duran y cuál va primero |
 | `app/palette.h` | los colores |

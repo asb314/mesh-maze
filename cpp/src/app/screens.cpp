@@ -394,6 +394,12 @@ void App::buildOptionsMenu() {
 		{tr("Key lights"), {}, yesOrNo(settings.keyLights), apply([](Settings& s, int) {
 			 s.keyLights = !s.keyLights;
 		 })},
+		{tr("Exit label"), {}, yesOrNo(settings.exitLabel), apply([](Settings& s, int) {
+			 s.exitLabel = !s.exitLabel;
+		 })},
+		{tr("Guard labels"), {}, yesOrNo(settings.guardLabels), apply([](Settings& s, int) {
+			 s.guardLabels = !s.guardLabels;
+		 })},
 		{tr("Ghost of your best run"), {}, yesOrNo(settings.showGhost), apply([](Settings& s, int) {
 			 s.showGhost = !s.showGhost;
 		 })},

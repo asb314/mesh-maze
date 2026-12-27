@@ -1341,7 +1341,7 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 	const auto isSideShown = [&](int cell, int direction) { return showAll || discovery.knowsSide(maze, cell, direction); };
 
 	scene.addBox(center, center, palette::kFrame, 1.5);
-	addExit(scene, session, time); // siempre: durante la partida, su etiqueta ya dice dónde está
+	addExit(scene, session, time); // siempre: para saber hacia dónde hay que ir
 	addSecretExit(scene, session, time, isShown);
 	addCrystals(scene, session, time, isShown);
 	if (!session.hasFlashlight() && isShown(session.blueprint().flashlight)) {

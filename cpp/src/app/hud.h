@@ -40,10 +40,22 @@ void drawHeat(Canvas& canvas, const Session& session);
 // Bajo el agua, y al salir hasta que respira: el velo azul y el aire que le queda.
 void drawAir(Canvas& canvas, const Session& session);
 
-// Dónde está la salida o, mientras falte, el ídolo.
-void drawGoalMarker(Canvas& canvas, const Session& session, const Camera& camera);
-// Y dónde están las demás personas, si juegan varias: se ve a través de las paredes, para no perderse de vista (ver partner_marks.h).
-void drawPartnerMarkers(Canvas& canvas, const Session& session, const std::vector<std::string>& names, double blend, const Camera& camera);
+// Lo que se señala con una etiqueta y una flecha, aunque haya paredes en medio.
+struct Label {
+	std::string name;
+	Vec3 body; // su centro
+	Rgba color;
+	bool isEnemy = false; // su etiqueta no se aclara al apuntarle: dice lo que está haciendo
+};
+
+// La salida o, mientras falten, el ídolo o las personas a las que hay que rescatar.
+void addGoal(std::vector<Label>& labels, const Session& session);
+// Las demás personas, si juegan varias: para no perderse de vista.
+void addPartners(std::vector<Label>& labels, const Session& session, const std::vector<std::string>& names, double blend);
+// Los vigilantes que van a por el jugador, en rojo; en naranja, los que lo buscan o han oído un disparo.
+void addGuards(std::vector<Label>& labels, const Session& session);
+// Si dos etiquetas se tapan, se aparta la que va detrás en la lista (ver marks.h).
+void drawLabels(Canvas& canvas, const Session& session, const Camera& camera, const std::vector<Label>& labels);
 // Debajo de la flecha del truco, a qué lleva y a cuántos pasos está: «llave violeta · a 7 pasos». `way` es el camino de la
 // pista, y `aim`, hacia dónde señala. Y de qué color es.
 void drawArrowLabel(Canvas& canvas, const Session& session, const std::vector<int>& way, const Vec3& aim);
@@ -54,10 +66,6 @@ void drawPowers(Canvas& canvas, const Session& session);
 void drawBossBar(Canvas& canvas, const Session& session);
 // En los últimos segundos de la cuenta atrás, o de un todos contra todos, los bordes de la pantalla laten en rojo.
 void drawEscapeAlarm(Canvas& canvas, const Session& session);
-
-// Lo mismo para cada vigilante que persigue al jugador, en rojo: avisa de por dónde viene. En naranja, los que han oído un
-// disparo y van a mirar.
-void drawGuardMarkers(Canvas& canvas, const Session& session, const Camera& camera);
 
 // Las teclas de moverse, encendidas las que llevan a algún sitio: en blanco si aún no se ha pasado
 // por ahí y en verde si ya sí. La que da a una puerta cerrada va hueca, con el borde de su color. Durante una pista, la del

@@ -80,8 +80,8 @@ enough, you do not have to walk it. It covers the screen but does not stop the g
 and the white arrow is you.
 
 - Closed doors hide what is behind them, and what is in the dark only shows up close, or with the flashlight on it.
-- Crystals, keys, doors and weapons appear once you have seen them. The exit is always there, because its label already
-  says where it is; a [secret one](#the-secret-exit), pink, when you have seen it.
+- Crystals, keys, doors and weapons appear once you have seen them. The exit is always there, so that you know which way
+  to go; a [secret one](#the-secret-exit), pink, when you have seen it.
 - Your route is green. The `▲` `▼` arrows are the ways to other floors, and turn green when you take them.
 - The wheel, `Page Up` and `Page Down`, or the D-pad, show the other floors. On the left, the white dot is your floor and
   the golden one, the floor of the exit.
@@ -92,6 +92,25 @@ and the white arrow is you.
   guard.
 
 What you have seen is worked out in `src/core/discovery.cpp`, and the floors are drawn in `src/app/floor_map.cpp`.
+
+### Labels
+
+A label with an arrowhead can point at things, even if there are walls in between. There are two kinds, and both are off until you turn them on
+in "Options":
+
+- **Exit label**, in gold: the exit or, if you have to get them first, the [idol](#the-idol-and-the-escape) or the nearest
+  [person to rescue](#people-to-rescue).
+- **Guard labels**: the guards who are after you, and what they are doing. In red, those chasing you or taking aim; in orange, those looking for you,
+  cutting you off or going to see what made a noise; in green, those [fighting each other](#when-they-fight-each-other). With a
+  [friend](#a-friend), also those nearby, in blue.
+
+When you [play together](#playing-together), the other players always have theirs, whatever you choose here.
+
+- The label says how far away it is. It is filled with its color if you see what it points at, and only the letters if there is a wall in between.
+- If it is out of view, the label goes to the edge of the screen, on the side you have to turn to: at the bottom, if it is behind you.
+- Labels move apart so that they do not cover each other. With a weapon, those next to the crosshair fade, except the guards'.
+
+Where they go is worked out in `src/app/marks.cpp`, and what is pointed at, in `addGoal`, `addPartners` and `addGuards` (`src/app/hud.cpp`).
 
 ### Medals
 
@@ -333,9 +352,7 @@ What is for everybody and what is not:
 - The maze ends when everybody is at the same exit. Whoever gets there first waits, and nobody sees them.
 - Each person has a color, the same on all the computers: green for whoever created the game, and then blue, orange and pink. It is the one
   of their clothes, of their label and of their arrow on the [map](#the-map). Your own arrow is white.
-- The label says who they are and how far, with an arrowhead that points at them. It goes over their head: filled with their color if you see
-  them, and only the letters if there is a wall in between. If they are out of view, it goes to the edge of the screen, on the side you have to
-  turn to: at the bottom, if they are behind you.
+- The [label](#labels) says who they are and how far, and points at them, even behind a wall or out of view.
 - The game does not stop for the pause menu or when you change windows: the others are still playing.
 - There are no [cheats](#cheats), saved games, recordings, ghost or [table of scores](#names-and-scores), and it does not count for the stars
   or to open levels. Those are for one person alone.
@@ -755,7 +772,7 @@ left says so. It goes for every kind of guard, spiders too.
 - When one spots you, it calls the others: those less than 10 steps away come to see.
 - When they lose sight of you they do not give up: they go to where you were and look into the corridors around it, up
   to three places, before going back to their round. If several are looking, each one takes a different way.
-- You can tell by the sign over them, which says "looking for you".
+- With the [guard labels](#labels) on, the one over them says "looking for you".
 - They do not look for you in the starting cell. The dark and the [fog](#fog) still hide you.
 - It also works in your favor: while they all look for you in one place, there is nobody in the others.
 
@@ -773,7 +790,7 @@ L5M02, L5M06, L5M08 and L7M04, and in random mazes some of the guards are one or
   them while they aim spoils their shot, and from very near they do not shoot: they come for you.
 - **Hunters** look like a soldier in green armor with tentacles. When another guard is chasing you, they do not follow
   you: they go to the cell where you will be in four steps, on the way to the exit or the next key. If you turn
-  back, they come to where you are. On the screen, "cutting you off" shows where they come from.
+  back, they come to where you are. If the [guard labels](#labels) are on, "cutting you off" shows where they come from.
 
 When they shoot and how long they take is at the top of `src/core/guard.cpp`; how the balls fly, in `stepMissiles`, and
 where the hunters are sent, in `callHunters` (`src/core/session.cpp`).
@@ -783,8 +800,7 @@ where the hunters are sent, in `callHunters` (`src/core/session.cpp`).
 As in DOOM, if a ball of fire hits a monster of another kind, it gets angry with the one who threw it, and they fight. You can
 bring it about: let a shooter see you when there is another one in between, and step aside.
 
-- While they fight they do not look at you, and they do not hurt you: a green sign, "fighting", shows them. It is the moment to
-  walk past.
+- While they fight they do not look at you, and they do not hurt you. It is the moment to walk past. If the [guard labels](#labels) are on, a green one says "fighting".
 - A fight ends when one of them falls, or if they cannot get at each other for a while. The one that is left goes back to its
   round, with its wounds.
 - Shoot one of them, and it comes for you again.
@@ -861,8 +877,8 @@ boxes of ammunition, by passing over them. You never need to use them to finish 
   brackets cover what the shot spreads over. It is gray when there is no ammunition left.
 - A shot counts anywhere between the floor and the ceiling of the cell they are in: as in DOOM, you hardly have to aim up
   or down.
-- **The noise gives you away.** The guards who hear it go to look where the shot was; an orange sign, "heard you", shows
-  them. It is also a way to move them: shoot on one side and go around the other. They do not enter the starting cell.
+- **The noise gives you away.** The guards who hear it go to look where the shot was. If the [guard labels](#labels) are on, an orange one
+  says "heard you". It is also a way to move them: shoot on one side and go around the other. They do not enter the starting cell.
 - In the dark, the flash lets them see you as if you had the flashlight on.
 - The one you hit stops for a moment and then knows where you are.
 - The dead do not come back, not even if another one catches you. You keep your weapons and your ammunition.
@@ -933,8 +949,8 @@ they come with you.
 
 - They walk behind you and step into a corner to let you pass. If they fall behind, for example when you take a
   teleporter, they turn up again next to you.
-- They warn you of the guards less than 6 steps away: a blue sign over each one says "nearby", even if there is a wall
-  in between.
+- They warn you of the guards less than 6 steps away. If the [guard labels](#labels) are on, a blue one over each of them says "nearby", even if
+  there is a wall in between.
 - If they see the one chasing you, up to 4 cells away, they shoot. The guard is stunned for 5 seconds: it forgets you,
   and you can walk past it.
 - They need 10 seconds to reload. The bar at the top left shows it.
@@ -947,7 +963,7 @@ How they behave is in `src/core/friend.cpp`, and the times, in `friend.h`.
 In L6M10, L7M01 and L7M07 and in some random mazes with guards there are up to three people trapped, in orange overalls and a yellow helmet. **The exit stays closed
 until they are all with you**. A counter at the top left says how many you have.
 
-- They shout for help when you are up to 7 steps away, and the marker, the hint and the arrow lead you to the nearest one. Go up to
+- They shout for help when you are up to 7 steps away, and the [exit label](#labels), if it is on, the hint and the arrow lead you to the nearest one. Go up to
   them and they follow you in a line, by your same doors, ladders and flooded corridors.
 - The guards chase you, not them. But if one touches somebody in the line, that person gets scared, kneels down and stays there. You
   have to go back for them, so **the last in line pays for a chase**: lose the guard before you turn round.
@@ -1113,7 +1129,7 @@ How they move is in `src/core/lift.cpp`.
 In L4M08 and L7M08, and in some random mazes, the exit is shut: dark and still. You need the golden idol, which stands on a pedestal
 somewhere else.
 
-- The label that shows where the exit is points to the idol first, and so do the hint and the explorers.
+- The [exit label](#labels), if it is on, points to the idol first, and so do the hint and the explorers.
 - Taking it opens the exit and starts a countdown, in place of the clock. In the last ten seconds it beeps.
 - When the time is up, or if anything else sends you back to the start, the idol goes back to its pedestal. The keys, the
   crystals and the open doors are still yours.

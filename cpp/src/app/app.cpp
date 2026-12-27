@@ -1610,8 +1610,6 @@ void App::drawGame(int width, int height) {
 		drawPlaying(camera, hint);
 		if (hasArrow) {
 			drawArrowLabel(m_canvas, *m_session, way, m_arrow);
-		} else if (!m_session->isVersus()) {
-			drawGoalMarker(m_canvas, *m_session, camera); // con la flecha sobra, y la taparía
 		}
 	} else if (m_screen == Screen::Map) {
 		drawMap(hint);
@@ -1737,11 +1735,19 @@ void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 	drawBossBar(m_canvas, *m_session);
 	drawEscapeAlarm(m_canvas, *m_session);
 	drawStatus(m_canvas, *m_session, sessionTitle());
-	drawGuardMarkers(m_canvas, *m_session, camera);
+	std::vector<Label> labels;
+	if (m_progress.settings.exitLabel && !m_session->isVersus() && !m_session->hasArrow()) { // con la flecha del truco sobra, y la taparía
+		addGoal(labels, *m_session);
+	}
+	if (isInCompany() && !m_session->isVersus()) {
+		addPartners(labels, *m_session, namesInGame(), m_pending / kStepSeconds);
+	}
+	if (m_progress.settings.guardLabels) {
+		addGuards(labels, *m_session);
+	}
+	drawLabels(m_canvas, *m_session, camera, labels);
 	if (isInCompany() && m_session->isVersus()) {
 		drawScoreboard(m_canvas, *m_session, namesInGame());
-	} else if (isInCompany()) {
-		drawPartnerMarkers(m_canvas, *m_session, namesInGame(), m_pending / kStepSeconds, camera);
 	}
 	if (m_replay) {
 		drawReplayBar();

@@ -30,6 +30,9 @@ struct Settings {
 	bool invertMouse = false;
 	bool fullscreen = false;
 	bool keyLights = true; // enseñar en la partida las teclas por las que hay paso
+	// Señalar con una etiqueta y una flecha, aunque haya paredes en medio (marks.h). A las personas con las que se juega, siempre.
+	bool exitLabel = false;	  // la salida o, mientras falten, el ídolo y las personas a las que hay que rescatar
+	bool guardLabels = false; // los vigilantes que van a por el jugador
 	WallView view = WallView::Mesh;
 	bool reflections = true; // en los espejos y los charcos; cada uno es dibujar el laberinto otra vez
 	Language language = Language::English;
