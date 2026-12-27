@@ -277,3 +277,21 @@ TEST_CASE("Al azar, esperan en callejones vacíos junto a una llave o un cristal
 	CHECK(placed >= 15);
 	MESSAGE("emboscadas: " << placed);
 }
+
+TEST_CASE("En los niveles del juego, ninguna emboscada la abre un botiquín, una armadura ni una caja de munición") {
+	int count = 0;
+	for (const Level& level : campaignLevels()) {
+		CAPTURE(level.name);
+		const Blueprint plan = createBlueprint(level);
+		for (const DoorPlan& door : plan.doors) {
+			if (door.isAmbush) {
+				++count;
+				const int trigger = triggerOf(plan, door);
+				CHECK(std::none_of(plan.items.begin(), plan.items.end(), [&](const ItemPlan& item) {
+					return item.cell == trigger && (item.kind == ItemKind::Medikit || item.kind == ItemKind::Armor || item.kind == ItemKind::Ammo);
+				}));
+			}
+		}
+	}
+	CHECK(count > 0);
+}

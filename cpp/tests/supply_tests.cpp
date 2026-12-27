@@ -311,3 +311,21 @@ TEST_CASE("Provisiones: cada cosa del suelo tiene su dibujo en la lámina") {
 	CHECK(static_cast<int>(columns.size()) == planOf(Sheet::Items).columns);
 	CHECK(*columns.rbegin() == planOf(Sheet::Items).columns - 1);
 }
+
+TEST_CASE("En los niveles del juego en los que se pierden corazones hay algo que ayuda, y donde hay un arma de fuego, munición") {
+	for (const Level& level : campaignLevels()) {
+		CAPTURE(level.name);
+		const Blueprint plan = createBlueprint(level);
+		const std::vector<int> steps = stepsFrom(layoutWithoutSecrets(plan), plan.layout.start);
+		const auto hasAny = [&](std::initializer_list<ItemKind> kinds) {
+			return std::any_of(plan.items.begin(), plan.items.end(), [&](const ItemPlan& item) { return steps[item.cell] < kUnreachable && std::find(kinds.begin(), kinds.end(), item.kind) != kinds.end(); });
+		};
+		if (plan.takesHearts() && level.id != "h31") { // ahí el inicio, que los devuelve, está al lado
+			CHECK(hasAny({ItemKind::Medikit, ItemKind::Armor, ItemKind::Fountain}));
+		}
+		const bool hasGun = std::any_of(plan.items.begin(), plan.items.end(), [](const ItemPlan& item) { return isWeapon(item.kind) && item.kind != ItemKind::Axe; });
+		if (hasGun && level.id != "h29") { // y ahí, las balas contadas son el reto
+			CHECK(plan.hasItem(ItemKind::Ammo));
+		}
+	}
+}

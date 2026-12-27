@@ -1049,7 +1049,7 @@ floor 1
 +   +---+   +---+   +---+   +---+   +
 |   |   |   |   |   |   |   |   |   |
 +   +---+   +---+   +---+   +---+   +
-|                 *1                |
+|                 *1              K |
 +   +---+   +---+   +---+   +---+   +
 |   |   |   |   |   |   |   |   |   |
 +   +---+   +---+   +---+   +---+   +
@@ -1141,7 +1141,7 @@ floor 1
 +   +   +   +---+   +---+   +   +   +
 |   :     1                     :   |
 +   +   +   +   +-:-+   +   +   +   +
-=   |           | E |           | P =
+= ! |           | E |           | P =
 +   +   +   +   +   +   +   +   +   +
 |   :                           :   |
 +   +   +   +---+   +---+   +   +   +
@@ -1177,7 +1177,7 @@ floor 1
 +   +---+---+   +---+---+---+   +---+   +
 |   |   |   |         O                 |
 +   +---+---+---+---+---+---+---+---+   +
-|             O    1%         *       E |
+|             O    1%     K   *       E |
 +   +---+   +---+---+---+---+---+---+---+
 | P |   |   |   |     * |   |     !    2|
 +   +---+   +---+---+-%-+---+---+---+   +
@@ -1286,7 +1286,7 @@ floor 2
 +---+---+---+   +---+---+-:-+   +   +
 |   |   |   |   |   |   |   |       |
 +---+---+---+   +---+---+---+---+---+
-|   |   |   |       |   |   |   |   |
+|   |   |   |     K |   |   |   |   |
 +---+---+---+---+---+---+---+---+---+
 
 walls 1
@@ -1341,7 +1341,7 @@ guard 1: route 7,1,1 7,1,5
 
 floor 1
 +---+---+---+---+---+---+---+---+---+
-|   |   |   |     1         |   | * |
+|   |   |   | K   1         |   | * |
 +---+---+---+   +---+---+   +---+   +
 |   |   |   |   |   |   |          ^|
 +---+---+---+   +---+---+   +---+---+
@@ -1489,7 +1489,7 @@ floor 1
 +---+   +   +---+---+---+   +   +---+
 | 3 |   |   |   | 2 |   |   |   |   |
 +-&-+   +   +---+-&-+---+   +   +---+
-| P     |         *         |     * |
+| P     |         *       ! |     * |
 +---+---+---+---+---+---+-=-+---+---+
 
 walls 1
@@ -1512,13 +1512,13 @@ floor 1
 +---+---+---+---+---+---+---+---+---+
 = E                         : 2     |
 +---+---+   +---+   +---+   +---+---+
-|   |   | * |   |   |   |   |   |   |
+|   |   | * |   | K |   |   |   |   |
 +---+---+---+---+---+---+   +---+---+
 = S                         : 1     |
 +---+---+   +---+---+---+   +---+---+
 |   |   |   |   | * |   |   |   | * |
 +---+---+   +---+   +---+   +---+   +
-|   |   |                         3 |
+|   |   | V                       3 |
 +---+---+---+---+---+---+---+---+---+
 
 walls 1
@@ -1869,7 +1869,7 @@ floor 1
 +---+---+---+---+---+---+---+---+---+---+---+
 |                                           <
 +   +---+   +---+   +---+   +---+   +---+   +
-|   |   |   |   |   |   |   |   |   |   |   |
+|   |   |   |   |   |   | K |   |   |   |   |
 +   +---+---+---+---+---+---+---+---+---+   +
 |   |   |   |   | 1 |   |   |   |   |   |   |
 +   +---+---+---+   +---+---+---+---+---+   +
@@ -1944,9 +1944,9 @@ floor 1
 +---+---+   +---+   +---+   +---+   +---+
 | S                               1 |   |
 +---+---+   +---+   +---+   +---+   +---+
-| E |   |   |   |   |   |   |   |   |   |
+| E |   |   |   |   |   | K |   |   |   |
 +   +---+   +---+   +---+   +---+   +---+
-|   |   |                               |
+|   |   |                             V |
 +   +---+---+---+---+---+   +---+---+   +
 |             2                       * |
 +---+---+---+---+---+---+---+---+---+---+
@@ -2030,7 +2030,7 @@ floor 2
 +---+---+---+---+---+---+---+---+
 |          ^|   |            *  |
 +   +---+---+---+   +---+   +---+
-|   |   |      ^        |   |   |
+|   |   |      ^        | K |   |
 +   +---+   +---+---+---+   +---+
 |           |   |   |  ^    |   |
 +---+---+---+---+---+---+---+---+
@@ -2696,7 +2696,7 @@ floor 2
 +---+---+   +---+---+---+   +---+---+   +---+---+
 |   |   | 2 |   | * |   |   |   |   | P |   |   |
 +---+---+   +---+   +---+   +---+---+---+---+---+
-|                           |   |   |   |   |   |
+| !                         |   |   |   |   |   |
 +---+---+---+---+---+---+---+---+---+---+---+---+
 
 walls 1
@@ -2840,7 +2840,7 @@ floor 2
 +---+   +   +   +---+---+---+---+   +---+---+---+
 |   |a          |   |   |   |   |   |   |   |   |
 +---+   +   +   +---+---+---+---+   +---+---+---+
-|   |                               |   |   |   |
+|   |                 K             |   |   |   |
 +---+---+---+---+---+---+---+---+   +---+---+---+
 |   |   |   |   |   |   |   |   |   |   |   |   |
 +---+---+---+---+---+---+---+---+---+---+---+---+
@@ -2948,7 +2948,8 @@ puddle 6,1,7 down 2
 )";
 
 // El tren. Dentro hay un pasillo con compartimentos donde meterse y, encima, el techo: a cada vagón se le puede dar la vuelta por
-// el otro lado. La llave está en el vagón restaurante, el único que hay que pisar.
+// el otro lado. La llave está en el vagón restaurante, el único que hay que pisar. El bicho, en su compartimento: por el pasillo iría
+// abriendo puertas, y los vigilantes verían más.
 const char* const kTrainDrawing = R"(mesh-maze 1
 # S start, E exit, * crystal, 1 2 3 guards. North is up.
 # a b c keys and A B C their doors: violet, orange and white.
@@ -2960,6 +2961,7 @@ const char* const kTrainDrawing = R"(mesh-maze 1
 # fog: . clear, ~ foggy: nobody sees far through it.
 # clever: with 'yes', the guards call each other and look for you when they lose you.
 # T two bottles to throw: the guards go to see what broke.
+# K a medikit, H an extra heart, V an armor that takes one hit.
 # lights: . lit, - dim, x dark.
 # objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
 # also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not.
@@ -2976,7 +2978,7 @@ floor 1
 +-=-+-=-+-=-+-=-+---+-=-+-=-+-=-+-=-+-=-+---+-=-+-=-+-=-+-=-+---+-=-+---+-=-+-=-+
 |S              D   D 1                 D   D         3     D   A            E  |
 +   +---+---+-D-+   +-D-+-D-+-D-+---+-D-+   +   +   +   +   +   +   +---+   +---+
-|    T  |*      |  ^|       |*  |       |  ^|            a  |  ^|   |   |*  |   |
+|    T  |*      |  ^|       |*  | K     |  ^|            a  |  ^|   |   |*  |   |
 +-=-+-=-+-=-+---+---+-=-+-=-+-=-+-=-+-=-+---+-=-+-=-+-=-+-=-+---+---+---+---+---+
 
 floor 2
@@ -3033,6 +3035,10 @@ lamp 1,1,2 up 2
 sconce 6,1,2 west 4
 lamp 12,1,2 up 3
 sconce 15,1,2 east 5
+
+characters
+robot 10,2,2
+critter 7,1,2
 )";
 
 // El faro. Una escalera que da vueltas alrededor de un hueco: se sube planta a planta, cada una con su vigilante, y desde arriba se
@@ -3297,6 +3303,7 @@ const char* const kClockworkDrawing = R"(mesh-maze 1
 # timed: the levers whose door closes again after a few seconds.
 # ground: . cool, ~ red hot: standing on it burns.
 # ceiling: v is a crusher, which comes down every few seconds; . is not.
+# K a medikit, H an extra heart, V an armor that takes one hit.
 # lights: . lit, - dim, x dark.
 # objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
 # also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not.
@@ -3311,7 +3318,7 @@ floor 1
 +---+---+---+---+---+---+---+---+---+
 |b                                  |
 +---+   +---+---+   +---+---+---+   +
-|   |   |   |   |   |   |   |   |   |
+|   | K |   |   |   |   |   |   |   |
 +-v-+---+---+---+   +---+---+---+   +
 |           |   |   |   |   |   |   |
 +   +---+   +---+-A-+---+---+---+   +
@@ -3507,7 +3514,7 @@ guard 2: still
 
 floor 1
 +---+---+---+---+---+---+---+---+---+---+---+
-|   |   |   |*  |   |   |   |   |   |   |   |
+|   |   |   |*  |   |   |   | K |   |   |   |
 +---+---+---+   +---+---+---+   +---+---+---+
 |   >                                   |   |
 +---+   +---+---+---+   +---+---+---+   +---+
@@ -3809,6 +3816,7 @@ const char* const kReactorDrawing = R"(mesh-maze 1
 # clever: with 'yes', the guards call each other and look for you when they lose you.
 # w a security camera on the ceiling: it calls every guard if it sees you.
 # m a gas mask; if there is gas and no mask in the drawing, you carry it from the start.
+# K a medikit, H an extra heart, V an armor that takes one hit.
 # lights: . lit, - dim, x dark.
 # objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
 # also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not.
@@ -3830,7 +3838,7 @@ floor 1
 +   +---+---+---+---+---+   +
 |   |   |   |   |   |   |   |
 +   +---+---+---+---+---+   +
-|       |   |b  |   |*      |
+|     V |   |b  |   |*      |
 +   +---+---+   +---+---+   +
 |   |   |   |   |   |   |   |
 +   +---+---+   +---+---+   +
@@ -3898,7 +3906,7 @@ floor 5
 +   +---+---+   +---+---+   +
 |   |   |   |   |   |   |   |
 +   +---+---+   +---+---+   +
-|    *  |   |   |   |       |
+|    *  |   |   |   | K     |
 +   +---+---+---+---+---+   +
 |   |   |   |a  |   |   |   |
 +   +---+---+   +---+---+   +

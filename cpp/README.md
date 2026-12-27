@@ -856,7 +856,8 @@ The bites are in `src/core/session.cpp`, and how the little ones move, in `src/c
 
 There is a pistol in L3M06, L3M07, L3M10, L4M10, L5M06 and L7M01, a pistol and a shotgun in L3M09, an axe in L5M09, a rocket launcher in
 L5M10, and a pistol, a shotgun and a plasma rifle in L7M10. Random mazes have one, two or all five. You pick them up, and the
-boxes of ammunition, by passing over them. You never need to use them to finish a level, except in L5M09 and L7M10.
+boxes of ammunition, by passing over them. Wherever there is a gun there is at least one box, except in L5M06, where making do with ten
+bullets is the challenge. You never need a weapon to finish a level, except in L5M09 and L7M10.
 
 | | Each shot | Ready again in | Heard from | It comes with | Each box adds |
 |---|---|---|---|---|---|
@@ -1151,14 +1152,14 @@ How long they last, and where they go in random mazes, is in `src/core/power.h` 
 
 ### Medikits, armor and strength
 
-As in DOOM and Quake, some things on the floor help you to hold out. They are in L5M05, L5M06, L5M07, L6M08, L6M10, L7M07, L7M08 and L7M10, and in random mazes (up to
-6), but only those that are of some use there.
+As in DOOM and Quake, some things on the floor help you to hold out. From L3M01 on, there is at least one, or a [fountain](#fountains), in nearly every maze of the
+game where you can lose hearts. Random mazes have up to 6, but only those that are of some use there.
 
-- **The medikit** gives you back one heart.
+- **The medikit** gives you back one heart. The first one is in L3M01.
 - **The extra heart** fills them all and adds one more. When you lose that one, it does not come back. It is well hidden:
   behind a secret door in L5M05, L7M08 and L7M10 and, in random mazes, in the dead end that is furthest out of your way.
 - **The armor** takes the next blow for you, whatever it is: a guard that catches you, a bite, a ball of fire, some nails or a blast.
-  Then it breaks, and stuns the guards less than two cells away for two and a half seconds. It does not help with the burning floor.
+  Then it breaks, and stuns the guards less than two cells away for two and a half seconds. It does not help with the burning floor. The first one is in L5M01.
 - **The protective suit** lets you walk on the [burning floor](#burning-floor), breathe under [water](#water) and in the [toxic
   gas](#toxic-gas), and get into the [toxic water](#toxic-water), for 30 seconds.
 - **The strength**, a purple sphere, makes each hit count for four, for 20 seconds: a guard goes down with one bullet, and a
