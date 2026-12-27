@@ -46,6 +46,7 @@ cpp/
 | `window.h` | `Window`: una ventana durante la partida, qué cielo se ve por ella (`skyOf`), dónde caben y cómo se reparten solas (`placeWindows`) |
 | `trap.h` | `Trap` y `Volley`: un lanzaclavos durante la partida y una salva suya, por dónde pasa (`listTrapLine`), dónde caben y cómo se reparten solos (`placeTraps`). Los mueve `Session::stepTraps` |
 | `crusher.h` | `Crusher`: una prensa durante la partida (`height`, `secondsLeft`), dónde cabe y cómo se reparten solas (`placeCrushers`). Las mueve `Session::stepCrushers` |
+| `cable.h` | `Cable`: un cable roto durante la partida: cuánto chisporrotea (`sparkAt`), cuándo da la descarga y a qué celdas llega; dónde cabe (`fitsCable`) y cómo se reparten solos (`placeCables`). Los mueve `Session::stepCables` |
 | `security_camera.h` | `SecurityCamera`: una cámara de seguridad durante la partida: a qué pasillo mira, cuándo avisa y cuándo da la alarma; dónde cabe (`fitsCamera`) y cómo se reparten solas (`placeCameras`). `Session::stepCameras` le dice si ve al jugador |
 | `teleport.h` | los teletransportes: cómo unen dos celdas de un laberinto (`openTeleports`), dónde caben y cómo se reparten solos (`placeTeleports`) |
 | `fog.h` | la niebla: si la hay entre dos celdas (`isFogBetween`), lo espesa que es en cada una para dibujarla y cómo se reparte sola (`placeFog`) |
@@ -79,8 +80,8 @@ cpp/
 | `recording.h` | `Recording`: una partida grabada, con su laberinto y todas las órdenes (`Order`) que se le dieron al jugador; `giveOrder` las cumple y `Playback` las repite. Todo lo que hace quien juega pasa por ahí |
 | `pilot.h` | los trucos que enseñan el camino: `steer`, hacia dónde va en cada momento el vuelo guiado (`Session::glide`), y `pointAlong`, hacia dónde señala la flecha (`Scene::addArrow`) |
 | `decor.h` | de qué es cada pared: las zonas (`paintCells`) y las grietas y tuberías (`dressPanels`) |
-| `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), dónde caben (`fitsProp`) y cómo se reparten solos: los sueltos (`placeProps`) y lámparas, apliques, alcantarillas y desagües (`placeFixtures`), y espejos y charcos (`placeReflections`) |
-| `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`), a qué ritmo fallan las lámparas (`flickerAt`) y desde dónde se ve al jugador (`sightAt`) |
+| `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), dónde caben (`fitsProp`) y cómo se reparten solos: los sueltos (`placeProps`) y lámparas, apliques, alcantarillas y desagües (`placeFixtures`), y espejos y charcos (`placeReflections`), y qué lámparas quedan flojas (`loosenLamps`) |
+| `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`), a qué ritmo fallan las lámparas (`flickerAt`), cómo parpadean las flojas (`loosePowerAt`) y desde dónde se ve al jugador (`sightAt`) |
 | `discovery.h` | `Discovery`: lo que el jugador ha descubierto, pisándolo o viéndolo; es lo que sale en el mapa. También si se ve un punto desde otro (`isInSight`), o algo de una persona (`isPersonInSight`) |
 | `player.h` | `Player`: lo que es de quien juega: dónde está, cómo se mueve, cómo se encuentra (corazones, calor, aire, poderes) y lo que lleva |
 | `trig.h` | seno, coseno y arco tangente propios: dan lo mismo en cualquier ordenador, y por eso las reglas del juego no usan los de `<cmath>` |
@@ -89,7 +90,7 @@ cpp/
 | `versus.h` | todos contra todos: las reglas que elige quien crea la partida (`PartyRules`, que también lleva el fuego amigo), las caídas (`Fall`) y lo que tarda en volver cada cosa (`secondsToReturn`) |
 | `arena.h` | los laberintos para jugar todos contra todos: los hechos a mano (`listArenas`), al azar (`createRandomArena`) o a partir de cualquier nivel (`arenaOf`), y dónde se puede aparecer (`listSpots`) |
 | `arena_drawings.h` | los planos de las arenas hechas a mano, en el formato de los ficheros de nivel |
-| `hearing.h` | con qué fuerza llegan a cada oído los vigilantes, la salida, el suelo que quema, el agua tóxica, el gas y las fuentes, y cuánto eco hay |
+| `hearing.h` | con qué fuerza llegan a cada oído los vigilantes, la salida, el suelo que quema, el agua tóxica, el gas, las fuentes, las lámparas y los cables rotos, y cuánto eco hay |
 | `score.h` | los puntos de una partida (`pointsOf`) y `ScoreTable`: los diez mejores de cada laberinto, con su nombre |
 | `letters.h` | lo que se escribe con el teclado: limpiar un nombre (`cleanName`) y borrar la última letra |
 | `progress.h` | `Progress`: lo que se guarda entre partidas. Las estrellas, las medallas y los tiempos de la campaña, por dificultad (`recordIdOf`), y qué niveles ocultos se han encontrado (`isListed`). También los ajustes (`Settings`), y la calidad de los gráficos (`Quality`), que cambia varios de una vez |
@@ -266,6 +267,9 @@ cpp/
 - Las cámaras de seguridad también son, en el plano, cosas de una celda (`ItemKind::Camera`), y en la partida van en
   `Session::cameras()`. Ven con los mismos ojos que un vigilante (`sightFrom`), y su alarma es un `makeNoise` que llega a todas partes.
   Para los disparos van detrás de los adornos que se rompen (`listBreakable`).
+- Los cables rotos, igual: en el plano son `ItemKind::Cable`, y en la partida van en `Session::cables()`. Su tiempo corre desde el
+  principio y no vuelve a cero, y de él sale todo lo que se ve: cada chispa nace en un instante fijo (`addCables`), así que no hay que
+  guardarlas y en una grabación salen iguales.
 - El amigo es, en el plano, una cosa más de las que se cogen (`ItemKind::Friend`): así el fichero, el editor y las
   comprobaciones ya saben de él. En la partida es `Session::companion()`; `stepFriend` le dice a quién ve y, cuando dispara,
   deja aturdido a ese vigilante (`Guard::rest`).
@@ -318,6 +322,9 @@ cpp/
 - Donde fallan las lámparas (`Light::Flickering`), `Session::lights()` va cambiando entre las otras tres luces y
   `plannedLights()` sigue diciendo que ahí parpadea. Las paredes y los objetos no se vuelven a subir a la tarjeta: cada
   número lleva juntas la luz fija y la que falla (`packLight`), y el sombreador las separa y mezcla según `power`.
+- Una lámpara floja es un modelo más de `Prop::variant` (`isLoose`). Para las reglas está encendida. Su parpadeo solo es del dibujo:
+  `scene_builder` pasa las ocho más cercanas (`Scene::LooseLamp`), con los lados por los que sale su luz, y `looseLight`, en `shaders.h`,
+  baja con ellas la luz que ya tenía cada punto.
 - La música se calcula en el hilo de sonido de SDL, que la pide cuando le hace falta. La canción sale de la semilla del nivel;
   `SoundPlayer::setMusic` la cambia, con ese hilo parado un momento. El resto del sonido se
   prepara en cada fotograma, unas ocho centésimas de segundo por delante.

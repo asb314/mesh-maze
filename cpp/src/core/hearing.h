@@ -37,6 +37,14 @@ Hearing hearFountain(const Session& session);
 Hearing hearCurrent(const Session& session);
 // La zona más cercana en la que fallan las lámparas, para su zumbido. No mira si ahora están apagadas.
 Hearing hearLamps(const Session& session);
+// Y las lámparas flojas, según lo que alumbre ahora cada una.
+Hearing hearLooseLamps(const Session& session);
+// Los cables rotos: más fuerte cuanto más chisporrotean. `spark` es lo que chisporrotea el que más se oye (sparkAt, en cable.h).
+struct CableHearing {
+	Hearing hearing;
+	double spark = 0;
+};
+CableHearing hearCables(const Session& session);
 
 // Cuánto resuena el sitio en el que está el jugador: 0 en un recodo y 1 en un pasillo recto muy largo.
 double measureEcho(const Session& session);

@@ -57,6 +57,7 @@
 	X(PFNGLUNIFORM3FPROC, glUniform3f)                     \
 	X(PFNGLUNIFORM4FPROC, glUniform4f)                     \
 	X(PFNGLUNIFORM4FVPROC, glUniform4fv)                   \
+	X(PFNGLUNIFORM1IVPROC, glUniform1iv)                   \
 	X(PFNGLUNIFORMMATRIX4FVPROC, glUniformMatrix4fv)       \
 	X(PFNGLUSEPROGRAMPROC, glUseProgram)                   \
 	X(PFNGLVERTEXATTRIBDIVISORPROC, glVertexAttribDivisor) \
@@ -94,6 +95,7 @@ public:
 	void setMatrix(std::string_view name, const float* values, int count = 1) const { glUniformMatrix4fv(find(name), count, GL_FALSE, values); }
 	// Una lista de vec4: `values` lleva cuatro números por cada uno.
 	void setList(std::string_view name, const float* values, int count) const { glUniform4fv(find(name), count, values); }
+	void setList(std::string_view name, const int* values, int count) const { glUniform1iv(find(name), count, values); } // y de enteros
 
 private:
 	GLint find(std::string_view name) const;

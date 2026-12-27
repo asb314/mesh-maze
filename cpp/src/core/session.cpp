@@ -339,6 +339,11 @@ void Session::placeThings(const CornerList& corners) {
 	const std::vector<Prop> props = propsOf(m_blueprint);
 	m_fragileProps = listFragile(layout(), props, m_blueprint.materials);
 	std::copy_if(props.begin(), props.end(), std::back_inserter(m_reflectors), [](const Prop& prop) { return isReflective(prop.kind); });
+	for (const Prop& prop : props) {
+		if (isLoose(prop) && std::find(m_looseLamps.begin(), m_looseLamps.end(), prop.cell) == m_looseLamps.end()) {
+			m_looseLamps.push_back(prop.cell);
+		}
+	}
 	for (const Lock& lock : m_locks) {
 		m_leverPositions.push_back(standInCorner(layout(), lock.keyCell, corners[lock.keyCell]));
 	}
@@ -349,6 +354,8 @@ void Session::placeThings(const CornerList& corners) {
 			m_survivors.emplace_back(layout(), item.cell);
 		} else if (item.kind == ItemKind::Camera) {
 			m_cameras.emplace_back(layout(), item.cell);
+		} else if (item.kind == ItemKind::Cable) {
+			m_cables.push_back(setCable(m_blueprint, item.cell));
 		} else {
 			m_items.push_back({item.kind, item.cell, centerOf(m_maze.cellOf(item.cell))});
 			if (item.kind == ItemKind::Fountain) { // algo más cerca de su pared, pero sin que haga falta arrimarse
@@ -426,6 +433,7 @@ void Session::stepAll(std::span<const PlayerInput> inputs, double seconds) {
 	touchDoors(seconds);
 	raiseSecrets(seconds);
 	stepCrushers(seconds);
+	stepCables(seconds);
 	forEach([&] {
 		if (isVersus()) {
 			return; // ya lo conocen entero
@@ -881,6 +889,45 @@ void Session::stepCameras(double seconds) {
 		}
 	}
 	m_who = 0;
+}
+
+// Los cables rotos. Van desde el principio, aunque nadie se haya movido: así ya se los ve chisporrotear.
+void Session::stepCables(double seconds) {
+	std::vector<bool> isHit(m_players.size(), false);
+	for (Cable& cable : m_cables) {
+		cable.step(seconds);
+		if (!cable.isLive() || m_finished) {
+			continue;
+		}
+		const auto isReached = [&](int cell) { return std::find(cable.reach.begin(), cable.reach.end(), cell) != cable.reach.end(); };
+		for (std::size_t i = 0; i < m_guards.size(); ++i) {
+			Guard& guard = m_guards[i];
+			if ((cable.struckGuards >> i & 1) == 0 && guard.isAlive() && guard.isChasing() && isReached(m_maze.indexAt(guard.position()))) {
+				cable.struckGuards |= 1u << i;
+				guard.hurt(1);
+				m_impacts.push_back({guard.position(), true});
+			}
+		}
+		forEach([&] {
+			// Lejos del cable solo da el agua: quien salta un momento, se libra.
+			const bool isTouched = me().cell == cable.cell || (isWading() && isReached(me().cell));
+			if ((cable.struckPlayers >> m_who & 1) == 0 && isTouched && !isSafe() && !hasPower(Power::Suit)) {
+				cable.struckPlayers |= 1u << m_who;
+				isHit[m_who] = true;
+			}
+		});
+	}
+	forEach([&] {
+		if (isHit[m_who] && !breakArmor()) {
+			loseHearts(1, GameEvent::Shocked, GameEvent::Electrocuted);
+		}
+	});
+}
+
+bool Session::isByCable() const {
+	return std::any_of(m_cables.begin(), m_cables.end(), [&](const Cable& cable) {
+		return length(centerOf(m_walls.cellOf(cable.cell)) - me().position) < kTrapNotice && canSee(m_walls, hasGravity(), me().cell, cable.cell, 4);
+	});
 }
 
 // Mueve las prensas. Mientras están bajas, su celda queda cerrada: ni se pasa ni se ve a través.
@@ -2199,9 +2246,10 @@ void Session::take(Item& item) {
 		}
 		tell(GameEvent::AmmoTaken);
 		break;
-	case ItemKind::Barrel: // van aparte, en m_barrels, en m_survivors y en m_cameras
+	case ItemKind::Barrel: // van aparte: m_barrels, m_survivors, m_cameras y m_cables
 	case ItemKind::Survivor:
 	case ItemKind::Camera:
+	case ItemKind::Cable:
 		break;
 	case ItemKind::Idol:
 		takeIdol();

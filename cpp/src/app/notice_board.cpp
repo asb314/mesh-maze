@@ -47,6 +47,8 @@ std::string describeEnd(Harm harm, const std::string& partner) {
 		return tr("You ran out of air! Back to the start, with your crystals");
 	case Harm::Crusher:
 		return tr("Flattened! Back to the start, with your crystals");
+	case Harm::Cable:
+		return tr("Electrocuted! Back to the start, with your crystals");
 	case Harm::Clock:
 		return tr("Time is up! The idol is back in its place, and you at the start");
 	default:
@@ -70,6 +72,8 @@ std::string describeHurt(Harm harm, int hearts, const std::string& partner) {
 		return trCount(hearts, "A ball of fire! You have 1 heart left", "A ball of fire! You have {} hearts left");
 	case Harm::Nails:
 		return trCount(hearts, "The nails got you! You have 1 heart left", "The nails got you! You have {} hearts left");
+	case Harm::Cable:
+		return trCount(hearts, "The cable gave you a shock! You have 1 heart left", "The cable gave you a shock! You have {} hearts left");
 	case Harm::Water:
 		return trCount(hearts, "You are drowning! You have 1 heart left", "You are drowning! You have {} hearts left");
 	case Harm::Boss:
@@ -160,6 +164,7 @@ void NoticeBoard::start() {
 	m_trapLeft = kTipSeconds;
 	m_crusherLeft = kTipSeconds;
 	m_cameraLeft = kTipSeconds;
+	m_cableLeft = kTipSeconds;
 	m_broodLeft = kTipSeconds;
 	m_gasLeft = kTipSeconds;
 	m_unmaskLeft = kTipSeconds;
@@ -284,6 +289,9 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	}
 	if (m_tipLeft <= 0 && session.isByCamera()) {
 		m_cameraLeft -= seconds;
+	}
+	if (m_tipLeft <= 0 && session.isByCable()) {
+		m_cableLeft -= seconds;
 	}
 	if (session.clingingCount() > 0) {
 		m_broodLeft -= seconds;
@@ -446,6 +454,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("A crusher: it shakes before it comes down. Cross as soon as it goes up"), m_crusherLeft);
 	} else if (m_cameraLeft > 0 && session.isByCamera()) {
 		show(tr("A camera: it sees where its lights run. Cross when it turns, or shoot it down"), m_cameraLeft);
+	} else if (m_cableLeft > 0 && session.isByCable()) {
+		show(tr("A broken cable: it crackles more and more before the shock. Cross right after"), m_cableLeft);
 	} else if (m_trapLeft > 0 && session.isByTrap()) {
 		show(tr("A nail trap: it glows red before it shoots. Cross right after"), m_trapLeft);
 	} else if (m_barrelLeft > 0 && session.isByBarrel()) {

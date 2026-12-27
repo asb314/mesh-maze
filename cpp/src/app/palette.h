@@ -84,6 +84,12 @@ inline constexpr Color3 kCameraBody = {0.78f, 0.8f, 0.84f}; // una cámara de se
 inline constexpr Color3 kCameraCalm = {0.25f, 1.0f, 0.5f};
 inline constexpr Color3 kCameraWary = {1.0f, 0.7f, 0.1f};
 inline constexpr Color3 kCameraAlarm = {1.0f, 0.12f, 0.08f};
+inline constexpr Color3 kCableRubber = {0.09f, 0.09f, 0.1f}; // un cable roto: su goma, el agujero del que cuelga, el cobre, las chispas y los rayos
+inline constexpr Color3 kCableHole = {0.05f, 0.045f, 0.04f};
+inline constexpr Color3 kCopper = {0.85f, 0.5f, 0.24f};
+inline constexpr Color3 kSpark = {1.0f, 0.93f, 0.68f};
+inline constexpr Color3 kSparkCold = {1.0f, 0.55f, 0.16f};
+inline constexpr Color3 kArc = {0.72f, 0.88f, 1.0f};
 inline constexpr Color3 kTrapPlate = {0.42f, 0.44f, 0.5f}; // y su placa, sus agujeros al rojo y los clavos
 inline constexpr Color3 kTrapGlow = {1.0f, 0.42f, 0.1f};
 inline constexpr Color3 kNail = {0.86f, 0.88f, 0.92f};
@@ -155,6 +161,7 @@ inline constexpr Rgba kItems[] = {
 	{1.0f, 0.55f, 0.15f},
 	{0.55f, 0.95f, 0.75f},
 	{0.7f, 0.74f, 0.42f},
+	{0.98f, 0.92f, 0.4f},
 };
 static_assert(std::size(kItems) == kItemKindCount);
 inline constexpr Color3 kFountain = {0.5f, 0.9f, 1.0f}; // lo que brilla mientras quede por beber

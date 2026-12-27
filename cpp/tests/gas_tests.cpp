@@ -295,6 +295,7 @@ TEST_CASE("El gas de los laberintos al azar deja llegar a la careta y a la salid
 	for (int number = 0; number < 160; ++number) {
 		Level level = createRandomLevel(static_cast<Difficulty>(1 + number % 4), "gas" + std::to_string(number));
 		level.gases = number % (kMaxGases + 1);
+		level.cables = 0; // van detrás, donde no hay gas
 		const Blueprint plan = createBlueprint(level);
 		CAPTURE(number);
 		CHECK(createBlueprint(level).gases == plan.gases);

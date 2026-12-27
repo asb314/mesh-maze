@@ -1,5 +1,6 @@
 #include "core/editor.h"
 
+#include "core/cable.h"
 #include "core/crusher.h"
 #include "core/fire.h"
 #include "core/fountain.h"
@@ -150,7 +151,7 @@ void dropMisfits(Blueprint& plan) {
 		plan.crushers[cell] = plan.crushers[cell] && fitsCrusher(plan, cell);
 	}
 	std::erase_if(plan.items, [&](const ItemPlan& other) {
-		return (other.kind == ItemKind::Fountain && wallOfFountain(plan, other.cell) < 0) || (other.kind == ItemKind::Camera && !fitsCamera(plan, other.cell));
+		return (other.kind == ItemKind::Fountain && wallOfFountain(plan, other.cell) < 0) || (other.kind == ItemKind::Camera && !fitsCamera(plan, other.cell)) || (other.kind == ItemKind::Cable && !fitsCable(plan, other.cell));
 	});
 	if (plan.props) {
 		// Los objetos que se han quedado sin pared, sin suelo o sin techo desaparecen.
@@ -677,19 +678,20 @@ Prop Editor::chosenProp() const {
 	if (tool != Tool::Light) {
 		return {prop};
 	}
-	const bool isOff = light == LightOption::LampOff || light == LightOption::SconceOff;
-	const bool isSconce = light == LightOption::Sconce || light == LightOption::SconceOff;
-	return {isSconce ? PropKind::Sconce : PropKind::Lamp, 0, East, isOff ? kLampModels : 0};
+	const bool isSconce = light >= LightOption::Sconce;
+	const int state = static_cast<int>(light) - static_cast<int>(isSconce ? LightOption::Sconce : LightOption::Lamp); // las tres de cada una, en el orden de Prop::variant
+	return {isSconce ? PropKind::Sconce : PropKind::Lamp, 0, East, state * kLampModels};
 }
 
-// El modelo que sigue al de otro objeto de la misma clase. Las lámparas siguen encendidas o apagadas, según lo elegido.
+// El modelo que sigue al de otro objeto de la misma clase. Las lámparas siguen encendidas, apagadas o flojas, según lo elegido.
 int Editor::nextVariantOf(const Prop& other) const {
 	if (tool != Tool::Light) {
 		return (other.variant + 1) % countVariants(other.kind);
 	}
 	const Prop mine = chosenProp();
 	const int model = other.variant % kLampModels;
-	return mine.variant + (isLit(other) == isLit(mine) ? (model + 1) % kLampModels : model); // si no, la enciende o la apaga
+	const bool isAlike = other.variant / kLampModels == mine.variant / kLampModels;
+	return mine.variant + (isAlike ? (model + 1) % kLampModels : model); // si no, la enciende, la apaga o la afloja
 }
 
 // Un objeto contra la pared que se señala o, si se señala la celda, contra la primera en la que quepa. Encima de otro

@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <iterator>
+#include <numbers>
 
 namespace meshmaze {
 
@@ -14,6 +16,14 @@ namespace {
 
 constexpr double kDarkShare = 0.4; // qué parte del laberinto queda a oscuras, con Lighting::Zones
 constexpr int kZoneCells = 22;	   // celdas de cada trozo, más o menos
+
+// Un número de 0 a 1, siempre el mismo para esos dos.
+double rollOf(int one, int other) {
+	std::uint32_t mix = static_cast<std::uint32_t>(one) * 73856093U ^ static_cast<std::uint32_t>(other) * 19349663U;
+	mix = (mix ^ mix >> 15) * 2246822519U;
+	mix = (mix ^ mix >> 13) * 3266489917U;
+	return (mix ^ mix >> 16) / 4294967296.0;
+}
 
 // El brillo en las esquinas de una cara de esa celda.
 std::array<float, 4> lightCorners(const Maze& layout, const std::vector<Light>& cells, bool gravity, int cell, int axis) {
@@ -88,6 +98,33 @@ double powerAt(Light flicker) {
 double softPowerAt(double seconds) {
 	const double dark = std::fmod(seconds, kFlickerLit + kFlickerDark + kFlickerDim) - kFlickerLit; // lo que llevan apagadas
 	return std::clamp(std::max(1 - dark / 0.5, (dark - kFlickerDark) / kFlickerDim), 0.0, 1.0);
+}
+
+double loosePowerAt(double seconds, int cell) {
+	constexpr double kBeat = 0.5; // en cada uno se apaga una vez como mucho: así no pasa de tres en un segundo
+	constexpr int kMoodBeats = 8; // y cada tantos cambia de humor
+	const double beats = seconds / kBeat + 31 * rollOf(cell, -1);
+	const int beat = static_cast<int>(beats);
+	const int mood = beat / kMoodBeats;
+	const double humor = rollOf(cell, mood);
+	const double buzz = 0.95 + 0.05 * std::sin(41 * seconds + cell); // un temblor que casi no se nota
+	if (humor < 0.35) {
+		return buzz;
+	}
+	if (humor > 0.85 && beat % kMoodBeats < 4) { // se queda apagada, y por el filamento aún pasa algo
+		return 0.06 * buzz;
+	}
+	// Se apaga un momento, más o menos largo, en cualquier parte del golpe.
+	const int roll = 8 * beat;
+	const double length = 0.12 + 0.3 * rollOf(cell, roll + 1);
+	const double from = (1 - length) * rollOf(cell, roll + 2);
+	const double place = beats - beat;
+	const bool isOut = rollOf(cell, roll + 3) < 0.8 && place >= from && place < from + length;
+	return isOut ? 0.3 * rollOf(cell, roll + 4) : buzz;
+}
+
+double softLoosePowerAt(double seconds, int cell) {
+	return 0.75 + 0.25 * std::sin(2 * std::numbers::pi * (seconds / 3.5 + rollOf(cell, -1)));
 }
 
 float packLight(double steady, double flickering) {

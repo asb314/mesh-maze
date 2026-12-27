@@ -22,6 +22,7 @@ namespace meshmaze {
 using Color3 = std::array<float, 3>; // rojo, verde y azul, de 0 a 1
 
 inline constexpr int kMaxRedLights = 6; // hay otras tantas en shaders.h
+inline constexpr int kMaxLooseLamps = 8; // y aquí también
 
 // Lo que hay que dibujar en un fotograma. La prepara scene_builder.cpp y la pinta Renderer.
 struct Scene {
@@ -42,6 +43,15 @@ struct Scene {
 	double flash = 0;	   // la del fogonazo de un disparo, que alumbra todo alrededor
 	double nightVision = 0; // la luz que hay, como poco, en todas partes
 	double power = 1;		// con qué fuerza alumbran las lámparas que fallan (powerAt, en light.h)
+
+	// Las lámparas flojas de cerca, que parpadean cada una a su aire. Las que pasan de kMaxLooseLamps alumbran sin parpadear.
+	struct LooseLamp {
+		int cell = 0;
+		Vec3 center;	 // el de su celda
+		double power = 1; // con qué fuerza alumbra, de 0 a 1 (loosePowerAt, en light.h)
+		int ways = 0;	 // por qué lados sale su luz: un bit por Direction
+	};
+	std::vector<LooseLamp> looseLamps;
 
 	double focus = 1;	// distancia a la que las líneas miden justo su grosor
 	double fade = 0.12; // cuánto se apagan las líneas y los puntos con la distancia

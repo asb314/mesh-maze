@@ -1,6 +1,7 @@
 #include "core/blueprint.h"
 
 #include "core/ambush.h"
+#include "core/cable.h"
 #include "core/barrel.h"
 #include "core/blueprint_text.h"
 #include "core/decor.h"
@@ -242,7 +243,7 @@ bool Blueprint::hasItem(ItemKind kind) const {
 }
 
 bool Blueprint::takesHearts() const {
-	return hasFires() || hasGas() || hasDeepWater() || hasToxicWater() || !traps.empty() || hasItem(ItemKind::Barrel) || hasItem(ItemKind::Launcher) || hasGuard(GuardKind::Spider) || hasGuard(GuardKind::Shooter) || hasGuard(GuardKind::Boss) || hasGuard(GuardKind::Wraith);
+	return hasFires() || hasGas() || hasDeepWater() || hasToxicWater() || !traps.empty() || hasItem(ItemKind::Cable) || hasItem(ItemKind::Barrel) || hasItem(ItemKind::Launcher) || hasGuard(GuardKind::Spider) || hasGuard(GuardKind::Shooter) || hasGuard(GuardKind::Boss) || hasGuard(GuardKind::Wraith);
 }
 
 int Blueprint::idolCell() const {
@@ -317,10 +318,10 @@ Maze layoutWithoutSecrets(const Blueprint& blueprint) {
 }
 
 std::vector<Prop> propsOf(const Blueprint& blueprint) {
-	// Debajo de una prensa no dura nada, y del mismo sitio no cuelgan una lámpara y una cámara.
+	// Debajo de una prensa no dura nada, y del mismo sitio no cuelgan una lámpara y una cámara o un cable.
 	const auto isLost = [&](const Prop& prop) {
-		const auto isCamera = [&](const ItemPlan& item) { return item.kind == ItemKind::Camera && item.cell == prop.cell; };
-		return blueprint.crushers[prop.cell] || (prop.wall == Up && std::any_of(blueprint.items.begin(), blueprint.items.end(), isCamera));
+		const auto isHanging = [&](const ItemPlan& item) { return (item.kind == ItemKind::Camera || item.kind == ItemKind::Cable) && item.cell == prop.cell; };
+		return blueprint.crushers[prop.cell] || (prop.wall == Up && std::any_of(blueprint.items.begin(), blueprint.items.end(), isHanging));
 	};
 	if (blueprint.props) {
 		std::vector<Prop> props = *blueprint.props;
@@ -330,6 +331,7 @@ std::vector<Prop> propsOf(const Blueprint& blueprint) {
 	std::vector<Prop> props = placeProps(blueprint.layout, blueprint.materials, blueprint.seed);
 	placeFixtures(props, blueprint.layout, blueprint.materials, blueprint.lights, blueprint.seed);
 	placeReflections(props, blueprint.layout, blueprint.materials, blueprint.gravity, blueprint.seed);
+	loosenLamps(props, blueprint.lights, blueprint.seed);
 	// Ni en la salida secreta, ni en una ventana, un lanzaclavos o una fuente, ni una alcantarilla o un charco debajo de un teletransporte o de un ascensor. Donde
 	// quema el suelo o el agua es tóxica, solo lo que cuelga; en un estanque, también las plantas; y bajo el agua, las lámparas y las enredaderas.
 	std::erase_if(props, [&](const Prop& prop) {
@@ -535,6 +537,7 @@ Blueprint createBlueprint(const Level& level) {
 	placeSurvivors(blueprint, level.survivors);
 	placeCameras(blueprint, level.cameras);
 	placeGas(blueprint, level.gases);
+	placeCables(blueprint, level.cables);
 	return blueprint;
 }
 

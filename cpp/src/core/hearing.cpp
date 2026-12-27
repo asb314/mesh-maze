@@ -14,6 +14,7 @@ constexpr double kCurrentRange = 5;
 constexpr double kFireRange = 5; // y el agua tóxica y el gas
 constexpr double kFountainRange = 9;
 constexpr double kLampRange = 4;
+constexpr double kCableRange = 7;
 // Lo que se carga a un oído un sonido que viene justo de su lado. Con 1, el otro no oiría nada.
 constexpr double kSideShare = 0.85;
 
@@ -113,6 +114,36 @@ Hearing hearLamps(const Session& session) {
 	const std::vector<Light>& lights = session.plannedLights();
 	const bool hasAny = std::find(lights.begin(), lights.end(), Light::Flickering) != lights.end();
 	return hasAny ? hearNearest(session, kLampRange, [&](int cell) { return lights[cell] == Light::Flickering; }) : Hearing{};
+}
+
+Hearing hearLooseLamps(const Session& session) {
+	Hearing loudest;
+	for (const int cell : session.looseLamps()) {
+		const Hearing one = hearPoint(session, session.layout(), centerOf(session.layout().cellOf(cell)), kLampRange);
+		const double power = loosePowerAt(session.age(), cell);
+		if (power * (one.left + one.right) > loudest.left + loudest.right) {
+			loudest = {power * one.left, power * one.right};
+		}
+	}
+	return loudest;
+}
+
+CableHearing hearCables(const Session& session) {
+	CableHearing total;
+	double loudest = 0;
+	for (const Cable& cable : session.cables()) {
+		const Hearing one = hearPoint(session, session.layout(), centerOf(session.layout().cellOf(cable.cell)), kCableRange);
+		const double spark = sparkAt(cable.time);
+		const double strength = 0.25 + 0.75 * spark;
+		total.hearing.left += strength * one.left;
+		total.hearing.right += strength * one.right;
+		if (strength * (one.left + one.right) > loudest) {
+			loudest = strength * (one.left + one.right);
+			total.spark = spark;
+		}
+	}
+	total.hearing = {std::min(total.hearing.left, 1.0), std::min(total.hearing.right, 1.0)};
+	return total;
 }
 
 double measureEcho(const Session& session) {

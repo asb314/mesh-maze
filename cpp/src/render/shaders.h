@@ -36,6 +36,9 @@ uniform bool isFogPlain;    // con la niebla sencilla (getPlainFog)
 uniform vec4 mirrorPlane;   // en un reflejo, el plano de su espejo (Scene::mirrorPlane); si no, ceros
 uniform vec4 guards[6];     // vigilantes y lo que vuela: posición y fuerza de su luz; negativa, azul, y con 0 no hay (ver kMaxRedLights)
 uniform int guardCount;      // las que hay de verdad
+uniform vec4 looseLamps[8]; // las lámparas flojas de cerca: el centro de su celda y con qué fuerza alumbran, de 0 a 1 (ver kMaxLooseLamps)
+uniform int looseWays[8];   // y los lados por los que sale su luz, un bit cada uno, en el orden de Direction, en maze.h
+uniform int looseCount;
 
 const int XRAY = 0;
 const int PANEL = 1;
@@ -53,9 +56,31 @@ float flashlightAt(vec3 offset) {
 	return flashlightAim.w * smoothstep(0.8, 0.96, dot(offset / range, flashlightAim.xyz)) / (1.0 + 0.05 * range * range);
 }
 
+// Cuánto alumbran ahora las lámparas flojas en un punto, de 0 a 1: se nota en toda su celda y, por donde sale su luz, cada vez menos.
+// Lejos de ellas, 1.
+float looseLight(vec3 offset) {
+	float light = 1.0;
+	vec3 point = eye + 0.998 * offset; // algo antes de la pared: así se sabe de qué celda es
+	for (int i = 0; i < looseCount; ++i) {
+		vec3 way = point - looseLamps[i].xyz;
+		vec3 away = abs(way);
+		float far = max(away.x, max(away.y, away.z));
+		float share = 1.0;
+		if (far > 0.5) {
+			int axis = away.x == far ? 0 : away.y == far ? 1 : 2;
+			bool isBeside = far < 1.5 && max(away[(axis + 1) % 3], away[(axis + 2) % 3]) <= 0.5;
+			bool isOpen = (looseWays[i] >> (2 * axis + (way[axis] > 0.0 ? 0 : 1)) & 1) == 1;
+			share = isBeside && isOpen ? 1.5 - far : 0.0;
+		}
+		light *= 1.0 - share * (1.0 - looseLamps[i].w);
+	}
+	return light;
+}
+
 // La luz de la celda. A oscuras queda un poco justo al lado, para no perderse del todo. Un disparo la sube de golpe.
-float roomLight(float light, float range) {
-	return max(max(light, nightVision), 0.3 * exp(-1.2 * range)) + 0.6 * flash;
+float roomLight(float light, vec3 offset) {
+	float range = length(offset);
+	return max(max(light * mix(0.25, 1.0, looseLight(offset)), nightVision), 0.3 * exp(-1.2 * range)) + 0.6 * flash;
 }
 
 // Las dos juntas: la de la celda se apaga con la distancia; la de la linterna ya viene apagada.
@@ -459,7 +484,7 @@ vec3 lightLamp() {
 	vec2 point = panelPoint() - 0.5;
 	point.y -= vAxis == 1 ? 0.0 : 0.2; // a la altura de kSconceHeight, en prop.h
 	float reach = length(point);
-	return (vGlow == LAMP_GLOW ? 1.0 : vGlow == FAILING_LAMP_GLOW ? power : 0.0) * LAMP_COLOR * 1.1 * exp(-5.0 * reach) * smoothstep(0.62, 0.2, reach);
+	return (vGlow == LAMP_GLOW ? 1.0 : vGlow == FAILING_LAMP_GLOW ? power : 0.0) * looseLight(vOffset) * LAMP_COLOR * 1.1 * exp(-5.0 * reach) * smoothstep(0.62, 0.2, reach);
 }
 
 // La luz verde del agua tóxica: tiñe la pared que tiene al lado, más cuanto más abajo.
@@ -589,7 +614,7 @@ vec4 getPaint(float hole) {
 			color = getDoor() * (0.4 + 0.8 / (1.0 + 0.12 * range * range)) + lightGuards();
 		} else {
 			color = getPlainDoor();
-			float room = roomLight(doorLight, range);
+			float room = roomLight(doorLight, vOffset);
 			float light = mode == DOOM ? getDoomLight(room, flashlightAt(vOffset)) : fadeLight(room, flashlightAt(vOffset), range);
 			color = 1.4 * color * light + (0.25 + color) * lightGuards();
 		}
@@ -599,7 +624,7 @@ vec4 getPaint(float hole) {
 		float opacity = mode == PANEL ? 0.85 : 1.0;
 		return vec4(color * opacity, opacity);
 	}
-	float room = roomLight(mix(mix(vLight.x, vLight.y, vUv.x), mix(vLight.z, vLight.w, vUv.x), vUv.y), range);
+	float room = roomLight(mix(mix(vLight.x, vLight.y, vUv.x), mix(vLight.z, vLight.w, vUv.x), vUv.y), vOffset);
 	float flashlight = flashlightAt(vOffset);
 	if (mode == XRAY) {
 		float strength = 0.6 * grid(4.0) + 1.3 * grid(1.0) + 0.8 * cracks;
@@ -704,7 +729,8 @@ void main() {
 	if (vLight > 1.0) {
 		// El centro, casi blanco, y el borde, de su color.
 		float middle = abs(dot(normal, toEye));
-		fragment = addFog(vec4(mix(vColor, vec3(1.0, 0.97, 0.88), 0.6 * middle * middle) * exp(-0.03 * range), 1.0), vOffset, false);
+		vec3 glass = mix(vColor, vec3(1.0, 0.97, 0.88), 0.6 * middle * middle) * max(looseLight(vOffset), 0.15);
+		fragment = addFog(vec4(glass * exp(-0.03 * range), 1.0), vOffset, false);
 		return;
 	}
 	normal *= dot(normal, toEye) < 0.0 ? -1.0 : 1.0; // las hojas se ven por las dos caras
@@ -714,7 +740,7 @@ void main() {
 		vec3 way = guards[i].xyz - vOffset - eye;
 		glow += guardGlow(guards[i], length(way)) * max(dot(normal, normalize(way)), 0.0);
 	}
-	float room = roomLight(vLight, range);
+	float room = roomLight(vLight, vOffset);
 	float flashlight = flashlightAt(vOffset);
 	float light = fadeLight(room, flashlight, range);
 	vec3 color;
@@ -929,7 +955,7 @@ void main() {
 	vec3 across = normalize(cross(dFdx(vOffset), dFdy(vOffset)));
 	float slant = pow(1.0 - abs(dot(way, across)), 3.0);
 	float lamp = flashlightAt(vOffset) * pow(max(abs(dot(way, across)), 0.0), 60.0); // la linterna, de frente, deslumbra
-	float room = min(roomLight(vLight, range) + flashlightAt(vOffset), 1.0);
+	float room = min(roomLight(vLight, vOffset) + flashlightAt(vOffset), 1.0);
 	float opacity = 0.06 + 0.16 * (1.0 - shine) + 0.35 * slant;
 	vec3 color = vec3(0.75, 0.88, 1.0) * (0.25 + 0.75 * room) * opacity + 0.35 * lamp;
 	if (vKind.y == BROKEN) {
@@ -983,7 +1009,7 @@ uniform vec4 zone;      // el trozo de imagen que está dibujado: dos de sus esq
 out vec4 fragment;
 
 float getLight(float range) {
-	float room = roomLight(light, range);
+	float room = roomLight(light, vOffset);
 	float flashlight = flashlightAt(vOffset);
 	return mode == DOOM ? fadeDoomLight(room, flashlight) : min(fadeLight(room, flashlight, range), 1.2);
 }
@@ -1161,7 +1187,7 @@ void main() {
 	for (int i = 0; i < guardCount; ++i) {
 		glow += guardGlow(guards[i], length(guards[i].xyz - vOffset - eye));
 	}
-	float room = roomLight(vLight.x, range);
+	float room = roomLight(vLight.x, vOffset);
 	float flashlight = flashlightAt(vOffset);
 	float light = mode == DOOM ? fadeDoomLight(room, flashlight) : 1.2 * fadeLight(room, flashlight, range);
 	fragment = addFog(vec4(color * (light + 0.5 * glow), 1.0) * opacity * vLight.y, vOffset, true);

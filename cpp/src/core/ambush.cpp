@@ -28,7 +28,7 @@ std::vector<int> listPrizes(const Blueprint& blueprint) {
 	}
 	cells.insert(cells.end(), blueprint.crystals.begin(), blueprint.crystals.end());
 	for (const ItemPlan& item : blueprint.items) {
-		if (item.kind != ItemKind::Idol && item.kind != ItemKind::Barrel && item.kind != ItemKind::Fountain && item.kind != ItemKind::Camera) {
+		if (item.kind != ItemKind::Idol && item.kind != ItemKind::Barrel && item.kind != ItemKind::Fountain && item.kind != ItemKind::Camera && item.kind != ItemKind::Cable) {
 			cells.push_back(item.cell);
 		}
 	}

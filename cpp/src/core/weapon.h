@@ -39,9 +39,9 @@ inline constexpr int kSurprise = 3;
 // La careta se pone y se quita, para respirar en el gas (gas.h).
 enum class ItemKind {
 	Pistol, Shotgun, Ammo, Barrel, Idol, Invisibility, NightVision, Plan, Friend, Medikit, Heart, Armor, Suit, Strength,
-	Axe, Plasma, Launcher, Bottles, Fountain, Survivor, Camera, Mask,
+	Axe, Plasma, Launcher, Bottles, Fountain, Survivor, Camera, Mask, Cable,
 };
-inline constexpr int kItemKindCount = 22;
+inline constexpr int kItemKindCount = 23;
 ItemKind itemOf(Weapon weapon);
 std::optional<Weapon> weaponOf(ItemKind kind); // vacío si no es un arma
 inline bool isWeapon(ItemKind kind) {

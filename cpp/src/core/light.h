@@ -26,6 +26,12 @@ double powerAt(Light flicker);
 // Lo mismo, pero sin golpes de luz: se apagan en medio segundo y, mientras avisan, suben poco a poco.
 double softPowerAt(double seconds);
 
+// Con qué fuerza alumbra una lámpara floja, de 0 a 1: a ratos bien, a ratos parpadea y, de vez en cuando, se queda un momento apagada. Cada
+// una va a su aire, según su celda. Es solo adorno: los vigilantes ven igual. Como mucho da tres golpes de luz en un segundo, que con
+// más a algunas personas les puede dar un ataque.
+double loosePowerAt(double seconds, int cell);
+double softLoosePowerAt(double seconds, int cell); // sin golpes: sube y baja despacio
+
 // Cómo se reparte la luz al generar un laberinto. El orden se guarda en el progreso: los nuevos, al final.
 enum class Lighting { Everywhere, Zones, Nowhere, Flickering };
 inline constexpr int kLightingCount = 4;

@@ -622,6 +622,13 @@ void App::playEvents(double seconds) {
 			m_notices.showCaught(Harm::Nails);
 			closeMap();
 			break;
+		case GameEvent::Shocked:
+			m_notices.showHurt(Harm::Cable);
+			break;
+		case GameEvent::Electrocuted:
+			m_notices.showCaught(Harm::Cable);
+			closeMap();
+			break;
 		case GameEvent::Mauled:
 			m_sounds.play(Sound::Bite);
 			m_notices.showHurt(Harm::Boss);
@@ -874,9 +881,9 @@ void App::playRecordings(const std::vector<GameEvent>& events, double seconds) {
 	if (has({GameEvent::Burned, GameEvent::BurnedUp, GameEvent::Poisoned, GameEvent::Dissolved, GameEvent::Scorched, GameEvent::ShotDown})) {
 		m_sounds.playRecording("flame", kOwn);
 	}
-	if (has({GameEvent::Caught, GameEvent::BlownUp, GameEvent::BurnedUp, GameEvent::ShotDown, GameEvent::NailedDown, GameEvent::Drowned, GameEvent::Dissolved, GameEvent::Suffocated, GameEvent::DownedByPartner})) {
+	if (has({GameEvent::Caught, GameEvent::BlownUp, GameEvent::BurnedUp, GameEvent::ShotDown, GameEvent::NailedDown, GameEvent::Drowned, GameEvent::Dissolved, GameEvent::Suffocated, GameEvent::Electrocuted, GameEvent::DownedByPartner})) {
 		m_sounds.playRecording("player_caught", kOwn);
-	} else if (has({GameEvent::Bitten, GameEvent::Blasted, GameEvent::Burned, GameEvent::Scorched, GameEvent::Nailed, GameEvent::Mauled, GameEvent::Clawed, GameEvent::Poisoned, GameEvent::Gassed, GameEvent::HurtByPartner})) {
+	} else if (has({GameEvent::Bitten, GameEvent::Blasted, GameEvent::Burned, GameEvent::Scorched, GameEvent::Nailed, GameEvent::Mauled, GameEvent::Clawed, GameEvent::Poisoned, GameEvent::Gassed, GameEvent::Shocked, GameEvent::HurtByPartner})) {
 		m_sounds.playRecording("player_hurt", kOwn);
 	}
 	if (has({GameEvent::PartnerHurt, GameEvent::PartnerDowned})) { // el quejido de la otra persona
@@ -900,6 +907,11 @@ void App::updateAmbience() {
 		ambience.fountain = hearFountain(*m_session);
 		ambience.lamps = m_session->flicker() == Light::Dark ? Hearing{} : hearLamps(*m_session);
 		ambience.areLampsStarting = m_session->flicker() == Light::Dim;
+		if (const Hearing loose = hearLooseLamps(*m_session); loose.left + loose.right > ambience.lamps.left + ambience.lamps.right) {
+			ambience.lamps = loose;
+			ambience.areLampsStarting = false;
+		}
+		ambience.cables = hearCables(*m_session);
 		ambience.isUnderwater = m_session->isInWater();
 		ambience.echo = ambience.isUnderwater ? 0 : measureEcho(*m_session);
 	}

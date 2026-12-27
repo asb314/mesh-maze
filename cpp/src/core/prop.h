@@ -38,8 +38,8 @@ struct MirrorShape { // su cristal, en celdas
 };
 MirrorShape mirrorShapeOf(int variant);
 
-// Las lámparas del techo y los apliques de la pared: tantos modelos, encendidos o apagados. En Prop::variant van
-// juntos: modelo, más kLampModels si está apagada.
+// Las lámparas del techo y los apliques de la pared: tantos modelos, encendidos, apagados o flojos, que parpadean (loosePowerAt, en
+// light.h). En Prop::variant van juntos: modelo, más kLampModels si está apagada, o el doble si está floja.
 inline constexpr int kLampModels = 3;
 inline constexpr double kSconceHeight = 0.7; // a qué altura van los apliques; también en shaders.h
 inline constexpr double kLampDrop = 0.11;	 // lo que baja del techo una lámpara: nadie llega ahí con los ojos
@@ -60,7 +60,8 @@ int countVariants(PropKind kind);
 bool isFragile(PropKind kind, Material material);
 
 bool isLamp(PropKind kind); // una lámpara o un aplique
-bool isLit(const Prop& prop); // y además encendido
+bool isLit(const Prop& prop); // y además encendido, aunque parpadee
+bool isLoose(const Prop& prop); // que parpadea
 
 bool isReflective(PropKind kind); // un espejo o un charco: se dibujan con su reflejo (render/reflection.h)
 
@@ -102,6 +103,10 @@ void placeFixtures(
 // Y los reflejos: cambia algunos cuadros por espejos y, si hay gravedad, deja charcos en el suelo, sobre todo debajo de los
 // desagües. También va aparte, y detrás de los demás, por lo mismo.
 void placeReflections(std::vector<Prop>& props, const Maze& layout, const std::vector<Material>& cells, bool gravity, const std::string& seed);
+
+// Afloja algunas de las lámparas encendidas. Va detrás de todo lo demás, por lo mismo. Donde fallan todas a la vez, ninguna: no se
+// distinguiría.
+void loosenLamps(std::vector<Prop>& props, const std::vector<Light>& lights, const std::string& seed);
 
 // Lo que brilla en las caras de cada panel: el resplandor de una lámpara encendida, el suelo que quema o un estanque tóxico.
 enum class Glow { None, Lamp, Fire, Toxic, ToxicWall, FailingLamp }; // también en shaders.h; el agua tóxica da luz a las paredes que tiene al lado

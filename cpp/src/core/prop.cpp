@@ -78,9 +78,8 @@ const char* nameProp(PropKind kind) {
 }
 
 int countVariants(PropKind kind) {
-	return kind == PropKind::Picture ? kPictureCount * kFrameCount : kind == PropKind::Mirror ? kWallMirror + 1 : 6;
+	return kind == PropKind::Picture ? kPictureCount * kFrameCount : kind == PropKind::Mirror ? kWallMirror + 1 : isLamp(kind) ? 3 * kLampModels : 6;
 }
-static_assert(2 * kLampModels == 6);
 
 MirrorShape mirrorShapeOf(int variant) {
 	// Uno apaisado, uno de cuerpo entero y uno ovalado. Ninguno llega a donde pasan las tuberías.
@@ -126,7 +125,11 @@ bool isLamp(PropKind kind) {
 }
 
 bool isLit(const Prop& prop) {
-	return isLamp(prop.kind) && prop.variant < kLampModels;
+	return isLamp(prop.kind) && (prop.variant < kLampModels || isLoose(prop));
+}
+
+bool isLoose(const Prop& prop) {
+	return isLamp(prop.kind) && prop.variant >= 2 * kLampModels;
 }
 
 bool isReflective(PropKind kind) {
@@ -288,6 +291,17 @@ void placeReflections(std::vector<Prop>& props, const Maze& layout, const std::v
 		const Prop puddle = {PropKind::Puddle, cell, Down, variant};
 		if (roll < chance && !hasFloorProp[cell] && fitsProp(layout, puddle)) {
 			props.push_back(puddle);
+		}
+	}
+}
+
+void loosenLamps(std::vector<Prop>& props, const std::vector<Light>& lights, const std::string& seed) {
+	constexpr double kChance = 0.25; // de cada lámpara encendida
+	Random random("flojas:" + seed);
+	for (Prop& prop : props) {
+		const bool isChosen = random.next() < kChance;
+		if (isChosen && isLit(prop) && lights[prop.cell] != Light::Flickering) {
+			prop.variant += 2 * kLampModels;
 		}
 	}
 }

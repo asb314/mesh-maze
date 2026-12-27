@@ -2,6 +2,7 @@
 
 #include "app/palette.h"
 #include "core/fountain.h"
+#include "core/light.h"
 #include "core/recording.h"
 #include "render/prop_maker.h"
 
@@ -41,6 +42,7 @@ constexpr double kLadderRangeMesh = 2.5;
 constexpr double kWebRange = 6;
 constexpr double kSparkRange = 7;
 constexpr double kTrapRange = 12;
+constexpr double kLooseRange = 14; // más lejos, que una lámpara parpadee no se nota
 // Lo que alumbra una explosión: durante cuántos segundos y hasta cuántas celdas.
 constexpr double kBlastLight = 0.4;
 constexpr double kMuzzle = 0.3; // más cerca de los ojos que esto, no se dibuja lo que sale del arma
@@ -159,6 +161,17 @@ void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time, d
 			const Vec3 foot = {0.2 * std::cos(angle), -0.5, 0.2 * std::sin(angle)};
 			scene.addLine(top, top + foot, color, 2);
 			scene.addLine(top + foot, top + Vec3{0.2 * std::cos(next), -0.5, 0.2 * std::sin(next)}, color, 2);
+		}
+		return;
+	}
+	if (kind == ItemKind::Cable) { // cuelga del techo, torcido, y le salta un rayo
+		const Vec3 turn = {std::cos(time), 0, std::sin(time)};
+		const Vec3 bends[] = {{0, 0.45, 0}, turn * 0.05 + Vec3{0, 0.27, 0}, turn * -0.03 + Vec3{0, 0.1, 0}};
+		scene.addLine(center + bends[0], center + bends[1], color, 5);
+		scene.addLine(center + bends[1], center + bends[2], color, 5);
+		const Vec3 bolt[] = {bends[2], turn * 0.07 + Vec3{0, 0.02, 0}, turn * -0.05 + Vec3{0, -0.06, 0}, turn * 0.04 + Vec3{0, -0.2, 0}};
+		for (std::size_t i = 1; i < std::size(bolt); ++i) {
+			scene.addLine(center + bolt[i - 1], center + bolt[i], scale(palette::kArc, strength), 3);
 		}
 		return;
 	}
@@ -743,6 +756,161 @@ void addCameras(Scene& scene, const Session& session, double range, double time)
 	}
 }
 
+// Las lámparas flojas de alrededor, empezando por la más cercana. Por una puerta cerrada no sale su luz y, con gravedad, tampoco entre dos
+// plantas, como en lightsOf.
+void addLooseLamps(Scene& scene, const Session& session) {
+	const Maze& walls = session.walls();
+	for (const int cell : session.looseLamps()) {
+		const Vec3 center = centerOf(walls.cellOf(cell));
+		if (length(center - scene.camera.eye) > kLooseRange) {
+			continue;
+		}
+		int ways = 0;
+		for (int direction = 0; direction < kDirectionCount; ++direction) {
+			const bool isWay = walls.hasLink(cell, direction) && !(session.hasGravity() && axisOf(direction) == 1);
+			ways |= isWay ? 1 << direction : 0;
+		}
+		scene.looseLamps.push_back({cell, center, loosePowerAt(session.age(), cell), ways});
+	}
+	std::sort(scene.looseLamps.begin(), scene.looseLamps.end(), [&](const Scene::LooseLamp& one, const Scene::LooseLamp& other) {
+		return length(one.center - scene.camera.eye) < length(other.center - scene.camera.eye);
+	});
+}
+
+// De dónde cuelga un cable roto, contado desde el centro de su celda: junto a una pared, para no cruzarse con los ojos de quien pasa.
+Vec3 hangCable(const Maze& maze, int cell) {
+	constexpr double kAside = 0.27;
+	for (const int direction : {North, South, West, East}) {
+		if (!maze.hasLink(cell, direction)) {
+			Vec3 place = {0, 0.5, 0};
+			place[axisOf(direction)] = kAside * signOf(direction);
+			return place;
+		}
+	}
+	return {kAside, 0.5, kAside}; // en un cruce, a una esquina
+}
+
+// Un número de 0 a 1 que parece al azar, siempre el mismo para el mismo.
+double rollOf(double number) {
+	const double roll = 43758.5453 * std::sin(12.9898 * number);
+	return roll - std::floor(roll);
+}
+
+// Un rayo entre dos puntos: una línea quebrada, que cambia de forma con cada `shape`.
+void addArc(Scene& scene, const Vec3& from, const Vec3& to, double shape, double width) {
+	constexpr int kBends = 6;
+	const double spread = 0.16 * length(to - from);
+	Vec3 last = from;
+	for (int bend = 1; bend <= kBends; ++bend) {
+		Vec3 next = from + (to - from) * (static_cast<double>(bend) / kBends);
+		for (int axis = 0; axis < 3 && bend < kBends; ++axis) {
+			next[axis] += spread * (rollOf(shape + 7 * bend + axis) - 0.5);
+		}
+		scene.addLine(last, next, palette::kArc, width);
+		last = next;
+	}
+}
+
+// Los cables rotos: uno largo que se balancea y otro corto, por un agujero del techo. De la punta saltan chispas y, en la descarga, rayos
+// que llegan a toda la celda y, si hay un estanque, a todo él.
+void addCables(Scene& scene, const Session& session, double range) {
+	constexpr double kLength = 0.46;
+	constexpr int kPieces = 7;
+	constexpr double kSparkRate = 90;	// las que saltan por segundo cuando da
+	constexpr double kSparkLife = 0.55; // y lo que dura cada una
+	const Maze& maze = session.layout();
+	for (const Cable& cable : session.cables()) {
+		const Vec3 center = centerOf(maze.cellOf(cable.cell));
+		if (length(center - scene.camera.eye) > range + (cable.reach.size() > 1 ? 4 : 0)) {
+			continue;
+		}
+		const double time = cable.time;
+		const double spark = sparkAt(time);
+		const double jerk = cable.isLive() ? 0.05 * std::sin(31 * time) : 0; // la descarga lo sacude
+		const Vec3 aside = hangCable(maze, cable.cell);
+		const Vec3 top = center + aside;
+		const double light = std::clamp(std::max(lightAt(scene, session, cable.cell, center), 0.6 * spark), 0.15, 1.0);
+		const Color3 rubber = scale(palette::kCableRubber, light);
+		scene.addBlock(top - Vec3{0, 0.006, 0}, {0.075, 0.006, 0.06}, scale(palette::kCableHole, light));
+		// A trozos, cada uno un poco más torcido que el anterior.
+		const auto hang = [&](const Vec3& from, double size, double lean, double sway) {
+			const auto pointAt = [&](double share) {
+				const double swing = share * share * sway;
+				return from + Vec3{lean * std::sin(3 * share) + swing, -size * share, 0.6 * lean * share * share - 0.5 * swing};
+			};
+			for (int piece = 0; piece < kPieces; ++piece) {
+				const Vec3 start = pointAt(static_cast<double>(piece) / kPieces);
+				const Vec3 end = pointAt((piece + 1.0) / kPieces);
+				const Vec3 along = (end - start) * 0.52; // algo más de la mitad: que no queden huecos en los codos
+				scene.addTurnedBlock((start + end) * 0.5, std::array{along, Vec3{0.011, 0, 0}, Vec3{0, 0, 0.011}}, rubber);
+			}
+			const Vec3 tip = pointAt(1);
+			for (const double turn : {0.0, 2.1, 4.2}) { // los hilos de cobre, abiertos
+				const Vec3 strand = {0.016 * std::cos(turn), -0.04, 0.016 * std::sin(turn)};
+				scene.addTurnedBlock(tip + strand * 0.5, std::array{strand * 0.5, Vec3{0.003, 0, 0}, Vec3{0, 0, 0.003}}, scale(palette::kCopper, light));
+			}
+			return tip;
+		};
+		hang(top + Vec3{0.03, 0, 0.02}, 0.17, -0.05, 0.01 * std::sin(1.7 * time));
+		const Vec3 tip = hang(top - Vec3{0.02, 0, 0.01}, kLength, 0.05, 0.05 * std::sin(1.3 * time) + jerk) - Vec3{0, 0.04, 0};
+
+		// Cada chispa salta en un instante fijo; las hay según lo que chisporrotease entonces. Cae y se apaga.
+		const auto newest = static_cast<long long>(time * kSparkRate);
+		for (long long number = newest; number >= 0 && number > newest - static_cast<long long>(kSparkRate * kSparkLife); --number) {
+			const double birth = static_cast<double>(number) / kSparkRate;
+			const double seed = static_cast<double>(number % 4001) + 0.37 * cable.cell;
+			if (rollOf(seed) >= sparkAt(birth)) {
+				continue;
+			}
+			const double angle = 2 * std::numbers::pi * rollOf(seed + 0.1);
+			const double speed = 0.15 + 0.75 * rollOf(seed + 0.2);
+			const Vec3 push = {speed * std::cos(angle), 0.9 * rollOf(seed + 0.3) - 0.1, speed * std::sin(angle)};
+			const auto placeAt = [&](double age) {
+				Vec3 place = tip + push * age - Vec3{0, 1.6 * age * age, 0};
+				for (const int axis : {0, 2}) { // sin meterse en las paredes
+					place[axis] = std::clamp(place[axis], center[axis] - 0.48, center[axis] + 0.48);
+				}
+				place[1] = std::max(place[1], center[1] - 0.49);
+				return place;
+			};
+			const double age = time - birth;
+			const double left = 1 - age / kSparkLife;
+			const Color3 color = left > 0.6 ? palette::kSpark : palette::kSparkCold;
+			scene.addLine(placeAt(std::max(0.0, age - 0.035)), placeAt(age), scale(color, 0.35 + 0.65 * left), 1.5 + 1.5 * left);
+		}
+		if (spark < 0.1) {
+			continue;
+		}
+		scene.addPoint(tip, palette::kArc, 0.012 + 0.014 * spark);
+		scene.guardLights.push_back({tip, cable.isLive() ? -1.1 : -0.35 * spark}); // azul
+		const double shape = 0.37 * cable.cell + std::floor(15 * time) * 13; // cambia unas cuantas veces por segundo
+		for (int ray = 0; ray < 7; ++ray) { // un destello en la punta
+			const double angle = 2 * std::numbers::pi * rollOf(shape + ray);
+			const double rise = 2 * rollOf(shape + ray + 0.4) - 1;
+			const double reach = (0.03 + 0.07 * rollOf(shape + ray + 0.7)) * spark;
+			scene.addLine(tip, tip + Vec3{std::cos(angle), rise, std::sin(angle)} * reach, palette::kArc, 2);
+		}
+		const double floor = center[1] - 0.485;
+		if (!cable.isLive()) {
+			continue;
+		}
+		for (int arc = 0; arc < 5; ++arc) {
+			const double angle = 2 * std::numbers::pi * (arc + rollOf(shape + arc)) / 5;
+			const double reach = 0.42 * std::sqrt(rollOf(shape + arc + 0.5));
+			addArc(scene, tip, {center[0] + reach * std::cos(angle), floor, center[2] + reach * std::sin(angle)}, shape + 50 * arc, 2.5);
+		}
+		// Por el agua corren de un lado a otro.
+		for (std::size_t i = 0; i < cable.reach.size() && cable.reach.size() > 1; ++i) {
+			const Vec3 middle = centerOf(maze.cellOf(cable.reach[i]));
+			for (int arc = 0; arc < 3; ++arc) {
+				const double seed = shape + 17 * static_cast<double>(i) + 5 * arc;
+				const auto place = [&](double number) { return Vec3{middle[0] + 0.9 * (rollOf(seed + number) - 0.5), floor + 0.01, middle[2] + 0.9 * (rollOf(seed + number + 0.3) - 0.5)}; };
+				addArc(scene, place(0.1), place(0.2), seed, 2);
+			}
+		}
+	}
+}
+
 // Las prensas: un bloque de hierro que llena su celda, con planchas remachadas a los lados y el canto de abajo a franjas amarillas
 // y negras. En el suelo, un marco igual dice dónde cae, aunque ahora esté arriba.
 void addCrushers(Scene& scene, const Session& session, double range, double time) {
@@ -1244,6 +1412,7 @@ Scene buildPlayScene(
 	scene.flashlight = session.isFlashlightOn() ? 1 : 0;
 	scene.nightVision = session.hasPower(Power::NightVision) ? 0.9 : 0;
 	scene.power = powerAt(session.flicker());
+	addLooseLamps(scene, session);
 	scene.exitLight = session.isExitClosed() ? 0.25 : 1.5 + 0.25 * std::sin(time * 3); // late despacio, para llamar la atención
 
 	addExit(scene, session, time);
@@ -1269,6 +1438,7 @@ Scene buildPlayScene(
 	addTraps(scene, session, blend);
 	addCrushers(scene, session, kTrapRange, time);
 	addCameras(scene, session, kTrapRange, time);
+	addCables(scene, session, kTrapRange);
 	addShooting(scene, session);
 	addSpiderlings(scene, session, blend, time);
 	sinkFigures(scene.figures, session);
@@ -1316,8 +1486,11 @@ void softenFlashes(Scene& scene, const Session& session) {
 	constexpr double kShare = 0.2; // lo que queda de ellos
 	scene.flash *= kShare;
 	scene.power = softPowerAt(session.age());
+	for (Scene::LooseLamp& lamp : scene.looseLamps) {
+		lamp.power = softLoosePowerAt(session.age(), lamp.cell);
+	}
 	for (Scene::GuardLight& light : scene.guardLights) {
-		light.strength *= light.strength < 0 ? kShare : 1; // la azul es la del plasma, que se dispara a ráfagas
+		light.strength *= light.strength < 0 ? kShare : 1; // las azules son las del plasma, que se dispara a ráfagas, y las de los cables rotos
 	}
 	for (Figure& figure : scene.figures) {
 		if (figure.kind == FigureKind::Held && session.isFlashing()) {
@@ -1360,6 +1533,11 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 	for (const SecurityCamera& camera : session.cameras()) {
 		if (!camera.isBroken() && isShown(camera.cell())) {
 			addItemMark(scene, centerOf(maze.cellOf(camera.cell())), ItemKind::Camera, time);
+		}
+	}
+	for (const Cable& cable : session.cables()) {
+		if (isShown(cable.cell)) {
+			addItemMark(scene, centerOf(maze.cellOf(cable.cell)), ItemKind::Cable, time);
 		}
 	}
 	for (const Barrel& barrel : session.barrels()) {

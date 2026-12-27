@@ -1,5 +1,6 @@
 #include "core/blueprint_text.h"
 
+#include "core/cable.h"
 #include "core/crusher.h"
 #include "core/security_camera.h"
 #include "core/escape.h"
@@ -65,7 +66,7 @@ constexpr const char* kFlickerLegend = "# lights: also ~ flickering: the lamps g
 constexpr const char* kPropLegend =
 	"# objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.\n";
 constexpr const char* kFixtureLegend =
-	"# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not.\n";
+	"# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not and 7 to 9 flicker.\n";
 constexpr const char* kMirrorLegend = "# also mirror, and puddle (its wall is down).\n";
 constexpr const char* kCharacterLegend = "# characters: explorer, robot or critter; and its cell (column, floor, row).\n";
 constexpr const char* kIdolLegend = "# R the idol: the exit opens when someone takes it, and then the clock runs down.\n";
@@ -79,8 +80,9 @@ constexpr const char* kFriendLegend = "# @ a friend, who waits for you there and
 constexpr const char* kSurvivorLegend = "# Y someone trapped: the exit stays closed until they all follow you.\n";
 constexpr const char* kCameraLegend = "# w a security camera on the ceiling: it calls every guard if it sees you.\n";
 constexpr const char* kMaskLegend = "# m a gas mask; if there is gas and no mask in the drawing, you carry it from the start.\n";
+constexpr const char* kCableLegend = "# k a broken cable on the ceiling: every few seconds it gives a shock, and over a pond, to all the water.\n";
 constexpr const char* kCleverLegend = "# clever: with 'yes', the guards call each other and look for you when they lose you.\n";
-constexpr char kItemLetters[] = {'P', 'G', '!', 'O', 'R', 'I', 'N', 'M', '@', 'K', 'H', 'V', 'U', 'Q', 'X', 'Z', 'J', 'T', 'W', 'Y', 'w', 'm'}; // en el orden de ItemKind
+constexpr char kItemLetters[] = {'P', 'G', '!', 'O', 'R', 'I', 'N', 'M', '@', 'K', 'H', 'V', 'U', 'Q', 'X', 'Z', 'J', 'T', 'W', 'Y', 'w', 'm', 'k'}; // en el orden de ItemKind
 static_assert(std::size(kItemLetters) == kItemKindCount);
 constexpr const char* kGuardNames[] = {"guard", "spider", "shooter", "hunter", "boss", "wraith"}; // en el de GuardKind
 static_assert(std::size(kGuardNames) == kGuardKindCount);
@@ -815,6 +817,9 @@ void Reader::checkPlaces() const {
 		if (item.kind == ItemKind::Camera && !fitsCamera(blueprint, item.cell)) {
 			fail(lineOf(floors, item.cell), tr("a security camera needs a whole ceiling and a corridor to look along, and can't be under water or under a crusher"));
 		}
+		if (item.kind == ItemKind::Cable && !fitsCable(blueprint, item.cell)) {
+			fail(lineOf(floors, item.cell), tr("a broken cable needs a whole ceiling, and can't be at the start, at an exit, on a teleporter, under water or under a crusher"));
+		}
 	}
 	for (int cell = 0; cell < blueprint.layout.cellCount(); ++cell) {
 		if (blueprint.burning[cell] && !fitsFire(blueprint, cell)) {
@@ -968,7 +973,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	const auto hasAny = [&](std::initializer_list<ItemKind> kinds) { return std::any_of(kinds.begin(), kinds.end(), [&](ItemKind kind) { return blueprint.hasItem(kind); }); };
 	text << (hasAny({ItemKind::Pistol, ItemKind::Shotgun, ItemKind::Ammo}) ? kItemLegend : "") << (hasAny({ItemKind::Axe, ItemKind::Plasma, ItemKind::Launcher}) ? kHeavyLegend : "") << (blueprint.hasItem(ItemKind::Barrel) ? kBarrelLegend : "");
 	text << (blueprint.hasItem(ItemKind::Friend) ? kFriendLegend : "") << (blueprint.cleverGuards ? kCleverLegend : "") << (blueprint.skill != Skill::Normal ? kSkillLegend : "") << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasAny({ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Plan}) ? kPowerLegend : "");
-	text << (hasAny({ItemKind::Medikit, ItemKind::Heart, ItemKind::Armor}) ? kMedicineLegend : "") << (hasAny({ItemKind::Suit, ItemKind::Strength}) ? kSuitLegend : "") << (blueprint.hasItem(ItemKind::Bottles) ? kBottleLegend : "") << (blueprint.hasItem(ItemKind::Fountain) ? kFountainLegend : "") << (blueprint.hasItem(ItemKind::Survivor) ? kSurvivorLegend : "") << (blueprint.hasItem(ItemKind::Camera) ? kCameraLegend : "") << (blueprint.hasItem(ItemKind::Mask) ? kMaskLegend : "");
+	text << (hasAny({ItemKind::Medikit, ItemKind::Heart, ItemKind::Armor}) ? kMedicineLegend : "") << (hasAny({ItemKind::Suit, ItemKind::Strength}) ? kSuitLegend : "") << (blueprint.hasItem(ItemKind::Bottles) ? kBottleLegend : "") << (blueprint.hasItem(ItemKind::Fountain) ? kFountainLegend : "") << (blueprint.hasItem(ItemKind::Survivor) ? kSurvivorLegend : "") << (blueprint.hasItem(ItemKind::Camera) ? kCameraLegend : "") << (blueprint.hasItem(ItemKind::Mask) ? kMaskLegend : "") << (blueprint.hasItem(ItemKind::Cable) ? kCableLegend : "");
 	const bool hasFlicker = std::find(blueprint.lights.begin(), blueprint.lights.end(), Light::Flickering) != blueprint.lights.end();
 	text << (blueprint.hasCurrents() ? kCurrentLegend : "") << (blueprint.hasCrushers() ? kCeilingLegend : "") << (isAllLit ? "" : kLightLegend) << (hasFlicker ? kFlickerLegend : "") << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (hasMirrors ? kMirrorLegend : "") << (blueprint.characters ? kCharacterLegend : "");
 	text << "name: " << blueprint.name << '\n';

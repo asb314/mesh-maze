@@ -55,7 +55,7 @@ it has another frame. You do not bump into the objects, and they never hide a pa
 barrels [break](#barrels-and-cracked-walls) if you shoot them.
 
 Ceiling lamps and wall sconces come in three models each, lit or unlit: a few are broken, and the ones in dark
-areas are off. Sewer covers in the floor and drainpipes in the walls, dry or dripping, complete the set.
+areas are off. Others are [loose](#loose-lamps), and flicker. Sewer covers in the floor and drainpipes in the walls, dry or dripping, complete the set.
 
 In some levels you fly in all directions. In others there is gravity: you walk, the vertical passages are
 hatches with a ladder, and stepping on one makes you fall, without damage. And under some of them there is [water](#water).
@@ -223,7 +223,7 @@ one is built around one idea:
 | L6M06 · The cistern | two guards walk around it, and everything below is [flooded](#water): you dive for the key, which is in a room with no doors, and come up next to the exit |
 | L6M07 · The wine cellar | two guards stand still in the only way: you throw [bottles](#bottles) to move the first one, and to make the second one walk past you in the dark |
 | L6M08 · The gardens | a [pond](#ponds) with a well in the middle, and two guards who come when you splash. Down there, among [toxic water](#toxic-water), is the key. There are two [fountains](#fountains), and a suit |
-| L6M09 · The factory | the [lamps fail](#failing-lamps) in the workshop, a row of [crushers](#crushers) leads to a lever, and its door [closes by itself](#timed-doors). Upstairs, let the guard see you from the other side of the crusher, or break a [bottle](#bottles) under it |
+| L6M09 · The factory | the [lamps fail](#failing-lamps) in the workshop, a row of [crushers](#crushers) leads to a lever, and its door [closes by itself](#timed-doors). Upstairs, let the guard see you from the other side of the crusher, or break a [bottle](#bottles) under it. Two [broken cables](#broken-cables) spark in the dark |
 | L6M10 · The mine | an underground river that [goes round and round](#currents) links two galleries, and there are three [people to rescue](#people-to-rescue) |
 | L7M01 · The prison | three [cameras](#security-cameras) and two clever guards: you go from cell to cell while they look away, find the key and take the [prisoner](#people-to-rescue) out |
 | L7M02 · The laboratory | the [gas mask](#toxic-gas) is on the other side of a short cloud. Then the clouds are the way: the guards walk through them, but they can not see in there either |
@@ -254,7 +254,7 @@ are no weapons, only a pistol, a shotgun too, or all five; with weapons come [ba
 explode](#barrels-and-cracked-walls), and one of the secret doors is a cracked wall. The times are the median of a
 simulated player who does not know the maze: the shortest and the longest runs are quite far from it. Chance also
 decides how many of the locked doors open with a [lever](#levers) instead of a key, how many of the levers are [timed](#timed-doors), whether the [lamps fail](#failing-lamps) and, except in the easy ones, how
-many pairs of [teleporters](#teleporters), how many cells with a [burning floor](#burning-floor), how many [nail traps](#nail-traps) and [crushers](#crushers), whether there are [security cameras](#security-cameras), how many
+many pairs of [teleporters](#teleporters), how many cells with a [burning floor](#burning-floor), how many [nail traps](#nail-traps) and [crushers](#crushers), whether there are [security cameras](#security-cameras) and [broken cables](#broken-cables), how many
 [lifts](#lifts), banks of [fog](#fog), clouds of [toxic gas](#toxic-gas), [flooded corners](#water), with or without a [current](#currents), [ponds](#ponds), [toxic ponds](#toxic-water) and [fountains](#fountains) there are, whether there are [bottles](#bottles) to throw, how many of the guards are [shooters or
 hunters](#shooters-and-hunters), whether you have to escape with the [idol](#the-idol-and-the-escape) or find some
 [powers](#powers) or [medikits and the like](#medikits-armor-and-strength), and whether someone waits for you in an
@@ -465,12 +465,12 @@ the maze is 2D.
 | `1` | Passages | dragging opens a corridor; a click next to a wall removes it or puts it back | dragging closes it |
 | `2` | Ways up, floor | opens the way to the floor above, with a ladder or a lift; or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers). With "Current", dragging makes the water [flow](#currents) that way, and a click turns it | closes the way; removes the teleporter, the fire, the water or the crusher, or stops the current |
 | `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
-| `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend), someone to [rescue](#people-to-rescue) a [security camera](#security-cameras) or a [gas mask](#toxic-gas): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
+| `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend), someone to [rescue](#people-to-rescue), a [security camera](#security-cameras), a [gas mask](#toxic-gas) or a [broken cable](#broken-cables): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss or wraith; explorers, robots and critters: adds or drags one | removes it |
 | `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, another one for a [timed](#timed-doors) lever, and another one back. With "no key", "secret", "cracked" and "ambush", as many as you like. "Window" and "no glass" put a window, also in the outer walls, and "nail trap", a [nail trap](#nail-traps), which shoots from that wall towards the cell you click; the dashed line shows where the nails go | removes it; where there was a secret, a cracked one or an ambush, it leaves the wall |
 | `8` | Walls | what the walls of that cell are made of | makes them plain |
 | `9` | Objects | puts one against the wall you click next to; on one already there, changes the model | removes it |
-| `0` | Light | lit, dim, dark, [flickering](#failing-lamps), [fog](#fog) or [toxic gas](#toxic-gas) of one of three colors; also by dragging. With "Flashlight", the cell where the player finds it. With the lamps and sconces, as with the objects | lit; removes the fog, the gas, the flashlight or the lamp |
+| `0` | Light | lit, dim, dark, [flickering](#failing-lamps), [fog](#fog) or [toxic gas](#toxic-gas) of one of three colors; also by dragging. With "Flashlight", the cell where the player finds it. Lamps and sconces, as the objects: on, off or [loose](#loose-lamps) | lit; removes the fog, the gas, the flashlight or the lamp |
 | `B` | Copy, paste | dragging chooses a [piece of the floor](#copying-and-pasting) | forgets it, or stops pasting |
 
 Pressing the number of the current tool again goes to its next option: the next wall, object, door color, weapon...
@@ -578,6 +578,7 @@ floor 2
 - `@` a [friend](#a-friend), only one. And `Y` each person to [rescue](#people-to-rescue).
 - `w` a [security camera](#security-cameras). It hangs from the ceiling, so there can be no hatch above it, and it needs a corridor to look along.
 - `m` a [gas mask](#toxic-gas). If there is gas and no mask in the drawing, you carry one from the start.
+- `k` a [broken cable](#broken-cables). It hangs from the ceiling, like the camera. Over a pond, it gives the shock to all its water.
 - `a` `b` `c` are the keys, and `A` `B` `C`, their doors: violet, orange and white. A door goes in the gap of
   a wall, or in place of `^` if it is in a hatch.
 - `levers: a c`, a line above the drawing: those keys are [levers](#levers). `timed: c`: and that one is [timed](#timed-doors).
@@ -614,7 +615,7 @@ floor 2
 - To place the objects yourself, an `objects` block with one per line: `picture 3,1,2 north 5` is the kind, the
   cell (column, floor and row), the wall and, if you want, the model. The kinds are `barrel`, `crate`, `plant`,
   `vine`, `vase`, `shelf`, `picture`, `mirror`, `outlet` (a drainpipe) and `sconce`; and, with `down` and `up` instead of a
-  wall, `drain` (a sewer cover), `puddle` and `lamp`. Models 1 to 3 of `sconce` and `lamp` are lit, and 4 to 6 are off. An
+  wall, `drain` (a sewer cover), `puddle` and `lamp`. Models 1 to 3 of `sconce` and `lamp` are lit, 4 to 6 are off, and 7 to 9 are [loose](#loose-lamps). An
   empty block means no objects; without the block, they are placed by themselves.
 - To place the harmless characters yourself, a `characters` block with one per line: `robot 3,1,2` is the kind and the
   cell. The kinds are `explorer`, `robot` and `critter`. As with the objects, an empty block means none.
@@ -656,6 +657,18 @@ As in DOOM, in some places the lights go on and off. They are in L6M09 and L7M05
 - On the map, those cells have stripes.
 
 The rhythm is in `src/core/light.h`, and `stepLights` (`src/core/session.cpp`) follows it.
+
+### Loose lamps
+
+Some lamps and sconces have a bad contact: they burn steadily for a while, then flicker, and now and then they stay out for a couple of
+seconds. One out of four, in the mazes that place their own, and a few in the drawn ones.
+
+- Each one has its own rhythm, and lights its cell and a little of the next ones.
+- They are only there for the mood. **For the guards the lamp is on**: they see you as far as always.
+- None goes out more than three times in a second, and with [soft flashes](#graphics) they only brighten and dim slowly.
+- Close by, you hear their hum come and go.
+
+Their rhythm is `loosePowerAt` (`src/core/light.cpp`); how they light the walls, `looseLight` (`src/render/shaders.h`).
 
 ### Fog
 
@@ -1061,6 +1074,22 @@ slowly. They are in L6M09, L7M06 and L7M08 and in random mazes (up to 3, or 5 wi
 
 How long each part takes is at the top of `src/core/crusher.h`; what it does to each one, in `crush` (`src/core/session.cpp`).
 
+### Broken cables
+
+A cable that hangs from a hole in the ceiling, with the copper bare. Every few seconds it gives a shock. They are in L6M09 and L7M04,
+and in random mazes (up to 3, or 5 with "Custom").
+
+- **They warn you**: they spit a spark now and then and, for almost a second before the shock, more and more of them. Cross right after.
+- The shock reaches the whole cell and takes one heart. With none left, you go back to the start. An
+  [armor](#medikits-armor-and-strength) takes it for you, and with the protective suit it does nothing to you.
+- **Over a [pond](#ponds), it reaches all the water**: anyone with their feet in it. Jump, or wait on dry land.
+- The guards know where they are, and only get hurt when they run after you.
+- In random mazes they are at least four steps from the start and from one another, and away from other dangers.
+- On the map they are a small yellow cable, once you have seen them.
+
+Their times are at the top of `src/core/cable.h`; what the shock does, in `stepCables` (`src/core/session.cpp`); and the sparks, in `addCables`
+(`src/app/scene_builder.cpp`).
+
 ### Security cameras
 
 In L7M01, L7M04 and L7M09 and in some random mazes with guards there are up to four cameras on the ceiling. They do not hurt you, but they call the ones who do.
@@ -1177,10 +1206,10 @@ game where you can lose hearts. Random mazes have up to 6, but only those that a
 - **The medikit** gives you back one heart. The first one is in L3M01.
 - **The extra heart** fills them all and adds one more. When you lose that one, it does not come back. It is well hidden:
   behind a secret door in L5M05, L7M08 and L7M10 and, in random mazes, in the dead end that is furthest out of your way.
-- **The armor** takes the next blow for you, whatever it is: a guard that catches you, a bite, a ball of fire, some nails or a blast.
+- **The armor** takes the next blow for you, whatever it is: a guard that catches you, a bite, a ball of fire, some nails, a shock or a blast.
   Then it breaks, and stuns the guards less than two cells away for two and a half seconds. It does not help with the burning floor. The first one is in L5M01.
 - **The protective suit** lets you walk on the [burning floor](#burning-floor), breathe under [water](#water) and in the [toxic
-  gas](#toxic-gas), and get into the [toxic water](#toxic-water), for 30 seconds.
+  gas](#toxic-gas), get into the [toxic water](#toxic-water) and touch the [broken cables](#broken-cables), for 30 seconds.
 - **The strength**, a purple sphere, makes each hit count for four, for 20 seconds: a guard goes down with one bullet, and a
   big spider, with two. It does nothing to a blast.
 - What you do not need yet stays where it is: a medikit with all your hearts, or a second armor.
@@ -1324,7 +1353,7 @@ Headphones are recommended: the sound helps you find your way.
   on the screen. "Options" → "Voices" silences them, and then you only read it.
 - Each monster has its own voice. It roars when it sees you, growls now and then, complains when it is hit and cries out
   when it dies. You hear it from the side it would come from.
-- Doors, lifts, secret walls, fireballs and nail traps also sound from where they are. The floor that burns crackles and the
+- Doors, lifts, secret walls, fireballs and nail traps also sound from where they are. The floor that burns and the [broken cables](#broken-cables) crackle and the
   toxic water bubbles and the [toxic gas](#toxic-gas) hisses, a few cells away; the [currents](#currents) rush, and [fountains](#fountains) are heard from further.
 - Under water there are only bubbles, and the music comes through muffled.
 - "Options" → "Music style" changes the kind of music: heavy metal, which is the one it starts with, thrash metal (faster),
@@ -1354,7 +1383,7 @@ change a phrase in `src/core/talk.cpp` or its translation. All the other sounds 
 | Fog | full, with moving wisps, or simple, smooth and still. Both hide the same, so nobody sees more than anybody else; that is why it can not be turned off. It is the same for [gas](#toxic-gas). In mazes with [deep water](#water) it is always full |
 | Glow | a halo around lamps, fire, plasma and everything very bright |
 | Brightness | with less than 5, darker; with more, dark places are easier to see |
-| Soft flashes | takes away the bursts of light: gunshots and explosions light up much less, the white of the [teleporters](#teleporters) is faint, and [failing lamps](#failing-lamps) go on and off little by little. It helps if they bother you, but it does not promise to be safe for people with photosensitive epilepsy |
+| Soft flashes | takes away the bursts of light: gunshots and explosions light up much less, the white of the [teleporters](#teleporters) is faint, and [failing](#failing-lamps) and [loose](#loose-lamps) lamps go on and off little by little. It helps if they bother you, but it does not promise to be safe for people with photosensitive epilepsy |
 | Field of view | degrees from top to bottom, from 50 to 95. The usual 75 are about 107 from side to side on a 16:9 screen. If moving makes you dizzy, try more |
 | Screen | in a window, or full screen, which is also `F11`. Full screen does not change the resolution of the monitor, so switching to another program is instant |
 | Window size | the usual ones that fit on your screen. You can also drag the edges, and it opens the next time as you left it |

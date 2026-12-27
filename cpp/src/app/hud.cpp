@@ -222,6 +222,14 @@ void drawItemIcon(Canvas& canvas, float x, float y, ItemKind kind, const Rgba& c
 		fill(21, -4, 7, 7, 1);
 		canvas.fillRect({x + 5 * size, y - 3 * size, 5 * size, 5 * size}, palette::kDark, 2.5f * size);
 		break;
+	case ItemKind::Cable: // el cable, torcido, y el rayo que le salta
+		fill(4, -13, 4, 9, 1);
+		fill(6, -6, 9, 4, 1);
+		fill(12, -5, 4, 7, 1);
+		fill(17, 0, 7, 4, 0);
+		fill(14, 4, 7, 4, 0);
+		fill(11, 8, 6, 5, 0);
+		break;
 	case ItemKind::Mask: // las correas, la cara, los dos cristales y el filtro
 		fill(0, -9, 30, 4, 2);
 		fill(5, -13, 20, 19, 8);

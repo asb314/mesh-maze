@@ -10,6 +10,7 @@
 #include "core/fire.h"
 #include "core/friend.h"
 #include "core/game_event.h"
+#include "core/cable.h"
 #include "core/security_camera.h"
 #include "core/survivor.h"
 #include "core/guard.h"
@@ -154,6 +155,7 @@ public:
 	// Cómo están ahora las lámparas que fallan: Lit, Dim o Dark.
 	Light flicker() const { return m_flicker; }
 	double age() const { return m_age; } // segundos desde que empezó; con ellos van las lámparas que fallan
+	const std::vector<int>& looseLamps() const { return m_looseLamps; } // las celdas en las que hay una lámpara floja
 	const std::vector<Crystal>& crystals() const { return m_crystals; }
 	const std::vector<Guard>& guards() const { return m_guards; }
 	bool isSpider(std::size_t guard) const { return m_guards[guard].kind() == GuardKind::Spider; }
@@ -260,6 +262,8 @@ public:
 	bool isByCamera() const;  // y una cámara de seguridad
 	// Las rotas también están: siguen colgando.
 	const std::vector<SecurityCamera>& cameras() const { return m_cameras; }
+	const std::vector<Cable>& cables() const { return m_cables; }
+	bool isByCable() const; // tiene cerca y a la vista un cable roto
 	int reachOf(const SecurityCamera& camera) const; // cuántas celdas tiene ahora delante, sin contar la suya
 	// ¿Tiene cerca y a la vista un barril entero, y un arma? Conviene decirle lo que pasa si le da.
 	bool isByBarrel() const;
@@ -366,6 +370,7 @@ private:
 	void wade(double seconds);
 	void stepLights(double seconds);
 	void stepCrushers(double seconds);
+	void stepCables(double seconds);
 	void crush(Crusher& crusher);
 	void pushAside(int cell);
 	void breathe(double seconds);
@@ -443,6 +448,7 @@ private:
 	Maze m_maze;
 	Maze m_walls;
 	std::vector<Light> m_plannedLights;
+	std::vector<int> m_looseLamps;
 	std::vector<Light> m_lights;
 	Light m_flicker = Light::Lit;
 	double m_age = 0; // segundos desde que empezó, también antes de que eche a andar
@@ -488,6 +494,7 @@ private:
 	std::vector<Volley> m_volleys;
 	std::vector<Crusher> m_crushers;
 	std::vector<SecurityCamera> m_cameras;
+	std::vector<Cable> m_cables;
 	std::vector<Impact> m_impacts;
 
 	Cheats m_cheats;

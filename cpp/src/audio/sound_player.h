@@ -30,6 +30,7 @@ struct Ambience {
 	Hearing current; // la que corre
 	Hearing lamps; // el zumbido de las lámparas que fallan
 	bool areLampsStarting = false; // a medias: tartamudean
+	CableHearing cables; // los cables rotos
 	double echo = 0; // cuánto resuena el sitio, de 0 a 1
 	bool isMasked = false; // la respiración dentro de la careta
 	bool isUnderwater = false; // un rumor de burbujas, y la música llega apagada
@@ -107,6 +108,7 @@ private:
 	Random m_airRandom;
 	double m_flame = 0; // el fuego: su soplo y lo que queda del último chasquido
 	double m_crackle = 0;
+	double m_spark = 0; // y lo mismo en los cables rotos
 	double m_mask = 0; // con la careta puesta, 1. Y por dónde va la respiración, de 0 a 1
 	double m_breathPhase = 0;
 	std::array<double, 2> m_breath = {0, 0};

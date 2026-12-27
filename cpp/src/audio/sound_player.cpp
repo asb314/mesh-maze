@@ -17,6 +17,7 @@ constexpr int kPairBytes = 2 * sizeof(float); // un valor por oído
 constexpr double kTurn = 2 * std::numbers::pi;
 constexpr int kEchoCount = 4; // veces que rebota cada sonido
 constexpr double kCracklesPerSecond = 11; // los chasquidos del fuego
+constexpr double kSparkFade = 0.994;		// y uno de un cable roto, antes
 constexpr double kCrackleFade = 0.997;		// y lo que queda de uno un valor después: se apagan en unas centésimas
 // Las grabaciones vienen al máximo. Las voces, algo por encima de lo demás, para que se entiendan.
 constexpr double kSpeechLoudness = 0.6;
@@ -543,7 +544,7 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 
 	constexpr double kSilence = 0.001;
 	const auto isQuiet = [](const Ambience& a) {
-		return std::max({a.guards.left, a.guards.right, a.exit.left, a.exit.right, a.fire.left, a.fire.right, a.toxic.left, a.toxic.right, a.gas.left, a.gas.right, a.isMasked ? 1.0 : 0.0, a.fountain.left, a.fountain.right, a.current.left, a.current.right, a.lamps.left, a.lamps.right, a.echo, a.isUnderwater ? 1.0 : 0.0}) < kSilence;
+		return std::max({a.guards.left, a.guards.right, a.exit.left, a.exit.right, a.fire.left, a.fire.right, a.toxic.left, a.toxic.right, a.gas.left, a.gas.right, a.isMasked ? 1.0 : 0.0, a.fountain.left, a.fountain.right, a.current.left, a.current.right, a.lamps.left, a.lamps.right, a.cables.hearing.left, a.cables.hearing.right, a.echo, a.isUnderwater ? 1.0 : 0.0}) < kSilence;
 	};
 	if (isQuiet(ambience) && isQuiet(m_current) && m_urgency < kSilence && m_depth < kSilence && m_mask < kSilence && m_echoLeft <= 0) {
 		return;
@@ -576,6 +577,9 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 		approach(m_current.current.right, ambience.current.right);
 		approach(m_current.lamps.left, ambience.lamps.left);
 		approach(m_current.lamps.right, ambience.lamps.right);
+		approach(m_current.cables.hearing.left, ambience.cables.hearing.left);
+		approach(m_current.cables.hearing.right, ambience.cables.hearing.right);
+		approach(m_current.cables.spark, ambience.cables.spark);
 		approach(m_current.echo, ambience.echo);
 		approach(m_urgency, ambience.isChased ? 1 : 0);
 		approach(m_depth, ambience.isUnderwater ? 1 : 0);
@@ -636,10 +640,15 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 		const double current = std::fmod(100 * m_exitTime, 1.0);
 		const double isOn = !ambience.areLampsStarting || std::fmod(9 * m_exitTime, 1.0) < 0.45 ? 1 : 0;
 		const double lamps = isOn * (0.05 * (std::sin(kTurn * current) + 0.6 * std::sin(3 * kTurn * current) + 0.5 * std::sin(8 * kTurn * current)) + 0.02 * noise * (current < 0.2 ? 1 : 0));
+		// Los cables rotos: chasquidos secos, cada vez más seguidos y, en la descarga, un zumbido que rasca.
+		const double spark = m_current.cables.spark;
+		m_spark = m_airRandom.next() < (5 + 130 * spark * spark) / kRate ? 0.5 + 0.5 * m_airRandom.next() : m_spark * kSparkFade;
+		const double arc = std::pow(std::max(0.0, spark - 0.6) / 0.4, 2) * (0.16 * (2 * current - 1) + 0.12 * noise * (current < 0.35 ? 1 : 0.25));
+		const double cables = 0.5 * noise * m_spark * m_spark + arc;
 		const double water = m_depth * (2.6 * m_rumble[1] * (0.8 + 0.2 * std::sin(kTurn * 0.4 * m_exitTime)) + bubble);
 
-		const double left = hum * m_current.guards.left + song * m_current.exit.left + fire * m_current.fire.left + slime * m_current.toxic.left + hiss * m_current.gas.left + fountain * m_current.fountain.left + rapids * m_current.current.left + lamps * m_current.lamps.left + air + breath + water + m_echo[0][m_echoAt];
-		const double right = hum * m_current.guards.right + song * m_current.exit.right + fire * m_current.fire.right + slime * m_current.toxic.right + hiss * m_current.gas.right + fountain * m_current.fountain.right + rapids * m_current.current.right + lamps * m_current.lamps.right + air + breath + water + m_echo[1][m_echoAt];
+		const double left = hum * m_current.guards.left + song * m_current.exit.left + fire * m_current.fire.left + slime * m_current.toxic.left + hiss * m_current.gas.left + fountain * m_current.fountain.left + rapids * m_current.current.left + lamps * m_current.lamps.left + cables * m_current.cables.hearing.left + air + breath + water + m_echo[0][m_echoAt];
+		const double right = hum * m_current.guards.right + song * m_current.exit.right + fire * m_current.fire.right + slime * m_current.toxic.right + hiss * m_current.gas.right + fountain * m_current.fountain.right + rapids * m_current.current.right + lamps * m_current.lamps.right + cables * m_current.cables.hearing.right + air + breath + water + m_echo[1][m_echoAt];
 		samples.push_back(static_cast<float>(left));
 		samples.push_back(static_cast<float>(right));
 		m_echo[0][m_echoAt] = 0;

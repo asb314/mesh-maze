@@ -33,15 +33,15 @@ public:
 		return true;
 	}
 
-	// Un paso a una celda de al lado. False si se atasca o lo atrapan. Si por ahí pasan clavos o hay una prensa, espera antes a
-	// que no le den.
+	// Un paso a una celda de al lado. False si se atasca o lo atrapan. Si por ahí pasan clavos o hay una prensa o un cable roto,
+	// espera antes a que no le den.
 	bool stepTo(int next) {
 		const bool isGassy = m_session.isInGas() || m_session.blueprint().gases[next] != Gas::None;
 		if (usesMask && m_session.hasMask() && m_session.isMaskOn() != isGassy) {
 			m_session.toggleMask(); // solo donde hace falta
 		}
 		const int caught = m_session.timesCaught();
-		for (int frame = 0; frame < 1200 && (isNailed(next) || isCrushing(next)); ++frame) {
+		for (int frame = 0; frame < 1200 && (isNailed(next) || isCrushing(next) || isShocked(next)); ++frame) {
 			m_session.step({0.001, 0, false, false}, kFrame);
 			if (m_session.timesCaught() != caught) {
 				return false;
@@ -100,8 +100,8 @@ public:
 			int next = stepAvoiding(here, goal, gap, isBold ? 3 : 6);
 			if (next < 0) {
 				next = here;
-				// Donde quema, o debajo de una prensa, no se espera: a donde sea.
-				const auto isBad = [&](int cell) { return m_session.blueprint().burning[cell] || m_session.blueprint().crushers[cell]; };
+				// Donde quema, o debajo de una prensa o de un cable roto, no se espera: a donde sea.
+				const auto isBad = [&](int cell) { return m_session.blueprint().burning[cell] || m_session.blueprint().crushers[cell] || isByWire(cell); };
 				waited += 0.2;
 				int safest = isBad(here) ? -1 : gap[here];
 				for (int direction = 0; direction < kDirectionCount; ++direction) {
@@ -112,7 +112,7 @@ public:
 					}
 				}
 			}
-			if (next != here && isCrushing(next)) {
+			if (next != here && (isCrushing(next) || isShocked(next))) {
 				m_session.step({0.001, 0, false, false}, kFrame); // mientras sube puede venir alguien: se mira otra vez
 				continue;
 			}
@@ -544,6 +544,21 @@ private:
 	// ¿Hay ahí una prensa que está abajo, o que va a caer antes de que le dé tiempo a cruzarla?
 	bool isCrushing(int next) const {
 		return m_session.layout().perilOf(next) != Maze::Peril::None;
+	}
+
+	// ¿Llega hasta esa celda la descarga de algún cable roto?
+	bool isByWire(int cell) const {
+		return std::any_of(m_session.cables().begin(), m_session.cables().end(), [&](const Cable& cable) { return isReached(cable, cell); });
+	}
+
+	static bool isReached(const Cable& cable, int cell) { return std::find(cable.reach.begin(), cable.reach.end(), cell) != cable.reach.end(); }
+
+	// ¿Le daría la descarga si entrase ahora en esa celda? Entra cuando le da tiempo a salir por el otro lado.
+	bool isShocked(int next) const {
+		return std::any_of(m_session.cables().begin(), m_session.cables().end(), [&](const Cable& cable) {
+			const double need = std::min(0.5 + 0.7 * static_cast<double>(cable.reach.size()), kCableRest + kCableWarning - 0.2);
+			return isReached(cable, next) && !isReached(cable, m_session.currentCell()) && cable.secondsLeft() < need;
+		});
 	}
 
 	// ¿Le darían los clavos si entrase ahora en esa celda? Para que le dé tiempo a llegar a una por la que no pasen, entra cuando

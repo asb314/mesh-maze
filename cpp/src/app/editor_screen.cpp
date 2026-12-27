@@ -254,52 +254,57 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 			y += kPropRow + kPropGap;
 		}
 	} else if (m_editor.tool == Tool::Light) {
+		constexpr float kLightRow = 22;
 		const auto shadeOf = [](Light light) {
 			const auto shade = static_cast<float>(0.12 + 0.88 * brightnessOf(light));
 			return Rgba{shade, shade, shade};
 		};
-		const Rgba& lamp = palette::kProps[static_cast<int>(PropKind::Lamp)];
-		const Rgba& sconce = palette::kProps[static_cast<int>(PropKind::Sconce)];
+		// Las opciones que van juntas en una fila: el nombre y, al lado, un botón con dibujo por cada una.
+		const auto addTrio = [&](LightOption first, const char* name, const std::function<void(Canvas&, const Rect&, int)>& draw) {
+			constexpr float kName = 76;
+			const float size = (width - kName - 2 * kGap) / 3;
+			m_labels.push_back({{x + 6, y - 2, kName, kLightRow}, name});
+			for (int i = 0; i < 3; ++i) {
+				const auto option = static_cast<LightOption>(static_cast<int>(first) + i);
+				addButton({x + kName + static_cast<float>(i) * (size + kGap), y, size, kLightRow}, "", [this, option] { m_editor.light = option; }, m_editor.light == option);
+				m_buttons.back().icon = [draw, i](Canvas& canvas, const Rect& rect) { draw(canvas, {rect.x + 6, rect.y + 6, rect.w - 12, rect.h - 12}, i); };
+			}
+			y += kLightRow + kSmallGap;
+		};
 		const std::pair<const char*, Rgba> options[] = {
 			{nameLight(Light::Lit), shadeOf(Light::Lit)},
 			{nameLight(Light::Dim), shadeOf(Light::Dim)},
 			{nameLight(Light::Dark), shadeOf(Light::Dark)},
 			{nameLight(Light::Flickering), {0.95f, 0.85f, 0.45f}},
 			{tr("Fog"), {palette::kFog[0], palette::kFog[1], palette::kFog[2]}},
-			{tr("Gas"), palette::kText}, // estos tres van en una fila
-			{tr("Gas"), palette::kText},
-			{tr("Gas"), palette::kText},
-			{tr("Flashlight"), {0.6f, 0.62f, 0.68f}},
-			{nameProp(PropKind::Lamp), lamp},
-			{tr("Lamp, off"), palette::kLampOff},
-			{nameProp(PropKind::Sconce), sconce},
-			{tr("Sconce, off"), palette::kLampOff},
 		};
-		static_assert(std::size(options) == kLightOptionCount);
-		constexpr float kLightRow = 22;
-		for (int i = 0; i < kLightOptionCount; ++i) {
-			const auto option = static_cast<LightOption>(i);
-			const auto choose = [this, option] { m_editor.light = option; };
-			if (isGas(option)) {
-				// El nombre y, al lado, un botón por color.
-				const int color = i - static_cast<int>(LightOption::GreenGas);
-				constexpr float kName = 52;
-				const float size = (width - kName - 2 * kGap) / 3;
-				addButton({x + kName + static_cast<float>(color) * (size + kGap), y, size, kLightRow}, "", choose, m_editor.light == option);
-				m_buttons.back().icon = [color](Canvas& canvas, const Rect& rect) {
-					const Color3& gas = palette::kGases[1 + color];
-					canvas.fillRect({rect.x + 8, rect.y + 6, rect.w - 16, rect.h - 12}, {gas[0], gas[1], gas[2]}, 5);
-				};
-				if (color == 0) {
-					m_labels.push_back({{x + 6, y - 2, kName, kLightRow}, options[i].first});
-				}
-				y += option == LightOption::VioletGas ? kLightRow + kSmallGap : 0;
-				continue;
-			}
-			addButton({x, y, width, kLightRow}, options[i].first, choose, m_editor.light == option);
-			m_buttons.back().color = options[i].second;
+		const auto addOption = [&](LightOption option, const char* name, const Rgba& color) {
+			addButton({x, y, width, kLightRow}, name, [this, option] { m_editor.light = option; }, m_editor.light == option);
+			m_buttons.back().color = color;
 			y += kLightRow + kSmallGap;
+		};
+		for (std::size_t i = 0; i < std::size(options); ++i) {
+			addOption(static_cast<LightOption>(i), options[i].first, options[i].second);
 		}
+		addTrio(LightOption::GreenGas, tr("Gas"), [](Canvas& canvas, const Rect& rect, int color) {
+			const Color3& gas = palette::kGases[1 + color];
+			canvas.fillRect(rect, {gas[0], gas[1], gas[2]}, 5);
+		});
+		addOption(LightOption::Flashlight, tr("Flashlight"), {0.6f, 0.62f, 0.68f});
+		// Encendida, apagada y floja: esta, a trozos.
+		const auto addLamps = [&](LightOption first, PropKind kind) {
+			addTrio(first, nameProp(kind), [color = palette::kProps[static_cast<int>(kind)]](Canvas& canvas, const Rect& rect, int state) {
+				if (state < 2) {
+					canvas.fillRect(rect, state == 0 ? color : palette::kLampOff, 5);
+					return;
+				}
+				for (int part = 0; part < 3; ++part) {
+					canvas.fillRect({rect.x + static_cast<float>(part) * rect.w * 0.37f, rect.y, rect.w * 0.26f, rect.h}, color, 1);
+				}
+			});
+		};
+		addLamps(LightOption::Lamp, PropKind::Lamp);
+		addLamps(LightOption::Sconce, PropKind::Sconce);
 	} else if (m_editor.tool == Tool::Crystal) {
 		// Son muchas para una lista: van en una rejilla, con su dibujo.
 		constexpr int kColumns = 5;
@@ -316,7 +321,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		const char* names[] = {
 			nameWeapon(Weapon::Pistol), nameWeapon(Weapon::Shotgun), tr("Ammunition"), tr("Explosive barrel"), tr("Idol: final escape"), tr("Invisibility"), tr("Night vision"), tr("Floor plan"), tr("Friend"),
 			tr("Medikit"), tr("Extra heart"), tr("Armor"), tr("Protective suit"), tr("Strength"),
-			nameWeapon(Weapon::Axe), nameWeapon(Weapon::Plasma), nameWeapon(Weapon::Launcher), tr("Bottles to throw"), tr("Fountain"), tr("Trapped person"), tr("Security camera"), tr("Gas mask"),
+			nameWeapon(Weapon::Axe), nameWeapon(Weapon::Plasma), nameWeapon(Weapon::Launcher), tr("Bottles to throw"), tr("Fountain"), tr("Trapped person"), tr("Security camera"), tr("Gas mask"), tr("Broken cable"),
 		};
 		static_assert(std::size(names) == kItemKindCount);
 		for (int i = 0; i < kItemKindCount; ++i) {
@@ -1076,7 +1081,16 @@ std::string EditorScreen::helpText() const {
 		return tr("Click, or drag: the player finds it here · Right button: remove it, and the player carries it from the start");
 	}
 	if (m_editor.tool == Tool::Light && m_editor.light > LightOption::Flashlight) {
-		return tr("Click: put it there; on one already there, the next model · If it is on, it lights up a dark cell · Right button: remove");
+		switch (m_editor.light) {
+		case LightOption::LampOff:
+		case LightOption::SconceOff:
+			return tr("Click: one that is off; on one already there, the next model · Right button: remove");
+		case LightOption::LooseLamp:
+		case LightOption::LooseSconce:
+			return tr("Click: a loose one, that flickers now and then. For the guards, it is on · Right button: remove");
+		default:
+			return tr("Click: one that is on, which lights up a dark cell; on one already there, the next model · Right button: remove");
+		}
 	}
 	if (m_editor.tool == Tool::Lock && m_editor.lock == kNoColor) {
 		return tr("Click near a side of the cell, or on ▲ ▼: a door that opens by itself · Right button: remove");
@@ -1111,6 +1125,7 @@ std::string EditorScreen::helpText() const {
 			tr("Click: someone who is trapped. The exit stays closed until everybody follows the player · Right button: remove"),
 			tr("Click: a camera on the ceiling. It looks down one corridor after another, and calls every guard if it sees the player · Right button: remove"),
 			tr("Click: a gas mask, to breathe in the gas. If there is gas and no mask, the player carries it from the start · Right button: remove"),
+			tr("Click: a broken cable on the ceiling. Every few seconds it gives a shock; over a pond, to all the water · Right button: remove"),
 		};
 		static_assert(static_cast<int>(ItemKind::Medikit) + std::size(uses) == kItemKindCount);
 		return uses[static_cast<int>(*m_editor.item) - static_cast<int>(ItemKind::Medikit)];

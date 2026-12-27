@@ -484,6 +484,19 @@ void Renderer::setLights(const ShaderProgram& program, const Scene& scene, bool 
 	guards.resize(4 * kMaxRedLights, 0.0f); // las que faltan, con fuerza 0
 	program.setList("guards", guards.data(), kMaxRedLights);
 	program.set("guardCount", std::min(static_cast<int>(scene.guardLights.size()), kMaxRedLights));
+	std::vector<float> lamps;
+	std::vector<int> ways;
+	for (const Scene::LooseLamp& lamp : scene.looseLamps) {
+		append(lamps, lamp.center);
+		lamps.push_back(toFloat(lamp.power));
+		ways.push_back(lamp.ways);
+	}
+	const int lampCount = std::min(static_cast<int>(ways.size()), kMaxLooseLamps);
+	if (lampCount > 0) {
+		program.setList("looseLamps", lamps.data(), lampCount);
+		program.setList("looseWays", ways.data(), lampCount);
+	}
+	program.set("looseCount", lampCount);
 	program.set("mode", wallModeOf(scene));
 	program.set("time", toFloat(scene.time));
 	const Cell size = hasFog && scene.walls ? m_fogSize : Cell{0, 0, 0}; // en los mapas no hay

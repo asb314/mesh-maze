@@ -91,6 +91,7 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 		level.cameras = 1 + random.below(kMaxCameras);
 	}
 	level.gases = random.below(recipe.hazards + 1);
+	level.cables = random.below(recipe.hazards + 1);
 	return level;
 }
 

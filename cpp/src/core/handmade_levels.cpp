@@ -2325,7 +2325,7 @@ floor 1
 +---+   +---+---+   +---+---+---+   +---+   +
 |   |   |   |   |   |   |   |   |   |   |   |
 +---+   +---+---+   +---+---+---+   +---+   +
-|   |                               A       |
+|   | K           k                 A       |
 +---+---+   +---+---+---+---+   +---+---+---+
 |   |   |   |   |   |   |   |   |   |   |   |
 +---+---+   +---+---+---+---+   +---+---+---+
@@ -2344,7 +2344,7 @@ floor 2
 +---+---+   +---+---+---+---+   +---+---+   +
 |   |   |   |   |   |   |   |   |   |   |   =
 +---+---+   +---+---+---+---+   +---+---+   +
-|   |   |                                   |
+|   |   |                     k             |
 +---+---+---+---+---+---+---+---+---+---+---+
 |   |   |   |   |   |   |   |   |   |   |   |
 +---+---+---+---+---+---+---+---+---+---+---+
@@ -2456,15 +2456,15 @@ lamp 3,1,5 up 2
 lamp 7,1,5 up 2
 lamp 5,1,4 up 2
 lamp 9,1,1 up 2
-lamp 6,1,1 up 2
+lamp 6,1,1 up 8
 lamp 2,1,1 up 2
 lamp 10,1,5 up 2
-lamp 11,2,3 up 2
+lamp 11,2,3 up 8
 lamp 4,2,1 up 2
 lamp 7,2,1 up 2
 lamp 3,2,4 up 2
 lamp 8,2,5 up 2
-lamp 5,2,6 up 2
+lamp 5,2,6 up 8
 lamp 5,2,3 up 2
 lamp 2,2,3 up 2
 lamp 11,2,1 up 2
@@ -2635,7 +2635,7 @@ barrel 6,2,7 north 1
 crate 11,2,7 south 2
 lamp 1,2,1 up 5
 sconce 6,2,1 south 2
-lamp 8,2,1 up 1
+lamp 8,2,1 up 7
 lamp 10,2,1 up 6
 lamp 11,2,1 up 5
 lamp 2,2,2 up 5
@@ -2771,7 +2771,7 @@ drain 8,1,4 down 6
 drain 11,1,4 down 6
 sconce 12,1,4 east 2
 lamp 1,2,4 up 1
-sconce 2,2,4 north 3
+sconce 2,2,4 north 9
 drain 4,2,4 down 6
 drain 7,2,4 down 3
 drain 11,2,4 down 6
@@ -2917,7 +2917,7 @@ sconce 5,1,1 north 3
 sconce 8,1,1 north 1
 sconce 9,1,1 south 3
 drain 10,1,1 down 2
-lamp 9,2,1 up 1
+lamp 9,2,1 up 7
 sconce 11,2,1 north 3
 outlet 11,1,2 east 2
 outlet 9,2,2 west 4
@@ -2935,7 +2935,7 @@ outlet 4,2,5 east 1
 lamp 5,1,6 up 1
 sconce 5,2,6 south 6
 lamp 6,2,6 up 3
-sconce 3,1,7 south 1
+sconce 3,1,7 south 7
 sconce 9,1,7 north 2
 puddle 6,1,1 down 4
 puddle 11,1,2 down 1
@@ -2964,7 +2964,7 @@ const char* const kTrainDrawing = R"(mesh-maze 1
 # K a medikit, H an extra heart, V an armor that takes one hit.
 # lights: . lit, - dim, x dark.
 # objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
-# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not.
+# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not and 7 to 9 flicker.
 name: The train
 tip: If somebody walks the corridor, go over the roof. If somebody walks the roof, go in. The engine driver's key is in the dining car.
 seed: h44
@@ -3031,7 +3031,7 @@ shelf 10,1,2 east 1
 barrel 16,1,2 south 4
 barrel 17,1,2 west 2
 lamp 2,1,1 up 3
-lamp 1,1,2 up 2
+lamp 1,1,2 up 8
 sconce 6,1,2 west 4
 lamp 12,1,2 up 3
 sconce 15,1,2 east 5
@@ -3055,7 +3055,7 @@ const char* const kLighthouseDrawing = R"(mesh-maze 1
 # lights: . lit, - dim, x dark.
 # lights: also ~ flickering: the lamps go out every few seconds, all at once.
 # objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
-# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not.
+# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not and 7 to 9 flicker.
 # also mirror, and puddle (its wall is down).
 name: The lighthouse
 tip: The exit is right there, behind the glass, and its key, on the eighth floor. There is a much shorter way down.
@@ -3306,7 +3306,7 @@ const char* const kClockworkDrawing = R"(mesh-maze 1
 # K a medikit, H an extra heart, V an armor that takes one hit.
 # lights: . lit, - dim, x dark.
 # objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
-# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not.
+# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not and 7 to 9 flicker.
 name: The clockwork
 tip: Nobody is after you here, except the time: every lever opens its door only for a while. Learn the way back before you pull.
 seed: h46
@@ -3501,7 +3501,7 @@ const char* const kPyramidDrawing = R"(mesh-maze 1
 # ceiling: v is a crusher, which comes down every few seconds; . is not.
 # lights: . lit, - dim, x dark.
 # objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
-# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not.
+# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not and 7 to 9 flicker.
 # also mirror, and puddle (its wall is down).
 name: The pyramid
 tip: Nobody has been in here for four thousand years, and yet somebody is waiting for you to take the idol. Learn the way out first.
@@ -3819,7 +3819,7 @@ const char* const kReactorDrawing = R"(mesh-maze 1
 # K a medikit, H an extra heart, V an armor that takes one hit.
 # lights: . lit, - dim, x dark.
 # objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
-# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not.
+# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not and 7 to 9 flicker.
 name: The reactor
 tip: The exit is the core, behind four windows, and you go in from above. One lever is under the cameras, and the other, in the gas.
 seed: h48
@@ -4076,7 +4076,7 @@ crate 4,5,7 south 4
 sconce 1,1,1 north 4
 sconce 4,1,1 north 6
 sconce 1,2,1 south 6
-lamp 1,3,1 up 2
+lamp 1,3,1 up 8
 sconce 3,3,1 north 3
 outlet 1,5,1 west 6
 outlet 5,5,1 south 1
@@ -4095,7 +4095,7 @@ sconce 4,1,5 west 4
 sconce 4,3,5 east 1
 sconce 4,5,5 north 3
 sconce 1,1,6 east 4
-lamp 4,3,6 up 3
+lamp 4,3,6 up 9
 outlet 7,3,6 east 5
 sconce 2,1,7 north 4
 sconce 3,1,7 south 4
@@ -4105,7 +4105,7 @@ sconce 1,3,7 south 1
 sconce 2,3,7 south 1
 drain 5,3,7 down 1
 drain 2,5,7 down 3
-lamp 5,5,7 up 2
+lamp 5,5,7 up 8
 sconce 7,5,7 south 3
 )";
 

@@ -315,7 +315,7 @@ TEST_CASE("Las cámaras al azar caben, ven bastante, están lejos del inicio y n
 		Level level = createRandomLevel(static_cast<Difficulty>(1 + number % 4), "camaras" + std::to_string(number));
 		CHECK((level.cameras == 0 || level.guards + level.spiders > 0));
 		level.cameras = number % (kMaxCameras + 1);
-		level.gases = 0; // la careta va detrás
+		level.gases = level.cables = 0; // la careta y los cables van detrás
 		const Blueprint plan = createBlueprint(level);
 		CHECK(createBlueprint(level).items == plan.items);
 		level.cameras = 0;

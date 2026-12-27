@@ -266,7 +266,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		}
 	};
 	for (const ItemPlan& item : blueprint.items) {
-		if (item.kind != ItemKind::Barrel && item.kind != ItemKind::Idol && item.kind != ItemKind::Survivor && item.kind != ItemKind::Camera && withLuck[item.cell] == kUnreachable) {
+		if (item.kind != ItemKind::Barrel && item.kind != ItemKind::Idol && item.kind != ItemKind::Survivor && item.kind != ItemKind::Camera && item.kind != ItemKind::Cable && withLuck[item.cell] == kUnreachable) {
 			minor.push_back({false, describeUnreachable(item.kind), item.cell});
 			break; // con una basta: al arreglarla se verá la siguiente
 		}
@@ -288,7 +288,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		case ItemKind::Camera:
 			return blueprint.guards.empty() ? tr("There is a security camera, but no guards to call") : nullptr;
 		case ItemKind::Suit:
-			return blueprint.hasFires() || blueprint.hasDeepWater() || blueprint.hasToxicWater() || blueprint.hasGas() ? nullptr : tr("There is a protective suit, but no burning floor, water or gas");
+			return blueprint.hasFires() || blueprint.hasDeepWater() || blueprint.hasToxicWater() || blueprint.hasGas() || blueprint.hasItem(ItemKind::Cable) ? nullptr : tr("There is a protective suit, but no burning floor, water, gas or broken cables");
 		case ItemKind::Mask:
 			return blueprint.hasGas() ? nullptr : tr("There is a gas mask, but no gas");
 		case ItemKind::Strength:

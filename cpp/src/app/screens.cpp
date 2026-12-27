@@ -572,6 +572,9 @@ void App::buildFreeMazeMenu() {
 		{tr("Security cameras"), {}, std::to_string(level.cameras), apply([](Level& l, int step) {
 			 l.cameras = std::clamp(l.cameras + step, 0, kMaxCameras);
 		 })},
+		{tr("Broken cables"), {}, std::to_string(level.cables), apply([](Level& l, int step) {
+			 l.cables = std::clamp(l.cables + step, 0, kMaxCables);
+		 })},
 		{tr("Powers"), {}, std::to_string(level.powers), apply([](Level& l, int step) {
 			 l.powers = std::clamp(l.powers + step, 0, kMaxPowers);
 		 })},

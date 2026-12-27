@@ -59,7 +59,7 @@ bool fitsCrusher(const Blueprint& blueprint, int cell) {
 	});
 	const bool hasLever = std::any_of(blueprint.locks.begin(), blueprint.locks.end(), [&](const LockPlan& lock) { return lock.isLever && lock.keyCell == cell; });
 	const bool hasHardThing = std::any_of(blueprint.items.begin(), blueprint.items.end(), [&](const ItemPlan& item) {
-		return item.cell == cell && (item.kind == ItemKind::Barrel || isPerson(item.kind) || item.kind == ItemKind::Fountain || item.kind == ItemKind::Camera);
+		return item.cell == cell && (item.kind == ItemKind::Barrel || isPerson(item.kind) || item.kind == ItemKind::Fountain || item.kind == ItemKind::Camera || item.kind == ItemKind::Cable);
 	});
 	return !hasGuard && !hasLever && !hasHardThing;
 }
