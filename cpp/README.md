@@ -332,7 +332,10 @@ What is for everybody and what is not:
 - If a guard catches you, only you go back to the start.
 - The maze ends when everybody is at the same exit. Whoever gets there first waits, and nobody sees them.
 - Each person has a color, the same on all the computers: green for whoever created the game, and then blue, orange and pink. It is the one
-  of their clothes, of the label that says where they are, through the walls, and of their arrow on the [map](#the-map). Your own arrow is white.
+  of their clothes, of their label and of their arrow on the [map](#the-map). Your own arrow is white.
+- The label says who they are and how far, with an arrowhead that points at them. It goes over their head: filled with their color if you see
+  them, and only the letters if there is a wall in between. If they are out of view, it goes to the edge of the screen, on the side you have to
+  turn to: at the bottom, if they are behind you.
 - The game does not stop for the pause menu or when you change windows: the others are still playing.
 - There are no [cheats](#cheats), saved games, recordings, ghost or [table of scores](#names-and-scores), and it does not count for the stars
   or to open levels. Those are for one person alone.

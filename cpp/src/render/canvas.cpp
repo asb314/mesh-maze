@@ -87,7 +87,16 @@ void Canvas::fillRect(const Rect& rect, const Rgba& color, float radius) {
 	m_program.set("box", rect.x * m_scale, rect.y * m_scale, rect.w * m_scale, rect.h * m_scale);
 	m_program.set("color", color.r, color.g, color.b, color.a);
 	m_program.set("radius", radius * m_scale);
-	m_program.set("isText", 0);
+	m_program.set("shape", 0);
+	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+
+void Canvas::fillArrow(float x, float y, float size, float aimX, float aimY, const Rgba& color) {
+	const float half = size * m_scale + 1; // sitio para que el borde salga suave
+	m_program.set("box", x * m_scale - half, y * m_scale - half, 2 * half, 2 * half);
+	m_program.set("color", color.r, color.g, color.b, color.a);
+	m_program.set("aim", aimX, aimY);
+	m_program.set("shape", 2);
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 }
 
@@ -119,7 +128,7 @@ void Canvas::drawText(const std::string& text, float size, float x, float y, con
 	// En píxeles enteros: a medias entre dos, las letras salen borrosas.
 	m_program.set("box", std::round(left), std::round(y * m_scale), width, static_cast<float>(image.height));
 	m_program.set("color", color.r, color.g, color.b, color.a);
-	m_program.set("isText", 1);
+	m_program.set("shape", 1);
 	glBindTexture(GL_TEXTURE_2D, image.texture);
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 }

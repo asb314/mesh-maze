@@ -168,6 +168,7 @@ add_executable(mesh_maze_tests
 	tests/decor_tests.cpp
 	tests/prop_tests.cpp
 	tests/reflection_tests.cpp
+	tests/partner_mark_tests.cpp
 	tests/progress_tests.cpp
 	tests/score_tests.cpp
 	tests/language_tests.cpp
@@ -183,6 +184,7 @@ add_executable(mesh_maze_tests
 	src/audio/metal_tune.cpp
 	src/audio/music.cpp
 	src/audio/synth.cpp
+	src/app/partner_marks.cpp
 	src/render/camera.cpp
 	src/render/figure.cpp
 	src/render/prop_maker.cpp
@@ -244,6 +246,7 @@ if(MESH_MAZE_BUILD_APP)
 		src/app/level_library.cpp
 		src/app/menu.cpp
 		src/app/notice_board.cpp
+		src/app/partner_marks.cpp
 		src/app/plan_view.cpp
 		src/app/floor_map.cpp
 		src/app/recording_library.cpp

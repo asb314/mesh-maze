@@ -79,7 +79,7 @@ cpp/
 | `decor.h` | de qué es cada pared: las zonas (`paintCells`) y las grietas y tuberías (`dressPanels`) |
 | `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), dónde caben (`fitsProp`) y cómo se reparten solos: los sueltos (`placeProps`) y lámparas, apliques, alcantarillas y desagües (`placeFixtures`), y espejos y charcos (`placeReflections`) |
 | `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`), a qué ritmo fallan las lámparas (`flickerAt`) y desde dónde se ve al jugador (`sightAt`) |
-| `discovery.h` | `Discovery`: lo que el jugador ha descubierto, pisándolo o viéndolo; es lo que sale en el mapa. También si se ve un punto desde otro (`isInSight`) |
+| `discovery.h` | `Discovery`: lo que el jugador ha descubierto, pisándolo o viéndolo; es lo que sale en el mapa. También si se ve un punto desde otro (`isInSight`), o algo de una persona (`isPersonInSight`) |
 | `player.h` | `Player`: lo que es de quien juega: dónde está, cómo se mueve, cómo se encuentra (corazones, calor, aire, poderes) y lo que lleva |
 | `trig.h` | seno, coseno y arco tangente propios: dan lo mismo en cualquier ordenador, y por eso las reglas del juego no usan los de `<cmath>` |
 | `game_event.h` | `GameEvent`: lo que acaba de pasar, para que la app lo haga sonar o lo cuente |
@@ -122,7 +122,7 @@ cpp/
 | `render/picture.h` | `Picture`: leer un PNG y agrandarlo sin que se noten los píxeles |
 | `render/sprite_files.h` | los PNG de `assets/sprites`, que van dentro del programa |
 | `render/shape.h` | `Shape`: cajas, bolas y figuras de torno con triángulos, para los objetos |
-| `render/canvas.h` | `Canvas`: rectángulos y texto en 2D, para menús y marcador; y lo que tapa la careta antigás (`drawMask`) |
+| `render/canvas.h` | `Canvas`: rectángulos, puntas de flecha y texto en 2D, para menús y marcador; y lo que tapa la careta antigás (`drawMask`) |
 | `audio/sound_player.h` | `SoundPlayer`: calcula los sonidos y los toca, con su eco, y el ambiente en estéreo; también toca las grabaciones |
 | `audio/sound_files.h` | los WAV de `assets/sounds`, que van dentro del programa, como los PNG (`cmake/embed_files.cmake`) |
 | `audio/music.h` | `Music`: la música de fondo del estilo elegido, su volumen y el paso de una canción a otra |
@@ -146,7 +146,8 @@ cpp/
 | `app/recording_library.h` | `RecordingLibrary`: una carpeta de partidas, la de «Grabaciones» o la de las guardadas |
 | `app/text_file.h` | leer y guardar ficheros de texto, y lo que comparten esas dos carpetas |
 | `app/scene_builder.h` | convierte la partida en una `Scene`, desde dentro o como mapa |
-| `app/hud.h` | marcador, teclas encendidas, barra de herramientas, armas y mira, y etiquetas de la salida y los vigilantes |
+| `app/hud.h` | marcador, teclas encendidas, barra de herramientas, armas y mira, y etiquetas de la salida, los vigilantes y las demás personas |
+| `app/partner_marks.h` | dónde va la etiqueta de cada persona con la que se juega y hacia dónde señala su flecha, sin que se tapen (`placeMark`, `spreadMarks`) |
 | `app/versus_hud.h` | lo de un todos contra todos: los puntos, quién acaba de caer y la tabla del final |
 | `app/notice_board.h` | `NoticeBoard`: los avisos de la partida (consejo, puerta cerrada, linterna, armas, barriles, trucos), cuánto duran y cuál va primero |
 | `app/palette.h` | los colores |

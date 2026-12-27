@@ -12,6 +12,8 @@ namespace meshmaze {
 
 // ¿Se ve ese punto desde los ojos, sin nada en medio? `walls` es el laberinto tal como está ahora: una puerta cerrada tapa.
 bool isInSight(const Maze& walls, bool gravity, const Vec3& eye, const Vec3& point);
+// ¿Y algo de una persona que está ahí? Los pies, la cabeza, un hombro o el otro.
+bool isPersonInSight(const Maze& walls, bool gravity, const Vec3& eye, const Vec3& person);
 
 // Lo que el jugador ha descubierto del laberinto. Como en DOOM, el mapa no enseña solo lo que ha pisado, sino también
 // lo que ha tenido a la vista.

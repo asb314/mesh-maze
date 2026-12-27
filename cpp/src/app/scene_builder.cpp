@@ -1169,15 +1169,6 @@ void sinkFigures(std::vector<Figure>& figures, const Session& session) {
 
 // Las personas que juegan. A la que mira, solo en los espejos. A quien nadie puede ver tampoco se le ve el reflejo, pero las demás sí la
 // adivinan.
-// ¿Se ve desde los ojos algo de quien está en ese punto? Los pies, la cabeza, un hombro o el otro.
-bool isInView(const Session& session, const Vec3& eye, const Vec3& position) {
-	const Vec3 way = position - eye;
-	const double range = std::max(1e-6, std::hypot(way[0], way[2]));
-	const Vec3 side = {0.12 * way[2] / range, 0, -0.12 * way[0] / range};
-	const Vec3 points[] = {position, position + side, position - side, position + Vec3{0, 0.12, 0}, position - Vec3{0, 0.3, 0}};
-	return std::any_of(std::begin(points), std::end(points), [&](const Vec3& point) { return isInSight(session.walls(), session.hasGravity(), eye, point); });
-}
-
 void addPlayers(Scene& scene, const Session& session, double blend) {
 	constexpr double kStrideSpeed = 1.2; // celdas por segundo a las que ya da pasos enteros
 	constexpr double kTooClose = 0.3;	 // al empezar están casi en el mismo sitio, y taparía toda la vista
@@ -1189,7 +1180,7 @@ void addPlayers(Scene& scene, const Session& session, double blend) {
 		if (player.isGone || (isSelf ? isUnseen : length(player.positionAt(blend) - scene.camera.eye) < kTooClose)) {
 			continue;
 		}
-		if (!isSelf && session.isVersus() && scene.walls == WallView::Mesh && !isInView(session, scene.camera.eye, player.positionAt(blend))) {
+		if (!isSelf && session.isVersus() && scene.walls == WallView::Mesh && !isPersonInSight(session.walls(), session.hasGravity(), scene.camera.eye, player.positionAt(blend))) {
 			continue; // con la malla se ve lo que hay detrás de las paredes: a quien se busca, no
 		}
 		const double speed = length(player.positionAt(1) - player.positionAt(0)) / kStepSeconds;

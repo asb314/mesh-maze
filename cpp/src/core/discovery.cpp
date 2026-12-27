@@ -72,6 +72,14 @@ bool isInSight(const Maze& walls, bool gravity, const Vec3& eye, const Vec3& poi
 	return isReached;
 }
 
+bool isPersonInSight(const Maze& walls, bool gravity, const Vec3& eye, const Vec3& person) {
+	const Vec3 way = person - eye;
+	const double range = std::max(1e-6, std::hypot(way[0], way[2]));
+	const Vec3 side = {0.12 * way[2] / range, 0, -0.12 * way[0] / range};
+	const Vec3 points[] = {person, person + side, person - side, person + Vec3{0, 0.12, 0}, person - Vec3{0, 0.3, 0}};
+	return std::any_of(std::begin(points), std::end(points), [&](const Vec3& point) { return isInSight(walls, gravity, eye, point); });
+}
+
 void Discovery::enter(int cell) {
 	m_sides[cell] = (1 << kDirectionCount) - 1;
 	m_insides[cell] = true;

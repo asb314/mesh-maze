@@ -1291,13 +1291,24 @@ in vec2 vPoint;
 uniform vec4 box;
 uniform vec4 color;
 uniform float radius;   // esquinas redondeadas
-uniform bool isText;
+uniform int shape;      // 0, un rectángulo; 1, un texto; 2, una punta de flecha
+uniform vec2 aim;       // hacia dónde señala
 uniform sampler2D letters;
 out vec4 fragment;
 
 void main() {
-	if (isText) {
+	if (shape == 1) {
 		fragment = vec4(color.rgb, color.a * texture(letters, vPoint).a);
+		return;
+	}
+	if (shape == 2) {
+		// Alargada y con una muesca detrás: un triángulo de lados iguales parece señalar a tres sitios. La distancia a los lados y a la muesca.
+		vec2 place = (vPoint - 0.5) * box.zw;
+		float size = 0.5 * box.z - 1.0;
+		float along = dot(place, aim);
+		float across = abs(dot(place, vec2(-aim.y, aim.x)));
+		float outside = max((-along - 0.34 * size - 0.5 * across) / 1.12, dot(vec2(along - size, across), vec2(0.404, 0.915)));
+		fragment = vec4(color.rgb, color.a * clamp(0.5 - outside, 0.0, 1.0));
 		return;
 	}
 	// Distancia al borde redondeado: negativa dentro y positiva fuera.

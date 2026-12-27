@@ -1,6 +1,7 @@
 #include "app/hud.h"
 
 #include "app/palette.h"
+#include "app/partner_marks.h"
 #include "core/language.h"
 
 #include <algorithm>
@@ -22,11 +23,22 @@ int nearestDirection(const Vec3& arrow) {
 	return axis * 2 + (arrow[axis] < 0 ? 1 : 0);
 }
 
-// Etiqueta sobre un punto del laberinto, con lo lejos que está. Fuera de la pantalla se pega al borde.
-void drawMarker(Canvas& canvas, const Camera& camera, const Vec3& point, const char* name, Rgba color, bool isAiming = false) {
-	char text[96];
-	std::snprintf(text, sizeof(text), "%s · %.1f", name, length(point - camera.eye));
-	const float width = std::max(104.0f, canvas.textWidth(text, 15) + 20);
+constexpr float kMarkerSize = 15; // el de su letra
+
+// Lo que pone una etiqueta: el nombre y lo lejos que está.
+std::string describeMarker(const Camera& camera, const Vec3& point, const std::string& name) {
+	char range[16];
+	std::snprintf(range, sizeof(range), " · %.1f", length(point - camera.eye));
+	return name + range;
+}
+
+float markerWidth(Canvas& canvas, const std::string& text) {
+	return std::max(104.0f, canvas.textWidth(text, kMarkerSize) + 20);
+}
+
+// Dónde va la etiqueta de un punto del laberinto. Fuera de la pantalla se pega al borde.
+Rect placeMarker(Canvas& canvas, const Camera& camera, const Vec3& point, const std::string& text) {
+	const float width = markerWidth(canvas, text);
 	const Matrix matrix = viewProjectionOf(camera, canvas.width() / Canvas::kHeight);
 	auto [x, y, w] = projectPoint(matrix, point); // con w negativa está detrás de la cámara
 	// Margen: a los lados, media etiqueta; en vertical más, para que no la tapen el marcador ni las teclas.
@@ -38,13 +50,23 @@ void drawMarker(Canvas& canvas, const Camera& camera, const Vec3& point, const c
 	}
 	const float centerX = static_cast<float>((x + 1) / 2) * canvas.width();
 	const float centerY = static_cast<float>((1 - y) / 2) * Canvas::kHeight;
-	const Rect box = {centerX - width / 2, centerY - 12, width, 24};
+	return {centerX - width / 2, centerY - kMarkHeight / 2, width, kMarkHeight};
+}
+
+// ¿Taparía a lo que se apunta?
+bool isOnSight(const Canvas& canvas, const Rect& box) {
+	return std::hypot(box.x + box.w / 2 - canvas.width() / 2, box.y + box.h / 2 - Canvas::kHeight / 2) < 70;
+}
+
+void drawMarker(Canvas& canvas, const Camera& camera, const Vec3& point, const char* name, Rgba color, bool isAiming = false) {
+	const std::string text = describeMarker(camera, point, name);
+	const Rect box = placeMarker(canvas, camera, point, text);
 	Rgba ink = palette::kDark;
-	if (isAiming && std::hypot(centerX - canvas.width() / 2, centerY - Canvas::kHeight / 2) < 70) {
-		color.a = ink.a = 0.25f; // que no tape a lo que se apunta
+	if (isAiming && isOnSight(canvas, box)) {
+		color.a = ink.a = 0.25f;
 	}
-	canvas.fillRect(box, color, 12);
-	canvas.drawTextIn(box, text, 15, ink);
+	canvas.fillRect(box, color, kMarkHeight / 2);
+	canvas.drawTextIn(box, text, kMarkerSize, ink);
 }
 
 // El punto de mira: un punto y, alrededor, cuatro rayas (la pistola) o dos corchetes que abarcan lo que abre el disparo
@@ -577,17 +599,47 @@ const char* nameGoal(const Session& session) {
 	return session.needsRescue() ? "person" : session.needsIdol() ? "idol" : "exit";
 }
 
+Vec3 goalOf(const Session& session) {
+	return centerOf(session.maze().cellOf(session.goal()));
+}
+
 void drawGoalMarker(Canvas& canvas, const Session& session, const Camera& camera) {
-	const Vec3 goal = centerOf(session.maze().cellOf(session.goal()));
-	drawMarker(canvas, camera, goal, tr(nameGoal(session)), palette::kGold, session.weapon().has_value());
+	drawMarker(canvas, camera, goalOf(session), tr(nameGoal(session)), palette::kGold, session.weapon().has_value());
 }
 
 void drawPartnerMarkers(Canvas& canvas, const Session& session, const std::vector<std::string>& names, double blend, const Camera& camera) {
+	// La primera es la de la salida, que ya la dibuja drawGoalMarker: aquí solo está para que las demás no la pisen.
+	const Rect goal = placeMarker(canvas, camera, goalOf(session), describeMarker(camera, goalOf(session), tr(nameGoal(session))));
+	std::vector<int> people = {-1};
+	std::vector<std::string> texts = {""};
+	std::vector<PartnerMark> marks = {{.x = goal.x + goal.w / 2, .y = goal.y + goal.h / 2, .width = goal.w}};
 	for (int number = 0; number < session.playerCount(); ++number) {
-		if (number != session.watched() && !session.player(number).isGone) {
-			const Color3& color = palette::kPlayers[number];
-			drawMarker(canvas, camera, session.bodyAt(number, blend) + Vec3{0, 0.4, 0}, names[number].c_str(), {color[0], color[1], color[2]}, session.weapon().has_value());
+		if (number == session.watched() || session.player(number).isGone) {
+			continue;
 		}
+		const Vec3 body = session.bodyAt(number, blend);
+		people.push_back(number);
+		texts.push_back(describeMarker(camera, body, names[number]));
+		marks.push_back(placeMark(camera, canvas.width(), body, markerWidth(canvas, texts.back())));
+	}
+	spreadMarks(marks, canvas.width());
+	for (std::size_t i = 1; i < marks.size(); ++i) {
+		const PartnerMark& mark = marks[i];
+		const Rect box = {mark.x - mark.width / 2, mark.y - kMarkHeight / 2, mark.width, kMarkHeight};
+		// Rellena de su color, si no hay nada en medio; si la tapa una pared, solo las letras.
+		const Color3& own = palette::kPlayers[people[i]];
+		const bool isSeen = isPersonInSight(session.walls(), session.hasGravity(), camera.eye, session.player(people[i]).positionAt(blend));
+		Rgba color = {own[0], own[1], own[2]};
+		Rgba paper = isSeen ? color : palette::kPanel;
+		Rgba ink = isSeen ? palette::kDark : color;
+		if (session.weapon() && isOnSight(canvas, box)) {
+			color.a = paper.a = ink.a = 0.25f;
+		}
+		canvas.fillRect(box, paper, kMarkHeight / 2);
+		canvas.drawTextIn(box, texts[i], kMarkerSize, ink);
+		// La flecha, pegada a la etiqueta por el lado hacia el que señala.
+		const float away = std::min(box.w / 2 / std::max(std::abs(mark.aimX), 1e-3f), box.h / 2 / std::max(std::abs(mark.aimY), 1e-3f)) + kMarkArrow;
+		canvas.fillArrow(mark.x + mark.aimX * away, mark.y + mark.aimY * away, kMarkArrow, mark.aimX, mark.aimY, color);
 	}
 }
 
