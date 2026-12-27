@@ -20,7 +20,7 @@ std::string folderOf(const std::string& path);
 // Todos sus «.txt», sin los de las carpetas de dentro.
 std::vector<std::string> listTexts(const std::string& folder);
 // Dónde guardar uno nuevo: «nombre.txt» o, si ya está, «nombre-2.txt».
-std::string findFreePath(const std::string& folder, const std::string& name);
+std::string findFreePath(const std::string& folder, const std::string& name, const std::string& ending = ".txt");
 // La enseña en el explorador de archivos.
 void openFolder(const std::string& folder);
 

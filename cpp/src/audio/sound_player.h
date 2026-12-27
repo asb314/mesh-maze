@@ -37,7 +37,7 @@ struct Ambience {
 
 // Los sonidos del juego. Los avisos y el ambiente se calculan; las voces, los gritos, los disparos, las puertas y lo que se
 // rompe son grabaciones (assets/sounds).
-// Si el equipo no tiene sonido, play() no hace nada.
+// Si el equipo no tiene sonido, no se oye nada, pero en los vídeos sí sale.
 class SoundPlayer {
 public:
 	SoundPlayer();
@@ -56,6 +56,14 @@ public:
 	// Hay que llamarla en cada fotograma.
 	void updateAmbience(const Ambience& ambience);
 
+	// Para hacer un vídeo: a partir de ahora no sale nada por los altavoces, y lo que suena se pide con render, al paso que se quiera. La
+	// canción empieza desde el principio.
+	void detach();
+	// `count` parejas de valores: oído izquierdo y derecho. El volumen elegido no cuenta, que es para los altavoces; el de la música, sí.
+	void render(float* samples, int count);
+	// Vuelve a los altavoces.
+	void attach();
+
 private:
 	// Cada sonido tiene su propio canal, para que uno no corte a otro.
 	struct Channel {
@@ -73,6 +81,8 @@ private:
 		double next(Random& random, double rate, double length, double lowest, double highest);
 	};
 
+	std::vector<SDL_AudioStream*> listStreams() const;
+	void silence();
 	static void SDLCALL feedMusic(void* music, SDL_AudioStream* stream, int missing, int total);
 	void playFrom(std::vector<float> samples, double loudness, const Hearing& hearing, bool isSpeech);
 	void addEcho(const std::vector<float>& samples);

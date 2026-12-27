@@ -22,6 +22,8 @@ public:
 	// Cambia de canción: la de ahora se apaga y empieza la otra. Cada semilla tiene la suya; con la misma, sigue la que
 	// suena. La tranquila es una sola. No se puede llamar a la vez que a render.
 	void choose(MusicStyle style, const std::string& seed);
+	// Empieza la canción elegida desde el principio, sin esperar a que se apague la de ahora. Tampoco a la vez que render.
+	void restart();
 
 	// Calcula lo siguiente que suena. Escribe `count` parejas de valores: oído izquierdo y derecho.
 	void render(float* samples, int count);

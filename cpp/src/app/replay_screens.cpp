@@ -3,6 +3,7 @@
 
 #include "app/hud.h"
 #include "app/palette.h"
+#include "app/text_file.h"
 #include "core/language.h"
 
 #include <algorithm>
@@ -170,6 +171,7 @@ void App::buildRecordingsMenu() {
 	addFileCards(items, paths, m_recordings.folder(), [this](const std::string& path) {
 		m_tapePath = path;
 		m_tape = m_recordings.load(path);
+		m_videoNews.clear();
 		openScreen(Screen::OneRecording);
 	});
 	items.push_back({tr("Back"), [this] { goBack(); }});
@@ -180,6 +182,13 @@ void App::buildOneRecordingMenu() {
 	std::vector<MenuItem> items;
 	if (m_tape) {
 		items.push_back({tr("Watch"), [this] { watch(*m_tape); }});
+		items.push_back(viewItem()); // al verla se puede cambiar, pero en el vídeo se queda la que haya
+		if (VideoFile::isSupported()) {
+			items.push_back({tr("Save as video"), [this] { makeVideo(); }});
+		}
+	}
+	if (!m_videoNews.empty()) {
+		items.push_back({tr("Open the folder"), [this] { openFolder(m_videoFolder); }});
 	}
 	items.push_back(removeItem([this] {
 		m_recordings.remove(m_tapePath);
@@ -227,6 +236,7 @@ void App::drawOneRecording() {
 	}
 	m_menu.placeRows(m_canvas.width() * 0.27f, 290, 360);
 	m_menu.drawRows(m_canvas);
+	m_canvas.drawText(m_canvas.shorten(m_videoNews, 17, m_canvas.width() - 60), 17, middle, 670, palette::kGold, Align::Center);
 }
 
 } // namespace meshmaze

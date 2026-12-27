@@ -34,7 +34,7 @@ LANGUAGE / IDIOMA
 
 YOUR FILES
 	Progress, scores, saved games, recordings and your own levels are in %APPDATA%\Mesh Maze. Delete that folder and this one to remove
-	everything.
+	everything. The videos you make are in your Videos folder, inside "Mesh Maze".
 
 IT NEEDS
 	64-bit Windows 10 or 11, and a graphics card with OpenGL 3.3 and its driver installed.

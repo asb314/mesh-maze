@@ -14,12 +14,14 @@ cpp/
 │   ├── net/            jugar hasta cuatro personas en red; sin ventana ni menús
 │   ├── render/         dibujo con OpenGL
 │   ├── audio/          sonidos
+│   ├── video/          escribir un vídeo MP4
+│   ├── windows/        lo que solo hay en Windows: usar sus servicios por COM (`com.h`)
 │   └── app/            menús, marcador, teclado, ratón y mando
 ├── tests/              pruebas de core/, de la red (con una de mentira y con la de verdad, sin salir del ordenador), de los objetos y de las figuras, con un jugador automático (`bot.h`)
 └── third_party/        doctest (pruebas) y la licencia de ENet
 ```
 
-`core` no conoce a nadie. `net`, `render` y `audio` conocen a `core`. `app` los junta a todos.
+`core` no conoce a nadie. `net`, `render` y `audio` conocen a `core`, y `video`, a `render`. `app` los junta a todos.
 
 ## core: las reglas
 
@@ -123,17 +125,20 @@ cpp/
 | `render/sprite_files.h` | los PNG de `assets/sprites`, que van dentro del programa |
 | `render/shape.h` | `Shape`: cajas, bolas y figuras de torno con triángulos, para los objetos |
 | `render/canvas.h` | `Canvas`: rectángulos, puntas de flecha y texto en 2D, para menús y marcador; y lo que tapa la careta antigás (`drawMask`) |
-| `audio/sound_player.h` | `SoundPlayer`: calcula los sonidos y los toca, con su eco, y el ambiente en estéreo; también toca las grabaciones |
+| `audio/sound_player.h` | `SoundPlayer`: calcula los sonidos y los toca, con su eco, y el ambiente en estéreo; también toca las grabaciones. Para un vídeo, en vez de ir a los altavoces, lo que suena se le pide (`detach`, `render`) |
 | `audio/sound_files.h` | los WAV de `assets/sounds`, que van dentro del programa, como los PNG (`cmake/embed_files.cmake`) |
 | `audio/music.h` | `Music`: la música de fondo del estilo elegido, su volumen y el paso de una canción a otra |
 | `audio/metal_tune.h` | `MetalTune`: una canción cañera, con sus guitarras, bajo y batería; los riffs están escritos en el `.cpp` |
 | `audio/calm_tune.h` | `CalmTune`: la música tranquila, de acordes largos |
 | `audio/synth.h` | lo que usan las dos: notas, cuerdas pulsadas (`PluckedString`) y filtros |
+| `video/video_file.h` | `VideoFile`: un MP4 que se va escribiendo, fotograma a fotograma, con su sonido |
+| `video/video_picture.h` | `VideoPicture`: la imagen donde se dibuja cada fotograma, en vez de en la ventana (`setScreen`), y su paso a los colores de los vídeos |
 | `app/app.h` | `App`: pantalla actual, entrada, partida y ajustes |
 | `app/gamepad.h` | `Gamepad`: el mando, y el nombre de cada tecla o botón para los textos |
 | `app/screens.cpp` | los menús de `App` |
 | `app/graphics_screen.cpp` | Opciones, Gráficos, en `App`: la calidad, la ventana, la resolución, los fotogramas por segundo... |
 | `app/replay_screens.cpp` | las grabaciones, en `App`: guardarlas, la lista y verlas |
+| `app/video_screens.cpp` | hacer un vídeo de una grabación, en `App`: jugarla otra vez sin mirar el reloj y enseñar por dónde va. Lo que hace falta mientras tanto está en `VideoMaking` (`app/video_making.h`) |
 | `app/score_screens.cpp` | los nombres y las puntuaciones, en `App`: pedir el nombre al acabar (`openResult`, `acceptName`) y ver las tablas |
 | `app/save_screens.cpp` | las partidas guardadas, en `App`: guardar (`saveGame`), la lista de diez y cargar; y la que se queda a medias al salir (`keepSession`, `resumeGame`) |
 | `app/company_screens.cpp` | jugar con otras personas, en `App`: crear una partida, unirse, probar la red (`drawNetworkTest`), esperar, y lo que cambia en la partida y en los menús (`updateCompany`, `playTogether`) |
@@ -342,6 +347,7 @@ cpp/
 - **Freedoom**: esos dibujos, libres (licencia BSD). El corazón, el hacha, las botellas y la careta son nuestros: los dibuja `make_sprites.py`.
 - **ENet** (MIT): mandar y recibir por UDP. Hace lo que le falta a UDP y siempre hay que escribir: saber si la otra persona sigue ahí, y que lo
   que tiene que llegar (el saludo, el laberinto) llegue, aunque sea grande. Va dentro del exe. SDL no trae red.
+- **Media Foundation**: los codificadores de vídeo y de sonido que trae Windows. Se carga al hacer un vídeo: las ediciones «N» no la tienen.
 - **OpenGL 3.3**: dibujo en 3D; lo trae el controlador de la tarjeta gráfica.
 - **CPack** (viene con CMake): hace el ZIP. Lleva las licencias de las DLL, que son de MSYS2.
 - **doctest**: pruebas; va incluido en `third_party/`.

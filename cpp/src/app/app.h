@@ -7,6 +7,7 @@
 #include "app/menu.h"
 #include "app/notice_board.h"
 #include "app/recording_library.h"
+#include "app/video_making.h"
 #include "audio/sound_player.h"
 #include "core/cheats.h"
 #include "core/cry.h"
@@ -75,14 +76,15 @@ enum class Origin {
 };
 
 // Junta todas las piezas: recibe el teclado, el ratón y el mando, avanza la partida y manda dibujar.
-// Está en ocho ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), replay_screens.cpp (las
-// grabaciones), save_screens.cpp (las partidas guardadas), score_screens.cpp (los nombres y las puntuaciones) company_screens.cpp (jugar
+// Está en nueve ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), replay_screens.cpp (las
+// grabaciones), video_screens.cpp (pasarlas a vídeo), save_screens.cpp (las partidas guardadas), score_screens.cpp (los nombres y las puntuaciones) company_screens.cpp (jugar
 // con otras personas), versus_screens.cpp (jugar contra ellas) y graphics_screen.cpp (los ajustes de la pantalla). El editor de niveles va aparte, en EditorScreen.
 class App {
 public:
 	// `savePath` es el fichero del progreso; los niveles propios van en una carpeta a su lado. Vacío, no se
-	// guarda nada. Con `isLocal`, solo se juega en compañía dentro de este ordenador (ver Connection::host).
-	App(SDL_Window* window, const std::string& savePath, bool isLocal = false);
+	// guarda nada. Los vídeos van en `videoFolder`, que acaba en barra. Con `isLocal`, solo se juega en compañía dentro de este ordenador
+	// (ver Connection::host).
+	App(SDL_Window* window, const std::string& savePath, const std::string& videoFolder, bool isLocal = false);
 
 	// El bucle principal (main.cpp) llama a estas tres en cada fotograma, en este orden.
 	void handleEvent(const SDL_Event& event);
@@ -94,6 +96,7 @@ public:
 	void rememberWindow(); // al cerrar, antes de guardar
 	void save() const;
 	int frameLimit() const { return m_progress.settings.frameLimit; } // fotogramas por segundo, como mucho; 0, sin límite
+	bool isMakingVideo() const { return m_video != nullptr; }
 	bool needsRealTime() const { return m_company || m_finder || m_networkTest; }
 	// Estado en una línea, para las pruebas con guion.
 	std::string describe() const;
@@ -182,6 +185,7 @@ private:
 	void buildWonMenu();
 	void buildPausedMenu();
 	MenuItem skillItem();
+	MenuItem viewItem();
 	MenuItem ownLevelsItem();
 	MenuItem nameItem();
 	MenuItem scoresItem();
@@ -220,6 +224,14 @@ private:
 	void buildOneRecordingMenu();
 	void drawRecordings();
 	void drawOneRecording();
+
+	// video_screens.cpp
+	void makeVideo();
+	void stopVideo(bool isFinished, const std::string& news);
+	void advanceVideo();
+	bool addVideoFrame();
+	void handleVideoEvent(const SDL_Event& event);
+	void drawVideo(int width, int height);
 
 	// save_screens.cpp
 	std::string sourceOf() const;
@@ -320,6 +332,7 @@ private:
 
 	SDL_Window* m_window;
 	std::string m_savePath;
+	std::string m_videoFolder;
 	Renderer m_renderer;
 	Canvas m_canvas;
 	SoundPlayer m_sounds;
@@ -354,6 +367,8 @@ private:
 	int m_replaySpeed = 0;
 	bool m_isReplayPaused = false;
 	bool m_isReplayBroken = false;		 // no cuadra: es de otra versión del juego
+	std::unique_ptr<VideoMaking> m_video; // el vídeo que se está haciendo, si se está haciendo
+	std::string m_videoNews;			 // cómo ha ido el último, para decirlo en la ficha de la grabación
 	std::string m_tapePath;				 // la grabación elegida en la lista
 	std::optional<Recording> m_tape;	 // y lo que hay dentro; vacío, si no se entiende
 	Origin m_origin = Origin::Campaign;

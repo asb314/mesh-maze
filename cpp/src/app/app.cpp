@@ -77,8 +77,8 @@ int countKnown(const Session& session) {
 
 } // namespace
 
-App::App(SDL_Window* window, const std::string& savePath, bool isLocal)
-	: m_window(window), m_savePath(savePath), m_library(savePath.empty() ? "" : folderOf(savePath) + "levels/"),
+App::App(SDL_Window* window, const std::string& savePath, const std::string& videoFolder, bool isLocal)
+	: m_window(window), m_savePath(savePath), m_videoFolder(videoFolder), m_library(savePath.empty() ? "" : folderOf(savePath) + "levels/"),
 	  m_recordings(savePath.empty() ? "" : folderOf(savePath) + "recordings/"), m_saves(savePath.empty() ? "" : folderOf(savePath) + "saves/"), m_isLocal(isLocal) {
 	if (!savePath.empty()) {
 		m_progress = Progress::fromText(loadText(savePath).value_or(""));
@@ -924,6 +924,10 @@ std::string App::nameControls(const std::string& text) const {
 }
 
 void App::handleEvent(const SDL_Event& event) {
+	if (m_video) {
+		handleVideoEvent(event);
+		return;
+	}
 	if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
 		m_usesGamepad = false;
 	}
@@ -1390,7 +1394,7 @@ Look App::readKeyTurn(double seconds) const {
 
 // Cuando el ratón gira la cámara, en la partida o dentro de un nivel que se edita, se oculta y no se sale de la ventana.
 void App::captureMouse() {
-	SDL_SetWindowRelativeMouseMode(m_window, !isMenuScreen() || (m_screen == Screen::Editor && m_editor->isInside()));
+	SDL_SetWindowRelativeMouseMode(m_window, (!isMenuScreen() && !m_video) || (m_screen == Screen::Editor && m_editor->isInside()));
 }
 
 // Gira la cabeza o, en el mapa en 3D, el laberinto entero.
@@ -1505,6 +1509,10 @@ PlayerInput App::readInput() const {
 // ---------------------------------------------------------------------------------------------
 
 void App::update(double seconds) {
+	if (m_video) {
+		advanceVideo(); // con su propio reloj
+		return;
+	}
 	m_time += seconds;
 	m_screenTime += seconds;
 	updateCompany(seconds);
@@ -1581,6 +1589,10 @@ void App::draw() {
 	const int fullHeight = height;
 	height = std::min(height, width * 3 / 4);
 	m_band = (fullHeight - height) / 2;
+	if (m_video) {
+		drawVideo(width, height);
+		return;
+	}
 
 	countFrame();
 	if (m_editor && !m_session) {
@@ -1750,7 +1762,9 @@ void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 		drawScoreboard(m_canvas, *m_session, namesInGame());
 	}
 	if (m_replay) {
-		drawReplayBar();
+		if (!m_video) {
+			drawReplayBar();
+		}
 	} else if (m_progress.settings.keyLights) {
 		drawKeyLights(m_canvas, *m_session, hint, moveLabels(m_gamepad, m_usesGamepad));
 		drawTools(m_canvas, *m_session, m_progress.settings.view, toolLabels(m_gamepad, m_usesGamepad));
@@ -1805,6 +1819,9 @@ std::string App::describe() const {
 	}
 	if (m_replay) {
 		text += " grabacion=" + formatTime(m_replay->seconds(), true) + "/" + formatTime(m_replay->length(), true) + (m_isReplayPaused ? " parada" : "") + (m_isReplayBroken ? " rota" : "");
+	}
+	if (m_video) {
+		text += " vídeo=" + m_video->path;
 	}
 	if (m_company) {
 		text += " compañía=" + std::to_string(static_cast<int>(m_company->state())) + " fin=" + std::to_string(static_cast<int>(m_company->end())) + " con=" + listOthers();

@@ -66,6 +66,21 @@ TEST_CASE("La música tranquila suena suave, no satura y no da chasquidos") {
 	CHECK(std::abs(samples[0]) < 0.001f); // entra poco a poco
 }
 
+TEST_CASE("Una canción puede empezar otra vez desde el principio, para un vídeo") {
+	const auto listenFresh = [](Music& music) {
+		music.choose(MusicStyle::Heavy, "abc");
+		music.setVolume(1);
+		music.restart();
+		return listen(music, 2);
+	};
+	Music used;
+	used.choose(MusicStyle::Heavy, "abc");
+	used.setVolume(1);
+	listen(used, 7);
+	Music fresh;
+	CHECK(listenFresh(used) == listenFresh(fresh));
+}
+
 TEST_CASE("Los estilos cañeros suenan fuerte y parejo, sin saturar ni callarse") {
 	for (const MusicStyle style : {MusicStyle::Heavy, MusicStyle::Thrash, MusicStyle::Doom}) {
 		CAPTURE(static_cast<int>(style));

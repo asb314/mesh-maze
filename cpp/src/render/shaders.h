@@ -1348,6 +1348,33 @@ void main() {
 }
 )";
 
+// Pasa un fotograma del vídeo a brillo y color, en un solo canal (NV12, ver video_file.h). Las cuentas son las de la televisión en alta
+// definición (BT.709). La fila 0 es la de arriba.
+inline constexpr const char* kVideoFragment = R"(
+uniform sampler2D picture;
+out vec4 fragment;
+
+float brightnessOf(vec3 color) {
+	return dot(color, vec3(0.2126, 0.7152, 0.0722));
+}
+
+void main() {
+	ivec2 size = textureSize(picture, 0);
+	ivec2 at = ivec2(gl_FragCoord.xy);
+	float value;
+	if (at.y < size.y) {
+		value = 16.0 + 219.0 * brightnessOf(texelFetch(picture, ivec2(at.x, size.y - 1 - at.y), 0).rgb);
+	} else {
+		// La media de cuatro píxeles: se lee justo en la esquina que comparten.
+		vec2 corner = vec2(at.x / 2 * 2 + 1, size.y - 1 - (at.y - size.y) * 2);
+		vec3 color = texture(picture, corner / vec2(size)).rgb;
+		float brightness = brightnessOf(color);
+		value = 128.0 + 224.0 * (at.x % 2 == 0 ? (color.b - brightness) / 1.8556 : (color.r - brightness) / 1.5748);
+	}
+	fragment = vec4(value / 255.0);
+}
+)";
+
 // Los tres pasos del resplandor (bloom.h). `pixel` es lo que mide un punto de la imagen que se pinta. Primero, solo lo que más brilla.
 inline constexpr const char* kBrightFragment = R"(
 in vec2 vPoint;

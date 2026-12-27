@@ -292,7 +292,7 @@ While you watch one:
 | `Tab`, `V` | `LB`, `X` | the map and the view of the walls, as when you play |
 | `Esc` | `Start` | leaves |
 
-- A recording is not a video: like the demos of DOOM, it holds the maze and what you did at each moment, and the game plays
+- A recording is not a [video](#videos): like the demos of DOOM, it holds the maze and what you did at each moment, and the game plays
   it again. That is why it takes little space, and why you can watch it in another view.
 - **It may stop working in later versions**: if the rules change, the same steps lead somewhere else. The game notices, stops
   it there and says so.
@@ -301,6 +301,25 @@ While you watch one:
 - Runs over an hour are not saved.
 
 What is recorded and how it is repeated is in `src/core/recording.cpp`; the screens, in `src/app/replay_screens.cpp`.
+
+### Videos
+
+To show a run to someone who does not have the game, open it in "Recordings" and choose "Save as video". It makes an MP4 file, at 1920 × 1080
+and 60 frames per second, with the music, the voices and the noises.
+
+- "View", above it, says how the walls will look. You can make several videos of the same run, each with a different one.
+- The videos go to the `Mesh Maze` folder, inside your Videos folder. "Open the folder" shows them.
+- The game plays the run again and draws it frame by frame, without looking at the clock. So the video is smooth on any computer: a slow one only
+  takes longer. On the one where it was made, a minute of play takes about half a minute.
+- It always uses the best [graphics](#graphics), and the volume of the game does not change it. The volume of the music does: without music, the
+  video has none.
+- Meanwhile you can use other programs. `Esc` cancels it, and leaves no file behind.
+- A minute takes about 90 MB.
+- The keys, the tools and the bar of the recording are not in the video. The clock, the hearts and the weapons are.
+- Only on Windows, which has the encoders. The "N" editions of Windows need Microsoft's Media Feature Pack; without it, the option does not appear.
+- Games played with other people are not recorded, so there is no video of them. For those, Windows can record the screen: `Win + Alt + R`.
+
+The file is written by `src/video/video_file.cpp`, with Media Foundation (H.264 and AAC); the screen is in `src/app/video_screens.cpp`.
 
 ### Saved games
 
@@ -1411,7 +1430,7 @@ commands are in `src/app/script.h`. A script makes no noise and does not touch t
 
 - Progress and options are saved in `%APPDATA%\Mesh Maze\progress.txt`, as text. Deleting it starts from
   zero; your own levels, the ghosts and the recordings are separate, in the `levels`, `ghosts` and `recordings` folders next to it. With
-  `--data other/progress.txt`, everything goes to that folder. The file used to be called `progreso.txt`: the
+  `--data other/progress.txt`, everything goes to that folder, also the videos. The file used to be called `progreso.txt`: the
   game renames it by itself when it opens.
 - The same seed gives the same maze as in the web version. A test guards this: if the generator changes, all
   the levels change. With guards or doors they do not match, because passages are opened and closed.

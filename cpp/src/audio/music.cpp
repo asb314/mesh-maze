@@ -17,6 +17,11 @@ void Music::choose(MusicStyle style, const std::string& seed) {
 	m_isChanging = m_isChanging || !isSame;
 }
 
+void Music::restart() {
+	m_isChanging = true;
+	m_loudness = 0;
+}
+
 void Music::start() {
 	m_isChanging = false;
 	m_metal.reset();

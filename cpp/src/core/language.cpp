@@ -459,6 +459,14 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"{up}: again · ← →: 10 seconds · ↑ ↓: speed · {map}: map · {pause}: exit", "{up}: otra vez · ← →: 10 segundos · ↑ ↓: velocidad · {map}: mapa · {pause}: salir"},
 	{"This recording is from another version of the game: it can't go on from here", "Esta grabación es de otra versión del juego: no puede seguir desde aquí"},
 	{"There are none yet: when you finish a maze, or pause it, choose «Save the recording»", "Aún no hay ninguna: al acabar un laberinto, o en la pausa, elige «Guardar la grabación»"},
+	{"Save as video", "Guardar como vídeo"},
+	{"Making the video", "Haciendo el vídeo"},
+	{"{} left", "quedan {}"},
+	{"{back}: cancel · You can use the computer meanwhile", "{back}: cancelar · Mientras tanto puedes usar el ordenador"},
+	{"Video saved: {}", "Vídeo guardado: {}"},
+	{"The video could not be made", "No se ha podido hacer el vídeo"},
+	{"The video could not be saved: maybe the disk is full", "No se ha podido guardar el vídeo: puede que el disco esté lleno"},
+	{"This recording is from another version of the game: the video stops where it can't go on", "Esta grabación es de otra versión del juego: el vídeo acaba donde no puede seguir"},
 	{"Each recording is a text file: to share one, copy its file into this folder", "Cada grabación es un fichero de texto: para compartir una, copia su fichero en esta carpeta"},
 
 	// Cómo se juega

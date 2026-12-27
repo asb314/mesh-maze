@@ -1,10 +1,7 @@
 #include "net/firewall.h"
 
 #ifdef _WIN32
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
+#include "windows/com.h"
 
 #include <netfw.h>
 
@@ -19,26 +16,6 @@ namespace meshmaze {
 namespace {
 
 constexpr long kAnyProtocol = 256;
-
-struct Releaser {
-	void operator()(IUnknown* object) const { object->Release(); }
-};
-template <typename Interface>
-using Held = std::unique_ptr<Interface, Releaser>;
-
-// Windows habla con sus servicios por COM: hay que encenderlo en cada hilo.
-struct ComLibrary {
-	ComLibrary() : isMine(SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) {}
-	~ComLibrary() {
-		if (isMine) {
-			CoUninitialize();
-		}
-	}
-	ComLibrary(const ComLibrary&) = delete;
-	ComLibrary& operator=(const ComLibrary&) = delete;
-
-	bool isMine;
-};
 
 std::wstring pathOfProgram() {
 	std::wstring path(32768, L'\0');

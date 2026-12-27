@@ -79,7 +79,7 @@ GLuint Bloom::blur(GLuint picture, double aspect) {
 		paint(m_spreadProgram, m_images[i].texture, m_images[i - 1]);
 	}
 	glDisable(GL_BLEND);
-	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	bindScreen();
 	return m_images[0].texture;
 }
 

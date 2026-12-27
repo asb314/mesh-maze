@@ -120,6 +120,17 @@ void checkFrame() {
 	}
 }
 
+static GLuint screen = 0;
+
+void setScreen(GLuint frame) {
+	screen = frame;
+	bindScreen();
+}
+
+void bindScreen() {
+	glBindFramebuffer(GL_FRAMEBUFFER, screen);
+}
+
 OffscreenCanvas::OffscreenCanvas(int imageCount) : m_images(imageCount) {
 	glGetIntegerv(GL_MAX_SAMPLES, &m_mostSamples);
 	glGenFramebuffers(1, &m_frame);
@@ -174,7 +185,7 @@ void OffscreenCanvas::finish(int image, int left, int bottom, int width, int hei
 	const int right = left + width;
 	const int top = bottom + height;
 	glBlitFramebuffer(left, bottom, right, top, left, bottom, right, top, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	bindScreen();
 }
 
 } // namespace meshmaze

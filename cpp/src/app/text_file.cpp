@@ -51,10 +51,10 @@ std::vector<std::string> listTexts(const std::string& folder) {
 	return paths;
 }
 
-std::string findFreePath(const std::string& folder, const std::string& name) {
-	std::string path = folder + name + ".txt";
+std::string findFreePath(const std::string& folder, const std::string& name, const std::string& ending) {
+	std::string path = folder + name + ending;
 	for (int copy = 2; SDL_GetPathInfo(path.c_str(), nullptr); ++copy) {
-		path = folder + name + "-" + std::to_string(copy) + ".txt";
+		path = folder + name + "-" + std::to_string(copy) + ending;
 	}
 	return path;
 }

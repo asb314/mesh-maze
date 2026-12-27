@@ -2,7 +2,7 @@
 // leer el teclado, el ratón y el mando, avanzar el juego y dibujar.
 //
 //     mesh_maze                          jugar
-//     mesh_maze --data progress.txt      guardar el progreso en ese fichero
+//     mesh_maze --data progress.txt      guardar el progreso en ese fichero, y lo demás, también los vídeos, a su lado
 //     mesh_maze --script script.txt      probar el juego con un guion (ver app/script.h)
 //     mesh_maze --local                  jugar en compañía solo dentro de este ordenador, con dos ventanas: así no pregunta el cortafuegos
 #include "app/app.h"
@@ -28,6 +28,7 @@ using namespace meshmaze;
 
 struct Arguments {
 	std::string dataPath;
+	std::string videoFolder;
 	std::string scriptPath;
 	bool isLocal = false;
 };
@@ -55,6 +56,12 @@ Arguments readArguments(int argc, char* argv[]) {
 			}
 			SDL_free(folder);
 		}
+		if (const char* videos = SDL_GetUserFolder(SDL_FOLDER_VIDEOS)) { // donde los busca todo el mundo
+			arguments.videoFolder = std::string(videos) + "Mesh Maze/";
+		}
+	}
+	if (arguments.videoFolder.empty()) {
+		arguments.videoFolder = folderOf(arguments.dataPath) + "videos/";
 	}
 	return arguments;
 }
@@ -85,7 +92,7 @@ void waitForFrame(Uint64& next, double frameSeconds) {
 }
 
 void runGame(SDL_Window* window, const Arguments& arguments) {
-	App app(window, arguments.dataPath, arguments.isLocal);
+	App app(window, arguments.dataPath, arguments.videoFolder, arguments.isLocal);
 	Uint64 next = 0;
 	Uint64 previous = SDL_GetTicksNS();
 	while (app.isRunning()) {
@@ -102,7 +109,7 @@ void runGame(SDL_Window* window, const Arguments& arguments) {
 		if (app.frameLimit() > 0) {
 			waitForFrame(next, 1.0 / app.frameLimit());
 		}
-		if (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) {
+		if ((SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) && !app.isMakingVideo()) {
 			SDL_Delay(50); // minimizada no hay refresco al que esperar: así no gasta procesador
 		}
 	}
@@ -116,7 +123,7 @@ void runScript(SDL_Window* window, const Arguments& arguments) {
 	if (!commands) {
 		fail("Cannot read " + arguments.scriptPath);
 	}
-	App app(window, arguments.dataPath, arguments.isLocal);
+	App app(window, arguments.dataPath, arguments.videoFolder, arguments.isLocal);
 	Script script(*commands);
 	const Script::Actions actions = {
 		[&](const std::string& path) { saveShot(window, path); },

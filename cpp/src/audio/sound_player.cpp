@@ -347,48 +347,84 @@ SoundPlayer::SoundPlayer() : m_airRandom("aire") {
 	m_device = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &stereo);
 	if (m_device == 0) {
 		SDL_Log("No sound: %s", SDL_GetError());
-		return;
 	}
 	for (int sound = 0; sound < kSoundCount; ++sound) {
 		Channel& channel = m_channels[sound];
 		channel = {SDL_CreateAudioStream(&format, nullptr), makeSamples(static_cast<Sound>(sound))};
-		SDL_BindAudioStream(m_device, channel.stream);
 	}
 	for (SDL_AudioStream*& lane : m_lanes) {
 		lane = SDL_CreateAudioStream(&stereo, nullptr);
-		SDL_BindAudioStream(m_device, lane);
 	}
 	m_speech = SDL_CreateAudioStream(&stereo, nullptr);
-	SDL_BindAudioStream(m_device, m_speech);
 	m_echo.fill(std::vector<float>(static_cast<std::size_t>(4 * kRate), 0.0f)); // cuatro segundos
 	m_ambience = SDL_CreateAudioStream(&stereo, nullptr);
-	SDL_BindAudioStream(m_device, m_ambience);
 	// La música la pide SDL cuando le hace falta, desde su propio hilo: así no se corta aunque el juego se
 	// pare un momento. Desde aquí, a m_music solo se le puede cambiar el volumen;
 	// para lo demás, antes hay que parar ese hilo con SDL_LockAudioStream.
 	m_musicStream = SDL_CreateAudioStream(&stereo, nullptr);
 	SDL_SetAudioStreamGetCallback(m_musicStream, feedMusic, &m_music);
-	SDL_BindAudioStream(m_device, m_musicStream);
+	attach();
 }
 
 SoundPlayer::~SoundPlayer() {
-	for (const Channel& channel : m_channels) {
-		SDL_DestroyAudioStream(channel.stream);
+	for (SDL_AudioStream* stream : listStreams()) {
+		SDL_DestroyAudioStream(stream);
 	}
-	for (SDL_AudioStream* lane : m_lanes) {
-		SDL_DestroyAudioStream(lane);
-	}
-	SDL_DestroyAudioStream(m_speech);
-	SDL_DestroyAudioStream(m_ambience);
-	SDL_DestroyAudioStream(m_musicStream);
 	SDL_CloseAudioDevice(m_device);
+}
+
+std::vector<SDL_AudioStream*> SoundPlayer::listStreams() const {
+	std::vector<SDL_AudioStream*> streams = {m_speech, m_ambience, m_musicStream};
+	streams.insert(streams.end(), m_lanes.begin(), m_lanes.end());
+	for (const Channel& channel : m_channels) {
+		streams.push_back(channel.stream);
+	}
+	return streams;
+}
+
+// Corta lo que esté sonando, con sus ecos.
+void SoundPlayer::silence() {
+	for (SDL_AudioStream* stream : listStreams()) {
+		SDL_ClearAudioStream(stream);
+	}
+	for (std::vector<float>& ring : m_echo) {
+		std::fill(ring.begin(), ring.end(), 0.0f);
+	}
+	m_echoLeft = 0;
+	m_current = {};
+}
+
+void SoundPlayer::attach() {
+	silence();
+	std::vector<SDL_AudioStream*> streams = listStreams();
+	if (m_device != 0) {
+		SDL_BindAudioStreams(m_device, streams.data(), static_cast<int>(streams.size()));
+	}
+}
+
+void SoundPlayer::detach() {
+	const SDL_AudioSpec stereo{SDL_AUDIO_F32, 2, kRate};
+	for (SDL_AudioStream* stream : listStreams()) {
+		SDL_UnbindAudioStream(stream);
+		SDL_SetAudioStreamFormat(stream, nullptr, &stereo); // hasta ahora, el de los altavoces
+	}
+	silence();
+	m_music.restart(); // el hilo del sonido ya no la usa
+}
+
+void SoundPlayer::render(float* samples, int count) {
+	std::vector<float> part(2 * static_cast<std::size_t>(count));
+	std::fill(samples, samples + part.size(), 0.0f);
+	for (SDL_AudioStream* stream : listStreams()) {
+		const int bytes = SDL_GetAudioStreamData(stream, part.data(), static_cast<int>(part.size() * sizeof(float)));
+		for (int i = 0; i < bytes / static_cast<int>(sizeof(float)); ++i) {
+			samples[i] += part[i];
+		}
+	}
 }
 
 void SoundPlayer::play(Sound sound) {
 	const Channel& channel = m_channels[static_cast<int>(sound)];
-	if (!channel.stream) {
-		return; // el equipo no tiene sonido
-	}
 	SDL_ClearAudioStream(channel.stream); // si aún sonaba, vuelve a empezar
 	SDL_PutAudioStreamData(channel.stream, channel.samples.data(), static_cast<int>(channel.samples.size() * sizeof(float)));
 	SDL_FlushAudioStream(channel.stream);
@@ -400,15 +436,10 @@ void SoundPlayer::play(Sound sound, const Hearing& hearing) {
 }
 
 void SoundPlayer::playRecording(const std::string& name, const Hearing& hearing, bool isSpeech) {
-	if (m_device != 0) {
-		playFrom(findRecording(name), isSpeech ? kSpeechLoudness : kNoiseLoudness, hearing, isSpeech);
-	}
+	playFrom(findRecording(name), isSpeech ? kSpeechLoudness : kNoiseLoudness, hearing, isSpeech);
 }
 
 void SoundPlayer::playFrom(std::vector<float> samples, double loudness, const Hearing& hearing, bool isSpeech) {
-	if (m_device == 0) {
-		return;
-	}
 	std::vector<float> stereo;
 	stereo.reserve(2 * samples.size());
 	for (float& sample : samples) {
@@ -505,9 +536,6 @@ double SoundPlayer::Bubble::next(Random& random, double rate, double length, dou
 }
 
 void SoundPlayer::updateAmbience(const Ambience& ambience) {
-	if (!m_ambience) {
-		return;
-	}
 	// Mientras persiguen al jugador, la música baja: lo que importa es oír por dónde vienen. Y si alguien habla, también.
 	const bool isQuieter = ambience.isChased || SDL_GetAudioStreamQueued(m_speech) > 0;
 	m_music.setVolume(static_cast<float>(m_musicVolume * (isQuieter ? 0.4 : 1)));
@@ -627,11 +655,9 @@ void SoundPlayer::setMusicVolume(int volume) {
 }
 
 void SoundPlayer::setMusic(MusicStyle style, const std::string& seed) {
-	if (m_musicStream) {
-		SDL_LockAudioStream(m_musicStream);
-		m_music.choose(style, seed);
-		SDL_UnlockAudioStream(m_musicStream);
-	}
+	SDL_LockAudioStream(m_musicStream);
+	m_music.choose(style, seed);
+	SDL_UnlockAudioStream(m_musicStream);
 }
 
 void SoundPlayer::setVolume(int volume) {

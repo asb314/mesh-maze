@@ -388,9 +388,7 @@ void App::buildOptionsMenu() {
 		{tr("Invert up and down"), {}, yesOrNo(settings.invertMouse), apply([](Settings& s, int) {
 			 s.invertMouse = !s.invertMouse;
 		 })},
-		{tr("View"), {}, nameView(settings.view), apply([](Settings& s, int step) {
-			 s.view = cycle(s.view, step, kWallViewCount);
-		 })},
+		viewItem(),
 		{tr("Key lights"), {}, yesOrNo(settings.keyLights), apply([](Settings& s, int) {
 			 s.keyLights = !s.keyLights;
 		 })},
@@ -675,6 +673,14 @@ void App::drawFileCards(const std::function<bool(const std::string&, const Rect&
 			m_canvas.drawTextIn(item.rect, item.label, 18, palette::kTextDim);
 		}
 	}
+}
+
+// Cómo se ven las paredes.
+MenuItem App::viewItem() {
+	return {tr("View"), {}, nameView(m_progress.settings.view), [this](int step) {
+				changeView(step);
+				buildMenu();
+			}};
 }
 
 // El botón de borrar un fichero: hay que pulsarlo dos veces.

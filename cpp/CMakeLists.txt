@@ -180,6 +180,7 @@ add_executable(mesh_maze_tests
 	tests/thing_sound_tests.cpp
 	tests/fragile_tests.cpp
 	tests/music_tests.cpp
+	tests/video_tests.cpp
 	src/audio/calm_tune.cpp
 	src/audio/metal_tune.cpp
 	src/audio/music.cpp
@@ -190,8 +191,9 @@ add_executable(mesh_maze_tests
 	src/render/prop_maker.cpp
 	src/render/reflection.cpp
 	src/render/shape.cpp
+	src/video/video_file.cpp
 )
-target_link_libraries(mesh_maze_tests PRIVATE mesh_maze_core mesh_maze_net)
+target_link_libraries(mesh_maze_tests PRIVATE mesh_maze_core mesh_maze_net $<$<BOOL:${WIN32}>:mfuuid$<SEMICOLON>ole32>)
 target_include_directories(mesh_maze_tests PRIVATE third_party tests)
 target_compile_options(mesh_maze_tests PRIVATE ${MESH_MAZE_WARNINGS})
 # Una prueba busca en el código los textos sin traducir.
@@ -251,6 +253,7 @@ if(MESH_MAZE_BUILD_APP)
 		src/app/floor_map.cpp
 		src/app/recording_library.cpp
 		src/app/replay_screens.cpp
+		src/app/video_screens.cpp
 		src/app/save_screens.cpp
 		src/app/score_screens.cpp
 		src/app/company_screens.cpp
@@ -277,12 +280,15 @@ if(MESH_MAZE_BUILD_APP)
 		src/render/renderer.cpp
 		src/render/shape.cpp
 		src/render/texture_maker.cpp
+		src/video/video_file.cpp
+		src/video/video_picture.cpp
 		${MESH_MAZE_SPRITES}
 		${MESH_MAZE_SOUNDS}
 	)
 	target_link_libraries(mesh_maze PRIVATE mesh_maze_core mesh_maze_net SDL3_ttf::SDL3_ttf SDL3::SDL3 OpenGL::GL PNG::PNG)
 	target_compile_options(mesh_maze PRIVATE ${MESH_MAZE_WARNINGS})
 	if(WIN32)
+		target_link_libraries(mesh_maze PRIVATE mfuuid ole32) # los vídeos; lo demás de Media Foundation se carga al usarlo
 		enable_language(RC)
 		target_sources(mesh_maze PRIVATE assets/mesh_maze.rc) # el icono
 	endif()

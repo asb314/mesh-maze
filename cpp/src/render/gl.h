@@ -138,6 +138,11 @@ private:
 // Falla si no se puede dibujar en el sitio que está puesto ahora.
 void checkFrame();
 
+// Dónde acaba lo que se dibuja: en la ventana, que es la 0, o en la imagen de un vídeo (VideoPicture).
+void setScreen(GLuint frame);
+// Vuelve ahí, después de dibujar en otro sitio.
+void bindScreen();
+
 // Un sitio donde dibujar que no es la ventana. Lo dibujado se guarda en una de sus imágenes, para usarla luego como textura.
 class OffscreenCanvas {
 public:
