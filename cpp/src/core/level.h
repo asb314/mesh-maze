@@ -21,9 +21,10 @@ inline constexpr Material kCellMaterials[] = {
 };
 const char* nameMaterial(Material material); // en el idioma del jugador
 
-// Cómo es el campo, y el paisaje de alrededor: con él cambian la hierba, los setos y los árboles. La nieve lo cubre todo.
-enum class Land { Meadow, Coast, Farm, Jungle, Snow }; // los números son los de shaders.h
-inline constexpr int kLandCount = 5;
+// Cómo es el campo, y el paisaje de alrededor: con él cambian la hierba, los setos y los árboles. La nieve lo cubre todo. En el
+// espacio, el campo es el suelo de la Luna y, si no lo hay, no hay nada debajo: se está en órbita.
+enum class Land { Meadow, Coast, Farm, Jungle, Snow, Space }; // los números son los de shaders.h
+inline constexpr int kLandCount = 6;
 const char* nameLand(Land land); // en el idioma del jugador
 
 // Los que admite un laberinto al azar, contando las arañas, y los que caben en el sombreador de paredes (shaders.h).

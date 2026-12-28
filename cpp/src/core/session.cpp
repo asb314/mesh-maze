@@ -389,7 +389,7 @@ void Session::placeGuards() {
 
 void Session::placeThings(const CornerList& corners) {
 	const std::vector<Prop> props = propsOf(m_blueprint);
-	m_fragileProps = listFragile(layout(), props, m_blueprint.materials);
+	m_fragileProps = listFragile(layout(), props, m_blueprint.materials, m_blueprint.land);
 	std::copy_if(props.begin(), props.end(), std::back_inserter(m_reflectors), [](const Prop& prop) { return isReflective(prop.kind); });
 	std::copy_if(props.begin(), props.end(), std::back_inserter(m_windmills), [](const Prop& prop) { return prop.kind == PropKind::Sails; });
 	m_now.props = props; // aunque después cambien el agua o la luz, los objetos son estos

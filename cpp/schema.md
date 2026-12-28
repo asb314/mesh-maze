@@ -130,9 +130,9 @@ cpp/
 | `render/shaders.h` | los programas de la tarjeta gráfica (GLSL) |
 | `render/renderer.h` | `Scene`, lo que hay que dibujar, y `Renderer`, que lo dibuja en 3D: primero en una imagen aparte, según `DrawQuality`, y luego en la ventana |
 | `render/bloom.h` | `Bloom`, el resplandor de lo que más brilla: lo muy claro de la vista, emborronado, para sumarlo encima |
-| `render/texture_maker.h` | ladrillo, piedra, metal, madera, azulejo, sillares de castillo, hierba, seto, maíz, hojas de selva y hielo, pintados con código. Cada dibujo es un `Pattern`, y `patternOf` dice cuál lleva cada pared, suelo o techo, según el paisaje |
-| `render/prop_maker.h` | la forma de cada objeto, de cada fuente y del marco de cada ventana, con triángulos (`buildProps`) |
-| `render/outdoor_props.h` | lo mismo para el campo, las casas y los castillos: vallas, almenas, barandillas, tejados, setos, hierba, árboles, arbustos, lápidas, paja, estandartes, armaduras, antorchas y lámparas de velas; muelles, murallas en ruinas, maíz, palmeras, nieve, estatuas, muñecos de nieve, mástiles, proas y el eje del molino; y los árboles y rocas de más allá de la valla (`addScenery`) |
+| `render/texture_maker.h` | ladrillo, piedra, metal, madera, azulejo, sillares de castillo, hierba, seto, maíz, hojas de selva, hielo y el casco de una nave, pintados con código. Cada dibujo es un `Pattern`, y `patternOf` dice cuál lleva cada pared, suelo o techo, según el paisaje |
+| `render/prop_maker.h` | la forma de cada objeto, de cada fuente y del marco de cada ventana (en el espacio, `addPorthole`), con triángulos (`buildProps`) |
+| `render/outdoor_props.h` | lo mismo para el campo, las casas y los castillos: vallas, almenas, barandillas, tejados, setos, hierba, árboles, arbustos, lápidas, paja, estandartes, armaduras, antorchas y lámparas de velas; muelles, murallas en ruinas, maíz, palmeras, nieve, estatuas, muñecos de nieve, mástiles, proas y el eje del molino; en el espacio, peñas, pasamanos, y las antenas y los paneles solares de una estación (`addStationGear`); y los árboles y rocas de más allá de la valla (`addScenery`) |
 | `render/figure.h` | los vigilantes, las arañas, los personajes, las armas, los barriles y las chispas: qué hoja de dibujos usa cada uno, y qué dibujo toca y dónde se pone (`placeBoard`) |
 | `render/picture.h` | `Picture`: leer un PNG y agrandarlo sin que se noten los píxeles |
 | `render/sprite_files.h` | los PNG de `assets/sprites`, que van dentro del programa |
@@ -347,8 +347,10 @@ cpp/
 - Las paredes de fuera se dibujan por las dos caras: `listOutdoorWalls` añade las fachadas de lo macizo, y su capa de textura lleva 100 de más, que
   es como sabe el programa de la tarjeta gráfica que les da la luz del día (`getOutdoors`). El cielo es un cubo que se dibuja detrás de todo cuando
   `Scene::hasOutdoors`; las ventanas no llevan entonces paisaje pintado, porque se ve el de verdad.
-- El paisaje (`Land`, la línea `land:` del fichero) es solo cómo se ve: prado, costa, campo de cultivo, selva o nieve. No cambia ninguna regla. De él salen el árbol
+- El paisaje (`Land`, la línea `land:` del fichero) es solo cómo se ve: prado, costa, campo de cultivo, selva, nieve o el espacio. No cambia ninguna regla. De él salen el árbol
   que toca (`treeFor`), el dibujo de setos y paredes (`patternOf`), los remates (`outdoor_props.cpp`) y, en el programa de la tarjeta gráfica (`land`), el suelo y lo que se ve a lo lejos.
+- En el espacio (`Land::Space`) el cielo es otro (`getSpace`, en `render/shaders.h`): estrellas, la Tierra y el sol, sin aire que aclare lo lejano. Si hay campo, es el suelo de la Luna;
+  si no, `groundOutside` da `kNoGround`, y debajo no hay nada.
 - Lo que se mueve fuera se dibuja en cada imagen, en `scene_builder.cpp`: las aspas de los molinos (`addWindmills`, con los que da `Session::windmills`) y la nieve que cae (`addSnowfall`).
 - Los reflejos: `Renderer::draw` dibuja primero, para cada espejo a la vista, el laberinto desde el otro lado del cristal, en
   una imagen aparte del tamaño de la pantalla. Como cada punto cae ahí donde caerá su reflejo, el espejo solo tiene que copiar

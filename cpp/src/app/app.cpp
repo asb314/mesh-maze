@@ -297,14 +297,14 @@ void App::raiseWalls(const Session& session) {
 	const std::vector<Secret>& secrets = session.secrets();
 	const bool hasCracks = std::any_of(secrets.begin(), secrets.end(), [](const Secret& secret) { return secret.isCracked; });
 	for (std::size_t i = 0; i < looks.size(); ++i) {
-		// Una tubería no puede cruzar una pared que sube, ni un lanzaclavos, ni va por el hielo. Y donde hay paredes que caen, una grieta
+		// Una tubería no puede cruzar una pared que sube, ni un lanzaclavos, ni va por el hielo ni por el casco de una nave. Y donde hay paredes que caen, una grieta
 		// de adorno engañaría.
 		const bool hasTrap = std::any_of(blueprint.traps.begin(), blueprint.traps.end(), [&](const TrapPlan& trap) {
 			const Panel wall = panelAt(layout, trap.cell, oppositeOf(trap.direction));
 			return wall.axis == panels[i].axis && wall.corner == panels[i].corner;
 		});
-		const bool isIce = blueprint.land == Land::Snow && (looks[i].low == Material::Tile || looks[i].high == Material::Tile);
-		const bool isPlain = i >= fixed || hasTrap || isIce || (hasCracks && looks[i].detail == Detail::Crack);
+		const bool isSmooth = (blueprint.land == Land::Snow || blueprint.land == Land::Space) && (looks[i].low == Material::Tile || looks[i].high == Material::Tile);
+		const bool isPlain = i >= fixed || hasTrap || isSmooth || (hasCracks && looks[i].detail == Detail::Crack);
 		looks[i].detail = isPlain ? Detail::None : looks[i].detail;
 	}
 	const std::vector<PanelLight> lights = lightPanels(session.layout(), panels, session.plannedLights(), blueprint.gravity);

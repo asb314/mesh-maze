@@ -163,6 +163,10 @@ public:
 			if (!sneakTo(trigger.plan.cell)) {
 				return false;
 			}
+			const auto isItsLever = [&](const Lock& lock) { return lock.isLever && !lock.isOpen && lock.keyCell == m_session.currentCell(); };
+			if (std::any_of(m_session.locks().begin(), m_session.locks().end(), isItsLever)) {
+				m_session.push();
+			}
 			for (int frame = 0; frame < 240; ++frame) {
 				m_session.step({0.001, 0, false, false}, kFrame); // mientras se levanta
 			}
@@ -854,6 +858,22 @@ private:
 		return isDeep(waters[from]) || isDeep(waters[to]) ? swimTo(from, to) : walkTo(from, to);
 	}
 
+	// Por un pasadizo bajo inundado, pegado al suelo: si no, se choca con lo alto de la boca.
+	bool diveTo(int cell) {
+		const Vec3 target = centerOf(m_session.maze().cellOf(cell)) - Vec3{0, 0.27, 0};
+		return repeat(
+			[&] {
+				PlayerInput input;
+				const double rise = target[1] - m_session.position()[1];
+				input.up = rise > 0.03;
+				input.down = rise < -0.03;
+				input.forward = !input.up && !input.down && face(target[0], target[2]) > 0.03 ? 1 : 0;
+				return input;
+			},
+			[&] { return length(target - m_session.position()) < 0.06; }
+		);
+	}
+
 	// Para cambiar de piso se pone antes a la altura de la trampilla: es estrecha.
 	bool swimTo(int from, int to) {
 		const Cell before = m_session.maze().cellOf(from);
@@ -865,7 +885,7 @@ private:
 			return false;
 		}
 		if (isDeep(m_session.now().waters[to])) {
-			return flyTo(to);
+			return m_session.walls().isLow(from) || m_session.walls().isLow(to) ? diveTo(to) : flyTo(to);
 		}
 		const double x = cell[0] + 0.2;
 		return walkToPoint(x, m_session.position()[2]) && walkToPoint(x, cell[2] + 0.2);

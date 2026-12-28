@@ -810,7 +810,7 @@ floor 2
 - Optional lines: `author:`, who made it; `tip:`, the tip shown at the start; `seed:`, which decides the cracks, the objects, the harmless
   characters and the random walks; and one `walls 1` block per floor, with one letter per cell: `B` brick, `S`
   stone, `M` metal, `W` wood, `T` tile, `C` castle and `.` plain; and, [outdoors](#outdoors), `F` field and `A` open air.
-- `land: coast`, `farm`, `jungle` or `snow` changes the [landscape](#outdoors). Without it, it is a meadow.
+- `land: coast`, `farm`, `jungle`, `snow` or `space` changes the [landscape](#outdoors). Without it, it is a meadow.
 - For the dark, a `lights 1` block per floor, also with one letter per cell: `.` lit, `-` dim, `x` dark and
   `~` where [the lamps fail](#failing-lamps). The floors without it are lit.
 - For the [burning floor](#burning-floor), a `ground 1` block per floor: `~` burns and `.` does not.
@@ -826,7 +826,7 @@ floor 2
   `n` is low and `.` is neither.
 - To place the objects yourself, an `objects` block with one per line: `picture 3,1,2 north 5` is the kind, the
   cell (column, floor and row), the wall and, if you want, the model. The kinds are `barrel`, `crate`, `plant`,
-  `vine`, `vase`, `shelf`, `picture`, `mirror`, `tree`, `bush`, `banner`, `armor`, `hay`, `statue`, `snowman`, `prow`, `sails`, `outlet` (a drainpipe) and `sconce`; and, with `down` and `up` instead of a
+  `vine`, `vase`, `shelf`, `picture`, `mirror`, `tree`, `bush`, `banner`, `armor`, `hay`, `bed`, `statue`, `snowman`, `prow`, `sails`, `outlet` (a drainpipe) and `sconce`; and, with `down` and `up` instead of a
   wall, `drain` (a sewer cover), `puddle`, `tombstone`, `mast` and `lamp`. Models 1 to 3 of `sconce` and `lamp` are lit, 4 to 6 are off, and 7 to 9 are [loose](#loose-lamps). An
   empty block means no objects; without the block, they are placed by themselves.
 - For the [sounds](#sounds-and-music), a `sounds` block with one per line: `bell 3,1,2 16 sometimes` is the kind, the cell, from how many steps it is
@@ -1662,8 +1662,9 @@ see beyond the fence and through the windows, and some of the walls:
 | Farmland | `land: farm` | corn instead of hedges, poplars and autumn oaks, and plowed fields as far as the hills |
 | Jungle | `land: jungle` | big leaves instead of hedges, palms and thick forest. Open air ends in broken walls with moss |
 | Snow | `land: snow` | snow on the ground, the hedges and the pines, and it snows. The tile walls are ice, for a cave |
+| Outer space | `land: space` | black sky, stars, the sun and the Earth. With fields you are on the Moon: gray dust, craters, and rocks instead of hedges and trees. Without them you are in orbit, with nothing below, and there are handrails where the open air ends. The tile walls are the white hull of a ship, its windows are of steel, and the roofs have aerials and solar panels |
 
-There are more objects for these places, and they fit in any of them. A statue and a snowman stand against a wall. The mast needs the open sky above. The prow and
+There are more objects for these places, and they fit in any of them. A statue and a snowman stand against a wall, and so does a bed: three are from a hospital, with bars and wheels, and three are of wood. The mast needs the open sky above. The prow and
 the sails go on the outside of a wall that looks onto the open air: the first makes a ship out of a wooden house, and the second, with four blades that turn, a windmill out of a tower.
 
 To see one done, open L8M01 as text: it is `kCastleDrawing`, and the others come after it, in `src/core/handmade_levels.cpp`. Which cells are outdoors, and what there is between them, is in

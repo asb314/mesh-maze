@@ -189,6 +189,9 @@ double groundOutside(const Blueprint& plan) {
 			sea = std::max<double>(sea, floor + 1);
 		}
 	}
+	if (plan.land == Land::Space && field == kFarBelow) {
+		return kNoGround;
+	}
 	return plan.land != Land::Coast || field == kFarBelow ? field : sea > kFarBelow ? sea : field - kBeach;
 }
 

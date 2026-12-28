@@ -42,7 +42,8 @@ Panel lowWallAt(const Maze& layout, const Railing& railing); // el murete de una
 Material materialUnder(const Maze& layout, const std::vector<Material>& materials, int cell);
 
 // A qué altura está el campo; el paisaje sigue desde ahí. Sin campo, por debajo de todo. En la costa, lo que hay alrededor es el mar: llega a
-// donde la de las celdas inundadas que haya al aire libre o, si no hay ninguna, un poco por debajo de la playa.
+// donde la de las celdas inundadas que haya al aire libre o, si no hay ninguna, un poco por debajo de la playa. En órbita no hay suelo: kNoGround.
+inline constexpr double kNoGround = -1000; // también en shaders.h
 double groundOutside(const Blueprint& plan);
 
 } // namespace meshmaze

@@ -198,6 +198,40 @@ void addVase(Shape& shape, int variant) {
 	});
 }
 
+// Una cama, a lo largo de la pared: de hospital, con barrotes y ruedas, o de madera.
+void addBed(Shape& shape, int variant) {
+	constexpr Color kBlankets[] = {{0.55, 0.72, 0.68}, {0.8, 0.82, 0.86}, {0.36, 0.5, 0.68}, {0.6, 0.18, 0.16}, {0.2, 0.32, 0.2}, {0.62, 0.5, 0.32}};
+	constexpr Color kSheet = {0.88, 0.88, 0.85};
+	constexpr double kHalfLong = 0.2;
+	constexpr double kHalfWide = 0.078;
+	constexpr double kMiddle = 0.084; // lo que se aparta de la pared
+	constexpr double kFrame = 0.09;	  // a qué altura va el somier
+	const bool isHospital = variant < 3;
+	const Color frame = isHospital ? Color{0.78, 0.8, 0.82} : Color{0.42, 0.26, 0.14};
+	shape.box({0, kFrame, kMiddle}, {kHalfLong, 0.012, kHalfWide}, 0, shade(frame, 0.8));
+	shape.box({0, kFrame + 0.03, kMiddle}, {kHalfLong - 0.008, 0.02, kHalfWide - 0.004}, 0, kSheet); // el colchón
+	shape.box({0.05, kFrame + 0.036, kMiddle}, {0.142, 0.019, kHalfWide}, 0, kBlankets[variant % 6]);
+	shape.box({-0.085, kFrame + 0.054, kMiddle}, {0.018, 0.005, kHalfWide}, 0, kSheet); // el embozo
+	shape.box({-0.148, kFrame + 0.06, kMiddle}, {0.034, 0.014, 0.055}, 0, shade(kSheet, 1.08));
+	for (const int end : {-1, 1}) {
+		const double top = end < 0 ? 0.23 : 0.17; // la cabecera es más alta
+		for (const int side : {-1, 1}) {
+			shape.box({end * kHalfLong, top / 2, kMiddle + side * 0.07}, {0.007, top / 2, 0.007}, 0, frame);
+			if (isHospital) {
+				shape.ball({end * kHalfLong, 0.012, kMiddle + side * 0.07}, {0.014, 0.012, 0.008}, {0.12, 0.12, 0.13});
+			}
+		}
+		if (isHospital) {
+			shape.box({end * kHalfLong, top, kMiddle}, {0.007, 0.007, 0.077}, 0, frame);
+			for (const double across : {-0.035, 0.0, 0.035}) {
+				shape.box({end * kHalfLong, (kFrame + top) / 2, kMiddle + across}, {0.004, (top - kFrame) / 2, 0.004}, 0, frame);
+			}
+		} else {
+			shape.box({end * kHalfLong, (kFrame + top) / 2, kMiddle}, {0.006, (top - kFrame) / 2, 0.066}, 0, shade(frame, 1.15));
+		}
+	}
+}
+
 // Una estantería con libros de todos los colores.
 void addShelf(Shape& shape, int variant, Random& random) {
 	constexpr Color kWoods[] = {{0.5, 0.31, 0.17}, {0.36, 0.21, 0.12}};
@@ -680,6 +714,30 @@ void addWindow(Shape& shape, Material material, bool hasGlass) {
 	}
 }
 
+// Y en una nave, que son todas iguales: un marco de acero con las esquinas cortadas, y sus tornillos.
+void addPorthole(Shape& shape) {
+	constexpr Color kSteel = {0.36, 0.39, 0.44};
+	constexpr double kDepth = 0.03;
+	constexpr double kHalfWidth = (kWindowTo - kWindowFrom) / 2;
+	constexpr double kHalfHeight = (kWindowHigh - kWindowLow) / 2;
+	constexpr double kMiddle = (kWindowHigh + kWindowLow) / 2;
+	constexpr double kCut = 0.09;
+	constexpr double kWide = 0.02;
+	for (const int side : {-1, 1}) {
+		shape.box({side * (kHalfWidth + kWide), kMiddle, kDepth / 2}, {kWide, kHalfHeight + 2 * kWide, kDepth / 2}, 0, kSteel);
+		shape.box({0, kMiddle + side * (kHalfHeight + kWide), kDepth / 2}, {kHalfWidth, kWide, kDepth / 2}, 0, shade(kSteel, 0.94));
+		for (const int end : {-1, 1}) {
+			const Vec3 corner = {side * kHalfWidth, kMiddle + end * kHalfHeight, kDepth};
+			const Vec3 aside = corner - Vec3{side * kCut, 0, 0};
+			const Vec3 along = corner - Vec3{0, end * kCut, 0};
+			const Vec3 back = {0, 0, -kDepth};
+			shape.quad(corner, aside, along, corner, shade(kSteel, 1.08));
+			shape.quad(aside, along, along + back, aside + back, shade(kSteel, 0.7)); // el canto
+			shape.ball(corner + Vec3{side * kWide, end * kWide, 0}, {0.009, 0.009, 0.006}, shade(kSteel, 1.6));
+		}
+	}
+}
+
 // Lo que queda en el suelo de un objeto roto: tablas o trozos de jarrón o de espejo.
 void addScraps(Shape& shape, const Prop& prop, Random& random) {
 	const bool isMirror = prop.kind == PropKind::Mirror;
@@ -707,7 +765,7 @@ std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& br
 		Shape shape(values, frameOf(plan.layout, prop), {light});
 		Shape glass(values, frameOf(plan.layout, prop), {isLit(prop) ? ownLight : light});
 		const bool isCastle = materialUnder(plan.layout, plan.materials, prop.cell) == Material::Castle; // antorchas en vez de apliques, y velas en vez de lámparas
-		const bool isMetal = plan.materials[prop.cell] == Material::Metal; // bidones en vez de barriles, y cajas de chapa
+		const bool isMetal = hasMetalCrates(plan.materials[prop.cell], plan.land); // bidones en vez de barriles, y cajas de chapa
 		Random random("objeto:" + std::to_string(prop.cell) + ":" + std::to_string(prop.variant)); // las hojas, distintas en cada uno
 		if (std::find(broken.begin(), broken.end(), prop) != broken.end()) {
 			if (prop.kind != PropKind::Mirror) {
@@ -737,6 +795,9 @@ std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& br
 		case PropKind::Shelf:
 			addShelf(shape, prop.variant, random);
 			break;
+		case PropKind::Bed:
+			addBed(shape, prop.variant);
+			break;
 		case PropKind::Picture:
 			addPicture(shape, prop.variant);
 			break;
@@ -759,8 +820,10 @@ std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& br
 				return beyond >= 0 && spaces[beyond] == Space::Inside;
 			};
 			const bool isIndoors = spaces[prop.cell] != Space::Open;
-			const int variant = isIndoors || isWalled(prop.wall) || isWalled(aside) ? kSlimTree : prop.variant;
-			addTree(shape, {0, 0, 0.09}, isIndoors ? 0.66 : 1.05, variant, random);
+			const bool isTight = isIndoors || isWalled(prop.wall) || isWalled(aside);
+			const int variant = isTight && prop.variant != kBoulder ? kSlimTree : prop.variant;
+			const double size = !isTight ? 1.05 : variant == kBoulder ? 0.2 : isIndoors ? 0.66 : 1.05; // una peña grande se metería en la pared
+			addTree(shape, {0, 0, 0.09}, size, variant, random);
 			break;
 		}
 		case PropKind::Bush:
@@ -835,7 +898,11 @@ std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& br
 			frame.origin[1] = maze.cellOf(window.cell)[1];
 			frame.out = isBeyond ? frame.out * -1 : frame.out;
 			Shape shape(values, frame, {lightIn(cell)});
-			addWindow(shape, plan.materials[cell], window.hasGlass);
+			if (plan.land == Land::Space) {
+				addPorthole(shape);
+			} else {
+				addWindow(shape, plan.materials[cell], window.hasGlass);
+			}
 		}
 	}
 	addScenery(values, plan);

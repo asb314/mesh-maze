@@ -8,6 +8,7 @@
 #include <functional>
 #include <iterator>
 #include <limits>
+#include <numbers>
 #include <utility>
 
 namespace meshmaze {
@@ -588,6 +589,39 @@ SurfaceFunction makeIce(Random& random) {
 	};
 }
 
+// Una nave: planchas blancas con tornillos. Una de cada cuatro va partida en dos, y otra tiene una rejilla.
+SurfaceFunction makeHull(Random& random) {
+	constexpr int plates = 2; // por lado
+	const std::vector<double> tones = randomValues(random, plates * plates + 1);
+	const FractalNoise dirt(random, 4, 4);
+	const FractalNoise grain(random, 48, 2);
+	return [=](double u, double v) {
+		const int column = static_cast<int>(u * plates);
+		const int row = static_cast<int>(v * plates);
+		const int plate = column + row * plates;
+		const double alongX = u * plates - column;
+		const double alongY = v * plates - row;
+		const double edgeX = std::min(alongX, 1 - alongX);
+		const double edgeY = std::min(alongY, 1 - alongY);
+		const bool isLower = plate == 1 && alongY > 0.5;
+		const double split = plate == 1 ? std::abs(alongY - 0.5) : 1;
+		const double seam = std::min({edgeX, edgeY, split});
+		const double body = smooth(0.006, 0.02, seam); // 0 en la junta, 1 en la plancha
+		const double screwDistance = std::hypot(edgeX - 0.07, edgeY - 0.07) / 0.018;
+		const double screw = 1 - smooth(0.7, 1, screwDistance);
+		const bool isVent = plate == 2 && edgeX > 0.2 && edgeY > 0.28;
+		const double slot = isVent ? smooth(-0.35, 0.35, std::sin(2 * std::numbers::pi * alongY * 14)) : 1; // las ranuras de la rejilla
+		const double stained = 0.12 * smooth(0.45, 0.75, dirt(u, v)) + 0.04 * grain(u, v);
+		const Color white = mixColor({0.66, 0.69, 0.73}, {0.82, 0.84, 0.86}, tones[isLower ? plates * plates : plate]);
+		return Surface{
+			0.6 * body - 0.4 * (1 - slot) + 0.12 * screw,
+			mixColor({0.13, 0.15, 0.18}, white * (1 - stained - 0.35 * screw), body * (0.25 + 0.75 * slot)),
+			0.55 * body * slot,
+			seam / plates,
+		};
+	};
+}
+
 } // namespace
 
 int patternOf(Material material, int axis, Land land) {
@@ -601,11 +635,11 @@ int patternOf(Material material, int axis, Land land) {
 	case Material::Wood:
 		return static_cast<int>(Pattern::Wood);
 	case Material::Tile:
-		return static_cast<int>(land == Land::Snow ? Pattern::Ice : Pattern::Tile);
+		return static_cast<int>(land == Land::Snow ? Pattern::Ice : land == Land::Space ? Pattern::Hull : Pattern::Tile);
 	case Material::Castle:
 		return static_cast<int>(Pattern::Castle);
 	case Material::Field:
-		return static_cast<int>(axis == 1 ? Pattern::Grass : land == Land::Farm ? Pattern::Corn : land == Land::Jungle || land == Land::Coast ? Pattern::Fronds : Pattern::Hedge);
+		return static_cast<int>(axis == 1 ? Pattern::Grass : land == Land::Space ? Pattern::Stone : land == Land::Farm ? Pattern::Corn : land == Land::Jungle || land == Land::Coast ? Pattern::Fronds : Pattern::Hedge);
 	case Material::Plain:
 	case Material::Mixed:
 	case Material::OpenAir:
@@ -625,6 +659,7 @@ TextureImage makeTexture(Pattern pattern, int size) {
 		{"brick", makeBrick, 0.022}, {"stone", makeStone, 0.035}, {"metal", makeMetal, 0.018}, {"wood", makeWood, 0.014},
 		{"tile", makeTile, 0.012}, {"castle", makeCastle, 0.03}, {"grass", makeGrass, 0.012}, {"hedge", makeHedge, 0.03},
 		{"corn", makeCorn, 0.03}, {"fronds", makeFronds, 0.035}, {"ice", makeIce, 0.02},
+		{"hull", makeHull, 0.012},
 	};
 	static_assert(std::size(kRecipes) == kPatternCount);
 	const Recipe& recipe = kRecipes[static_cast<int>(pattern)];

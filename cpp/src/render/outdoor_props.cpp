@@ -167,6 +167,47 @@ void addFence(Shape& shape, Random& random) {
 	}
 }
 
+// En el espacio, un pasamanos de tubo, con franjas para no perderlo de vista. `foot` es la altura a la que empiezan los postes.
+void addHandrail(Shape& shape, double foot) {
+	constexpr Color kTube = {0.8, 0.82, 0.86};
+	constexpr Color kStripe = {0.95, 0.5, 0.1};
+	constexpr double kTop = 0.46;
+	for (const double along : {-0.4, 0.0, 0.4}) {
+		addLimb(shape, {along, foot, 0}, {along, kTop, 0}, 0.009, 0.009, shade(kTube, 0.75));
+	}
+	for (const double height : {(foot + kTop) / 2, kTop}) {
+		for (int part = 0; part < 6; ++part) {
+			addLimb(shape, {part / 6.0 - 0.5, height, 0}, {(part + 1) / 6.0 - 0.5, height, 0}, 0.012, 0.012, height == kTop && part % 2 == 0 ? kStripe : kTube);
+		}
+	}
+}
+
+// Una peña de la Luna: unas cuantas bolas achatadas, medio enterradas.
+void addBoulder(Shape& shape, const Vec3& base, double size, Random& random) {
+	const Color stone = shade({0.47, 0.46, 0.45}, 0.8 + 0.35 * random.next());
+	const double rise = size < 0.5 ? 1.05 : 0.35; // las pequeñas no se hunden en el suelo
+	for (int part = 0; part < 4; ++part) {
+		const double share = part == 0 ? 1 : 0.3 + 0.35 * random.next();
+		const double turn = 2 * kPi * random.next();
+		const double reach = part == 0 ? 0 : 0.2 * size;
+		const Vec3 half = Vec3{0.24 + 0.06 * random.next(), 0.2 + 0.1 * random.next(), 0.24 + 0.06 * random.next()} * (share * size);
+		shape.ball(base + Vec3{reach * std::cos(turn), rise * half[1], reach * std::sin(turn)}, half, shade(stone, 0.85 + 0.3 * random.next()));
+	}
+}
+
+// Lo alto de un muro de roca, en la Luna. Y si está suelto, sus dos cantos.
+void addRockTop(Shape& shape, bool isLoose, Random& random) {
+	constexpr Color kRock = {0.45, 0.44, 0.43};
+	for (int part = 0; part < 7; ++part) {
+		const Vec3 half = {0.09 + 0.05 * random.next(), 0.05 + 0.05 * random.next(), 0.055 + 0.03 * random.next()};
+		shape.ball({(part + 0.5) / 7 - 0.5, 0.97, 0.01 * spread(random)}, half, shade(kRock, 0.75 + 0.45 * random.next()));
+	}
+	for (int part = 0; part < 14 && isLoose; ++part) {
+		const double tall = 0.07 + 0.04 * random.next();
+		shape.ball({part % 2 == 0 ? 0.5 : -0.5, (part / 2 + 0.5) / 7, 0}, {0.05, tall, 0.06}, shade(kRock, 0.75 + 0.45 * random.next()));
+	}
+}
+
 Color stoneOf(Material material) {
 	switch (material) {
 	case Material::Brick:
@@ -323,6 +364,10 @@ void addHedgeTop(Shape& shape, bool isLoose, Land land, Random& random) {
 		addSnowTop(shape, random);
 		return;
 	}
+	if (land == Land::Space) {
+		addRockTop(shape, isLoose, random);
+		return;
+	}
 	constexpr Color kLeaf = {0.24, 0.42, 0.13};
 	shape.box({0, 0.965, 0}, {0.53, 0.05, 0.06}, 0, shade(kLeaf, 0.6));
 	addLeaves(shape, {0, 0.98, 0}, {0.53, 0.05, 0.07}, 60, 0.024, kLeaf, random);
@@ -334,11 +379,17 @@ void addHedgeTop(Shape& shape, bool isLoose, Land land, Random& random) {
 	}
 }
 
-// Matas de hierba y alguna flor, repartidas por la celda. En la nieve no asoma nada; en la arena, poco, y en la selva, más y más altas.
+// Matas de hierba y alguna flor, repartidas por la celda. En la nieve no asoma nada; en la arena, poco; en la selva, más y más altas, y en la Luna,
+// solo piedras.
 void addGrass(Shape& shape, const Vec3& corner, Land land, Random& random) {
 	constexpr Color kFlowers[] = {{0.95, 0.9, 0.85}, {0.95, 0.78, 0.2}, {0.62, 0.4, 0.8}, {0.85, 0.25, 0.22}};
-	constexpr Color kBlades[] = {{0.4, 0.56, 0.2}, {0.62, 0.62, 0.36}, {0.72, 0.6, 0.27}, {0.2, 0.44, 0.14}, {0, 0, 0}}; // una por Land
-	constexpr int kCounts[] = {7, 2, 8, 9, 0};
+	constexpr Color kBlades[] = {{0.4, 0.56, 0.2}, {0.62, 0.62, 0.36}, {0.72, 0.6, 0.27}, {0.2, 0.44, 0.14}, {0, 0, 0}, {0, 0, 0}}; // una por Land
+	constexpr int kCounts[] = {7, 2, 8, 9, 0, 0};
+	for (int stone = 0; stone < 5 && land == Land::Space; ++stone) {
+		const double size = 0.006 + 0.016 * random.next();
+		const Vec3 foot = corner + Vec3{0.08 + 0.84 * random.next(), 0.3 * size, 0.08 + 0.84 * random.next()};
+		shape.ball(foot, {size, 0.7 * size, 0.8 * size}, shade({0.5, 0.49, 0.48}, 0.7 + 0.5 * random.next()));
+	}
 	const int tufts = kCounts[static_cast<int>(land)];
 	const double size = land == Land::Jungle ? 1.7 : 1;
 	const double flowers = land == Land::Meadow ? 0.22 : land == Land::Jungle ? 0.12 : 0;
@@ -553,7 +604,9 @@ void addHay(Shape& shape, int variant, Random& random) {
 void addTree(Shape& shape, const Vec3& base, double size, int variant, Random& random) {
 	constexpr Color kGreens[] = {{0.27, 0.45, 0.14}, {0.38, 0.5, 0.15}};
 	constexpr Color kDarks[] = {{0.13, 0.32, 0.17}, {0.2, 0.36, 0.2}};
-	if (variant == kDeadTree) {
+	if (variant == kBoulder) {
+		addBoulder(shape, base, size, random);
+	} else if (variant == kDeadTree) {
 		addDeadTree(shape, base, size, random);
 	} else if (variant == kSlimTree) {
 		addCypress(shape, base, size, {0.15, 0.32, 0.14}, random);
@@ -605,6 +658,54 @@ void addRocks(Shape& shape, const Blueprint& plan, double sea, Random& random) {
 	}
 }
 
+// Lo que lleva una estación espacial encima de sus módulos: paneles solares, antenas y radiadores.
+void addStationGear(Shape& shape, const Blueprint& plan, const std::vector<Space>& spaces, Random& random) {
+	constexpr Color kMetal = {0.72, 0.74, 0.78};
+	constexpr Color kCells = {0.1, 0.16, 0.42};
+	const Maze& maze = plan.layout;
+	const auto isFree = [&](int cell) { return cell < 0 || (spaces[cell] == Space::Open && !maze.isInUse(cell)); };
+	for (int cell = 0; cell < maze.cellCount(); ++cell) {
+		const int above = maze.neighborOf(cell, Up);
+		if (spaces[cell] != Space::Inside || !maze.isInUse(cell) || !isFree(above)) {
+			continue;
+		}
+		const Vec3 foot = centerOf(maze.cellOf(cell)) + Vec3{0, 0.5, 0};
+		const double kind = random.next();
+		const bool isWide = above < 0 || (isFree(maze.neighborOf(above, East)) && isFree(maze.neighborOf(above, West)));
+		if (kind < 0.22 && isWide) { // dos alas de paneles, inclinadas hacia el sol
+			addLimb(shape, foot, foot + Vec3{0, 0.42, 0}, 0.025, 0.02, kMetal);
+			for (const int side : {-1, 1}) {
+				const Vec3 along = {0.32 * side, 0, 0};
+				const Vec3 deep = {0, 0.1, -0.17};
+				const Vec3 middle = foot + Vec3{0, 0.42, 0} + along * 0.25;
+				addLimb(shape, foot + Vec3{0, 0.42, 0}, middle + along * 3, 0.012, 0.012, kMetal);
+				for (int part = 0; part < 3; ++part) {
+					const Vec3 from = middle + along * (part + 0.04) + Vec3{0, 0.014, 0};
+					const Vec3 to = middle + along * (part + 0.96) + Vec3{0, 0.014, 0};
+					shape.quad(from - deep, to - deep, to + deep, from + deep, shade(kCells, 0.85 + 0.3 * random.next()), shade(kCells, 1.7));
+				}
+			}
+		} else if (kind < 0.36) { // una antena de plato
+			const Vec3 top = foot + Vec3{0, 0.24, 0};
+			addLimb(shape, foot, top, 0.022, 0.018, kMetal);
+			shape.lathe(top, {{{0.02, 0}, {0.13, 0.035}, kMetal}, {{0.13, 0.035}, {0.2, 0.1}, shade(kMetal, 1.15)}, {{0.19, 0.1}, {0.02, 0.03}, shade(kMetal, 0.7)}});
+			addLimb(shape, top, top + Vec3{0, 0.2, 0}, 0.008, 0.004, shade(kMetal, 0.8));
+		} else if (kind < 0.52) { // un mástil con su luz
+			const double tall = 0.35 + 0.35 * random.next();
+			addLimb(shape, foot, foot + Vec3{0, tall, 0}, 0.014, 0.006, kMetal);
+			shape.box(foot + Vec3{0, 0.7 * tall, 0}, {0.1, 0.006, 0.006}, 0.7 * spread(random), kMetal);
+			shape.ball(foot + Vec3{0, tall, 0}, {0.018, 0.018, 0.018}, {1, 0.25, 0.15});
+		} else if (kind < 0.8) { // una caja con aletas
+			const double turn = random.next() < 0.5 ? 0 : kPi / 2;
+			shape.box(foot + Vec3{0, 0.05, 0}, {0.26, 0.05, 0.18}, turn, shade(kMetal, 0.85 + 0.2 * random.next()));
+			for (int fin = 0; fin < 5; ++fin) {
+				const double at = 0.1 * (fin - 2);
+				shape.box(foot + Vec3{turn == 0 ? at : 0, 0.12, turn == 0 ? 0 : at}, {0.008, 0.03, 0.15}, turn, shade(kMetal, 0.6));
+			}
+		}
+	}
+}
+
 void addScenery(std::vector<float>& values, const Blueprint& plan) {
 	const Maze& maze = plan.layout;
 	if (!hasOutdoors(plan.materials)) {
@@ -629,7 +730,9 @@ void addScenery(std::vector<float>& values, const Blueprint& plan) {
 		}
 		Shape shape(values, frameAt(railing.cell, railing.direction), tail);
 		const bool isHouse = railing.material == Material::Wood || railing.material == Material::Brick || railing.material == Material::Tile || railing.material == Material::Plain;
-		if (railing.isBattlement && isHouse) {
+		if (plan.land == Land::Space) {
+			addHandrail(shape, railing.isBattlement ? kRailHeight : 0);
+		} else if (railing.isBattlement && isHouse) {
 			addBalustrade(shape, random);
 		} else if (railing.isBattlement && plan.land == Land::Coast) {
 			addQuayEdge(shape, stoneOf(railing.material));
@@ -643,7 +746,10 @@ void addScenery(std::vector<float>& values, const Blueprint& plan) {
 	}
 	Shape world(values, {}, tail);
 	const RoofPlan roofs = {maze, plan.materials, spaces};
-	for (int cell = 0; cell < maze.cellCount(); ++cell) {
+	if (plan.land == Land::Space) {
+		addStationGear(world, plan, spaces, random);
+	}
+	for (int cell = 0; cell < maze.cellCount() && plan.land != Land::Space; ++cell) { // allí, los tejados son planos
 		if (roofs.has(cell)) {
 			addRoof(world, roofs, cell, random);
 		}
@@ -665,8 +771,8 @@ void addScenery(std::vector<float>& values, const Blueprint& plan) {
 			for (const double side : {0.28, 0.72}) {
 				const Vec3 foot = corner + Vec3{side, 0, 0.3 + 0.4 * random.next()};
 				const int variant = random.below(4);
-				const bool isDead = isNight && variant < 2; // de noche dan más miedo
-				addTree(world, foot, 0.95 + 0.4 * random.next(), isDead ? kDeadTree : isWalled ? kSlimTree : treeFor(plan.land, variant), random);
+				const bool isDead = isNight && variant < 2 && plan.land != Land::Space; // de noche dan más miedo
+				addTree(world, foot, 0.95 + 0.4 * random.next(), isDead ? kDeadTree : isWalled && plan.land != Land::Space ? kSlimTree : treeFor(plan.land, variant), random);
 			}
 			continue;
 		}
@@ -688,7 +794,7 @@ void addScenery(std::vector<float>& values, const Blueprint& plan) {
 			}
 		}
 	}
-	// Alrededor del laberinto, un bosque poco espeso o, en la costa, el mar.
+	// Alrededor del laberinto, un bosque poco espeso o, en la costa, el mar. En la Luna, peñas.
 	const double ground = groundOutside(plan);
 	if (plan.land == Land::Coast) {
 		addRocks(world, plan, ground, random);

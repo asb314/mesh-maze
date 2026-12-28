@@ -15,7 +15,7 @@ const char* nameMaterial(Material material) {
 }
 
 const char* nameLand(Land land) {
-	const char* names[] = {tr("Meadow"), tr("Coast"), tr("Farmland"), tr("Jungle"), tr("Snow")};
+	const char* names[] = {tr("Meadow"), tr("Coast"), tr("Farmland"), tr("Jungle"), tr("Snow"), tr("Outer space")};
 	static_assert(std::size(names) == kLandCount);
 	return names[static_cast<int>(land)];
 }

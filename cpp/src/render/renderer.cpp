@@ -23,7 +23,7 @@ constexpr float kGlowStrength = 2.0f; // cuánto se nota el resplandor
 
 // El material de cada dibujo de la pila, para pintarlo de su color.
 constexpr Material kPatternMaterials[] = {
-	Material::Brick, Material::Stone, Material::Metal, Material::Wood, Material::Tile, Material::Castle, Material::Field, Material::Field, Material::Field, Material::Field, Material::Tile,
+	Material::Brick, Material::Stone, Material::Metal, Material::Wood, Material::Tile, Material::Castle, Material::Field, Material::Field, Material::Field, Material::Field, Material::Tile, Material::Tile,
 };
 static_assert(std::size(kPatternMaterials) == kPatternCount);
 constexpr double kSkySide = 100; // la mitad del cubo en el que se pinta el cielo; menos de kFar, contando las esquinas

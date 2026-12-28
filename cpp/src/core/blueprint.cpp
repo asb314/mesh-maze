@@ -404,6 +404,9 @@ std::vector<Prop> propsOf(const Blueprint& blueprint) {
 	}
 	std::vector<Prop> props = placeProps(blueprint.layout, blueprint.materials, blueprint.seed);
 	for (Prop& prop : props) {
+		if (blueprint.land == Land::Space) { // allí no crece nada fuera, ni hay jarrones
+			prop.kind = prop.kind == PropKind::Bush ? PropKind::Tree : prop.kind == PropKind::Vase ? PropKind::Crate : prop.kind;
+		}
 		prop.variant = prop.kind == PropKind::Tree ? treeFor(blueprint.land, prop.variant) : prop.variant;
 	}
 	placeFixtures(props, blueprint.layout, blueprint.materials, blueprint.lights, blueprint.seed);

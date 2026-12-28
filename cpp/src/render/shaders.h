@@ -125,6 +125,7 @@ const int COAST = 1;
 const int FARM = 2;
 const int JUNGLE = 3;
 const int SNOW = 4;
+const int SPACE = 5; // el campo es la Luna; sin campo, se está en órbita
 const vec3 SNOW_COLOR = vec3(0.86, 0.91, 1.0);
 const vec3 SNOW_LIMIT = vec3(0.83, 0.85, 0.88); // con más, tanta nieve al sol resplandecería
 
@@ -133,16 +134,19 @@ vec3 getSunWay() { // al sureste: se ve desde dos lados
 }
 
 vec3 getSunColor() {
-	return sky == NIGHT ? vec3(0.85, 0.9, 1.0) : sky == SUNSET ? vec3(1.0, 0.62, 0.3) : vec3(1.0, 0.96, 0.85);
+	return land == SPACE ? vec3(1.0, 0.98, 0.94) : sky == NIGHT ? vec3(0.85, 0.9, 1.0) : sky == SUNSET ? vec3(1.0, 0.62, 0.3) : vec3(1.0, 0.96, 0.85);
 }
 
 vec3 getHorizon() {
-	return sky == NIGHT ? vec3(0.07, 0.11, 0.2) : sky == SUNSET ? vec3(1.0, 0.55, 0.28) : vec3(0.72, 0.87, 0.98);
+	return land == SPACE ? vec3(0.004, 0.006, 0.014) : sky == NIGHT ? vec3(0.07, 0.11, 0.2) : sky == SUNSET ? vec3(1.0, 0.55, 0.28) : vec3(0.72, 0.87, 0.98);
 }
 
 // La luz que recibe algo al aire libre: la del cielo, más cuanto más mira hacia arriba, y la del sol, si le da. `toSun` y `toSky` son
 // los cosenos entre hacia dónde mira y esos dos sitios.
 vec3 getDaylight(float toSun, float toSky) {
+	if (land == SPACE) { // sin aire, las sombras son más oscuras: solo las aclara la Tierra, con su luz azul
+		return vec3(0.2, 0.24, 0.32) * (0.95 + 0.1 * toSky) + vec3(0.76, 0.74, 0.69) * (sky == NIGHT ? 0.16 : 1.0) * max(toSun, 0.0);
+	}
 	vec3 air = sky == NIGHT ? vec3(0.1, 0.13, 0.2) : sky == SUNSET ? vec3(0.5, 0.36, 0.34) : vec3(0.56, 0.64, 0.76);
 	vec3 beam = getSunColor() * (sky == NIGHT ? 0.3 : sky == SUNSET ? 1.1 : 0.95);
 	return air * (0.82 + 0.28 * toSky) + beam * max(toSun, 0.0);
@@ -150,7 +154,7 @@ vec3 getDaylight(float toSun, float toSky) {
 
 // Lo lejano se va perdiendo en el aire.
 vec3 addHaze(vec3 color, float range) {
-	return mix(getHorizon(), color, exp(-0.01 * range));
+	return land == SPACE ? color : mix(getHorizon(), color, exp(-0.01 * range));
 }
 
 const vec3 WATER_COLOR = vec3(0.04, 0.27, 0.36);
@@ -375,7 +379,7 @@ uniform sampler2DArray colorMap;  // color y brillo
 uniform sampler2DArray normalMap; // relieve y distancia a la junta más cercana
 uniform bool hasGrid;             // el borde de cada celda; si no, solo el de las esquinas
 uniform bool hasTextures;         // si no, cada pared va del color de su material, sin dibujo
-uniform vec4 wallColors[11];      // y son estos, uno por capa
+uniform vec4 wallColors[12];      // y son estos, uno por capa
 uniform float jointReach;         // la distancia que en normalMap vale 1
 uniform float lineWidth;          // los píxeles que mide aquí uno de la ventana (DrawQuality::scale)
 out vec4 fragment;
@@ -386,6 +390,7 @@ const int CASTLE = 5; // los de Pattern, en texture_maker.h
 const int GRASS = 6;
 const int HEDGE = 7;
 const int ICE = 10;
+const int HULL = 11;
 // Las clases de puerta: con cerradura, de madera, de metal o de las que abre una palanca o una diana.
 const float LOCKED = 1.0;
 const float METAL = 3.0;
@@ -596,8 +601,8 @@ vec3 lightFire() {
 // Se tiñe a medias con el color de la orientación, para seguir sabiendo cuál es el suelo. Sin dibujo, menos: el color es lo único que
 // distingue una zona de otra.
 vec3 tintSkin(Skin skin) {
-	// En un castillo, también: por dentro es de la misma piedra que por fuera. Y el hielo, siempre azul.
-	float share = !hasTextures || vLayer == CASTLE ? 0.2 : vLayer == ICE ? 0.08 : 0.45;
+	// En un castillo, también: por dentro es de la misma piedra que por fuera. Y el hielo, siempre azul, y una nave, casi blanca.
+	float share = !hasTextures || vLayer == CASTLE ? 0.2 : vLayer == ICE ? 0.08 : vLayer == HULL ? 0.16 : 0.45;
 	return skin.color * 1.6 * mix(vec3(dot(vColor, vec3(0.42))), vColor, share);
 }
 
@@ -630,7 +635,7 @@ vec4 getOutdoors(float range, float cracks, float hole) {
 	bool isSnowy = land == SNOW && vAxis == 1 && vOffset.y < 0.0; // el suelo, también el de una azotea
 	if ((vLayer == GRASS || isSnowy) && hasTextures) {
 		// La hierba dibujada es un gris medio. La nieve es casi lisa, y la arena, bastante.
-		float even = isSnowy ? 0.93 : land == COAST ? 0.9 : 0.0;
+		float even = isSnowy ? 0.93 : land == COAST || land == SPACE ? 0.9 : 0.0;
 		skin.color = mix(skin.color, vec3(0.51), even) * 1.95 * getMeadow((vOffset + eye).xz, 1.0);
 		skin.relief = normalize(mix(skin.relief, vec3(0.0, 0.0, 1.0), even));
 	} else if (land == SNOW && vLayer == HEDGE && hasTextures) {
@@ -928,12 +933,27 @@ float getCloud(vec2 point) {
 	return total;
 }
 
+// Los cráteres de la Luna, de un tamaño: cuánto aclaran u oscurecen el suelo. Cada cuadro tiene el suyo, y el lado que mira al sol brilla más.
+float getCraters(vec2 place, float size) {
+	vec2 cell = floor(place / size);
+	vec2 center = 0.5 + 0.3 * (vec2(getNoise(cell + 3.0), getNoise(cell + 8.0)) - 0.5);
+	vec2 way = fract(place / size) - center;
+	float wide = 0.12 + 0.2 * getNoise(cell + 17.0);
+	float range = length(way) / wide;
+	float side = dot(way, normalize(getSunWay().xz)) / max(length(way), 1e-4);
+	float slope = smoothstep(0.35, 0.95, range) * (1.0 - smoothstep(0.95, 1.25, range));
+	return slope * side * 0.3 + 0.08 * (smoothstep(0.95, 1.1, range) - smoothstep(1.1, 1.9, range)) - 0.06 * (1.0 - smoothstep(0.5, 0.95, range));
+}
+
 // El color de un prado, en cada sitio: a manchas verdes y amarillentas. `detail` es cuánto se distingue la hierba, de 0 a 1. Según el paisaje, es
-// de rastrojo, de selva, de arena o de nieve.
+// de rastrojo, de selva, de arena, de nieve o de polvo de la Luna.
 vec3 getMeadow(vec2 place, float detail) {
 	float blades = mix(0.5, getBlur(place * 3.0), detail);
 	if (land == SNOW) { // a ondas, con las sombras azules
 		return mix(vec3(0.7, 0.79, 0.94), SNOW_COLOR * 1.04, smoothstep(0.3, 0.6, getCloud(place * 0.4))) * (0.97 + 0.06 * blades);
+	}
+	if (land == SPACE) { // polvo gris
+		return vec3(0.47, 0.46, 0.45) * (0.78 + 0.4 * getCloud(place * 0.3) + 0.1 * blades + getCraters(place, 1.7) * detail + getCraters(place + 5.0, 9.0));
 	}
 	float patches = smoothstep(0.35, 0.65, getCloud(place * 0.09));
 	if (land == COAST) {
@@ -1004,9 +1024,87 @@ vec3 getPlots(vec2 place, float detail) {
 	return mix(crop, vec3(0.3, 0.38, 0.15), smoothstep(0.47, 0.485, max(edge.x, edge.y))); // y las lindes
 }
 
+const float NO_GROUND = -999.0; // kNoGround, en outdoors.h
+
+// Las estrellas del espacio: un punto en algunos cuadros de una cuadrícula puesta en las seis caras de un cubo, para que no se junten en ningún polo.
+vec3 getStars(vec3 way, float scale) {
+	vec3 side = abs(way);
+	vec2 face = side.x > side.y && side.x > side.z ? way.yz / way.x : side.y > side.z ? way.xz / way.y + 5.0 : way.xy / way.z + 11.0;
+	face = face * scale + (max(side.x, max(side.y, side.z)) == max(way.x, max(way.y, way.z)) ? 0.0 : 77.0);
+	vec2 cell = floor(face);
+	float kind = getNoise(cell + 5.0);
+	vec2 center = 0.5 + 0.5 * (vec2(getNoise(cell + 2.0), getNoise(cell + 9.0)) - 0.5);
+	float size = 0.04 + 0.1 * kind * kind;
+	vec3 tint = mix(vec3(1.0, 0.8, 0.62), vec3(0.72, 0.84, 1.0), getNoise(cell + 13.0));
+	return step(0.72, getNoise(cell)) * smoothstep(size, 0.2 * size, length(fract(face) - center)) * (0.35 + 0.75 * kind) * tint;
+}
+
+// Un planeta: la Tierra, con sus mares, sus nubes y la luz del sol de un lado. `dir` es hacia dónde está, y `wide`, el seno de lo que abarca. Fuera de
+// él, solo el brillo de su aire. En `a`, lo que tapa.
+vec4 getEarth(vec3 way, vec3 dir, float wide) {
+	float near = dot(way, dir);
+	float inside = near * near - (1.0 - wide * wide); // lo que le falta al rayo para rozarlo
+	float gap = sqrt(max(1.0 - near * near, 0.0)) - wide; // cuánto se aparta del borde
+	vec3 sun = getSunWay();
+	if (near <= 0.0 || inside < 0.0) {
+		vec3 rim = normalize(way - dir * near);
+		float glow = near > 0.0 ? exp(-38.0 * gap / wide * 0.6) * smoothstep(-0.5, 0.5, dot(rim, sun)) : 0.0;
+		return vec4(vec3(0.3, 0.6, 1.0) * 0.75 * glow, 0.0);
+	}
+	vec3 normal = normalize(way * (near - sqrt(inside)) - dir) ;
+	// El lado que se ve, visto de frente. Lo que pasa por debajo se mueve muy despacio.
+	vec3 side = normalize(cross(dir, vec3(0.0, 1.0, 0.0)));
+	vec2 place = 2.6 * vec2(dot(normal, side), dot(normal, cross(side, dir))) + vec2(9.0 + 0.006 * time, 4.0);
+	float soil = smoothstep(0.49, 0.53, getCloud(place));
+	vec3 dry = mix(vec3(0.1, 0.24, 0.08), vec3(0.42, 0.34, 0.2), smoothstep(0.42, 0.6, getCloud(place * 2.3 + 4.0)));
+	vec3 color = mix(mix(vec3(0.02, 0.09, 0.27), vec3(0.04, 0.24, 0.42), smoothstep(0.4, 0.5, getCloud(place))), dry, soil);
+	vec2 wind = place * vec2(2.2, 3.4) + 1.6 * getCloud(place * 1.3 + 30.0) + vec2(0.004 * time, 20.0); // las nubes, a tiras y con remolinos
+	color = mix(color, vec3(0.8), 0.9 * smoothstep(0.5, 0.75, getCloud(wind)));
+	float lit = smoothstep(-0.12, 0.45, dot(normal, sun));
+	float edge = 1.0 - max(dot(normal, -way), 0.0);
+	color = color * (0.02 + 0.98 * lit) + vec3(0.2, 0.42, 0.85) * pow(edge, 3.0) * lit;
+	return vec4(color, 1.0);
+}
+
+// Lo que se ve en el espacio: las estrellas, la Vía Láctea, la Tierra y el sol. En la Luna, además, su suelo y sus montes.
+vec3 getSpace(vec3 way) {
+	vec3 sun = getSunWay();
+	bool isMoon = ground > NO_GROUND;
+	float level = max(length(way.xz), 1e-4);
+	float height = way.y / level;
+	vec2 turn = way.xz / level;
+	if (isMoon) {
+		float soft = fwidth(height) + 1e-4;
+		if (height < 0.0) {
+			float range = max((eye.y - ground) / -way.y, 0.0);
+			vec2 place = eye.xz + way.xz * range;
+			return getMeadow(place, exp(-0.05 * range)) * getDaylight(sun.y, 1.0) * 1.1;
+		}
+		float hills = 0.025 + 0.13 * max(getRidge(turn, 1.7), 0.0);
+		if (height < hills) {
+			vec2 crag = turn * 9.0 + height * vec2(7.0, -5.0);
+			float lit = clamp(0.5 + 5.0 * (getCloud(crag) - getCloud(crag + 0.12)), 0.08, 1.0);
+			return vec3(0.44, 0.43, 0.42) * lit * (sky == NIGHT ? 0.35 : 1.1) * smoothstep(0.0, soft, hills - height);
+		}
+	}
+	vec3 color = vec3(0.004, 0.006, 0.014) + getStars(way, 34.0) + 0.7 * getStars(way.zxy, 61.0);
+	float band = dot(way, normalize(vec3(0.35, 0.8, -0.48)));
+	float dust = getCloud(way.xz * 3.0 + way.y * 2.0 + 20.0);
+	color += vec3(0.2, 0.19, 0.27) * exp(-14.0 * band * band) * smoothstep(0.25, 0.8, dust);
+	vec4 earth = isMoon ? getEarth(way, normalize(vec3(-0.62, 0.42, -0.66)), 0.13) : getEarth(way, normalize(vec3(-0.35, -0.62, -0.7)), 0.62);
+	color = mix(color, vec3(0.0), earth.a) + earth.rgb;
+	float aim = max(dot(way, sun), 0.0);
+	float glare = sky == NIGHT ? 0.0 : 0.5 * pow(aim, 90.0) + 0.12 * pow(aim, 8.0);
+	color += vec3(1.0, 0.97, 0.9) * glare;
+	return sky == NIGHT ? color : mix(color, vec3(1.2), smoothstep(0.9986, 0.999, aim));
+}
+
 // Va por partes, de lo más cercano a lo más lejano, y cada punto calcula solo la que se ve en él: es lo que más cuesta de
 // dibujar en todo el juego.
 vec3 getLandscape(vec3 way) {
+	if (land == SPACE) {
+		return getSpace(way);
+	}
 	bool isNight = sky == NIGHT;
 	bool isSunset = sky == SUNSET;
 	vec3 zenith = isNight ? vec3(0.015, 0.03, 0.09) : isSunset ? vec3(0.2, 0.24, 0.5) : vec3(0.16, 0.42, 0.86);

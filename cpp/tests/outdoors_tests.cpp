@@ -289,10 +289,11 @@ TEST_CASE("El paisaje se guarda en el fichero, y en un prado no se dice nada") {
 		CHECK(copy->land == plan.land);
 	}
 	std::string text = writeBlueprint(createHouse());
-	text.insert(text.find("gravity:"), "land: moon\n");
+	text.insert(text.find("gravity:"), "land: desert\n");
 	std::string error;
 	CHECK_FALSE(readBlueprint(text, error));
 	CHECK(error.find("'snow'") != std::string::npos);
+	CHECK(error.find("'space'") != std::string::npos);
 
 	Editor editor(createHouse());
 	editor.setLand(Land::Snow);
@@ -320,9 +321,15 @@ TEST_CASE("Un mástil necesita el cielo encima, y la proa y las aspas, aire al o
 		CHECK_FALSE(fitsProp(maze, {kind, house, Down}, airs));
 	}
 	CHECK_FALSE(isOutward(PropKind::Statue));
+	// Una cama va a lo largo de una pared entera, en el medio.
+	CHECK(fitsProp(maze, {PropKind::Bed, start, North}, airs));
+	CHECK_FALSE(fitsProp(maze, {PropKind::Bed, start, East}, airs)); // al aire no hay pared
+	CHECK_FALSE(fitsProp(maze, {PropKind::Bed, start, West}, airs)); // por ahí se pasa
+	CHECK_FALSE(fitsProp(maze, {PropKind::Bed, house, West}, airs)); // junto a una escalera no hay sitio
+	CHECK(placeAlong(maze, {PropKind::Bed, start, North}) == 0);
 	// Y se guardan.
 	Blueprint full = plan;
-	full.props = std::vector<Prop>{{PropKind::Statue, start, South, 2}, {PropKind::Snowman, start, East, 1}, {PropKind::Mast, start, Down, 5}, {PropKind::Prow, house, West, 3}};
+	full.props = std::vector<Prop>{{PropKind::Statue, start, South, 2}, {PropKind::Snowman, start, East, 1}, {PropKind::Mast, start, Down, 5}, {PropKind::Prow, house, West, 3}, {PropKind::Bed, start, North, 5}};
 	const std::string text = writeBlueprint(full);
 	std::string error;
 	const std::optional<Blueprint> copy = readBlueprint(text, error);
@@ -342,6 +349,39 @@ TEST_CASE("En la costa, el mar llega a donde el agua que se ve; sin agua, un poc
 	CHECK(groundOutside(plan) == 0);
 }
 
+TEST_CASE("En el espacio, con campo se está en la Luna, y sin él, en órbita, sin nada debajo") {
+	Blueprint plan = createHouse();
+	plan.land = Land::Space;
+	CHECK(groundOutside(plan) == 0);
+	std::replace(plan.materials.begin(), plan.materials.end(), Material::Field, Material::OpenAir);
+	CHECK(groundOutside(plan) == kNoGround);
+	plan.land = Land::Meadow;
+	CHECK(groundOutside(plan) > -10);
+}
+
+TEST_CASE("En el espacio no crece nada: donde iría un árbol o un arbusto hay una peña") {
+	Blueprint plan = createHouse();
+	plan.props.reset(); // los que salen solos
+	const auto count = [&](auto isWanted) {
+		const std::vector<Prop> props = propsOf(plan);
+		return std::count_if(props.begin(), props.end(), isWanted);
+	};
+	const auto isTree = [](const Prop& prop) { return prop.kind == PropKind::Tree && prop.variant != kBoulder; };
+	int trees = 0;
+	int boulders = 0;
+	for (int i = 0; i < 20; ++i) {
+		plan.seed = "luna " + std::to_string(i);
+		plan.land = Land::Meadow;
+		trees += static_cast<int>(count(isTree));
+		plan.land = Land::Space;
+		CHECK(count(isTree) == 0);
+		CHECK(count([](const Prop& prop) { return prop.kind == PropKind::Bush || prop.kind == PropKind::Vase; }) == 0);
+		boulders += static_cast<int>(count([](const Prop& prop) { return prop.kind == PropKind::Tree; }));
+	}
+	CHECK(trees > 0);
+	CHECK(boulders >= trees);
+}
+
 TEST_CASE("Cada paisaje tiene sus árboles, y en un prado salen los de siempre") {
 	for (int variant = 0; variant < kTreeCount; ++variant) {
 		CHECK(treeFor(Land::Meadow, variant) == variant);
@@ -353,6 +393,7 @@ TEST_CASE("Cada paisaje tiene sus árboles, y en un prado salen los de siempre")
 		CHECK(treeFor(Land::Snow, variant) != kPalm);
 	}
 	CHECK(treeFor(Land::Jungle, 1) == kPalm);
+	CHECK(treeFor(Land::Space, 1) == kBoulder);
 }
 
 TEST_CASE("Cada laberinto del nivel 8 tiene su paisaje") {

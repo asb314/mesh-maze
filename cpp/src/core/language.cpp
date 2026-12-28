@@ -362,7 +362,8 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"Farmland", "Cultivos"},
 	{"Jungle", "Selva"},
 	{"Snow", "Nieve"},
-	{"land is 'meadow', 'coast', 'farm', 'jungle' or 'snow'", "land es 'meadow', 'coast', 'farm', 'jungle' o 'snow'"},
+	{"Outer space", "Espacio exterior"},
+	{"land is 'meadow', 'coast', 'farm', 'jungle', 'snow' or 'space'", "land es 'meadow', 'coast', 'farm', 'jungle', 'snow' o 'space'"},
 
 	// La luz
 	{"Light", "Luz"},
@@ -439,6 +440,7 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"Mast", "Mástil"},
 	{"Prow", "Proa"},
 	{"Windmill", "Aspas de molino"},
+	{"Bed", "Cama"},
 	{"Bush", "Arbusto"},
 	{"Banner", "Estandarte"},
 	{"Lamp", "Lámpara"},

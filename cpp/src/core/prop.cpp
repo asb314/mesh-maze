@@ -54,7 +54,7 @@ double chanceIn(const Maze& layout, int cell) {
 
 // Los planos van en el centro de la pared; el resto, en una esquina.
 bool isCentered(PropKind kind) {
-	return kind == PropKind::Picture || kind == PropKind::Mirror || kind == PropKind::Shelf || kind == PropKind::Outlet || kind == PropKind::Banner || isLamp(kind) || isOutward(kind) || fixedWallOf(kind) >= 0;
+	return kind == PropKind::Picture || kind == PropKind::Mirror || kind == PropKind::Shelf || kind == PropKind::Bed || kind == PropKind::Outlet || kind == PropKind::Banner || isLamp(kind) || isOutward(kind) || fixedWallOf(kind) >= 0;
 }
 
 // ¿Hay pared también al otro lado de su esquina?
@@ -78,7 +78,7 @@ void prefer(std::vector<int>& walls, Condition isGood) {
 const char* nameProp(PropKind kind) {
 	const char* names[] = {
 		tr("Barrels"), tr("Crates"), tr("Plant"), tr("Vines"), tr("Vase"), tr("Bookshelf"), tr("Picture"),
-		tr("Mirror"), tr("Puddle"), tr("Sewer cover"), tr("Drainpipe"), tr("Tree"), tr("Bush"), tr("Banner"), tr("Armor"), tr("Tombstones"), tr("Hay"), tr("Statue"), tr("Snowman"), tr("Mast"), tr("Prow"), tr("Windmill"), tr("Lamp"), tr("Sconce"),
+		tr("Mirror"), tr("Puddle"), tr("Sewer cover"), tr("Drainpipe"), tr("Tree"), tr("Bush"), tr("Banner"), tr("Armor"), tr("Tombstones"), tr("Hay"), tr("Statue"), tr("Snowman"), tr("Mast"), tr("Prow"), tr("Windmill"), tr("Bed"), tr("Lamp"), tr("Sconce"),
 	};
 	static_assert(std::size(names) == kPropKindCount);
 	return names[static_cast<int>(kind)];
@@ -96,14 +96,18 @@ MirrorShape mirrorShapeOf(int variant) {
 	return variant == kWallMirror ? kWall : kShapes[variant % kMirrorShapes];
 }
 
-bool isFragile(PropKind kind, Material material) {
-	return kind == PropKind::Vase || kind == PropKind::Mirror || ((kind == PropKind::Barrel || kind == PropKind::Crate) && material != Material::Metal);
+bool hasMetalCrates(Material material, Land land) {
+	return material == Material::Metal || land == Land::Space;
 }
 
-std::vector<FragileProp> listFragile(const Maze& layout, const std::vector<Prop>& props, const std::vector<Material>& cells) {
+bool isFragile(PropKind kind, Material material, Land land) {
+	return kind == PropKind::Vase || kind == PropKind::Mirror || ((kind == PropKind::Barrel || kind == PropKind::Crate) && !hasMetalCrates(material, land));
+}
+
+std::vector<FragileProp> listFragile(const Maze& layout, const std::vector<Prop>& props, const std::vector<Material>& cells, Land land) {
 	std::vector<FragileProp> fragile;
 	for (const Prop& prop : props) {
-		if (!isFragile(prop.kind, cells[prop.cell])) {
+		if (!isFragile(prop.kind, cells[prop.cell], land)) {
 			continue;
 		}
 		const int axis = axisOf(prop.wall);
@@ -192,6 +196,7 @@ bool fitsProp(const Maze& layout, const Prop& prop, const std::vector<std::uint8
 	case PropKind::Vine:
 		return !hasLadder;
 	case PropKind::Shelf:
+	case PropKind::Bed:
 		return hasFloor && !hasLadder; // es demasiado ancha para ponerla junto a una escalera
 	default:
 		return hasFloor;
@@ -219,6 +224,8 @@ int treeFor(Land land, int variant) {
 		return variant == 0 || variant == kAutumnOak ? 0 : kPalm;
 	case Land::Snow:
 		return isPine || variant == kDeadTree ? variant : variant == 1 ? kDeadTree : 2 + variant % 2;
+	case Land::Space:
+		return kBoulder;
 	case Land::Meadow:
 		break;
 	}

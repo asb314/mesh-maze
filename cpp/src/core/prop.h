@@ -13,8 +13,8 @@ namespace meshmaze {
 // Los objetos que adornan el laberinto. Como el resto de la decoración (decor.h), sirven de referencia: «he pasado
 // por el cuadro del barco» se recuerda mejor que un pasillo de ladrillo. Solo cambian algo las lámparas y los
 // apliques encendidos, que alumbran los sitios a oscuras (ver lightsOf, en blueprint.h).
-enum class PropKind { Barrel, Crate, Plant, Vine, Vase, Shelf, Picture, Mirror, Puddle, Drain, Outlet, Tree, Bush, Banner, SuitOfArmor, Tombstone, Hay, Statue, Snowman, Mast, Prow, Sails, Lamp, Sconce };
-inline constexpr int kPropKindCount = 24;
+enum class PropKind { Barrel, Crate, Plant, Vine, Vase, Shelf, Picture, Mirror, Puddle, Drain, Outlet, Tree, Bush, Banner, SuitOfArmor, Tombstone, Hay, Statue, Snowman, Mast, Prow, Sails, Bed, Lamp, Sconce };
+inline constexpr int kPropKindCount = 25;
 inline constexpr int kLampKindCount = 2; // las lámparas, que van las últimas
 const char* nameProp(PropKind kind); // en el idioma del jugador
 
@@ -63,12 +63,15 @@ inline constexpr int kSlimTree = 4; // el ciprés: el único que cabe junto a un
 inline constexpr int kAutumnOak = 5;
 inline constexpr int kDeadTree = 6;
 inline constexpr int kPalm = 7;
-inline constexpr int kTreeCount = 8;
+inline constexpr int kBoulder = 8; // no es un árbol, sino una peña: lo que hay en su sitio en la Luna
+inline constexpr int kTreeCount = 9;
 int treeFor(Land land, int variant); // el que crece en ese paisaje en lugar del que saldría en un prado
 
-// ¿Se rompe de un tiro o con una explosión? Los jarrones y los espejos, siempre; los barriles y las cajas, solo si son de
-// madera: en las zonas de metal son bidones y cajas de chapa.
-bool isFragile(PropKind kind, Material material);
+// En las zonas de metal, y en cualquiera de una nave, los barriles son bidones, y las cajas, de chapa.
+bool hasMetalCrates(Material material, Land land);
+
+// ¿Se rompe de un tiro o con una explosión? Los jarrones y los espejos, siempre; los barriles y las cajas, solo si son de madera.
+bool isFragile(PropKind kind, Material material, Land land);
 
 bool isLamp(PropKind kind); // una lámpara o un aplique
 bool isLit(const Prop& prop); // y además encendido, aunque parpadee
@@ -102,7 +105,7 @@ struct FragileProp {
 };
 // ¿Está ese punto en el cristal del espejo? Vale también si está un poco por delante, que es donde acaban los tiros.
 bool isOnMirror(const Maze& layout, const Prop& mirror, const Vec3& point);
-std::vector<FragileProp> listFragile(const Maze& layout, const std::vector<Prop>& props, const std::vector<Material>& cells);
+std::vector<FragileProp> listFragile(const Maze& layout, const std::vector<Prop>& props, const std::vector<Material>& cells, Land land);
 
 // Reparte los objetos: cada material tiene los suyos, y hay más donde hacen más falta para orientarse, en los cruces
 // y en los callejones sin salida. Una misma semilla los pone siempre en los mismos sitios.
