@@ -320,6 +320,8 @@ void App::prepareSession(const Blueprint& blueprint, int players, int me, const 
 	m_tune = blueprint.tuneAt(m_session->currentCell());
 	m_tuneSong = blueprint.song;
 	m_tuneSince = 0;
+	m_sign.reset();
+	m_signShare = 0;
 	applyMusic();
 	for (const SoundPlan& sound : blueprint.sounds) {
 		m_sounds.prepare(sound.noise);
@@ -1215,7 +1217,7 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 	if (isRepeat && isSwitch) {
 		return;
 	}
-	if (m_screen == Screen::Editor && m_editor->isInside() && key == SDL_SCANCODE_V) {
+	if (m_screen == Screen::Editor && m_editor->isInside() && !m_editor->isTyping() && key == SDL_SCANCODE_V) {
 		changeView(1);
 		return;
 	}
@@ -1697,6 +1699,7 @@ void App::update(double seconds) {
 	m_screenTime += seconds;
 	updateCompany(seconds);
 	updateAmbience();
+	updateSign(seconds);
 	readSticks(seconds);
 	play(seconds);
 	// Una vez por paso como mucho: a más fotogramas por segundo no hay nada nuevo que contar.
@@ -1709,7 +1712,7 @@ void App::update(double seconds) {
 
 // Lo que toque según la pantalla: escribir, seguir con la partida, con la grabación...
 void App::play(double seconds) {
-	if (m_screen == Screen::Editor && m_editor->isInside()) {
+	if (m_screen == Screen::Editor && m_editor->isInside() && !m_editor->isTyping()) {
 		const Look turn = readKeyTurn(seconds);
 		m_editor->turnInside(turn.yaw, turn.pitch);
 		m_editor->moveInside(isCtrlHeld() ? PlayerInput{} : readInput(), seconds); // con Control, las letras son órdenes
@@ -1982,9 +1985,23 @@ void App::drawMap(const std::vector<int>& hint) {
 	}
 }
 
+// Los carteles se leen al ponerse delante. Al apartar la vista, lo escrito se va en un momento.
+void App::updateSign(double seconds) {
+	constexpr double kFade = 0.2;
+	const SignPlan* const ahead = m_session && isInControl() ? findSignAhead(m_session->blueprint(), m_session->maze(), m_session->position(), basisOf(m_session->look()).forward) : nullptr;
+	const bool isSame = ahead && m_sign && *ahead == *m_sign;
+	if (ahead && (isSame || m_signShare <= 0)) {
+		m_sign = *ahead;
+	}
+	m_signShare = std::clamp(m_signShare + (ahead && *ahead == *m_sign ? 1 : -1) * seconds / kFade, 0.0, 1.0);
+}
+
 void App::drawNotices() {
 	const std::string& tip = m_session->blueprint().tip;
 	const bool isOurs = m_origin == Origin::Campaign || m_origin == Origin::Horde || m_replay || isInCompany(); // los de los niveles propios, tal como estén escritos
+	if (m_sign && m_signShare > 0) {
+		drawSign(m_canvas, m_sign->kind, isOurs ? tr(m_sign->text) : m_sign->text, 640, static_cast<float>(m_signShare));
+	}
 	m_notices.draw(m_canvas, *m_session, isOurs ? tr(tip) : tip, controlNames());
 	m_notices.drawNews(m_canvas);
 	if (isInCompany() && !m_session->isFinished() && m_session->watched() != m_company->game()->me()) {

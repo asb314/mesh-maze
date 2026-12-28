@@ -23,6 +23,7 @@ Blueprint inOrder(Blueprint plan) {
 	sort(plan.windows, directionOf);
 	sort(plan.traps, directionOf);
 	sort(plan.rafts, [](const RaftPlan& raft) { return raft.end; });
+	sort(plan.signs, [](const SignPlan& sign) { return sign.wall; });
 	sort(plan.sounds, [](const SoundPlan&) { return 0; });
 	if (plan.props) {
 		sort(*plan.props, [](const Prop& prop) { return prop.wall; });

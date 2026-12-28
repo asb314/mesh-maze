@@ -571,6 +571,7 @@ the maze is 2D.
 | `0` | Light | lit, dim, dark, [flickering](#failing-lamps), [fog](#fog) or [toxic gas](#toxic-gas) of one of three colors; also by dragging. With "Flashlight", the cell where the player finds it. Lamps and sconces, as the objects: on, off or [loose](#loose-lamps) | lit; removes the fog, the gas, the flashlight or the lamp |
 | `B` | Copy, paste | dragging chooses a [piece of the floor](#copying-and-pasting) | forgets it, or stops pasting |
 | `N` | Sounds, music | puts a [sound](#sounds-and-music) in the cell, or moves it by dragging; with "Zone" and "Music", also by dragging, what is heard all over some cells and which music plays in them | removes it |
+| `T` | Signs | opens the text of a [sign](#signs-and-notes) on the wall next to it, to write it or change it | removes it |
 
 Pressing the key of the current tool again goes to its next option: the next wall, object, door color, weapon...
 
@@ -653,6 +654,15 @@ With the `N` tool you decide what is heard in your level. Whatever you choose on
 None of this changes the game: the guards don't hear it, and the records of the level are kept. There are no music files of your own, so that a level
 is still a short text that you can paste in a message. Some of [the levels drawn by hand](#the-levels-drawn-by-hand) have their own sounds: the bell
 of the village, the waves of the harbor, the birds around the castle.
+
+#### Signs and notes
+
+With the `T` tool, click next to a wall and write: a wooden sign, a note pinned to it or a metal plaque. `Enter` leaves it there and `Esc`, as it was;
+clicking on one opens it again, and with nothing written it is removed. It takes the place of the object there was on that wall. Outdoors, where there
+is no wall, it goes on a post.
+
+In the game, what it says appears on the screen while you stand in front of it. Up to 40 signs, of 160 letters each. Like the
+[sounds](#sounds-and-music), they don't change the records of the level. Some of [the levels drawn by hand](#the-levels-drawn-by-hand) have one too.
 
 ### My levels
 
@@ -770,6 +780,8 @@ floor 2
   heard (up to 40) and, if it only sounds now and then, `sometimes`. The kinds are `wind`, `rain`, `thunder`, `waves`, `dripping`, `machine`,
   `clock`, `bell`, `birds` and `crickets`. For those of a zone, an `ambience 1` block per floor, with one letter per cell: `w` wind, `r` rain,
   `t` thunder, `v` waves, `d` dripping, `m` machine, `k` clock, `b` bell, `i` birds, `c` crickets and `.` nothing.
+- For the [signs](#signs-and-notes), a `signs` block with one per line: `board 3,1,2 north Beware of the spider` is the kind (`board`, `note` or
+  `plaque`), the cell, the wall and what it says.
 - `music: doom 3`, a line above the drawing, is the [music](#sounds-and-music) of the level: `heavy`, `thrash`, `doom`, `calm` or `silence` and, if you
   want, which song. For another one in some cells, a `music 1` block per floor: `h`, `t`, `d`, `c`, `s`, and `.` for the one of the level.
 - To place the harmless characters yourself, a `characters` block with one per line: `robot 3,1,2` is the kind and the
@@ -781,7 +793,7 @@ If something is written wrong, the game says what and on which line. It also war
 finished.
 
 The record of a level of your own goes with its content: if you change the level, it starts from zero; if you
-only change its name, its author, its tip or what is heard in it, it does not.
+only change its name, its author, its tip, its signs or what is heard in it, it does not.
 
 ### Darkness and the flashlight
 

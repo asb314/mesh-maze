@@ -197,6 +197,24 @@ inline constexpr Rgba kCharacters[] = {
 };
 static_assert(std::size(kCharacters) == kCharacterKindCount);
 
+// Los carteles, en el orden de SignKind: el fondo y las letras.
+inline constexpr Rgba kSigns[] = {
+	{0.42f, 0.27f, 0.14f},
+	{0.93f, 0.89f, 0.76f},
+	{0.17f, 0.19f, 0.23f},
+};
+inline constexpr Rgba kSignInks[] = {
+	{1.0f, 0.93f, 0.78f},
+	{0.16f, 0.16f, 0.24f},
+	{1.0f, 0.82f, 0.4f},
+};
+inline constexpr Rgba kSignMarks[] = { // y para distinguirlos en el editor
+	{0.75f, 0.48f, 0.25f},
+	{0.93f, 0.89f, 0.76f},
+	{1.0f, 0.75f, 0.25f},
+};
+static_assert(std::size(kSigns) == kSignKindCount && std::size(kSignInks) == kSignKindCount && std::size(kSignMarks) == kSignKindCount);
+
 // Los sonidos de un nivel, en el orden de Noise, y sus músicas, en el de Tune. En el editor.
 inline constexpr Rgba kNoises[] = {
 	{0.3f, 0.33f, 0.4f},

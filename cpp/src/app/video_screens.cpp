@@ -93,6 +93,7 @@ bool App::addVideoFrame() {
 	m_time += kFrameSeconds;
 	m_screenTime += kFrameSeconds;
 	updateAmbience();
+	updateSign(kFrameSeconds);
 	updateReplay(kFrameSeconds);
 	m_band = 0;
 	m_video->picture.start();

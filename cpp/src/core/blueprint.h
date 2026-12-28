@@ -6,6 +6,7 @@
 #include "core/light.h"
 #include "core/maze.h"
 #include "core/prop.h"
+#include "core/sign.h"
 #include "core/skill.h"
 #include "core/soundscape.h"
 #include "core/weapon.h"
@@ -166,6 +167,7 @@ struct Blueprint {
 	std::vector<Tune> tunes;	 // y la de cada celda; Usual, la del nivel
 	std::vector<Noise> ambiences; // el sonido que hay por todas partes en esa celda
 	std::vector<SoundPlan> sounds; // y los que vienen de un sitio, uno por celda como mucho
+	std::vector<SignPlan> signs;   // los carteles, uno por pared como mucho
 
 	// ¿Hay más de un material?
 	bool hasZones() const;

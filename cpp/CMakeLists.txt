@@ -19,6 +19,7 @@ add_library(mesh_maze_core STATIC
 	src/core/maze.cpp
 	src/core/movement.cpp
 	src/core/difficulty.cpp
+	src/core/sign.cpp
 	src/core/skill.cpp
 	src/core/traveler.cpp
 	src/core/ghost.cpp
@@ -203,6 +204,7 @@ add_executable(mesh_maze_tests
 	tests/thing_sound_tests.cpp
 	tests/fragile_tests.cpp
 	tests/music_tests.cpp
+	tests/sign_tests.cpp
 	tests/soundscape_tests.cpp
 	tests/video_tests.cpp
 	src/audio/calm_tune.cpp
@@ -215,6 +217,7 @@ add_executable(mesh_maze_tests
 	src/render/figure.cpp
 	src/render/outdoor_props.cpp
 	src/render/prop_maker.cpp
+	src/render/sign_maker.cpp
 	src/render/reflection.cpp
 	src/render/shape.cpp
 	src/video/video_file.cpp
@@ -309,6 +312,7 @@ if(MESH_MAZE_BUILD_APP)
 		src/render/outdoor_props.cpp
 		src/render/picture.cpp
 		src/render/prop_maker.cpp
+		src/render/sign_maker.cpp
 		src/render/reflection.cpp
 		src/render/renderer.cpp
 		src/render/shape.cpp

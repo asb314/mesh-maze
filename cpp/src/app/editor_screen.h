@@ -74,7 +74,7 @@ public:
 	std::string describe() const;
 
 private:
-	enum class Field { None, Name, Tip };
+	enum class Field { None, Name, Tip, Sign };
 
 	struct Button {
 		Rect rect;
@@ -83,6 +83,7 @@ private:
 		bool isOn = false;
 		bool isEnabled = true;
 		Rgba color = {0, 0, 0, 0}; // una muestra a la izquierda; transparente, sin ella
+		bool keepsText = false; // se puede pulsar mientras se escribe un cartel, sin darlo por terminado
 		std::function<void(Canvas&, const Rect&)> icon = {}; // en vez del nombre, un dibujo; el nombre sale en m_iconName
 	};
 
@@ -101,12 +102,14 @@ private:
 	Scene buildInside(double time, const Settings& settings) const;
 	void markUnfinished(Scene& scene) const;
 	void markSounds(Scene& scene) const;
+	void markSigns(Scene& scene) const;
 	const SoundPlan* findSound(int cell) const; // el de esa celda, o nullptr
 	void showCell(int cell);
 	void showNextProblem();
 	void requestTest(bool isFromHere);
 	void requestFlight();
 	void startTyping(Field field);
+	void openSign(const Spot& spot);
 	void finishTyping(bool isKept);
 	void notify(const std::string& text, const Rgba& color);
 	Camera viewCamera() const;
@@ -118,6 +121,7 @@ private:
 	std::string helpText() const;
 	void drawButtons(Canvas& canvas) const;
 	void drawStatus(Canvas& canvas, double time);
+	void drawOpenSign(Canvas& canvas, double time) const;
 	void drawField(Canvas& canvas, const Rect& rect, Field field, const std::string& value, const char* hint, double time);
 
 	Editor m_editor;
@@ -150,6 +154,7 @@ private:
 	float m_mouseY = -1;
 	Field m_field = Field::None;
 	std::string m_text; // lo que se está escribiendo
+	SignPlan m_sign;	// y, con Field::Sign, en qué cartel
 	std::string m_notice;
 	Rgba m_noticeColor = {1, 1, 1};
 	double m_noticeUntil = 0;

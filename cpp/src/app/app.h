@@ -187,6 +187,7 @@ private:
 	void drawPlaying(const Camera& camera, const std::vector<int>& hint);
 	void drawMap(const std::vector<int>& hint);
 	void drawNotices();
+	void updateSign(double seconds);
 
 	// screens.cpp
 	void openScreen(Screen screen);
@@ -412,6 +413,8 @@ private:
 	std::string m_song; // la semilla de la música: la del último nivel jugado
 	Tune m_tune = Tune::Usual; // la que pide el sitio en el que se está, y cuál de las de su estilo
 	int m_tuneSong = 0;
+	std::optional<SignPlan> m_sign; // el cartel que se está leyendo, y cuánto se ve, de 0 a 1
+	double m_signShare = 0;
 	double m_tuneSince = 0; // la última vez, en segundos de partida, que el sitio pedía la que suena
 	std::unique_ptr<Session> m_session;	 // la partida; vacía mientras no se juega
 	std::unique_ptr<Session> m_backdrop; // el laberinto que gira detrás de los menús

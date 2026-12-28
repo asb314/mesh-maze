@@ -19,7 +19,7 @@ constexpr float kMargin = 12;
 constexpr float kGap = 4;
 constexpr float kRow = 30;
 constexpr float kToolWidth = 172; // las herramientas
-constexpr float kToolRow = 24;
+constexpr float kToolRow = 22;
 constexpr float kToolGap = 3;
 constexpr float kSmallRow = 23; // en las listas más largas
 constexpr float kPropRow = 21; // y en la de los objetos, la más larga
@@ -53,6 +53,7 @@ ToolText textOf(Tool tool) {
 		{tr("Light"), tr("Click, or drag: how much light there is · Right button: lit")},
 		{tr("Copy, paste"), tr("Drag: choose a piece of the floor, to copy it, cut it or empty it · Right button: forget it")},
 		{tr("Sounds, music"), tr("Click: put the sound chosen on the left; it is heard along the corridors · Drag: move it · Right button: remove")},
+		{tr("Signs"), tr("Click next to a wall: write a sign on it, or change the one there is. It is read by standing in front · Right button: remove")},
 	};
 	static_assert(std::size(texts) == kToolCount);
 	return texts[static_cast<int>(tool)];
@@ -105,6 +106,7 @@ void EditorScreen::refresh() {
 	m_marks.arePropsBright = m_editor.tool == Tool::Prop;
 	m_marks.areLampsBright = m_editor.tool == Tool::Light;
 	m_marks.areCharactersBright = m_editor.tool == Tool::Guard;
+	m_marks.areSignsBright = m_editor.tool == Tool::Sign;
 	m_marks.sounds = m_editor.tool == Tool::Sound ? std::optional(m_editor.sound) : std::nullopt;
 	m_marks.heard.clear();
 	if (m_marks.sounds == SoundOption::Source && m_marks.hover.cell >= 0) { // hasta dónde se oye el que hay ahí o, si no hay, el que se pondría
@@ -212,7 +214,7 @@ void EditorScreen::placeTools() {
 		if (m_isInside && static_cast<Tool>(tool) == Tool::Block) {
 			continue; // dentro no se copia ni se pega
 		}
-		const std::string key = tool < kNumberedToolCount ? std::to_string((tool + 1) % 10) : static_cast<Tool>(tool) == Tool::Block ? "B" : "N";
+		const std::string key = tool < kNumberedToolCount ? std::to_string((tool + 1) % 10) : static_cast<Tool>(tool) == Tool::Block ? "B" : static_cast<Tool>(tool) == Tool::Sound ? "N" : "T";
 		addButton({kMargin, y, kToolWidth, kToolRow}, key + "  " + textOf(static_cast<Tool>(tool)).name, [this, tool] { selectTool(tool); }, static_cast<int>(m_editor.tool) == tool);
 		y += kToolRow + kToolGap;
 	}
@@ -370,6 +372,12 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		}
 	} else if (m_editor.tool == Tool::Sound) {
 		placeSoundOptions(x, y, width);
+	} else if (m_editor.tool == Tool::Sign) {
+		for (int i = 0; i < kSignKindCount; ++i) {
+			const auto kind = static_cast<SignKind>(i);
+			addSample(nameSign(kind), palette::kSignMarks[i], m_editor.signKind == kind, [this, kind] { m_editor.signKind = kind; });
+			m_buttons.back().keepsText = true;
+		}
 	} else if (m_editor.tool == Tool::Block) {
 		const auto addOrder = [&](const char* label, bool isEnabled, std::function<void()> press, bool isOn = false) {
 			addButton({x, y, width, kRow}, label, std::move(press), isOn, isEnabled);
@@ -670,11 +678,27 @@ void EditorScreen::notify(const std::string& text, const Rgba& color) {
 
 void EditorScreen::startTyping(Field field) {
 	m_field = field;
-	m_text = field == Field::Name ? blueprint().name : blueprint().tip;
+	m_text = field == Field::Name ? blueprint().name : field == Field::Tip ? blueprint().tip : m_sign.text;
+}
+
+// Se escribe a la vista, igual que se leerá en la partida.
+void EditorScreen::openSign(const Spot& spot) {
+	const std::optional<SignPlan> sign = m_editor.signAt(spot);
+	if (!sign) {
+		notify(static_cast<int>(blueprint().signs.size()) == kMaxSigns ? tr("There can be up to {} signs", kMaxSigns) : tr("A sign needs a whole wall next to it"), palette::kGold);
+		return;
+	}
+	m_sign = *sign;
+	m_editor.signKind = sign->kind;
+	startTyping(Field::Sign);
 }
 
 void EditorScreen::finishTyping(bool isKept) {
-	if (isKept && m_field != Field::None) {
+	if (isKept && m_field == Field::Sign) {
+		m_sign.kind = m_editor.signKind;
+		m_sign.text = cleanName(m_text, kLongestSign);
+		m_editor.writeSign(m_sign);
+	} else if (isKept && m_field != Field::None) {
 		const bool isName = m_field == Field::Name;
 		m_editor.setTexts(isName ? m_text : blueprint().name, isName ? blueprint().tip : m_text);
 	}
@@ -686,7 +710,7 @@ void EditorScreen::finishTyping(bool isKept) {
 // ---------------------------------------------------------------------------------------------
 
 void EditorScreen::handleText(const std::string& text) {
-	const std::size_t limit = m_field == Field::Name ? kNameLimit : kTipLimit;
+	const std::size_t limit = m_field == Field::Name ? kNameLimit : m_field == Field::Tip ? kTipLimit : kLongestSign; // en bytes: con acentos caben menos letras
 	if (isTyping() && m_text.size() + text.size() <= limit) {
 		m_text += text;
 	}
@@ -736,6 +760,14 @@ void EditorScreen::handleKey(SDL_Scancode key, bool isCtrl, bool isShift) {
 			m_noiseUntil = m_editor.sound == SoundOption::Music ? 0 : m_time + kNoiseSeconds;
 		} else {
 			selectTool(static_cast<int>(Tool::Sound));
+		}
+		return;
+	}
+	if (key == SDL_SCANCODE_T) {
+		if (m_editor.tool == Tool::Sign) {
+			m_editor.chooseNextOption();
+		} else {
+			selectTool(static_cast<int>(Tool::Sign));
 		}
 		return;
 	}
@@ -848,8 +880,22 @@ Spot EditorScreen::spotAt(float x, float y) const {
 }
 
 void EditorScreen::pressMouse(float x, float y, bool isRight) {
+	const bool isWriting = m_field == Field::Sign;
+	for (const Button& button : m_buttons) {
+		if (isWriting && !m_isInside && button.keepsText && button.rect.contains(x, y)) {
+			button.press();
+			return;
+		}
+	}
 	finishTyping(true); // pinchar fuera de un texto lo da por bueno
 	place(m_width);
+	if (isWriting) {
+		return; // y nada más: no se pone otro cartel donde se ha pinchado
+	}
+	if (m_isInside && m_editor.tool == Tool::Sign && !isRight) {
+		openSign(spotInside(false));
+		return;
+	}
 	if (m_isInside) {
 		m_editor.press(spotInside(isRight), isRight);
 		m_editor.release();
@@ -878,7 +924,11 @@ void EditorScreen::pressMouse(float x, float y, bool isRight) {
 	if (spot.cell >= 0) {
 		m_marks.hover = spot;
 		m_floor = blueprint().layout.cellOf(spot.cell)[1]; // en el 3D se puede pinchar en cualquier planta
-		m_editor.press(spot, isRight);
+		if (m_editor.tool == Tool::Sign && !isRight) {
+			openSign(spot);
+		} else {
+			m_editor.press(spot, isRight);
+		}
 	} else if (m_view.contains(x, y)) {
 		m_isTurning = true;
 	}
@@ -1007,6 +1057,18 @@ void EditorScreen::markSounds(Scene& scene) const {
 	}
 }
 
+// Y otro donde hay un cartel, para verlos desde lejos.
+void EditorScreen::markSigns(Scene& scene) const {
+	for (const SignPlan& sign : blueprint().signs) {
+		if (m_editor.tool == Tool::Sign) {
+			const Rgba& color = palette::kSignMarks[static_cast<int>(sign.kind)];
+			Vec3 at = centerOf(blueprint().layout.cellOf(sign.cell));
+			at[axisOf(sign.wall)] += signOf(sign.wall) * 0.34;
+			scene.addPoint(at, {color.r, color.g, color.b}, 0.2);
+		}
+	}
+}
+
 // Las puertas sin llave, las llaves sin puerta y los teletransportes sin pareja no están en la partida: se marcan con un punto.
 void EditorScreen::markUnfinished(Scene& scene) const {
 	const Blueprint& plan = blueprint();
@@ -1072,6 +1134,7 @@ Scene EditorScreen::buildScene(double time, const Settings& settings) const {
 	}
 	addTrail(m_marks.route, palette::kGuard);
 	markSounds(scene);
+	markSigns(scene);
 	// Dónde acaba cada planta; la del plano, enmarcada, y la celda que se señala.
 	for (int floor = 1; floor < maze.size[1]; ++floor) {
 		scene.addBox({center[0], static_cast<double>(floor), center[2]}, {center[0], 0, center[2]}, palette::kFrame, 1);
@@ -1097,6 +1160,7 @@ void EditorScreen::draw(Canvas& canvas, double time) {
 		canvas.fillRect({m_width / 2 - 8, Canvas::kHeight / 2 - 1, 16, 2}, palette::kText);
 		canvas.fillRect({m_width / 2 - 1, Canvas::kHeight / 2 - 8, 2, 16}, palette::kText);
 		canvas.fillRect({0, kBottom - 8, m_width, Canvas::kHeight - kBottom + 8}, palette::kPanel);
+		drawOpenSign(canvas, time);
 		drawStatus(canvas, time);
 		return;
 	}
@@ -1111,6 +1175,7 @@ void EditorScreen::draw(Canvas& canvas, double time) {
 	drawButtons(canvas);
 	drawField(canvas, m_nameRect, Field::Name, blueprint().name, tr("Type a name here"), time);
 	drawField(canvas, m_tipRect, Field::Tip, blueprint().tip, tr("None"), time);
+	drawOpenSign(canvas, time);
 	drawStatus(canvas, time);
 }
 
@@ -1151,6 +1216,12 @@ void EditorScreen::drawButtons(Canvas& canvas) const {
 	}
 }
 
+void EditorScreen::drawOpenSign(Canvas& canvas, double time) const {
+	if (m_field == Field::Sign) {
+		drawSign(canvas, m_editor.signKind, m_text + (std::fmod(time, 1.0) < 0.6 ? "|" : ""), kBottom - 24);
+	}
+}
+
 void EditorScreen::drawField(Canvas& canvas, const Rect& rect, Field field, const std::string& value, const char* hint, double time) {
 	const bool isActive = m_field == field;
 	canvas.fillRect(rect, isActive ? palette::kButtonSelected : palette::kPanel, 7);
@@ -1176,6 +1247,12 @@ void EditorScreen::drawField(Canvas& canvas, const Rect& rect, Field field, cons
 std::string EditorScreen::helpText() const {
 	if (m_isInside && m_editor.tool == Tool::Passage) {
 		return tr("Click: open the wall, the floor or the ceiling in front of you · Right button: put a wall on that side of your cell");
+	}
+	if (m_field == Field::Sign) {
+		return tr("Write what the sign says · Enter: done · Esc: leave it as it was · With nothing written, it is removed");
+	}
+	if (const SignPlan* const sign = m_editor.tool == Tool::Sign && m_marks.hover.cell >= 0 ? findSign(blueprint(), m_marks.hover.cell, m_marks.hover.direction) : nullptr) {
+		return std::string(nameSign(sign->kind)) + ": " + sign->text;
 	}
 	if (m_editor.tool == Tool::Sound && m_editor.sound == SoundOption::Ambience) {
 		return tr("Click, or drag: what is heard all over those cells · Right button: nothing");
@@ -1340,7 +1417,7 @@ void EditorScreen::drawStatus(Canvas& canvas, double time) {
 	const bool hasOptions = (m_editor.tool >= Tool::Exit && m_editor.tool != Tool::Block) || m_editor.tool == Tool::Hatch;
 	const char* keys = m_isInside	   ? tr("Wheel: next option · F: flashlight · V: view · F6: test from here · F8: back to the plan")
 					   : isInView	   ? tr("Drag the background: turn · Wheel: zoom")
-					   : hasOptions ? tr("Same number again: next option · Wheel: floor · F6: test from here")
+					   : hasOptions ? tr("Same key again: next option · Wheel: floor · F6: test from here")
 									: tr("Wheel: floor · F6: test from here");
 	if (canvas.textWidth(text, 17) + canvas.textWidth(keys, 15) + 44 < room) { // si no caben los dos, importa más el fallo
 		canvas.drawText(keys, 15, m_width - kMargin, m_problemRect.y + 2, palette::kTextOff, Align::Right);
@@ -1361,6 +1438,7 @@ std::string EditorScreen::describe() const {
 	text += " objetos=" + (plan.props ? std::to_string(plan.props->size()) : std::string("solos"));
 	text += " puertas=" + std::to_string(plan.doors.size()) + " oscuras=" + std::to_string(std::count(plan.lights.begin(), plan.lights.end(), Light::Dark)) + " linterna=" + std::to_string(plan.flashlight) + " niebla=" + std::to_string(std::count(plan.foggy.begin(), plan.foggy.end(), true)) + " gas=" + std::to_string(std::count_if(plan.gases.begin(), plan.gases.end(), [](Gas gas) { return gas != Gas::None; })) + " agua=" + std::to_string(std::count_if(plan.waters.begin(), plan.waters.end(), [](Water water) { return water != Water::None; }));
 	text += " sonidos=" + std::to_string(plan.sounds.size()) + " musica=" + std::to_string(static_cast<int>(plan.music)) + "/" + std::to_string(plan.song);
+	text += " carteles=" + std::to_string(plan.signs.size());
 	text += " cambios=" + std::to_string(hasChanges()) + " fallos=" + std::to_string(m_problems.size()) + " nombre=" + plan.name;
 	return text;
 }

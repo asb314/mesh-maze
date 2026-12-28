@@ -55,6 +55,7 @@ void emptyCell(Blueprint& plan, int cell) {
 	plan.tunes[cell] = Tune::Usual;
 	plan.ambiences[cell] = Noise::None;
 	std::erase_if(plan.sounds, isHere);
+	std::erase_if(plan.signs, isHere);
 	std::erase(plan.crystals, cell);
 	std::erase_if(plan.items, [&](const ItemPlan& item) { return item.cell == cell && !isUnique(item.kind); });
 	std::erase_if(plan.traps, isHere);
@@ -151,6 +152,13 @@ void transfer(const Blueprint& from, Blueprint& to, const Placement& place) {
 		if (placeOf(sound.cell) >= 0 && static_cast<int>(to.sounds.size()) < kMaxSounds) {
 			sound.cell = cells[sound.cell];
 			to.sounds.push_back(sound);
+		}
+	}
+	for (SignPlan sign : from.signs) {
+		if (placeOf(sign.cell) >= 0 && static_cast<int>(to.signs.size()) < kMaxSigns) {
+			sign.cell = cells[sign.cell];
+			sign.wall = place.directions[sign.wall];
+			to.signs.push_back(sign);
 		}
 	}
 	if (from.props && to.props) { // si se ponen solos, ya saldrán

@@ -6,6 +6,7 @@
 #include "core/window.h"
 #include "render/outdoor_props.h"
 #include "render/shape.h"
+#include "render/sign_maker.h"
 
 #include <algorithm>
 #include <array>
@@ -815,6 +816,11 @@ std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& br
 			Shape shape(values, frameOf(maze, {PropKind::Picture, item.cell, wall}), {lightIn(item.cell)});
 			addFountain(shape, item.cell);
 		}
+	}
+	const std::vector<std::uint8_t> airs = listAirs(maze, plan.materials);
+	for (const SignPlan& sign : plan.signs) {
+		Shape shape(values, frameOf(maze, {PropKind::Picture, sign.cell, sign.wall}), {lightIn(sign.cell)});
+		addSign(shape, sign, !airs.empty() && (airs[sign.cell] >> sign.wall & 1) != 0);
 	}
 	for (const WindowPlan& window : plan.windows) {
 		const int beyond = maze.neighborOf(window.cell, window.direction);

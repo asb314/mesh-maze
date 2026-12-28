@@ -381,10 +381,11 @@ bool isClear(const Blueprint& blueprint, int cell) {
 }
 
 std::vector<Prop> propsOf(const Blueprint& blueprint) {
-	// Debajo de una prensa no dura nada, en un pasadizo bajo o un montacargas no hay sitio, y del mismo sitio no cuelgan una lámpara y una cámara o un cable.
+	// Debajo de una prensa no dura nada, en un pasadizo bajo o un montacargas no hay sitio, y del mismo sitio no cuelgan una lámpara y una cámara o un cable. Ni
+	// se tapa un cartel.
 	const auto isLost = [&](const Prop& prop) {
 		const auto isHanging = [&](const ItemPlan& item) { return (item.kind == ItemKind::Camera || item.kind == ItemKind::Cable) && item.cell == prop.cell; };
-		return blueprint.crushers[prop.cell] || blueprint.lows[prop.cell] || blueprint.isInShaft(prop.cell) || (prop.wall == Up && std::any_of(blueprint.items.begin(), blueprint.items.end(), isHanging));
+		return findSign(blueprint, prop.cell, prop.wall) || blueprint.crushers[prop.cell] || blueprint.lows[prop.cell] || blueprint.isInShaft(prop.cell) || (prop.wall == Up && std::any_of(blueprint.items.begin(), blueprint.items.end(), isHanging));
 	};
 	if (blueprint.props) {
 		std::vector<Prop> props = *blueprint.props;

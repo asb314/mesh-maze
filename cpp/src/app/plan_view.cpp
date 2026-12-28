@@ -163,6 +163,7 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 	drawTrail(canvas, maze, floor, marks.wayOut, marks.wayColor);
 	drawPatrol(canvas, plan, floor, marks);
 	drawSounds(canvas, plan, floor, marks);
+	drawSigns(canvas, plan, floor, marks);
 	drawWalls(canvas, maze, floor, marks);
 	drawWindows(canvas, plan, floor);
 	drawTraps(canvas, plan, floor, marks);
@@ -360,6 +361,29 @@ void PlanView::drawProps(Canvas& canvas, const Maze& maze, int floor, const Mark
 		const float away = signOf(prop.wall) > 0 ? m_side - deep - gap : gap;
 		const Rect box = axisOf(prop.wall) == 0 ? Rect{rect.x + away, rect.y + along, deep, wide} : Rect{rect.x + along, rect.y + away, wide, deep};
 		canvas.fillRect(box, color, isFlat || prop.kind == PropKind::Crate ? 1 : deep / 2);
+	}
+}
+
+// También solo en el editor: una tablilla pegada a su pared, con dos rayas por letras.
+void PlanView::drawSigns(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const {
+	for (const SignPlan& sign : plan.signs) {
+		const Cell cell = plan.layout.cellOf(sign.cell);
+		if (cell[1] != floor || marks.session) {
+			continue;
+		}
+		const float wide = m_side * (marks.areSignsBright ? 0.62f : 0.42f);
+		const float deep = m_side * (marks.areSignsBright ? 0.26f : 0.15f);
+		const float gap = m_side * 0.05f;
+		const Rect rect = rectOf(cell);
+		const bool isSide = axisOf(sign.wall) == 0;
+		const float away = signOf(sign.wall) > 0 ? m_side - deep - gap : gap;
+		const Rect box = isSide ? Rect{rect.x + away, rect.y + (m_side - wide) / 2, deep, wide} : Rect{rect.x + (m_side - wide) / 2, rect.y + away, wide, deep};
+		const Rgba& ink = palette::kSignInks[static_cast<int>(sign.kind)];
+		canvas.fillRect(box, ink, 2);
+		canvas.fillRect({box.x + 1, box.y + 1, box.w - 2, box.h - 2}, palette::kSigns[static_cast<int>(sign.kind)], 2);
+		for (const float part : {0.32f, 0.62f}) {
+			canvas.fillRect(isSide ? Rect{box.x + box.w * part, box.y + box.h * 0.2f, 1.5f, box.h * 0.6f} : Rect{box.x + box.w * 0.2f, box.y + box.h * part, box.w * 0.6f, 1.5f}, ink);
+		}
 	}
 }
 

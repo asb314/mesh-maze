@@ -3,6 +3,7 @@
 #include "app/control_names.h"
 #include "core/progress.h"
 #include "core/session.h"
+#include "core/sign.h"
 #include "render/canvas.h"
 #include "render/renderer.h"
 
@@ -93,6 +94,8 @@ std::array<std::string, 3> weaponLabels(const ControlNames& names);
 
 // Una frase en una caja, centrada. `y` es su borde de arriba y `opacity` va de 0 a 1.
 void drawNotice(Canvas& canvas, const std::string& text, float y, float opacity = 1);
+// Lo que pone en un cartel, en las líneas que hagan falta, sobre un fondo como el suyo que acaba en `bottom`.
+void drawSign(Canvas& canvas, SignKind kind, const std::string& text, float bottom, float opacity = 1);
 
 // La barra de ver una grabación, abajo: por dónde va, a qué velocidad y las teclas.
 struct ReplayStatus {

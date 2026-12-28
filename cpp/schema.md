@@ -97,6 +97,7 @@ cpp/
 | `arena.h` | los laberintos para jugar todos contra todos y para aguantar oleadas: los hechos a mano (`listArenas`), al azar (`createRandomArena`) o a partir de cualquier nivel (`arenaOf`), y dónde se puede aparecer (`listSpots`) |
 | `arena_drawings.h` | los planos de las arenas hechas a mano, en el formato de los ficheros de nivel |
 | `soundscape.h` | lo que suena en un nivel porque lo ha puesto quien lo ha hecho: los estilos de música (`MusicStyle`), la que pide cada sitio (`Tune`), las clases de sonido (`Noise`) y los que están en una celda (`SoundPlan`) |
+| `sign.h` | los carteles que se leen al ponerse delante (`SignPlan`): dónde caben (`fitsSign`) y cuál se está leyendo (`findSignAhead`) |
 | `hearing.h` | con qué fuerza llegan a cada oído los vigilantes, la salida, el suelo que quema, el agua tóxica, el gas, las fuentes, las lámparas, los cables rotos y los sonidos del nivel (`hearNoises`), y cuánto eco hay |
 | `score.h` | los puntos de una partida (`pointsOf`) y `ScoreTable`: los diez mejores de cada laberinto, con su nombre |
 | `controls.h` | con qué tecla y con qué botón del mando se hace cada cosa (`Action`): las de siempre, las elegidas, y las fijas que también valen mientras no se elijan para otra cosa. Cada una se llama como en SDL (`Left Shift`, `Mouse left`, `Pad a`) |
@@ -134,6 +135,7 @@ cpp/
 | `render/picture.h` | `Picture`: leer un PNG y agrandarlo sin que se noten los píxeles |
 | `render/sprite_files.h` | los PNG de `assets/sprites`, que van dentro del programa |
 | `render/shape.h` | `Shape`: cajas, bolas y figuras de torno con triángulos, para los objetos |
+| `render/sign_maker.h` | `addSign`: un cartel de madera, una nota o una placa, con una raya por palabra |
 | `render/canvas.h` | `Canvas`: rectángulos, puntas de flecha y texto en 2D, para menús y marcador; y lo que tapa la careta antigás (`drawMask`) |
 | `audio/sound_player.h` | `SoundPlayer`: calcula los sonidos y los toca, con su eco, y el ambiente en estéreo; también toca las grabaciones. Para un vídeo, en vez de ir a los altavoces, lo que suena se le pide (`detach`, `render`) |
 | `audio/sound_files.h` | los WAV de `assets/sounds`, que van dentro del programa, como los PNG (`cmake/embed_files.cmake`) |

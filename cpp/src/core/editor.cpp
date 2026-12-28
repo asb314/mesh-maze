@@ -61,6 +61,13 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 			}
 		}
 	}
+	for (const auto& [one, other] : {std::pair{&after.signs, &before.signs}, {&before.signs, &after.signs}}) {
+		for (const SignPlan& sign : *one) {
+			if (std::find(other->begin(), other->end(), sign) == other->end()) {
+				return sign.cell;
+			}
+		}
+	}
 	for (const auto& [one, other] : {std::pair{&after.sounds, &before.sounds}, {&before.sounds, &after.sounds}}) {
 		for (const SoundPlan& sound : *one) {
 			if (std::find(other->begin(), other->end(), sound) == other->end()) {
@@ -144,15 +151,16 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 	return -1;
 }
 
-// ¿Cabe ese objeto, contando con las ventanas y los lanzaclavos?
+// ¿Cabe ese objeto, contando con las ventanas, los lanzaclavos y los carteles?
 bool fitsHere(const Blueprint& plan, const Prop& other) {
-	return fitsProp(plan.layout, other, listAirs(plan.layout, plan.materials)) && !plan.findWindow(other.cell, other.wall) && !plan.findTrap(other.cell, other.wall);
+	return !findSign(plan, other.cell, other.wall) && fitsProp(plan.layout, other, listAirs(plan.layout, plan.materials)) && !plan.findWindow(other.cell, other.wall) && !plan.findTrap(other.cell, other.wall);
 }
 
 // Quita lo que ya no cabe donde está, después de cualquier cambio.
 void dropMisfits(Blueprint& plan) {
 	std::erase_if(plan.windows, [&](const WindowPlan& other) { return !fitsWindow(plan, other.cell, other.direction); });
 	std::erase_if(plan.traps, [&](const TrapPlan& other) { return !fitsTrap(plan, other.cell, other.direction); });
+	std::erase_if(plan.signs, [&](const SignPlan& other) { return !fitsSign(plan, other.cell, other.wall); });
 	for (TeleportPlan& pair : plan.teleports) {
 		for (const int cell : {pair.one, pair.other}) {
 			if (cell >= 0 && !fitsTeleport(plan, cell)) {
@@ -440,6 +448,9 @@ void Editor::apply(const Spot& spot) {
 	case Tool::Sound:
 		applySound(cell);
 		break;
+	case Tool::Sign: // al pinchar se abre para escribirlo (writeSign): aquí solo se quita
+		std::erase_if(m_blueprint.signs, [&](const SignPlan& other) { return m_isErasing && other.cell == cell && (spot.direction < 0 || other.wall == spot.direction); });
+		break;
 	case Tool::Block:
 		pasteBlock(plan, *m_block, pasteArea(cell).corner);
 		break;
@@ -615,7 +626,7 @@ void Editor::applySound(int cell) {
 }
 
 bool Editor::usesSides() const {
-	return tool == Tool::Passage || tool == Tool::Lock || tool == Tool::Prop || (tool == Tool::Light && light > LightOption::Flashlight);
+	return tool == Tool::Passage || tool == Tool::Lock || tool == Tool::Prop || tool == Tool::Sign || (tool == Tool::Light && light > LightOption::Flashlight);
 }
 
 int Editor::findGuard(int cell) const {
@@ -1014,6 +1025,36 @@ void Editor::setMusic(Tune music, int song) {
 	commit();
 }
 
+std::optional<SignPlan> Editor::signAt(const Spot& spot) const {
+	if (spot.cell < 0) {
+		return std::nullopt;
+	}
+	if (const SignPlan* const found = findSign(m_blueprint, spot.cell, spot.direction)) {
+		return *found;
+	}
+	for (const int wall : {North, West, South, East}) {
+		if ((spot.direction < 0 || spot.direction == wall) && fitsSign(m_blueprint, spot.cell, wall) && static_cast<int>(m_blueprint.signs.size()) < kMaxSigns) {
+			return SignPlan{signKind, spot.cell, wall, ""};
+		}
+	}
+	return std::nullopt;
+}
+
+void Editor::writeSign(const SignPlan& sign) {
+	begin();
+	std::vector<SignPlan>& signs = m_blueprint.signs;
+	const auto found = std::find_if(signs.begin(), signs.end(), [&](const SignPlan& other) { return other.cell == sign.cell && other.wall == sign.wall; });
+	if (sign.text.empty()) {
+		signs.erase(found, found == signs.end() ? found : found + 1);
+	} else if (found != signs.end()) {
+		*found = sign;
+	} else {
+		signs.push_back(sign);
+	}
+	dropMisfits(m_blueprint); // el objeto que hubiera ahí
+	commit();
+}
+
 void Editor::changeEscape() {
 	begin();
 	const auto next = std::upper_bound(std::begin(kEscapeTimes), std::end(kEscapeTimes), m_blueprint.escapeSeconds);
@@ -1060,6 +1101,9 @@ void Editor::chooseNextOption(int step) {
 		break;
 	case Tool::Light:
 		light = next(light, kLightOptionCount);
+		break;
+	case Tool::Sign:
+		signKind = next(signKind, kSignKindCount);
 		break;
 	case Tool::Sound: // el primero de cada lista es «ninguno»: se salta
 		if (sound == SoundOption::Music) {
@@ -1184,6 +1228,10 @@ void Editor::resize(const Cell& size) {
 		other.cell = move(other.cell);
 	}
 	std::erase_if(plan.sounds, [](const SoundPlan& other) { return other.cell < 0; });
+	for (SignPlan& other : plan.signs) {
+		other.cell = move(other.cell);
+	}
+	std::erase_if(plan.signs, [](const SignPlan& other) { return other.cell < 0; });
 	plan.flashlight = move(plan.flashlight);
 	plan.secretExit = move(plan.secretExit);
 	for (TeleportPlan& pair : plan.teleports) {

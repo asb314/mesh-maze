@@ -9,9 +9,9 @@
 
 namespace meshmaze {
 
-enum class Tool { Passage, Hatch, Start, Exit, Crystal, Guard, Lock, Material, Prop, Light, Block, Sound };
-inline constexpr int kToolCount = 12;
-inline constexpr int kNumberedToolCount = 10; // las que se eligen con un número; Tool::Block, con la B, y Tool::Sound, con la N
+enum class Tool { Passage, Hatch, Start, Exit, Crystal, Guard, Lock, Material, Prop, Light, Block, Sound, Sign };
+inline constexpr int kToolCount = 13;
+inline constexpr int kNumberedToolCount = 10; // las que se eligen con un número; Tool::Block, con la B; Tool::Sound, con la N, y Tool::Sign, con la T
 
 // Con Tool::Hatch: una subida con escalera o con ascensor, los teletransportes, por parejas de un color, el suelo que quema,
 // las clases de agua, en el orden de Water, las prensas, las corrientes, los pasadizos bajos, un montacargas, y una plataforma que va y viene.
@@ -85,6 +85,7 @@ public:
 	int reach = kReaches[1];
 	bool isRare = false;
 	Tune tune = Tune::Silence;
+	SignKind signKind = SignKind::Board;
 	std::optional<ItemKind> item; // con Tool::Crystal, pone un arma o munición en vez de un cristal
 	// ¿Lo que pone la herramienta va en un lado de la celda? Si no, da igual a qué lado se señale.
 	bool usesSides() const;
@@ -126,6 +127,9 @@ public:
 	void setHardFalls(bool hardFalls);
 	void setLand(Land land);
 	void setMusic(Tune music, int song); // la de todo el nivel
+	// El cartel que se escribe al pinchar ahí: el que haya o, si no, uno nuevo, sin texto. Vacío, si no cabe ninguno.
+	std::optional<SignPlan> signAt(const Spot& spot) const;
+	void writeSign(const SignPlan& sign); // lo pone, o cambia el que hubiera; sin texto, lo quita
 	// Pasa al siguiente tiempo para salir con el ídolo, de unos cuantos; el primero, 0, es el automático.
 	void changeEscape();
 	// Objetos puestos a mano o repartidos solos. Al pasar a mano se empieza con los que hubiera.

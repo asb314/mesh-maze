@@ -2407,6 +2407,9 @@ sounds
 machine 5,1,4 8
 machine 8,2,4 8
 
+signs
+plaque 8,1,5 north Danger: moving machinery
+
 objects
 barrel 1,1,7 west 1
 crate 2,1,7 north 2
@@ -2616,6 +2619,9 @@ sounds
 dripping 7,1,4 8
 dripping 4,2,4 8
 
+signs
+board 4,2,7 east Old gallery. Do not put out your lamp
+
 objects
 crate 1,2,1 north 6
 crate 2,2,1 north 2
@@ -2745,6 +2751,9 @@ lights 2
 
 sounds
 dripping 3,1,4 8
+
+signs
+note 2,1,4 south Day 412. Nobody has come to see me yet
 
 objects
 crate 7,1,1 north 3
@@ -2909,6 +2918,9 @@ gas 2
 .ggg........
 .gggg.......
 ............
+
+signs
+plaque 5,1,1 north Do not feed the samples
 
 objects
 crate 6,1,1 south 2
@@ -3272,6 +3284,9 @@ fog 8
 sounds
 waves 2,1,2 8
 wind 2,8,2 8
+
+signs
+note 1,3,1 north I have left the key at the very top, next to the light. The keeper
 
 objects
 barrel 1,1,1 north 6
@@ -4397,6 +4412,9 @@ birds 8,2,11 8
 birds 2,2,4 8
 wind 9,5,4 8
 
+signs
+board 15,2,6 north To the castle. Closed from sunset to sunrise
+
 objects
 sconce 10,1,3 south 1
 sconce 8,1,3 south 2
@@ -4699,6 +4717,9 @@ AAAAAAAAAAAAA
 sounds
 birds 4,1,4 8
 bell 12,4,6 16 sometimes
+
+signs
+board 3,1,2 north The gate is opened from the bell tower
 
 objects
 hay 10,1,10 south 5
@@ -5833,6 +5854,9 @@ sounds
 birds 6,1,7 8
 bell 10,4,1 16 sometimes
 
+signs
+plaque 6,1,10 north Silence. In the cloister we walk slowly
+
 objects
 shelf 11,1,5 south 2
 shelf 11,1,6 north 3
@@ -6592,6 +6616,9 @@ waves 10,1,7 16
 waves 8,3,10 8
 bell 8,4,7 8 sometimes
 
+signs
+board 8,4,6 north Captain's cabin. Knock before you come in
+
 objects
 prow 8,2,2 north 6
 prow 13,2,3 north 2
@@ -7123,6 +7150,9 @@ sounds
 birds 12,1,7 8
 crickets 16,1,2 8
 machine 7,2,7 8
+
+signs
+board 3,1,12 east Private field. Mind the scarecrows
 
 objects
 sails 8,4,7 south 1
@@ -7725,6 +7755,9 @@ fog 6
 sounds
 wind 8,3,7 8
 wind 8,5,4 16
+
+signs
+board 1,1,11 north Ski station. Danger of avalanches: the road is closed
 
 objects
 snowman 7,1,12 south 2
@@ -8733,6 +8766,9 @@ sounds
 machine 6,1,5 8
 wind 6,3,5 8
 
+signs
+note 9,2,8 west They don't fit in the ducts. I do
+
 objects
 sconce 3,2,3 south 1
 shelf 1,2,3 west 1
@@ -9064,6 +9100,9 @@ AAAAAAAAA
 sounds
 machine 4,1,4 4
 wind 4,6,4 8
+
+signs
+board 6,6,2 north Hard hats only beyond this point
 
 objects
 tree 4,1,1 east 7
@@ -9432,6 +9471,9 @@ waves 6,1,5 16
 machine 6,3,5 8
 wind 7,5,5 8
 
+signs
+plaque 9,5,3 south Cabins. Quiet: the night shift is asleep
+
 objects
 lamp 9,5,3 up 1
 crate 4,4,2 east 4
@@ -9680,6 +9722,9 @@ ceiling 3
 
 sounds
 dripping 7,1,5 8
+
+signs
+plaque 7,3,6 north Line 3. No trains today
 
 objects
 lamp 13,3,8 up 1
@@ -10353,6 +10398,9 @@ ceiling 3
 
 sounds
 machine 7,1,5 16
+
+signs
+plaque 1,1,6 north High voltage. Do not touch the cables
 
 objects
 bush 3,1,1 east 1
@@ -11169,6 +11217,9 @@ sounds
 birds 6,1,4 8
 birds 11,1,7 8
 
+signs
+board 13,1,10 east Do not feed the animals. They have already eaten somebody
+
 objects
 tree 2,1,1 north 1
 tree 3,1,1 south 5
@@ -11767,6 +11818,9 @@ ceiling 7
 sounds
 machine 6,4,5 16
 wind 6,7,5 8
+
+signs
+plaque 8,7,3 east Military zone. No entry
 
 objects
 lamp 9,7,3 up 1
@@ -12737,6 +12791,9 @@ sounds
 dripping 7,1,5 8
 birds 3,2,9 8
 bell 6,5,9 16 sometimes
+
+signs
+plaque 5,2,8 south The crypt is closed to visitors
 
 objects
 statue 8,4,4 south 1
