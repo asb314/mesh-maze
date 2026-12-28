@@ -280,19 +280,20 @@ void App::raiseWalls(const Session& session) {
 	const std::vector<Secret>& secrets = session.secrets();
 	const bool hasCracks = std::any_of(secrets.begin(), secrets.end(), [](const Secret& secret) { return secret.isCracked; });
 	for (std::size_t i = 0; i < looks.size(); ++i) {
-		// Una tubería no puede cruzar una pared que sube, ni un lanzaclavos. Y donde hay paredes que caen, una grieta de adorno
-		// engañaría.
+		// Una tubería no puede cruzar una pared que sube, ni un lanzaclavos, ni va por el hielo. Y donde hay paredes que caen, una grieta
+		// de adorno engañaría.
 		const bool hasTrap = std::any_of(blueprint.traps.begin(), blueprint.traps.end(), [&](const TrapPlan& trap) {
 			const Panel wall = panelAt(layout, trap.cell, oppositeOf(trap.direction));
 			return wall.axis == panels[i].axis && wall.corner == panels[i].corner;
 		});
-		const bool isPlain = i >= fixed || hasTrap || (hasCracks && looks[i].detail == Detail::Crack);
+		const bool isIce = blueprint.land == Land::Snow && (looks[i].low == Material::Tile || looks[i].high == Material::Tile);
+		const bool isPlain = i >= fixed || hasTrap || isIce || (hasCracks && looks[i].detail == Detail::Crack);
 		looks[i].detail = isPlain ? Detail::None : looks[i].detail;
 	}
 	const std::vector<PanelLight> lights = lightPanels(session.layout(), panels, session.plannedLights(), blueprint.gravity);
 	std::vector<bool> toxic;
 	std::transform(blueprint.waters.begin(), blueprint.waters.end(), std::back_inserter(toxic), [](Water water) { return water == Water::ToxicPond; });
-	m_renderer.setPanels(panels, looks, lights, findGlows(layout, panels, propsOf(blueprint), blueprint.burning, toxic, session.plannedLights()));
+	m_renderer.setPanels(panels, looks, lights, findGlows(layout, panels, propsOf(blueprint), blueprint.burning, toxic, session.plannedLights()), blueprint.land);
 	m_renderer.setProps(blueprint);
 	m_renderer.setFog(blueprint, session.lights());
 }

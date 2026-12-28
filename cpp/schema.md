@@ -80,8 +80,8 @@ cpp/
 | `recording.h` | `Recording`: una partida grabada, con su laberinto y todas las órdenes (`Order`) que se le dieron al jugador; `giveOrder` las cumple y `Playback` las repite. Todo lo que hace quien juega pasa por ahí |
 | `pilot.h` | los trucos que enseñan el camino: `steer`, hacia dónde va en cada momento el vuelo guiado (`Session::glide`), y `pointAlong`, hacia dónde señala la flecha (`Scene::addArrow`) |
 | `decor.h` | de qué es cada pared: las zonas (`paintCells`) y las grietas y tuberías (`dressPanels`) |
-| `outdoors.h` | las zonas al aire libre: de qué clase es cada celda (`spacesOf`), por qué lados hay aire (`listAirs`), qué fachadas y tejados se dibujan (`listOutdoorWalls`) dónde hay vallas y almenas (`listRailings`) y de qué es un balcón o un puente (`materialUnder`) |
-| `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), dónde caben (`fitsProp`) y cómo se reparten solos: los sueltos (`placeProps`) y lámparas, apliques, alcantarillas y desagües (`placeFixtures`), y espejos y charcos (`placeReflections`), y qué lámparas quedan flojas (`loosenLamps`) |
+| `outdoors.h` | las zonas al aire libre: de qué clase es cada celda (`spacesOf`), por qué lados hay aire (`listAirs`), qué fachadas y tejados se dibujan (`listOutdoorWalls`) dónde hay vallas y almenas (`listRailings`), de qué es un balcón o un puente (`materialUnder`) y a qué altura siguen el campo y el mar más allá (`groundOutside`) |
+| `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), dónde caben (`fitsProp`), cuáles van por fuera de una pared (`isOutward`), qué árbol toca en cada paisaje (`treeFor`) y cómo se reparten solos: los sueltos (`placeProps`) y lámparas, apliques, alcantarillas y desagües (`placeFixtures`), y espejos y charcos (`placeReflections`), y qué lámparas quedan flojas (`loosenLamps`) |
 | `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`), a qué ritmo fallan las lámparas (`flickerAt`), cómo parpadean las flojas (`loosePowerAt`) y desde dónde se ve al jugador (`sightAt`) |
 | `discovery.h` | `Discovery`: lo que el jugador ha descubierto, pisándolo o viéndolo; es lo que sale en el mapa. También si se ve un punto desde otro (`isInSight`), o algo de una persona (`isPersonInSight`) |
 | `player.h` | `Player`: lo que es de quien juega: dónde está, cómo se mueve, cómo se encuentra (corazones, calor, aire, poderes) y lo que lleva |
@@ -120,9 +120,9 @@ cpp/
 | `render/shaders.h` | los programas de la tarjeta gráfica (GLSL) |
 | `render/renderer.h` | `Scene`, lo que hay que dibujar, y `Renderer`, que lo dibuja en 3D: primero en una imagen aparte, según `DrawQuality`, y luego en la ventana |
 | `render/bloom.h` | `Bloom`, el resplandor de lo que más brilla: lo muy claro de la vista, emborronado, para sumarlo encima |
-| `render/texture_maker.h` | ladrillo, piedra, metal, madera, azulejo, sillares de castillo, hierba y seto, pintados con código. Cada dibujo es un `Pattern`, y `patternOf` dice cuál lleva cada pared, suelo o techo |
+| `render/texture_maker.h` | ladrillo, piedra, metal, madera, azulejo, sillares de castillo, hierba, seto, maíz, hojas de selva y hielo, pintados con código. Cada dibujo es un `Pattern`, y `patternOf` dice cuál lleva cada pared, suelo o techo, según el paisaje |
 | `render/prop_maker.h` | la forma de cada objeto, de cada fuente y del marco de cada ventana, con triángulos (`buildProps`) |
-| `render/outdoor_props.h` | lo mismo para el campo, las casas y los castillos: vallas, almenas, barandillas, tejados, setos, hierba, árboles, arbustos, lápidas, paja, estandartes, armaduras, antorchas y lámparas de velas; y los árboles de más allá de la valla (`addScenery`) |
+| `render/outdoor_props.h` | lo mismo para el campo, las casas y los castillos: vallas, almenas, barandillas, tejados, setos, hierba, árboles, arbustos, lápidas, paja, estandartes, armaduras, antorchas y lámparas de velas; muelles, murallas en ruinas, maíz, palmeras, nieve, estatuas, muñecos de nieve, mástiles, proas y el eje del molino; y los árboles y rocas de más allá de la valla (`addScenery`) |
 | `render/figure.h` | los vigilantes, las arañas, los personajes, las armas, los barriles y las chispas: qué hoja de dibujos usa cada uno, y qué dibujo toca y dónde se pone (`placeBoard`) |
 | `render/picture.h` | `Picture`: leer un PNG y agrandarlo sin que se noten los píxeles |
 | `render/sprite_files.h` | los PNG de `assets/sprites`, que van dentro del programa |
@@ -308,6 +308,9 @@ cpp/
 - Las paredes de fuera se dibujan por las dos caras: `listOutdoorWalls` añade las fachadas de lo macizo, y su capa de textura lleva 100 de más, que
   es como sabe el programa de la tarjeta gráfica que les da la luz del día (`getOutdoors`). El cielo es un cubo que se dibuja detrás de todo cuando
   `Scene::hasOutdoors`; las ventanas no llevan entonces paisaje pintado, porque se ve el de verdad.
+- El paisaje (`Land`, la línea `land:` del fichero) es solo cómo se ve: prado, costa, campo de cultivo, selva o nieve. No cambia ninguna regla. De él salen el árbol
+  que toca (`treeFor`), el dibujo de setos y paredes (`patternOf`), los remates (`outdoor_props.cpp`) y, en el programa de la tarjeta gráfica (`land`), el suelo y lo que se ve a lo lejos.
+- Lo que se mueve fuera se dibuja en cada imagen, en `scene_builder.cpp`: las aspas de los molinos (`addWindmills`, con los que da `Session::windmills`) y la nieve que cae (`addSnowfall`).
 - Los reflejos: `Renderer::draw` dibuja primero, para cada espejo a la vista, el laberinto desde el otro lado del cristal, en
   una imagen aparte del tamaño de la pantalla. Como cada punto cae ahí donde caerá su reflejo, el espejo solo tiene que copiar
   los píxeles que ocupa. Los que están en el mismo plano, como los charcos de una planta, comparten imagen. El jugador no sale
@@ -343,7 +346,7 @@ cpp/
 - `App` tiene los trucos (`Cheats`) y se los pasa a `Session`, que aplica los de la partida. La velocidad y el mapa
   entero los aplica `App`.
 - `progress.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Van por nombre
-  interno (`n01` a `n23`, generados; `h01` a `h54`, hechos a mano), así que se puede cambiar el orden, y con la dificultad detrás si no es la
+  interno (`n01` a `n23`, generados; `h01` a `h58`, hechos a mano), así que se puede cambiar el orden, y con la dificultad detrás si no es la
   normal (`n01-nightmare`). Los niveles propios van igual, con un número sacado de su contenido.
 - `ghosts/*.txt`: la mejor partida de cada laberinto: de cuál es y, en cada línea, el sitio y el giro en centésimas.
 - `recordings/*.txt`: las partidas grabadas: título, fecha, tiempo y estrellas; una orden por línea (`s` pasos, `t` giros, `k` dónde

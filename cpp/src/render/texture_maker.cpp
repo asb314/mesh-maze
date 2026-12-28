@@ -8,6 +8,7 @@
 #include <functional>
 #include <iterator>
 #include <limits>
+#include <utility>
 
 namespace meshmaze {
 
@@ -127,19 +128,19 @@ SurfaceFunction makeBrick(Random& random) {
 	};
 }
 
-SurfaceFunction makeStone(Random& random) {
-	constexpr int count = 5; // piedras por lado
-	const std::vector<double> centersX = randomValues(random, count * count);
-	const std::vector<double> centersY = randomValues(random, count * count);
-	const std::vector<double> tones = randomValues(random, count * count);
-	const FractalNoise grain(random, 12, 5);
-	const FractalNoise stain(random, 4, 4);
-	return [=](double u, double v) {
-		const double grainHere = grain(u, v);
-		const double x = u * count + (stain(u, v) - 0.5) * 0.5;
-		const double y = v * count + (stain(v, u) - 0.5) * 0.5;
-		// Diagrama de Voronoi: cada punto es de la piedra cuyo centro queda más cerca, y la junta
-		// está donde empatan las dos más cercanas.
+// Un punto de un diagrama de Voronoi: es de la piedra cuyo centro queda más cerca, y la junta está donde empatan las dos más cercanas.
+struct StonePoint {
+	double tone = 0; // el de su piedra
+	double gap = 0;	 // cuánto falta para la junta
+};
+
+// Las piedras de un panel, `count` por lado, repartidas al azar.
+class StonePile {
+public:
+	StonePile(Random& random, int count)
+		: m_count(count), m_centersX(randomValues(random, count * count)), m_centersY(randomValues(random, count * count)), m_tones(randomValues(random, count * count)) {}
+
+	StonePoint at(double x, double y) const {
 		double nearest = std::numeric_limits<double>::max();
 		double second = nearest;
 		double tone = 0;
@@ -147,20 +148,39 @@ SurfaceFunction makeStone(Random& random) {
 		const int row = static_cast<int>(std::floor(y));
 		for (int j = row - 1; j <= row + 1; ++j) {
 			for (int i = column - 1; i <= column + 1; ++i) {
-				const int index = (i + count) % count + (j + count) % count * count;
-				const double dx = i + 0.15 + 0.7 * centersX[index] - x;
-				const double dy = j + 0.15 + 0.7 * centersY[index] - y;
+				const int index = (i + m_count) % m_count + (j + m_count) % m_count * m_count;
+				const double dx = i + 0.15 + 0.7 * m_centersX[index] - x;
+				const double dy = j + 0.15 + 0.7 * m_centersY[index] - y;
 				const double distance = std::sqrt(dx * dx + dy * dy);
 				if (distance < nearest) {
 					second = nearest;
 					nearest = distance;
-					tone = tones[index];
+					tone = m_tones[index];
 				} else if (distance < second) {
 					second = distance;
 				}
 			}
 		}
-		const double gap = second - nearest;
+		return {tone, second - nearest};
+	}
+
+private:
+	int m_count;
+	std::vector<double> m_centersX;
+	std::vector<double> m_centersY;
+	std::vector<double> m_tones;
+};
+
+SurfaceFunction makeStone(Random& random) {
+	constexpr int count = 5; // piedras por lado
+	const StonePile stones(random, count);
+	const FractalNoise grain(random, 12, 5);
+	const FractalNoise stain(random, 4, 4);
+	return [=](double u, double v) {
+		const double grainHere = grain(u, v);
+		const double x = u * count + (stain(u, v) - 0.5) * 0.5;
+		const double y = v * count + (stain(v, u) - 0.5) * 0.5;
+		const auto [tone, gap] = stones.at(x, y);
 		const double body = smooth(0.03, 0.2, gap); // 0 en la junta, 1 en la piedra
 		const Color stone = mixColor({0.46, 0.47, 0.5}, {0.78, 0.74, 0.67}, tone);
 		return Surface{
@@ -395,13 +415,182 @@ SurfaceFunction makeHedge(Random& random) {
 	};
 }
 
+// Hojas largas en arco: cada una sale de un punto y va cayendo hacia un lado. Se ve la que está más arriba. Valen para el maíz y para la
+// selva: cambia cuántas hay, lo largas que son y desde dónde salen.
+class BladePile {
+public:
+	struct Blade {
+		double x = 0;	  // de dónde sale
+		double y = 0;
+		double reach = 0; // lo que avanza hacia un lado; negativo, hacia el otro
+		double rise = 0;  // lo que sube
+		double drop = 0;  // y lo que cae desde ahí
+		double width = 0; // la mitad de lo ancha que es
+		double tone = 0;  // de 0 a 1
+	};
+	struct Spot {
+		int blade = -1;	   // cuál se ve en ese punto; -1, ninguna
+		double along = 0;  // a lo largo, de 0 a 1
+		double across = 0; // a lo ancho, de -1 a 1
+	};
+
+	explicit BladePile(std::vector<Blade> blades) : m_blades(std::move(blades)) {}
+
+	Spot operator()(double u, double v) const {
+		for (int i = static_cast<int>(m_blades.size()) - 1; i >= 0; --i) { // las últimas van por delante
+			const Blade& blade = m_blades[i];
+			for (const double shift : {-1.0, 0.0, 1.0}) { // las que se salen por un lado vuelven por el otro
+				const double along = (u + shift - blade.x) / blade.reach;
+				if (along < 0 || along > 1) {
+					continue;
+				}
+				for (const double lift : {-1.0, 0.0, 1.0}) {
+					const double middle = blade.y + blade.rise * std::sin(kArc * along) - blade.drop * along * along;
+					const double wide = blade.width * std::pow(std::sin(3.1416 * std::min(1.0, 0.12 + 0.88 * along)), 0.7);
+					const double across = (v + lift - middle) / std::max(wide, 1e-6);
+					if (std::abs(across) < 1) {
+						return {i, along, across};
+					}
+				}
+			}
+		}
+		return {};
+	}
+
+	const Blade& at(int index) const { return m_blades[index]; }
+
+private:
+	static constexpr double kArc = 1.9;
+	std::vector<Blade> m_blades;
+};
+
+// Un muro de maíz: cañas, hojas que cuelgan a los dos lados y alguna mazorca.
+SurfaceFunction makeCorn(Random& random) {
+	constexpr int kStalks = 9;
+	constexpr int kLeaves = 7; // de cada caña
+	std::vector<double> stalks;
+	std::vector<BladePile::Blade> blades;
+	for (int stalk = 0; stalk < kStalks; ++stalk) {
+		stalks.push_back((stalk + 0.25 + 0.5 * random.next()) / kStalks);
+	}
+	for (int leaf = 0; leaf < kLeaves; ++leaf) {
+		for (int stalk = 0; stalk < kStalks; ++stalk) {
+			const double side = random.next() < 0.5 ? -1 : 1;
+			blades.push_back({stalks[stalk], (leaf + random.next()) / kLeaves, side * (0.1 + 0.09 * random.next()), 0.09 + 0.05 * random.next(), 0.14 + 0.12 * random.next(), 0.011 + 0.006 * random.next(), random.next()});
+		}
+	}
+	struct Cob {
+		double x;
+		double y;
+		double lean;
+	};
+	std::vector<Cob> cobs;
+	for (int stalk = 0; stalk < kStalks; stalk += 2) {
+		cobs.push_back({stalks[stalk] + 0.018, 0.3 + 0.35 * random.next(), 0.25 * (random.next() - 0.5)});
+	}
+	const BladePile pile(blades);
+	const FractalNoise clump(random, 5, 4);
+	return [=](double u, double v) {
+		const double clumpHere = clump(u, v);
+		for (const Cob& cob : cobs) {
+			const double y = (v - cob.y) / 0.062;
+			const double x = (u - cob.x - cob.lean * (v - cob.y)) / 0.019;
+			const double inside = 1 - x * x - y * y;
+			if (inside > 0) {
+				const bool isHusk = y < -0.15 + 0.35 * std::abs(x);
+				const double kernel = 0.5 + 0.5 * std::sin(9 * x) * std::sin(34 * y);
+				const Color color = isHusk ? Color{0.42, 0.52, 0.2} : mixColor({0.72, 0.48, 0.08}, {0.98, 0.8, 0.26}, kernel);
+				return Surface{0.75 + 0.25 * inside, color * (0.55 + 0.45 * inside), 0.25, 1};
+			}
+		}
+		if (const BladePile::Spot spot = pile(u, v); spot.blade >= 0) {
+			const double tone = pile.at(spot.blade).tone;
+			const double depth = static_cast<double>(spot.blade) / (kStalks * kLeaves); // las de detrás, a la sombra
+			const double rib = std::abs(spot.across) < 0.14 ? 1.25 : 1;
+			const Color leaf = mixColor({0.27, 0.42, 0.1}, {0.62, 0.62, 0.22}, 0.55 * tone + 0.45 * smooth(0.55, 1, spot.along));
+			return Surface{0.3 + 0.3 * depth + 0.2 * (1 - std::abs(spot.across)), leaf * (rib * (0.5 + 0.4 * depth + 0.2 * clumpHere) * (1 - 0.35 * spot.across * spot.across)), 0.1, 1};
+		}
+		for (const double stalk : stalks) {
+			const double across = (u - stalk) / 0.012;
+			if (std::abs(across) < 1) {
+				const double knot = smooth(0.4, 0.5, std::abs(v * 6 - std::floor(v * 6) - 0.5));
+				return Surface{0.2 + 0.15 * (1 - across * across), Color{0.42, 0.5, 0.2} * ((0.55 + 0.35 * (1 - across * across)) * (1 - 0.4 * knot)), 0.05, 1};
+			}
+		}
+		return Surface{0, Color{0.07, 0.1, 0.03} * (0.6 + 0.9 * clumpHere), 0, 1};
+	};
+}
+
+// La maleza de la selva: hojas anchas que caen unas sobre otras y, por delante, alguna liana.
+SurfaceFunction makeFronds(Random& random) {
+	constexpr int kRows = 7;
+	constexpr int kColumns = 6;
+	std::vector<BladePile::Blade> blades;
+	for (int row = kRows - 1; row >= 0; --row) {
+		for (int column = 0; column < kColumns; ++column) {
+			const double side = random.next() < 0.5 ? -1 : 1;
+			blades.push_back({(column + random.next()) / kColumns, (row + random.next()) / kRows, side * (0.16 + 0.14 * random.next()), 0.05 + 0.08 * random.next(), 0.1 + 0.16 * random.next(), 0.03 + 0.024 * random.next(), random.next()});
+		}
+	}
+	const BladePile pile(blades);
+	const LeafPile moss(random, 30, 0.9, 0.5);
+	const FractalNoise clump(random, 5, 4);
+	const std::vector<double> vines = randomValues(random, 4);
+	return [=](double u, double v) {
+		const double clumpHere = clump(u, v);
+		for (std::size_t i = 0; i < vines.size(); ++i) {
+			const double turns = static_cast<double>(1 + i % 2);
+			const double across = (u - (i + 0.2 + 0.6 * vines[i]) / vines.size() - 0.03 * std::sin(6.2832 * turns * (v + vines[i]))) / 0.011;
+			if (std::abs(across) < 1) {
+				const double body = 1 - across * across;
+				return Surface{0.8 + 0.2 * body, Color{0.36, 0.27, 0.14} * (0.45 + 0.6 * body), 0.05, 1};
+			}
+		}
+		if (const BladePile::Spot spot = pile(u, v); spot.blade >= 0) {
+			const double tone = pile.at(spot.blade).tone;
+			const double depth = static_cast<double>(spot.blade) / (kRows * kColumns);
+			const double vein = std::abs(std::sin(26 * spot.along - 3.5 * std::abs(spot.across)));
+			const double rib = std::abs(spot.across) < 0.07 ? 1.35 : 0.88 + 0.12 * vein;
+			const Color leaf = mixColor({0.05, 0.27, 0.09}, {0.3, 0.56, 0.14}, 0.75 * tone + 0.25 * clumpHere);
+			return Surface{0.25 + 0.3 * depth + 0.25 * (1 - spot.across * spot.across), leaf * (rib * (0.5 + 0.45 * depth) * (1 - 0.45 * spot.across * spot.across)), 0.35, 1};
+		}
+		const LeafPile::Leaf small = moss(u, v);
+		const double body = smooth(0, 0.3, small.height);
+		return Surface{0.2 * body, mixColor({0.02, 0.07, 0.03}, Color{0.1, 0.25, 0.08} * (0.6 + 0.8 * clumpHere), body), 0, 1};
+	};
+}
+
 std::uint8_t toByte(double value) {
 	return static_cast<std::uint8_t>(std::lround(255 * std::clamp(value, 0.0, 1.0)));
 }
 
+// Hielo: bloques lisos y azulados, con las grietas blancas y escarcha a su alrededor.
+SurfaceFunction makeIce(Random& random) {
+	constexpr int count = 3; // bloques por lado
+	const StonePile blocks(random, count);
+	const FractalNoise cloud(random, 3, 4);
+	const FractalNoise bend(random, 5, 3);
+	const FractalNoise frost(random, 24, 3);
+	return [=](double u, double v) {
+		const double x = u * count + (bend(u, v) - 0.5) * 0.7;
+		const double y = v * count + (bend(v, u) - 0.5) * 0.7;
+		const auto [tone, gap] = blocks.at(x, y);
+		const double body = smooth(0.01, 0.07, gap); // 0 en la grieta, 1 en el hielo
+		const double deep = smooth(0.3, 0.7, cloud(u, v));
+		const double white = smooth(0.5, 0.66, frost(u, v)) * (1 - smooth(0.05, 0.4, gap));
+		const Color ice = mixColor({0.3, 0.56, 0.72}, {0.66, 0.85, 0.93}, 0.65 * deep + 0.35 * tone);
+		return Surface{
+			0.3 * body + 0.35 * tone * smooth(0, 0.5, gap) + 0.12 * white,
+			mixColor(mixColor({0.86, 0.94, 0.98}, ice, body), {0.92, 0.96, 1}, 0.7 * white),
+			0.85 * body * (1 - white),
+			gap / 2 / count,
+		};
+	};
+}
+
 } // namespace
 
-int patternOf(Material material, int axis) {
+int patternOf(Material material, int axis, Land land) {
 	switch (material) {
 	case Material::Brick:
 		return static_cast<int>(Pattern::Brick);
@@ -412,11 +601,11 @@ int patternOf(Material material, int axis) {
 	case Material::Wood:
 		return static_cast<int>(Pattern::Wood);
 	case Material::Tile:
-		return static_cast<int>(Pattern::Tile);
+		return static_cast<int>(land == Land::Snow ? Pattern::Ice : Pattern::Tile);
 	case Material::Castle:
 		return static_cast<int>(Pattern::Castle);
 	case Material::Field:
-		return static_cast<int>(axis == 1 ? Pattern::Grass : Pattern::Hedge);
+		return static_cast<int>(axis == 1 ? Pattern::Grass : land == Land::Farm ? Pattern::Corn : land == Land::Jungle || land == Land::Coast ? Pattern::Fronds : Pattern::Hedge);
 	case Material::Plain:
 	case Material::Mixed:
 	case Material::OpenAir:
@@ -435,6 +624,7 @@ TextureImage makeTexture(Pattern pattern, int size) {
 	constexpr Recipe kRecipes[] = {
 		{"brick", makeBrick, 0.022}, {"stone", makeStone, 0.035}, {"metal", makeMetal, 0.018}, {"wood", makeWood, 0.014},
 		{"tile", makeTile, 0.012}, {"castle", makeCastle, 0.03}, {"grass", makeGrass, 0.012}, {"hedge", makeHedge, 0.03},
+		{"corn", makeCorn, 0.03}, {"fronds", makeFronds, 0.035}, {"ice", makeIce, 0.02},
 	};
 	static_assert(std::size(kRecipes) == kPatternCount);
 	const Recipe& recipe = kRecipes[static_cast<int>(pattern)];

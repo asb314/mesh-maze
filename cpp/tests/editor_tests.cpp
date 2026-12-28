@@ -1,6 +1,7 @@
 #include "core/blueprint_check.h"
 #include "core/blueprint_text.h"
 #include "core/editor.h"
+#include "core/outdoors.h"
 #include "core/fire.h"
 #include "core/lift.h"
 #include "core/teleport.h"
@@ -104,10 +105,11 @@ bool isSound(const Blueprint& plan) {
 			  homes.size() <= static_cast<std::size_t>(kMaxGuards);
 	// Los objetos, cada uno en una pared en la que quepa.
 	const std::vector<Prop> props = propsOf(plan);
+	const std::vector<std::uint8_t> airs = listAirs(maze, plan.materials);
 	std::vector<int> walls;
 	for (const Prop& prop : props) {
 		walls.push_back(prop.cell * kDirectionCount + prop.wall);
-		isRight = isRight && isInside(prop.cell) && fitsProp(maze, prop) && prop.variant < countVariants(prop.kind);
+		isRight = isRight && isInside(prop.cell) && fitsProp(maze, prop, airs) && prop.variant < countVariants(prop.kind);
 	}
 	std::sort(walls.begin(), walls.end());
 	isRight = isRight && std::adjacent_find(walls.begin(), walls.end()) == walls.end();

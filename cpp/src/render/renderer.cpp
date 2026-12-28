@@ -23,7 +23,7 @@ constexpr float kGlowStrength = 2.0f; // cuánto se nota el resplandor
 
 // El material de cada dibujo de la pila, para pintarlo de su color.
 constexpr Material kPatternMaterials[] = {
-	Material::Brick, Material::Stone, Material::Metal, Material::Wood, Material::Tile, Material::Castle, Material::Field, Material::Field,
+	Material::Brick, Material::Stone, Material::Metal, Material::Wood, Material::Tile, Material::Castle, Material::Field, Material::Field, Material::Field, Material::Field, Material::Tile,
 };
 static_assert(std::size(kPatternMaterials) == kPatternCount);
 constexpr double kSkySide = 100; // la mitad del cubo en el que se pinta el cielo; menos de kFar, contando las esquinas
@@ -35,8 +35,8 @@ Matrix plainMatrixOf(Camera camera, const Viewport& view) {
 	return viewProjectionOf(camera, static_cast<double>(view.width) / view.height);
 }
 
-float layerOf(Material material, int axis, bool isOutside) {
-	return static_cast<float>(patternOf(material, axis) + (isOutside ? 100 : 0)); // lo deshace el sombreador de paredes
+float layerOf(Material material, int axis, Land land, bool isOutside) {
+	return static_cast<float>(patternOf(material, axis, land) + (isOutside ? 100 : 0)); // lo deshace el sombreador de paredes
 }
 
 // Los mismos números que en el sombreador de paredes.
@@ -314,7 +314,8 @@ void Renderer::setPanels(
 	const std::vector<Panel>& panels,
 	const std::vector<PanelLook>& looks,
 	const std::vector<PanelLight>& lights,
-	const std::vector<PanelGlow>& glows
+	const std::vector<PanelGlow>& glows,
+	Land land
 ) {
 	std::vector<float> values;
 	values.reserve(panels.size() * 6 * 19);
@@ -336,8 +337,8 @@ void Renderer::setPanels(
 			values.push_back(static_cast<float>(u));
 			values.push_back(static_cast<float>(v));
 			values.push_back(static_cast<float>(panel.axis));
-			values.push_back(layerOf(looks[i].low, panel.axis, looks[i].isLowOutside));
-			values.push_back(layerOf(looks[i].high, panel.axis, looks[i].isHighOutside));
+			values.push_back(layerOf(looks[i].low, panel.axis, land, looks[i].isLowOutside));
+			values.push_back(layerOf(looks[i].high, panel.axis, land, looks[i].isHighOutside));
 			values.push_back(static_cast<float>(looks[i].detail));
 			values.push_back(static_cast<float>(glows[i].low));
 			values.push_back(static_cast<float>(glows[i].high));
@@ -511,6 +512,7 @@ void Renderer::setLights(const ShaderProgram& program, const Scene& scene, bool 
 	program.set("looseCount", lampCount);
 	program.set("mode", wallModeOf(scene));
 	program.set("sky", static_cast<int>(scene.sky));
+	program.set("land", static_cast<int>(scene.land));
 	program.set("time", toFloat(scene.time));
 	const Cell size = hasFog && scene.walls ? m_fogSize : Cell{0, 0, 0}; // en los mapas no hay
 	program.set("fogSize", toFloat(size[0]), toFloat(size[1]), toFloat(size[2]));

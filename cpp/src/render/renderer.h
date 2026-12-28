@@ -84,6 +84,7 @@ struct Scene {
 	};
 	std::vector<Pane> panes;
 	Sky sky = Sky::Day;
+	Land land = Land::Meadow;
 	bool hasOutdoors = false; // con zonas al aire libre (core/outdoors.h) hay que dibujar el cielo
 	double ground = -3;		  // a qué altura está el suelo del paisaje
 	std::vector<Figure> figures; // los vigilantes, los personajes, las armas y las chispas
@@ -148,7 +149,8 @@ public:
 		const std::vector<Panel>& panels,
 		const std::vector<PanelLook>& looks,
 		const std::vector<PanelLight>& lights,
-		const std::vector<PanelGlow>& glows
+		const std::vector<PanelGlow>& glows,
+		Land land // de él depende cómo son la hierba y los setos
 	);
 	// Lo mismo con sus objetos: barriles, plantas, cuadros... Hay que repetirlo cuando se rompe alguno.
 	void setProps(const Blueprint& plan, const std::vector<Prop>& broken = {});

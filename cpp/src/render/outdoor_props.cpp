@@ -116,6 +116,46 @@ void addDeadTree(Shape& shape, const Vec3& base, double size, Random& random) {
 	grow(grow, base, Vec3{0.04 * spread(random), 0.5, 0.04 * spread(random)} * size, 0.045 * size, 3);
 }
 
+// Una palmera: el tronco, algo torcido y con anillos, y un penacho de hojas que caen.
+void addPalmTree(Shape& shape, const Vec3& base, double size, Random& random) {
+	constexpr Color kBark = {0.45, 0.35, 0.23};
+	constexpr int kRings = 9;
+	const double lean = 2 * kPi * random.next();
+	const double bend = (0.1 + 0.16 * random.next()) * size;
+	const auto trunk = [&](double t) { return base + Vec3{bend * t * t * std::cos(lean), 1.35 * size * t, bend * t * t * std::sin(lean)}; };
+	for (int ring = 0; ring < kRings; ++ring) {
+		const double low = static_cast<double>(ring) / kRings;
+		const double wide = (0.05 - 0.02 * low) * size;
+		addLimb(shape, trunk(low), trunk(low + 1.0 / kRings), wide, 0.84 * wide, shade(kBark, 0.8 + 0.3 * random.next()));
+	}
+	const Vec3 crown = trunk(1);
+	for (int nut = 0; nut < 3; ++nut) {
+		const double turn = 2 * kPi * nut / 3;
+		shape.ball(crown + Vec3{0.045 * std::cos(turn), -0.03, 0.045 * std::sin(turn)} * size, Vec3{0.03, 0.034, 0.03} * size, {0.34, 0.24, 0.13});
+	}
+	constexpr int kFronds = 11;
+	constexpr int kParts = 7;
+	const double start = 2 * kPi * random.next();
+	for (int frond = 0; frond < kFronds; ++frond) {
+		const double turn = start + 2 * kPi * frond / kFronds + 0.25 * spread(random);
+		const Vec3 way = {std::cos(turn), 0, std::sin(turn)};
+		const Vec3 side = {-way[2], 0, way[0]};
+		const double reach = (0.5 + 0.14 * random.next()) * size;
+		const double rise = (0.12 + 0.24 * random.next()) * size;
+		const auto spine = [&](double t) { return crown + way * (reach * t) + Vec3{0, rise * std::sin(2.2 * t) - 0.42 * size * t * t, 0}; };
+		const Color leaf = shade({0.24, 0.47, 0.13}, 0.8 + 0.4 * random.next());
+		for (int part = 0; part < kParts; ++part) {
+			const Vec3 from = spine(static_cast<double>(part) / kParts);
+			const Vec3 to = spine(static_cast<double>(part + 1) / kParts);
+			const double wide = 0.17 * size * std::sin(kPi * (0.2 + 0.75 * part / kParts));
+			for (const int hand : {-1, 1}) { // las hojitas de cada lado, algo caídas y hacia la punta
+				const Vec3 out = side * (hand * wide) + way * (0.5 * wide) - Vec3{0, 0.45 * wide, 0};
+				shape.quad(from, to, to + out, from + (to - from) * 0.45 + out, shade(leaf, 1.12), shade(leaf, 0.72));
+			}
+		}
+	}
+}
+
 // La valla, en los ejes de una pared: postes y dos travesaños, por dentro.
 void addFence(Shape& shape, Random& random) {
 	constexpr Color kWood = {0.5, 0.37, 0.23};
@@ -156,6 +196,42 @@ void addBattlement(Shape& shape, const Color& stone, Random& random) {
 	}
 }
 
+// Y en un muelle: un bordillo con un noray, y una cadena de uno a otro.
+void addQuayEdge(Shape& shape, const Color& stone) {
+	constexpr Color kIron = {0.13, 0.14, 0.16};
+	constexpr double kTop = kRailHeight + 0.026;
+	shape.box({0, kRailHeight + 0.012, 0}, {0.5, 0.014, 0.07}, 0, shade(stone, 1.05));
+	shape.lathe({0, kTop, 0}, {{{0.045, 0}, {0.034, 0.02}, kIron}, {{0.034, 0.02}, {0.034, 0.1}, kIron}, {{0.052, 0.1}, {0.052, 0.125}, kIron}, {{0.052, 0.125}, {0, 0.145}, shade(kIron, 1.5)}}, false, 10);
+	constexpr int kLinks = 10;
+	const auto chain = [&](int link) { // de la mitad de la celda a sus dos lados
+		const double t = 2.0 * link / kLinks - 1;
+		return Vec3{0.5 * t, kTop + 0.02 + 0.065 * (1 - std::abs(t)) * (1 - std::abs(t)), 0};
+	};
+	for (int link = 0; link < kLinks; ++link) {
+		addLimb(shape, chain(link), chain(link + 1), 0.008, 0.008, shade(kIron, link % 2 == 0 ? 1.8 : 1.2));
+	}
+}
+
+// En la selva, el borde de unas ruinas: un bordillo de piedras desiguales, con musgo y alguna enredadera que cuelga.
+void addRuinEdge(Shape& shape, const Color& stone, Random& random) {
+	constexpr Color kMoss = {0.2, 0.36, 0.12};
+	constexpr int kStones = 4;
+	for (int part = 0; part < kStones; ++part) {
+		const double along = (part + 0.5) / kStones - 0.5;
+		const double half = 0.02 + 0.035 * random.next();
+		shape.box({along, kRailHeight + half, 0.01 * spread(random)}, {0.5 / kStones - 0.006, half, 0.06}, 0.05 * spread(random), shade(stone, 0.8 + 0.3 * random.next()));
+		if (random.next() < 0.6) {
+			shape.ball({along, kRailHeight + 2 * half, 0.02 * spread(random)}, {0.08, 0.012, 0.05}, shade(kMoss, 0.8 + 0.5 * random.next()));
+		}
+	}
+	const double along = 0.4 * spread(random);
+	for (int leaf = 0; leaf < 14 && along > 0; ++leaf) {
+		const double drop = 0.025 * leaf;
+		const Vec3 place = {along + 0.02 * spread(random), kRailHeight + 0.05 - drop, 0.066 + 0.008 * random.next()};
+		shape.quad(place + Vec3{-0.02, 0, 0}, place + Vec3{0, -0.018, 0.004}, place + Vec3{0.02, 0, 0}, place + Vec3{0, 0.018, 0.004}, shade(kMoss, 0.9 + 0.8 * random.next()));
+	}
+}
+
 // Lo mismo en una casa: una barandilla de madera.
 void addBalustrade(Shape& shape, Random& random) {
 	constexpr Color kWood = {0.45, 0.31, 0.18};
@@ -168,8 +244,85 @@ void addBalustrade(Shape& shape, Random& random) {
 	}
 }
 
+// Lo alto de un muro de maíz: las puntas de las cañas, con su espiga.
+void addCornTop(Shape& shape, Random& random) {
+	constexpr Color kLeaf = {0.45, 0.5, 0.17};
+	constexpr Color kTassel = {0.84, 0.68, 0.32};
+	constexpr int kStalks = 9;
+	shape.box({0, 0.96, 0}, {0.53, 0.045, 0.05}, 0, shade(kLeaf, 0.5));
+	for (int stalk = 0; stalk < kStalks; ++stalk) {
+		const Vec3 foot = {(stalk + 0.2 + 0.6 * random.next()) / kStalks - 0.5, 0.97, 0.045 * spread(random)};
+		const Vec3 top = foot + Vec3{0.02 * spread(random), 0.12 + 0.07 * random.next(), 0.02 * spread(random)};
+		addLimb(shape, foot, top, 0.006, 0.004, kLeaf);
+		for (int leaf = 0; leaf < 3; ++leaf) {
+			const double turn = 2 * kPi * random.next();
+			const Vec3 way = {std::cos(turn), 0, std::sin(turn)};
+			const Vec3 side = Vec3{-way[2], 0, way[0]} * 0.012;
+			const Vec3 middle = foot + way * 0.07 + Vec3{0, 0.07 + 0.03 * random.next(), 0};
+			const Vec3 tip = foot + way * 0.15 + Vec3{0, 0.02 * random.next(), 0};
+			const Color color = shade(kLeaf, 0.75 + 0.5 * random.next());
+			shape.quad(foot - side, foot + side, middle + side, middle - side, shade(color, 0.8), color);
+			shape.quad(middle - side, middle + side, tip, tip, color);
+		}
+		for (int tuft = 0; tuft < 4; ++tuft) {
+			const double turn = 2 * kPi * random.next();
+			const Vec3 tip = top + Vec3{0.028 * std::cos(turn), 0.05 + 0.02 * random.next(), 0.028 * std::sin(turn)};
+			const Vec3 side = Vec3{-std::sin(turn), 0, std::cos(turn)} * 0.005;
+			shape.quad(top - side, top + side, tip + side, tip - side, shade(kTassel, 0.8), kTassel);
+		}
+	}
+}
+
+// Las hojas grandes que asoman por encima de la maleza, en la selva.
+void addFrondTop(Shape& shape, Random& random) {
+	constexpr Color kLeaf = {0.17, 0.41, 0.12};
+	shape.box({0, 0.96, 0}, {0.53, 0.05, 0.06}, 0, shade(kLeaf, 0.4));
+	constexpr int kParts = 4;
+	for (int leaf = 0; leaf < 16; ++leaf) {
+		const Vec3 foot = {0.5 * spread(random), 0.96, 0.03 * spread(random)};
+		const double turn = 2 * kPi * random.next();
+		const Vec3 way = {std::cos(turn), 0, 0.55 * std::sin(turn)};
+		const Vec3 side = Vec3{-std::sin(turn), 0, std::cos(turn)} * 0.035;
+		const double reach = 0.15 + 0.12 * random.next();
+		const double rise = 0.12 + 0.12 * random.next();
+		const Color color = shade(kLeaf, 0.7 + 0.7 * random.next());
+		const auto at = [&](int part) {
+			const double t = static_cast<double>(part) / kParts;
+			return foot + way * (reach * t) + Vec3{0, rise * std::sin(2.4 * t), 0};
+		};
+		const auto wideAt = [&](int part) { return side * std::sin(kPi * (0.12 + 0.88 * part / kParts)); };
+		for (int part = 0; part < kParts; ++part) {
+			shape.quad(at(part) - wideAt(part), at(part) + wideAt(part), at(part + 1) + wideAt(part + 1), at(part + 1) - wideAt(part + 1), shade(color, 0.7 + 0.1 * part), shade(color, 0.8 + 0.1 * part));
+		}
+	}
+}
+
+// La nieve que se queda encima de un seto, a montones.
+void addSnowTop(Shape& shape, Random& random) {
+	constexpr Color kLeaf = {0.09, 0.17, 0.09};
+	constexpr Color kSnow = {0.86, 0.91, 1};
+	shape.box({0, 0.95, 0}, {0.53, 0.045, 0.06}, 0, kLeaf);
+	shape.box({0, 0.995, 0}, {0.53, 0.02, 0.066}, 0, kSnow);
+	for (int heap = 0; heap < 5; ++heap) {
+		const double wide = 0.11 + 0.07 * random.next();
+		shape.ball({(heap + 0.5) / 5 - 0.5 + 0.03 * spread(random), 1.005, 0.012 * spread(random)}, {wide, 0.03 + 0.025 * random.next(), 0.075}, kSnow);
+	}
+}
+
 // Lo alto de un seto, que tiene su grueso. Y si está suelto, sus dos cantos, de arriba abajo.
-void addHedgeTop(Shape& shape, bool isLoose, Random& random) {
+void addHedgeTop(Shape& shape, bool isLoose, Land land, Random& random) {
+	if (land == Land::Farm) {
+		addCornTop(shape, random);
+		return;
+	}
+	if (land == Land::Jungle) {
+		addFrondTop(shape, random);
+		return;
+	}
+	if (land == Land::Snow) {
+		addSnowTop(shape, random);
+		return;
+	}
 	constexpr Color kLeaf = {0.24, 0.42, 0.13};
 	shape.box({0, 0.965, 0}, {0.53, 0.05, 0.06}, 0, shade(kLeaf, 0.6));
 	addLeaves(shape, {0, 0.98, 0}, {0.53, 0.05, 0.07}, 60, 0.024, kLeaf, random);
@@ -181,21 +334,25 @@ void addHedgeTop(Shape& shape, bool isLoose, Random& random) {
 	}
 }
 
-// Matas de hierba y alguna flor, repartidas por la celda.
-void addGrass(Shape& shape, const Vec3& corner, Random& random) {
-	constexpr int kTufts = 7;
+// Matas de hierba y alguna flor, repartidas por la celda. En la nieve no asoma nada; en la arena, poco, y en la selva, más y más altas.
+void addGrass(Shape& shape, const Vec3& corner, Land land, Random& random) {
 	constexpr Color kFlowers[] = {{0.95, 0.9, 0.85}, {0.95, 0.78, 0.2}, {0.62, 0.4, 0.8}, {0.85, 0.25, 0.22}};
-	for (int tuft = 0; tuft < kTufts; ++tuft) {
+	constexpr Color kBlades[] = {{0.4, 0.56, 0.2}, {0.62, 0.62, 0.36}, {0.72, 0.6, 0.27}, {0.2, 0.44, 0.14}, {0, 0, 0}}; // una por Land
+	constexpr int kCounts[] = {7, 2, 8, 9, 0};
+	const int tufts = kCounts[static_cast<int>(land)];
+	const double size = land == Land::Jungle ? 1.7 : 1;
+	const double flowers = land == Land::Meadow ? 0.22 : land == Land::Jungle ? 0.12 : 0;
+	for (int tuft = 0; tuft < tufts; ++tuft) {
 		const Vec3 foot = corner + Vec3{0.08 + 0.84 * random.next(), 0, 0.08 + 0.84 * random.next()};
-		const Color color = shade({0.4, 0.56, 0.2}, 0.7 + 0.5 * random.next());
+		const Color color = shade(kBlades[static_cast<int>(land)], 0.7 + 0.5 * random.next());
 		for (int blade = 0; blade < 5; ++blade) {
 			const double turn = 2 * kPi * random.next();
-			const double tall = 0.03 + 0.045 * random.next();
-			const Vec3 side = Vec3{std::cos(turn), 0, std::sin(turn)} * 0.004;
+			const double tall = (0.03 + 0.045 * random.next()) * size;
+			const Vec3 side = Vec3{std::cos(turn), 0, std::sin(turn)} * (0.004 * size);
 			const Vec3 tip = foot + Vec3{0.03 * spread(random), tall, 0.03 * spread(random)};
 			shape.quad(foot - side, foot + side, tip + side * 0.2, tip - side * 0.2, shade(color, 0.7), color);
 		}
-		if (random.next() < 0.22) {
+		if (random.next() < flowers) {
 			const Vec3 top = foot + Vec3{0.01, 0.07, 0};
 			shape.box(top, {0.009, 0.006, 0.009}, 0.6, kFlowers[random.below(static_cast<int>(std::size(kFlowers)))]);
 			shape.box(foot + Vec3{0.01, 0.034, 0}, {0.0015, 0.034, 0.0015}, 0, {0.3, 0.45, 0.16});
@@ -400,10 +557,12 @@ void addTree(Shape& shape, const Vec3& base, double size, int variant, Random& r
 		addDeadTree(shape, base, size, random);
 	} else if (variant == kSlimTree) {
 		addCypress(shape, base, size, {0.15, 0.32, 0.14}, random);
+	} else if (variant == kPalm) {
+		addPalmTree(shape, base, size, random);
 	} else if (variant == 2 || variant == 3) {
 		addPine(shape, base, size, kDarks[variant - 2], random);
 	} else {
-		addOak(shape, base, size, variant == 5 ? Color{0.78, 0.46, 0.14} : kGreens[variant], random); // el último, en otoño
+		addOak(shape, base, size, variant == kAutumnOak ? Color{0.78, 0.46, 0.14} : kGreens[variant], random);
 	}
 }
 
@@ -422,6 +581,26 @@ void addBush(Shape& shape, const Vec3& base, int variant, Random& random) {
 			const double height = 0.3 + 0.65 * random.next();
 			const double wide = std::sqrt(1 - height * height);
 			shape.ball(center + Vec3{wide * std::cos(turn) * half[0], height * half[1], wide * std::sin(turn) * half[2]}, {0.012, 0.01, 0.012}, kPetals[variant - 3]);
+		}
+	}
+}
+
+// Las rocas que asoman del mar alrededor del laberinto.
+void addRocks(Shape& shape, const Blueprint& plan, double sea, Random& random) {
+	constexpr double kNearest = 1.6;
+	constexpr double kFarthest = 13;
+	const Maze& maze = plan.layout;
+	for (int i = 0; i < 26; ++i) {
+		const Vec3 foot = {(maze.size[0] + 2 * kFarthest) * random.next() - kFarthest, sea, (maze.size[2] + 2 * kFarthest) * random.next() - kFarthest};
+		const double size = 0.2 + 0.5 * random.next();
+		const Color stone = shade({0.42, 0.39, 0.36}, 0.8 + 0.4 * random.next());
+		const double away = std::max({-foot[0], foot[0] - maze.size[0], -foot[2], foot[2] - maze.size[2]});
+		for (int part = 0; part < 3; ++part) {
+			const Vec3 center = foot + Vec3{0.8 * spread(random), -0.1, 0.8 * spread(random)} * size;
+			const Vec3 half = Vec3{0.5 + 0.4 * random.next(), 0.3 + 0.5 * random.next(), 0.5 + 0.4 * random.next()} * size;
+			if (away > kNearest) {
+				shape.ball(center, half, shade(stone, 0.85 + 0.3 * random.next()));
+			}
 		}
 	}
 }
@@ -445,10 +624,17 @@ void addScenery(std::vector<float>& values, const Blueprint& plan) {
 		return frame;
 	};
 	for (const Railing& railing : listRailings(maze, plan.materials)) {
+		if (isDeep(plan.waters[railing.cell])) {
+			continue; // en el fondo del agua no hay vallas
+		}
 		Shape shape(values, frameAt(railing.cell, railing.direction), tail);
 		const bool isHouse = railing.material == Material::Wood || railing.material == Material::Brick || railing.material == Material::Tile || railing.material == Material::Plain;
 		if (railing.isBattlement && isHouse) {
 			addBalustrade(shape, random);
+		} else if (railing.isBattlement && plan.land == Land::Coast) {
+			addQuayEdge(shape, stoneOf(railing.material));
+		} else if (railing.isBattlement && plan.land == Land::Jungle) {
+			addRuinEdge(shape, stoneOf(railing.material), random);
 		} else if (railing.isBattlement) {
 			addBattlement(shape, stoneOf(railing.material), random);
 		} else {
@@ -480,13 +666,13 @@ void addScenery(std::vector<float>& values, const Blueprint& plan) {
 				const Vec3 foot = corner + Vec3{side, 0, 0.3 + 0.4 * random.next()};
 				const int variant = random.below(4);
 				const bool isDead = isNight && variant < 2; // de noche dan más miedo
-				addTree(world, foot, 0.95 + 0.4 * random.next(), isDead ? kDeadTree : isWalled ? kSlimTree : variant, random);
+				addTree(world, foot, 0.95 + 0.4 * random.next(), isDead ? kDeadTree : isWalled ? kSlimTree : treeFor(plan.land, variant), random);
 			}
 			continue;
 		}
 		const bool isBare = maze.hasLink(cell, Down) || plan.burning[cell] || plan.waters[cell] != Water::None;
 		if (!isBare) {
-			addGrass(world, corner + Vec3{0, 0.001, 0}, random);
+			addGrass(world, corner + Vec3{0, 0.001, 0}, plan.land, random);
 		}
 		for (const int direction : kSides) {
 			const int beyond = maze.neighborOf(cell, direction);
@@ -494,12 +680,20 @@ void addScenery(std::vector<float>& values, const Blueprint& plan) {
 			const bool isHedge = beyond >= 0 && direction % 2 == 0 && plan.materials[beyond] == Material::Field && maze.isInUse(beyond) && !maze.hasLink(cell, direction);
 			if (isGrove || isHedge) {
 				Shape shape(values, frameAt(cell, direction), tail);
-				addHedgeTop(shape, isHedge, random);
+				if (isDeep(plan.waters[cell])) {
+					shape.box({0, 0.95, 0}, {0.5, 0.045, 0.045}, 0, {0.09, 0.16, 0.06}); // son algas, y no salen del agua
+				} else {
+					addHedgeTop(shape, isHedge, plan.land, random);
+				}
 			}
 		}
 	}
-	// Alrededor del laberinto, un bosque poco espeso.
-	const double ground = groundOutside(maze, plan.materials);
+	// Alrededor del laberinto, un bosque poco espeso o, en la costa, el mar.
+	const double ground = groundOutside(plan);
+	if (plan.land == Land::Coast) {
+		addRocks(world, plan, ground, random);
+		return;
+	}
 	if (ground < 0) {
 		return;
 	}
@@ -507,16 +701,203 @@ void addScenery(std::vector<float>& values, const Blueprint& plan) {
 	constexpr double kFarthest = 9;
 	const double wide = maze.size[0] + 2 * kFarthest;
 	const double deep = maze.size[2] + 2 * kFarthest;
-	const int count = std::min(110, static_cast<int>(wide * deep * 0.16));
+	const bool isJungle = plan.land == Land::Jungle;
+	const int count = std::min(isJungle ? 170 : 110, static_cast<int>(wide * deep * (isJungle ? 0.25 : 0.16)));
 	for (int i = 0; i < count; ++i) {
 		const Vec3 foot = {wide * random.next() - kFarthest, ground, deep * random.next() - kFarthest};
 		const double size = 0.9 + 0.7 * random.next();
 		const int variant = random.below(12);
 		const double away = std::max({-foot[0], foot[0] - maze.size[0], -foot[2], foot[2] - maze.size[2]});
 		if (away > kNearest) {
-			addTree(world, foot, size, variant < 6 ? variant % 2 : variant < 11 ? 2 + variant % 2 : 5, random);
+			addTree(world, foot, size * (isJungle ? 1.35 : 1), treeFor(plan.land, variant < 6 ? variant % 2 : variant < 11 ? 2 + variant % 2 : kAutumnOak), random);
 		}
 	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lo de cada paisaje
+// ---------------------------------------------------------------------------------------------
+
+// Un ídolo de piedra con musgo: una cabeza, un tótem de tres caras o una losa con relieves.
+void addStatue(Shape& shape, int variant, Random& random) {
+	constexpr Color kStone = {0.5, 0.49, 0.42};
+	constexpr Color kDark = {0.13, 0.13, 0.1};
+	constexpr Color kMoss = {0.24, 0.36, 0.15};
+	constexpr double kOut = 0.075; // lo que hay de la pared a su centro
+	shape.box({0, 0.02, kOut}, {0.115, 0.02, 0.07}, 0, shade(kStone, 0.75));
+	const auto addFace = [&](double foot, double size, const Color& stone) {
+		const auto at = [&](double x, double y, double z) { return Vec3{x * size, foot + y * size, kOut + z * size}; };
+		const auto addPart = [&](const Vec3& center, const Vec3& half, const Color& color) { shape.box(center, half * size, 0, color); };
+		addPart(at(0, 0.13, 0), {0.092, 0.13, 0.055}, stone);
+		addPart(at(0, 0.262, -0.005), {0.1, 0.022, 0.06}, shade(stone, 0.85)); // el tocado
+		addPart(at(0, 0.185, 0.06), {0.08, 0.018, 0.012}, shade(stone, 1.12)); // las cejas
+		addPart(at(0, 0.13, 0.064), {0.02, 0.05, 0.016}, shade(stone, 1.05));  // la nariz
+		for (const int side : {-1, 1}) {
+			addPart(at(side * 0.045, 0.15, 0.056), {0.022, 0.014, 0.004}, kDark);
+			addPart(at(side * 0.1, 0.13, 0.0), {0.012, 0.055, 0.022}, shade(stone, 0.8)); // las orejas
+		}
+		addPart(at(0, 0.055, 0.057), {0.048, 0.016, 0.004}, kDark);
+		for (const double tooth : {-0.03, -0.01, 0.01, 0.03}) {
+			addPart(at(tooth, 0.06, 0.06), {0.007, 0.01, 0.003}, shade(stone, 1.2));
+		}
+	};
+	if (variant == 0) {
+		addFace(0.04, 1.15, kStone);
+	} else if (variant == 1) {
+		for (int part = 0; part < 3; ++part) {
+			addFace(0.04 + 0.2 * part, 0.72, shade(kStone, 0.88 + 0.14 * part));
+		}
+	} else {
+		shape.box({0, 0.3, kOut - 0.02}, {0.09, 0.26, 0.04}, 0, kStone);
+		shape.ball({0, 0.56, kOut - 0.02}, {0.09, 0.05, 0.04}, kStone);
+		for (int row = 0; row < 5; ++row) {
+			for (const int side : {-1, 1}) { // los signos: un cuadro hundido con algo dentro
+				const Vec3 center = {side * 0.042, 0.11 + 0.092 * row, kOut + 0.02};
+				shape.box(center, {0.034, 0.036, 0.003}, 0, shade(kStone, 0.62));
+				shape.box(center + Vec3{0.012 * spread(random), 0.012 * spread(random), 0.003}, {0.01 + 0.012 * random.next(), 0.01 + 0.012 * random.next(), 0.004}, 0, shade(kStone, 1.15));
+			}
+		}
+	}
+	for (int patch = 0; patch < 5; ++patch) {
+		shape.ball({0.1 * spread(random), 0.04 + 0.1 * random.next(), kOut + 0.05 + 0.01 * random.next()}, {0.035, 0.014, 0.012}, shade(kMoss, 0.8 + 0.4 * random.next()));
+	}
+}
+
+// Un muñeco de nieve, con sombrero de copa, con bufanda o con un cubo.
+void addSnowman(Shape& shape, int variant) {
+	constexpr Color kSnow = {0.9, 0.93, 0.98};
+	constexpr Color kCoal = {0.07, 0.07, 0.08};
+	constexpr Color kStick = {0.33, 0.23, 0.14};
+	constexpr double kOut = 0.085;
+	shape.ball({0, 0.085, kOut}, {0.083, 0.083, 0.08}, kSnow);
+	shape.ball({0, 0.205, kOut}, {0.063, 0.06, 0.06}, kSnow);
+	shape.ball({0, 0.3, kOut}, {0.046, 0.046, 0.046}, kSnow);
+	for (const int side : {-1, 1}) {
+		shape.box({side * 0.017, 0.314, kOut + 0.042}, {0.005, 0.006, 0.004}, 0, kCoal);
+		addLimb(shape, {side * 0.05, 0.215, kOut}, {side * 0.15, 0.29, kOut + 0.02}, 0.006, 0.004, kStick);
+		addLimb(shape, {side * 0.12, 0.268, kOut + 0.014}, {side * 0.15, 0.255, kOut + 0.03}, 0.004, 0.002, kStick);
+	}
+	addLimb(shape, {0, 0.3, kOut + 0.04}, {0, 0.296, kOut + 0.082}, 0.01, 0.001, {0.95, 0.45, 0.1}); // la zanahoria
+	for (const double height : {0.18, 0.21, 0.24}) {
+		shape.box({0, height, kOut + 0.058}, {0.006, 0.006, 0.005}, 0, kCoal);
+	}
+	if (variant == 0) {
+		shape.lathe({0, 0, kOut}, {{{0.07, 0.335}, {0.068, 0.343}, kCoal}, {{0.042, 0.343}, {0.044, 0.41}, kCoal}, {{0.044, 0.352}, {0.045, 0.365}, {0.7, 0.12, 0.1}}, {{0.044, 0.41}, {0, 0.411}, shade(kCoal, 1.6)}}, false, 14);
+		return;
+	}
+	const Color cloth = variant == 1 ? Color{0.75, 0.13, 0.12} : Color{0.16, 0.34, 0.68};
+	shape.lathe({0, 0, kOut}, {{{0.052, 0.248}, {0.054, 0.27}, cloth}, {{0.054, 0.27}, {0.04, 0.275}, shade(cloth, 1.15)}}, false, 14);
+	shape.box({0.03, 0.215, kOut + 0.058}, {0.013, 0.04, 0.005}, 0.2, shade(cloth, 0.9));
+	if (variant == 2) {
+		shape.lathe({0, 0, kOut}, {{{0.048, 0.33}, {0.036, 0.395}, {0.55, 0.58, 0.62}}, {{0.036, 0.395}, {0, 0.396}, {0.4, 0.43, 0.47}}}, false, 14);
+	}
+}
+
+// Un mástil en una esquina de la celda, con sus velas por encima de las cabezas: desplegadas, recogidas o negras. Los impares van girados. Los
+// ejes son los del suelo.
+void addMast(Shape& shape, int variant) {
+	constexpr Color kWood = {0.42, 0.28, 0.16};
+	constexpr Color kRope = {0.55, 0.47, 0.33};
+	const bool isTurned = variant % 2 == 1;
+	const bool isFurled = variant / 2 == 1;
+	const bool isBlack = variant / 2 == 2;
+	const Color cloth = isBlack ? Color{0.09, 0.09, 0.1} : Color{0.88, 0.83, 0.7};
+	const Vec3 foot = {0.31, 0, 0.31};
+	const auto at = [&](double across, double height, double ahead) { return foot + (isTurned ? Vec3{ahead, height, across} : Vec3{across, height, ahead}); };
+	shape.lathe(foot, {{{0.05, 0}, {0.045, 0.1}, shade(kWood, 0.7)}, {{0.034, 0.1}, {0.018, 3.35}, kWood}}, true, 8);
+	struct Sail {
+		double low;
+		double high;
+		double half; // la mitad de lo ancha que es, arriba
+	};
+	for (const Sail& sail : {Sail{1.18, 2.12, 0.95}, Sail{2.24, 2.95, 0.68}}) {
+		addLimb(shape, at(-sail.half - 0.07, sail.high, 0.03), at(sail.half + 0.07, sail.high, 0.03), 0.018, 0.018, shade(kWood, 0.9)); // la verga
+		constexpr int kAcross = 8;
+		constexpr int kDown = 6;
+		if (isFurled) {
+			for (int part = 0; part < 2 * kAcross; ++part) {
+				const double x = sail.half * (2 * (part + 0.5) / (2 * kAcross) - 1);
+				shape.ball(at(x, sail.high - 0.045, 0.035), isTurned ? Vec3{0.045, 0.045, sail.half / kAcross} : Vec3{sail.half / kAcross, 0.045, 0.045}, shade(cloth, part % 2 == 0 ? 0.9 : 0.75));
+			}
+			continue;
+		}
+		const auto point = [&](int column, int row) { // la hincha el viento
+			const double s = static_cast<double>(column) / kAcross;
+			const double t = static_cast<double>(row) / kDown;
+			return at((2 * s - 1) * sail.half * (1 + 0.08 * (1 - t)), sail.low + (sail.high - sail.low) * t, 0.05 + 0.26 * std::sin(kPi * s) * std::sin(kPi * (0.12 + 0.86 * (1 - t))));
+		};
+		for (int row = 0; row < kDown; ++row) {
+			for (int column = 0; column < kAcross; ++column) {
+				const Color tone = shade(cloth, (column % 2 == 0 ? 1 : 0.93) * (row == 0 ? 0.92 : 1));
+				shape.quad(point(column, row), point(column + 1, row), point(column + 1, row + 1), point(column, row + 1), tone);
+			}
+		}
+		for (const int side : {-1, 1}) { // los cabos
+			addLimb(shape, at(side * sail.half * 1.06, sail.low, 0.05), at(side * 0.03, sail.low - 0.3, 0.02), 0.005, 0.005, kRope);
+		}
+	}
+	const Vec3 top = at(0, 3.3, 0);
+	const Color flag = isBlack ? cloth : Color{0.72, 0.13, 0.11};
+	for (int part = 0; part < 6; ++part) {
+		const auto edge = [&](int index, double height) { return at(0.02 + 0.06 * index, 3.3 + height * (1 - index / 6.5), 0.03 * std::sin(1.3 * index)); };
+		shape.quad(edge(part, -0.12), edge(part + 1, -0.12), edge(part + 1, 0), edge(part, 0), shade(flag, part % 2 == 0 ? 1 : 0.85));
+	}
+	shape.ball(top + Vec3{0, 0.06, 0}, {0.025, 0.025, 0.025}, {0.85, 0.66, 0.26});
+}
+
+// La proa de un barco, delante de la pared de una celda. El barco mide una, dos o tres celdas de ancho; de dos, su pared es la primera. Las tres
+// últimas llevan bauprés y mascarón. En los ejes de la pared, mirando hacia fuera.
+void addProw(Shape& shape, int variant) {
+	constexpr Color kPlank = {0.44, 0.29, 0.16};
+	constexpr Color kGold = {0.86, 0.66, 0.24};
+	constexpr int kRows = 8;
+	constexpr int kParts = 8;
+	constexpr double kRail = 0.3; // lo que sube por encima de la cubierta
+	const double half = (1 + variant % 3) / 2.0;
+	const double middle = variant % 3 == 1 ? 0.5 : 0;
+	const auto lengthAt = [&](double height) { return (0.72 + 0.42 * height) * (0.8 + 0.3 * half); }; // se va abriendo hacia arriba
+	const auto at = [&](int side, double share, double height) {
+		const double wide = half * std::pow(1 - share, 0.62) * (0.9 + 0.1 * std::min(1.0, height));
+		return Vec3{middle + side * wide, height, lengthAt(height) * share};
+	};
+	for (int row = 0; row < kRows; ++row) {
+		const double low = (1 + kRail) * row / kRows;
+		const double high = (1 + kRail) * (row + 1) / kRows;
+		const Color tone = row == kRows - 2 ? kGold : shade(kPlank, row % 2 == 0 ? 0.92 : 1.12);
+		for (int part = 0; part < kParts; ++part) {
+			const double from = static_cast<double>(part) / kParts;
+			const double to = static_cast<double>(part + 1) / kParts;
+			for (const int side : {-1, 1}) {
+				const Vec3 a = at(side, from, low);
+				const Vec3 b = at(side, to, low);
+				const Vec3 c = at(side, to, high);
+				const Vec3 d = at(side, from, high);
+				if (side > 0) {
+					shape.quad(a, b, c, d, shade(tone, 0.88), tone);
+				} else {
+					shape.quad(b, a, d, c, shade(tone, 0.88), tone);
+				}
+			}
+		}
+	}
+	for (int part = 0; part < kParts; ++part) { // la cubierta
+		const double from = static_cast<double>(part) / kParts;
+		const double to = static_cast<double>(part + 1) / kParts;
+		shape.quad(at(-1, from, 0.99), at(1, from, 0.99), at(1, to, 0.99), at(-1, to, 0.99), shade(kPlank, part % 2 == 0 ? 1.3 : 1.15));
+	}
+	addLimb(shape, {middle, 0, lengthAt(0)}, {middle, 1 + kRail, lengthAt(1 + kRail)}, 0.03, 0.035, shade(kPlank, 0.65)); // la roda
+	if (variant >= 3) {
+		addLimb(shape, {middle, 1.05, 0.6 * lengthAt(1)}, {middle, 1.75, lengthAt(1) + 0.85}, 0.045, 0.02, shade(kPlank, 0.8));
+		shape.ball({middle, 1.02, lengthAt(1) + 0.06}, {0.05, 0.1, 0.06}, kGold);
+		shape.ball({middle, 1.16, lengthAt(1) + 0.09}, {0.04, 0.045, 0.045}, kGold);
+	}
+}
+
+// El eje de un molino, que asoma de su pared. Las aspas, que giran, las dibuja scene_builder.cpp.
+void addMillShaft(Shape& shape) {
+	constexpr Color kWood = {0.36, 0.25, 0.15};
+	shape.box({0, kSailsHeight, 0.02}, {0.16, 0.16, 0.02}, 0, shade(kWood, 0.8));
+	addLimb(shape, {0, kSailsHeight, 0}, {0, kSailsHeight, kSailsOut + 0.03}, 0.05, 0.04, kWood);
 }
 
 // ---------------------------------------------------------------------------------------------

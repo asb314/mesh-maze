@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
-The full game, for one person or [up to four over the network](#playing-together): 3D mazes with corridors in all six directions. It has 76 mazes in eight [levels](#levels-and-mazes), with three
-stars each, fifty-three of them drawn by hand; three difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
+The full game, for one person or [up to four over the network](#playing-together): 3D mazes with corridors in all six directions. It has 80 mazes in eight [levels](#levels-and-mazes), with three
+stars each, fifty-seven of them drawn by hand; three difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
 [scores with your name](#names-and-scores), up to four people on the same network, [together](#playing-together) or
 [against each other](#deathmatch), and a level editor. It grew out of the [web version](../README.md), which stays separate as a prototype.
 
@@ -185,7 +185,7 @@ The numbers are in `src/core/skill.cpp`. A simulated player finishes all the lev
 
 ### The levels drawn by hand
 
-A generator makes 23 of the levels, and most of them introduce the rules. The other fifty-three are drawn by hand, and each
+A generator makes 23 of the levels, and most of them introduce the rules. The other fifty-seven are drawn by hand, and each
 one is built around one idea:
 
 | Maze | The idea |
@@ -243,6 +243,10 @@ one is built around one idea:
 | L8M04 · The ravine | the bridge is broken, so you go down one side, cross the river and climb the other. The [shooters](#shooters-and-hunters) only see you from the ledge right across, and there are caves to hide in |
 | L8M05 · The monastery | two guards walk around the cloister, always one across from the other, and you walk between them; one key is in a cell and the other upstairs, across the terrace |
 | L8M06 · The tournament | a ring with stands and an audience: each weapon you take [opens the gate](#ambushes) of a rival, and the last one is [the colossus](#the-colossus) |
+| L8M07 · The harbor | by the sea: the key is on the deck of a wreck, and you only get there under the water. The lever is in the office, and opens the crane that takes you aboard the galleon, where the exit is |
+| L8M08 · The mill | the farmhouse, the barn and a windmill with [millstones](#crushers) that come down; from the top you see the whole cornfield, which is the maze you cross to the exit |
+| L8M09 · The ski station | an avalanche has cut the village in two, so you go over the mountain: up in the chairlift, across the [fog](#fog) of the ridge and down through a dark ice cave |
+| L8M10 · The jungle ruins | the front of the pyramid is sealed, but a pool leads under it to the crypt with the key. The exit stays closed until you find the [two people](#people-to-rescue) who are lost |
 
 You can leave them for later: finishing the generated ones is enough to go on.
 
@@ -613,6 +617,7 @@ floor 2
 - Optional lines: `tip:`, the tip shown at the start; `seed:`, which decides the cracks, the objects, the harmless
   characters and the random walks; and one `walls 1` block per floor, with one letter per cell: `B` brick, `S`
   stone, `M` metal, `W` wood, `T` tile, `C` castle and `.` plain; and, [outdoors](#outdoors), `F` field and `A` open air.
+- `land: coast`, `farm`, `jungle` or `snow` changes the [landscape](#outdoors). Without it, it is a meadow.
 - For the dark, a `lights 1` block per floor, also with one letter per cell: `.` lit, `-` dim, `x` dark and
   `~` where [the lamps fail](#failing-lamps). The floors without it are lit.
 - For the [burning floor](#burning-floor), a `ground 1` block per floor: `~` burns and `.` does not.
@@ -626,8 +631,8 @@ floor 2
 - For the [crushers](#crushers), a `ceiling 1` block per floor: `v` is one and `.` is not.
 - To place the objects yourself, an `objects` block with one per line: `picture 3,1,2 north 5` is the kind, the
   cell (column, floor and row), the wall and, if you want, the model. The kinds are `barrel`, `crate`, `plant`,
-  `vine`, `vase`, `shelf`, `picture`, `mirror`, `tree`, `bush`, `banner`, `armor`, `hay`, `outlet` (a drainpipe) and `sconce`; and, with `down` and `up` instead of a
-  wall, `drain` (a sewer cover), `puddle`, `tombstone` and `lamp`. Models 1 to 3 of `sconce` and `lamp` are lit, 4 to 6 are off, and 7 to 9 are [loose](#loose-lamps). An
+  `vine`, `vase`, `shelf`, `picture`, `mirror`, `tree`, `bush`, `banner`, `armor`, `hay`, `statue`, `snowman`, `prow`, `sails`, `outlet` (a drainpipe) and `sconce`; and, with `down` and `up` instead of a
+  wall, `drain` (a sewer cover), `puddle`, `tombstone`, `mast` and `lamp`. Models 1 to 3 of `sconce` and `lamp` are lit, 4 to 6 are off, and 7 to 9 are [loose](#loose-lamps). An
   empty block means no objects; without the block, they are placed by themselves.
 - To place the harmless characters yourself, a `characters` block with one per line: `robot 3,1,2` is the kind and the
   cell. The kinds are `explorer`, `robot` and `critter`. As with the objects, an empty block means none.
@@ -644,7 +649,7 @@ only change its name, it does not.
 
 Some corridors are dim, and others have no light at all: you only see what is right next to you and what shines
 by itself, like the exit, the crystals, the keys and the guards. They are in L1M09, L2M02, L2M08, L2M10, L3M02, L3M04, L3M05, L3M09,
-L3M10, from L4M07 to L4M09, L5M09, from L6M06 to L6M08, from L6M10 to L7M03, from L7M05 to L7M09, in L8M01, L8M03 and L8M04, and in some random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
+L3M10, from L4M07 to L4M09, L5M09, from L6M06 to L6M08, from L6M10 to L7M03, from L7M05 to L7M09, in L8M01, L8M03, L8M04 and L8M09, and in some random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
 
 - The flashlight (`F`) lights where you look. It has no battery: use it as much as you like.
 - In L1M09 you have to find it first. In the rest you always carry it.
@@ -684,7 +689,7 @@ Their rhythm is `loosePowerAt` (`src/core/light.cpp`); how they light the walls,
 
 ### Fog
 
-Some corridors are full of fog. It is in L5M03, from L7M03 to L7M05 and in L8M03, and in random mazes, in banks of a few cells.
+Some corridors are full of fog. It is in L5M03, from L7M03 to L7M05 and in L8M03 and L8M09, and in random mazes, in banks of a few cells.
 
 - Nobody sees far through it, neither you nor the guards: with fog anywhere between you, they only see you from 2
   cells. Inside it, a sign above the tool bar says "hidden".
@@ -716,7 +721,7 @@ inside the mask, by `kMaskFragment` (both in `src/render/shaders.h`).
 
 ### Water
 
-Some corridors are flooded up to the ceiling. They are in L6M06, L6M08, L6M10 and L7M07 and in random mazes, in corners that you enter only from
+Some corridors are flooded up to the ceiling. They are in L6M06, L6M08, L6M10, L7M07, L8M07 and L8M10 and in random mazes, in corners that you enter only from
 above (up to 3, or 4 with "Custom").
 
 - In the water you swim where you look, up and down too, with gravity and without it: you weigh nothing and go slower than
@@ -734,7 +739,7 @@ same place as the fog.
 
 ### Currents
 
-In some flooded corridors the water flows, and carries you along even if you do nothing: the river in L6M10, for example, or in L7M07. In random mazes, some of the flooded corners
+In some flooded corridors the water flows, and carries you along even if you do nothing: the river in L6M10, for example, or in L7M07 and L8M10. In random mazes, some of the flooded corners
 have a current; with "Custom" you choose how many.
 
 - Streaks of foam show where it goes, and on the map there are arrows. You hear it rush from up to five steps away, also from
@@ -777,7 +782,7 @@ The rules of ponds and toxic water are with those of the rest of the water; `wad
 
 ### Fountains
 
-A stone lion spits water into a basin. There are fountains in L6M08, L7M07, L8M02 and L8M05 and on the walls of random mazes, mostly at the crossings (up to 2, or 4 with "Custom").
+A stone lion spits water into a basin. There are fountains in L6M08, L7M07, L8M02, L8M05 and L8M08 and on the walls of random mazes, mostly at the crossings (up to 2, or 4 with "Custom").
 
 - You hear the water fall from up to nine steps away, from the side you would reach it by. So they help you find your way, even in the
   dark.
@@ -825,7 +830,7 @@ Where they look is in `src/core/search.cpp`, and how many places and how far the
 ### Shooters and hunters
 
 Two other kinds of guard. They chase and catch you like the rest, and each one does something more. They are in L5M01,
-L5M02, L5M06, L5M08, L7M04, L8M01, L8M02, L8M04 and L8M06, and in random mazes some of the guards are one or the other.
+L5M02, L5M06, L5M08, L7M04, L8M01, L8M02, L8M04 and from L8M06 to L8M10, and in random mazes some of the guards are one or the other.
 
 - **Shooters** look like a big blue insect without legs. When they see you, they stop, glow for less than a second and
   throw a ball of fire where you are. It is faster than you, but it goes straight: step aside, or turn a corner.
@@ -882,7 +887,7 @@ What it takes is in `src/core/session.cpp`, and when it hides, in `Guard::isUnse
 ### Spiders
 
 A big spider patrols, sees and chases like a guard, but it does not send you back to the start: it bites. Four little
-ones go with it. They are in L3M01 and L3M02, and in some random mazes: up to three, counting the guards.
+ones go with it. They are in L3M01, L3M02, L8M03, L8M09 and L8M10, and in some random mazes: up to three, counting the guards.
 
 - You have three hearts, at the top of the screen. Each bite takes one, and then the spider stops for two and a half
   seconds, so that you can get away. With the third bite you go back to the start, as with a guard.
@@ -898,8 +903,8 @@ The bites are in `src/core/session.cpp`, and how the little ones move, in `src/c
 
 ### Weapons
 
-There is a pistol in L3M06, L3M07, L3M10, L4M10, L5M06 and L7M01, a pistol and a shotgun in L3M09, an axe in L5M09, a rocket launcher in
-L5M10, and a pistol, a shotgun and a plasma rifle in L7M10. Random mazes have one, two or all five. You pick them up, and the
+There is a pistol in L3M06, L3M07, L3M10, L4M10, L5M06, L7M01 and all of level 8, a pistol and a shotgun in L3M09, an axe in L5M09, a rocket launcher in
+L5M10, and a pistol, a shotgun and a plasma rifle in L7M10. In L8M01 there are also a shotgun and an axe, and in L8M06, a shotgun and a rocket launcher. Random mazes have one, two or all five. You pick them up, and the
 boxes of ammunition, by passing over them. Wherever there is a gun there is at least one box, except in L5M06, where making do with ten
 bullets is the challenge. You never need a weapon to finish a level, except in L5M09 and L7M10.
 
@@ -936,7 +941,7 @@ The numbers of each weapon are in `src/core/weapon.cpp`; what a shot does, in `s
 
 ### Bottles
 
-As in Thief, you can throw something so that the guards go somewhere else. There are bottles, two in each place, in L6M07, L6M09, L7M01, L7M03 and L7M05 and in
+As in Thief, you can throw something so that the guards go somewhere else. There are bottles, two in each place, in L6M07, L6M09, L7M01, L7M03, L7M05, L8M02, L8M04, L8M05 and from L8M07 to L8M10 and in
 random mazes with guards (in up to 4 places). The number you have left is at the bottom left, and `R` throws one.
 
 - It flies straight to where you look and breaks on the first thing it hits. It goes through windows, and breaks their glass.
@@ -1005,7 +1010,7 @@ How they behave is in `src/core/friend.cpp`, and the times, in `friend.h`.
 
 ### People to rescue
 
-In L6M10, L7M01 and L7M07 and in some random mazes with guards there are up to three people trapped, in orange overalls and a yellow helmet. **The exit stays closed
+In L6M10, L7M01, L7M07 and L8M10 and in some random mazes with guards there are up to three people trapped, in orange overalls and a yellow helmet. **The exit stays closed
 until they are all with you**. A counter at the top left says how many you have.
 
 - They shout for help when you are up to 7 steps away, and the [exit label](#labels), if it is on, the hint and the arrow lead you to the nearest one. Go up to
@@ -1072,7 +1077,7 @@ How often they shoot is at the top of `src/core/trap.h`; where they go in random
 ### Crushers
 
 As in DOOM, some ceilings come down: a block of iron with a yellow and black edge, which drops every few seconds and goes back up
-slowly. They are in L6M09, L7M06 and L7M08 and in random mazes (up to 3, or 5 with "Custom").
+slowly. They are in L6M09, L7M06, L7M08 and L8M08 and in random mazes (up to 3, or 5 with "Custom").
 
 - **They warn you**: the block shakes and creaks for a moment before it drops. The stripes on the floor show where it lands, also
   when it is up.
@@ -1121,7 +1126,7 @@ Its times are at the top of `src/core/security_camera.h`; what it sees, in `isSe
 
 ### Levers
 
-Some of those doors open with a lever instead of a key. They are in L4M05, L6M09, L7M04, L7M06, L7M09, L8M01 and L8M02, and in some random mazes.
+Some of those doors open with a lever instead of a key. They are in L4M05, L6M09, L7M04, L7M06, L7M09, L8M01, L8M02, L8M07 and L8M08, and in some random mazes.
 
 - Stand next to the lever and pull it with `E`. The door of its color opens at once, wherever it is, and never closes again,
   unless it is a [timed one](#timed-doors).
@@ -1175,7 +1180,7 @@ The heat is in `touchFire` (`src/core/session.cpp`); where it goes in random maz
 
 ### Lifts
 
-A platform with a yellow edge, instead of a ladder. They are in L4M07, L4M08 and L7M07, and in random mazes with
+A platform with a yellow edge, instead of a ladder. They are in L4M07, L4M08, L7M07, L8M07 and L8M09, and in random mazes with
 gravity (up to 3, or 5 with "Custom").
 
 - It comes to your floor by itself when you get close. Stand on it, and after half a second it leaves for the other one.
@@ -1244,7 +1249,7 @@ How they open is in `touchDoors` (`src/core/session.cpp`); where they go, in `sr
 ### Secret doors
 
 As in DOOM, some walls are doors. Stand in front of one and push it with `E`: it goes up into the ceiling and stays
-open. They are in L3M05, L3M08, L4M01, L4M03, L5M05, L5M06, L6M02, L6M06, L7M04, L7M08, L7M10, L8M01, L8M03 and L8M05, and in random mazes (up to 5).
+open. They are in L3M05, L3M08, L4M01, L4M03, L5M05, L5M06, L6M02, L6M06, L7M04, L7M08, L7M10, L8M01, L8M03, L8M05 and L8M10, and in random mazes (up to 5).
 
 - **How to spot one**: it does not quite fit, and leaves a thin slit all around, just inside its edges. In the solid
   and DOOM views the slit is dark; in the mesh view, a brighter line. It also has no cracks, pipes or objects.
@@ -1262,7 +1267,7 @@ As in DOOM, one of the levels has another exit, and it leads to a hidden level. 
 and nothing points to it: neither a label, nor the hint, nor the friend, nor the explorers.
 
 - When you finish that level by the usual exit, the last screen says that there is another one.
-- The hidden level appears at the end of the list, as `L8M07`, once you have found it. It counts for the
+- The hidden level appears at the end of the list, as `L9M01`, once you have found it. It counts for the
   three difficulties, and its three stars are added to the total of the main menu. The [cheat](#cheats) that opens all the levels
   shows it too.
 - After it you go on with the level that came next.
@@ -1289,7 +1294,7 @@ What opens each one, and where they go in random mazes, is in `src/core/ambush.c
 
 Some walls have a window. The ones in the outer walls show a landscape: mountains, woods and lakes. The others show another
 part of the maze, one that takes a while to reach. Some have no glass: they are just an opening. They are in every level
-made by the generator, in L3M07, from L4M05 to L5M09, in L6M01, from L6M06 to L6M09, in L7M03, L7M05, L7M09, L7M10 and from L8M01 to L8M05 and in random mazes; "Custom" can turn them off.
+made by the generator, in L3M07, from L4M05 to L5M09, in L6M01, from L6M06 to L6M09, in L7M03, L7M05, L7M09, L7M10, from L8M01 to L8M05 and from L8M07 to L8M10 and in random mazes; "Custom" can turn them off.
 
 - Nobody goes through a window, with or without glass.
 - **You see through them, and so do the guards**: one that spots you through a window comes for you the long way around.
@@ -1302,7 +1307,7 @@ Where they go in random mazes is in `src/core/window.cpp`; the landscape, in `kL
 
 ### Outdoors
 
-Level 8 is outdoors: a castle, a village, a cemetery, a ravine, a monastery and a tournament. In your own levels you can go outdoors too. There are two kinds of open-air cell, both
+Level 8 is outdoors: a castle, a village, a cemetery, a ravine, a monastery, a tournament, a harbor, a mill, a ski station and some ruins. In your own levels you can go outdoors too. There are two kinds of open-air cell, both
 in the tool `8` of the [editor](#the-level-editor):
 
 - **Field**: grass, with the sky above. Between two cells with no passage there is a hedge, and where the field ends, a fence. A cell with
@@ -1324,6 +1329,20 @@ What is above an open-air cell is air by itself: there is no need to paint it.
   next two, in castles. At night some of the trees are dead.
 - For a moat, put a [pond](#ponds) in the field.
 - Random mazes do not go outdoors.
+
+The **landscape** says what kind of country it is. Choose it in the settings of the editor, or write a `land:` line in the file. It changes the grass, the hedges, the trees, what you
+see beyond the fence and through the windows, and some of the walls:
+
+| Landscape | In the file | What you see |
+|---|---|---|
+| Meadow | (no line needed) | grass and hedges, with woods and mountains |
+| Coast | `land: coast` | sand, big leaves instead of hedges, palms and pines, and the sea all around, level with the water of the maze. Open air ends in a quay with bollards and a chain |
+| Farmland | `land: farm` | corn instead of hedges, poplars and autumn oaks, and plowed fields as far as the hills |
+| Jungle | `land: jungle` | big leaves instead of hedges, palms and thick forest. Open air ends in broken walls with moss |
+| Snow | `land: snow` | snow on the ground, the hedges and the pines, and it snows. The tile walls are ice, for a cave |
+
+There are more objects for these places, and they fit in any of them. A statue and a snowman stand against a wall. The mast needs the open sky above. The prow and
+the sails go on the outside of a wall that looks onto the open air: the first makes a ship out of a wooden house, and the second, with four blades that turn, a windmill out of a tower.
 
 To see one done, open L8M01 as text: it is `kCastleDrawing`, and the others come after it, in `src/core/handmade_levels.cpp`. Which cells are outdoors, and what there is between them, is in
 `src/core/outdoors.cpp`; the hedges, the trees, the roofs and the battlements, in `src/render/outdoor_props.cpp`, and the daylight, in `getDaylight`

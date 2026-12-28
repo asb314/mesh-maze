@@ -884,6 +884,12 @@ void Editor::setGravity(bool gravity) {
 	commit();
 }
 
+void Editor::setLand(Land land) {
+	begin();
+	m_blueprint.land = land;
+	commit();
+}
+
 void Editor::changeEscape() {
 	begin();
 	const auto next = std::upper_bound(std::begin(kEscapeTimes), std::end(kEscapeTimes), m_blueprint.escapeSeconds);
@@ -1103,6 +1109,7 @@ void Editor::clear() {
 	empty.tip = m_blueprint.tip;
 	empty.seed = m_blueprint.seed;
 	empty.gravity = m_blueprint.gravity;
+	empty.land = m_blueprint.land;
 	m_blueprint = empty;
 	m_guard = 0;
 	commit();

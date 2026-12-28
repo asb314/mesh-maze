@@ -120,6 +120,14 @@ const int SUNSET = 1;
 const int NIGHT = 2;
 const float OUTDOORS = 2.5; // una luz mayor es kDaylight, en light.h
 
+uniform int land; // los valores de Land, en level.h
+const int COAST = 1;
+const int FARM = 2;
+const int JUNGLE = 3;
+const int SNOW = 4;
+const vec3 SNOW_COLOR = vec3(0.86, 0.91, 1.0);
+const vec3 SNOW_LIMIT = vec3(0.83, 0.85, 0.88); // con más, tanta nieve al sol resplandecería
+
 vec3 getSunWay() { // al sureste: se ve desde dos lados
 	return normalize(sky == SUNSET ? vec3(0.78, 0.13, 0.6) : vec3(0.72, 0.36, 0.55));
 }
@@ -236,8 +244,10 @@ vec4 getFog(vec3 offset) {
 		// En un reflejo, lo que hay entre el ojo y el espejo ya lo pone el propio espejo.
 		if ((air.x > 0.0 || isWet || wasWet) && dot(mirrorPlane, vec4(point, 1.0)) >= 0.0) {
 			float lit = max(air.y, max(nightVision, isToxic ? 0.75 : gas > 0 ? 0.4 : 0.0)) + 0.6 * flash + 0.7 * flashlightAt(place);
-			// La superficie brilla a ondas, y más cuanto más de refilón se mira. El margen es para que no salga encima de una pared.
-			if (i > 0 && isWet != wasWet && from < range - 0.004) {
+			// La superficie brilla a ondas, y más cuanto más de refilón se mira. El margen es para que no salga encima de una pared. Y donde se
+			// acaba el laberinto no la hay: el mar sigue.
+			bool isInside = all(greaterThanEqual(cell, vec3(0.0))) && all(lessThan(cell, fogSize));
+			if (i > 0 && isWet != wasWet && isInside && from < range - 0.004) {
 				vec3 at = eye + from * way;
 				float slant = 1.0 - abs(dot(way, face));
 				float share = 0.14 + 0.6 * slant * slant * slant;
@@ -358,7 +368,7 @@ uniform int crack;       // 1, una pared agrietada; 2, el boquete que deja al ca
 uniform sampler2DArray colorMap;  // color y brillo
 uniform sampler2DArray normalMap; // relieve y distancia a la junta más cercana
 uniform bool hasTextures;         // si no, cada pared va del color de su material, sin dibujo
-uniform vec4 wallColors[8];       // y son estos, uno por capa
+uniform vec4 wallColors[11];      // y son estos, uno por capa
 uniform float jointReach;         // la distancia que en normalMap vale 1
 uniform float lineWidth;          // los píxeles que mide aquí uno de la ventana (DrawQuality::scale)
 out vec4 fragment;
@@ -367,6 +377,8 @@ const int CRACK = 1;
 const int PIPE = 2;
 const int CASTLE = 5; // los de Pattern, en texture_maker.h
 const int GRASS = 6;
+const int HEDGE = 7;
+const int ICE = 10;
 // Las clases de puerta: con cerradura, de madera, de metal o de las que abre una palanca.
 const float LOCKED = 1.0;
 const float METAL = 3.0;
@@ -563,7 +575,8 @@ vec3 lightFire() {
 // Se tiñe a medias con el color de la orientación, para seguir sabiendo cuál es el suelo. Sin dibujo, menos: el color es lo único que
 // distingue una zona de otra.
 vec3 tintSkin(Skin skin) {
-	float share = hasTextures && vLayer != CASTLE ? 0.45 : 0.2; // en un castillo, también: por dentro es de la misma piedra que por fuera
+	// En un castillo, también: por dentro es de la misma piedra que por fuera. Y el hielo, siempre azul.
+	float share = !hasTextures || vLayer == CASTLE ? 0.2 : vLayer == ICE ? 0.08 : 0.45;
 	return skin.color * 1.6 * mix(vec3(dot(vColor, vec3(0.42))), vColor, share);
 }
 
@@ -593,16 +606,23 @@ float getDoomLight(float room, float flashlight) {
 // Una fachada, un seto o la hierba. Les da la luz del día y no la de una celda, y no llevan vigas.
 vec4 getOutdoors(float range, float cracks, float hole) {
 	Skin skin = vLayer < 0 ? Skin(vec3(0.62, 0.6, 0.57), vec3(0.0, 0.0, 1.0), 0.0) : hasTextures ? getSkin() : getSolidSkin();
-	if (vLayer == GRASS && hasTextures) {
-		skin.color *= 1.95 * getMeadow((vOffset + eye).xz, 1.0); // la hierba dibujada es un gris medio
+	bool isSnowy = land == SNOW && vAxis == 1 && vOffset.y < 0.0; // el suelo, también el de una azotea
+	if ((vLayer == GRASS || isSnowy) && hasTextures) {
+		// La hierba dibujada es un gris medio. La nieve es casi lisa, y la arena, bastante.
+		float even = isSnowy ? 0.93 : land == COAST ? 0.9 : 0.0;
+		skin.color = mix(skin.color, vec3(0.51), even) * 1.95 * getMeadow((vOffset + eye).xz, 1.0);
+		skin.relief = normalize(mix(skin.relief, vec3(0.0, 0.0, 1.0), even));
+	} else if (land == SNOW && vLayer == HEDGE && hasTextures) {
+		skin.color = mix(skin.color * vec3(0.5, 0.62, 0.7), SNOW_COLOR, 0.9 * smoothstep(-0.02, 0.22, skin.relief.y)); // queda en las hojas que miran hacia arriba
 	} else if (vLayer >= 0 && !hasTextures) {
-		skin.color *= 0.62; // los colores solos son más claros que las texturas, y al sol deslumbran
+		skin.color = 0.62 * (isSnowy ? SNOW_COLOR : skin.color); // los colores solos son más claros que las texturas, y al sol deslumbran
 	}
 	vec3 light = getDaylight(dot(skin.relief, toPanel(getSunWay())), dot(skin.relief, toPanel(vec3(0.0, 1.0, 0.0))));
 	light += flashlightAt(vOffset) + 0.6 * flash + nightVision;
 	vec3 color = 1.15 * skin.color * light + (0.25 + skin.color) * (lightGuards() + lightLamp() + lightToxic());
 	color = isIn(exitCell, 0.0) ? 1.6 * skin.color * GOLD * exitLight : isIn(secretCell, 0.0) ? 2.0 * skin.color * PINK : color;
 	color *= (1.0 - 0.6 * getGap()) * (1.0 - 0.92 * cracks) * (0.35 + 0.65 * smoothstep(0.0, 0.05, hole));
+	color = isSnowy ? min(color, SNOW_LIMIT) : color;
 	vec3 fire = lightFire();
 	return vec4(addHaze(fire == vec3(0.0) ? color : 0.35 * color + fire, range), 1.0);
 }
@@ -810,7 +830,10 @@ void main() {
 			vec3 way = guards[i].xyz - vOffset - eye;
 			light += guardGlow(guards[i], length(way)) * max(dot(normal, normalize(way)), 0.0);
 		}
-		fragment = addFog(vec4(addHaze(1.15 * vColor * light, range), 1.0), vOffset, false);
+		float cap = land == SNOW ? 0.94 * smoothstep(0.3, 0.65, normalize(vNormal).y) : 0.0; // la nieve, en todo lo que mira hacia arriba
+		vec3 color = 1.15 * mix(vColor, SNOW_COLOR, cap) * light;
+		color = mix(color, min(color, SNOW_LIMIT), cap);
+		fragment = addFog(vec4(addHaze(color, range), 1.0), vOffset, false);
 		return;
 	}
 	if (vLight > 1.0 && vLight < OUTDOORS) {
@@ -876,10 +899,20 @@ float getCloud(vec2 point) {
 	return total;
 }
 
-// El color de un prado, en cada sitio: a manchas verdes y amarillentas. `detail` es cuánto se distingue la hierba, de 0 a 1.
+// El color de un prado, en cada sitio: a manchas verdes y amarillentas. `detail` es cuánto se distingue la hierba, de 0 a 1. Según el paisaje, es
+// de rastrojo, de selva, de arena o de nieve.
 vec3 getMeadow(vec2 place, float detail) {
-	vec3 meadow = mix(vec3(0.33, 0.5, 0.18), vec3(0.62, 0.62, 0.26), smoothstep(0.35, 0.65, getCloud(place * 0.09)));
-	return meadow * (0.86 + 0.28 * mix(0.5, getBlur(place * 3.0), detail));
+	float blades = mix(0.5, getBlur(place * 3.0), detail);
+	if (land == SNOW) { // a ondas, con las sombras azules
+		return mix(vec3(0.7, 0.79, 0.94), SNOW_COLOR * 1.04, smoothstep(0.3, 0.6, getCloud(place * 0.4))) * (0.97 + 0.06 * blades);
+	}
+	float patches = smoothstep(0.35, 0.65, getCloud(place * 0.09));
+	if (land == COAST) {
+		return mix(vec3(0.7, 0.59, 0.4), vec3(0.85, 0.75, 0.54), patches) * (0.93 + 0.14 * blades);
+	}
+	vec3 deep = land == FARM ? vec3(0.45, 0.43, 0.17) : land == JUNGLE ? vec3(0.15, 0.33, 0.11) : vec3(0.33, 0.5, 0.18);
+	vec3 pale = land == FARM ? vec3(0.74, 0.6, 0.28) : land == JUNGLE ? vec3(0.33, 0.42, 0.15) : vec3(0.62, 0.62, 0.26);
+	return mix(deep, pale, patches) * (0.86 + 0.28 * blades);
 }
 
 // En un vidrio roto, a qué distancia del centro llega cada pico, y entre uno y otro, hasta dónde se ha caído.
@@ -913,6 +946,35 @@ float getRidge(vec2 turn, float detail) {
 	return 1.0 - abs(2.0 * getCloud(turn * detail) - 0.95) * 1.6;
 }
 
+// El mar, en la costa: verde azulado cerca y, de lejos, del color del cielo. `place` es el punto de su superficie que se ve, y `range`, lo lejos
+// que está. Desde debajo del agua no hay más que azul.
+vec3 getSea(vec3 way, vec2 place, float range, vec3 sky, vec3 daylight) {
+	if (eye.y < ground) {
+		return mix(vec3(0.03, 0.2, 0.27), vec3(0.16, 0.45, 0.5), smoothstep(-0.2, 0.7, way.y)) * daylight;
+	}
+	float detail = exp(-0.05 * range);
+	float swell = getBlur(vec2(0.8 * place.x + 0.3 * time, 2.1 * place.y + 0.12 * time)) - 0.5;
+	float ripple = getBlur(vec2(4.0 * place.x - 0.4 * time, 6.0 * place.y + 0.5 * time)) - 0.5;
+	float wave = 0.65 * swell + 0.5 * ripple * detail;
+	float slant = pow(1.0 - abs(way.y), 3.0);
+	vec3 water = mix(vec3(0.06, 0.33, 0.38), vec3(0.03, 0.18, 0.28), smoothstep(3.0, 40.0, range)) * (1.0 + 0.7 * wave) * daylight;
+	vec3 color = mix(water, sky, clamp(0.12 + 0.6 * slant + 0.35 * wave * slant, 0.0, 1.0));
+	float glint = pow(max(dot(normalize(vec3(way.x + 0.12 * wave, -way.y, way.z + 0.12 * ripple)), getSunWay()), 0.0), 60.0);
+	color += 0.5 * daylight * glint;
+	return color + 0.25 * daylight * smoothstep(0.34, 0.5, wave) * detail; // la espuma
+}
+
+// Los campos de cultivo de alrededor: parcelas, cada una con lo suyo y con sus surcos.
+vec3 getPlots(vec2 place, float detail) {
+	vec2 plot = floor(place / vec2(7.0, 10.0) + 0.35 * getBlur(floor(place / 21.0)));
+	float kind = getNoise(plot + 3.0);
+	vec3 crop = kind < 0.4 ? vec3(0.85, 0.66, 0.26) : kind < 0.62 ? vec3(0.4, 0.52, 0.16) : kind < 0.8 ? vec3(0.42, 0.29, 0.18) : vec3(0.6, 0.6, 0.24);
+	float along = getNoise(plot + 9.0) < 0.5 ? place.x : place.y;
+	vec2 edge = abs(fract(place / vec2(7.0, 10.0)) - 0.5);
+	crop *= 0.86 + 0.18 * detail * sin(9.0 * along) + 0.14 * getBlur(place * 2.0);
+	return mix(crop, vec3(0.3, 0.38, 0.15), smoothstep(0.47, 0.485, max(edge.x, edge.y))); // y las lindes
+}
+
 // Va por partes, de lo más cercano a lo más lejano, y cada punto calcula solo la que se ve en él: es lo que más cuesta de
 // dibujar en todo el juego.
 vec3 getLandscape(vec3 way) {
@@ -930,47 +992,60 @@ vec3 getLandscape(vec3 way) {
 	float soft = fwidth(height) + 1e-4;
 
 	// El suelo: prados, bosquecillos y lagos, cada uno en su sitio.
-	if (height < 0.0) {
-		float range = (eye.y - ground) / -way.y;
+	if (height < 0.0 || (land == COAST && eye.y < ground)) {
+		float range = max((eye.y - ground) / -way.y, 0.0);
 		vec2 place = eye.xz + way.xz * range;
+		if (land == COAST) {
+			vec3 above = mix(horizon, zenith, 0.35);
+			return mix(horizon, getSea(way, place, range, above, daylight), exp(-0.012 * range));
+		}
 		float detail = exp(-0.012 * range); // de lejos se pierde
 		float shore = getCloud(place * 0.045 + 3.0);
 		// Alrededor de un campo, ni lagos ni bosques pintados: tiene que casar con su hierba.
 		vec2 beyond = max(max(-place, place - fieldSize.xz), 0.0);
 		float away = fieldSize.x > 0.0 ? smoothstep(4.0, 16.0, length(beyond)) : 1.0;
-		shore = mix(1.0, shore, away);
+		shore = land == FARM || land == SNOW ? 1.0 : mix(1.0, shore, away);
 		vec3 landLight = mix(getDaylight(sun.y, 1.0) * 1.1, daylight, away);
-		vec3 land;
+		vec3 field;
 		if (shore < 0.385) {
 			float ripple = 0.24 * detail * (getBlur(vec2(place.x * 1.5, place.y * 5.0 + 0.6 * time)) - 0.5);
-			land = mix(horizon, zenith, 0.55 + ripple) * 0.85 + daylight * 0.5 * pow(max(dot(vec3(way.x, -way.y, way.z), sun), 0.0), 40.0);
+			field = mix(horizon, zenith, 0.55 + ripple) * 0.85 + daylight * 0.5 * pow(max(dot(vec3(way.x, -way.y, way.z), sun), 0.0), 40.0);
 		} else {
 			vec3 meadow = getMeadow(place, detail);
-			vec3 trees = vec3(0.1, 0.25, 0.11) * (0.7 + 0.7 * mix(0.5, getBlur(place * 1.7), detail));
-			meadow = mix(meadow, trees, away * smoothstep(0.55, 0.62, getCloud(place * 0.16 + 31.0)));
-			land = mix(meadow, vec3(0.72, 0.65, 0.45), smoothstep(0.405, 0.395, shore)) * landLight; // con su orilla de arena
+			meadow = land == FARM ? mix(meadow, getPlots(place, detail), away) : meadow;
+			float crowns = mix(0.5, getBlur(place * 1.7), detail);
+			vec3 trees = land == SNOW ? mix(vec3(0.12, 0.2, 0.2), SNOW_COLOR, smoothstep(0.4, 0.75, crowns)) : vec3(0.1, 0.25, 0.11) * (0.7 + 0.7 * crowns);
+			float thick = land == JUNGLE ? 0.3 : land == FARM ? 0.66 : 0.55; // en la selva, casi todo son árboles
+			meadow = mix(meadow, trees, away * smoothstep(thick, thick + 0.07, getCloud(place * 0.16 + 31.0)));
+			field = mix(meadow, vec3(0.72, 0.65, 0.45), smoothstep(0.405, 0.395, shore)) * landLight; // con su orilla de arena
 		}
-		return mix(mix(vec3(0.15, 0.3, 0.15) * daylight, horizon, 0.3), land, exp(-0.018 * range));
+		vec3 distant = land == SNOW ? vec3(0.62, 0.71, 0.85) : land == FARM ? vec3(0.4, 0.4, 0.18) : vec3(0.15, 0.3, 0.15);
+		return mix(mix(distant * daylight, horizon, 0.3), field, exp(-0.018 * range));
 	}
 
 	// Dos cordilleras. La de delante es un bosque, con las copas de los árboles.
-	float near = height < 0.15 ? smoothstep(-soft, soft, 0.02 + 0.1 * getCloud(turn * 4.0 + 7.0) + 0.012 * getBlur(turn * 90.0) - height) : 0.0;
+	float tall = land == JUNGLE ? 2.0 : land == FARM ? 0.6 : 1.0;
+	float coast = land == COAST ? smoothstep(-0.25, 0.6, -turn.y) : 1.0; // en la costa solo hay montañas hacia el norte
+	float near = height < 0.15 * tall && land != COAST ? smoothstep(-soft, soft, tall * (0.02 + 0.1 * getCloud(turn * 4.0 + 7.0)) + 0.012 * getBlur(turn * 90.0) - height) : 0.0;
 	vec3 forest = vec3(0.0);
 	if (near > 0.0) {
-		forest = mix(vec3(0.1, 0.24, 0.13), vec3(0.2, 0.36, 0.16), getCloud(turn * 24.0 + height * 40.0)) * daylight;
+		float crowns = getCloud(turn * 24.0 + height * 40.0);
+		forest = (land == SNOW ? mix(vec3(0.16, 0.25, 0.26), SNOW_COLOR, smoothstep(0.4, 0.62, crowns)) : mix(vec3(0.1, 0.24, 0.13), vec3(0.2, 0.36, 0.16), crowns)) * daylight;
 		forest = mix(forest, horizon, 0.22);
 		if (near == 1.0) {
 			return forest;
 		}
 	}
 	// La de atrás tiene nieve y es más azul, porque hay más aire en medio.
-	float far = height < 0.3 ? smoothstep(-soft, soft, 0.05 + 0.24 * max(getRidge(turn, 2.3), 0.0) - height) : 0.0;
+	float peaks = land == SNOW ? 1.45 : 1.0;
+	float far = height < 0.3 * peaks ? smoothstep(-soft, soft, coast * peaks * (0.05 + 0.24 * max(getRidge(turn, 2.3), 0.0)) - height) : 0.0;
 	vec3 rock = vec3(0.0);
 	if (far > 0.0) {
 		vec2 crag = turn * 7.0 + height * vec2(6.0, -9.0); // sus paredes, unas al sol y otras a la sombra
 		float lit = clamp(0.62 + 6.0 * (getCloud(crag) - getCloud(crag + 0.12)), 0.3, 1.0);
-		float snow = smoothstep(0.13, 0.17, height + 0.05 * (getBlur(turn * 40.0 + height * 60.0) - 0.5));
-		rock = mix(vec3(0.33, 0.36, 0.45), vec3(0.93, 0.95, 1.0), snow) * lit * daylight;
+		float line = land == SNOW ? 0.02 : land == JUNGLE || land == COAST ? 0.6 : 0.13; // desde dónde hay nieve
+		float snow = smoothstep(line, line + 0.04, height + 0.05 * (getBlur(turn * 40.0 + height * 60.0) - 0.5));
+		rock = mix(land == JUNGLE ? vec3(0.16, 0.34, 0.24) : vec3(0.33, 0.36, 0.45), vec3(0.93, 0.95, 1.0), snow) * lit * daylight;
 		rock = mix(rock, horizon, 0.45);
 		if (far == 1.0) {
 			return mix(rock, forest, near);
@@ -1038,10 +1113,10 @@ void main() {
 			discard;
 		}
 		vec3 way = vOffset / max(range, 1e-4);
-		vec3 land = getLandscape(way);
+		vec3 view = getLandscape(way);
 		// Al aire libre ocupa media pantalla: si no se le pone un tope, todo él resplandece. El sol sí.
-		land = fieldSize.x > 0.0 && dot(way, getSunWay()) < 0.998 ? min(land, vec3(0.84)) : land;
-		fragment = addFog(vec4(land * (1.0 - dimness), 1.0), vOffset, false);
+		view = fieldSize.x > 0.0 && dot(way, getSunWay()) < 0.998 ? min(view, vec3(0.84)) : view;
+		fragment = addFog(vec4(view * (1.0 - dimness), 1.0), vOffset, false);
 		return;
 	}
 	if (vKind.y < 0.5) {

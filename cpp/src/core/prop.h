@@ -13,8 +13,8 @@ namespace meshmaze {
 // Los objetos que adornan el laberinto. Como el resto de la decoración (decor.h), sirven de referencia: «he pasado
 // por el cuadro del barco» se recuerda mejor que un pasillo de ladrillo. Solo cambian algo las lámparas y los
 // apliques encendidos, que alumbran los sitios a oscuras (ver lightsOf, en blueprint.h).
-enum class PropKind { Barrel, Crate, Plant, Vine, Vase, Shelf, Picture, Mirror, Puddle, Drain, Outlet, Tree, Bush, Banner, SuitOfArmor, Tombstone, Hay, Lamp, Sconce };
-inline constexpr int kPropKindCount = 19;
+enum class PropKind { Barrel, Crate, Plant, Vine, Vase, Shelf, Picture, Mirror, Puddle, Drain, Outlet, Tree, Bush, Banner, SuitOfArmor, Tombstone, Hay, Statue, Snowman, Mast, Prow, Sails, Lamp, Sconce };
+inline constexpr int kPropKindCount = 24;
 inline constexpr int kLampKindCount = 2; // las lámparas, que van las últimas
 const char* nameProp(PropKind kind); // en el idioma del jugador
 
@@ -44,6 +44,8 @@ MirrorShape mirrorShapeOf(int variant);
 inline constexpr int kLampModels = 3;
 inline constexpr double kSconceHeight = 0.7; // a qué altura van los apliques; también en shaders.h
 inline constexpr double kLampDrop = 0.11;	 // lo que baja del techo una lámpara: nadie llega ahí con los ojos
+inline constexpr double kSailsHeight = 0.55; // el eje de las aspas de un molino, y lo que se separan de la pared
+inline constexpr double kSailsOut = 0.2;
 inline constexpr double kTorchOut = 0.075;	 // en un castillo son antorchas: lo que se separa de la pared la llama
 
 struct Prop {
@@ -56,6 +58,13 @@ struct Prop {
 };
 
 int countVariants(PropKind kind);
+// Los árboles: dos robles, dos pinos, un ciprés, otro roble en otoño, uno seco y una palmera.
+inline constexpr int kSlimTree = 4; // el ciprés: el único que cabe junto a una pared
+inline constexpr int kAutumnOak = 5;
+inline constexpr int kDeadTree = 6;
+inline constexpr int kPalm = 7;
+inline constexpr int kTreeCount = 8;
+int treeFor(Land land, int variant); // el que crece en ese paisaje en lugar del que saldría en un prado
 
 // ¿Se rompe de un tiro o con una explosión? Los jarrones y los espejos, siempre; los barriles y las cajas, solo si son de
 // madera: en las zonas de metal son bidones y cajas de chapa.
@@ -68,8 +77,11 @@ bool isTorch(const Prop& prop, Material building); // en un edificio de ese mate
 
 bool isReflective(PropKind kind); // un espejo o un charco: se dibujan con su reflejo (render/reflection.h)
 
-// Las lámparas van siempre en el techo, y las alcantarillas, los charcos y las lápidas, en el suelo: esa «pared». Los demás eligen, y
-// es -1.
+// Los que se ven desde el otro lado de su pared, que tiene que dar al aire: la proa de un barco y las aspas de un molino.
+bool isOutward(PropKind kind);
+
+// Las lámparas van siempre en el techo, y las alcantarillas, los charcos, las lápidas y los mástiles, en el suelo: esa «pared». Los demás
+// eligen, y es -1.
 int fixedWallOf(PropKind kind);
 
 // ¿Se puede poner ahí? Hace falta la pared y, según la clase, el suelo en el que se apoya o el techo del que cuelga. `airs` son los

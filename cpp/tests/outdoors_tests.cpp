@@ -7,6 +7,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <map>
 #include <set>
 #include <tuple>
 
@@ -149,6 +150,7 @@ TEST_CASE("Un balcón es de la casa de la que sale; un puente entre dos prados, 
 	CHECK(materialUnder(maze, plan.materials, maze.indexOf({2, 1, 0})) == Material::Wood);
 	plan.materials[maze.indexOf({2, 0, 0})] = Material::Brick; // y con algo debajo, de lo que haya
 	CHECK(materialUnder(maze, plan.materials, maze.indexOf({2, 1, 0})) == Material::Brick);
+	CHECK(materialUnder(maze, plan.materials, maze.indexOf({1, 1, 0})) == Material::Brick); // lo que sigue, igual
 }
 
 TEST_CASE("Se dibujan las fachadas, ninguna dos veces, y nada donde hay aire") {
@@ -271,6 +273,94 @@ TEST_CASE("Los laberintos del nivel 8 son al aire libre, y ningún otro. En todo
 		CHECK(hasOutdoors(plan.materials) == isLast);
 		CHECK((!isLast || plan.materials[plan.layout.start] == Material::Field));
 		CHECK((skyOf(plan) == Sky::Night) == (isLast ? level.id == "h51" : plan.hasDark()));
+	}
+}
+
+TEST_CASE("El paisaje se guarda en el fichero, y en un prado no se dice nada") {
+	for (int i = 0; i < kLandCount; ++i) {
+		Blueprint plan = createHouse();
+		plan.land = static_cast<Land>(i);
+		CAPTURE(nameLand(plan.land));
+		const std::string text = writeBlueprint(plan);
+		CHECK((text.find("land") != std::string::npos) == (plan.land != Land::Meadow));
+		std::string error;
+		const std::optional<Blueprint> copy = readBlueprint(text, error);
+		REQUIRE_MESSAGE(copy, error);
+		CHECK(copy->land == plan.land);
+	}
+	std::string text = writeBlueprint(createHouse());
+	text.insert(text.find("gravity:"), "land: moon\n");
+	std::string error;
+	CHECK_FALSE(readBlueprint(text, error));
+	CHECK(error.find("'snow'") != std::string::npos);
+
+	Editor editor(createHouse());
+	editor.setLand(Land::Snow);
+	CHECK(editor.blueprint().land == Land::Snow);
+	editor.undo();
+	CHECK(editor.blueprint().land == Land::Meadow);
+}
+
+TEST_CASE("Un mástil necesita el cielo encima, y la proa y las aspas, aire al otro lado de su pared") {
+	const Blueprint plan = createHouse();
+	const Maze& maze = plan.layout;
+	const std::vector<std::uint8_t> airs = listAirs(maze, plan.materials);
+	const int start = maze.start; // en el campo
+	const int roof = maze.exit;
+	const int house = maze.indexOf({0, 0, 1});
+	CHECK(fitsProp(maze, {PropKind::Mast, start, Down}, airs));
+	CHECK(fitsProp(maze, {PropKind::Mast, roof, Down}, airs) == !maze.hasLink(roof, Down)); // ahí está la trampilla
+	CHECK_FALSE(fitsProp(maze, {PropKind::Mast, house, Down}, airs));
+	CHECK_FALSE(fitsProp(maze, {PropKind::Mast, start, East}, airs));
+	for (const PropKind kind : {PropKind::Prow, PropKind::Sails}) {
+		CHECK(isOutward(kind));
+		CHECK(fitsProp(maze, {kind, house, West}, airs));		 // al borde
+		CHECK_FALSE(fitsProp(maze, {kind, house, South}, airs)); // ahí hay una puerta
+		CHECK_FALSE(fitsProp(maze, {kind, start, North}, airs)); // y ahí, piedra maciza
+		CHECK_FALSE(fitsProp(maze, {kind, house, Down}, airs));
+	}
+	CHECK_FALSE(isOutward(PropKind::Statue));
+	// Y se guardan.
+	Blueprint full = plan;
+	full.props = std::vector<Prop>{{PropKind::Statue, start, South, 2}, {PropKind::Snowman, start, East, 1}, {PropKind::Mast, start, Down, 5}, {PropKind::Prow, house, West, 3}};
+	const std::string text = writeBlueprint(full);
+	std::string error;
+	const std::optional<Blueprint> copy = readBlueprint(text, error);
+	REQUIRE_MESSAGE(copy, error);
+	CHECK(copy->props == full.props);
+}
+
+TEST_CASE("En la costa, el mar llega a donde el agua que se ve; sin agua, un poco por debajo de la playa") {
+	Blueprint plan = createHouse();
+	CHECK(groundOutside(plan) == 0);
+	plan.land = Land::Coast;
+	CHECK(groundOutside(plan) < 0);
+	CHECK(groundOutside(plan) > -0.5);
+	plan.waters[plan.layout.start] = Water::Deep;
+	CHECK(groundOutside(plan) == 1); // llena hasta el techo
+	plan.land = Land::Meadow;
+	CHECK(groundOutside(plan) == 0);
+}
+
+TEST_CASE("Cada paisaje tiene sus árboles, y en un prado salen los de siempre") {
+	for (int variant = 0; variant < kTreeCount; ++variant) {
+		CHECK(treeFor(Land::Meadow, variant) == variant);
+		for (int i = 0; i < kLandCount; ++i) {
+			const int tree = treeFor(static_cast<Land>(i), variant);
+			CHECK(tree >= 0);
+			CHECK(tree < kTreeCount);
+		}
+		CHECK(treeFor(Land::Snow, variant) != kPalm);
+	}
+	CHECK(treeFor(Land::Jungle, 1) == kPalm);
+}
+
+TEST_CASE("Cada laberinto del nivel 8 tiene su paisaje") {
+	const std::map<std::string, Land> lands = {{"h55", Land::Coast}, {"h56", Land::Farm}, {"h57", Land::Snow}, {"h58", Land::Jungle}};
+	for (const Level& level : campaignLevels()) {
+		CAPTURE(level.id);
+		const auto found = lands.find(level.id);
+		CHECK(createBlueprint(level).land == (found == lands.end() ? Land::Meadow : found->second));
 	}
 }
 

@@ -20,12 +20,12 @@ struct TextureImage {
 	std::vector<std::uint8_t> normal;
 };
 
-// Los dibujos que hay, en el orden de la pila de texturas. Casi todos son de un material; el campo tiene dos: la hierba del suelo y los
-// setos.
-enum class Pattern { Brick, Stone, Metal, Wood, Tile, Castle, Grass, Hedge }; // Grass, también en shaders.h
-inline constexpr int kPatternCount = 8;
+// Los dibujos que hay, en el orden de la pila de texturas. Casi todos son de un material; el campo tiene varios: la hierba del suelo y los
+// setos, que entre cultivos son de maíz, y en la selva y en la costa, de hojas grandes. Y en la nieve, los azulejos son de hielo.
+enum class Pattern { Brick, Stone, Metal, Wood, Tile, Castle, Grass, Hedge, Corn, Fronds, Ice }; // desde Castle, también en shaders.h
+inline constexpr int kPatternCount = 11;
 // El de una cara que mira al eje `axis`, o -1 si va lisa.
-int patternOf(Material material, int axis);
+int patternOf(Material material, int axis, Land land = Land::Meadow);
 
 // Lo pinta con código, sin ficheros de imagen. Las imágenes casan por los bordes.
 TextureImage makeTexture(Pattern pattern, int size);

@@ -54,7 +54,7 @@ double chanceIn(const Maze& layout, int cell) {
 
 // Los planos van en el centro de la pared; el resto, en una esquina.
 bool isCentered(PropKind kind) {
-	return kind == PropKind::Picture || kind == PropKind::Mirror || kind == PropKind::Shelf || kind == PropKind::Outlet || kind == PropKind::Banner || isLamp(kind) || fixedWallOf(kind) >= 0;
+	return kind == PropKind::Picture || kind == PropKind::Mirror || kind == PropKind::Shelf || kind == PropKind::Outlet || kind == PropKind::Banner || isLamp(kind) || isOutward(kind) || fixedWallOf(kind) >= 0;
 }
 
 // ¿Hay pared también al otro lado de su esquina?
@@ -78,14 +78,14 @@ void prefer(std::vector<int>& walls, Condition isGood) {
 const char* nameProp(PropKind kind) {
 	const char* names[] = {
 		tr("Barrels"), tr("Crates"), tr("Plant"), tr("Vines"), tr("Vase"), tr("Bookshelf"), tr("Picture"),
-		tr("Mirror"), tr("Puddle"), tr("Sewer cover"), tr("Drainpipe"), tr("Tree"), tr("Bush"), tr("Banner"), tr("Armor"), tr("Tombstones"), tr("Hay"), tr("Lamp"), tr("Sconce"),
+		tr("Mirror"), tr("Puddle"), tr("Sewer cover"), tr("Drainpipe"), tr("Tree"), tr("Bush"), tr("Banner"), tr("Armor"), tr("Tombstones"), tr("Hay"), tr("Statue"), tr("Snowman"), tr("Mast"), tr("Prow"), tr("Windmill"), tr("Lamp"), tr("Sconce"),
 	};
 	static_assert(std::size(names) == kPropKindCount);
 	return names[static_cast<int>(kind)];
 }
 
 int countVariants(PropKind kind) {
-	return kind == PropKind::Picture ? kPictureCount * kFrameCount : kind == PropKind::Mirror ? kWallMirror + 1 : kind == PropKind::Tree ? 7 : isLamp(kind) ? 3 * kLampModels : 6;
+	return kind == PropKind::Picture ? kPictureCount * kFrameCount : kind == PropKind::Mirror ? kWallMirror + 1 : kind == PropKind::Tree ? kTreeCount : kind == PropKind::Statue || kind == PropKind::Snowman || kind == PropKind::Sails ? 3 : isLamp(kind) ? 3 * kLampModels : 6;
 }
 
 MirrorShape mirrorShapeOf(int variant) {
@@ -148,13 +148,24 @@ bool isReflective(PropKind kind) {
 }
 
 int fixedWallOf(PropKind kind) {
-	return kind == PropKind::Lamp ? Up : kind == PropKind::Drain || kind == PropKind::Puddle || kind == PropKind::Tombstone ? Down : -1;
+	return kind == PropKind::Lamp ? Up : kind == PropKind::Drain || kind == PropKind::Puddle || kind == PropKind::Tombstone || kind == PropKind::Mast ? Down : -1;
+}
+
+bool isOutward(PropKind kind) {
+	return kind == PropKind::Prow || kind == PropKind::Sails;
 }
 
 bool fitsProp(const Maze& layout, const Prop& prop, const std::vector<std::uint8_t>& airs) {
-	const bool isStanding = prop.kind == PropKind::Barrel || prop.kind == PropKind::Crate || prop.kind == PropKind::Plant || prop.kind == PropKind::Vase || prop.kind == PropKind::Tree || prop.kind == PropKind::Bush || prop.kind == PropKind::SuitOfArmor || prop.kind == PropKind::Hay;
+	const bool isStanding = prop.kind == PropKind::Barrel || prop.kind == PropKind::Crate || prop.kind == PropKind::Plant || prop.kind == PropKind::Vase || prop.kind == PropKind::Tree || prop.kind == PropKind::Bush || prop.kind == PropKind::SuitOfArmor || prop.kind == PropKind::Hay || prop.kind == PropKind::Statue || prop.kind == PropKind::Snowman;
 	if (!airs.empty() && !isStanding && (airs[prop.cell] >> prop.wall & 1) != 0) {
 		return false;
+	}
+	if (isOutward(prop.kind)) {
+		const int beyond = layout.neighborOf(prop.cell, prop.wall);
+		return axisOf(prop.wall) != 1 && !airs.empty() && (beyond < 0 || (!layout.isInUse(beyond) && airs[beyond] != 0));
+	}
+	if (prop.kind == PropKind::Mast && (airs.empty() || (airs[prop.cell] >> Up & 1) == 0)) {
+		return false; // hace falta el cielo encima
 	}
 	const bool hasLadder = layout.hasLink(prop.cell, Up);
 	if (const int fixed = fixedWallOf(prop.kind); fixed >= 0) {
@@ -187,6 +198,23 @@ double placeAlong(const Maze& layout, const Prop& prop) {
 	// Con escalera, que está al sureste, todas giran a la siguiente esquina.
 	const bool isHigh = layout.hasLink(prop.cell, Up) ? isNorthOrEast : !isNorthOrEast;
 	return isHigh ? kCornerSide : -kCornerSide;
+}
+
+int treeFor(Land land, int variant) {
+	const bool isPine = variant == 2 || variant == 3;
+	switch (land) {
+	case Land::Coast:
+		return isPine ? variant : kPalm;
+	case Land::Farm:
+		return variant == 2 ? kSlimTree : variant == 3 ? kAutumnOak : variant;
+	case Land::Jungle:
+		return variant == 0 || variant == kAutumnOak ? 0 : kPalm;
+	case Land::Snow:
+		return isPine || variant == kDeadTree ? variant : variant == 1 ? kDeadTree : 2 + variant % 2;
+	case Land::Meadow:
+		break;
+	}
+	return variant;
 }
 
 std::vector<Prop> placeProps(const Maze& layout, const std::vector<Material>& cells, const std::string& seed) {
@@ -233,7 +261,7 @@ std::vector<Prop> placeProps(const Maze& layout, const std::vector<Material>& ce
 			prop.variant = pictures[pictureTurn % kPictureCount] + kPictureCount * (pictureTurn / kPictureCount % kFrameCount);
 			++pictureTurn;
 		} else {
-			prop.variant = random.below(countVariants(prop.kind));
+			prop.variant = random.below(prop.kind == PropKind::Tree ? kPalm : countVariants(prop.kind)); // las palmeras, solo donde alguien las pone
 		}
 		props.push_back(prop);
 	}

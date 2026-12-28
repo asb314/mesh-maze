@@ -231,12 +231,12 @@ TEST_CASE("Piden socorro, dan las gracias y avisan de que ya están todas") {
 	CHECK(phrases == std::vector{Phrase::SurvivorHere, Phrase::SurvivorJoined, Phrase::SurvivorAll, Phrase::SurvivorWin});
 }
 
-TEST_CASE("En la campaña hay tres personas en la mina, una en la prisión y dos en el embalse, y corrientes en la mina y en el embalse") {
+TEST_CASE("En la campaña hay tres personas en la mina, una en la prisión y dos en el embalse y en las ruinas, y corrientes en la mina, el embalse y las ruinas") {
 	for (const Level& level : campaignLevels()) {
 		CAPTURE(level.name);
 		const Blueprint plan = createBlueprint(level);
-		CHECK(plan.survivorCells().size() == (level.id == "h41" ? 3 : level.id == "h42" ? 1 : level.id == "n23" ? 2 : 0));
-		CHECK(plan.hasCurrents() == (level.id == "h41" || level.id == "n23"));
+		CHECK(plan.survivorCells().size() == (level.id == "h41" ? 3 : level.id == "h42" ? 1 : level.id == "n23" || level.id == "h58" ? 2 : 0));
+		CHECK(plan.hasCurrents() == (level.id == "h41" || level.id == "n23" || level.id == "h58"));
 	}
 }
 

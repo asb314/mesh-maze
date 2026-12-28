@@ -201,7 +201,7 @@ void App::drawGraphics() {
 void App::drawFps() {
 	const std::string text = std::to_string(m_framesPerSecond) + " fps";
 	const float width = m_canvas.textWidth(text, 15) + 14;
-	const Rect box = {14, 78, width, 22}; // bajo el nombre del nivel
+	const Rect box = {172, 78, width, 22}; // bajo el nombre del nivel, a la derecha de los poderes y las personas rescatadas
 	m_canvas.fillRect(box, palette::kPanel, 6);
 	m_canvas.drawTextIn(box, text, 15, palette::kText);
 }

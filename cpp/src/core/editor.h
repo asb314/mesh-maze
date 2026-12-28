@@ -111,6 +111,7 @@ public:
 	// Pasa a la siguiente opción de la herramienta: otra pared, otro objeto, más o menos luz... Con -1, a la anterior.
 	void chooseNextOption(int step = 1);
 	void setGravity(bool gravity);
+	void setLand(Land land);
 	// Pasa al siguiente tiempo para salir con el ídolo, de unos cuantos; el primero, 0, es el automático.
 	void changeEscape();
 	// Objetos puestos a mano o repartidos solos. Al pasar a mano se empieza con los que hubiera.

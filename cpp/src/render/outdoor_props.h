@@ -12,15 +12,21 @@ namespace meshmaze {
 // arboledas y de alrededor, y los tejados de las casas. Se añade a los objetos (prop_maker.h).
 void addScenery(std::vector<float>& values, const Blueprint& plan);
 
-// Un árbol con el pie en `base`: roble, pino, ciprés o uno seco, según `variant` (de 0 a 6). `size` es 1 para uno de celda y media.
+// Un árbol con el pie en `base`, de los de prop.h, según `variant`. `size` es 1 para uno de celda y media.
 void addTree(Shape& shape, const Vec3& base, double size, int variant, Random& random);
-inline constexpr int kSlimTree = 4; // el ciprés: el único que cabe junto a una pared
-inline constexpr int kDeadTree = 6; // el que no tiene hojas
 void addBush(Shape& shape, const Vec3& base, int variant, Random& random);
 
 // Dos lápidas en dos esquinas de la celda, lejos de por donde se pasa, y más bajas que los ojos. Los ejes son los del suelo.
 void addTombstones(Shape& shape, int variant, Random& random);
 void addHay(Shape& shape, int variant, Random& random); // pacas de paja, junto a una pared
+
+// Lo de cada paisaje: contra una pared, una estatua o un muñeco de nieve; en los ejes del suelo, un mástil, y en los de una pared pero mirando
+// hacia fuera, la proa de un barco y el eje de un molino.
+void addStatue(Shape& shape, int variant, Random& random);
+void addSnowman(Shape& shape, int variant);
+void addMast(Shape& shape, int variant);
+void addProw(Shape& shape, int variant);
+void addMillShaft(Shape& shape);
 
 // Los adornos de un castillo, en los ejes de su pared: x a lo largo, y hacia arriba y z lo que se separa de ella.
 void addBanner(Shape& shape, int variant);

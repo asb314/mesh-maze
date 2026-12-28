@@ -34,12 +34,13 @@ Frame frameOf(const Maze& maze, const Prop& prop) {
 		frame.origin = {cell[0] + 0.5, cell[1] - signOf(prop.wall) * kPropGap, cell[2] + 0.5};
 		return frame;
 	}
+	const int side = isOutward(prop.kind) ? 1 : -1; // hacia fuera de su celda o hacia dentro
 	frame.along = {axis == 0 ? 0.0 : 1.0, 0, axis == 0 ? 1.0 : 0.0};
 	frame.out = {0, 0, 0};
-	frame.out[axis] = -signOf(prop.wall);
+	frame.out[axis] = side * signOf(prop.wall);
 	frame.origin = centerOf(cell);
 	frame.origin[1] = cell[1] + (prop.kind == PropKind::Vine ? -kPropGap : kPropGap); // la enredadera cuelga del techo
-	frame.origin[axis] += signOf(prop.wall) * (0.5 - kPropGap);
+	frame.origin[axis] += signOf(prop.wall) * (0.5 + side * kPropGap);
 	frame.origin = frame.origin + frame.along * placeAlong(maze, prop);
 	return frame;
 }
@@ -700,7 +701,7 @@ std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& br
 	const std::vector<Space> spaces = spacesOf(plan.layout, plan.materials);
 	const auto lightIn = [&](int cell) { return spaces[cell] == Space::Open ? static_cast<float>(kDaylight) : packLight(lights[cell]); };
 	for (const Prop& prop : propsOf(plan)) {
-		const float light = lightIn(prop.cell);
+		const float light = isOutward(prop.kind) ? static_cast<float>(kDaylight) : lightIn(prop.cell);
 		const float ownLight = lights[prop.cell] == Light::Flickering ? packLight(brightnessOf(Light::Dark), kOwnLight) : kOwnLight;
 		Shape shape(values, frameOf(plan.layout, prop), {light});
 		Shape glass(values, frameOf(plan.layout, prop), {isLit(prop) ? ownLight : light});
@@ -775,6 +776,21 @@ std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& br
 			break;
 		case PropKind::Hay:
 			addHay(shape, prop.variant, random);
+			break;
+		case PropKind::Statue:
+			addStatue(shape, prop.variant, random);
+			break;
+		case PropKind::Snowman:
+			addSnowman(shape, prop.variant);
+			break;
+		case PropKind::Mast:
+			addMast(shape, prop.variant);
+			break;
+		case PropKind::Prow:
+			addProw(shape, prop.variant);
+			break;
+		case PropKind::Sails:
+			addMillShaft(shape);
 			break;
 		case PropKind::Lamp:
 			if (isCastle) {

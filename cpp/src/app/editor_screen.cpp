@@ -427,6 +427,9 @@ void EditorScreen::placeSettings(float x, float y, float width) {
 	}
 	m_labels.push_back({{x, y, width - 124, kRow}, tr("Gravity")});
 	addButton({x + width - 120, y, 120, kRow}, plan.gravity ? tr("Yes") : tr("No"), [this] { m_editor.setGravity(!blueprint().gravity); }, plan.gravity);
+	y += kRow + kGap;
+	m_labels.push_back({{x, y, width - 124, kRow}, tr("Landscape")});
+	addButton({x + width - 120, y, 120, kRow}, nameLand(plan.land), [this] { m_editor.setLand(static_cast<Land>((static_cast<int>(blueprint().land) + 1) % kLandCount)); });
 	y += kRow + 12;
 	const bool hasWay = !m_wayOut.empty();
 	const std::string way = hasWay ? trCount(static_cast<int>(m_wayOut.size()) - 1, "Way out · 1 step", "Way out · {} steps") : tr("Way out");

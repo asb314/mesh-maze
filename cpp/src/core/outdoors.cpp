@@ -142,17 +142,20 @@ Panel lowWallAt(const Maze& layout, const Railing& railing) {
 }
 
 Material materialUnder(const Maze& layout, const std::vector<Material>& materials, int cell) {
-	int below = cell;
-	while (below >= 0 && materials[below] == Material::OpenAir) {
-		below = layout.neighborOf(below, Down);
-	}
-	if (below >= 0 && materials[below] != Material::Field) {
-		return materials[below];
+	const auto isBuilding = [&](int at) { return at >= 0 && materials[at] != Material::Field && materials[at] != Material::OpenAir; };
+	const auto firstBelow = [&](int at) {
+		while (at >= 0 && materials[at] == Material::OpenAir) {
+			at = layout.neighborOf(at, Down);
+		}
+		return at;
+	};
+	if (isBuilding(firstBelow(cell))) {
+		return materials[firstBelow(cell)];
 	}
 	if (materials[cell] != Material::OpenAir) {
 		return Material::Castle;
 	}
-	// Por la misma planta, hasta el primer edificio.
+	// Por la misma planta, hasta el primer edificio, o hasta donde lo haya debajo.
 	std::vector<int> queue = {cell};
 	for (std::size_t i = 0; i < queue.size(); ++i) {
 		for (const int direction : kSides) {
@@ -160,8 +163,8 @@ Material materialUnder(const Maze& layout, const std::vector<Material>& material
 			if (!layout.hasLink(queue[i], direction) || std::find(queue.begin(), queue.end(), beyond) != queue.end()) {
 				continue;
 			}
-			if (materials[beyond] != Material::OpenAir && materials[beyond] != Material::Field) {
-				return materials[beyond];
+			if (isBuilding(firstBelow(beyond))) {
+				return materials[firstBelow(beyond)];
 			}
 			if (materials[beyond] == Material::OpenAir) {
 				queue.push_back(beyond);
@@ -171,16 +174,22 @@ Material materialUnder(const Maze& layout, const std::vector<Material>& material
 	return Material::Wood; // un puente entre dos prados
 }
 
-double groundOutside(const Maze& layout, const std::vector<Material>& materials) {
+double groundOutside(const Blueprint& plan) {
 	constexpr double kFarBelow = -3; // sin campo, se está en lo alto de un edificio
-	for (int floor = 0; floor < layout.size[1]; ++floor) {
-		for (int cell = 0; cell < layout.cellCount(); ++cell) {
-			if (layout.cellOf(cell)[1] == floor && materials[cell] == Material::Field) {
-				return floor;
-			}
+	constexpr double kBeach = 0.1;	 // lo que la playa queda por encima del mar
+	double field = kFarBelow;
+	double sea = kFarBelow;
+	const std::vector<Space> spaces = spacesOf(plan.layout, plan.materials);
+	for (int cell = plan.layout.cellCount() - 1; cell >= 0; --cell) {
+		const int floor = plan.layout.cellOf(cell)[1];
+		if (plan.materials[cell] == Material::Field) {
+			field = field == kFarBelow ? floor : std::min<double>(field, floor);
+		}
+		if (spaces[cell] == Space::Open && isDeep(plan.waters[cell])) {
+			sea = std::max<double>(sea, floor + 1);
 		}
 	}
-	return kFarBelow;
+	return plan.land != Land::Coast || field == kFarBelow ? field : sea > kFarBelow ? sea : field - kBeach;
 }
 
 } // namespace meshmaze

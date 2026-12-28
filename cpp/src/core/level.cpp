@@ -4,6 +4,7 @@
 #include "core/language.h"
 
 #include <algorithm>
+#include <iterator>
 
 namespace meshmaze {
 
@@ -11,6 +12,12 @@ const char* nameMaterial(Material material) {
 	const char* names[] = {tr("Plain"), tr("Brick"), tr("Stone"), tr("Metal"), tr("Wood"), tr("Tile"), tr("By zones"), tr("Castle"), tr("Field"), tr("Open air")};
 	static_assert(std::size(names) == kMaterialCount);
 	return names[static_cast<int>(material)];
+}
+
+const char* nameLand(Land land) {
+	const char* names[] = {tr("Meadow"), tr("Coast"), tr("Farmland"), tr("Jungle"), tr("Snow")};
+	static_assert(std::size(names) == kLandCount);
+	return names[static_cast<int>(land)];
 }
 
 const std::vector<Level>& campaignLevels() {
@@ -94,6 +101,10 @@ const std::vector<Level>& campaignLevels() {
 		{.id = "h52", .name = "The ravine", .tip = "The bridge is broken: go down one side of the ravine and up the other. The shooters only see you from the ledge right across; step into a cave.", .drawing = kRavineDrawing},
 		{.id = "h53", .name = "The monastery", .tip = "Two guards walk around the cloister, always one across from the other. Walk between them, at their pace, and wait in the cells.", .drawing = kMonasteryDrawing},
 		{.id = "h54", .name = "The tournament", .tip = "Every weapon in the ring has a rival: when you take it, a gate opens. The last one is the champion, and nobody leaves until it falls.", .drawing = kTournamentDrawing},
+		{.id = "h55", .name = "The harbor", .tip = "The key is on the deck of the wreck, and the only way to it is under the water. To board the galleon, the crane has to be opened first.", .drawing = kHarborDrawing},
+		{.id = "h56", .name = "The mill", .tip = "From the top of the mill you can see the whole cornfield: learn the way to the exit before you go down. And mind the millstones.", .drawing = kMillDrawing},
+		{.id = "h57", .name = "The ski station", .tip = "An avalanche has cut the village in two. The only way round is over the mountain: up in the chairlift, across the blizzard and down the ice cave.", .drawing = kSkiDrawing},
+		{.id = "h58", .name = "The jungle ruins", .tip = "Two explorers are lost, and the temple stays closed without its key. The front of the pyramid is sealed, but the pool goes a long way under it.", .drawing = kRuinsDrawing},
 		{.id = "h38", .name = "The screen saver", .tip = "Bricks, one floor and a rat, like on the computers of 1995. Nobody is after you here.", .drawing = kSaverDrawing, .hiddenBehind = "h36"},
 	};
 	return levels;

@@ -116,6 +116,7 @@ struct Blueprint {
 	std::string tip;  // consejo que sale al empezar
 	std::string seed; // decide los detalles de las paredes y los paseos al azar
 	bool gravity = false;
+	Land land = Land::Meadow; // cómo es el campo, y el paisaje que se ve por las ventanas
 	Maze layout; // con todas las puertas abiertas; lleva también el inicio y la salida
 	std::vector<Material> materials; // de qué es cada celda
 	std::vector<Light> lights;		 // y cuánta luz tiene

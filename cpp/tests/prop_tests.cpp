@@ -1,4 +1,5 @@
 #include "core/blueprint.h"
+#include "core/outdoors.h"
 #include "core/prop.h"
 #include "core/session.h"
 #include "render/prop_maker.h"
@@ -66,7 +67,7 @@ TEST_CASE("Hay de todo, los mismos con la misma semilla, y los cuadros tardan en
 			CHECK(pictures.insert(prop.variant).second);
 		}
 	}
-	CHECK(static_cast<int>(counts.size()) == kPropKindCount - 12); // lámparas, alcantarillas y reflejos van aparte, y los del castillo y el campo no salen en estas zonas
+	CHECK(static_cast<int>(counts.size()) == kPropKindCount - 17); // lámparas, alcantarillas y reflejos van aparte, y los del castillo, el campo y cada paisaje no salen en estas zonas
 	CHECK(static_cast<int>(pictures.size()) > kPictureCount);
 	CHECK(props.size() * 2 < plan.layout.links.size()); // sin llenarlo todo: dejarían de servir de referencia
 
@@ -85,8 +86,8 @@ TEST_CASE("Ningún objeto sobresale tanto como para que el jugador se meta dentr
 	const int cell = plan.layout.indexOf({1, 0, 1});
 	for (int kind = 0; kind < kPropKindCount; ++kind) {
 		for (const int wall : {East, West, South, North}) {
-			if (fixedWallOf(static_cast<PropKind>(kind)) >= 0) {
-				continue; // los del techo y el suelo, en la prueba siguiente
+			if (fixedWallOf(static_cast<PropKind>(kind)) >= 0 || isOutward(static_cast<PropKind>(kind))) {
+				continue; // los del techo y el suelo, en la prueba siguiente; y los de fuera no estorban a nadie
 			}
 			for (int variant = 0; variant < countVariants(static_cast<PropKind>(kind)); ++variant) {
 				CAPTURE(kind);
@@ -161,9 +162,10 @@ TEST_CASE("Lámparas, apliques, alcantarillas y desagües salen solos, cada uno 
 	for (Blueprint& plan : plans) {
 		CAPTURE(plan.name);
 		std::set<std::pair<int, int>> walls;
+		const std::vector<std::uint8_t> airs = listAirs(plan.layout, plan.materials);
 		for (const Prop& prop : propsOf(plan)) {
 			CHECK(walls.insert({prop.cell, prop.wall}).second); // uno por pared
-			CHECK(fitsProp(plan.layout, prop));
+			CHECK(fitsProp(plan.layout, prop, airs));
 			CHECK(prop.variant < countVariants(prop.kind));
 			CHECK((axisOf(prop.wall) == 1) == (fixedWallOf(prop.kind) >= 0));
 			++counts[prop.kind];

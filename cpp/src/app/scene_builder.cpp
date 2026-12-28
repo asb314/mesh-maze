@@ -1013,6 +1013,74 @@ void addSparks(Scene& scene, const Session& session, double time) {
 	}
 }
 
+// Las aspas de los molinos, que giran delante de su pared.
+void addWindmills(Scene& scene, const Session& session, double time) {
+	constexpr double kSpeed = 0.55; // radianes por segundo
+	constexpr double kReach = 1.5;
+	const float light = scene.walls == WallView::Mesh ? 0.35f : scene.sky == Sky::Night ? 0.4f : 1.0f;
+	const Color3 tint = scene.sky == Sky::Sunset ? Color3{light, 0.78f * light, 0.6f * light} : Color3{light, light, light};
+	const auto colorOf = [&](const Color3& color) { return Color3{color[0] * tint[0], color[1] * tint[1], color[2] * tint[2]}; };
+	const Color3 wood = colorOf({0.5f, 0.36f, 0.22f});
+	const Color3 cloths[] = {{0.86f, 0.82f, 0.72f}, {0.72f, 0.24f, 0.18f}};
+	for (const Prop& prop : session.windmills()) {
+		const int axis = axisOf(prop.wall);
+		Vec3 out = {0, 0, 0};
+		out[axis] = signOf(prop.wall);
+		const Vec3 along = {axis == 0 ? 0.0 : 1.0, 0, axis == 0 ? 1.0 : 0.0};
+		const Vec3 hub = centerOf(session.layout().cellOf(prop.cell)) + Vec3{0, kSailsHeight - 0.5, 0} + out * (0.5 + kSailsOut);
+		// Un bloque a `reach` del eje y a `aside` de su palo. `halfReach` y `halfAside` son la mitad de lo que mide en esas dos direcciones.
+		for (int arm = 0; arm < 4; ++arm) {
+			const double angle = kSpeed * time + arm * std::numbers::pi / 2;
+			const Vec3 way = along * std::cos(angle) + Vec3{0, std::sin(angle), 0};
+			const Vec3 side = along * -std::sin(angle) + Vec3{0, std::cos(angle), 0};
+			const auto addBar = [&](double reach, double aside, double halfReach, double halfAside, double ahead, const Color3& color) {
+				scene.addTurnedBlock(hub + way * reach + side * aside + out * ahead, std::array{way * halfReach, out * 0.008, side * halfAside}, color);
+			};
+			addBar(kReach / 2, 0, kReach / 2, 0.022, 0, wood);
+			addBar(0.58 * kReach, 0.27, 0.4 * kReach, 0.01, 0, wood);
+			if (prop.variant < 2) {
+				addBar(0.58 * kReach, 0.14, 0.4 * kReach, 0.12, -0.006, colorOf(cloths[prop.variant]));
+			}
+			for (int bar = 0; bar < 7; ++bar) {
+				addBar((0.2 + 0.127 * bar) * kReach, 0.14, 0.009, 0.14, 0.002, wood);
+			}
+		}
+		scene.addTurnedBlock(hub, std::array{along * 0.07, out * 0.04, Vec3{0, 0.07, 0}}, wood);
+	}
+}
+
+// La nieve que cae alrededor de los ojos, solo donde hay cielo encima. Cada copo cae siempre por el mismo sitio y vuelve a salir por arriba; al
+// andar, el que se queda atrás aparece por delante.
+void addSnowfall(Scene& scene, const Session& session, double time) {
+	if (session.blueprint().land != Land::Snow || !scene.hasOutdoors) {
+		return;
+	}
+	constexpr int kFlakes = 700;
+	constexpr double kWide = 9; // lo que mide el trozo de aire en el que cae
+	constexpr double kTall = 5;
+	const Maze& maze = session.layout();
+	const Vec3& eye = scene.camera.eye;
+	const float light = scene.walls == WallView::Mesh ? 0.4f : scene.sky == Sky::Night ? 0.5f : 0.95f;
+	const auto wrap = [](double value, double from, double size) { return from + value - from - size * std::floor((value - from) / size); };
+	for (int flake = 0; flake < kFlakes; ++flake) {
+		const double a = 0.7549 * flake - std::floor(0.7549 * flake); // repartidos por igual, sin que se note la fila
+		const double b = 0.5698 * flake - std::floor(0.5698 * flake);
+		const double fall = 0.45 + 0.25 * std::fmod(0.37 * flake, 1.0);
+		const Vec3 place = {
+			wrap(kWide * a + 0.18 * time + 0.12 * std::sin(1.1 * time + flake), eye[0] - kWide / 2, kWide),
+			wrap(kTall * std::fmod(0.6180 * flake, 1.0) - fall * time, eye[1] - kTall / 2, kTall),
+			wrap(kWide * b + 0.1 * std::sin(0.8 * time + 1.7 * flake), eye[2] - kWide / 2, kWide),
+		};
+		bool isInside = true;
+		for (int axis = 0; axis < 3; ++axis) {
+			isInside = isInside && place[axis] >= 0 && place[axis] < maze.size[axis];
+		}
+		if (isInside ? session.isOutdoors(maze.indexAt(place)) : place[1] > scene.ground) {
+			scene.addPoint(place, {light, light, light}, 0.008 + 0.006 * std::fmod(0.23 * flake, 1.0));
+		}
+	}
+}
+
 // Burbujas que suben por el agua, y las del jugador, que echa el aire. En un estanque tóxico, solo asoman.
 void addBubbles(Scene& scene, const Session& session, double time) {
 	const auto addBubble = [&](const Vec3& place, double light, double size) { scene.addPoint(place, scale(palette::kBubble, light), size); };
@@ -1303,7 +1371,8 @@ void addDoors(Scene& scene, const Session& session) {
 void addWindows(Scene& scene, const Session& session) {
 	scene.sky = skyOf(session.blueprint());
 	scene.hasOutdoors = hasOutdoors(session.blueprint().materials);
-	scene.ground = groundOutside(session.layout(), session.blueprint().materials);
+	scene.ground = groundOutside(session.blueprint());
+	scene.land = session.blueprint().land;
 	for (const Window& window : session.windows()) {
 		const Panel wall = panelAt(session.layout(), window.cell, window.direction);
 		// La luz del vidrio, la del lado desde el que se mira.
@@ -1526,6 +1595,8 @@ Scene buildPlayScene(
 		}
 		addOpenings(scene, session);
 	}
+	addWindmills(scene, session, time);
+	addSnowfall(scene, session, time);
 	addSparks(scene, session, time);
 	addBubbles(scene, session, time);
 	addCurrents(scene, session, time);

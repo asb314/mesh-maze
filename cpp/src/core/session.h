@@ -253,6 +253,7 @@ public:
 	const std::vector<FragileProp>& fragileProps() const { return m_fragileProps; }
 	// Los espejos y los charcos, rotos o no.
 	const std::vector<Prop>& reflectors() const { return m_reflectors; }
+	const std::vector<Prop>& windmills() const { return m_windmills; } // las aspas, que giran
 	const std::vector<Prop>& torches() const { return m_torches; } // las encendidas
 	// Las bolas de fuego, y lo que lanza el jugador que no da al instante.
 	const std::vector<Missile>& missiles() const { return m_missiles; }
@@ -493,6 +494,7 @@ private:
 	std::vector<Barrel> m_barrels;
 	std::vector<FragileProp> m_fragileProps;
 	std::vector<Prop> m_reflectors;
+	std::vector<Prop> m_windmills;
 	std::vector<Prop> m_torches;
 	std::vector<Missile> m_missiles;
 	std::vector<Trap> m_traps;

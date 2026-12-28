@@ -330,6 +330,9 @@ std::vector<Prop> propsOf(const Blueprint& blueprint) {
 		return props;
 	}
 	std::vector<Prop> props = placeProps(blueprint.layout, blueprint.materials, blueprint.seed);
+	for (Prop& prop : props) {
+		prop.variant = prop.kind == PropKind::Tree ? treeFor(blueprint.land, prop.variant) : prop.variant;
+	}
 	placeFixtures(props, blueprint.layout, blueprint.materials, blueprint.lights, blueprint.seed);
 	placeReflections(props, blueprint.layout, blueprint.materials, blueprint.gravity, blueprint.seed);
 	loosenLamps(props, blueprint.lights, blueprint.seed);
