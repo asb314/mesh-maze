@@ -35,7 +35,7 @@ struct Settings {
 	bool guardLabels = false; // los vigilantes que van a por el jugador
 	WallView view = WallView::Mesh;
 	bool wallTextures = true; // ladrillos, juntas, grietas...; si no, cada pared lleva solo el color de su material
-	bool cellGrid = true; // en las paredes, el borde de cada celda; si no, solo el de las esquinas. En la malla sale siempre
+	bool cellGrid = false; // en las paredes, el borde de cada celda; si no, solo el de las esquinas. En la malla sale siempre
 	bool reflections = true; // en los espejos y los charcos; cada uno es dibujar el laberinto otra vez
 	Language language = Language::English;
 	bool is3dMap = false; // el mapa, entero y en 3D; si no, por plantas
