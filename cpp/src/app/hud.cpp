@@ -719,7 +719,10 @@ void drawKeyLights(Canvas& canvas, const Session& session, const std::vector<int
 				background = palette::lockRgba(lock.color);
 			}
 		}
-		if (next >= 0 && neighbor == next) {
+		// La de agacharse, si al lado hay un pasadizo bajo.
+		const bool isToCrouch = key.direction == Down && !isOpen && session.isByLow();
+		background = isToCrouch ? Rgba{palette::kLow[0], palette::kLow[1], palette::kLow[2]} : background;
+		if (next >= 0 && (neighbor == next || (isToCrouch && maze.isLow(next)))) {
 			background = palette::kGold;
 		}
 		const Rect box = {x, y, key.width, 36};
@@ -729,7 +732,7 @@ void drawKeyLights(Canvas& canvas, const Session& session, const std::vector<int
 			canvas.fillRect({box.x + 3, box.y + 3, box.w - 6, box.h - 6}, palette::kDark, 5);
 			canvas.drawTextIn(box, key.label, 18, background);
 		} else {
-			canvas.drawTextIn(box, key.label, 18, isOpen ? palette::kDark : palette::kTextOff);
+			canvas.drawTextIn(box, key.label, 18, isOpen || isToCrouch ? palette::kDark : palette::kTextOff);
 		}
 		x += key.width + 8;
 	}

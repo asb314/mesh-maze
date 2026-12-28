@@ -16,6 +16,7 @@
 #include "core/security_camera.h"
 #include "core/survivor.h"
 #include "core/lift.h"
+#include "core/low_passage.h"
 #include "core/lock.h"
 #include "core/outdoors.h"
 #include "core/power.h"
@@ -302,6 +303,10 @@ bool Blueprint::hasCrushers() const {
 	return std::find(crushers.begin(), crushers.end(), true) != crushers.end();
 }
 
+bool Blueprint::hasLows() const {
+	return std::find(lows.begin(), lows.end(), true) != lows.end();
+}
+
 bool Blueprint::isTaken(int cell) const {
 	return hasTeleport(cell) || cell == layout.start || cell == layout.exit || cell == secretExit || cell == flashlight || std::find(crystals.begin(), crystals.end(), cell) != crystals.end() ||
 		   std::any_of(locks.begin(), locks.end(), [&](const LockPlan& lock) { return lock.keyCell == cell; }) ||
@@ -319,10 +324,10 @@ Maze layoutWithoutSecrets(const Blueprint& blueprint) {
 }
 
 std::vector<Prop> propsOf(const Blueprint& blueprint) {
-	// Debajo de una prensa no dura nada, y del mismo sitio no cuelgan una lámpara y una cámara o un cable.
+	// Debajo de una prensa no dura nada, en un pasadizo bajo no hay sitio, y del mismo sitio no cuelgan una lámpara y una cámara o un cable.
 	const auto isLost = [&](const Prop& prop) {
 		const auto isHanging = [&](const ItemPlan& item) { return (item.kind == ItemKind::Camera || item.kind == ItemKind::Cable) && item.cell == prop.cell; };
-		return blueprint.crushers[prop.cell] || (prop.wall == Up && std::any_of(blueprint.items.begin(), blueprint.items.end(), isHanging));
+		return blueprint.crushers[prop.cell] || blueprint.lows[prop.cell] || (prop.wall == Up && std::any_of(blueprint.items.begin(), blueprint.items.end(), isHanging));
 	};
 	if (blueprint.props) {
 		std::vector<Prop> props = *blueprint.props;
@@ -406,7 +411,7 @@ std::vector<CharacterPlan> charactersOf(const Blueprint& blueprint) {
 }
 
 bool fitsCharacter(const Blueprint& blueprint, int cell) {
-	return !blueprint.isTaken(cell) && !blueprint.burning[cell] && !blueprint.crushers[cell] && blueprint.waters[cell] == Water::None && !(blueprint.gravity && blueprint.layout.hasLink(cell, Down));
+	return !blueprint.isTaken(cell) && !blueprint.burning[cell] && !blueprint.crushers[cell] && !blueprint.lows[cell] && blueprint.waters[cell] == Water::None && !(blueprint.gravity && blueprint.layout.hasLink(cell, Down));
 }
 
 Maze groundOf(const Blueprint& blueprint, const CharacterPlan& character) {
@@ -443,6 +448,9 @@ std::vector<bool> patrolZone(const Blueprint& blueprint, const GuardPlan& guard)
 	const Maze open = layoutWithoutSecrets(blueprint);
 	Maze maze = open;
 	closeWater(maze, blueprint);
+	if (guard.kind != GuardKind::Spider) {
+		closeLows(maze, blueprint);
+	}
 	const std::vector<int> fromStart = stepsFrom(open, open.start);
 	const std::vector<int> fromHome = stepsFrom(maze, guard.cell);
 	std::vector<bool> zone(fromHome.size());
@@ -497,6 +505,7 @@ Blueprint createBlueprint(const Level& level) {
 	blueprint.waters.assign(maze.links.size(), Water::None);
 	blueprint.currents.assign(maze.links.size(), -1);
 	blueprint.crushers.assign(maze.links.size(), false);
+	blueprint.lows.assign(maze.links.size(), false);
 	blueprint.doors = placeDoors(blueprint, level.plainDoors);
 	blueprint.crystals = placeCrystals(blueprint, level.crystals);
 	blueprint.guards = placeGuards(maze, guards);
@@ -543,6 +552,7 @@ Blueprint createBlueprint(const Level& level) {
 	placeCameras(blueprint, level.cameras);
 	placeGas(blueprint, level.gases);
 	placeCables(blueprint, level.cables);
+	placeLows(blueprint, level.lows);
 	return blueprint;
 }
 
@@ -559,6 +569,7 @@ Blueprint createEmptyBlueprint(const Cell& size) {
 	blueprint.waters.assign(blueprint.layout.links.size(), Water::None);
 	blueprint.currents.assign(blueprint.layout.links.size(), -1);
 	blueprint.crushers.assign(blueprint.layout.links.size(), false);
+	blueprint.lows.assign(blueprint.layout.links.size(), false);
 	return blueprint;
 }
 

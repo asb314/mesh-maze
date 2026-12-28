@@ -9,6 +9,7 @@
 #include "core/daily.h"
 #include "core/hearing.h"
 #include "core/language.h"
+#include "core/low_passage.h"
 #include "core/outdoors.h"
 #include "core/pilot.h"
 
@@ -261,6 +262,7 @@ void App::raiseWalls(const Session& session) {
 	const Blueprint& blueprint = session.blueprint();
 	Maze layout = blueprint.layout;
 	openWindows(layout, blueprint);
+	markLows(layout, blueprint);
 	std::vector<Panel> panels = listWalls(layout); // sin las puertas: se dibujan aparte
 	if (session.hasGravity()) {
 		const std::vector<Panel> floors = listHatchPanels(layout);
@@ -272,6 +274,8 @@ void App::raiseWalls(const Session& session) {
 			panels.push_back(lowWallAt(layout, railing));
 		}
 	}
+	const std::vector<Panel> lows = listLowPanels(layout);
+	panels.insert(panels.end(), lows.begin(), lows.end());
 	const std::size_t fixed = panels.size();
 	for (const Secret& secret : session.secrets()) {
 		panels.push_back(panelAt(layout, secret.cell, secret.direction));

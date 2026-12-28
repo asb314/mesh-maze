@@ -217,11 +217,19 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 	if (m_editor.tool == Tool::Hatch) {
 		addSample(tr("Way up"), palette::kPlanHatch, m_editor.way == kLadderWay, [this] { m_editor.way = kLadderWay; });
 		addSample(tr("Lift"), {palette::kLiftEdge[0], palette::kLiftEdge[1], palette::kLiftEdge[2]}, m_editor.way == kLiftWay, [this] { m_editor.way = kLiftWay; });
+		// Los teletransportes, en una fila: el nombre y un botón de cada color.
+		constexpr float kName = 112;
+		const float size = (width - kName - (kMaxTeleports - 1) * kSmallGap) / kMaxTeleports;
+		m_labels.push_back({{x + 6, y - 5, kName, height}, tr("Teleporter")});
 		for (int i = 0; i < kMaxTeleports; ++i) {
-			const Color3& color = palette::kTeleports[i];
 			const int way = kTeleportWay + i;
-			addSample(tr("Teleporter {}", i + 1), {color[0], color[1], color[2]}, m_editor.way == way, [this, way] { m_editor.way = way; });
+			addButton({x + kName + static_cast<float>(i) * (size + kSmallGap), y, size, height}, "", [this, way] { m_editor.way = way; }, m_editor.way == way);
+			m_buttons.back().icon = [i](Canvas& canvas, const Rect& rect) {
+				const Color3& color = palette::kTeleports[i];
+				canvas.fillRect({rect.x + 4, rect.y + 4, rect.w - 8, rect.h - 8}, {color[0], color[1], color[2]}, 4);
+			};
 		}
+		y += height + kSmallGap;
 		addSample(tr("Burning floor"), {palette::kFire[0], palette::kFire[1], palette::kFire[2]}, m_editor.way == kFireWay, [this] { m_editor.way = kFireWay; });
 		const char* const kWaters[] = {tr("Water"), tr("Pond"), tr("Toxic pond"), tr("Toxic water")}; // en el orden de Water
 		static_assert(std::size(kWaters) == kWaterCount - 1);
@@ -232,6 +240,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		}
 		addSample(tr("Crusher"), {palette::kCrusher[0], palette::kCrusher[1], palette::kCrusher[2]}, m_editor.way == kCrusherWay, [this] { m_editor.way = kCrusherWay; });
 		addSample(tr("Current"), {palette::kBubble[0], palette::kBubble[1], palette::kBubble[2]}, m_editor.way == kCurrentWay, [this] { m_editor.way = kCurrentWay; });
+		addSample(tr("Low passage"), {palette::kLow[0], palette::kLow[1], palette::kLow[2]}, m_editor.way == kLowWay, [this] { m_editor.way = kLowWay; });
 	} else if (m_editor.tool == Tool::Exit) {
 		addSample(tr("The exit"), palette::kGold, !m_editor.putsSecretExit, [this] { m_editor.putsSecretExit = false; });
 		addSample(tr("Secret exit"), {palette::kSecret[0], palette::kSecret[1], palette::kSecret[2]}, m_editor.putsSecretExit, [this] { m_editor.putsSecretExit = true; });
@@ -1055,6 +1064,9 @@ std::string EditorScreen::helpText() const {
 	}
 	if (m_editor.tool == Tool::Hatch && m_editor.way == kCrusherWay) {
 		return tr("Click: the ceiling comes down every few seconds. In a corridor without doors, windows or other crushers beside it · Right button: remove");
+	}
+	if (m_editor.tool == Tool::Hatch && m_editor.way == kLowWay) {
+		return tr("Click, or drag: the ceiling is so low that you have to crouch. Big guards don't fit; spiders do. It needs gravity · Right button: remove");
 	}
 	if (m_editor.tool == Tool::Hatch && m_editor.way == kCurrentWay) {
 		return tr("Drag: water that flows that way, and carries the player along · Click: turns it, also up and down · Right button: stops it");

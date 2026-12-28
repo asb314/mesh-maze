@@ -474,13 +474,17 @@ void App::buildFreeMazeMenu() {
 		 })},
 		{tr("Gravity"), {}, yesOrNo(level.gravity), apply([](Level& l, int) {
 			 l.gravity = !l.gravity;
-			 if (!l.gravity) { // sin ella no hay ascensores ni estanques
-				 l.lifts = l.ponds = l.toxicPonds = 0;
+			 if (!l.gravity) { // sin ella no hay ascensores, estanques ni pasadizos bajos
+				 l.lifts = l.ponds = l.toxicPonds = l.lows = 0;
 			 }
 		 })},
 		{tr("Lifts"), {}, std::to_string(level.lifts), apply([](Level& l, int step) {
 			 l.lifts = std::clamp(l.lifts + step, 0, kMaxLifts);
 			 l.gravity = l.gravity || l.lifts > 0;
+		 })},
+		{tr("Low passages"), {}, std::to_string(level.lows), apply([](Level& l, int step) {
+			 l.lows = std::clamp(l.lows + step, 0, kMaxLows);
+			 l.gravity = l.gravity || l.lows > 0;
 		 })},
 		{tr("Long corridors"), {}, yesOrNo(level.longCorridors), apply([](Level& l, int) {
 			 l.longCorridors = !l.longCorridors;
@@ -1073,7 +1077,7 @@ void App::drawHelp() {
 	m_canvas.drawText(tr("Find the golden cell. Crystals and time give more stars."), 19, middle, 92, palette::kTextDim, Align::Center);
 	const std::pair<const char*, const char*> lines[] = {
 		{m_usesGamepad ? tr("Left stick") : "W A S D", tr("Move towards where you look")},
-		{"{up} · {down}", tr("Up and down. With gravity: ladder, or jump")},
+		{"{up} · {down}", tr("Up and down. With gravity: ladder, jump or crouch")},
 		{m_usesGamepad ? tr("Right stick") : tr("Mouse or arrows"), tr("Look around")},
 		{"{light}", tr("Flashlight. In the dark, with it off, guards only see you up close")},
 		{"{push}", tr("Pull a lever, or push the wall in front of you: some are secret doors")},

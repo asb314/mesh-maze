@@ -127,7 +127,7 @@ TEST_CASE("Andando al azar no se atraviesa ninguna pared") {
 				down = random.next() < 0.2;
 			}
 			walker = stepWalk(maze, walker, x, z, up, down, 0.004 + random.next() * 0.04);
-			REQUIRE_FALSE(hitsWall(maze, walker.position, kWalkBody));
+			REQUIRE_FALSE(hitsWall(maze, walker.position, walker.body()));
 		}
 	}
 }

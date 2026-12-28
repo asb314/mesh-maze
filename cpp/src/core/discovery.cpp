@@ -45,11 +45,18 @@ void followGlance(const Maze& walls, bool gravity, const Vec3& eye, const Vec3& 
 		const double distance = next[axis];
 		const int direction = axis * 2 + (aim[axis] > 0 ? 0 : 1);
 		const Vec3 point = eye + aim * distance;
+		if (aim[1] > 0 && walls.isOverhead(cell, point)) { // antes de salir da en el techo, que está más bajo
+			cross(cell, Up, (walls.cellOf(cell)[1] + kLowHeight - eye[1]) / aim[1], -1);
+			return;
+		}
 		int beyond = -1;
 		if (walls.hasLink(cell, direction) && !(gravity && axis == 1 && !isInHatch(point))) {
 			beyond = walls.neighborOf(cell, direction);
 		} else if (walls.isOpenAt(cell, direction, point)) {
 			beyond = walls.beyondWindow(cell, direction);
+		}
+		if (beyond >= 0 && walls.isOverhead(beyond, point)) {
+			beyond = -1; // da en la pared que hay sobre la boca de un pasadizo bajo
 		}
 		if (!cross(cell, direction, distance, beyond) || beyond < 0) {
 			return;

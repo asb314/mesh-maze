@@ -147,7 +147,7 @@ TEST_CASE("Al dejar de atravesar paredes, nunca se queda dentro de una") {
 			}
 			const int cell = session.currentCell();
 			session.setCheats({});
-			REQUIRE_FALSE(hitsWall(session.maze(), session.position(), gravity ? kWalkBody : kFlyBody));
+			REQUIRE_FALSE(hitsWall(session.maze(), session.position(), gravity ? session.walker().body() : kFlyBody));
 			session.step({}, kFrame);
 			REQUIRE(session.currentCell() == cell);
 		}

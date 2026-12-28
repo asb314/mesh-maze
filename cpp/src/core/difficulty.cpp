@@ -92,6 +92,7 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 	}
 	level.gases = random.below(recipe.hazards + 1);
 	level.cables = random.below(recipe.hazards + 1);
+	level.lows = level.gravity ? random.below(recipe.hazards + 1) : 0;
 	return level;
 }
 

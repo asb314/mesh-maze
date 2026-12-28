@@ -150,6 +150,9 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 		if (plan.crushers[cell] && maze.cellOf(cell)[1] == floor && knowsCell(marks, cell)) {
 			drawCrusher(canvas, rectOf(maze.cellOf(cell)));
 		}
+		if (plan.lows[cell] && maze.cellOf(cell)[1] == floor && knowsCell(marks, cell)) {
+			drawLow(canvas, rectOf(maze.cellOf(cell)));
+		}
 		if (plan.currents[cell] >= 0 && maze.cellOf(cell)[1] == floor && knowsCell(marks, cell)) {
 			drawCurrent(canvas, rectOf(maze.cellOf(cell)), plan.currents[cell]);
 		}
@@ -208,6 +211,18 @@ void PlanView::drawCrusher(Canvas& canvas, const Rect& cell) const {
 			canvas.fillRect({cell.x + along, cell.y + across, length, thickness}, color);
 			canvas.fillRect({cell.x + across, cell.y + along, thickness, length}, color);
 		}
+	}
+}
+
+// Un pasadizo bajo: rayas finas, como un techo de tablas.
+void PlanView::drawLow(Canvas& canvas, const Rect& cell) const {
+	constexpr int kBoards = 4;
+	const float inset = 0.14f * m_side;
+	const float thickness = std::max(1.0f, 0.06f * m_side);
+	const Rgba color = {palette::kLow[0], palette::kLow[1], palette::kLow[2], 0.8f};
+	for (int i = 0; i < kBoards; ++i) {
+		const float across = inset + static_cast<float>(i) * (m_side - 2 * inset - thickness) / (kBoards - 1);
+		canvas.fillRect({cell.x + inset, cell.y + across, m_side - 2 * inset, thickness}, color);
 	}
 }
 

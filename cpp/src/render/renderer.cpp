@@ -331,6 +331,7 @@ void Renderer::setPanels(
 			for (int axis = 0; axis < 3; ++axis) {
 				position[axis] = panel.corner[axis];
 			}
+			position[panel.axis] += panel.shift;
 			position[(panel.axis + 1) % 3] += u;
 			position[(panel.axis + 2) % 3] += v;
 			append(values, position);

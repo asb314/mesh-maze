@@ -160,6 +160,8 @@ public:
 	const std::vector<Crystal>& crystals() const { return m_crystals; }
 	const std::vector<Guard>& guards() const { return m_guards; }
 	bool isSpider(std::size_t guard) const { return m_guards[guard].kind() == GuardKind::Spider; }
+	// Por dónde anda ese vigilante: por un pasadizo bajo solo caben las arañas.
+	const Maze& roadsOf(const Guard& guard) const { return guard.kind() == GuardKind::Spider ? m_tunnels : m_roads; }
 	// Las arañas pequeñas, cuatro por cada grande.
 	const std::vector<Spiderling>& spiderlings() const { return m_spiderlings; }
 	// Cuántas lleva encima el jugador. Cada una lo frena un poco.
@@ -263,6 +265,7 @@ public:
 	// ¿Tiene cerca y a la vista un lanzaclavos?
 	bool isByTrap() const;
 	bool isByCrusher() const; // y una prensa
+	bool isByLow() const;	  // ¿Tiene al lado un pasadizo bajo?
 	bool isByCamera() const;  // y una cámara de seguridad
 	// Las rotas también están: siguen colgando.
 	const std::vector<SecurityCamera>& cameras() const { return m_cameras; }
@@ -304,11 +307,13 @@ public:
 
 	const Look& look() const { return me().look; }
 	const Vec3& position() const { return me().position; }
+	const Walker& walker() const { return me().walker; }
+	bool isCrouched() const { return hasGravity() && me().walker.crouch > 0.5; }
 	// Dónde tiene los ojos (ver Player::positionAt).
 	Vec3 positionAt(double blend) const { return me().positionAt(blend); }
 	// Dónde está su cuerpo, para dibujarlo: como en Stance, a media altura de la celda cuando pisa el suelo.
 	Vec3 bodyAt(double blend) const { return bodyAt(m_who, blend); }
-	Vec3 bodyAt(int number, double blend) const { return m_players[number].positionAt(blend) + Vec3{0, hasGravity() ? 0.5 - kWalkBody.below : 0, 0}; }
+	Vec3 bodyAt(int number, double blend) const { return m_players[number].positionAt(blend) + Vec3{0, hasGravity() ? 0.5 - m_players[number].walker.body().below : 0, 0}; }
 
 	int currentCell() const { return me().cell; }
 	bool hasVisited(int cell) const { return m_visited[cell]; }
@@ -448,7 +453,8 @@ private:
 	Blueprint m_blueprint;
 	SkillTraits m_traits;
 	Maze m_layout;
-	Maze m_roads; // el mismo sin los pasos al agua: por donde van los vigilantes
+	Maze m_roads;	// el mismo sin los pasos al agua ni los pasadizos bajos: por donde van los vigilantes
+	Maze m_tunnels; // y con los pasadizos: por donde van las arañas
 	Maze m_maze;
 	Maze m_walls;
 	std::vector<Light> m_plannedLights;

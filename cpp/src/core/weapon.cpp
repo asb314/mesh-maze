@@ -71,6 +71,10 @@ Hit follow(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, c
 				return hit;
 			}
 		}
+		if (walls.isOverhead(cell, next)) {
+			hit.position = point - aim * (2 * kStep);
+			return hit;
+		}
 		point = next;
 	}
 }

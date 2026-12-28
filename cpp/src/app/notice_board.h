@@ -66,6 +66,7 @@ private:
 	double m_pondLeft = 0;
 	bool m_hasWaded = false;
 	double m_crusherLeft = 0;
+	double m_lowLeft = 0;
 	double m_cameraLeft = 0;
 	double m_cableLeft = 0;
 	double m_spottedLeft = 0;

@@ -33,6 +33,7 @@ struct Figure {
 	bool isInPain = false;	  // le acaban de dar
 	double light = 1;		  // la que hay donde está
 	double opacity = 1;		  // menos de 1, se ve a través
+	double headroom = 1;	  // el hueco que tiene, desde el suelo: en un pasadizo bajo va encogida
 	// Va pegada a la cara del jugador. Entonces `stance` cuenta por dónde de la pantalla anda: x e y, de -1 (abajo) a 1
 	// (arriba), y `yaw`, lo inclinada que va.
 	bool isOnFace = false;

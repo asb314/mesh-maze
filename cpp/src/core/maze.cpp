@@ -121,6 +121,10 @@ bool Maze::areLinked(int one, int other) const {
 	return false;
 }
 
+bool Maze::isOverhead(int index, const Vec3& point) const {
+	return isLow(index) && point[1] - cellOf(index)[1] > kLowHeight;
+}
+
 bool Maze::isOpenAt(int index, int direction, const Vec3& point) const {
 	const int axis = axisOf(direction);
 	if (hasAir(index, direction)) {
@@ -372,10 +376,32 @@ std::vector<Panel> listHatchPanels(const Maze& maze) {
 	return panels;
 }
 
+namespace {
+
+// ¿Se mete la caja en lo que hay encima de un pasadizo bajo?
+bool hitsLowCeiling(const Maze& maze, const Vec3& low, const Vec3& high) {
+	for (int x = static_cast<int>(std::floor(low[0])); x < high[0]; ++x) {
+		for (int y = static_cast<int>(std::floor(low[1])); y < high[1]; ++y) {
+			for (int z = static_cast<int>(std::floor(low[2])); z < high[2]; ++z) {
+				const bool isInside = x >= 0 && y >= 0 && z >= 0 && x < maze.size[0] && y < maze.size[1] && z < maze.size[2];
+				if (isInside && maze.isOverhead(maze.indexOf({x, y, z}), high)) {
+					return true;
+				}
+			}
+		}
+	}
+	return false;
+}
+
+} // namespace
+
 // Mira cada plano que la caja atraviesa. En cada uno, cada celda que toca tiene que tener paso.
 bool hitsWall(const Maze& maze, const Vec3& position, const Body& body) {
 	const Vec3 low = {position[0] - body.side, position[1] - body.below, position[2] - body.side};
 	const Vec3 high = {position[0] + body.side, position[1] + body.above, position[2] + body.side};
+	if (!maze.lows.empty() && hitsLowCeiling(maze, low, high)) {
+		return true;
+	}
 	const auto toCell = [&](double value, int axis) {
 		return std::clamp(static_cast<int>(std::floor(value)), 0, maze.size[axis] - 1);
 	};

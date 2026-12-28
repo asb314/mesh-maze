@@ -3,6 +3,7 @@
 #include "app/palette.h"
 #include "core/fountain.h"
 #include "core/light.h"
+#include "core/low_passage.h"
 #include "core/outdoors.h"
 #include "core/recording.h"
 #include "render/prop_maker.h"
@@ -104,11 +105,10 @@ void addIdol(Scene& scene, const Vec3& center, double light) {
 }
 
 void addCrystals(Scene& scene, const Session& session, double time, const CellFilter& isShown) {
-	const Maze& maze = session.maze();
 	for (const Crystal& crystal : session.crystals()) {
 		if (!crystal.taken && isShown(crystal.cell)) {
 			const double bob = 0.03 * std::sin(time * 2 + crystal.cell); // sube y baja un poco
-			scene.addGem(centerOf(maze.cellOf(crystal.cell)) + Vec3{0, bob, 0}, 0.14, time, palette::kCrystal);
+			scene.addGem(middleOf(session.layout(), crystal.cell) + Vec3{0, bob, 0}, 0.14, time, palette::kCrystal);
 		}
 	}
 }
@@ -1231,11 +1231,14 @@ void addFrame(Scene& scene, const Session& session, int cell, int direction, dou
 		middle = kHatchCenter - 0.5;
 		half = (kHatchTo - kHatchFrom) / 2;
 	}
+	const int beyond = session.maze().neighborOf(cell, direction);
+	const bool isLow = axis != 1 && (session.layout().isLow(cell) || (beyond >= 0 && session.layout().isLow(beyond)));
 	const auto corner = [&](int u, int v) {
 		Vec3 point = centerOf(session.maze().cellOf(cell));
 		point[axis] += signOf(direction) * 0.5;
 		point[(axis + 1) % 3] += middle + u * half * scale;
 		point[(axis + 2) % 3] += middle + v * half * scale;
+		point[1] = isLow ? std::floor(point[1]) + kLowHeight * (point[1] - std::floor(point[1])) : point[1]; // aplastado, como el paso
 		return point;
 	};
 	scene.addLine(corner(-1, -1), corner(1, -1), color, width);
@@ -1292,7 +1295,7 @@ void addKeys(Scene& scene, const Session& session, double time, const CellFilter
 		if (lock.isLever && isShown(lock.keyCell)) {
 			addLever(scene, session, lock, static_cast<int>(i), time);
 		} else if (!lock.hasKey && isShown(lock.keyCell)) {
-			addKey(scene, centerOf(session.maze().cellOf(lock.keyCell)), time, palette::kLocks[lock.color]);
+			addKey(scene, middleOf(session.layout(), lock.keyCell) + Vec3{0, session.layout().isLow(lock.keyCell) ? 0.03 : 0, 0}, time, palette::kLocks[lock.color]);
 		}
 	}
 }
@@ -1428,6 +1431,29 @@ void sinkFigures(std::vector<Figure>& figures, const Session& session) {
 	}
 }
 
+// Quien va por un pasadizo bajo, o está a punto de entrar, se encoge.
+void stoopFigures(std::vector<Figure>& figures, const Session& session) {
+	constexpr double kLowRoom = 0.42;
+	constexpr double kStart = 0.3; // a qué distancia de la boca empieza a agacharse
+	const Maze& maze = session.layout();
+	for (Figure& figure : figures) {
+		if (maze.lows.empty() || figure.isFloating || figure.isOnFace || figure.kind == FigureKind::Item || figure.kind == FigureKind::Player) {
+			continue;
+		}
+		const Vec3& place = figure.stance.position;
+		const int here = maze.indexAt(place);
+		double closeness = maze.isLow(here) ? 1 : 0;
+		for (const int direction : {East, West, South, North}) {
+			const int axis = axisOf(direction);
+			if (maze.hasLink(here, direction) && maze.isLow(maze.neighborOf(here, direction))) {
+				const double along = place[axis] - std::floor(place[axis]);
+				closeness = std::max(closeness, 1 - (signOf(direction) > 0 ? 1 - along : along) / kStart);
+			}
+		}
+		figure.headroom = 1 - (1 - kLowRoom) * closeness;
+	}
+}
+
 // A lo que está al aire libre le da la luz del día, y no la de su celda.
 void lightOutdoors(Scene& scene, const Session& session) {
 	if (!scene.hasOutdoors) {
@@ -1487,6 +1513,7 @@ void addPlayers(Scene& scene, const Session& session, double blend) {
 			.isGesturing = isShooting,
 			.light = isShooting ? 1 : std::max(roomLightAt(session, player.position), glow),
 			.opacity = isUnseen ? 0.35 : player.shield > 0 ? 0.6 : 1,
+			.headroom = 1 - 0.55 * player.walker.crouch,
 		});
 	}
 }
@@ -1568,6 +1595,7 @@ Scene buildPlayScene(
 	addSpiderlings(scene, session, blend, time);
 	sinkFigures(scene.figures, session);
 	sinkFigures(scene.reflectedFigures, session);
+	stoopFigures(scene.figures, session);
 	if (!session.hasGravity()) {
 		addThreads(scene, session, blend);
 	}
@@ -1723,6 +1751,15 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 		if (showAll || discovery.knows(crusher.cell)) {
 			addFrame(scene, session, crusher.cell, Up, 0.42, palette::kCrusher, 3);
 			addFrame(scene, session, crusher.cell, Down, 0.42, palette::kCrusher, 1.5);
+		}
+	}
+	// Los pasadizos bajos, unas tablas encima.
+	for (int cell = 0; cell < maze.cellCount(); ++cell) {
+		if (session.layout().isLow(cell) && (showAll || discovery.knows(cell))) {
+			for (const double along : {-0.24, -0.08, 0.08, 0.24}) {
+				const Vec3 board = centerOf(maze.cellOf(cell)) + Vec3{along, kLowHeight - 0.35, 0};
+				scene.addLine(board - Vec3{0, 0, 0.22}, board + Vec3{0, 0, 0.22}, palette::kLow, 2.5);
+			}
 		}
 	}
 	// Los vigilantes solo salen en el mapa cuando pasan por lo ya explorado.

@@ -49,6 +49,7 @@ add_library(mesh_maze_core STATIC
 	src/core/outdoors.cpp
 	src/core/escape.cpp
 	src/core/crusher.cpp
+	src/core/low_passage.cpp
 	src/core/cable.cpp
 	src/core/fire.cpp
 	src/core/fog.cpp
@@ -138,6 +139,7 @@ add_executable(mesh_maze_tests
 	tests/wraith_tests.cpp
 	tests/escape_tests.cpp
 	tests/crusher_tests.cpp
+	tests/low_passage_tests.cpp
 	tests/cable_tests.cpp
 	tests/current_tests.cpp
 	tests/fire_tests.cpp

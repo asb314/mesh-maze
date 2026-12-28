@@ -163,6 +163,7 @@ void NoticeBoard::start() {
 	m_barrelLeft = kTipSeconds;
 	m_trapLeft = kTipSeconds;
 	m_crusherLeft = kTipSeconds;
+	m_lowLeft = kTipSeconds;
 	m_cameraLeft = kTipSeconds;
 	m_cableLeft = kTipSeconds;
 	m_broodLeft = kTipSeconds;
@@ -286,6 +287,9 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	}
 	if (m_tipLeft <= 0 && session.isByCrusher()) {
 		m_crusherLeft -= seconds;
+	}
+	if (m_tipLeft <= 0 && session.isByLow()) {
+		m_lowLeft -= seconds;
 	}
 	if (m_tipLeft <= 0 && session.isByCamera()) {
 		m_cameraLeft -= seconds;
@@ -452,6 +456,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("The little spiders slow you down. Light scares them: {light}"), m_broodLeft);
 	} else if (m_crusherLeft > 0 && session.isByCrusher()) {
 		show(tr("A crusher: it shakes before it comes down. Cross as soon as it goes up"), m_crusherLeft);
+	} else if (m_lowLeft > 0 && session.isByLow()) {
+		show(tr("A low passage · Hold {down} to crouch and go in"), m_lowLeft);
 	} else if (m_cameraLeft > 0 && session.isByCamera()) {
 		show(tr("A camera: it sees where its lights run. Cross when it turns, or shoot it down"), m_cameraLeft);
 	} else if (m_cableLeft > 0 && session.isByCable()) {

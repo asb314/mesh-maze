@@ -17,7 +17,7 @@ crystals and beating the target time. They can be won in different runs.
 | Keyboard | Gamepad | What it does |
 |---|---|---|
 | `W` `A` `S` `D` | left stick | move towards where you look |
-| `Space` `Shift` | `A` `B` | up and down; with gravity, on the ladders (away from them, up is a jump) |
+| `Space` `Shift` | `A` `B` | up and down; with gravity, on the ladders (away from them, up is a jump and down, held, is [crouching](#crouching-and-low-passages)) |
 | Mouse or arrows | right stick | look around |
 | `E` | right stick, pressed in | pull a [lever](#levers), or push the wall in front of you: some are [secret doors](#secret-doors) |
 | Left button or `Ctrl` | `RT` | shoot, once you find a [weapon](#weapons) |
@@ -269,7 +269,7 @@ explode](#barrels-and-cracked-walls), and one of the secret doors is a cracked w
 simulated player who does not know the maze: the shortest and the longest runs are quite far from it. Chance also
 decides how many of the locked doors open with a [lever](#levers) instead of a key, how many of the levers are [timed](#timed-doors), whether the [lamps fail](#failing-lamps) and, except in the easy ones, how
 many pairs of [teleporters](#teleporters), how many cells with a [burning floor](#burning-floor), how many [nail traps](#nail-traps) and [crushers](#crushers), whether there are [security cameras](#security-cameras) and [broken cables](#broken-cables), how many
-[lifts](#lifts), banks of [fog](#fog), clouds of [toxic gas](#toxic-gas), [flooded corners](#water), with or without a [current](#currents), [ponds](#ponds), [toxic ponds](#toxic-water) and [fountains](#fountains) there are, whether there are [bottles](#bottles) to throw, how many of the guards are [shooters or
+[lifts](#lifts), [low passages](#crouching-and-low-passages), banks of [fog](#fog), clouds of [toxic gas](#toxic-gas), [flooded corners](#water), with or without a [current](#currents), [ponds](#ponds), [toxic ponds](#toxic-water) and [fountains](#fountains) there are, whether there are [bottles](#bottles) to throw, how many of the guards are [shooters or
 hunters](#shooters-and-hunters), whether you have to escape with the [idol](#the-idol-and-the-escape) or find some
 [powers](#powers) or [medikits and the like](#medikits-armor-and-strength), and whether someone waits for you in an
 [ambush](#ambushes). In half of the hard and extreme ones, the guards are [clever](#clever-guards), and sometimes a
@@ -477,7 +477,7 @@ the maze is 2D.
 | Key | Tool | Left button | Right button |
 |---|---|---|---|
 | `1` | Passages | dragging opens a corridor; a click next to a wall removes it or puts it back | dragging closes it |
-| `2` | Ways up, floor | opens the way to the floor above, with a ladder or a lift; or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers). With "Current", dragging makes the water [flow](#currents) that way, and a click turns it | closes the way; removes the teleporter, the fire, the water or the crusher, or stops the current |
+| `2` | Ways up, floor | opens the way to the floor above, with a ladder or a lift; or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers) or lowers it, for a [low passage](#crouching-and-low-passages). With "Current", dragging makes the water [flow](#currents) that way, and a click turns it | closes the way; removes the teleporter, the fire, the water, the crusher or the low passage, or stops the current |
 | `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
 | `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend), someone to [rescue](#people-to-rescue), a [security camera](#security-cameras), a [gas mask](#toxic-gas) or a [broken cable](#broken-cables): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss or wraith; explorers, robots and critters: adds or drags one | removes it |
@@ -628,7 +628,8 @@ floor 2
 - For the [toxic gas](#toxic-gas), a `gas 1` block per floor: `g` is green, `y` is yellow, `v` is violet and `.` is clean air.
 - For the [currents](#currents), a `current 1` block per floor: `>`, `<`, `^` and `v` are where the water flows as you look at the
   drawing, `u` is up, `d` is down and `.` is still.
-- For the [crushers](#crushers), a `ceiling 1` block per floor: `v` is one and `.` is not.
+- For the [crushers](#crushers) and the [low passages](#crouching-and-low-passages), a `ceiling 1` block per floor: `v` is a crusher,
+  `n` is low and `.` is neither.
 - To place the objects yourself, an `objects` block with one per line: `picture 3,1,2 north 5` is the kind, the
   cell (column, floor and row), the wall and, if you want, the model. The kinds are `barrel`, `crate`, `plant`,
   `vine`, `vase`, `shelf`, `picture`, `mirror`, `tree`, `bush`, `banner`, `armor`, `hay`, `statue`, `snowman`, `prow`, `sails`, `outlet` (a drainpipe) and `sconce`; and, with `down` and `up` instead of a
@@ -1090,6 +1091,25 @@ slowly. They are in L6M09, L7M06, L7M08 and L8M08 and in random mazes (up to 3, 
 - On the map they are a square of yellow dashes.
 
 How long each part takes is at the top of `src/core/crusher.h`; what it does to each one, in `crush` (`src/core/session.cpp`).
+
+### Crouching and low passages
+
+With gravity, hold `Shift` (`B` on the gamepad) on the ground to crouch. You go at half the speed and can't jump, but the guards see
+you from half as far, and in a [pond](#ponds) you don't splash. On a ladder or a [lift](#lifts), the same key takes you down.
+
+Some passages are so low that you only fit crouching. They are in random mazes with gravity (up to 3, or 5 with "Custom"), and you
+can place them in the editor.
+
+- Next to one, the `Shift` key lights up in green. Once inside you can let go of it: you don't stand up until there is room.
+- **Guards don't fit**, and from outside they only see you if they are right in front of the opening. If one is after you, go in:
+  it stays there, and after a while it forgets you. Nobody hears a shot fired inside.
+- **Spiders do fit**, big and small.
+- Nothing taller than a crystal or a key fits inside. [A friend](#a-friend) and the [people you rescue](#people-to-rescue) crouch and
+  follow you.
+- On the map they are thin green boards over the passage.
+
+Where they fit, how they are drawn and how they are placed at random is in `src/core/low_passage.cpp`; crouching, in
+`src/core/movement.cpp`.
 
 ### Broken cables
 

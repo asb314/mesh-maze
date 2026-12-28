@@ -47,6 +47,8 @@ struct Maze {
 	std::vector<int> jumps;
 	// En qué celdas la subida es un ascensor, y no una escalera (ver markLifts, en lift.h). Vacío, si no hay ninguno.
 	std::vector<bool> lifts;
+	// Qué celdas son un pasadizo bajo: su techo queda a kLowHeight del suelo (ver markLows, en low_passage.h). Vacío, si no hay ninguna.
+	std::vector<bool> lows;
 	// Y el peligro que hay en cada una. Vacío, si no hay prensas. Quien va solo por el laberinto se para delante (ver Traveler).
 	std::vector<Peril> perils;
 	// Hacia dónde lleva la corriente en cada una, o -1 (water.h). Vacío, si no hay ninguna. Un camino da un rodeo por no ir en contra.
@@ -76,6 +78,9 @@ struct Maze {
 	// Lo que cuesta un paso: uno y, por cada una de sus dos celdas que tenga la corriente en contra, otro más.
 	int effortOf(int index, int direction) const;
 	bool hasLift(int index) const { return !lifts.empty() && lifts[index]; }
+	bool isLow(int index) const { return !lows.empty() && lows[index]; }
+	// ¿Queda ese punto, que está en esa celda, por encima de su techo?
+	bool isOverhead(int index, const Vec3& point) const;
 	// ¿Se puede estar en la celda? A una sin ningún paso no se llega: es como si fuera de piedra.
 	bool isInUse(int index) const { return links[index] != 0 || index == start; }
 	// ¿Une esas dos celdas el paso que sale de `index` en esa dirección? Da igual en qué orden se den.
@@ -115,6 +120,9 @@ inline bool isInWindow(const Vec3& point, int axis) {
 	return along > kWindowFrom && along < kWindowTo && height > kWindowLow && height < kWindowHigh;
 }
 
+// El hueco que deja un pasadizo bajo. Agachado se cabe; de pie, no.
+inline constexpr double kLowHeight = 0.45;
+
 // Trozo de pared, suelo o techo. `axis` es el eje al que mira y `corner`, su esquina de menor
 // coordenada. `from` y `to` (de 0 a 1) lo recortan: así se hace el suelo que rodea una trampilla.
 struct Panel {
@@ -123,6 +131,7 @@ struct Panel {
 	std::array<double, 2> from = {0, 0};
 	std::array<double, 2> to = {1, 1};
 	bool hasWindow = false; // entonces se dibuja lo que hay alrededor del hueco: cutPanel(panel, windowIn(panel))
+	double shift = 0;		// lo que se aparta de su plano: el techo de un pasadizo bajo no está entre dos plantas
 };
 
 // El panel de ese lado de la celda.

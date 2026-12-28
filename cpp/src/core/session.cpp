@@ -8,6 +8,7 @@
 #include "core/fog.h"
 #include "core/fountain.h"
 #include "core/gas.h"
+#include "core/low_passage.h"
 #include "core/power.h"
 #include "core/search.h"
 #include "core/trig.h"
@@ -105,7 +106,7 @@ double speedOf(MissileKind kind) {
 } // namespace
 
 Session::Session(const Blueprint& blueprint, int players, const PartyRules& rules)
-	: m_rules(rules), m_luck("aparecer:" + std::to_string(rules.round) + ":" + blueprint.seed), m_blueprint(blueprint), m_traits(traitsOf(blueprint.skill)), m_layout(layoutWithoutSecrets(blueprint)), m_roads(m_layout), m_maze(m_layout), m_plannedLights(lightsOf(blueprint)), m_lights(m_plannedLights), m_discovery(m_layout.cellCount()) {
+	: m_rules(rules), m_luck("aparecer:" + std::to_string(rules.round) + ":" + blueprint.seed), m_blueprint(blueprint), m_traits(traitsOf(blueprint.skill)), m_layout(layoutWithoutSecrets(blueprint)), m_roads(m_layout), m_tunnels(m_layout), m_maze(m_layout), m_plannedLights(lightsOf(blueprint)), m_lights(m_plannedLights), m_discovery(m_layout.cellCount()) {
 	for (int color = 0; color < kMaxDoors; ++color) {
 		const LockPlan& lock = blueprint.locks[color];
 		if (lock.hasDoor() && lock.hasKey()) {
@@ -127,12 +128,15 @@ Session::Session(const Blueprint& blueprint, int players, const PartyRules& rule
 	}
 	std::replace(m_lights.begin(), m_lights.end(), Light::Flickering, m_flicker);
 	closeWater(m_roads, blueprint);
+	m_tunnels = m_roads;
+	closeLows(m_roads, blueprint);
 	const bool hasWeapons = std::any_of(blueprint.items.begin(), blueprint.items.end(), [](const ItemPlan& item) { return isWeapon(item.kind); });
 	m_hasHearts = blueprint.takesHearts() || isVersus() || (players > 1 && rules.hasFriendlyFire && hasWeapons);
 	m_players.resize(players);
 	if (hasGravity()) {
-		for (Maze* maze : {&m_layout, &m_roads, &m_maze, &m_walls}) {
+		for (Maze* maze : {&m_layout, &m_roads, &m_tunnels, &m_maze, &m_walls}) {
 			markLifts(*maze, blueprint);
+			markLows(*maze, blueprint);
 		}
 		for (const int cell : blueprint.lifts) {
 			m_lifts.push_back({cell});
@@ -159,7 +163,7 @@ Session::Session(const Blueprint& blueprint, int players, const PartyRules& rule
 	}
 	if (!m_crushers.empty()) {
 		m_layout.perils.assign(m_layout.links.size(), Maze::Peril::None);
-		m_roads.perils = m_layout.perils;
+		m_roads.perils = m_tunnels.perils = m_layout.perils;
 	}
 	for (const int cell : blueprint.crystals) {
 		m_crystals.push_back({cell});
@@ -322,7 +326,7 @@ void Session::placeGuards() {
 			}
 		} else if (plan.patrol == Patrol::Route) {
 			// A un punto al que no se llega no se puede ir: se lo salta.
-			const std::vector<int> fromHome = stepsFrom(m_roads, plan.cell);
+			const std::vector<int> fromHome = stepsFrom(plan.kind == GuardKind::Spider ? m_tunnels : m_roads, plan.cell);
 			std::copy_if(plan.route.begin(), plan.route.end(), std::back_inserter(zone), [&](int cell) {
 				return fromHome[cell] < kUnreachable;
 			});
@@ -331,7 +335,7 @@ void Session::placeGuards() {
 		m_preys.push_back(0);
 		m_guards.emplace_back(m_maze, plan.cell, zone, seed, plan.patrol == Patrol::Route, plan.kind, m_blueprint.skill);
 		for (int number = 0; number < kBroodSize && plan.kind == GuardKind::Spider; ++number) {
-			m_spiderlings.emplace_back(m_roads, plan.cell, number);
+			m_spiderlings.emplace_back(m_tunnels, plan.cell, number);
 			m_spiderlingPreys.push_back(0);
 		}
 	}
@@ -532,7 +536,7 @@ void Session::stepGuards(double seconds) {
 			continue;
 		}
 		m_who = m_preys[i] = choosePrey(i);
-		if (guard.step(m_roads, m_walls, hasGravity(), me().position, seconds, sightFrom(guard.position()))) {
+		if (guard.step(roadsOf(guard), m_walls, hasGravity(), me().position, seconds, sightFrom(guard.position()))) {
 			tell(GameEvent::GuardAlerted);
 			if (m_blueprint.hasCleverGuards()) {
 				makeNoise(me().cell, kCallReach); // da la voz a los demás
@@ -600,7 +604,7 @@ void Session::duel(std::size_t number, double seconds) {
 	Guard& guard = m_guards[number];
 	const int rival = guard.rival();
 	const Vec3 target = m_guards[rival].position();
-	if (guard.duel(m_roads, m_walls, hasGravity(), target, seconds)) {
+	if (guard.duel(roadsOf(guard), m_walls, hasGravity(), target, seconds)) {
 		tellAll(GameEvent::GuardStruck);
 		strike(rival, static_cast<int>(number), guard.kind() == GuardKind::Boss ? 2 : 1);
 	}
@@ -636,7 +640,8 @@ void Session::searchFrom(Guard& guard, int trail) {
 		taken.insert(taken.end(), spots.begin(), spots.end());
 	}
 	std::transform(m_crushers.begin(), m_crushers.end(), std::back_inserter(taken), [](const Crusher& crusher) { return crusher.cell; }); // ahí no se para a mirar
-	guard.search(m_roads, pickSpots(m_roads, trail, m_roads.indexAt(guard.position()), taken));
+	const Maze& roads = roadsOf(guard);
+	guard.search(roads, pickSpots(roads, trail, roads.indexAt(guard.position()), taken));
 }
 
 // Mientras alguien persigue al jugador, los cazadores van a esperarlo más adelante, por donde se va a la salida o a su llave.
@@ -954,7 +959,7 @@ void Session::stepCrushers(double seconds) {
 		}
 		const double left = crusher.secondsLeft();
 		const Maze::Peril peril = left <= 0 ? Maze::Peril::Now : left < kCrusherCaution ? Maze::Peril::Soon : Maze::Peril::None;
-		m_layout.perils[crusher.cell] = m_roads.perils[crusher.cell] = peril;
+		m_layout.perils[crusher.cell] = m_roads.perils[crusher.cell] = m_tunnels.perils[crusher.cell] = peril;
 	}
 }
 
@@ -1002,7 +1007,7 @@ void Session::crush(Crusher& crusher) {
 
 // Una prensa acaba de bajar: si el jugador está al lado y asomaba dentro, se queda fuera.
 void Session::pushAside(int cell) {
-	const Body& body = hasGravity() ? kWalkBody : kFlyBody;
+	const Body body = hasGravity() ? me().walker.body() : kFlyBody;
 	if (m_cheats.has(Cheat::Walls) || me().cell == cell || !hitsWall(m_walls, me().position, body)) {
 		return;
 	}
@@ -1021,6 +1026,11 @@ bool Session::isByCrusher() const {
 	return std::any_of(m_crushers.begin(), m_crushers.end(), [&](const Crusher& crusher) {
 		return m_layout.areLinked(crusher.cell, me().cell) || (length(centerOf(m_walls.cellOf(crusher.cell)) - me().position) < kTrapNotice && canSee(m_layout, hasGravity(), me().cell, crusher.cell, 4));
 	});
+}
+
+bool Session::isByLow() const {
+	const auto leadsToLow = [&](int direction) { return m_walls.hasLink(me().cell, direction) && m_walls.isLow(m_walls.neighborOf(me().cell, direction)); };
+	return isWalking() && !m_walls.isLow(me().cell) && (leadsToLow(East) || leadsToLow(West) || leadsToLow(South) || leadsToLow(North));
 }
 
 void Session::sendToStart(GameEvent reason) {
@@ -1174,7 +1184,7 @@ void Session::releaseHunters() {
 	}
 	for (std::size_t i = 0; i < m_spiderlings.size(); ++i) {
 		if (m_spiderlingPreys[i] == m_who) {
-			m_spiderlings[i].reset(m_roads);
+			m_spiderlings[i].reset(m_tunnels);
 		}
 	}
 }
@@ -1191,7 +1201,7 @@ void Session::stepSpiderlings(double seconds) {
 			const bool isInBeam = dot(way, aim) > kBeamCosine * length(way) &&
 								  canSee(m_walls, false, me().cell, m_maze.indexAt(spiderling.position()), kBeamCells);
 			const bool isLit = (me().isFlashlightOn && (spiderling.isClinging() || isInBeam)) || isInWater(); // el agua también las suelta
-			if (spiderling.step({m_roads, m_walls, hasGravity(), m_guards[i].position(), me().position, isLit, sightFrom(spiderling.position())}, seconds)) {
+			if (spiderling.step({m_tunnels, m_walls, hasGravity(), m_guards[i].position(), me().position, isLit, sightFrom(spiderling.position())}, seconds)) {
 				tell(GameEvent::SpiderlingLanded);
 			}
 		}
@@ -1207,7 +1217,8 @@ int Session::sightHere() const {
 	if ((hasPower(Power::Invisibility) && !isFlashing()) || isInWater()) {
 		return 0;
 	}
-	return sightAt(lightHere(), me().isFlashlightOn || isFlashing());
+	const int sight = sightAt(lightHere(), me().isFlashlightOn || isFlashing());
+	return isCrouched() ? (sight + 1) / 2 : sight; // agachado, desde la mitad de lejos
 }
 
 // Y a cuántas lo ve quien está en ese punto: con niebla en medio, menos.
@@ -1615,7 +1626,9 @@ void Session::openSecret(const Secret& secret) {
 		setLink(*maze, secret.cell, secret.direction, true);
 	}
 	const bool isWet = isDeep(m_blueprint.waters[secret.cell]) || isDeep(m_blueprint.waters[m_layout.neighborOf(secret.cell, secret.direction)]);
-	setLink(m_roads, secret.cell, secret.direction, !isWet);
+	setLink(m_tunnels, secret.cell, secret.direction, !isWet);
+	const bool isLow = m_layout.isLow(secret.cell) || m_layout.isLow(m_layout.neighborOf(secret.cell, secret.direction));
+	setLink(m_roads, secret.cell, secret.direction, !isWet && !isLow);
 }
 
 bool Session::isByBarrel() const {
@@ -1705,9 +1718,10 @@ bool Session::isOnTarget() const {
 // Van a mirar los vigilantes que estén a esos pasos de la celda, o menos. Las puertas no paran el ruido.
 void Session::makeNoise(int cell, int reach) {
 	const std::vector<int> steps = stepsFrom(m_roads, cell);
-	for (Guard& guard : m_guards) {
-		if (steps[m_roads.indexAt(guard.position())] <= reach) {
-			guard.hear(m_roads, cell);
+	const std::vector<int> throughTunnels = stepsFrom(m_tunnels, cell);
+	for (std::size_t i = 0; i < m_guards.size(); ++i) {
+		if ((isSpider(i) ? throughTunnels : steps)[m_roads.indexAt(m_guards[i].position())] <= reach) {
+			m_guards[i].hear(roadsOf(m_guards[i]), cell);
 		}
 	}
 }
@@ -1879,7 +1893,7 @@ void Session::walk(const PlayerInput& input, double seconds) {
 	if (me().stepDistance > kStrideLength) {
 		me().stepDistance = 0;
 		tell(isWading() ? GameEvent::Waded : GameEvent::Step);
-		if (isWading()) {
+		if (isWading() && !isCrouched()) { // agachado, sin chapotear
 			makeNoise(me().cell, kWadeNoise);
 		}
 	}
@@ -1925,7 +1939,7 @@ void Session::stepLifts(std::span<const PlayerInput> inputs, double seconds) {
 		stepLift(lift, m_walls, users, seconds);
 		for (const int number : walkers) {
 			Player& player = m_players[number];
-			player.isCarried = player.isCarried || (lift.isMoving() && isAboard(m_walls, lift, player.walker.position));
+			player.isCarried = player.isCarried || (lift.isMoving() && isAboard(m_walls, lift, player.walker));
 		}
 		if (lift.isMoving() && !wasMoving) {
 			tellAll(GameEvent::LiftMoved); // solo salen con alguien cerca
@@ -1978,14 +1992,13 @@ void Session::swim(const PlayerInput& input, double seconds) {
 // trampilla, se agarra a la escalera.
 void Session::crossSurface() {
 	tell(isInWater() ? GameEvent::Splashed : GameEvent::Surfaced);
-	const Body& body = !hasGravity() ? kFlyBody : isInWater() ? kSwimBody : kWalkBody;
+	const Body body = !hasGravity() ? kFlyBody : isInWater() ? kSwimBody : walkerAt(m_walls, me().position).body();
 	if (hitsWall(m_walls, me().position, body)) {
 		const double floor = m_maze.cellOf(me().cell)[1];
 		me().position[1] = std::clamp(me().position[1], floor + body.below + 0.01, floor + 1 - body.above - 0.01);
 	}
-	me().walker = {};
-	me().walker.position = me().position;
-	me().walker.climbing = !isInWater() && isOnLadder(m_walls, me().position);
+	me().walker = isInWater() ? Walker{.position = me().position} : walkerAt(m_walls, me().position);
+	me().walker.climbing = !isInWater() && isOnLadder(m_walls, me().walker);
 }
 
 // El aire se gasta bajo el agua y se recupera fuera. Cuando se acaba, cada poco pierde un corazón. Con el traje no hace falta.
@@ -2065,7 +2078,7 @@ void Session::touchTeleports() {
 		return;
 	}
 	// Al andar conserva la altura, que puede venir cayendo; pero entero dentro de la celda, o se quedaría en el techo.
-	const double height = hasGravity() ? std::clamp(aside[1], kWalkBody.below - 0.5, 0.5 - kWalkBody.above) : 0;
+	const double height = hasGravity() ? std::clamp(aside[1], me().walker.body().below - 0.5, 0.5 - kWalkBody.above) : 0;
 	me().position = centerOf(m_maze.cellOf(beyond)) + Vec3{0, height, 0};
 	me().previous = me().position; // sin camino en medio
 	me().walker.position = me().position;
@@ -2105,7 +2118,7 @@ void Session::wade(double seconds) {
 
 // Se calienta donde quema el suelo, si lo pisa, y se envenena en el agua tóxica y, sin careta, en el gas. En lo demás se enfría.
 void Session::touchFire(double seconds) {
-	const auto isCarried = [&](const Lift& lift) { return isAboard(m_walls, lift, me().position); };
+	const auto isCarried = [&](const Lift& lift) { return isAboard(m_walls, lift, me().walker); };
 	const bool isTouching = !hasGravity() || m_cheats.has(Cheat::Walls) || (me().walker.grounded && std::none_of(m_lifts.begin(), m_lifts.end(), isCarried));
 	const bool isInPoison = isToxic(m_blueprint.waters[me().cell]) && (isInWater() || isWading());
 	const bool isOnFire = m_blueprint.burning[me().cell] && isTouching;
@@ -2154,7 +2167,7 @@ void Session::toggleMask() {
 
 void Session::touchThings() {
 	for (Crystal& crystal : m_crystals) {
-		if (!crystal.taken && length(me().position - centerOf(m_maze.cellOf(crystal.cell))) < kReach) {
+		if (!crystal.taken && length(me().position - middleOf(m_maze, crystal.cell)) < kReach) {
 			crystal.taken = true;
 			tellAll(GameEvent::CrystalTaken);
 			spring(crystal.cell);
@@ -2312,8 +2325,8 @@ void Session::takeIdol() {
 	Maze fromHere = m_maze;
 	fromHere.start = m_idol;
 	const std::vector<int> path = findWayOut(fromHere, m_locks, -1, listMissing());
-	const auto crushers = std::count_if(path.begin(), path.end(), [&](int cell) { return m_blueprint.crushers[cell]; });
-	m_escapeLeft = m_blueprint.escapeSeconds > 0 ? m_blueprint.escapeSeconds : secondsToEscape(static_cast<int>(path.size())) + 2.0 * static_cast<double>(crushers); // puede que haya que esperarlas
+	const auto slowCells = std::count_if(path.begin(), path.end(), [&](int cell) { return m_blueprint.crushers[cell] || m_blueprint.lows[cell]; });
+	m_escapeLeft = m_blueprint.escapeSeconds > 0 ? m_blueprint.escapeSeconds : secondsToEscape(static_cast<int>(path.size())) + 2.0 * static_cast<double>(slowCells); // una prensa puede que haya que esperarla, y agachado se va despacio
 	tellAll(GameEvent::IdolTaken);
 }
 
@@ -2348,7 +2361,7 @@ void Session::touchLocks(double seconds) {
 	for (std::size_t i = 0; i < m_locks.size(); ++i) {
 		Lock& lock = m_locks[i];
 		forEach([&] {
-			const bool isAtKey = !lock.isLever && length(me().position - centerOf(m_maze.cellOf(lock.keyCell))) < kReach;
+			const bool isAtKey = !lock.isLever && length(me().position - middleOf(m_maze, lock.keyCell)) < kReach;
 			if (!lock.hasKey && (isAtKey || m_cheats.has(Cheat::Keys))) {
 				lock.hasKey = true;
 				tellAll(GameEvent::KeyTaken);
@@ -2433,7 +2446,7 @@ int Session::leverHere() const {
 bool Session::isInDoorway(int cell, int direction) {
 	Maze closed = m_walls;
 	setLink(closed, cell, direction, false);
-	return findPlayer([&] { return hitsWall(closed, me().position, hasGravity() ? kWalkBody : kFlyBody); }) >= 0;
+	return findPlayer([&] { return hitsWall(closed, me().position, hasGravity() ? me().walker.body() : kFlyBody); }) >= 0;
 }
 
 // Las puertas sin llave se abren a quien se acerque: el jugador, un vigilante, un robot... Así, una que se mueve sola
@@ -2600,12 +2613,11 @@ void Session::leaveWalls() {
 	if (isShutIn) {
 		me().cell = m_maze.start;
 	}
-	if (isShutIn || hitsWall(m_walls, me().position, hasGravity() ? kWalkBody : kFlyBody)) {
+	if (isShutIn || hitsWall(m_walls, me().position, hasGravity() ? walkerAt(m_walls, me().position).body() : kFlyBody)) {
 		me().position = hasGravity() ? standIn(m_maze, me().cell) : centerOf(m_maze.cellOf(me().cell));
 		me().previous = me().position;
 	}
-	me().walker = {};
-	me().walker.position = me().position;
+	me().walker = walkerAt(m_walls, me().position);
 }
 
 std::vector<GameEvent> Session::takeEvents() {

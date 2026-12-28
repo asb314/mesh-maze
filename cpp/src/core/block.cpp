@@ -49,6 +49,7 @@ void emptyCell(Blueprint& plan, int cell) {
 	plan.waters[cell] = Water::None;
 	plan.currents[cell] = -1;
 	plan.crushers[cell] = false;
+	plan.lows[cell] = false;
 	std::erase(plan.crystals, cell);
 	std::erase_if(plan.items, [&](const ItemPlan& item) { return item.cell == cell && !isUnique(item.kind); });
 	std::erase_if(plan.traps, isHere);
@@ -87,6 +88,7 @@ void transfer(const Blueprint& from, Blueprint& to, const Placement& place) {
 		to.waters[there] = from.waters[cell];
 		to.currents[there] = from.currents[cell] < 0 ? -1 : place.directions[from.currents[cell]];
 		to.crushers[there] = from.crushers[cell];
+		to.lows[there] = from.lows[cell];
 	}
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
 		for (const int direction : {East, South}) {

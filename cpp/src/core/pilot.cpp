@@ -1,5 +1,6 @@
 #include "core/pilot.h"
 
+#include "core/low_passage.h"
 #include "core/movement.h"
 #include "core/session.h"
 #include "core/trig.h"
@@ -45,7 +46,10 @@ Vec3 unit(const Vec3& arrow) {
 Steering steer(const Session& session, const std::vector<int>& path) {
 	const Maze& maze = session.maze();
 	const int current = session.currentCell();
-	const Vec3 center = centerOf(maze.cellOf(current));
+	// En un pasadizo bajo, y al entrar en él, todo va más abajo.
+	const bool isLow = maze.isLow(current) || (path.size() > 1 && maze.isLow(path[1]));
+	const Vec3 drop = {0, isLow ? -kLowDrop : 0, 0};
+	const Vec3 center = centerOf(maze.cellOf(current)) + drop;
 	Steering steering;
 	steering.target = center;
 	steering.sight = center;
@@ -58,7 +62,7 @@ Steering steer(const Session& session, const std::vector<int>& path) {
 	}
 
 	const Vec3& here = session.position();
-	const Vec3 next = centerOf(maze.cellOf(path[1]));
+	const Vec3 next = centerOf(maze.cellOf(path[1])) + drop;
 	const Vec3 way = next - center; // mide 1 y va por un solo eje
 	const bool isVertical = way[1] != 0;
 	const bool isCrushing = session.layout().perilOf(path[1]) != Maze::Peril::None; // una prensa: espera a que suba
@@ -91,7 +95,7 @@ Vec3 pointAlong(const Session& session, const std::vector<int>& path) {
 		// Para subir, a la vez hacia la escalera y hacia arriba: debajo puede haber otra trampilla.
 		return length(side) < kUnderHatch ? way : unit(way[1] > 0 ? unit(side) + way : side);
 	}
-	if (const double rise = standIn(maze, current)[1] - here[1]; isWalking && isOnLadder(maze, here) && (rise > 0.03 || rise < -0.1)) {
+	if (const double rise = standIn(maze, current)[1] - here[1]; isWalking && isOnLadder(maze, session.walker()) && (rise > 0.03 || rise < -0.1)) {
 		return {0, rise > 0 ? 1.0 : -1.0, 0}; // aún está en la escalera: primero, al suelo
 	}
 	if (isArriving) {

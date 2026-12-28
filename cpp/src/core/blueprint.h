@@ -126,6 +126,7 @@ struct Blueprint {
 	std::vector<Water> waters;		 // y en cuáles agua, y de qué clase (water.h)
 	std::vector<int> currents;		 // hacia dónde lleva ahí la corriente (la dirección), o -1 si está quieta (water.h)
 	std::vector<bool> crushers;		 // y en cuáles el techo es una prensa (crusher.h)
+	std::vector<bool> lows;			 // o tan bajo que hay que ir agachado (low_passage.h)
 	std::vector<int> lifts;			 // de cuáles se sube en ascensor, y no por una escalera (lift.h)
 	int secretExit = -1;			 // la otra salida, escondida, o -1 si no la hay; en la campaña lleva a un nivel oculto (level.h)
 	int flashlight = -1;			 // dónde está la linterna, o -1 si se lleva desde el principio
@@ -178,6 +179,7 @@ struct Blueprint {
 	bool hasToxicWater() const;
 	bool hasCurrents() const;
 	bool hasCrushers() const;
+	bool hasLows() const;
 	// ¿Hay algo en medio de esa celda? El inicio, la salida, un cristal, una llave, la linterna, un arma...
 	bool isTaken(int cell) const;
 	bool operator==(const Blueprint&) const = default;

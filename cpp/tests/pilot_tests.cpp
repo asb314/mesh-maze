@@ -71,7 +71,7 @@ void followArrow(const Blueprint& blueprint) {
 		if (isFlat) {
 			session.turn(std::atan2(aim[0], -aim[2]) - session.look().yaw, -session.look().pitch);
 		}
-		session.step({isFlat ? 1.0 : 0.0, 0, aim[1] > 0.2, aim[1] < -0.2}, kStepSeconds);
+		session.step({isFlat ? 1.0 : 0.0, 0, aim[1] > 0.2, aim[1] < -0.2 || session.isByLow()}, kStepSeconds);
 	}
 	// Con un jefe en pie, la flecha lleva igual a la salida, pero está cerrada.
 	CHECK((session.isFinished() || (session.boss() && session.currentCell() == session.maze().exit)));

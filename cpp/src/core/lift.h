@@ -35,7 +35,7 @@ void markLifts(Maze& maze, const Blueprint& blueprint);
 double platformOf(const Maze& maze, const Lift& lift);
 // ¿Está ese punto encima o debajo de ella? Solo cuenta su celda y la de arriba.
 bool isInShaft(const Maze& maze, const Lift& lift, const Vec3& position);
-bool isAboard(const Maze& maze, const Lift& lift, const Vec3& position);
+bool isAboard(const Maze& maze, const Lift& lift, const Walker& walker);
 
 // Una persona que puede usarlo. `call` dice desde qué planta lo llama: -1, la de abajo; 1, la de arriba; 0, no lo llama. Con `up` o
 // `down`, si va encima, lo manda sin esperar.

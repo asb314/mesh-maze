@@ -61,10 +61,15 @@ bool canSee(const Maze& maze, bool gravity, int from, int to, int sight) {
 		direction = axis * 2 + (b[axis] < a[axis] ? 1 : 0);
 	}
 	int cell = from;
+	int steps = 0;
+	bool isThroughMouth = false; // la vista entra en un pasadizo bajo o sale de él
 	while (cell != to && cell >= 0) {
+		const int before = cell;
 		cell = maze.hasLink(cell, direction) ? maze.neighborOf(cell, direction) : maze.beyondWindow(cell, direction);
+		isThroughMouth = isThroughMouth || (cell >= 0 && maze.isLow(before) != maze.isLow(cell));
+		++steps;
 	}
-	return cell >= 0;
+	return cell >= 0 && (!isThroughMouth || steps == 1); // por la boca solo ve quien está justo delante
 }
 
 Guard::Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed, bool inOrder, GuardKind kind, Skill skill)

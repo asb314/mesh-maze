@@ -754,7 +754,7 @@ private:
 		return walkToPoint(x, m_session.position()[2]) && walkToPoint(x, cell[2] + 0.2);
 	}
 
-	double feet() const { return m_session.position()[1] - kWalkBody.below; }
+	double feet() const { return m_session.walker().feet(); }
 
 	bool walkToPoint(double x, double z, bool up = false) {
 		return repeat(
@@ -762,6 +762,7 @@ private:
 				PlayerInput input;
 				input.forward = std::min(1.0, face(x, z) / 0.03);
 				input.up = up;
+				input.down = m_isCrouching;
 				return input;
 			},
 			[&] { return std::hypot(x - m_session.position()[0], z - m_session.position()[2]) < (m_session.isInCurrent() ? 0.04 : 0.01); } // la corriente lo aparta
@@ -772,6 +773,7 @@ private:
 		const Cell before = m_session.maze().cellOf(from);
 		const Cell cell = m_session.maze().cellOf(to);
 		m_hasJumped = false;
+		m_isCrouching = m_session.walls().isLow(from) || m_session.walls().isLow(to);
 		if (cell[1] > before[1]) {
 			const bool ok = walkToPoint(cell[0] + kHatchCenter, cell[2] + kHatchCenter, true) &&
 							repeat([] { return PlayerInput{0, 0, true, false}; }, [&] { return feet() >= cell[1]; });
@@ -803,6 +805,7 @@ private:
 
 	Session& m_session;
 	bool m_hasJumped = false; // en este paso
+	bool m_isCrouching = false; // va por un pasadizo bajo
 };
 
 // Cómo se pasa «Los centinelas» (h05), que no se dejan esquivar: hay que hacer que lo sigan y dar la vuelta.

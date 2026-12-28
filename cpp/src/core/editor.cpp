@@ -6,6 +6,7 @@
 #include "core/fountain.h"
 #include "core/security_camera.h"
 #include "core/lift.h"
+#include "core/low_passage.h"
 #include "core/outdoors.h"
 #include "core/teleport.h"
 #include "core/trap.h"
@@ -31,7 +32,7 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 		return -1;
 	}
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.gases[cell] != after.gases[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell]) {
+		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.gases[cell] != after.gases[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell] || before.lows[cell] != after.lows[cell]) {
 			return cell;
 		}
 	}
@@ -150,6 +151,7 @@ void dropMisfits(Blueprint& plan) {
 		plan.waters[cell] = fitsWater(plan, cell, plan.waters[cell]) ? plan.waters[cell] : Water::None;
 		plan.currents[cell] = isDeep(plan.waters[cell]) ? plan.currents[cell] : -1;
 		plan.crushers[cell] = plan.crushers[cell] && fitsCrusher(plan, cell);
+		plan.lows[cell] = plan.lows[cell] && fitsLow(plan, cell);
 	}
 	std::erase_if(plan.items, [&](const ItemPlan& other) {
 		return (other.kind == ItemKind::Fountain && wallOfFountain(plan, other.cell) < 0) || (other.kind == ItemKind::Camera && !fitsCamera(plan, other.cell)) || (other.kind == ItemKind::Cable && !fitsCable(plan, other.cell));
@@ -452,6 +454,8 @@ void Editor::applyWay(int cell) {
 		applyCurrent(cell);
 	} else if (way == kCrusherWay) {
 		plan.crushers[cell] = !m_isErasing && fitsCrusher(plan, cell);
+	} else if (way == kLowWay) {
+		plan.lows[cell] = !m_isErasing && fitsLow(plan, cell);
 	} else if (way >= kWaterWay) {
 		plan.burning[cell] = plan.burning[cell] && m_isErasing; // una cosa o la otra: al revés lo hace fitsWater
 		if (m_isErasing || fitsWater(plan, cell, water())) {
@@ -987,6 +991,7 @@ void Editor::resize(const Cell& size) {
 	plan.waters = empty.waters;
 	plan.currents = empty.currents;
 	plan.crushers = empty.crushers;
+	plan.lows = empty.lows;
 	Maze& to = plan.layout;
 
 	// El número de cada celda cambia con las medidas. Las que ya no caben pasan a ser -1.
@@ -1026,6 +1031,7 @@ void Editor::resize(const Cell& size) {
 		plan.waters[index] = near == cell ? old.waters[from.indexOf(near)] : Water::None;
 		plan.currents[index] = near == cell ? old.currents[from.indexOf(near)] : -1;
 		plan.crushers[index] = near == cell && old.crushers[from.indexOf(near)];
+		plan.lows[index] = near == cell && old.lows[from.indexOf(near)];
 	}
 	to.start = moveInside(from.start);
 	to.exit = moveInside(from.exit);

@@ -264,7 +264,7 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 	// Un barril entero y una bola ocupan solo la parte de abajo de su dibujo: al flotar, lo que va en medio son ellos.
 	const double middle = isDead(figure) ? height / 2 : figure.kind == FigureKind::Barrel ? kBarrelHeight / 2 : sheet == Sheet::Fireball || sheet == Sheet::PlasmaBolt ? kBallHeight / 2 : figure.kind == FigureKind::Item ? kItemMiddle : height / 2;
 	const Vec3 base = stance.position + Vec3{0, lift, 0} - up * (figure.isFloating ? middle : 0);
-	board.corners = cornersOf(base, right, up, height * aspect, height);
+	board.corners = cornersOf(base, right, up, height * aspect, std::min(height, figure.headroom));
 	for (Vec3& corner : board.corners) {
 		const Vec3 line = corner - eye;
 		corner = corner - line * std::min(kPull / std::max(length(line), 1e-6), 0.5);

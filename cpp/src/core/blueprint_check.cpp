@@ -6,6 +6,7 @@
 #include "core/gas.h"
 #include "core/language.h"
 #include "core/lock.h"
+#include "core/low_passage.h"
 #include "core/teleport.h"
 #include "core/water.h"
 
@@ -117,6 +118,8 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	const Maze ground = layoutWithoutSecrets(blueprint);
 	Maze roads = ground; // por donde van los vigilantes
 	closeWater(roads, blueprint);
+	Maze tunnels = roads; // y las arañas
+	closeLows(roads, blueprint);
 	Maze layout = ground;
 	openTeleports(layout, blueprint);
 	const std::vector<int> steps = stepsFrom(layout, layout.start);
@@ -369,7 +372,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			minor.push_back({false, tr("Guard {} stands still in the only way to the exit", number), guard.cell});
 		}
 		if (guard.patrol == Patrol::Route) {
-			const std::vector<int> fromHome = stepsFrom(roads, guard.cell);
+			const std::vector<int> fromHome = stepsFrom(guard.kind == GuardKind::Spider ? tunnels : roads, guard.cell);
 			const auto isLost = [&](int cell) { return fromHome[cell] == kUnreachable; };
 			const auto point = std::find_if(guard.route.begin(), guard.route.end(), isLost);
 			if (guard.route.empty()) {
