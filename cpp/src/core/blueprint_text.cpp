@@ -104,6 +104,8 @@ constexpr const char* kTriggerLegend =
 	"# triggers: step, take or fall, and in which cell (column, floor, row); then, once: 'open' a wall like & (its cell and its side), 'appear' the guard of a cell, 'sound' one of the sounds in a cell, or 'say' a message.\n";
 constexpr const char* kShutterLegend = "# 'close': a wall comes down in an open way (its cell and its side). It never leaves anybody without a way out.\n";
 constexpr const char* kFloodLegend = "# 'flood': the water rises from the lowest floor it can reach up to the one of that cell, and how many seconds each floor takes.\n";
+constexpr const char* kDrainLegend = "# 'drain': the water the level starts with goes down, from the highest floor to the one of that cell, and how many seconds each floor takes.\n";
+constexpr const char* kSwitchLegend = "# 'light': the light changes to on, dim, off or failing in the cells around that one, on its floor, that are lit like it and joined to it without a door.\n";
 constexpr const char* kLandLegend = "# land: meadow, coast, farm, jungle or snow: what the fields and the landscape are like. Without it, meadow.\n";
 constexpr const char* kLandNames[] = {"meadow", "coast", "farm", "jungle", "snow"}; // en el orden de Land
 static_assert(std::size(kLandNames) == kLandCount);
@@ -143,8 +145,10 @@ constexpr const char* kSignNames[] = {"board", "note", "plaque"}; // en el orden
 static_assert(std::size(kSignNames) == kSignKindCount);
 constexpr const char* kCauseNames[] = {"step", "take", "fall"}; // en el orden de Cause
 static_assert(std::size(kCauseNames) == kCauseCount);
-constexpr const char* kEffectNames[] = {"open", "close", "flood", "appear", "sound", "say"}; // en el de Effect
+constexpr const char* kEffectNames[] = {"open", "close", "flood", "drain", "light", "appear", "sound", "say"}; // en el de Effect
 static_assert(std::size(kEffectNames) == kEffectCount);
+constexpr const char* kLightNames[] = {"on", "dim", "off", "failing"}; // y en el de Light
+static_assert(std::size(kLightNames) == kLightCount);
 
 constexpr char kPlainDoor = 'D'; // una puerta sin llave; las de color son A, B y C
 static_assert(kPlainDoor >= 'A' + kMaxDoors);
@@ -936,12 +940,18 @@ void Reader::readTriggers(const Block& block) {
 			if (findCloser(blueprint, wall.cell, wall.direction)) {
 				fail(number, tr("another trigger closes that way already"));
 			}
-		} else if (trigger.effect == Effect::Flood) {
+		} else if (trigger.effect == Effect::Flood || trigger.effect == Effect::Drain) {
+			const bool rises = trigger.effect == Effect::Flood;
 			if (!(words >> trigger.seconds) || trigger.seconds < kShortestFlood || trigger.seconds > kLongestFlood) {
-				fail(number, tr("the water needs from {} to {} seconds to fill a floor", kShortestFlood, kLongestFlood));
+				fail(number, rises ? tr("the water needs from {} to {} seconds to fill a floor", kShortestFlood, kLongestFlood) : tr("the water needs from {} to {} seconds to leave a floor", kShortestFlood, kLongestFlood));
 			}
-			if (!fitsFlood(blueprint, trigger.target)) {
-				fail(number, tr("the water can't reach the open air, a lift or a platform"));
+			if (!fitsTrigger(blueprint, trigger)) {
+				fail(number, rises ? tr("the water can't reach the open air, a lift or a platform") : tr("there is no water in that cell"));
+			}
+		} else if (trigger.effect == Effect::Light) {
+			trigger.light = static_cast<Light>(readName(kLightNames));
+			if (!fitsTrigger(blueprint, trigger)) {
+				fail(number, tr("in the open air there is no light to switch"));
 			}
 		} else if (trigger.effect == Effect::Appear && !fitsTrigger(blueprint, trigger)) {
 			fail(number, tr("no guard starts in that cell"));
@@ -960,7 +970,7 @@ void Reader::readTriggers(const Block& block) {
 			fail(number, tr("'{}' is not understood", rest));
 		}
 		if (!hasRoomFor(blueprint, trigger)) {
-			fail(number, tr("there can be up to {} triggers, and they can move up to {} walls", kMaxTriggers, kMaxTriggerWalls));
+			fail(number, tr("there can be up to {} triggers, and only {} of them can move walls or lower the water", kMaxTriggers, kMaxWayTriggers));
 		}
 		blueprint.triggers.push_back(trigger);
 	}
@@ -1271,8 +1281,8 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	const bool hasNewWalls = std::any_of(blueprint.materials.begin(), blueprint.materials.end(), [](Material material) { return material > Material::Mixed; });
 	text << (hasNewWalls ? kCastleLegend : "") << (blueprint.land != Land::Meadow ? kLandLegend : "");
 	text << (blueprint.music != Tune::Usual ? kMusicLegend : "") << (blueprint.hasTunes() ? kTuneLegend : "") << (blueprint.sounds.empty() ? "" : kSoundLegend) << (blueprint.hasAmbiences() ? kAmbienceLegend : "") << (blueprint.signs.empty() ? "" : kSignLegend) << (blueprint.triggers.empty() ? "" : kTriggerLegend);
-	const bool hasShutters = std::any_of(blueprint.triggers.begin(), blueprint.triggers.end(), [](const TriggerPlan& trigger) { return trigger.effect == Effect::Close; });
-	text << (hasShutters ? kShutterLegend : "") << (blueprint.hasFlood() ? kFloodLegend : "");
+	const auto hasEffect = [&](Effect effect) { return std::any_of(blueprint.triggers.begin(), blueprint.triggers.end(), [effect](const TriggerPlan& trigger) { return trigger.effect == effect; }); };
+	text << (hasEffect(Effect::Close) ? kShutterLegend : "") << (hasEffect(Effect::Flood) ? kFloodLegend : "") << (hasEffect(Effect::Drain) ? kDrainLegend : "") << (hasEffect(Effect::Light) ? kSwitchLegend : "");
 	text << "name: " << blueprint.name << '\n';
 	if (!blueprint.author.empty()) {
 		text << "author: " << blueprint.author << '\n';
@@ -1386,7 +1396,16 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 		for (const TriggerPlan& trigger : blueprint.triggers) {
 			text << kCauseNames[static_cast<int>(trigger.cause)] << ' ' << nameCell(maze, trigger.cell) << ' ' << kEffectNames[static_cast<int>(trigger.effect)] << ' ';
 			text << (trigger.effect == Effect::Say ? trigger.text : nameCell(maze, trigger.target));
-			text << (movesWall(trigger.effect) ? std::string(" ") + kWallNames[trigger.direction] : trigger.effect == Effect::Ring ? std::string(" ") + kNoiseNames[static_cast<int>(trigger.noise)] : trigger.effect == Effect::Flood ? " " + std::to_string(trigger.seconds) : "") << '\n';
+			if (movesWall(trigger.effect)) {
+				text << ' ' << kWallNames[trigger.direction];
+			} else if (trigger.effect == Effect::Flood || trigger.effect == Effect::Drain) {
+				text << ' ' << trigger.seconds;
+			} else if (trigger.effect == Effect::Light) {
+				text << ' ' << kLightNames[static_cast<int>(trigger.light)];
+			} else if (trigger.effect == Effect::Ring) {
+				text << ' ' << kNoiseNames[static_cast<int>(trigger.noise)];
+			}
+			text << '\n';
 		}
 	}
 	if (blueprint.props) {

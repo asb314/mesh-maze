@@ -206,6 +206,7 @@ struct Blueprint {
 	bool hasWater() const;
 	bool hasDeepWater() const;
 	bool hasFlood() const; // algún disparador hace subir el agua (flood.h)
+	bool movesWater() const; // o la hace subir o bajar
 	bool hasToxicWater() const;
 	bool hasCurrents() const;
 	bool hasCrushers() const;

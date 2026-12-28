@@ -269,6 +269,23 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 				cells[cell] = false;
 			}
 		}
+		// Ni por donde alguien saca antes el agua, si se llega hasta donde se saca.
+		std::vector<const TriggerPlan*> drains;
+		for (const TriggerPlan& trigger : blueprint.triggers) {
+			if (trigger.effect == Effect::Drain && isSure(trigger)) {
+				drains.push_back(&trigger);
+			}
+		}
+		while (std::erase_if(drains, [&](const TriggerPlan* drain) {
+			const bool isReached = canCross(withKeys, cells, most, drain->cell);
+			for (const std::vector<int>& floor : isReached ? listDrain(blueprint, drain->target) : std::vector<std::vector<int>>{}) {
+				for (const int dry : floor) {
+					cells[dry] = false;
+				}
+			}
+			return isReached;
+		}) > 0) {
+		}
 		return blueprint.hasItem(ItemKind::Suit) || reachable[layout.exit] == kUnreachable || canCross(withKeys, cells, most, layout.exit);
 	};
 	if (!canWade(isDeep, kMostSwum)) {
@@ -301,6 +318,18 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		}
 		if (const int edge = findSpill(risen); edge >= 0) {
 			minor.push_back({false, tr("The rising water stops here, next to the open air, a lift or a platform: it will look like a wall of water"), edge});
+		}
+	}
+	for (const TriggerPlan& trigger : blueprint.triggers) {
+		if (trigger.effect != Effect::Light || blueprint.lights[trigger.target] != trigger.light) {
+			continue;
+		}
+		const std::vector<int> cells = listRelit(blueprint, trigger.target);
+		const bool isUndone = std::any_of(blueprint.triggers.begin(), blueprint.triggers.end(), [&](const TriggerPlan& other) {
+			return other.effect == Effect::Light && other.light != trigger.light && std::find(cells.begin(), cells.end(), other.target) != cells.end();
+		});
+		if (!isUndone) {
+			minor.push_back({false, tr("This light would not change: it is like that from the start"), trigger.target});
 		}
 	}
 	for (const TriggerPlan& trigger : blueprint.triggers) {
@@ -449,6 +478,13 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			continue;
 		}
 		if (isDeep(blueprint.waters[guard.cell])) {
+			const bool isDrained = std::any_of(blueprint.triggers.begin(), blueprint.triggers.end(), [&](const TriggerPlan& trigger) {
+				const std::vector<std::vector<int>> floors = trigger.effect == Effect::Drain ? listDrain(blueprint, trigger.target) : std::vector<std::vector<int>>{};
+				return std::any_of(floors.begin(), floors.end(), [&](const std::vector<int>& floor) { return std::find(floor.begin(), floor.end(), guard.cell) != floor.end(); });
+			});
+			if (isDrained && isAwaited(blueprint, guard.cell)) { // sale cuando se vaya el agua
+				continue;
+			}
 			minor.push_back({false, tr("Guard {} is under water, and guards don't swim", number), guard.cell});
 			continue;
 		}

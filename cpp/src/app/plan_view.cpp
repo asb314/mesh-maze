@@ -419,9 +419,9 @@ void PlanView::drawTriggers(Canvas& canvas, const Blueprint& plan, int floor, co
 		return;
 	}
 	const Maze& maze = plan.layout;
-	for (int cell = 0; cell < static_cast<int>(marks.flooded.size()); ++cell) {
-		if (marks.flooded[cell] && maze.cellOf(cell)[1] == floor) {
-			Rgba color = palette::kEffects[static_cast<int>(Effect::Flood)];
+	for (int cell = 0; cell < static_cast<int>(marks.reached.size()); ++cell) {
+		if (marks.reached[cell] >= 0 && maze.cellOf(cell)[1] == floor) {
+			Rgba color = palette::kEffects[marks.reached[cell]];
 			color.a = 0.28f;
 			canvas.fillRect(rectOf(maze.cellOf(cell)), color);
 		}
@@ -449,8 +449,10 @@ void PlanView::drawTriggers(Canvas& canvas, const Blueprint& plan, int floor, co
 				canvas.fillRect(sideOf(to, trigger.direction, 0.9f, std::max(4.0f, m_side * 0.16f)), color, 2);
 			} else if (trigger.effect == Effect::Ring) {
 				canvas.drawTextIn(rect, "♪", m_side * 0.55f, color);
-			} else if (trigger.effect == Effect::Flood) {
+			} else if (trigger.effect == Effect::Flood || trigger.effect == Effect::Drain) {
 				canvas.drawTextIn(rect, "≈", m_side * 0.7f, color);
+			} else if (trigger.effect == Effect::Light) {
+				canvas.drawTextIn(rect, "☼", m_side * 0.7f, color);
 			} else {
 				const float size = m_side * 0.72f;
 				Rgba halo = color;

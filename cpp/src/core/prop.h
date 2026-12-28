@@ -73,6 +73,8 @@ bool isFragile(PropKind kind, Material material);
 bool isLamp(PropKind kind); // una lámpara o un aplique
 bool isLit(const Prop& prop); // y además encendido, aunque parpadee
 bool isLoose(const Prop& prop); // que parpadea
+// Enciende, o apaga, las lámparas de esas celdas.
+void switchLamps(std::vector<Prop>& props, const std::vector<int>& cells, bool areLit);
 bool isTorch(const Prop& prop, Material building); // en un edificio de ese material (ver materialUnder): los apliques encendidos de un castillo
 
 bool isReflective(PropKind kind); // un espejo o un charco: se dibujan con su reflejo (render/reflection.h)

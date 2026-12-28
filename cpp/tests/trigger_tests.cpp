@@ -93,6 +93,10 @@ Blueprint createSample() {
 	return plan;
 }
 
+TriggerPlan lightAt(int cell, int target, Light light) {
+	return {.cause = Cause::Step, .cell = cell, .effect = Effect::Light, .target = target, .light = light};
+}
+
 } // namespace
 
 TEST_CASE("Los disparadores se escriben y se leen igual") {
@@ -104,6 +108,21 @@ TEST_CASE("Los disparadores se escriben y se leen igual") {
 	REQUIRE(read);
 	CHECK(read->triggers == plan.triggers);
 	CHECK(writeBlueprint(*read) == writeBlueprint(plan));
+	CHECK(writeBlueprint(plan).find("# 'drain'") == std::string::npos); // solo se explica lo que se usa
+
+	Blueprint other = createCorridors();
+	other.waters[6] = Water::Deep;
+	other.triggers = {{.cause = Cause::Step, .cell = 1, .effect = Effect::Drain, .target = 6, .seconds = 25}};
+	for (int light = 0; light < kLightCount; ++light) {
+		other.triggers.push_back(lightAt(2, 3, static_cast<Light>(light)));
+	}
+	const std::string text = writeBlueprint(other);
+	CHECK(text.find("# 'drain'") != std::string::npos);
+	CHECK(text.find("step 3,1,1 light 4,1,1 failing") != std::string::npos);
+	const std::optional<Blueprint> again = readBlueprint(text, error);
+	CHECK(error == "");
+	REQUIRE(again);
+	CHECK(again->triggers == other.triggers);
 }
 
 TEST_CASE("Los que suenan o hablan no cambian el récord; los que abren o llaman, sí") {
@@ -536,6 +555,15 @@ TEST_CASE("En el editor, un disparador se pone con dos clics") {
 	editor.undo();
 	editor.triggerCell = 3;
 
+	editor.effect = Effect::Drain;
+	CHECK_FALSE(editor.addTrigger({8, -1}).empty()); // no hay agua
+	editor.effect = Effect::Light;
+	editor.nextLight = Light::Flickering;
+	CHECK(editor.addTrigger({8, -1}).empty());
+	CHECK(editor.blueprint().triggers.back() == lightAt(3, 8, Light::Flickering));
+	editor.undo();
+	editor.triggerCell = 3;
+
 	editor.effect = Effect::Appear;
 	CHECK_FALSE(editor.addTrigger({6, -1}).empty());
 	editor.tool = Tool::Guard;
@@ -631,6 +659,58 @@ TEST_CASE("Al pegar encima o vaciar un trozo solo se van los disparadores que ca
 	CHECK(half.triggers == std::vector<TriggerPlan>{plan.triggers[0], plan.triggers[1], plan.triggers[2], plan.triggers[4], plan.triggers[5]});
 	const Blueprint block = copyBlock(plan, {.corner = {2, 0, 0}, .width = 4, .depth = 1});
 	CHECK(block.triggers.size() == 1); // solo el mensaje
+}
+
+TEST_CASE("La luz cambia en las celdas que se juntan con esa y tienen la misma, y sus lámparas con ella") {
+	Blueprint plan = createCorridors();
+	for (const int cell : {3, 4, 5}) {
+		plan.lights[cell] = Light::Dark;
+	}
+	const std::vector<int> stage = {3, 4, 5};
+	const auto isSame = [](std::vector<int> one, const std::vector<int>& other) {
+		std::sort(one.begin(), one.end());
+		return one == other;
+	};
+	CHECK(isSame(listRelit(plan, 4), stage));
+	CHECK(listRelit(plan, 0).size() == 3); // hasta donde está oscuro, y por la pared no pasa
+	CHECK(listRelit(plan, 8).size() == 8);
+	plan.props = {{PropKind::Lamp, 4, Up, kLampModels}, {PropKind::Lamp, 1, Up, 2}}; // apagada y encendida
+	plan.triggers = {lightAt(1, 4, Light::Lit), lightAt(2, 5, Light::Dark), lightAt(3, 4, Light::Flickering), lightAt(3, 0, Light::Dark)};
+	Session session(plan);
+	const auto lampIn = [&](int cell) {
+		const std::vector<Prop> props = propsOf(session.now());
+		return *std::find_if(props.begin(), props.end(), [cell](const Prop& prop) { return prop.cell == cell; });
+	};
+	CHECK(session.lights()[4] == Light::Dark);
+	CHECK_FALSE(isLit(lampIn(4)));
+	session.takeEvents();
+	walkTo(session, 1);
+	CHECK(count(session.takeEvents(), GameEvent::LightsSwitched) == 1);
+	CHECK(session.lights()[3] == Light::Lit);
+	CHECK(session.lights()[5] == Light::Lit);
+	CHECK(lampIn(4).variant == 0); // el mismo modelo, encendido
+	walkTo(session, 2); // el mismo sitio, aunque ahora tenga otra luz
+	CHECK(session.lights()[4] == Light::Dark);
+	CHECK_FALSE(isLit(lampIn(4)));
+	walkTo(session, 3); // y dos a la vez
+	CHECK(session.plannedLights()[4] == Light::Flickering);
+	CHECK(session.lights()[4] == session.flicker());
+	CHECK(session.lights()[0] == Light::Dark);
+	CHECK_FALSE(isLit(lampIn(1)));
+	CHECK(session.blueprint() == plan);
+	plan.doors.push_back(doorAt(plan.layout, 4, East)); // una puerta tapa la luz
+	CHECK(isSame(listRelit(plan, 4), {3, 4}));
+	plan.materials.assign(plan.materials.size(), Material::Field);
+	CHECK(listRelit(plan, 4).empty());
+	CHECK_FALSE(fitsTrigger(plan, plan.triggers[0]));
+}
+
+TEST_CASE("Se avisa de una luz que no cambiaría") {
+	Blueprint plan = createCorridors();
+	plan.triggers = {lightAt(1, 4, Light::Lit)};
+	CHECK(hasProblem(plan, "This light would not change"));
+	plan.triggers.push_back(lightAt(2, 5, Light::Dark)); // la apagan antes
+	CHECK_FALSE(hasProblem(plan, "This light would not change"));
 }
 
 TEST_CASE("En la casa encantada no hay nadie hasta que se coge algo, y de camino se abren todas las paredes menos la del armario") {

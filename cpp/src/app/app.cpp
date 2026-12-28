@@ -266,7 +266,7 @@ void App::startSession(const Blueprint& blueprint) {
 	command(cheatsOrder(m_cheats));
 }
 
-// Sube a la tarjeta gráfica las paredes de ese laberinto, sus objetos y su niebla.
+// Sube a la tarjeta gráfica las paredes de ese laberinto, sus objetos y su niebla, como estén ahora en la partida.
 void App::raiseWalls(const Session& session) {
 	const Blueprint& blueprint = session.blueprint();
 	Maze layout = blueprint.layout;
@@ -310,8 +310,8 @@ void App::raiseWalls(const Session& session) {
 	const std::vector<PanelLight> lights = lightPanels(session.layout(), panels, session.plannedLights(), blueprint.gravity);
 	std::vector<bool> toxic;
 	std::transform(session.now().waters.begin(), session.now().waters.end(), std::back_inserter(toxic), [](Water water) { return water == Water::ToxicPond; });
-	m_renderer.setPanels(panels, looks, lights, findGlows(layout, panels, propsOf(blueprint), session.now().burning, toxic, session.plannedLights()), blueprint.land);
-	m_renderer.setProps(blueprint);
+	m_renderer.setPanels(panels, looks, lights, findGlows(layout, panels, propsOf(session.now()), session.now().burning, toxic, session.plannedLights()), blueprint.land);
+	showProps(session);
 	m_renderer.setFog(session.now(), session.lights());
 }
 
@@ -500,7 +500,7 @@ void App::playEvents(double seconds) {
 	const std::vector<GameEvent> events = m_session->takeEvents();
 	playRecordings(events, seconds);
 	if (std::find(events.begin(), events.end(), GameEvent::PropBroken) != events.end()) {
-		showBrokenProps(); // una vez, aunque se hayan roto varios
+		showProps(*m_session); // una vez, aunque se hayan roto varios
 	}
 	for (const GameEvent event : events) {
 		switch (event) {
@@ -561,10 +561,17 @@ void App::playEvents(double seconds) {
 			m_sounds.play(Sound::Alarm);
 			m_notices.showFlood();
 			break;
+		case GameEvent::DrainStarted:
+			m_sounds.play(Sound::Drain);
+			m_notices.showDrain();
+			break;
+		case GameEvent::LightsSwitched: // cambian también lo que alumbra a las paredes y las lámparas
+			raiseWalls(*m_session);
+			m_sounds.play(Sound::Lamps);
+			break;
 		case GameEvent::WaterMoved:
 			if (m_session->blueprint().hasFires() || m_session->blueprint().hasToxicWater()) { // el resplandor del suelo está en las paredes
 				raiseWalls(*m_session);
-				showBrokenProps();
 			} else {
 				m_renderer.setFog(m_session->now(), m_session->lights());
 			}
@@ -924,15 +931,15 @@ void App::closeMap() {
 	}
 }
 
-// Los que se han roto dejan sus trozos en el suelo.
-void App::showBrokenProps() {
+// Sube a la tarjeta gráfica los objetos. Los que se han roto dejan sus trozos en el suelo.
+void App::showProps(const Session& session) {
 	std::vector<Prop> broken;
-	for (const FragileProp& fragile : m_session->fragileProps()) {
+	for (const FragileProp& fragile : session.fragileProps()) {
 		if (fragile.isBroken) {
 			broken.push_back(fragile.prop);
 		}
 	}
-	m_renderer.setProps(m_session->blueprint(), broken);
+	m_renderer.setProps(session.now(), broken);
 }
 
 // Las voces de las personas, los gritos de los monstruos y el ruido de las cosas.

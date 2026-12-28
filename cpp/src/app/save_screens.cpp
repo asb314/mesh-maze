@@ -221,7 +221,7 @@ bool App::resumeFrom(const std::optional<Recording>& saved) {
 	command(cheatsOrder(m_cheats)); // los de ahora, no los de entonces
 	m_session->takeEvents();		// lo de en medio no suena
 	listenAnew();
-	showBrokenProps();
+	raiseWalls(*m_session);
 	openScreen(Screen::Paused); // para situarse antes de que se mueva nadie
 	return true;
 }

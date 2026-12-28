@@ -287,6 +287,10 @@ bool Blueprint::hasFlood() const {
 	return std::any_of(triggers.begin(), triggers.end(), [](const TriggerPlan& trigger) { return trigger.effect == Effect::Flood; });
 }
 
+bool Blueprint::movesWater() const {
+	return hasFlood() || std::any_of(triggers.begin(), triggers.end(), [](const TriggerPlan& trigger) { return trigger.effect == Effect::Drain; });
+}
+
 bool Blueprint::hasTeleport(int cell) const {
 	return std::any_of(teleports.begin(), teleports.end(), [&](const TeleportPlan& pair) { return pair.one == cell || pair.other == cell; });
 }

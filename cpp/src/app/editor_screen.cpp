@@ -23,6 +23,7 @@ constexpr float kToolRow = 20;
 constexpr float kToolGap = 2;
 constexpr float kSmallRow = 23; // en las listas más largas
 constexpr float kPropRow = 21; // y en la de los objetos, la más larga
+constexpr float kTriggerRow = 19; // los disparadores, con sus dos listas
 constexpr float kSmallGap = 2;
 constexpr float kTop = 54;		// donde acaba la barra de arriba
 constexpr float kBottom = 664; // y donde empieza la de abajo
@@ -112,7 +113,7 @@ void EditorScreen::refresh() {
 	m_marks.areTriggersBright = m_editor.tool == Tool::Trigger;
 	m_marks.triggerCell = m_editor.tool == Tool::Trigger ? m_editor.triggerCell : -1;
 	m_marks.triggerColor = palette::kEffects[static_cast<int>(m_editor.effect)];
-	m_marks.flooded = m_editor.tool == Tool::Trigger ? listFlooded() : std::vector<bool>{};
+	m_marks.reached = m_editor.tool == Tool::Trigger ? listReached() : std::vector<int>{};
 	m_marks.sounds = m_editor.tool == Tool::Sound ? std::optional(m_editor.sound) : std::nullopt;
 	m_marks.heard.clear();
 	if (m_marks.sounds == SoundOption::Source && m_marks.hover.cell >= 0) { // hasta dónde se oye el que hay ahí o, si no hay, el que se pondría
@@ -521,12 +522,12 @@ void EditorScreen::placeSoundOptions(float x, float y, float width) {
 // Cuándo salta y qué pasa.
 void EditorScreen::placeTriggerOptions(float x, float y, float width) {
 	const auto addRow = [&](const std::string& label, bool isOn, const Rgba& color, std::function<void()> press) {
-		addButton({x, y, width, kSmallRow}, label, std::move(press), isOn);
+		addButton({x, y, width, kTriggerRow}, label, std::move(press), isOn);
 		m_buttons.back().color = color;
-		y += kSmallRow + kSmallGap;
+		y += kTriggerRow + kSmallGap;
 	};
-	m_labels.push_back({{x, y - 4, width, 22}, tr("When...")});
-	y += 20;
+	m_labels.push_back({{x, y - 5, width, 22}, tr("When...")});
+	y += 19;
 	for (int i = 0; i < kCauseCount; ++i) {
 		const auto cause = static_cast<Cause>(i);
 		addRow(nameCause(cause), m_editor.cause == cause, {0, 0, 0, 0}, [this, cause] {
@@ -534,8 +535,8 @@ void EditorScreen::placeTriggerOptions(float x, float y, float width) {
 			m_editor.triggerCell = -1;
 		});
 	}
-	m_labels.push_back({{x, y, width, 22}, tr("...this happens")});
-	y += 24;
+	m_labels.push_back({{x, y - 3, width, 22}, tr("...this happens")});
+	y += 20;
 	for (int i = 0; i < kEffectCount; ++i) {
 		const auto effect = static_cast<Effect>(i);
 		addRow(nameEffect(effect), m_editor.effect == effect, palette::kEffects[i], [this, effect] {
@@ -543,10 +544,16 @@ void EditorScreen::placeTriggerOptions(float x, float y, float width) {
 			m_editor.triggerCell = -1;
 		});
 	}
-	if (m_editor.effect == Effect::Flood) {
-		addRow(tr("Each floor: {} s", m_editor.floodSeconds), false, palette::kEffects[static_cast<int>(Effect::Flood)], [this] { // el siguiente
+	const Rgba& ownColor = palette::kEffects[static_cast<int>(m_editor.effect)]; // lo que falta por elegir: cada clic, el siguiente
+	if (m_editor.effect == Effect::Flood || m_editor.effect == Effect::Drain) {
+		addRow(tr("Each floor: {} s", m_editor.floodSeconds), false, ownColor, [this] {
 			constexpr int kStep = 5;
 			m_editor.floodSeconds = m_editor.floodSeconds >= kLongestFlood ? kShortestFlood : m_editor.floodSeconds + kStep;
+		});
+	}
+	if (m_editor.effect == Effect::Light) {
+		addRow(nameLight(m_editor.nextLight), false, ownColor, [this] {
+			m_editor.nextLight = static_cast<Light>((static_cast<int>(m_editor.nextLight) + 1) % kLightCount);
 		});
 	}
 	if (m_editor.effect == Effect::Ring) {
@@ -1368,26 +1375,28 @@ void EditorScreen::drawField(Canvas& canvas, const Rect& rect, Field field, cons
 	canvas.drawText(canvas.shorten(isHint ? hint : text, size, room), size, rect.x + 10, rect.y + (rect.h - size * 1.35f) / 2, isHint ? palette::kTextOff : palette::kText);
 }
 
-// Hasta dónde llega el agua de todos los disparadores que la hacen subir, y la del que se está poniendo.
-std::vector<bool> EditorScreen::listFlooded() const {
+// A qué celdas llegan los disparadores que mueven el agua o cambian la luz, y el que se está poniendo.
+std::vector<int> EditorScreen::listReached() const {
 	const Blueprint& plan = blueprint();
-	std::vector<bool> flooded(plan.layout.cellCount(), false);
-	const auto fill = [&](int cell) {
-		for (const std::vector<int>& floor : listFlood(plan, cell)) {
-			for (const int wet : floor) {
-				flooded[wet] = true;
+	std::vector<int> reached(plan.layout.cellCount(), -1);
+	const auto fill = [&](Effect effect, int cell) {
+		std::vector<std::vector<int>> floors = effect == Effect::Flood ? listFlood(plan, cell) : effect == Effect::Drain ? listDrain(plan, cell) : std::vector<std::vector<int>>{};
+		if (effect == Effect::Light) {
+			floors.push_back(listRelit(plan, cell));
+		}
+		for (const std::vector<int>& floor : floors) {
+			for (const int next : floor) {
+				reached[next] = static_cast<int>(effect);
 			}
 		}
 	};
 	for (const TriggerPlan& trigger : plan.triggers) {
-		if (trigger.effect == Effect::Flood) {
-			fill(trigger.target);
-		}
+		fill(trigger.effect, trigger.target);
 	}
-	if (m_editor.effect == Effect::Flood && m_editor.triggerCell >= 0 && m_marks.hover.cell >= 0) {
-		fill(m_marks.hover.cell);
+	if (m_editor.triggerCell >= 0 && m_marks.hover.cell >= 0) {
+		fill(m_editor.effect, m_marks.hover.cell);
 	}
-	return flooded;
+	return reached;
 }
 
 // Lo que salta en esa celda y lo que pasa en ella porque ha saltado algo en otra.
@@ -1396,7 +1405,15 @@ std::string EditorScreen::describeTriggers(int cell) const {
 	for (const TriggerPlan& trigger : blueprint().triggers) {
 		if (trigger.cell == cell || trigger.target == cell) {
 			text += (text.empty() ? "" : " · ") + std::string(nameCause(trigger.cause)) + " → " + nameEffect(trigger.effect);
-			text += trigger.effect == Effect::Say ? ": " + trigger.text : trigger.effect == Effect::Ring ? std::string(": ") + nameNoise(trigger.noise) : trigger.effect == Effect::Flood ? " · " + tr("Each floor: {} s", trigger.seconds) : "";
+			if (trigger.effect == Effect::Say) {
+				text += ": " + trigger.text;
+			} else if (trigger.effect == Effect::Ring) {
+				text += std::string(": ") + nameNoise(trigger.noise);
+			} else if (trigger.effect == Effect::Light) {
+				text += std::string(": ") + nameLight(trigger.light);
+			} else if (trigger.effect == Effect::Flood || trigger.effect == Effect::Drain) {
+				text += " · " + tr("Each floor: {} s", trigger.seconds);
+			}
 		}
 	}
 	return text;
@@ -1416,6 +1433,8 @@ std::string EditorScreen::helpText() const {
 		return m_editor.effect == Effect::Open	   ? tr("Now click next to the wall that opens. If there isn't one, it is put there · Right button: leave it")
 			   : m_editor.effect == Effect::Close  ? tr("Now click next to an open way, without a door: a wall comes down there. It never leaves anybody without a way out · Right button: leave it")
 			   : m_editor.effect == Effect::Flood  ? tr("Now click on the highest place the water reaches: it fills everything from the lowest floor up to that one · Right button: leave it")
+			   : m_editor.effect == Effect::Drain  ? tr("Now click on some water: all that is joined to it goes away, from the highest floor down to that one · Right button: leave it")
+			   : m_editor.effect == Effect::Light  ? tr("Now click on the place whose light changes: the cells of that floor joined to it, up to a door or another light · Right button: leave it")
 			   : m_editor.effect == Effect::Appear ? tr("Now click on the guard who comes out. Until then, nobody will be there · Right button: leave it")
 												   : tr("Now click where it sounds · Right button: leave it");
 	}

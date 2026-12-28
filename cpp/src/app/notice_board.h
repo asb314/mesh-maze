@@ -26,6 +26,7 @@ public:
 	void showWall(); // un disparador ha abierto una pared
 	void showShutter(); // o la está cerrando
 	void showFlood();
+	void showDrain();
 	void showCrack();			   // ha empujado una pared agrietada
 	void showFlashlight(); // acaba de coger la linterna
 	void showSecret();	   // ha encontrado una puerta secreta
@@ -89,6 +90,7 @@ private:
 	double m_wallLeft = 0;
 	double m_shutterLeft = 0;
 	double m_floodLeft = 0;
+	double m_drainLeft = 0;
 	double m_flashlightLeft = 0;
 	double m_secretLeft = 0;
 	double m_weaponLeft = 0;

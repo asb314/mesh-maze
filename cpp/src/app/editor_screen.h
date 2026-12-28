@@ -125,7 +125,7 @@ private:
 	bool isPlacingBlock() const { return m_editor.isPasting() && m_marks.hover.cell >= 0; }
 	std::string helpText() const;
 	std::string describeTriggers(int cell) const;
-	std::vector<bool> listFlooded() const;
+	std::vector<int> listReached() const;
 	void drawButtons(Canvas& canvas) const;
 	void drawStatus(Canvas& canvas, double time);
 	void drawOpenSign(Canvas& canvas, double time) const;

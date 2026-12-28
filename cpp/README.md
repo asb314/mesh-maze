@@ -684,6 +684,8 @@ click the cell where it goes off and, after it, what it acts on.
 | A wall opens | a wall like the ones of the [ambushes](#ambushes). Click next to it: if it is a plain wall, it becomes one of these |
 | A wall closes | a wall comes down in an open gap and shuts it. Click next to the gap. Between those that open and those that close, up to 6 |
 | The water rises | it floods the level from the lowest floor it can fall to, up to the floor of the cell you click. On the left you choose how long each floor takes, from 5 to 60 seconds |
+| The water goes down | all the water joined to the cell you click goes away, from the highest floor down to that one. You choose the seconds for each floor here too |
+| The light changes | in the cell you click and the ones of its floor joined to it, up to a door or to another light. On the left you choose if it goes on, dim or off, or if it starts to fail |
 | A guard comes | the guard who starts in that cell is not there until then, and goes to where the player is. It doesn't come out on top of anybody |
 | A sound | one of the [sounds](#sounds-and-music), once, loud enough to be heard from anywhere |
 | A message | a text of up to 160 letters, on the screen of everybody. You write it after the first click |
@@ -698,7 +700,12 @@ said below, and there can be up to 40. When you move a guard or a key, its trigg
 - The water that rises is a [pond](#ponds) at first, and you wade through it. When it gets to your eyes you have to
   [swim](#water), with your air running out. It carries away the guards it catches, puts out the fire and takes the gas and the fog. It
   goes under the doors, but not out to the open air, nor where there is a lift or a platform. The editor colors where it will get to.
-- When someone goes back to the start, the water drains, the walls that closed rise again, and their triggers wait once more.
+- The water that goes down is the one that was there from the beginning. The hint takes you to the pump before it makes you swim. What was at the
+  bottom can be reached on foot, also by the guards. If one was waiting under the water, it comes out when its cell is dry.
+- When the light changes, its lamps go on or off with it, and so does how far the guards see you. To make a light follow the players, put several
+  patches in a row, each with a light a bit different from the one beside it, and turn on one and turn off the one before.
+- When someone goes back to the start, the water drains, the walls that closed rise again, and their triggers wait once more. What was pumped
+  out doesn't come back, nor do the lights change again.
 - In Stroll there are no guards, and the triggers about them go away. A wall that only a guard would open is left open.
 - [The colossus](#the-colossus) can be the one who comes: the exit is open until then, and closes until it falls.
 - When you copy a piece of the level, its triggers go with it if both cells are in it; the ones about guards don't, as the guards are not copied.
@@ -828,7 +835,8 @@ floor 2
   `plaque`), the cell, the wall and what it says.
 - For the [triggers](#triggers), a `triggers` block with one per line: when (`step`, `take` or `fall`) and in which cell, and then what happens:
   `step 3,1,2 open 5,1,2 north`, `take 3,1,2 appear 5,1,4`, `fall 3,1,2 sound 5,1,4 bell` or `step 3,1,2 say Run!`. Also
-  `take 3,1,2 close 5,1,2 north`, and `step 3,1,2 flood 5,4,2 20`, which floods up to that cell with 20 seconds for each floor.
+  `take 3,1,2 close 5,1,2 north`, and `step 3,1,2 flood 5,4,2 20`, which floods up to that cell with 20 seconds for each floor;
+  `take 3,1,2 drain 5,1,2 20`, which empties down to that one, and `step 3,1,2 light 5,1,2 off`, or `on`, `dim` or `failing`.
 - `music: doom 3`, a line above the drawing, is the [music](#sounds-and-music) of the level: `heavy`, `thrash`, `doom`, `calm` or `silence` and, if you
   want, which song. For another one in some cells, a `music 1` block per floor: `h`, `t`, `d`, `c`, `s`, and `.` for the one of the level.
 - To place the harmless characters yourself, a `characters` block with one per line: `robot 3,1,2` is the kind and the

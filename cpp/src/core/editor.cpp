@@ -1084,7 +1084,8 @@ void Editor::writeSign(const SignPlan& sign) {
 std::string Editor::addTrigger(const Spot& spot) {
 	TriggerPlan trigger = {.cause = cause, .cell = triggerCell, .effect = effect, .target = spot.cell};
 	trigger.noise = effect == Effect::Ring ? ringing : Noise::None;
-	trigger.seconds = effect == Effect::Flood ? floodSeconds : 0;
+	trigger.seconds = effect == Effect::Flood || effect == Effect::Drain ? floodSeconds : 0;
+	trigger.light = effect == Effect::Light ? nextLight : Light::Lit;
 	const Maze& maze = m_blueprint.layout;
 	std::optional<DoorPlan> wall;
 	if (effect == Effect::Open) {
@@ -1114,11 +1115,15 @@ std::string Editor::addTrigger(const Spot& spot) {
 		trigger.direction = way.direction;
 	} else if (effect == Effect::Flood && !fitsFlood(m_blueprint, spot.cell)) {
 		return tr("The water can't reach the open air, a lift or a platform");
+	} else if (effect == Effect::Drain && m_blueprint.waters[spot.cell] == Water::None) {
+		return tr("There is no water in that cell. Put some there first");
+	} else if (effect == Effect::Light && listRelit(m_blueprint, spot.cell).empty()) {
+		return tr("In the open air there is no light to switch");
 	} else if (effect == Effect::Appear && findGuard(spot.cell) < 0) {
 		return tr("No guard starts in that cell. Put one there first");
 	}
 	if (!hasRoomFor(m_blueprint, trigger)) {
-		return tr("There can be up to {} triggers, and they can move up to {} walls", kMaxTriggers, kMaxTriggerWalls);
+		return tr("There can be up to {} triggers, and only {} of them can move walls or lower the water", kMaxTriggers, kMaxWayTriggers);
 	}
 	begin();
 	if (wall) {

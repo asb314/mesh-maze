@@ -161,9 +161,10 @@ public:
 
 	// El plano del que ha salido. No cambia durante la partida.
 	const Blueprint& blueprint() const { return m_blueprint; }
-	// Y ese mismo plano como está ahora: si ha subido el agua (flood.h), con ella y sin lo que ha apagado. Lo demás es igual.
+	// Y ese mismo plano como está ahora: si ha subido o ha bajado el agua (flood.h), con la que hay y sin lo que ha apagado; y con las luces y las
+	// lámparas como las hayan dejado los disparadores. Lo demás es igual.
 	const Blueprint& now() const { return m_now; }
-	double waterRise(int cell) const { return m_rises[cell]; } // cuánto ha subido en esa celda, de 0 a 1
+	double waterRise(int cell) const { return m_rises[cell]; } // hasta dónde llega en esa celda la que sube o baja, de 0 a 1
 	bool hasGravity() const { return m_blueprint.gravity; }
 	// El laberinto por el que se puede ir ahora: una puerta que pide su llave es un paso que falta. Con él se buscan los
 	// caminos del jugador, y por eso es el único que lleva los teletransportes.
@@ -215,7 +216,7 @@ public:
 	double maskShare() const { return me().maskShare; }
 	// ¿Está bajo el agua? Y el aire que le queda, de 0 a 1. Sin aire va perdiendo corazones.
 	bool isInWater() const { return isDeep(m_now.waters[me().cell]); }
-	bool isInCurrent() const { return m_blueprint.currents[me().cell] >= 0; }
+	bool isInCurrent() const { return m_now.currents[me().cell] >= 0; }
 	double air() const { return me().air; }
 	// ¿Anda por un estanque, con los pies en el suelo?
 	bool isWading() const { return hasGravity() && me().walker.grounded && isShallow(m_now.waters[me().cell]) && !m_cheats.has(Cheat::Walls) && !m_cheats.has(Cheat::Flight) && !isOnRaft(); }
@@ -432,6 +433,9 @@ private:
 	void touchFire(double seconds);
 	void wade(double seconds);
 	void stepLights(double seconds);
+	void setLights();
+	void listLamps();
+	void switchLights(const TriggerPlan& plan);
 	void stepCrushers(double seconds);
 	void stepCables(double seconds);
 	void crush(Crusher& crusher);
@@ -567,11 +571,13 @@ private:
 	std::vector<Trigger> m_triggers;
 	std::vector<Shutter> m_shutters;
 	struct FloodPool {
-		std::size_t trigger;				  // cuál la hace subir
-		std::vector<std::vector<int>> floors; // ver listFlood
+		std::size_t trigger;				  // cuál la mueve
+		std::vector<std::vector<int>> floors; // ver listFlood y listDrain
 	};
-	std::vector<FloodPool> m_floods;
-	std::vector<double> m_rises; // cuánto ha subido el agua en cada celda, de 0 a 1
+	std::vector<FloodPool> m_floods; // la que sube
+	std::vector<FloodPool> m_drains; // y la que baja
+	std::vector<double> m_rises; // hasta dónde llega en cada celda la que se ha movido, de 0 a 1; o 0
+	std::vector<double> m_left; // y cuánto queda de la del principio, si la había
 	std::vector<Window> m_windows;
 	std::vector<Space> m_spaces;
 	std::vector<Vec3> m_leverPositions; // una por puerta de color, aunque no lleve palanca

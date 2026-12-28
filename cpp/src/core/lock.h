@@ -30,6 +30,8 @@ struct Lock {
 
 	// Al buscar el camino, una pared que va a bajar cuenta como una puerta al revés: está abierta hasta que se pasa por `keyCell`.
 	bool closes = false;
+	// Y el agua que baja al pasar por `keyCell` cuenta como muchas a la vez: no se entra en ninguna de estas celdas hasta entonces.
+	std::vector<int> pool = {};
 
 	bool isTimed() const { return openSeconds > 0; }
 	bool isCounting() const { return isTimed() && isOpen && hasKey; } // alguien ha tirado de la palanca

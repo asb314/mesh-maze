@@ -132,7 +132,7 @@ std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, 
 	const auto hasBit = [](unsigned keys, std::size_t lock) { return (keys >> lock & 1) != 0; };
 	// La puerta cerrada que hay entre dos celdas vecinas, o locks.size().
 	const auto doorBetween = [&](int one, int other) {
-		const auto door = std::find_if(locks.begin(), locks.end(), [&](const Lock& lock) { return !lock.closes && !lock.isOpen && maze.joins(lock.cell, lock.direction, one, other); });
+		const auto door = std::find_if(locks.begin(), locks.end(), [&](const Lock& lock) { return !lock.closes && lock.pool.empty() && !lock.isOpen && maze.joins(lock.cell, lock.direction, one, other); });
 		return static_cast<std::size_t>(door - locks.begin());
 	};
 	// ¿Ha bajado ya la pared que había que bajar entre las dos?
@@ -144,6 +144,14 @@ std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, 
 		}
 		return false;
 	};
+	// Las celdas de las que alguien puede sacar el agua. De cada una, un bit por cada uno que la saca.
+	std::vector<unsigned> drains(maze.links.size(), 0);
+	for (std::size_t i = 0; i < locks.size(); ++i) {
+		for (const int cell : locks[i].pool) {
+			drains[cell] |= 1u << i;
+		}
+	}
+	const auto isFlooded = [&](int cell, unsigned keys) { return drains[cell] != 0 && (drains[cell] & keys) == 0; };
 	const std::size_t armed = locks.size();
 	unsigned held = arms.isArmed ? 1u << armed : 0;
 	for (std::size_t i = 0; i < locks.size(); ++i) {
@@ -173,6 +181,9 @@ std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, 
 		}
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
 			const int next = maze.neighborOf(stop.cell, direction);
+			if (next >= 0 && isFlooded(next, stop.keys) && !isFlooded(stop.cell, stop.keys)) {
+				continue;
+			}
 			const std::size_t door = next < 0 || maze.hasLink(stop.cell, direction) ? locks.size() : doorBetween(stop.cell, next);
 			if (maze.hasLink(stop.cell, direction) ? !isShut(stop.cell, next, stop.keys) : door < locks.size() && (hasBit(stop.keys, door) || locks[door].farCell == stop.cell)) {
 				reach(next, last, stop.keys, true);
@@ -196,6 +207,9 @@ std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, 
 		for (std::size_t i = 0; i < locks.size(); ++i) {
 			needed |= hasBit(gained, i) && locks[i].keyCell != stops[at].cell ? 1u << armed : 0;
 		}
+		if (const unsigned drained = drains[stops[at].cell] & before; previous >= 0 && isFlooded(stops[at].cell, held)) {
+			needed |= drained & (~drained + 1); // aquí se entra sin agua: hace falta quien la haya sacado, uno cualquiera
+		}
 		path.push_back(stops[at].cell);
 		if (previous >= 0 && maze.jumpFrom(stops[previous].cell) != stops[at].cell) {
 			const std::size_t door = doorBetween(stops[previous].cell, stops[at].cell);
@@ -213,7 +227,7 @@ std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, 
 
 int findNearest(Maze maze, const std::vector<Lock>& locks, int from, const std::vector<int>& people) {
 	for (const Lock& lock : locks) {
-		if (!lock.closes) {
+		if (!lock.closes && lock.pool.empty()) {
 			setLink(maze, lock.cell, lock.direction, true);
 		}
 	}
@@ -238,7 +252,7 @@ std::vector<int> findWayOut(Maze maze, std::vector<Lock> locks, int idol, std::v
 			lock.hasKey = lock.hasKey || std::find(path.begin(), path.end(), lock.keyCell) != path.end() || (arms.isArmed && isIn(lock.aims, cell));
 			if (lock.closes && lock.hasKey) {
 				setLink(maze, lock.cell, lock.direction, false);
-			} else if (!lock.closes && !lock.isOpen && lock.hasKey && (lock.isLever || cell == lock.cell || cell == maze.neighborOf(lock.cell, lock.direction))) {
+			} else if (!lock.closes && lock.pool.empty() && !lock.isOpen && lock.hasKey && (lock.isLever || cell == lock.cell || cell == maze.neighborOf(lock.cell, lock.direction))) {
 				lock.isOpen = true;
 				setLink(maze, lock.cell, lock.direction, true);
 			}

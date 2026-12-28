@@ -90,7 +90,8 @@ public:
 	Cause cause = Cause::Step; // con Tool::Trigger: cuándo salta, y qué pasa
 	Effect effect = Effect::Open;
 	Noise ringing = Noise::Bell;
-	int floodSeconds = kFloodSeconds; // lo que tarda el agua en llenar cada planta
+	int floodSeconds = kFloodSeconds; // lo que tarda el agua en llenar, o en dejar, cada planta
+	Light nextLight = Light::Lit; // la que queda, con Effect::Light
 	int triggerCell = -1; // la celda en la que salta, ya elegida, mientras se elige lo que pasa; o -1
 	std::optional<ItemKind> item; // con Tool::Crystal, pone un arma o munición en vez de un cristal
 	// ¿Lo que pone la herramienta va en un lado de la celda? Si no, da igual a qué lado se señale.

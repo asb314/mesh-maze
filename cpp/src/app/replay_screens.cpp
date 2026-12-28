@@ -70,7 +70,7 @@ void App::leaveReplay() {
 		return;
 	}
 	m_session = std::move(m_kept);
-	showBrokenProps();
+	raiseWalls(*m_session);
 	openScreen(Screen::Won);
 	m_screenTime = 10; // la animación de victoria ya se ha visto
 }
@@ -115,7 +115,7 @@ void App::seekReplay(double seconds) {
 	m_replayLook = m_session->look();
 	m_notices = {};
 	listenAnew();
-	showBrokenProps();
+	raiseWalls(*m_session);
 }
 
 // Las teclas de ver una grabación. Devuelve false con las demás: el mapa y la vista van como en la partida.

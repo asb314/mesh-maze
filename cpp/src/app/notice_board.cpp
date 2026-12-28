@@ -225,6 +225,10 @@ void NoticeBoard::showFlood() {
 	m_floodLeft = kSecretSeconds;
 }
 
+void NoticeBoard::showDrain() {
+	m_drainLeft = kSecretSeconds;
+}
+
 void NoticeBoard::showFlashlight() {
 	m_flashlightLeft = kTipSeconds;
 }
@@ -388,6 +392,7 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	m_wallLeft -= seconds;
 	m_shutterLeft -= seconds;
 	m_floodLeft -= seconds;
+	m_drainLeft -= seconds;
 	m_weaponLeft -= seconds;
 	m_emptyLeft -= seconds;
 	m_leverLeft -= seconds;
@@ -440,6 +445,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("A wall is opening somewhere"), m_wallLeft);
 	} else if (m_floodLeft > 0) {
 		show(tr("The water is rising!"), m_floodLeft);
+	} else if (m_drainLeft > 0) {
+		show(tr("The water is going down"), m_drainLeft);
 	} else if (m_shutterLeft > 0) {
 		show(tr("A wall is coming down!"), m_shutterLeft);
 	} else if (m_alarmLeft > 0) {

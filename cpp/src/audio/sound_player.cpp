@@ -174,6 +174,13 @@ std::vector<float> makeSamples(Sound sound) {
 		addNote(samples, 0, 100, 0.1, 0.08);
 		addNoise(samples, 0, 0.015, 0.6, 0.12);
 		break;
+	case Sound::Drain: // una compuerta que se abre, y el agua que se va por ella
+		addThud(samples, 0.12, 1.4);
+		addNote(samples, 0.02, 74, 0.3, 0.16);
+		addNoise(samples, 0.15, 1.6, 0.12, 0.3);
+		addGrowl(samples, 95, 48, 1.5, 0.25);
+		limitPeaks(samples, 0.55f);
+		break;
 	case Sound::Beep: // una cámara que ha visto algo
 		for (int beep = 0; beep < 3; ++beep) {
 			addNote(samples, 0.16 * beep, 1760, 0.09, 0.13);

@@ -54,6 +54,28 @@ Water waterIn(const Session& session, const Cell& cell) {
 	return session.now().waters[session.layout().indexOf(cell)];
 }
 
+// ¿Está el laberinto como al empezar? Los objetos, en el de la partida, van siempre dichos.
+bool isAsPlanned(const Session& session) {
+	Blueprint now = session.now();
+	now.props = session.blueprint().props;
+	return now == session.blueprint();
+}
+
+// La misma torre al revés: se empieza arriba, y las dos plantas de abajo están llenas de agua. La trampilla para bajar está a la izquierda del
+// inicio y, a la derecha, donde se vacía, un callejón.
+Blueprint createSump(int seconds = 10) {
+	Blueprint plan = createTower();
+	const Maze& maze = plan.layout;
+	setLink(plan.layout, maze.indexOf({2, 2, 0}), East, true);
+	plan.layout.start = maze.indexOf({1, 2, 0});
+	plan.layout.exit = maze.indexOf({0, 0, 0});
+	for (int cell = 0; cell < maze.indexOf({0, 2, 0}); ++cell) {
+		plan.waters[cell] = Water::Deep;
+	}
+	plan.triggers = {{.cause = Cause::Step, .cell = maze.indexOf({3, 2, 0}), .effect = Effect::Drain, .target = plan.layout.exit, .seconds = seconds}};
+	return plan;
+}
+
 bool hasProblem(const Blueprint& plan, const std::string& part) {
 	const std::vector<Problem> problems = checkBlueprint(plan);
 	return std::any_of(problems.begin(), problems.end(), [&](const Problem& problem) { return problem.text.find(part) != std::string::npos; });
@@ -132,12 +154,12 @@ TEST_CASE("Quien se ahoga vuelve al inicio, el agua se va y todo empieza otra ve
 	}
 	REQUIRE(session.timesCaught() == 1);
 	CHECK(session.currentCell() == plan.layout.start);
-	CHECK(session.now() == plan);
+	CHECK(isAsPlanned(session));
 	CHECK_FALSE(session.triggers()[0].isSprung);
 	CHECK_FALSE(session.isInWater());
 	CHECK(session.air() == 1);
 	wait(session, 3);
-	CHECK(session.now() == plan);
+	CHECK(isAsPlanned(session));
 	walkTo(session, 1);
 	wait(session, 1);
 	CHECK(waterIn(session, {1, 0, 0}) == Water::Pond);
@@ -193,4 +215,153 @@ TEST_CASE("Sin gravedad no hay superficie: el agua llega de golpe") {
 	wait(session, 2);
 	CHECK(waterIn(session, {1, 0, 0}) == Water::Deep);
 	CHECK(session.isInWater());
+}
+
+TEST_CASE("El agua que se saca es toda la que se junta con esa, desde la planta más alta") {
+	Blueprint plan = createSump();
+	const Maze& maze = plan.layout;
+	const std::vector<std::vector<int>> floors = listDrain(plan, maze.exit);
+	REQUIRE(floors.size() == 2);
+	CHECK(maze.cellOf(floors[0][0])[1] == 1); // la de arriba, la primera
+	CHECK(floors[0].size() == 4);
+	CHECK(floors[1].size() == 4);
+	CHECK(listDrain(plan, maze.indexOf({2, 1, 0})).size() == 1); // la de más abajo se queda
+	setLink(plan.layout, maze.indexOf({1, 1, 0}), East, false); // las dos partes se juntan... por ningún sitio
+	CHECK(listDrain(plan, maze.indexOf({0, 1, 0}))[0].size() == 2);
+	CHECK(checkBlueprint(createSump()).empty());
+	plan.waters.assign(plan.waters.size(), Water::None);
+	CHECK_FALSE(fitsTrigger(plan, plan.triggers[0]));
+}
+
+TEST_CASE("El agua baja planta a planta, y ya no vuelve") {
+	const Blueprint plan = createSump(10);
+	Session session(plan);
+	const Cell middle = {2, 1, 0};
+	const Cell bottom = {2, 0, 0};
+	session.takeEvents();
+	walkTo(session, plan.triggers[0].cell);
+	const std::vector<GameEvent> events = session.takeEvents();
+	CHECK(std::count(events.begin(), events.end(), GameEvent::DrainStarted) == 1);
+	wait(session, 5);
+	CHECK(waterIn(session, middle) == Water::Deep);
+	CHECK_FALSE(isSilent(hearCurrent(session))); // se la oye irse
+	wait(session, 3);
+	CHECK(waterIn(session, middle) == Water::Pond);
+	CHECK(session.waterRise(plan.layout.indexOf(middle)) == doctest::Approx(0.2).epsilon(0.05));
+	wait(session, 3);
+	CHECK(waterIn(session, middle) == Water::None);
+	CHECK(waterIn(session, bottom) == Water::Deep);
+	wait(session, 10);
+	CHECK_FALSE(session.now().hasWater());
+	CHECK(session.blueprint() == plan);
+	CHECK(Bot(session).goTo(plan.layout.exit)); // andando
+	CHECK(session.air() == 1);
+	CHECK(session.isFinished());
+}
+
+TEST_CASE("Donde se puede sacar el agua, el camino pasa antes por ahí; si no se puede llegar, se nada") {
+	Blueprint plan = createSump(5);
+	const int lever = plan.triggers[0].cell;
+	{
+		Session session(plan);
+		const std::vector<int> way = session.wayOut();
+		CHECK(std::count(way.begin(), way.end(), lever) == 1);
+		CHECK(session.hintPath().back() == lever);
+		walkTo(session, lever);
+		CHECK(session.hintPath().back() == plan.layout.exit);
+	}
+	setLink(plan.layout, lever, West, false);
+	{
+		Session session(plan);
+		CHECK(session.wayOut().size() == 10); // bajando por la trampilla y nadando
+		CHECK(session.hintPath().back() == plan.layout.exit);
+	}
+	// Con dos que la sacan basta uno, el que esté más cerca.
+	setLink(plan.layout, lever, West, true);
+	plan.triggers.push_back(plan.triggers[0]);
+	plan.triggers[1].cell = lever - 1;
+	Session session(plan);
+	CHECK(session.hintPath().back() == lever - 1);
+	const std::vector<int> way = session.wayOut();
+	CHECK(std::count(way.begin(), way.end(), lever) == 0);
+}
+
+TEST_CASE("El segundo que saca el agua empieza por donde aún la hay") {
+	Blueprint plan = createSump(5);
+	plan.triggers[0].target = plan.layout.indexOf({2, 1, 0}); // solo la planta de en medio
+	plan.triggers.push_back({.cause = Cause::Step, .cell = plan.layout.indexOf({0, 2, 0}), .effect = Effect::Drain, .target = plan.layout.exit, .seconds = 5});
+	Session session(plan);
+	walkTo(session, plan.triggers[0].cell);
+	wait(session, 12);
+	CHECK(waterIn(session, {2, 1, 0}) == Water::None);
+	CHECK(waterIn(session, {2, 0, 0}) == Water::Deep);
+	REQUIRE(Bot(session).goTo(plan.triggers[1].cell));
+	wait(session, 5.5);
+	CHECK_FALSE(session.now().hasWater());
+}
+
+TEST_CASE("Un vigilante puede esperar bajo el agua si alguien la saca y lo llama") {
+	Blueprint plan = createSump(5);
+	const int home = plan.layout.indexOf({3, 0, 0});
+	plan.guards = {{home}};
+	CHECK(hasProblem(plan, "is under water"));
+	plan.triggers.push_back({.cause = Cause::Step, .cell = plan.triggers[0].cell, .effect = Effect::Appear, .target = home});
+	CHECK_FALSE(hasProblem(plan, "is under water"));
+	Session session(plan);
+	walkTo(session, plan.triggers[0].cell);
+	wait(session, 5);
+	CHECK(session.guards()[0].isAway());
+	wait(session, 6);
+	CHECK_FALSE(session.guards()[0].isAway()); // en cuanto se seca su sitio
+}
+
+TEST_CASE("Los vigilantes andan por donde ya no hay agua, y la corriente se para") {
+	Blueprint plan = createSump(5);
+	const int below = plan.layout.indexOf({0, 1, 0});
+	plan.currents[below] = Up;
+	Session session(plan);
+	const int hatch = plan.layout.indexOf({0, 2, 0});
+	CHECK_FALSE(session.roadsOf(GuardKind::Plain).hasLink(hatch, Down));
+	CHECK(session.maze().currentAt(below) == Up);
+	walkTo(session, plan.triggers[0].cell);
+	wait(session, 6);
+	CHECK(session.roadsOf(GuardKind::Plain).hasLink(hatch, Down));
+	CHECK(session.maze().currentAt(below) == -1);
+	CHECK(session.now().currents[below] == -1);
+}
+
+TEST_CASE("Lo que se ha vaciado se puede inundar después, y al volver al inicio queda vacío") {
+	Blueprint plan = createSump(5);
+	plan.triggers.push_back({.cause = Cause::Step, .cell = plan.layout.indexOf({2, 0, 0}), .effect = Effect::Flood, .target = plan.layout.indexOf({2, 1, 0}), .seconds = 5});
+	Session session(plan);
+	walkTo(session, plan.triggers[0].cell);
+	wait(session, 11);
+	CHECK_FALSE(session.now().hasWater());
+	Bot bot(session);
+	REQUIRE(bot.goTo(plan.triggers[1].cell));
+	wait(session, 4);
+	CHECK(session.isInWater());
+	for (double time = 0; time < 60 && session.timesCaught() == 0; time += kStep) {
+		session.step({}, kStep);
+	}
+	REQUIRE(session.timesCaught() == 1);
+	CHECK_FALSE(session.now().hasWater());
+	CHECK(session.triggers()[0].isSprung);
+	CHECK_FALSE(session.triggers()[1].isSprung);
+}
+
+TEST_CASE("Mucha agua seguida solo es un problema si no se saca antes") {
+	Blueprint plan = createEmptyBlueprint({26, 1, 1});
+	for (int cell = 0; cell + 1 < 26; ++cell) {
+		setLink(plan.layout, cell, East, true);
+	}
+	plan.layout.start = 1;
+	plan.layout.exit = 25;
+	plan.gravity = false;
+	std::fill(plan.waters.begin() + 3, plan.waters.begin() + 24, Water::Deep);
+	CHECK(hasProblem(plan, "the air runs out"));
+	plan.triggers = {{.cause = Cause::Step, .cell = 0, .effect = Effect::Drain, .target = 5, .seconds = 5}};
+	CHECK_FALSE(hasProblem(plan, "the air runs out"));
+	plan.triggers[0].cell = 24; // hay que pasar antes
+	CHECK(hasProblem(plan, "the air runs out"));
 }

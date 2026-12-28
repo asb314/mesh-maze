@@ -143,6 +143,14 @@ bool isLoose(const Prop& prop) {
 	return isLamp(prop.kind) && prop.variant >= 2 * kLampModels;
 }
 
+void switchLamps(std::vector<Prop>& props, const std::vector<int>& cells, bool areLit) {
+	for (Prop& prop : props) {
+		if (isLamp(prop.kind) && std::find(cells.begin(), cells.end(), prop.cell) != cells.end()) {
+			prop.variant = prop.variant % kLampModels + (areLit ? 0 : kLampModels);
+		}
+	}
+}
+
 bool isReflective(PropKind kind) {
 	return kind == PropKind::Mirror || kind == PropKind::Puddle;
 }

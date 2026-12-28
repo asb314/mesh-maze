@@ -42,7 +42,7 @@ public:
 		bool areTriggersBright = false; // solo entonces se ven los hilos
 		int triggerCell = -1;			// el que se está poniendo: dónde salta, y de qué color es
 		Rgba triggerColor = {1, 1, 1};
-		std::vector<bool> flooded;		// hasta dónde llega el agua que hacen subir; vacío si no se enseña
+		std::vector<int> reached;		// a qué celdas llega el agua o la luz que cambian: el número del Effect, o -1; vacío si no se enseña
 		std::optional<SoundOption> sounds; // con la herramienta de los sonidos, lo que pone: solo entonces se ven del todo
 		std::vector<bool> heard;		   // hasta dónde se oye el que se señala
 		// Solo en el mapa de una partida:

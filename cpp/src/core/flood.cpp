@@ -47,19 +47,51 @@ std::vector<std::vector<int>> listFlood(const Blueprint& blueprint, int cell) {
 	return floors;
 }
 
+std::vector<std::vector<int>> listDrain(const Blueprint& blueprint, int cell) {
+	const Maze& maze = blueprint.layout;
+	const int bottom = maze.cellOf(cell)[1];
+	const int top = maze.size[1] - 1;
+	std::vector<std::vector<int>> floors(top - bottom + 1);
+	std::vector<bool> isKnown(maze.cellCount(), false);
+	std::vector<int> pool;
+	const auto soak = [&](int next) {
+		if (next >= 0 && !isKnown[next] && blueprint.waters[next] != Water::None) {
+			isKnown[next] = true;
+			pool.push_back(next);
+			if (const int floor = maze.cellOf(next)[1]; floor >= bottom) {
+				floors[top - floor].push_back(next);
+			}
+		}
+	};
+	soak(cell);
+	for (std::size_t i = 0; i < pool.size(); ++i) {
+		for (int direction = 0; direction < kDirectionCount; ++direction) {
+			soak(maze.hasLink(pool[i], direction) ? maze.neighborOf(pool[i], direction) : -1);
+		}
+	}
+	std::erase_if(floors, [](const std::vector<int>& floor) { return floor.empty(); });
+	return floors;
+}
+
 double riseAt(double age, int secondsPerFloor, int floor) {
 	return std::clamp(age / std::max(secondsPerFloor, 1) - floor, 0.0, 1.0);
 }
 
-Water waterAfter(const Blueprint& blueprint, int cell, double rise) {
-	const Water before = blueprint.waters[cell];
+Water waterAfter(const Blueprint& blueprint, int cell, double rise, double left) {
+	const double eyes = blueprint.lows[cell] ? kLowLevel : kEyeLevel;
+	Water before = blueprint.waters[cell];
+	if (left <= 0) {
+		before = Water::None;
+	} else if (isDeep(before) && left < eyes) { // sin gravedad no hay superficie: llega, y se va, de golpe
+		before = !blueprint.gravity ? Water::None : isToxic(before) ? Water::ToxicPond : Water::Pond;
+	}
 	if (rise <= 0 || isDeep(before)) {
 		return before;
 	}
-	if (rise >= (blueprint.lows[cell] ? kLowLevel : kEyeLevel)) {
+	if (rise >= eyes) {
 		return isToxic(before) ? Water::ToxicDeep : Water::Deep;
 	}
-	return before == Water::None && blueprint.gravity ? Water::Pond : before; // sin gravedad no hay superficie: llega de golpe
+	return before == Water::None && blueprint.gravity ? Water::Pond : before;
 }
 
 } // namespace meshmaze

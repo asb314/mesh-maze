@@ -134,7 +134,7 @@ private:
 	void answerEditor();
 	void playEvents(double seconds);
 	void closeMap();
-	void showBrokenProps();
+	void showProps(const Session& session);
 	void playRecordings(const std::vector<GameEvent>& events, double seconds);
 	void playVersus();
 	void updateAmbience();

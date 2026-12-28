@@ -4,6 +4,7 @@
 #include "core/blueprint.h"
 #include "core/flood.h"
 #include "core/language.h"
+#include "core/outdoors.h"
 #include "core/raft.h"
 
 #include <algorithm>
@@ -33,7 +34,7 @@ const char* nameCause(Cause cause) {
 }
 
 const char* nameEffect(Effect effect) {
-	const char* names[] = {tr("A wall opens"), tr("A wall closes"), tr("The water rises"), tr("A guard comes"), tr("A sound"), tr("A message")};
+	const char* names[] = {tr("A wall opens"), tr("A wall closes"), tr("The water rises"), tr("The water goes down"), tr("The light changes"), tr("A guard comes"), tr("A sound"), tr("A message")};
 	static_assert(std::size(names) == kEffectCount);
 	return names[static_cast<int>(effect)];
 }
@@ -53,6 +54,29 @@ bool fitsShutter(const Blueprint& blueprint, int cell, int direction) {
 	return beyond >= 0 && blueprint.layout.hasLink(cell, direction) && !blueprint.hasDoor(cell, direction) && !(findRaft(blueprint, cell) && findRaft(blueprint, beyond));
 }
 
+std::vector<int> listRelit(const Blueprint& blueprint, int cell) {
+	const Maze& maze = blueprint.layout;
+	const std::vector<Space> spaces = spacesOf(maze, blueprint.materials);
+	const int axes = blueprint.gravity ? 2 : 3; // por una trampilla no pasa bastante luz
+	std::vector<int> cells;
+	const auto reach = [&](int next) {
+		const bool isNew = spaces[next] != Space::Open && blueprint.lights[next] == blueprint.lights[cell] && std::find(cells.begin(), cells.end(), next) == cells.end();
+		if (isNew) {
+			cells.push_back(next);
+		}
+	};
+	reach(cell);
+	for (std::size_t i = 0; i < cells.size(); ++i) {
+		for (int direction = 0; direction < kDirectionCount; ++direction) {
+			const bool isLevel = axes == 3 || axisOf(direction) != 1;
+			if (const int from = cells[i]; isLevel && maze.hasLink(from, direction) && !blueprint.hasDoor(from, direction)) {
+				reach(maze.neighborOf(from, direction));
+			}
+		}
+	}
+	return cells;
+}
+
 bool fitsTrigger(const Blueprint& blueprint, const TriggerPlan& trigger) {
 	if (!fitsCause(blueprint, trigger.cause, trigger.cell)) {
 		return false;
@@ -66,6 +90,10 @@ bool fitsTrigger(const Blueprint& blueprint, const TriggerPlan& trigger) {
 		return fitsShutter(blueprint, trigger.target, trigger.direction);
 	case Effect::Flood:
 		return fitsFlood(blueprint, trigger.target);
+	case Effect::Drain:
+		return blueprint.waters[trigger.target] != Water::None;
+	case Effect::Light:
+		return !listRelit(blueprint, trigger.target).empty();
 	case Effect::Appear:
 		return hasGuardAt(blueprint, trigger.target);
 	case Effect::Ring:
@@ -77,9 +105,9 @@ bool fitsTrigger(const Blueprint& blueprint, const TriggerPlan& trigger) {
 
 bool hasRoomFor(const Blueprint& blueprint, const TriggerPlan& trigger) {
 	const std::vector<TriggerPlan>& triggers = blueprint.triggers;
-	const auto walls = std::count_if(triggers.begin(), triggers.end(), [](const TriggerPlan& other) { return movesWall(other.effect); });
-	const bool fits = !movesWall(trigger.effect) || (walls < kMaxTriggerWalls && !findMover(blueprint, trigger.effect, trigger.target, trigger.direction));
-	return static_cast<int>(triggers.size()) < kMaxTriggers && fits;
+	const auto ways = std::count_if(triggers.begin(), triggers.end(), [](const TriggerPlan& other) { return changesWay(other.effect); });
+	const bool isMoved = movesWall(trigger.effect) && findMover(blueprint, trigger.effect, trigger.target, trigger.direction);
+	return static_cast<int>(triggers.size()) < kMaxTriggers && (ways < kMaxWayTriggers || !changesWay(trigger.effect)) && !isMoved;
 }
 
 const TriggerPlan* findOpener(const Blueprint& blueprint, int cell, int direction) {

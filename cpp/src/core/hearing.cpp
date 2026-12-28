@@ -108,8 +108,8 @@ Hearing hearFountain(const Session& session) {
 
 Hearing hearCurrent(const Session& session) {
 	const Blueprint& plan = session.blueprint();
-	const auto isRunning = [&](int cell) { return plan.currents[cell] >= 0 || (session.waterRise(cell) > 0 && session.waterRise(cell) < 1); }; // también la que está subiendo
-	return plan.hasCurrents() || plan.hasFlood() ? hearNearest(session, kCurrentRange, isRunning) : Hearing{};
+	const auto isRunning = [&](int cell) { return session.now().currents[cell] >= 0 || (session.waterRise(cell) > 0 && session.waterRise(cell) < 1); }; // también la que está subiendo o bajando
+	return plan.hasCurrents() || plan.movesWater() ? hearNearest(session, kCurrentRange, isRunning) : Hearing{};
 }
 
 Hearing hearLamps(const Session& session) {

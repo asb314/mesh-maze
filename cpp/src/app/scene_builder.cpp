@@ -1251,7 +1251,7 @@ void addBubbles(Scene& scene, const Session& session, double time) {
 
 // La corriente: rayas de espuma que corren hacia donde lleva, más deprisa que quien se deja llevar.
 void addCurrents(Scene& scene, const Session& session, double time) {
-	const Blueprint& plan = session.blueprint();
+	const Blueprint& plan = session.now();
 	constexpr int kStreaks = 22;
 	constexpr double kRush = 1.3; // celdas por segundo
 	for (int cell = 0; cell < session.layout().cellCount(); ++cell) {
@@ -2015,7 +2015,7 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 		} else if (isDeep(water)) {
 			scene.addPoint(from, shade(palette::waterColor(water)), 0.34);
 		}
-		if (const int direction = session.blueprint().currents[index]; direction >= 0) { // una flecha, al lado de la celda
+		if (const int direction = session.now().currents[index]; direction >= 0) { // una flecha, al lado de la celda
 			Vec3 way = {0, 0, 0};
 			way[axisOf(direction)] = signOf(direction);
 			const Vec3 aside = axisOf(direction) == 1 ? Vec3{0.12, 0, 0} : Vec3{0, 0.12, 0};

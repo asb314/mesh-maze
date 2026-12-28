@@ -199,10 +199,13 @@ Session::Session(const Blueprint& plan, int players, const PartyRules& rules)
 			m_shutters.push_back({trigger.target, trigger.direction, m_triggers.size()});
 		} else if (trigger.effect == Effect::Flood) {
 			m_floods.push_back({m_triggers.size(), listFlood(blueprint, trigger.target)});
+		} else if (trigger.effect == Effect::Drain) {
+			m_drains.push_back({m_triggers.size(), listDrain(blueprint, trigger.target)});
 		}
 		m_triggers.push_back({trigger});
 	}
 	m_rises.assign(m_maze.links.size(), 0);
+	m_left.assign(m_maze.links.size(), 1);
 	m_targetSeconds = targetFor(m_maze, wayOut(), m_locks.size(), blueprint.guards, m_idol, blueprint.survivorCells().size(), m_rafts);
 	m_visited.assign(m_maze.links.size(), false);
 	m_crossed.assign(m_maze.links.size(), 0);
@@ -389,12 +392,8 @@ void Session::placeThings(const CornerList& corners) {
 	m_fragileProps = listFragile(layout(), props, m_blueprint.materials);
 	std::copy_if(props.begin(), props.end(), std::back_inserter(m_reflectors), [](const Prop& prop) { return isReflective(prop.kind); });
 	std::copy_if(props.begin(), props.end(), std::back_inserter(m_windmills), [](const Prop& prop) { return prop.kind == PropKind::Sails; });
-	std::copy_if(props.begin(), props.end(), std::back_inserter(m_torches), [&](const Prop& prop) { return isTorch(prop, materialUnder(layout(), m_blueprint.materials, prop.cell)); });
-	for (const Prop& prop : props) {
-		if (isLoose(prop) && std::find(m_looseLamps.begin(), m_looseLamps.end(), prop.cell) == m_looseLamps.end()) {
-			m_looseLamps.push_back(prop.cell);
-		}
-	}
+	m_now.props = props; // aunque después cambien el agua o la luz, los objetos son estos
+	listLamps();
 	for (const Lock& lock : m_locks) {
 		m_leverPositions.push_back(lock.isTarget ? middleOf(layout(), lock.keyCell) : standInCorner(layout(), lock.keyCell, corners[lock.keyCell]));
 	}
@@ -2250,7 +2249,7 @@ void Session::swim(const PlayerInput& input, double seconds) {
 	const double height = me().position[1] - std::floor(me().position[1]);
 	const bool isHalfway = height < kSwimBody.below || height > 1 - kSwimBody.above;
 	if (hasGravity() && isHalfway && std::abs(direction[1]) <= 0.3) {
-		const int current = m_blueprint.currents[me().cell];
+		const int current = m_now.currents[me().cell];
 		direction[1] = current >= 0 && axisOf(current) == 1 ? signOf(current) : height < 0.5 ? 1 : -1;
 		strength = kSwimPace * pace();
 	}
@@ -2266,7 +2265,7 @@ void Session::swim(const PlayerInput& input, double seconds) {
 		const Vec3 aside = {cell[0] + kHatchCenter - from[0], 0, cell[2] + kHatchCenter - from[2]};
 		me().position = stepFlight(m_walls, from, aside, std::min(strength, length(aside) / seconds), seconds, false, swimBody);
 	}
-	me().position = stepFlight(m_walls, me().position, pushAt(m_blueprint, me().position), kCurrentPace, seconds, false, swimBody);
+	me().position = stepFlight(m_walls, me().position, pushAt(m_now, me().position), kCurrentPace, seconds, false, swimBody);
 	me().walker = {};
 	me().walker.position = me().position;
 }
@@ -2397,6 +2396,39 @@ void Session::stepLights(double seconds) {
 	if (hasAny) {
 		tellAll(GameEvent::LightsChanged);
 	}
+}
+
+// Las celdas con lámparas flojas y las antorchas, de los objetos que hay ahora.
+void Session::listLamps() {
+	m_looseLamps.clear();
+	m_torches.clear();
+	for (const Prop& prop : *m_now.props) {
+		if (isLoose(prop) && std::find(m_looseLamps.begin(), m_looseLamps.end(), prop.cell) == m_looseLamps.end()) {
+			m_looseLamps.push_back(prop.cell);
+		}
+		if (isTorch(prop, materialUnder(layout(), m_blueprint.materials, prop.cell))) {
+			m_torches.push_back(prop);
+		}
+	}
+}
+
+// La luz de cada celda, del plano como está ahora.
+void Session::setLights() {
+	m_plannedLights = lightsOf(m_now);
+	m_lights = m_plannedLights;
+	std::replace(m_lights.begin(), m_lights.end(), Light::Flickering, m_flicker);
+}
+
+// Cambia la luz de un sitio, y sus lámparas con ella.
+void Session::switchLights(const TriggerPlan& plan) {
+	const std::vector<int> cells = listRelit(m_blueprint, plan.target);
+	for (const int cell : cells) {
+		m_now.lights[cell] = plan.light;
+	}
+	switchLamps(*m_now.props, cells, plan.light == Light::Lit || plan.light == Light::Flickering);
+	listLamps();
+	setLights();
+	tellAll(GameEvent::LightsSwitched);
 }
 
 // Al entrar en un estanque se hunde poco a poco, y al salir, igual.
@@ -2908,6 +2940,15 @@ void Session::fire(Cause cause, int cell) {
 		trigger.isSprung = true;
 		if (plan.effect == Effect::Close || plan.effect == Effect::Flood) {
 			tellAll(plan.effect == Effect::Close ? GameEvent::WallClosing : GameEvent::FloodStarted);
+		} else if (plan.effect == Effect::Drain) {
+			for (FloodPool& drain : m_drains) { // las plantas que ya había vaciado otro no cuentan
+				if (&m_triggers[drain.trigger] == &trigger) {
+					std::erase_if(drain.floors, [&](const std::vector<int>& floor) { return std::all_of(floor.begin(), floor.end(), [&](int wet) { return m_left[wet] <= 0; }); });
+				}
+			}
+			tellAll(GameEvent::DrainStarted);
+		} else if (plan.effect == Effect::Light) {
+			switchLights(plan);
 		}
 		for (Secret& secret : m_secrets) {
 			if (plan.effect == Effect::Open && !secret.isFound && secret.cell == plan.target && secret.direction == plan.direction) {
@@ -2993,8 +3034,17 @@ bool Session::hasWayWithout(const Shutter& shutter) {
 
 // Sube el agua, o se va. A quien pilla dentro se lo lleva, menos a las personas y al amigo, que nadan.
 void Session::stepFloods() {
-	if (m_floods.empty()) {
+	if (m_floods.empty() && m_drains.empty()) {
 		return;
+	}
+	std::vector<double> left(m_rises.size(), 1);
+	for (const FloodPool& drain : m_drains) {
+		const Trigger& trigger = m_triggers[drain.trigger];
+		for (std::size_t floor = 0; floor < drain.floors.size() && trigger.isSprung; ++floor) {
+			for (const int cell : drain.floors[floor]) {
+				left[cell] = std::min(left[cell], 1 - riseAt(trigger.age, trigger.plan.seconds, static_cast<int>(floor)));
+			}
+		}
 	}
 	std::vector<double> rises(m_rises.size(), 0);
 	for (const FloodPool& flood : m_floods) {
@@ -3005,17 +3055,22 @@ void Session::stepFloods() {
 			}
 		}
 	}
-	if (rises == m_rises) {
+	std::vector<double> levels = rises;
+	for (std::size_t cell = 0; cell < levels.size(); ++cell) {
+		levels[cell] = left[cell] < 1 && isDeep(m_blueprint.waters[cell]) ? std::max(rises[cell], left[cell]) : rises[cell];
+	}
+	if (levels == m_rises && left == m_left) {
 		return;
 	}
-	m_rises = rises;
+	m_rises = levels;
+	m_left = left;
 	std::vector<bool> wasInWater;
 	for (const Player& player : m_players) {
 		wasInWater.push_back(isDeep(m_now.waters[player.cell]));
 	}
 	bool hasChanged = false;
 	for (int cell = 0; cell < m_maze.cellCount(); ++cell) {
-		const Water water = waterAfter(m_blueprint, cell, m_rises[cell]);
+		const Water water = waterAfter(m_blueprint, cell, rises[cell], left[cell]);
 		if (water == m_now.waters[cell]) {
 			continue;
 		}
@@ -3024,9 +3079,16 @@ void Session::stepFloods() {
 		m_now.burning[cell] = m_blueprint.burning[cell] && m_rises[cell] == 0;
 		m_now.foggy[cell] = m_blueprint.foggy[cell] && !isDeep(water);
 		m_now.gases[cell] = isDeep(water) ? Gas::None : m_blueprint.gases[cell];
+		m_now.currents[cell] = isDeep(water) ? m_blueprint.currents[cell] : -1;
 	}
 	if (!hasChanged) {
 		return;
+	}
+	if (!m_maze.currents.empty()) {
+		m_maze.currents = m_now.currents;
+	}
+	if (m_blueprint.hasFires() || m_blueprint.hasToxicWater()) { // brillan
+		setLights();
 	}
 	for (int cell = 0; cell < m_maze.cellCount(); ++cell) {
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
@@ -3094,8 +3156,8 @@ const Trigger* Session::message() const {
 	return latest;
 }
 
-// Las puertas de color y, como si lo fueran, las paredes que mueve un disparador: su llave es la celda en la que salta. No están las que
-// dependen de que caiga un vigilante, si no ha caído ya.
+// Las puertas de color y, como si lo fueran, las paredes que mueve un disparador y el agua que saca: su llave es la celda en la que salta. No
+// están las que dependen de que caiga un vigilante, si no ha caído ya.
 std::vector<Lock> Session::barriers() const {
 	std::vector<Lock> barriers = m_locks;
 	for (const Trigger& trigger : m_triggers) {
@@ -3112,22 +3174,42 @@ std::vector<Lock> Session::barriers() const {
 			barriers.push_back(wall);
 		}
 	}
+	for (const FloodPool& drain : m_drains) {
+		const Trigger& trigger = m_triggers[drain.trigger];
+		if (trigger.isSprung || isSure(trigger.plan)) {
+			Lock water;
+			water.keyCell = trigger.plan.cell;
+			water.hasKey = trigger.isSprung;
+			for (const std::vector<int>& floor : drain.floors) {
+				std::copy_if(floor.begin(), floor.end(), std::back_inserter(water.pool), [&](int cell) { return isDeep(m_blueprint.waters[cell]); });
+			}
+			barriers.push_back(water);
+		}
+	}
 	return barriers;
 }
 
 // Un camino, buscado con `find`: contando con las puertas de color y con las paredes que van a bajar y, si así no lo hay, también con las que
 // se abren. Lo normal es que esas no hagan falta, y con cada una se tarda más. Como último intento, sin las que bajan: no encierran a nadie.
+// Donde se puede sacar el agua, nadar es lo último: puede que no dé tiempo.
 std::vector<int> Session::findWay(const std::function<std::vector<int>(const std::vector<Lock>&)>& find) const {
 	const std::vector<Lock> all = barriers();
-	const auto findWith = [&](bool hasOpeners, bool hasShutters) {
-		std::vector<Lock> locks = m_locks;
-		std::copy_if(all.begin() + static_cast<std::ptrdiff_t>(m_locks.size()), all.end(), std::back_inserter(locks), [&](const Lock& wall) { return wall.closes ? hasShutters : hasOpeners; });
-		return find(locks);
-	};
 	const bool hasShutters = std::any_of(all.begin(), all.end(), [](const Lock& lock) { return lock.closes; });
-	std::vector<int> way = findWith(false, true);
-	way = way.empty() && all.size() > m_locks.size() ? findWith(true, true) : way;
-	return way.empty() && hasShutters ? findWith(true, false) : way;
+	std::vector<int> way;
+	for (const bool isDry : {true, false}) {
+		const auto findWith = [&](bool hasOpeners, bool isShut) {
+			std::vector<Lock> locks = m_locks;
+			std::copy_if(all.begin() + static_cast<std::ptrdiff_t>(m_locks.size()), all.end(), std::back_inserter(locks), [&](const Lock& wall) { return !wall.pool.empty() ? isDry : wall.closes ? isShut : hasOpeners; });
+			return find(locks);
+		};
+		way = findWith(false, true);
+		way = way.empty() && all.size() > m_locks.size() ? findWith(true, true) : way;
+		way = way.empty() && hasShutters ? findWith(true, false) : way;
+		if (!way.empty() || m_drains.empty()) {
+			break;
+		}
+	}
+	return way;
 }
 
 std::vector<int> Session::wayOut() const {
