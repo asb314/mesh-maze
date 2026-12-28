@@ -27,6 +27,10 @@ struct PanelLook {
 	// Si esa cara está al aire libre: le da el sol.
 	bool isLowOutside = false;
 	bool isHighOutside = false;
+	// Por qué lados sigue igual cada cara en el panel de al lado: un bit por lado, los de menor coordenada primero. Sin la cuadrícula, ahí
+	// no se dibuja el borde.
+	int lowJoins = 0;
+	int highJoins = 0;
 };
 
 // El aspecto de cada panel, en el mismo orden. Una misma semilla pone los detalles en los mismos sitios.

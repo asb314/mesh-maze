@@ -393,6 +393,10 @@ void App::buildOptionsMenu() {
 			 s.wallTextures = !s.wallTextures;
 			 applyGraphics();
 		 })},
+		{tr("Cell grid"), {}, yesOrNo(settings.cellGrid), apply([this](Settings& s, int) {
+			 s.cellGrid = !s.cellGrid;
+			 applyGraphics();
+		 })},
 		{tr("Key lights"), {}, yesOrNo(settings.keyLights), apply([](Settings& s, int) {
 			 s.keyLights = !s.keyLights;
 		 })},

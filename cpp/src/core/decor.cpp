@@ -4,6 +4,9 @@
 #include "core/random.h"
 
 #include <algorithm>
+#include <map>
+#include <set>
+#include <tuple>
 #include <utility>
 
 namespace meshmaze {
@@ -67,6 +70,45 @@ std::vector<Material> paintCells(const Maze& layout, Material material, const st
 	}
 }
 
+namespace {
+
+// Rellena lowJoins y highJoins: una cara sigue en el panel de al lado si está en el mismo plano, es de lo mismo y no hay otra pared que se
+// cruce entre los dos.
+void joinPanels(const std::vector<Panel>& panels, std::vector<PanelLook>& looks) {
+	std::map<std::tuple<int, Cell, double>, std::size_t> places;
+	std::set<std::pair<int, Cell>> planes;
+	for (std::size_t i = 0; i < panels.size(); ++i) {
+		places.insert({{panels[i].axis, panels[i].corner, panels[i].shift}, i});
+		planes.insert({panels[i].axis, panels[i].corner});
+	}
+	for (std::size_t i = 0; i < panels.size(); ++i) {
+		const Panel& panel = panels[i];
+		PanelLook& look = looks[i];
+		for (int side = 0; side < 4; ++side) {
+			const int across = (panel.axis + 1 + side % 2) % 3;
+			const bool isFar = side >= 2;
+			Cell beside = panel.corner;
+			beside[across] += isFar ? 1 : -1;
+			const auto next = places.find({panel.axis, beside, panel.shift});
+			if (next == places.end()) {
+				continue;
+			}
+			const PanelLook& other = looks[next->second];
+			Cell crossing = panel.corner; // la pared que se cruzaría por la cara alta
+			crossing[across] += isFar ? 1 : 0;
+			if (look.high == other.high && look.isHighOutside == other.isHighOutside && !planes.contains({across, crossing})) {
+				look.highJoins |= 1 << side;
+			}
+			--crossing[panel.axis];
+			if (look.low == other.low && look.isLowOutside == other.isLowOutside && !planes.contains({across, crossing})) {
+				look.lowJoins |= 1 << side;
+			}
+		}
+	}
+}
+
+} // namespace
+
 std::vector<PanelLook> dressPanels(
 	const Maze& layout,
 	const std::vector<Panel>& panels,
@@ -122,6 +164,7 @@ std::vector<PanelLook> dressPanels(
 		}
 		looks.push_back(look);
 	}
+	joinPanels(panels, looks);
 	return looks;
 }
 

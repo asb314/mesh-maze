@@ -90,6 +90,37 @@ TEST_CASE("Cada cara de un panel es del material de la celda a la que da") {
 	}));
 }
 
+TEST_CASE("Cada cara sabe por qué lados sigue igual en el panel de al lado") {
+	// Un pasillo de cuatro celdas que se abre hacia el sur en la segunda. La última es de otro material.
+	Maze maze;
+	maze.size = {4, 1, 2};
+	maze.links.assign(8, 0);
+	for (const auto& [cell, direction] : {std::pair{0, East}, {1, East}, {2, East}, {1, South}}) {
+		setLink(maze, cell, direction, true);
+	}
+	std::vector<Material> cells(8, Material::Brick);
+	cells[3] = Material::Wood;
+	const std::vector<Panel> panels = listWalls(maze);
+	const std::vector<PanelLook> looks = dressPanels(maze, panels, cells, "prueba");
+	const auto lookAt = [&](int axis, const Cell& corner) {
+		const auto found = std::find_if(panels.begin(), panels.end(), [&](const Panel& panel) { return panel.axis == axis && panel.corner == corner; });
+		REQUIRE(found != panels.end());
+		return looks[found - panels.begin()];
+	};
+	// En las paredes que miran a z, la primera medida es x: el bit 1 es el oeste, y el 4, el este.
+	CHECK(lookAt(2, {0, 0, 0}).highJoins == 4); // la esquina del oeste, el suelo y el techo no
+	CHECK(lookAt(2, {1, 0, 0}).highJoins == 5);
+	CHECK(lookAt(2, {2, 0, 0}).highJoins == 1); // la siguiente es de madera
+	CHECK(lookAt(2, {3, 0, 0}).highJoins == 0);
+	CHECK(lookAt(2, {0, 0, 1}).lowJoins == 0); // al lado está la abertura
+	CHECK(lookAt(2, {2, 0, 1}).lowJoins == 0);
+	// En el suelo, la primera medida es z y la segunda, x: el bit 1 es el norte; el 2, el oeste; el 4, el sur, y el 8, el este.
+	CHECK(lookAt(1, {0, 0, 0}).highJoins == 8);
+	CHECK(lookAt(1, {1, 0, 0}).highJoins == 14);
+	CHECK(lookAt(1, {1, 0, 1}).highJoins == 1);
+	CHECK(lookAt(1, {1, 1, 0}).lowJoins == 14); // y el techo, igual
+}
+
 TEST_CASE("El suelo de alrededor de una trampilla no lleva detalles") {
 	const Session session({"prueba", "", "", 5, "trampillas", true, false, Material::Mixed, 3});
 	const std::vector<Panel> panels = listHatchPanels(session.layout());

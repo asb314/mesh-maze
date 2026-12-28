@@ -136,6 +136,7 @@ struct DrawQuality {
 	bool hasFullFog = true; // la niebla, con jirones; si no, lisa
 	bool hasGlow = true;	// el resplandor (bloom.h)
 	bool canSway = true;	// con el mareo, la vista se balancea; si no, solo se ve doble
+	bool hasGrid = true;	// en las paredes, el borde de cada celda; si no, solo el de las esquinas. En la malla sale siempre
 	std::vector<Color3> wallColors; // uno por Material, para pintar cada pared de un solo color; vacío, con su textura
 };
 

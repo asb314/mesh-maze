@@ -52,6 +52,9 @@ If you prefer them without a pattern, "Options" → "Walls: Solid color" paints 
 three views. The cracks and pipes go away with the textures, so the objects are the landmarks that are left. What you need to see is still
 there: doors, cracked walls, the slit of the [secret doors](#secret-doors), fire and water.
 
+A dark frame around each cell shows where it ends. "Options" → "Cell grid: No" takes it away in the solid and DOOM views: the walls run on from
+one cell to the next, and only corners, openings, holes and changes of material keep an edge. The mesh view always has its lines.
+
 There are also objects to remember places by, in the three views: barrels, crates, potted plants, vines,
 vases, bookshelves, pictures and [mirrors](#mirrors-and-puddles). Each kind of wall has its own (the plain ones, none), and
 they are more common at junctions and dead ends. None of the eight pictures is repeated until all of them are up, and then

@@ -301,6 +301,7 @@ in vec2 uv;      // punto del panel, de 0 a 1
 in float axis;   // eje al que mira el panel: 0 = x, 1 = y (suelos y techos), 2 = z
 in vec2 layers;  // dibujo de cada cara (la de menor coordenada y la otra), o -1 si es lisa; al aire libre, 100 más
 in float detail; // qué lleva encima: los valores de Detail, en decor.h
+in vec2 joins;   // por qué lados sigue igual cada cara (PanelLook, en decor.h)
 in vec2 glows;   // lo que brilla en cada cara: los valores de Glow, en prop.h
 in vec4 lightLow;  // luz en las esquinas de cada cara (ver PanelLight, en light.h), con packLight
 in vec4 lightHigh;
@@ -308,14 +309,16 @@ uniform mat4 viewProjection;
 uniform vec3 eye;
 uniform vec3 size;
 uniform float lift; // si es una puerta secreta, cuánto ha subido, de 0 a 1; si no, -1
+uniform bool hasGrid; // que se distinga cada celda de la siguiente
 out vec2 vUv;
 out vec3 vOffset;      // del ojo al punto
-flat out vec3 vColor;
+out vec3 vColor;
 flat out int vAxis;
 flat out vec2 vShift;
 flat out int vLayer;
 flat out int vIsOutside;
 flat out int vDetail;
+flat out int vJoins;
 flat out float vGlow;
 flat out vec4 vLight;
 
@@ -331,13 +334,14 @@ void main() {
 	vec4 light = isLow ? lightLow : lightHigh;
 	vLight = vec4(unpackLight(light.x), unpackLight(light.y), unpackLight(light.z), unpackLight(light.w));
 	vDetail = int(detail);
+	vJoins = int(isLow ? joins.x : joins.y);
 	vGlow = isLow ? glows.x : glows.y;
 	// Un color por orientación (el suelo y el techo siempre azules), para no perder el norte.
 	vec3 base = vAxis == 0 ? vec3(1.0, 0.36, 0.62) : vAxis == 1 ? vec3(0.25, 0.62, 1.0) : vec3(1.0, 0.72, 0.25);
-	// Los paneles vecinos alternan de tono: si no, una pared larga parece un pasillo.
+	// Los paneles vecinos alternan de tono: si no, una pared larga parece un pasillo. Sin la cuadrícula, el tono cambia poco a poco.
 	vec3 corner = position - (vAxis == 0 ? vec3(0.0, uv) : vAxis == 1 ? vec3(uv.y, 0.0, uv.x) : vec3(uv, 0.0));
 	float parity = mod(floor(corner.x + corner.y + corner.z + 0.5), 2.0);
-	vColor = base * (0.65 + 0.35 * corner / size) * (parity > 0.5 ? 1.0 : 0.62);
+	vColor = base * (0.65 + 0.35 * (hasGrid ? corner : vec3(position.x, corner.y, position.z)) / size) * (!hasGrid ? 0.8 : parity > 0.5 ? 1.0 : 0.62);
 	// Cada panel empieza la textura en un punto distinto, para que no se note que se repite.
 	vec3 cell = floor(corner + 0.5) + 7.0 * axis;
 	vShift = fract(sin(vec2(dot(cell, vec3(12.99, 78.23, 37.72)), dot(cell, vec3(39.35, 11.14, 83.16)))) * 43.75);
@@ -350,12 +354,13 @@ void main() {
 inline constexpr const char* kWallFragment = R"(
 in vec2 vUv;
 in vec3 vOffset;
-flat in vec3 vColor;
+in vec3 vColor;
 flat in int vAxis;
 flat in vec2 vShift;
 flat in int vLayer;     // capa de su dibujo en colorMap y normalMap (Pattern, en texture_maker.h), o -1 si la pared es lisa
 flat in int vIsOutside; // 1, al aire libre
 flat in int vDetail;
+flat in int vJoins;
 flat in float vGlow;
 flat in vec4 vLight;
 uniform vec3 exitCell;
@@ -367,6 +372,7 @@ uniform float lift;      // si es una puerta secreta, cuánto ha subido; si no, 
 uniform int crack;       // 1, una pared agrietada; 2, el boquete que deja al caer; 0, ni una cosa ni otra
 uniform sampler2DArray colorMap;  // color y brillo
 uniform sampler2DArray normalMap; // relieve y distancia a la junta más cercana
+uniform bool hasGrid;             // el borde de cada celda; si no, solo el de las esquinas
 uniform bool hasTextures;         // si no, cada pared va del color de su material, sin dibujo
 uniform vec4 wallColors[11];      // y son estos, uno por capa
 uniform float jointReach;         // la distancia que en normalMap vale 1
@@ -409,6 +415,16 @@ float grid(float divisions) {
 	vec2 gap = abs(fract(scaled - 0.5) - 0.5) / pixel;
 	// De lejos las líneas se juntan: se pasa a su media, para que no parpadeen.
 	return mix(drawLine(min(gap.x, gap.y)), 0.2, smoothstep(0.25, 0.7, lineWidth * max(pixel.x, pixel.y)));
+}
+
+// Marco oscuro en el borde de cada panel, como una viga: separa una celda de la siguiente. 0 en la viga y 1 fuera. Sin la cuadrícula, solo
+// donde la pared se acaba, hace esquina o cambia de material.
+float getBeam() {
+	vec4 margin = vec4(vUv, 1.0 - vUv);
+	if (!hasGrid) {
+		margin += vec4((ivec4(vJoins) >> ivec4(0, 1, 2, 3)) & 1);
+	}
+	return smoothstep(0.02, 0.05, min(min(margin.x, margin.y), min(margin.z, margin.w)));
 }
 
 // ¿Es una cara de esa celda? Por dentro o, con algo de margen, también por fuera.
@@ -504,7 +520,7 @@ struct Skin {
 };
 
 Skin getSkin() {
-	vec3 place = vec3(panelPoint() + vShift, vLayer);
+	vec3 place = vec3(panelPoint() + (hasGrid ? vShift : vec2(0.0)), vLayer); // sin cuadrícula, el dibujo sigue de una celda a otra
 	vec4 surface = texture(colorMap, place);
 	Skin skin = Skin(surface.rgb, normalize(texture(normalMap, place).xyz * 2.0 - 1.0), surface.a);
 	vec2 point = panelPoint() - 0.5;
@@ -515,15 +531,17 @@ Skin getSkin() {
 		float width = 0.022 * (1.0 - smoothstep(0.05, 0.42, abs(point.y)));
 		skin.color *= 1.0 - 0.9 * (1.0 - smoothstep(0.4 * width, width + 0.002, gap));
 	} else if (vDetail == PIPE) {
-		// Una tubería de cobre que cruza la pared, con una abrazadera a cada lado, y su sombra debajo.
-		bool isClamp = abs(abs(point.x) - 0.3) < 0.03;
+		// Una tubería de cobre que cruza la pared, con una abrazadera a cada lado, y su sombra debajo. Sin la cuadrícula se vería cortada: se mete
+		// en la pared por las abrazaderas.
+		bool isClamp = abs(abs(point.x) - (hasGrid ? 0.3 : 0.42)) < 0.03;
+		bool isBeyond = !hasGrid && abs(point.x) > 0.45;
 		float height = point.y - 0.27; // sobre el centro de la tubería
 		float across = height / (isClamp ? 0.062 : 0.05);
-		if (abs(across) < 1.0) {
+		if (abs(across) < 1.0 && !isBeyond) {
 			skin.color = isClamp ? vec3(0.3, 0.31, 0.33) : vec3(0.72, 0.42, 0.28);
 			skin.relief = vec3(0.0, across, sqrt(1.0 - across * across));
 			skin.gloss = 0.7;
-		} else if (height < 0.0) {
+		} else if (height < 0.0 && !isBeyond) {
 			skin.color *= 1.0 - 0.6 * smoothstep(-0.13, -0.05, height);
 		}
 	}
@@ -556,7 +574,8 @@ vec3 lightFire() {
 	if (vGlow != FIRE_GLOW) {
 		return vec3(0.0);
 	}
-	vec2 place = 4.0 * (vUv + 5.0 * vShift);
+	vec3 world = vOffset + eye;
+	vec2 place = 4.0 * (hasGrid ? vUv + 5.0 * vShift : vAxis == 0 ? world.yz : vAxis == 1 ? world.zx : world.xy);
 	float nearest = 9.0;
 	float second = 9.0;
 	for (int i = -1; i <= 1; ++i) {
@@ -736,9 +755,7 @@ vec4 getPaint(float hole) {
 	float facing = abs(vOffset[vAxis]) / max(range, 1e-4);
 	float light = fadeLight(room, flashlight, vIsOutside == 1 ? min(range, 2.0) : range); // en la malla, al aire libre se ve lejos
 	float frontLight = (0.3 + 0.7 * facing) * light;
-	// Marco oscuro en el borde de cada panel, como una viga: separa una celda de la siguiente.
-	vec2 margin = min(vUv, 1.0 - vUv);
-	float beam = smoothstep(0.02, 0.05, min(margin.x, margin.y));
+	float beam = getBeam();
 
 	if (mode == PANEL) {
 		vec3 paint = hasTextures || vLayer < 0 ? vColor : tintSkin(getSolidSkin());
@@ -751,7 +768,7 @@ vec4 getPaint(float hole) {
 
 	bool isPlain = vLayer < 0;
 	Skin skin = isPlain ? Skin(vec3(0.0), vec3(0.0), 0.0) : hasTextures ? getSkin() : getSolidSkin();
-	float lattice = isPlain && hasTextures ? grid(4.0) : 0.0; // el dibujo de las lisas
+	float lattice = isPlain && hasTextures && hasGrid ? grid(4.0) : 0.0; // el dibujo de las lisas
 	vec3 color;
 	vec3 lit;
 	if (mode == DOOM) {

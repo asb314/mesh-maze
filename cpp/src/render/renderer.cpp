@@ -241,7 +241,7 @@ Renderer::Renderer()
 	  m_paneProgram(std::string(shaders::kVersion) + shaders::kPaneVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kNoise + shaders::kLandscape + shaders::kPaneFragment),
 	  m_mirrorProgram(std::string(shaders::kVersion) + shaders::kMirrorVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kNoise + shaders::kMirrorFragment),
 	  m_screenProgram(std::string(shaders::kVersion) + shaders::kScreenVertex, std::string(shaders::kVersion) + shaders::kScreenFragment),
-	  m_walls(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}, {"layers", 2}, {"detail", 1}, {"glows", 2}, {"lightLow", 4}, {"lightHigh", 4}}),
+	  m_walls(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}, {"layers", 2}, {"detail", 1}, {"joins", 2}, {"glows", 2}, {"lightLow", 4}, {"lightHigh", 4}}),
 	  m_doors(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}}),
 	  m_lines(m_lineProgram, {{"from", 3}, {"to", 3}, {"color", 4}}, true),
 	  m_points(m_pointProgram, {{"position", 3}, {"color", 4}}),
@@ -318,7 +318,7 @@ void Renderer::setPanels(
 	Land land
 ) {
 	std::vector<float> values;
-	values.reserve(panels.size() * 6 * 19);
+	values.reserve(panels.size() * 6 * 21);
 	const auto add = [&](const Panel& panel, std::size_t i) {
 		const double u0 = panel.from[0];
 		const double v0 = panel.from[1];
@@ -341,6 +341,8 @@ void Renderer::setPanels(
 			values.push_back(layerOf(looks[i].low, panel.axis, land, looks[i].isLowOutside));
 			values.push_back(layerOf(looks[i].high, panel.axis, land, looks[i].isHighOutside));
 			values.push_back(static_cast<float>(looks[i].detail));
+			values.push_back(static_cast<float>(looks[i].lowJoins));
+			values.push_back(static_cast<float>(looks[i].highJoins));
 			values.push_back(static_cast<float>(glows[i].low));
 			values.push_back(static_cast<float>(glows[i].high));
 			values.insert(values.end(), lights[i].low.begin(), lights[i].low.end());
@@ -628,6 +630,7 @@ void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode, boo
 	m_wallProgram.set("secretCell", toFloat(scene.secretCell[0]), toFloat(scene.secretCell[1]), toFloat(scene.secretCell[2]));
 	m_wallProgram.set("colorMap", 0);
 	m_wallProgram.set("normalMap", 1);
+	m_wallProgram.set("hasGrid", m_quality.hasGrid || scene.walls == WallView::Mesh ? 1 : 0);
 	m_wallProgram.set("hasTextures", m_quality.wallColors.empty() ? 1 : 0);
 	if (!m_quality.wallColors.empty()) {
 		std::vector<float> colors;

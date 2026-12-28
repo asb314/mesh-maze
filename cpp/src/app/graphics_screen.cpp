@@ -52,6 +52,7 @@ void App::applyGraphics() {
 		.hasFullFog = settings.fullFog,
 		.hasGlow = settings.glow,
 		.canSway = settings.dizzySway,
+		.hasGrid = settings.cellGrid,
 		.wallColors = settings.wallTextures ? std::vector<Color3>{} : std::vector<Color3>(std::begin(palette::kMaterials), std::end(palette::kMaterials)), // los del mapa
 	});
 	SDL_GL_SetSwapInterval(settings.vsync ? 1 : 0);
