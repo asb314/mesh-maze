@@ -2,6 +2,8 @@
 
 #include "core/session.h"
 
+#include <array>
+
 namespace meshmaze {
 
 // Con qué fuerza llega un sonido a cada oído, de 0 a 1.
@@ -45,6 +47,10 @@ struct CableHearing {
 	double spark = 0;
 };
 CableHearing hearCables(const Session& session);
+
+// Los sonidos que ha puesto quien ha hecho el nivel (soundscape.h): cómo se oye cada clase, en el orden de Noise. Si hay varios de la
+// misma, el que se oiga más; y si la celda tiene ese ambiente, por los dos lados. `seconds` es por dónde van los que suenan de vez en cuando.
+std::array<Hearing, kNoiseCount> hearNoises(const Session& session, double seconds);
 
 // Cuánto resuena el sitio en el que está el jugador: 0 en un recodo y 1 en un pasillo recto muy largo.
 double measureEcho(const Session& session);

@@ -52,6 +52,9 @@ void emptyCell(Blueprint& plan, int cell) {
 	plan.currents[cell] = -1;
 	plan.crushers[cell] = false;
 	plan.lows[cell] = false;
+	plan.tunes[cell] = Tune::Usual;
+	plan.ambiences[cell] = Noise::None;
+	std::erase_if(plan.sounds, isHere);
 	std::erase(plan.crystals, cell);
 	std::erase_if(plan.items, [&](const ItemPlan& item) { return item.cell == cell && !isUnique(item.kind); });
 	std::erase_if(plan.traps, isHere);
@@ -96,6 +99,8 @@ void transfer(const Blueprint& from, Blueprint& to, const Placement& place) {
 		to.currents[there] = from.currents[cell] < 0 ? -1 : place.directions[from.currents[cell]];
 		to.crushers[there] = from.crushers[cell];
 		to.lows[there] = from.lows[cell];
+		to.tunes[there] = from.tunes[cell];
+		to.ambiences[there] = from.ambiences[cell];
 	}
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
 		for (const int direction : {East, South}) {
@@ -140,6 +145,12 @@ void transfer(const Blueprint& from, Blueprint& to, const Placement& place) {
 	for (const ItemPlan& item : from.items) {
 		if (placeOf(item.cell) >= 0 && !isUnique(item.kind) && !to.isTaken(cells[item.cell])) {
 			to.items.push_back({item.kind, cells[item.cell]});
+		}
+	}
+	for (SoundPlan sound : from.sounds) {
+		if (placeOf(sound.cell) >= 0 && static_cast<int>(to.sounds.size()) < kMaxSounds) {
+			sound.cell = cells[sound.cell];
+			to.sounds.push_back(sound);
 		}
 	}
 	if (from.props && to.props) { // si se ponen solos, ya saldrán

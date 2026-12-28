@@ -19,7 +19,7 @@ constexpr float kMargin = 12;
 constexpr float kGap = 4;
 constexpr float kRow = 30;
 constexpr float kToolWidth = 172; // las herramientas
-constexpr float kToolRow = 27;
+constexpr float kToolRow = 24;
 constexpr float kToolGap = 3;
 constexpr float kSmallRow = 23; // en las listas más largas
 constexpr float kPropRow = 21; // y en la de los objetos, la más larga
@@ -27,6 +27,7 @@ constexpr float kSmallGap = 2;
 constexpr float kTop = 54;		// donde acaba la barra de arriba
 constexpr float kBottom = 664; // y donde empieza la de abajo
 constexpr double kNoticeSeconds = 4;
+constexpr double kNoiseSeconds = 5; // lo que se oye un sonido al elegirlo
 constexpr double kInsidePace = 2; // dentro del nivel se vuela más deprisa que jugando
 constexpr double kTurnSpeed = 0.008; // radianes por unidad arrastrada
 constexpr float kPickReach = 18;	 // lo lejos que se puede pinchar del punto de una celda, en 3D
@@ -51,6 +52,7 @@ ToolText textOf(Tool tool) {
 		{tr("Objects"), tr("Click near a wall: put it there; on one already there, the next model · Drag: one per cell · Right button: remove")},
 		{tr("Light"), tr("Click, or drag: how much light there is · Right button: lit")},
 		{tr("Copy, paste"), tr("Drag: choose a piece of the floor, to copy it, cut it or empty it · Right button: forget it")},
+		{tr("Sounds, music"), tr("Click: put the sound chosen on the left; it is heard along the corridors · Drag: move it · Right button: remove")},
 	};
 	static_assert(std::size(texts) == kToolCount);
 	return texts[static_cast<int>(tool)];
@@ -103,6 +105,15 @@ void EditorScreen::refresh() {
 	m_marks.arePropsBright = m_editor.tool == Tool::Prop;
 	m_marks.areLampsBright = m_editor.tool == Tool::Light;
 	m_marks.areCharactersBright = m_editor.tool == Tool::Guard;
+	m_marks.sounds = m_editor.tool == Tool::Sound ? std::optional(m_editor.sound) : std::nullopt;
+	m_marks.heard.clear();
+	if (m_marks.sounds == SoundOption::Source && m_marks.hover.cell >= 0) { // hasta dónde se oye el que hay ahí o, si no hay, el que se pondría
+		const SoundPlan* const found = findSound(m_marks.hover.cell);
+		const int range = found ? found->range : m_editor.reach;
+		const std::vector<int> steps = stepsFrom(m_preview->layout(), m_marks.hover.cell);
+		m_marks.heard.resize(steps.size());
+		std::transform(steps.begin(), steps.end(), m_marks.heard.begin(), [&](int count) { return count < range; });
+	}
 
 	// Por dónde anda el vigilante elegido, solo con su herramienta.
 	const bool isGuardShown = m_editor.tool == Tool::Guard && !m_editor.character && m_editor.guard() < static_cast<int>(plan.guards.size());
@@ -197,8 +208,11 @@ void EditorScreen::place(float width) {
 // A la izquierda: las herramientas y, debajo, las opciones de la elegida.
 void EditorScreen::placeTools() {
 	float y = kTop;
-	for (int tool = 0; tool < (m_isInside ? kNumberedToolCount : kToolCount); ++tool) { // dentro no se copia ni se pega
-		const std::string key = tool < kNumberedToolCount ? std::to_string((tool + 1) % 10) : "B";
+	for (int tool = 0; tool < kToolCount; ++tool) {
+		if (m_isInside && static_cast<Tool>(tool) == Tool::Block) {
+			continue; // dentro no se copia ni se pega
+		}
+		const std::string key = tool < kNumberedToolCount ? std::to_string((tool + 1) % 10) : static_cast<Tool>(tool) == Tool::Block ? "B" : "N";
 		addButton({kMargin, y, kToolWidth, kToolRow}, key + "  " + textOf(static_cast<Tool>(tool)).name, [this, tool] { selectTool(tool); }, static_cast<int>(m_editor.tool) == tool);
 		y += kToolRow + kToolGap;
 	}
@@ -354,6 +368,8 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 			const char* name = color < kMaxDoors ? nameLock(color) : others[color - kMaxDoors];
 			addSample(name, palette::lockRgba(color), m_editor.lock == color, [this, color] { m_editor.lock = color; });
 		}
+	} else if (m_editor.tool == Tool::Sound) {
+		placeSoundOptions(x, y, width);
 	} else if (m_editor.tool == Tool::Block) {
 		const auto addOrder = [&](const char* label, bool isEnabled, std::function<void()> press, bool isOn = false) {
 			addButton({x, y, width, kRow}, label, std::move(press), isOn, isEnabled);
@@ -421,6 +437,69 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 	}
 }
 
+// La música del nivel y, debajo, lo que se pone con el ratón: un sonido en una celda, el ambiente de una zona u otra música en ella. Lo que
+// se elige, se oye.
+void EditorScreen::placeSoundOptions(float x, float y, float width) {
+	const Blueprint& plan = blueprint();
+	const float half = (width - kSmallGap) / 2;
+	const float third = (width - 2 * kSmallGap) / 3;
+	m_labels.push_back({{x, y - 4, width, 22}, tr("Music of the level")});
+	y += 20;
+	constexpr float kSong = 44;
+	addButton({x, y, width - kSong - kSmallGap, kSmallRow}, nameTune(plan.music), [this] {
+		m_isTuneHeard = false;
+		m_editor.setMusic(static_cast<Tune>((static_cast<int>(blueprint().music) + 1) % kTuneCount), blueprint().song);
+	}, plan.music != Tune::Usual);
+	const bool hasSongs = plan.music > Tune::Silence && plan.music != Tune::Calm; // la tranquila es una sola
+	addButton({x + width - kSong, y, kSong, kSmallRow}, plan.song > 0 ? "♪ " + std::to_string(plan.song) : "♪", [this] {
+		m_isTuneHeard = false;
+		m_editor.setMusic(blueprint().music, (blueprint().song + 1) % (kSongCount + 1));
+	}, false, hasSongs);
+	y += kSmallRow + 10;
+	const char* const options[] = {tr("Sound"), tr("Zone"), tr("Music")};
+	for (int i = 0; i < 3; ++i) {
+		const auto option = static_cast<SoundOption>(i);
+		addButton({x + static_cast<float>(i) * (third + kSmallGap), y, third, kSmallRow}, options[i], [this, option] {
+			m_isTuneHeard = false;
+			m_editor.sound = option;
+		}, m_editor.sound == option);
+	}
+	y += kSmallRow + 6;
+	if (m_editor.sound == SoundOption::Music) {
+		for (int i = 1; i < kTuneCount; ++i) {
+			const auto tune = static_cast<Tune>(i);
+			addButton({x, y, width, kSmallRow}, nameTune(tune), [this, tune] {
+				m_isTuneHeard = true;
+				m_editor.tune = tune;
+			}, m_editor.tune == tune);
+			m_buttons.back().color = palette::kTunes[i];
+			y += kSmallRow + kSmallGap;
+		}
+		return;
+	}
+	for (int i = 1; i < kNoiseCount; ++i) {
+		const auto noise = static_cast<Noise>(i);
+		const Rect rect = {x + static_cast<float>((i - 1) % 2) * (half + kSmallGap), y + static_cast<float>((i - 1) / 2) * (kSmallRow + kSmallGap), half, kSmallRow};
+		addButton(rect, nameNoise(noise), [this, noise] {
+			m_noiseUntil = m_time + kNoiseSeconds;
+			m_editor.noise = noise;
+		}, m_editor.noise == noise);
+		m_buttons.back().color = palette::kNoises[i];
+	}
+	y += static_cast<float>(kNoiseCount / 2) * (kSmallRow + kSmallGap) + 4;
+	if (m_editor.sound == SoundOption::Ambience) {
+		return;
+	}
+	for (int i = 0; i < 3; ++i) {
+		const int reach = kReaches[i];
+		addButton({x + static_cast<float>(i) * (third + kSmallGap), y, third, kSmallRow}, tr("{} steps", reach), [this, reach] { m_editor.reach = reach; }, m_editor.reach == reach);
+	}
+	y += kSmallRow + kSmallGap;
+	for (const bool isRare : {false, true}) {
+		addButton({x + (isRare ? half + kSmallGap : 0), y, half, kSmallRow}, isRare ? tr("Now and then") : tr("Always"), [this, isRare] { m_editor.isRare = isRare; }, m_editor.isRare == isRare);
+	}
+}
+
 void EditorScreen::placeSettings(float x, float y, float width) {
 	const Blueprint& plan = blueprint();
 	addButton({x, y, width, kRow}, m_isViewLarge ? tr("Larger plan · Tab") : tr("Larger 3D · Tab"), [this] { m_isViewLarge = !m_isViewLarge; });
@@ -474,6 +553,28 @@ void EditorScreen::selectTool(int tool) {
 	m_editor.release();
 	m_editor.stopPasting();
 	m_editor.tool = static_cast<Tool>(tool);
+	m_isTuneHeard = false;
+}
+
+const SoundPlan* EditorScreen::findSound(int cell) const {
+	const std::vector<SoundPlan>& sounds = blueprint().sounds;
+	const auto found = std::find_if(sounds.begin(), sounds.end(), [&](const SoundPlan& sound) { return sound.cell == cell; });
+	return found == sounds.end() ? nullptr : &*found;
+}
+
+Tune EditorScreen::tune() const {
+	return m_isTuneHeard ? m_editor.tune : m_isInside ? blueprint().tuneAt(cellInside()) : blueprint().music;
+}
+
+std::array<Hearing, kNoiseCount> EditorScreen::noises() const {
+	std::array<Hearing, kNoiseCount> heard = {};
+	if (m_isInside) {
+		heard = hearNoises(*m_preview, m_time);
+	}
+	if (m_time < m_noiseUntil) {
+		heard[static_cast<std::size_t>(m_editor.noise)] = {0.5, 0.5};
+	}
+	return heard;
 }
 
 void EditorScreen::copySelection(bool isCut) {
@@ -625,6 +726,16 @@ void EditorScreen::handleKey(SDL_Scancode key, bool isCtrl, bool isShift) {
 			m_editor.chooseNextOption(); // como en DOOM, repetir el número cambia entre las del mismo sitio
 		} else {
 			selectTool(tool);
+		}
+		return;
+	}
+	if (key == SDL_SCANCODE_N) {
+		if (m_editor.tool == Tool::Sound) {
+			m_editor.chooseNextOption();
+			m_isTuneHeard = m_editor.sound == SoundOption::Music;
+			m_noiseUntil = m_editor.sound == SoundOption::Music ? 0 : m_time + kNoiseSeconds;
+		} else {
+			selectTool(static_cast<int>(Tool::Sound));
 		}
 		return;
 	}
@@ -871,6 +982,7 @@ Spot EditorScreen::spotInside(bool isErasing) const {
 Scene EditorScreen::buildInside(double time, const Settings& settings) const {
 	Scene scene = buildPlayScene(*m_preview, {}, settings.view, settings.reflections, 0, time);
 	markUnfinished(scene);
+	markSounds(scene);
 	const Spot& spot = m_marks.hover;
 	if (spot.cell < 0) {
 		return scene;
@@ -883,6 +995,16 @@ Scene EditorScreen::buildInside(double time, const Settings& settings) const {
 	half[axisOf(side)] = 0;
 	scene.addBox(center, half, {m_marks.hoverColor.r, m_marks.hoverColor.g, m_marks.hoverColor.b}, 4);
 	return scene;
+}
+
+// Con su herramienta, un punto de su color donde hay un sonido: no se ven de otra manera.
+void EditorScreen::markSounds(Scene& scene) const {
+	for (const SoundPlan& sound : blueprint().sounds) {
+		if (m_editor.tool == Tool::Sound) {
+			const Rgba& color = palette::kNoises[static_cast<int>(sound.noise)];
+			scene.addPoint(centerOf(blueprint().layout.cellOf(sound.cell)), {color.r, color.g, color.b}, 0.3);
+		}
+	}
 }
 
 // Las puertas sin llave, las llaves sin puerta y los teletransportes sin pareja no están en la partida: se marcan con un punto.
@@ -949,6 +1071,7 @@ Scene EditorScreen::buildScene(double time, const Settings& settings) const {
 		}
 	}
 	addTrail(m_marks.route, palette::kGuard);
+	markSounds(scene);
 	// Dónde acaba cada planta; la del plano, enmarcada, y la celda que se señala.
 	for (int floor = 1; floor < maze.size[1]; ++floor) {
 		scene.addBox({center[0], static_cast<double>(floor), center[2]}, {center[0], 0, center[2]}, palette::kFrame, 1);
@@ -1053,6 +1176,15 @@ void EditorScreen::drawField(Canvas& canvas, const Rect& rect, Field field, cons
 std::string EditorScreen::helpText() const {
 	if (m_isInside && m_editor.tool == Tool::Passage) {
 		return tr("Click: open the wall, the floor or the ceiling in front of you · Right button: put a wall on that side of your cell");
+	}
+	if (m_editor.tool == Tool::Sound && m_editor.sound == SoundOption::Ambience) {
+		return tr("Click, or drag: what is heard all over those cells · Right button: nothing");
+	}
+	if (m_editor.tool == Tool::Sound && m_editor.sound == SoundOption::Music) {
+		return tr("Click, or drag: the music changes in those cells · Right button: the one of the level");
+	}
+	if (const SoundPlan* const sound = m_editor.tool == Tool::Sound ? findSound(m_marks.hover.cell) : nullptr) {
+		return std::string(nameNoise(sound->noise)) + " · " + tr("{} steps", sound->range) + " · " + (sound->isRare ? tr("Now and then") : tr("Always"));
 	}
 	const std::vector<GuardPlan>& guards = blueprint().guards;
 	if (m_marks.guard >= 0 && guards[m_marks.guard].patrol == Patrol::Route) {
@@ -1228,6 +1360,7 @@ std::string EditorScreen::describe() const {
 	text += " armas=" + std::to_string(plan.items.size()) + " personajes=" + (plan.characters ? std::to_string(plan.characters->size()) : std::string("solos"));
 	text += " objetos=" + (plan.props ? std::to_string(plan.props->size()) : std::string("solos"));
 	text += " puertas=" + std::to_string(plan.doors.size()) + " oscuras=" + std::to_string(std::count(plan.lights.begin(), plan.lights.end(), Light::Dark)) + " linterna=" + std::to_string(plan.flashlight) + " niebla=" + std::to_string(std::count(plan.foggy.begin(), plan.foggy.end(), true)) + " gas=" + std::to_string(std::count_if(plan.gases.begin(), plan.gases.end(), [](Gas gas) { return gas != Gas::None; })) + " agua=" + std::to_string(std::count_if(plan.waters.begin(), plan.waters.end(), [](Water water) { return water != Water::None; }));
+	text += " sonidos=" + std::to_string(plan.sounds.size()) + " musica=" + std::to_string(static_cast<int>(plan.music)) + "/" + std::to_string(plan.song);
 	text += " cambios=" + std::to_string(hasChanges()) + " fallos=" + std::to_string(m_problems.size()) + " nombre=" + plan.name;
 	return text;
 }

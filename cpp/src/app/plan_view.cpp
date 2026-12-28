@@ -162,6 +162,7 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 	}
 	drawTrail(canvas, maze, floor, marks.wayOut, marks.wayColor);
 	drawPatrol(canvas, plan, floor, marks);
+	drawSounds(canvas, plan, floor, marks);
 	drawWalls(canvas, maze, floor, marks);
 	drawWindows(canvas, plan, floor);
 	drawTraps(canvas, plan, floor, marks);
@@ -359,6 +360,45 @@ void PlanView::drawProps(Canvas& canvas, const Maze& maze, int floor, const Mark
 		const float away = signOf(prop.wall) > 0 ? m_side - deep - gap : gap;
 		const Rect box = axisOf(prop.wall) == 0 ? Rect{rect.x + away, rect.y + along, deep, wide} : Rect{rect.x + along, rect.y + away, wide, deep};
 		canvas.fillRect(box, color, isFlat || prop.kind == PropKind::Crate ? 1 : deep / 2);
+	}
+}
+
+// Solo en el editor. Con su herramienta, las zonas de cada ambiente o de cada música, de su color, y hasta dónde llega el sonido que se
+// señala. Los sonidos, una nota abajo a la derecha: con las demás herramientas, apagada.
+void PlanView::drawSounds(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const {
+	if (marks.session) {
+		return;
+	}
+	for (int cell = 0; cell < plan.layout.cellCount() && marks.sounds; ++cell) {
+		if (plan.layout.cellOf(cell)[1] != floor) {
+			continue;
+		}
+		const Rect rect = rectOf(plan.layout.cellOf(cell));
+		const int index = marks.sounds == SoundOption::Ambience ? static_cast<int>(plan.ambiences[cell]) : marks.sounds == SoundOption::Music ? static_cast<int>(plan.tunes[cell]) : 0;
+		if (index > 0) {
+			Rgba color = marks.sounds == SoundOption::Music ? palette::kTunes[index] : palette::kNoises[index];
+			color.a = 0.6f;
+			canvas.fillRect(rect, color);
+		}
+		if (marks.sounds == SoundOption::Source && cell < static_cast<int>(marks.heard.size()) && marks.heard[cell]) {
+			Rgba color = palette::kCyan;
+			color.a = 0.16f;
+			canvas.fillRect(rect, color);
+		}
+	}
+	for (const SoundPlan& sound : plan.sounds) {
+		const Cell cell = plan.layout.cellOf(sound.cell);
+		if (cell[1] != floor) {
+			continue;
+		}
+		const bool isBright = marks.sounds == SoundOption::Source;
+		Rgba color = palette::kNoises[static_cast<int>(sound.noise)];
+		color.a = isBright ? 1 : 0.5f;
+		const float size = m_side * (isBright ? 0.46f : 0.3f);
+		const Rect rect = rectOf(cell);
+		const Rect dot = {rect.x + m_side * 0.93f - size, rect.y + m_side * 0.93f - size, size, size};
+		canvas.fillRect(dot, palette::kDark, size / 2);
+		canvas.drawTextIn(dot, "♪", size * 0.95f, color);
 	}
 }
 

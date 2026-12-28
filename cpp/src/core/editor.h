@@ -9,9 +9,9 @@
 
 namespace meshmaze {
 
-enum class Tool { Passage, Hatch, Start, Exit, Crystal, Guard, Lock, Material, Prop, Light, Block };
-inline constexpr int kToolCount = 11;
-inline constexpr int kNumberedToolCount = 10; // las que se eligen con un número; Tool::Block, con la B
+enum class Tool { Passage, Hatch, Start, Exit, Crystal, Guard, Lock, Material, Prop, Light, Block, Sound };
+inline constexpr int kToolCount = 12;
+inline constexpr int kNumberedToolCount = 10; // las que se eligen con un número; Tool::Block, con la B, y Tool::Sound, con la N
 
 // Con Tool::Hatch: una subida con escalera o con ascensor, los teletransportes, por parejas de un color, el suelo que quema,
 // las clases de agua, en el orden de Water, las prensas, las corrientes, los pasadizos bajos, un montacargas, y una plataforma que va y viene.
@@ -45,6 +45,10 @@ inline constexpr int kOpeningColor = kMaxDoors + 5;
 inline constexpr int kTrapColor = kMaxDoors + 6;
 inline constexpr int kLockOptionCount = kMaxDoors + 7;
 
+// Lo que pone Tool::Sound: un sonido en una celda, el ambiente de una zona u otra música en ella (soundscape.h).
+enum class SoundOption { Source, Ambience, Music };
+inline constexpr int kReaches[] = {4, 8, 16}; // los pasos que se ofrecen
+
 // Lo que se señala con el ratón: una celda o, cerca de su borde, uno de sus seis lados.
 struct Spot {
 	int cell = -1;
@@ -76,6 +80,11 @@ public:
 	Material material = Material::Stone;
 	PropKind prop = PropKind::Barrel;
 	LightOption light = LightOption::Dark;
+	SoundOption sound = SoundOption::Source;
+	Noise noise = Noise::Wind; // de un sonido o de un ambiente
+	int reach = kReaches[1];
+	bool isRare = false;
+	Tune tune = Tune::Silence;
 	std::optional<ItemKind> item; // con Tool::Crystal, pone un arma o munición en vez de un cristal
 	// ¿Lo que pone la herramienta va en un lado de la celda? Si no, da igual a qué lado se señale.
 	bool usesSides() const;
@@ -116,6 +125,7 @@ public:
 	void setGravity(bool gravity);
 	void setHardFalls(bool hardFalls);
 	void setLand(Land land);
+	void setMusic(Tune music, int song); // la de todo el nivel
 	// Pasa al siguiente tiempo para salir con el ídolo, de unos cuantos; el primero, 0, es el automático.
 	void changeEscape();
 	// Objetos puestos a mano o repartidos solos. Al pasar a mano se empieza con los que hubiera.
@@ -157,6 +167,7 @@ private:
 	void applyTrap(const Spot& spot);
 	void applyProp(const Spot& spot);
 	void applyLight(const Spot& spot);
+	void applySound(int cell);
 	Prop chosenProp() const;
 	int nextVariantOf(const Prop& other) const;
 	void setPassage(int cell, int direction, bool isOpen);
@@ -182,6 +193,7 @@ private:
 	int m_guard = 0;
 	int m_movingEnd = -1; // el teletransporte que mueve el trazo: 0, el primero de la pareja; 1, el segundo; -1, pone uno
 	int m_movingCharacter = -1; // el personaje que mueve el trazo, o -1 si pone uno
+	std::optional<SoundPlan> m_movingSound; // y el sonido sobre el que empezó
 
 	std::optional<BlockArea> m_selection;
 	int m_corner = 0; // la celda por la que se empezó a elegir

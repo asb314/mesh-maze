@@ -96,7 +96,8 @@ cpp/
 | `horde.h` | aguantar oleadas: quiénes vienen en cada una (`listWave`), cuántos a la vez, qué puntos dan y cómo se prepara la arena (`planOfHorde`). En `horde.cpp` está también lo que hace la `Session` |
 | `arena.h` | los laberintos para jugar todos contra todos y para aguantar oleadas: los hechos a mano (`listArenas`), al azar (`createRandomArena`) o a partir de cualquier nivel (`arenaOf`), y dónde se puede aparecer (`listSpots`) |
 | `arena_drawings.h` | los planos de las arenas hechas a mano, en el formato de los ficheros de nivel |
-| `hearing.h` | con qué fuerza llegan a cada oído los vigilantes, la salida, el suelo que quema, el agua tóxica, el gas, las fuentes, las lámparas y los cables rotos, y cuánto eco hay |
+| `soundscape.h` | lo que suena en un nivel porque lo ha puesto quien lo ha hecho: los estilos de música (`MusicStyle`), la que pide cada sitio (`Tune`), las clases de sonido (`Noise`) y los que están en una celda (`SoundPlan`) |
+| `hearing.h` | con qué fuerza llegan a cada oído los vigilantes, la salida, el suelo que quema, el agua tóxica, el gas, las fuentes, las lámparas, los cables rotos y los sonidos del nivel (`hearNoises`), y cuánto eco hay |
 | `score.h` | los puntos de una partida (`pointsOf`) y `ScoreTable`: los diez mejores de cada laberinto, con su nombre |
 | `controls.h` | con qué tecla y con qué botón del mando se hace cada cosa (`Action`): las de siempre, las elegidas, y las fijas que también valen mientras no se elijan para otra cosa. Cada una se llama como en SDL (`Left Shift`, `Mouse left`, `Pad a`) |
 | `letters.h` | lo que se escribe con el teclado: limpiar un nombre (`cleanName`) y borrar la última letra |
@@ -137,6 +138,7 @@ cpp/
 | `audio/sound_player.h` | `SoundPlayer`: calcula los sonidos y los toca, con su eco, y el ambiente en estéreo; también toca las grabaciones. Para un vídeo, en vez de ir a los altavoces, lo que suena se le pide (`detach`, `render`) |
 | `audio/sound_files.h` | los WAV de `assets/sounds`, que van dentro del programa, como los PNG (`cmake/embed_files.cmake`) |
 | `audio/music.h` | `Music`: la música de fondo del estilo elegido, su volumen y el paso de una canción a otra |
+| `audio/noise_maker.h` | `makeNoise`: calcula los sonidos que se ponen en los niveles (viento, campana, grillos...), unos segundos que se repiten sin que se note |
 | `audio/metal_tune.h` | `MetalTune`: una canción cañera, con sus guitarras, bajo y batería; los riffs están escritos en el `.cpp` |
 | `audio/calm_tune.h` | `CalmTune`: la música tranquila, de acordes largos |
 | `audio/synth.h` | lo que usan las dos: notas, cuerdas pulsadas (`PluckedString`) y filtros |
@@ -233,6 +235,8 @@ cpp/
 - El hueco de un montacargas son subidas seguidas de `Maze::shafts`: ahí el paso es la celda entera, y no la trampilla (`isInOpening`). Su
   plataforma está en `Maze::platforms`, solo en `walls()`: para quien anda es un suelo más (`hitsWall`), y tapa la vista y los
   disparos. `Session::push` lo llama, si `hoistHere` dice que hay uno al lado, y `Session::stepHoists` lo mueve antes que a las personas.
+- `Blueprint::music`, `tunes`, `ambiences` y `sounds` son lo que se oye en el nivel. `Session` ni los mira: es la aplicación quien, en cada fotograma, pregunta
+  qué música toca en la celda del jugador (`App::updateMusic`) y cómo se oyen (`hearNoises`), y `levelIdOf` los quita para que los récords sigan.
 - `Blueprint::rafts` son las plataformas que van y vienen: solo las dos puntas. No se guarda por dónde van, porque depende nada más que del
   tiempo (`Session::age`). `Session::stepRafts` las mueve antes que a las personas, y arrastra a las que estén encima; `isOnRaft` libra del
   calor y del agua. En `walls()` no hay nada: el suelo es el de siempre.

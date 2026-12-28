@@ -570,8 +570,9 @@ the maze is 2D.
 | `9` | Objects | puts one against the wall you click next to; on one already there, changes the model | removes it |
 | `0` | Light | lit, dim, dark, [flickering](#failing-lamps), [fog](#fog) or [toxic gas](#toxic-gas) of one of three colors; also by dragging. With "Flashlight", the cell where the player finds it. Lamps and sconces, as the objects: on, off or [loose](#loose-lamps) | lit; removes the fog, the gas, the flashlight or the lamp |
 | `B` | Copy, paste | dragging chooses a [piece of the floor](#copying-and-pasting) | forgets it, or stops pasting |
+| `N` | Sounds, music | puts a [sound](#sounds-and-music) in the cell, or moves it by dragging; with "Zone" and "Music", also by dragging, what is heard all over some cells and which music plays in them | removes it |
 
-Pressing the number of the current tool again goes to its next option: the next wall, object, door color, weapon...
+Pressing the key of the current tool again goes to its next option: the next wall, object, door color, weapon...
 
 - **Guards**: "Clever, as a team" makes all of them [clever](#clever-guards). Selecting one shows where it walks,
   and lets you choose whether it moves at random, stands still or follows a route. With "Route", each click adds a
@@ -635,6 +636,23 @@ the game, twice as fast, and nobody moves.
 - Copying and pasting, and doors on a way up, are only on the plan.
 
 The ray that finds what you point at is `spotAhead` (`src/core/editor.cpp`); the rest is in `src/app/editor_screen.cpp`.
+
+#### Sounds and music
+
+With the `N` tool you decide what is heard in your level. Whatever you choose on the left, you hear it for a moment.
+
+- **Music of the level**: heavy, thrash or doom metal, calm music or silence, and which of the nine songs of that style, with the `♪` button. With
+  "The player's", each one hears the style chosen in the options. "Options" → "Music chosen by each level" → "No" always leaves the player's.
+- **Sound**: wind, rain, thunder, waves, dripping, a machine, a clock, a bell, birds or crickets, in one cell. It comes along the corridors, from
+  its side and louder the closer you are, up to 4, 8 or 16 steps away: the plan shows from where it is heard. It can sound always, or only now
+  and then. There can be up to 40, one per cell, and they take no room: the cell can have anything else in it.
+- **Zone**: one of those sounds all over the cells you paint, the same everywhere: the rain of a courtyard, the crickets of a field.
+- **Music**: another music, or silence, in the cells you paint. The song changes a moment after going in, so walking along the edge does not make
+  it jump.
+
+None of this changes the game: the guards don't hear it, and the records of the level are kept. There are no music files of your own, so that a level
+is still a short text that you can paste in a message. Some of [the levels drawn by hand](#the-levels-drawn-by-hand) have their own sounds: the bell
+of the village, the waves of the harbor, the birds around the castle.
 
 ### My levels
 
@@ -748,6 +766,12 @@ floor 2
   `vine`, `vase`, `shelf`, `picture`, `mirror`, `tree`, `bush`, `banner`, `armor`, `hay`, `statue`, `snowman`, `prow`, `sails`, `outlet` (a drainpipe) and `sconce`; and, with `down` and `up` instead of a
   wall, `drain` (a sewer cover), `puddle`, `tombstone`, `mast` and `lamp`. Models 1 to 3 of `sconce` and `lamp` are lit, 4 to 6 are off, and 7 to 9 are [loose](#loose-lamps). An
   empty block means no objects; without the block, they are placed by themselves.
+- For the [sounds](#sounds-and-music), a `sounds` block with one per line: `bell 3,1,2 16 sometimes` is the kind, the cell, from how many steps it is
+  heard (up to 40) and, if it only sounds now and then, `sometimes`. The kinds are `wind`, `rain`, `thunder`, `waves`, `dripping`, `machine`,
+  `clock`, `bell`, `birds` and `crickets`. For those of a zone, an `ambience 1` block per floor, with one letter per cell: `w` wind, `r` rain,
+  `t` thunder, `v` waves, `d` dripping, `m` machine, `k` clock, `b` bell, `i` birds, `c` crickets and `.` nothing.
+- `music: doom 3`, a line above the drawing, is the [music](#sounds-and-music) of the level: `heavy`, `thrash`, `doom`, `calm` or `silence` and, if you
+  want, which song. For another one in some cells, a `music 1` block per floor: `h`, `t`, `d`, `c`, `s`, and `.` for the one of the level.
 - To place the harmless characters yourself, a `characters` block with one per line: `robot 3,1,2` is the kind and the
   cell. The kinds are `explorer`, `robot` and `critter`. As with the objects, an empty block means none.
 - The drawing sets the size: from 2 to 24 cells wide and deep and up to 12 floors, with 2000 cells in all.
@@ -757,7 +781,7 @@ If something is written wrong, the game says what and on which line. It also war
 finished.
 
 The record of a level of your own goes with its content: if you change the level, it starts from zero; if you
-only change its name, its author or its tip, it does not.
+only change its name, its author, its tip or what is heard in it, it does not.
 
 ### Darkness and the flashlight
 
@@ -1647,6 +1671,8 @@ Headphones are recommended: the sound helps you find your way.
 - "Options" → "Music style" changes the kind of music: heavy metal, which is the one it starts with, thrash metal (faster),
   doom metal (slow and heavy) or calm, long chords in the background. In the first three each level has its own song,
   always the same.
+- A level, or part of it, can ask for its own music, or for silence, and have its own [sounds](#sounds-and-music). "Music chosen by each level" → "No"
+  always leaves yours.
 
 No music is recorded. The game plays the strings, the amplifiers and the drums itself. The riffs are ours, written as text at
 the top of `src/audio/metal_tune.cpp`: adding one takes one line, and the comment there explains the letters.

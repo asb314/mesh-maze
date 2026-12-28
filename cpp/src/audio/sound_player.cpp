@@ -1,5 +1,6 @@
 #include "audio/sound_player.h"
 
+#include "audio/noise_maker.h"
 #include "audio/sound_files.h"
 #include "core/random.h"
 
@@ -536,6 +537,18 @@ double SoundPlayer::Bubble::next(Random& random, double rate, double length, dou
 	return age < length ? std::sin(kTurn * phase) * std::sin(std::numbers::pi * age / length) : 0;
 }
 
+void SoundPlayer::prepare(Noise noise) {
+	loopOf(noise);
+}
+
+const std::vector<float>& SoundPlayer::loopOf(Noise noise) {
+	std::vector<float>& loop = m_loops[static_cast<std::size_t>(noise)];
+	if (loop.empty()) {
+		loop = makeNoise(noise);
+	}
+	return loop;
+}
+
 void SoundPlayer::updateAmbience(const Ambience& ambience) {
 	// Mientras persiguen al jugador, la música baja: lo que importa es oír por dónde vienen. Y si alguien habla, también.
 	const bool isQuieter = ambience.isChased || SDL_GetAudioStreamQueued(m_speech) > 0;
@@ -546,7 +559,20 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 	const auto isQuiet = [](const Ambience& a) {
 		return std::max({a.guards.left, a.guards.right, a.exit.left, a.exit.right, a.fire.left, a.fire.right, a.toxic.left, a.toxic.right, a.gas.left, a.gas.right, a.isMasked ? 1.0 : 0.0, a.fountain.left, a.fountain.right, a.current.left, a.current.right, a.lamps.left, a.lamps.right, a.cables.hearing.left, a.cables.hearing.right, a.echo, a.isUnderwater ? 1.0 : 0.0}) < kSilence;
 	};
-	if (isQuiet(ambience) && isQuiet(m_current) && m_urgency < kSilence && m_depth < kSilence && m_mask < kSilence && m_echoLeft <= 0) {
+	// De los sonidos del nivel, solo los que se oyen o se están yendo. El que empieza, lo hace desde el principio.
+	std::vector<std::size_t> playing;
+	for (std::size_t noise = 0; noise < ambience.noises.size(); ++noise) {
+		const bool wasPlaying = m_current.noises[noise].left + m_current.noises[noise].right > kSilence;
+		if (wasPlaying || ambience.noises[noise].left + ambience.noises[noise].right > kSilence) {
+			playing.push_back(noise);
+			m_loopAt[noise] = wasPlaying ? m_loopAt[noise] : 0;
+			if (!wasPlaying && (noise == static_cast<std::size_t>(Noise::Bell) || noise == static_cast<std::size_t>(Noise::Thunder))) {
+				m_current.noises[noise] = ambience.noises[noise]; // un golpe no puede entrar poco a poco
+			}
+			loopOf(static_cast<Noise>(noise));
+		}
+	}
+	if (playing.empty() && isQuiet(ambience) && isQuiet(m_current) && m_urgency < kSilence && m_depth < kSilence && m_mask < kSilence && m_echoLeft <= 0) {
 		return;
 	}
 	// Se tienen siempre preparadas unas ocho centésimas de segundo: menos se cortaría entre fotogramas,
@@ -556,6 +582,7 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 		return;
 	}
 	constexpr double kApproach = 1.0 / (0.06 * kRate); // tarda unas seis centésimas en llegar a lo pedido
+	constexpr double kDrift = 1.0 / (0.25 * kRate);	 // y los del nivel, algo más: al entrar en una zona no aparecen de golpe
 	const auto approach = [](double& value, double goal) { value += (goal - value) * kApproach; };
 	std::vector<float> samples;
 	samples.reserve(static_cast<std::size_t>(missing) * 2);
@@ -647,8 +674,20 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 		const double cables = 0.5 * noise * m_spark * m_spark + arc;
 		const double water = m_depth * (2.6 * m_rumble[1] * (0.8 + 0.2 * std::sin(kTurn * 0.4 * m_exitTime)) + bubble);
 
-		const double left = hum * m_current.guards.left + song * m_current.exit.left + fire * m_current.fire.left + slime * m_current.toxic.left + hiss * m_current.gas.left + fountain * m_current.fountain.left + rapids * m_current.current.left + lamps * m_current.lamps.left + cables * m_current.cables.hearing.left + air + breath + water + m_echo[0][m_echoAt];
-		const double right = hum * m_current.guards.right + song * m_current.exit.right + fire * m_current.fire.right + slime * m_current.toxic.right + hiss * m_current.gas.right + fountain * m_current.fountain.right + rapids * m_current.current.right + lamps * m_current.lamps.right + cables * m_current.cables.hearing.right + air + breath + water + m_echo[1][m_echoAt];
+		double levelLeft = 0;
+		double levelRight = 0;
+		for (const std::size_t noise : playing) {
+			Hearing& heard = m_current.noises[noise];
+			heard.left += (ambience.noises[noise].left - heard.left) * kDrift;
+			heard.right += (ambience.noises[noise].right - heard.right) * kDrift;
+			const float value = m_loops[noise][m_loopAt[noise]];
+			levelLeft += value * heard.left;
+			levelRight += value * heard.right;
+			m_loopAt[noise] = (m_loopAt[noise] + 1) % m_loops[noise].size();
+		}
+
+		const double left = levelLeft + hum * m_current.guards.left + song * m_current.exit.left + fire * m_current.fire.left + slime * m_current.toxic.left + hiss * m_current.gas.left + fountain * m_current.fountain.left + rapids * m_current.current.left + lamps * m_current.lamps.left + cables * m_current.cables.hearing.left + air + breath + water + m_echo[0][m_echoAt];
+		const double right = levelRight + hum * m_current.guards.right + song * m_current.exit.right + fire * m_current.fire.right + slime * m_current.toxic.right + hiss * m_current.gas.right + fountain * m_current.fountain.right + rapids * m_current.current.right + lamps * m_current.lamps.right + cables * m_current.cables.hearing.right + air + breath + water + m_echo[1][m_echoAt];
 		samples.push_back(static_cast<float>(left));
 		samples.push_back(static_cast<float>(right));
 		m_echo[0][m_echoAt] = 0;
@@ -663,9 +702,13 @@ void SoundPlayer::setMusicVolume(int volume) {
 	m_musicVolume = volume / 10.0; // se aplica en updateAmbience
 }
 
-void SoundPlayer::setMusic(MusicStyle style, const std::string& seed) {
+void SoundPlayer::setMusic(std::optional<MusicStyle> style, const std::string& seed) {
+	m_music.setSilent(!style);
+	if (!style) {
+		return;
+	}
 	SDL_LockAudioStream(m_musicStream);
-	m_music.choose(style, seed);
+	m_music.choose(*style, seed);
 	SDL_UnlockAudioStream(m_musicStream);
 }
 

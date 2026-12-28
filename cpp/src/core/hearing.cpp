@@ -15,6 +15,7 @@ constexpr double kFireRange = 5; // y el agua tóxica y el gas
 constexpr double kFountainRange = 9;
 constexpr double kLampRange = 4;
 constexpr double kCableRange = 7;
+constexpr double kAmbienceLoudness = 0.45; // en cada oído, lo que se oye por toda una zona
 // Lo que se carga a un oído un sonido que viene justo de su lado. Con 1, el otro no oiría nada.
 constexpr double kSideShare = 0.85;
 
@@ -144,6 +145,25 @@ CableHearing hearCables(const Session& session) {
 	}
 	total.hearing = {std::min(total.hearing.left, 1.0), std::min(total.hearing.right, 1.0)};
 	return total;
+}
+
+std::array<Hearing, kNoiseCount> hearNoises(const Session& session, double seconds) {
+	const Blueprint& plan = session.blueprint();
+	std::array<Hearing, kNoiseCount> heard = {};
+	const auto add = [&](Noise noise, const Hearing& one) {
+		Hearing& loudest = heard[static_cast<std::size_t>(noise)];
+		loudest = one.left + one.right > loudest.left + loudest.right ? one : loudest;
+	};
+	if (const Noise ambience = plan.ambiences[session.currentCell()]; ambience != Noise::None) {
+		add(ambience, {kAmbienceLoudness, kAmbienceLoudness});
+	}
+	for (const SoundPlan& sound : plan.sounds) {
+		if (const double power = noisePowerAt(sound, seconds); power > 0) {
+			const Hearing one = hearPoint(session, session.layout(), centerOf(session.layout().cellOf(sound.cell)), sound.range);
+			add(sound.noise, {power * one.left, power * one.right});
+		}
+	}
+	return heard;
 }
 
 double measureEcho(const Session& session) {

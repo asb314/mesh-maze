@@ -93,6 +93,11 @@ constexpr const char* kSurvivorLegend = "# Y someone trapped: the exit stays clo
 constexpr const char* kCameraLegend = "# w a security camera on the ceiling: it calls every guard if it sees you.\n";
 constexpr const char* kMaskLegend = "# m a gas mask; if there is gas and no mask in the drawing, you carry it from the start.\n";
 constexpr const char* kCableLegend = "# k a broken cable on the ceiling: every few seconds it gives a shock, and over a pond, to all the water.\n";
+constexpr const char* kMusicLegend = "# music: silence, heavy, thrash, doom or calm, and which song of that style, from 1 to 9. Without it, the player's style.\n";
+constexpr const char* kTuneLegend = "# music 1: another one in some cells of floor 1: s silence, h heavy, t thrash, d doom, c calm; . the one of the level.\n";
+constexpr const char* kSoundLegend =
+	"# sounds: wind, rain, thunder, waves, dripping, machine, clock, bell, birds or crickets; its cell (column, floor, row), from how many steps it is heard and, if it only sounds now and then, 'sometimes'.\n";
+constexpr const char* kAmbienceLegend = "# ambience: what is heard all over a cell: w wind, r rain, t thunder, v waves, d dripping, m machine, k clock, b bell, i birds, c crickets; . nothing.\n";
 constexpr const char* kLandLegend = "# land: meadow, coast, farm, jungle or snow: what the fields and the landscape are like. Without it, meadow.\n";
 constexpr const char* kLandNames[] = {"meadow", "coast", "farm", "jungle", "snow"}; // en el orden de Land
 static_assert(std::size(kLandNames) == kLandCount);
@@ -118,6 +123,16 @@ static_assert(std::size(kPropNames) == kPropKindCount);
 constexpr const char* kCharacterNames[] = {"explorer", "robot", "critter"}; // en el de CharacterKind
 static_assert(std::size(kCharacterNames) == kCharacterKindCount);
 constexpr const char* kWallNames[] = {"east", "west", "up", "down", "south", "north"}; // en el de Direction
+
+constexpr const char* kTuneNames[] = {"", "silence", "heavy", "thrash", "doom", "calm"}; // en el orden de Tune
+static_assert(std::size(kTuneNames) == kTuneCount);
+constexpr char kTuneLetters[] = {'.', 's', 'h', 't', 'd', 'c'};
+static_assert(std::size(kTuneLetters) == kTuneCount);
+constexpr const char* kNoiseNames[] = {"", "wind", "rain", "thunder", "waves", "dripping", "machine", "clock", "bell", "birds", "crickets"}; // en el de Noise
+static_assert(std::size(kNoiseNames) == kNoiseCount);
+constexpr char kNoiseLetters[] = {'.', 'w', 'r', 't', 'v', 'd', 'm', 'k', 'b', 'i', 'c'};
+static_assert(std::size(kNoiseLetters) == kNoiseCount);
+constexpr const char* kRareMark = "sometimes";
 
 constexpr char kPlainDoor = 'D'; // una puerta sin llave; las de color son A, B y C
 static_assert(kPlainDoor >= 'A' + kMaxDoors);
@@ -321,6 +336,9 @@ struct Reader {
 	std::map<int, Block> gases;		// y las del gas
 	std::map<int, Block> waters;	// y las del agua
 	std::map<int, Block> currents;	// y las de sus corrientes
+	std::map<int, Block> tunes;		// y las de la música
+	std::map<int, Block> ambiences; // y las de lo que se oye
+	std::optional<Block> sounds;
 	std::optional<Block> props;
 	std::optional<Block> characters;
 	std::map<int, Line> patrols;	// la ronda de cada vigilante, sin interpretar aún
@@ -343,6 +361,8 @@ struct Reader {
 	Cell readCell(std::string text, int line, const char* problem) const;
 	void readProps(const Block& block);
 	void readCharacters(const Block& block);
+	void readMusic(const std::string& text, int line);
+	void readSounds(const Block& block);
 	void readGuards();
 	void readLevers(const Line& line, bool LockPlan::*mark);
 	void readRafts();
@@ -392,13 +412,13 @@ void Reader::readLines(const std::string& text) {
 		std::string name;
 		std::string floor;
 		words >> name >> floor;
-		if ((line == "objects" && !props) || (line == "characters" && !characters)) {
-			std::optional<Block>& list = line == "objects" ? props : characters;
+		if ((line == "objects" && !props) || (line == "characters" && !characters) || (line == "sounds" && !sounds)) {
+			std::optional<Block>& list = line == "objects" ? props : line == "characters" ? characters : sounds;
 			list = Block{number, {}};
 			block = &*list;
 			continue;
 		}
-		std::map<int, Block>* const blocks = name == "floor" ? &floors : name == "walls" ? &materials : name == "lights" ? &lights : name == "ground" ? &grounds : name == "fog" ? &fogs : name == "gas" ? &gases : name == "water" ? &waters : name == "current" ? &currents : name == "ceiling" ? &ceilings : nullptr;
+		std::map<int, Block>* const blocks = name == "floor" ? &floors : name == "walls" ? &materials : name == "lights" ? &lights : name == "ground" ? &grounds : name == "fog" ? &fogs : name == "gas" ? &gases : name == "water" ? &waters : name == "current" ? &currents : name == "ceiling" ? &ceilings : name == "music" ? &tunes : name == "ambience" ? &ambiences : nullptr;
 		if (!blocks) {
 			fail(number, tr("'{}' is not understood", line));
 		}
@@ -434,6 +454,8 @@ void Reader::readValue(const std::string& name, const std::string& value, int li
 		const int number = readNumber(trim(name.substr(name.find(' '))), line);
 		patrols[number] = {line, value};
 		guardKinds[number] = static_cast<GuardKind>(found - kGuardNames);
+	} else if (name == "music") {
+		readMusic(value, line);
 	} else if (name == "skill") {
 		blueprint.skill = readSkill(value, line);
 	} else if (name == "levers") {
@@ -495,6 +517,8 @@ void Reader::readSize() {
 	blueprint.currents = empty.currents;
 	blueprint.crushers = empty.crushers;
 	blueprint.lows = empty.lows;
+	blueprint.tunes = empty.tunes;
+	blueprint.ambiences = empty.ambiences;
 }
 
 void Reader::putDoor(char letter, int cell, int direction, int line) {
@@ -759,6 +783,56 @@ void Reader::readProps(const Block& block) {
 	blueprint.props = props;
 }
 
+// La música del nivel: su estilo y, si se quiere una canción concreta, su número.
+void Reader::readMusic(const std::string& text, int line) {
+	std::istringstream words(text);
+	std::string style;
+	std::string song;
+	words >> style >> song;
+	const auto found = std::find(std::begin(kTuneNames), std::end(kTuneNames), style);
+	if (style.empty() || found == std::end(kTuneNames)) {
+		fail(line, tr("music is 'silence', 'heavy', 'thrash', 'doom' or 'calm'"));
+	}
+	blueprint.music = static_cast<Tune>(found - std::begin(kTuneNames));
+	blueprint.song = song.empty() ? 0 : readNumber(song, line);
+	if (!song.empty() && (blueprint.song < 1 || blueprint.song > kSongCount)) {
+		fail(line, tr("songs go from 1 to {}", kSongCount));
+	}
+}
+
+void Reader::readSounds(const Block& block) {
+	for (const auto& [number, line] : block.lines) {
+		std::istringstream words(line);
+		std::string kind;
+		std::string cell;
+		std::string range;
+		std::string mark;
+		words >> kind >> cell >> range >> mark;
+		if (std::string rest; words >> rest || (!mark.empty() && mark != kRareMark)) {
+			fail(number, tr("'{}' is not understood", rest.empty() ? mark : rest));
+		}
+		const auto found = std::find(std::begin(kNoiseNames), std::end(kNoiseNames), kind);
+		if (found == std::end(kNoiseNames)) {
+			fail(number, tr("'{}' is not understood", kind));
+		}
+		SoundPlan sound;
+		sound.noise = static_cast<Noise>(found - std::begin(kNoiseNames));
+		sound.cell = blueprint.layout.indexOf(readCell(cell, number, tr("that sound is outside the maze")));
+		sound.range = readNumber(range, number);
+		sound.isRare = !mark.empty();
+		if (sound.range < 1 || sound.range > kLongestReach) {
+			fail(number, tr("a sound is heard from 1 to {} steps away", kLongestReach));
+		}
+		if (std::any_of(blueprint.sounds.begin(), blueprint.sounds.end(), [&](const SoundPlan& other) { return other.cell == sound.cell; })) {
+			fail(number, tr("there is already a sound in that cell"));
+		}
+		if (static_cast<int>(blueprint.sounds.size()) == kMaxSounds) {
+			fail(number, tr("there can be up to {} sounds", kMaxSounds));
+		}
+		blueprint.sounds.push_back(sound);
+	}
+}
+
 void Reader::readCharacters(const Block& block) {
 	std::vector<CharacterPlan> characters;
 	for (const auto& [number, line] : block.lines) {
@@ -1009,6 +1083,11 @@ std::string makeFileName(const std::string& levelName) {
 
 std::string levelIdOf(const Blueprint& blueprint) {
 	Blueprint content = blueprint;
+	content.music = Tune::Usual; // lo que se oye no cambia la partida
+	content.song = 0;
+	content.tunes.assign(content.tunes.size(), Tune::Usual);
+	content.ambiences.assign(content.ambiences.size(), Noise::None);
+	content.sounds.clear();
 	content.name.clear();
 	content.author.clear();
 	content.tip.clear();
@@ -1056,6 +1135,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	text << (blueprint.hasCurrents() ? kCurrentLegend : "") << (blueprint.hasCrushers() ? kCeilingLegend : "") << (blueprint.hasLows() ? kLowLegend : "") << (isAllLit ? "" : kLightLegend) << (hasFlicker ? kFlickerLegend : "") << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (hasMirrors ? kMirrorLegend : "") << (hasNewProps ? kCastlePropLegend : "") << (hasLandProps ? kLandPropLegend : "") << (blueprint.characters ? kCharacterLegend : "");
 	const bool hasNewWalls = std::any_of(blueprint.materials.begin(), blueprint.materials.end(), [](Material material) { return material > Material::Mixed; });
 	text << (hasNewWalls ? kCastleLegend : "") << (blueprint.land != Land::Meadow ? kLandLegend : "");
+	text << (blueprint.music != Tune::Usual ? kMusicLegend : "") << (blueprint.hasTunes() ? kTuneLegend : "") << (blueprint.sounds.empty() ? "" : kSoundLegend) << (blueprint.hasAmbiences() ? kAmbienceLegend : "");
 	text << "name: " << blueprint.name << '\n';
 	if (!blueprint.author.empty()) {
 		text << "author: " << blueprint.author << '\n';
@@ -1072,6 +1152,9 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	}
 	if (blueprint.land != Land::Meadow) {
 		text << "land: " << kLandNames[static_cast<int>(blueprint.land)] << '\n';
+	}
+	if (blueprint.music != Tune::Usual) {
+		text << "music: " << kTuneNames[static_cast<int>(blueprint.music)] << (blueprint.song > 0 ? " " + std::to_string(blueprint.song) : "") << '\n';
 	}
 	if (blueprint.cleverGuards) {
 		text << "clever: yes\n";
@@ -1141,6 +1224,20 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 		text << "\nceiling " << floor + 1 << '\n';
 		writeLetters(text, maze, floor, [&](int cell) { return kCeilingLetters[blueprint.crushers[cell] ? 1 : blueprint.lows[cell] ? 2 : 0]; });
 	}
+	for (int floor = 0; floor < maze.size[1] && blueprint.hasTunes(); ++floor) {
+		text << "\nmusic " << floor + 1 << '\n';
+		writeLetters(text, maze, floor, [&](int cell) { return kTuneLetters[static_cast<int>(blueprint.tunes[cell])]; });
+	}
+	for (int floor = 0; floor < maze.size[1] && blueprint.hasAmbiences(); ++floor) {
+		text << "\nambience " << floor + 1 << '\n';
+		writeLetters(text, maze, floor, [&](int cell) { return kNoiseLetters[static_cast<int>(blueprint.ambiences[cell])]; });
+	}
+	if (!blueprint.sounds.empty()) {
+		text << "\nsounds\n";
+		for (const SoundPlan& sound : blueprint.sounds) {
+			text << kNoiseNames[static_cast<int>(sound.noise)] << ' ' << nameCell(maze, sound.cell) << ' ' << sound.range << (sound.isRare ? std::string(" ") + kRareMark : "") << '\n';
+		}
+	}
 	if (blueprint.props) {
 		text << "\nobjects\n";
 		for (const Prop& prop : *blueprint.props) {
@@ -1200,6 +1297,15 @@ std::optional<Blueprint> readBlueprint(const std::string& text, std::string& err
 				reader.blueprint.crushers[cell] = reader.blueprint.crushers[cell] || heights[cell] == 1;
 				reader.blueprint.lows[cell] = reader.blueprint.lows[cell] || heights[cell] == 2;
 			}
+		}
+		for (const auto& [number, block] : reader.tunes) {
+			reader.readLetters(number - 1, block, kTuneLetters, reader.blueprint.tunes);
+		}
+		for (const auto& [number, block] : reader.ambiences) {
+			reader.readLetters(number - 1, block, kNoiseLetters, reader.blueprint.ambiences);
+		}
+		if (reader.sounds) {
+			reader.readSounds(*reader.sounds);
 		}
 		if (reader.props) {
 			reader.readProps(*reader.props);

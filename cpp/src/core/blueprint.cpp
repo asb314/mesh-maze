@@ -344,6 +344,14 @@ bool Blueprint::hasLows() const {
 	return std::find(lows.begin(), lows.end(), true) != lows.end();
 }
 
+bool Blueprint::hasTunes() const {
+	return std::any_of(tunes.begin(), tunes.end(), [](Tune tune) { return tune != Tune::Usual; });
+}
+
+bool Blueprint::hasAmbiences() const {
+	return std::any_of(ambiences.begin(), ambiences.end(), [](Noise noise) { return noise != Noise::None; });
+}
+
 bool Blueprint::isTaken(int cell) const {
 	return hasTeleport(cell) || cell == layout.start || cell == layout.exit || cell == secretExit || cell == flashlight || std::find(crystals.begin(), crystals.end(), cell) != crystals.end() ||
 		   std::any_of(locks.begin(), locks.end(), [&](const LockPlan& lock) { return lock.keyCell == cell; }) ||
@@ -563,6 +571,8 @@ Blueprint createBlueprint(const Level& level) {
 	blueprint.currents.assign(maze.links.size(), -1);
 	blueprint.crushers.assign(maze.links.size(), false);
 	blueprint.lows.assign(maze.links.size(), false);
+	blueprint.tunes.assign(maze.links.size(), Tune::Usual);
+	blueprint.ambiences.assign(maze.links.size(), Noise::None);
 	blueprint.doors = placeDoors(blueprint, level.plainDoors);
 	blueprint.crystals = placeCrystals(blueprint, level.crystals);
 	blueprint.guards = placeGuards(maze, guards);
@@ -631,6 +641,8 @@ Blueprint createEmptyBlueprint(const Cell& size) {
 	blueprint.currents.assign(blueprint.layout.links.size(), -1);
 	blueprint.crushers.assign(blueprint.layout.links.size(), false);
 	blueprint.lows.assign(blueprint.layout.links.size(), false);
+	blueprint.tunes.assign(blueprint.layout.links.size(), Tune::Usual);
+	blueprint.ambiences.assign(blueprint.layout.links.size(), Noise::None);
 	return blueprint;
 }
 

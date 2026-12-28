@@ -365,6 +365,9 @@ void App::buildOptionsMenu() {
 		{tr("Music style"), {}, nameStyle(settings.musicStyle), apply([](Settings& s, int step) {
 			 s.musicStyle = cycle(s.musicStyle, step, kMusicStyleCount);
 		 })},
+		{tr("Music chosen by each level"), {}, yesOrNo(settings.levelMusic), apply([](Settings& s, int) {
+			 s.levelMusic = !s.levelMusic;
+		 })},
 		{tr("Voices"), {}, yesOrNo(settings.voices), apply([](Settings& s, int) {
 			 s.voices = !s.voices;
 		 })},

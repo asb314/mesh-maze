@@ -2403,6 +2403,10 @@ ceiling 2
 .....v.....
 ...........
 
+sounds
+machine 5,1,4 8
+machine 8,2,4 8
+
 objects
 barrel 1,1,7 west 1
 crate 2,1,7 north 2
@@ -2608,6 +2612,10 @@ current 1
 ....^<<<<...
 ............
 
+sounds
+dripping 7,1,4 8
+dripping 4,2,4 8
+
 objects
 crate 1,2,1 north 6
 crate 2,2,1 north 2
@@ -2734,6 +2742,9 @@ lights 2
 ------------
 ------------
 ------------
+
+sounds
+dripping 3,1,4 8
 
 objects
 crate 7,1,1 north 3
@@ -3258,6 +3269,10 @@ fog 8
 ...
 ...
 
+sounds
+waves 2,1,2 8
+wind 2,8,2 8
+
 objects
 barrel 1,1,1 north 6
 barrel 1,7,1 north 3
@@ -3443,6 +3458,10 @@ ceiling 2
 ....v....
 .........
 .......v.
+
+sounds
+clock 3,1,5 8
+clock 9,1,5 8
 
 objects
 barrel 1,1,1 west 5
@@ -4050,6 +4069,9 @@ gas 5
 .......
 .......
 
+sounds
+machine 4,3,4 16
+
 objects
 barrel 1,1,1 west 1
 crate 6,1,1 north 1
@@ -4369,6 +4391,12 @@ water 2
 ...............
 ...............
 
+sounds
+dripping 7,1,7 8
+birds 8,2,11 8
+birds 2,2,4 8
+wind 9,5,4 8
+
 objects
 sconce 10,1,3 south 1
 sconce 8,1,3 south 2
@@ -4668,6 +4696,10 @@ AAAAAAAAAAAAA
 AAAAAAAAAAAAA
 AAAAAAAAAAAAA
 
+sounds
+birds 4,1,4 8
+bell 12,4,6 16 sometimes
+
 objects
 hay 10,1,10 south 5
 hay 12,1,9 north 2
@@ -4811,6 +4843,7 @@ name: The cemetery
 tip: The crypts are joined under the ground, and what lives there is afraid of the light. Not all the graves are asleep.
 seed: h51
 gravity: yes
+music: doom
 clever: yes
 guard 1: route 6,2,6 6,2,9 6,2,6 12,2,6 1,2,6
 spider 2: route 8,1,6 11,1,8 9,1,10 6,1,8
@@ -4953,6 +4986,12 @@ fog 2
 ............
 ............
 ............
+
+sounds
+dripping 7,1,6 8
+crickets 4,2,9 8
+wind 9,2,3 8
+bell 7,2,7 16 sometimes
 
 objects
 sconce 6,2,2 west 1
@@ -5475,6 +5514,10 @@ water 5
 .............
 .............
 
+sounds
+wind 7,1,6 16
+wind 8,4,6 8
+
 objects
 sconce 3,3,9 west 1
 sconce 4,2,6 west 1
@@ -5785,6 +5828,10 @@ AAAAAAAAAAAA
 AAAAAAAAAAAA
 AAAAAAAAAAAA
 AAAAAAAAAAAA
+
+sounds
+birds 6,1,7 8
+bell 10,4,1 16 sometimes
 
 objects
 shelf 11,1,5 south 2
@@ -6540,6 +6587,11 @@ water 5
 ................
 ................
 
+sounds
+waves 10,1,7 16
+waves 8,3,10 8
+bell 8,4,7 8 sometimes
+
 objects
 prow 8,2,2 north 6
 prow 13,2,3 north 2
@@ -7066,6 +7118,11 @@ ceiling 5
 .................
 .................
 .................
+
+sounds
+birds 12,1,7 8
+crickets 16,1,2 8
+machine 7,2,7 8
 
 objects
 sails 8,4,7 south 1
@@ -7664,6 +7721,10 @@ fog 6
 ...............
 ...............
 ...............
+
+sounds
+wind 8,3,7 8
+wind 8,5,4 16
 
 objects
 snowman 7,1,12 south 2
@@ -8302,6 +8363,11 @@ current 5
 ...............
 ...............
 
+sounds
+dripping 9,1,9 8
+crickets 4,2,12 8
+birds 11,2,11 8
+
 objects
 statue 4,2,8 north 2
 statue 7,3,7 north 1
@@ -8663,6 +8729,10 @@ ceiling 3
 ...........
 ...........
 
+sounds
+machine 6,1,5 8
+wind 6,3,5 8
+
 objects
 sconce 3,2,3 south 1
 shelf 1,2,3 west 1
@@ -8990,6 +9060,10 @@ MMAAAAAAA
 AAAAAAAAA
 AAAAAAAAA
 AAAAAAAAA
+
+sounds
+machine 4,1,4 4
+wind 4,6,4 8
 
 objects
 tree 4,1,1 east 7
@@ -9353,6 +9427,11 @@ water 6
 ...........
 ...........
 
+sounds
+waves 6,1,5 16
+machine 6,3,5 8
+wind 7,5,5 8
+
 objects
 lamp 9,5,3 up 1
 crate 4,4,2 east 4
@@ -9598,6 +9677,9 @@ ceiling 3
 .............
 .............
 .............
+
+sounds
+dripping 7,1,5 8
 
 objects
 lamp 13,3,8 up 1
@@ -9995,6 +10077,9 @@ lights 5
 ............
 ............
 
+sounds
+crickets 7,1,5 8
+
 objects
 mirror 4,1,3 east 1
 mirror 3,1,4 north 1
@@ -10265,6 +10350,9 @@ ceiling 3
 ............
 ............
 ............
+
+sounds
+machine 7,1,5 16
 
 objects
 bush 3,1,1 east 1
@@ -10717,6 +10805,9 @@ fog 7
 .........
 .........
 
+sounds
+wind 5,7,5 8
+
 objects
 bush 4,1,1 north 3
 bush 7,1,1 west 3
@@ -11073,6 +11164,10 @@ ceiling 3
 .............
 .............
 .............
+
+sounds
+birds 6,1,4 8
+birds 11,1,7 8
 
 objects
 tree 2,1,1 north 1
@@ -11669,6 +11764,10 @@ ceiling 7
 ..........
 ..........
 
+sounds
+machine 6,4,5 16
+wind 6,7,5 8
+
 objects
 lamp 9,7,3 up 1
 bush 5,7,1 north 6
@@ -12047,6 +12146,9 @@ ground 3
 .......~....
 ............
 
+sounds
+wind 5,3,6 8
+
 objects
 tree 3,2,1 north 1
 vase 5,2,1 east 2
@@ -12281,6 +12383,10 @@ water 2
 ....xxxxxxx..
 .............
 .............
+
+sounds
+machine 4,1,4 8
+machine 10,2,4 8
 
 objects
 barrel 12,1,5 east 2
@@ -12626,6 +12732,11 @@ water 5
 ............
 ............
 ............
+
+sounds
+dripping 7,1,5 8
+birds 3,2,9 8
+bell 6,5,9 16 sometimes
 
 objects
 statue 8,4,4 south 1

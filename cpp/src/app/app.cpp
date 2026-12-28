@@ -98,7 +98,7 @@ void App::applySettings() {
 	setLanguage(m_progress.settings.language);
 	m_sounds.setVolume(m_progress.settings.volume);
 	m_sounds.setMusicVolume(m_progress.settings.music);
-	m_sounds.setMusic(m_progress.settings.musicStyle, m_song);
+	applyMusic();
 	m_gamepad.swapSticks(m_progress.settings.swapSticks);
 	applyGraphics();
 }
@@ -317,7 +317,16 @@ void App::prepareSession(const Blueprint& blueprint, int players, int me, const 
 	m_session = std::make_unique<Session>(blueprint, players, rules);
 	m_session->watch(me);
 	m_song = blueprint.seed;
-	m_sounds.setMusic(m_progress.settings.musicStyle, m_song);
+	m_tune = blueprint.tuneAt(m_session->currentCell());
+	m_tuneSong = blueprint.song;
+	m_tuneSince = 0;
+	applyMusic();
+	for (const SoundPlan& sound : blueprint.sounds) {
+		m_sounds.prepare(sound.noise);
+	}
+	for (const Noise noise : blueprint.ambiences) {
+		m_sounds.prepare(noise);
+	}
 	raiseWalls(*m_session);
 	m_raisedRevision = -1;
 	m_mapLook = {0.55, mapPitchFor(m_session->maze())};
@@ -948,8 +957,43 @@ void App::playRecordings(const std::vector<GameEvent>& events, double seconds) {
 	}
 }
 
+// La música que pide el sitio en el que se está, si pide alguna y se quiere; si no, la del estilo elegido.
+void App::applyMusic() {
+	const Settings& settings = m_progress.settings;
+	if (m_tune == Tune::Usual || !(settings.levelMusic || isEditing())) {
+		m_sounds.setMusic(settings.musicStyle, m_song);
+	} else if (m_tune == Tune::Silence) {
+		m_sounds.setMusic(std::nullopt, m_song);
+	} else {
+		m_sounds.setMusic(styleOf(m_tune), m_tuneSong > 0 ? "song " + std::to_string(m_tuneSong) : m_song);
+	}
+}
+
+// Al cruzar a una zona con otra música espera un momento: si se anda por el borde, no cambia a cada paso.
+void App::updateMusic() {
+	constexpr double kWait = 0.7;
+	Tune wanted = m_session ? m_tune : Tune::Usual;
+	int song = m_session ? m_tuneSong : 0;
+	if (isEditing()) {
+		wanted = m_editor->tune();
+		song = m_editor->blueprint().song;
+	} else if (m_session && (m_screen == Screen::Playing || m_screen == Screen::Map)) {
+		const Tune here = m_session->blueprint().tuneAt(m_session->currentCell());
+		const double age = m_session->age();
+		m_tuneSince = here == m_tune || age < m_tuneSince ? age : m_tuneSince;
+		wanted = age - m_tuneSince < kWait ? m_tune : here;
+		song = m_session->blueprint().song;
+	}
+	if (wanted != m_tune || song != m_tuneSong) {
+		m_tune = wanted;
+		m_tuneSong = song;
+		applyMusic();
+	}
+}
+
 // Lo que se oye alrededor del jugador. En los menús y en pausa, solo queda la música.
 void App::updateAmbience() {
+	updateMusic();
 	Ambience ambience;
 	const bool isRunning = !(m_replay && (m_isReplayPaused || m_replay->isOver()));
 	if ((m_screen == Screen::Playing || m_screen == Screen::Map) && isRunning) {
@@ -969,9 +1013,13 @@ void App::updateAmbience() {
 			ambience.areLampsStarting = false;
 		}
 		ambience.cables = hearCables(*m_session);
+		ambience.noises = hearNoises(*m_session, m_session->age());
 		ambience.isUnderwater = m_session->isInWater();
 		ambience.isDizzy = m_session->dizziness() > 0.3;
 		ambience.echo = ambience.isUnderwater ? 0 : measureEcho(*m_session);
+	}
+	if (m_screen == Screen::Editor) {
+		ambience.noises = m_editor->noises();
 	}
 	m_sounds.updateAmbience(ambience);
 }

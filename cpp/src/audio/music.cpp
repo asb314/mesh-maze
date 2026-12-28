@@ -7,6 +7,8 @@ namespace {
 constexpr double kVolumeSeconds = 0.3; // lo que tarda, más o menos, en notarse un cambio de volumen
 constexpr double kMuffleSeconds = 0.15; // y en apagarse o aclararse al cruzar la superficie del agua
 constexpr double kChangeSeconds = 0.1; // y en apagarse, para cambiar de canción
+constexpr double kHushSeconds = 0.8;	 // o para quedarse en silencio
+constexpr double kInaudible = 0.0005;
 
 } // namespace
 
@@ -35,8 +37,12 @@ void Music::render(float* samples, int count) {
 		if (m_isChanging && m_loudness < 0.001) {
 			start();
 		}
-		const double seconds = m_isChanging ? kChangeSeconds : kVolumeSeconds;
-		m_loudness += ((m_isChanging ? 0 : m_volume.load()) - m_loudness) / (seconds * kAudioRate);
+		const double seconds = m_isChanging ? kChangeSeconds : m_isSilent ? kHushSeconds : kVolumeSeconds;
+		m_loudness += ((m_isChanging || m_isSilent ? 0 : m_volume.load()) - m_loudness) / (seconds * kAudioRate);
+		if (m_isSilent && !m_isChanging && m_loudness < kInaudible) {
+			samples[2 * i] = samples[2 * i + 1] = 0; // la canción espera
+			continue;
+		}
 		double left = 0;
 		double right = 0;
 		if (m_metal) {

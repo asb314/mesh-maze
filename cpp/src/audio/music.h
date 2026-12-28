@@ -22,6 +22,8 @@ public:
 	// Cambia de canción: la de ahora se apaga y empieza la otra. Cada semilla tiene la suya; con la misma, sigue la que
 	// suena. La tranquila es una sola. No se puede llamar a la vez que a render.
 	void choose(MusicStyle style, const std::string& seed);
+	// Sin música, hasta que se diga lo contrario: se apaga poco a poco y, al volver, sigue por donde iba. Desde cualquier hilo.
+	void setSilent(bool isSilent) { m_isSilent = isSilent; }
 	// Empieza la canción elegida desde el principio, sin esperar a que se apague la de ahora. Tampoco a la vez que render.
 	void restart();
 
@@ -38,6 +40,7 @@ private:
 	std::optional<MetalTune> m_metal; // si no, suena la tranquila
 	std::atomic<float> m_volume = 0; // el pedido
 	double m_loudness = 0;			 // y el que lleva
+	std::atomic<bool> m_isSilent = false;
 	std::atomic<bool> m_isMuffled = false;
 	double m_muffle = 0;			   // de 0 a 1, lo apagada que suena ahora
 	std::array<double, 2> m_low = {0, 0}; // los graves de cada oído

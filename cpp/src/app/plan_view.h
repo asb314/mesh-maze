@@ -38,6 +38,8 @@ public:
 		bool areLampsBright = false;
 		std::vector<CharacterPlan> characters; // los personajes, igual que los objetos
 		bool areCharactersBright = false;
+		std::optional<SoundOption> sounds; // con la herramienta de los sonidos, lo que pone: solo entonces se ven del todo
+		std::vector<bool> heard;		   // hasta dónde se oye el que se señala
 		// Solo en el mapa de una partida:
 		const Session* session = nullptr; // de aquí sale lo que ha descubierto y por dónde ha pasado; en el editor, vacío
 		bool isRestShown = false;		  // lo que no ha descubierto, en gris; si no, no sale
@@ -63,6 +65,7 @@ private:
 	void drawTrail(Canvas& canvas, const Maze& maze, int floor, const std::vector<int>& cells, Rgba color) const;
 	void drawPatrol(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
 	void drawProps(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;
+	void drawSounds(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
 	void drawCharacters(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;
 	void drawDoor(Canvas& canvas, const Maze& maze, int floor, int cell, int direction, const Rgba& color, int lock = -1) const; // `lock`, si es una de color: también se ve su forma
 	void drawWindows(Canvas& canvas, const Blueprint& plan, int floor) const;

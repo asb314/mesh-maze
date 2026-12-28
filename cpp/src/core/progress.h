@@ -6,6 +6,7 @@
 #include "core/language.h"
 #include "core/level.h"
 #include "core/skill.h"
+#include "core/soundscape.h"
 #include "core/versus.h"
 
 #include <map>
@@ -17,10 +18,6 @@ namespace meshmaze {
 // Cómo se ven las paredes. Se cambia en plena partida con la V.
 enum class WallView { Mesh, Solid, Doom };
 inline constexpr int kWallViewCount = 3;
-
-// Los estilos de la música de fondo.
-enum class MusicStyle { Heavy, Thrash, Doom, Calm };
-inline constexpr int kMusicStyleCount = 4;
 
 struct Settings {
 	int volume = 7;		  // de todo el sonido, de 0 a 10
@@ -58,6 +55,7 @@ struct Settings {
 	// Con qué se maneja.
 	Controls controls = {};
 	bool swapSticks = false; // en el mando, andar con la palanca derecha y mirar con la izquierda
+	bool levelMusic = true;	 // si un nivel pide una música, o silencio, hacerle caso; si no, siempre la del estilo elegido
 };
 // Lo que se puede elegir de lo que no vale cualquier número.
 inline constexpr int kResolutions[] = {50, 60, 70, 80, 90, 100, 125, 150};

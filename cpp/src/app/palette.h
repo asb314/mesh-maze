@@ -197,6 +197,31 @@ inline constexpr Rgba kCharacters[] = {
 };
 static_assert(std::size(kCharacters) == kCharacterKindCount);
 
+// Los sonidos de un nivel, en el orden de Noise, y sus músicas, en el de Tune. En el editor.
+inline constexpr Rgba kNoises[] = {
+	{0.3f, 0.33f, 0.4f},
+	{0.72f, 0.86f, 0.9f},
+	{0.3f, 0.55f, 1.0f},
+	{0.75f, 0.6f, 1.0f},
+	{0.15f, 0.75f, 0.8f},
+	{0.35f, 0.85f, 1.0f},
+	{0.95f, 0.55f, 0.2f},
+	{0.8f, 0.68f, 0.5f},
+	{1.0f, 0.82f, 0.3f},
+	{0.5f, 0.95f, 0.4f},
+	{0.62f, 0.7f, 0.2f},
+};
+static_assert(std::size(kNoises) == kNoiseCount);
+inline constexpr Rgba kTunes[] = {
+	{0.3f, 0.33f, 0.4f},
+	{0.62f, 0.66f, 0.76f},
+	{1.0f, 0.35f, 0.25f},
+	{1.0f, 0.7f, 0.2f},
+	{0.68f, 0.38f, 1.0f},
+	{0.35f, 0.85f, 0.75f},
+};
+static_assert(std::size(kTunes) == kTuneCount);
+
 // En los menús y el marcador.
 inline constexpr Rgba kText = {0.9f, 0.93f, 1.0f};
 inline constexpr Rgba kTextDim = {0.58f, 0.64f, 0.78f};

@@ -3,6 +3,7 @@
 #include "app/plan_view.h"
 #include "core/blueprint_check.h"
 #include "core/editor.h"
+#include "core/hearing.h"
 #include "core/progress.h"
 #include "core/session.h"
 #include "render/canvas.h"
@@ -10,6 +11,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -47,6 +49,10 @@ public:
 	int revision() const { return m_editor.revision(); }
 	const Session& preview() const { return *m_preview; } // el nivel tal como está, sin empezar a jugarlo
 
+	// Lo que se oye: dentro, lo que haya donde se está; en el plano, lo que se acaba de elegir.
+	Tune tune() const;
+	std::array<Hearing, kNoiseCount> noises() const;
+
 	// Lo que ha pedido el último clic o la última tecla. Al leerlo se borra.
 	Request takeRequest() { return std::exchange(m_request, Request::None); }
 	bool isTyping() const { return m_field != Field::None; }
@@ -83,6 +89,7 @@ private:
 	void addButton(const Rect& rect, const std::string& label, std::function<void()> press, bool isOn = false, bool isEnabled = true);
 	void placeTools();
 	void placeToolOptions(float x, float y, float width);
+	void placeSoundOptions(float x, float y, float width);
 	void placeSettings(float x, float y, float width);
 	void selectTool(int tool);
 	void selectFloor(int floor);
@@ -93,6 +100,8 @@ private:
 	Spot spotInside(bool isErasing) const;
 	Scene buildInside(double time, const Settings& settings) const;
 	void markUnfinished(Scene& scene) const;
+	void markSounds(Scene& scene) const;
+	const SoundPlan* findSound(int cell) const; // el de esa celda, o nullptr
 	void showCell(int cell);
 	void showNextProblem();
 	void requestTest(bool isFromHere);
@@ -134,6 +143,8 @@ private:
 	Look m_insideLook = {};
 	bool m_hasLight = false; // y si se lleva la linterna encendida
 	int m_testCell = -1;	  // desde dónde se prueba; -1, desde el inicio
+	double m_noiseUntil = 0;	  // hasta cuándo se oye el sonido que se acaba de elegir
+	bool m_isTuneHeard = false; // la música que se oye es la que se ha elegido para una zona, y no la del nivel
 
 	float m_mouseX = -1;
 	float m_mouseY = -1;

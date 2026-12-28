@@ -34,7 +34,7 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 		return -1;
 	}
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.gases[cell] != after.gases[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell] || before.lows[cell] != after.lows[cell]) {
+		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.gases[cell] != after.gases[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell] || before.lows[cell] != after.lows[cell] || before.tunes[cell] != after.tunes[cell] || before.ambiences[cell] != after.ambiences[cell]) {
 			return cell;
 		}
 	}
@@ -58,6 +58,13 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 		for (const ItemPlan& item : *one) {
 			if (std::find(other->begin(), other->end(), item) == other->end()) {
 				return item.cell;
+			}
+		}
+	}
+	for (const auto& [one, other] : {std::pair{&after.sounds, &before.sounds}, {&before.sounds, &after.sounds}}) {
+		for (const SoundPlan& sound : *one) {
+			if (std::find(other->begin(), other->end(), sound) == other->end()) {
+				return sound.cell;
 			}
 		}
 	}
@@ -284,6 +291,10 @@ void Editor::press(const Spot& spot, bool isErasing) {
 		const bool isNew = m_guard == static_cast<int>(guards.size());
 		m_isMovingGuard = found >= 0 || (!isNew && guards[m_guard].patrol != Patrol::Route);
 	}
+	m_movingSound.reset();
+	for (const SoundPlan& other : m_blueprint.sounds) {
+		m_movingSound = other.cell == spot.cell ? std::optional(other) : m_movingSound;
+	}
 	m_movingEnd = putsTeleports() ? findTeleport(spot.cell) : -1;
 	m_isMovingDoor = tool == Tool::Lock && spot.direction >= 0;
 	m_spot = spot;
@@ -309,7 +320,7 @@ void Editor::drag(const Spot& spot) {
 	}
 	++m_revision;
 	const bool isMoving = tool == Tool::Start || tool == Tool::Exit || tool == Tool::Guard || tool == Tool::Lock || (tool == Tool::Light && light == LightOption::Flashlight) ||
-						  putsTeleports() || tool == Tool::Block;
+						  putsTeleports() || tool == Tool::Block || (tool == Tool::Sound && sound == SoundOption::Source);
 	if (isMoving && !m_isErasing) {
 		// Lo que se lleva con el ratón no debe borrar aquello por lo que pasa: se vuelve a como estaba todo
 		// y se pone en el sitio nuevo.
@@ -425,6 +436,9 @@ void Editor::apply(const Spot& spot) {
 		break;
 	case Tool::Light:
 		applyLight(spot);
+		break;
+	case Tool::Sound:
+		applySound(cell);
 		break;
 	case Tool::Block:
 		pasteBlock(plan, *m_block, pasteArea(cell).corner);
@@ -574,6 +588,29 @@ void Editor::applyLight(const Spot& spot) {
 		plan.flashlight = plan.flashlight == spot.cell ? -1 : plan.flashlight;
 	} else if (makeRoom(spot.cell)) {
 		plan.flashlight = spot.cell;
+	}
+}
+
+// Un clic pone el sonido elegido, aunque ya hubiera otro. Arrastrando uno que ya estaba, se lleva tal como es.
+void Editor::applySound(int cell) {
+	Blueprint& plan = m_blueprint;
+	if (sound == SoundOption::Music) {
+		plan.tunes[cell] = m_isErasing ? Tune::Usual : tune;
+		return;
+	}
+	if (sound == SoundOption::Ambience) {
+		plan.ambiences[cell] = m_isErasing ? Noise::None : noise;
+		return;
+	}
+	SoundPlan put = {noise, cell, reach, isRare};
+	if (m_movingSound && m_movingSound->cell != cell && !m_isErasing) {
+		std::erase(plan.sounds, *m_movingSound);
+		put = *m_movingSound;
+		put.cell = cell;
+	}
+	std::erase_if(plan.sounds, [&](const SoundPlan& other) { return other.cell == cell; });
+	if (!m_isErasing && static_cast<int>(plan.sounds.size()) < kMaxSounds) {
+		plan.sounds.push_back(put);
 	}
 }
 
@@ -970,6 +1007,13 @@ void Editor::setLand(Land land) {
 	commit();
 }
 
+void Editor::setMusic(Tune music, int song) {
+	begin();
+	m_blueprint.music = music;
+	m_blueprint.song = song;
+	commit();
+}
+
 void Editor::changeEscape() {
 	begin();
 	const auto next = std::upper_bound(std::begin(kEscapeTimes), std::end(kEscapeTimes), m_blueprint.escapeSeconds);
@@ -1016,6 +1060,13 @@ void Editor::chooseNextOption(int step) {
 		break;
 	case Tool::Light:
 		light = next(light, kLightOptionCount);
+		break;
+	case Tool::Sound: // el primero de cada lista es «ninguno»: se salta
+		if (sound == SoundOption::Music) {
+			tune = static_cast<Tune>(1 + (static_cast<int>(tune) - 1 + step + kTuneCount - 1) % (kTuneCount - 1));
+		} else {
+			noise = static_cast<Noise>(1 + (static_cast<int>(noise) - 1 + step + kNoiseCount - 1) % (kNoiseCount - 1));
+		}
 		break;
 	default:
 		break; // las demás no tienen opciones
@@ -1068,6 +1119,8 @@ void Editor::resize(const Cell& size) {
 	plan.currents = empty.currents;
 	plan.crushers = empty.crushers;
 	plan.lows = empty.lows;
+	plan.tunes = empty.tunes;
+	plan.ambiences = empty.ambiences;
 	Maze& to = plan.layout;
 
 	// El número de cada celda cambia con las medidas. Las que ya no caben pasan a ser -1.
@@ -1097,6 +1150,8 @@ void Editor::resize(const Cell& size) {
 		plan.lights[index] = old.lights[from.indexOf(near)];
 		plan.foggy[index] = old.foggy[from.indexOf(near)];
 		plan.gases[index] = old.gases[from.indexOf(near)];
+		plan.tunes[index] = old.tunes[from.indexOf(near)];
+		plan.ambiences[index] = old.ambiences[from.indexOf(near)];
 		for (const int direction : {East, Up, South}) {
 			const bool isOpen = near == cell && from.hasLink(from.indexOf(cell), direction);
 			if (isOpen && to.neighborOf(index, direction) >= 0) {
@@ -1125,6 +1180,10 @@ void Editor::resize(const Cell& size) {
 		other.cell = move(other.cell);
 	}
 	std::erase_if(plan.items, [](const ItemPlan& other) { return other.cell < 0; });
+	for (SoundPlan& other : plan.sounds) {
+		other.cell = move(other.cell);
+	}
+	std::erase_if(plan.sounds, [](const SoundPlan& other) { return other.cell < 0; });
 	plan.flashlight = move(plan.flashlight);
 	plan.secretExit = move(plan.secretExit);
 	for (TeleportPlan& pair : plan.teleports) {
@@ -1197,6 +1256,8 @@ void Editor::clear() {
 	empty.seed = m_blueprint.seed;
 	empty.gravity = m_blueprint.gravity;
 	empty.land = m_blueprint.land;
+	empty.music = m_blueprint.music;
+	empty.song = m_blueprint.song;
 	m_blueprint = empty;
 	m_guard = 0;
 	commit();

@@ -78,6 +78,7 @@ add_library(mesh_maze_core STATIC
 	src/core/light.cpp
 	src/core/handmade_levels.cpp
 	src/core/session.cpp
+	src/core/soundscape.cpp
 	src/core/hearing.cpp
 	src/core/progress.cpp
 	src/core/score.cpp
@@ -202,10 +203,12 @@ add_executable(mesh_maze_tests
 	tests/thing_sound_tests.cpp
 	tests/fragile_tests.cpp
 	tests/music_tests.cpp
+	tests/soundscape_tests.cpp
 	tests/video_tests.cpp
 	src/audio/calm_tune.cpp
 	src/audio/metal_tune.cpp
 	src/audio/music.cpp
+	src/audio/noise_maker.cpp
 	src/audio/synth.cpp
 	src/app/marks.cpp
 	src/render/camera.cpp
@@ -295,6 +298,7 @@ if(MESH_MAZE_BUILD_APP)
 		src/audio/calm_tune.cpp
 		src/audio/metal_tune.cpp
 		src/audio/music.cpp
+		src/audio/noise_maker.cpp
 		src/audio/sound_player.cpp
 		src/audio/synth.cpp
 		src/render/camera.cpp

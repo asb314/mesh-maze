@@ -2,11 +2,13 @@
 
 #include "audio/music.h"
 #include "core/hearing.h"
+#include "core/soundscape.h"
 
 #include <SDL3/SDL.h>
 
 #include <array>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -31,6 +33,7 @@ struct Ambience {
 	Hearing lamps; // el zumbido de las lámparas que fallan
 	bool areLampsStarting = false; // a medias: tartamudean
 	CableHearing cables; // los cables rotos
+	std::array<Hearing, kNoiseCount> noises = {}; // los que lleva el nivel, en el orden de Noise
 	double echo = 0; // cuánto resuena el sitio, de 0 a 1
 	bool isMasked = false; // la respiración dentro de la careta
 	bool isUnderwater = false; // un rumor de burbujas, y la música llega apagada
@@ -53,8 +56,10 @@ public:
 	void playRecording(const std::string& name, const Hearing& hearing, bool isSpeech = false);
 	void setVolume(int volume); // de todo, de 0 a 10
 	void setMusicVolume(int volume);
-	// La música que suena: un estilo y, con la semilla, una de sus canciones (ver Music::choose).
-	void setMusic(MusicStyle style, const std::string& seed);
+	// La música que suena: un estilo y, con la semilla, una de sus canciones (ver Music::choose). Sin estilo, ninguna.
+	void setMusic(std::optional<MusicStyle> style, const std::string& seed);
+	// Calcula ya ese sonido de un nivel, para que no haya que hacerlo en plena partida.
+	void prepare(Noise noise);
 	// Hay que llamarla en cada fotograma.
 	void updateAmbience(const Ambience& ambience);
 
@@ -85,6 +90,7 @@ private:
 
 	std::vector<SDL_AudioStream*> listStreams() const;
 	void silence();
+	const std::vector<float>& loopOf(Noise noise);
 	static void SDLCALL feedMusic(void* music, SDL_AudioStream* stream, int missing, int total);
 	void playFrom(std::vector<float> samples, double loudness, const Hearing& hearing, bool isSpeech);
 	void addEcho(const std::vector<float>& samples);
@@ -121,6 +127,8 @@ private:
 	std::array<double, 2> m_rapids = {0, 0}; // lo mismo, con el agua que corre, que suena más grave
 	std::array<double, 2> m_fall = {0, 0}; // el agua que cae: su ruido, sin lo más agudo, y lo grave que se le quita
 	std::array<Bubble, 2> m_drips; // y el gorgoteo en el pilón
+	std::array<std::vector<float>, kNoiseCount> m_loops; // los sonidos de los niveles: los que ya han hecho falta, y por dónde va cada uno
+	std::array<std::size_t, kNoiseCount> m_loopAt = {};
 	// El eco que está por llegar, un anillo por oído: m_echoAt es el valor que toca ahora.
 	std::array<std::vector<float>, 2> m_echo;
 	std::size_t m_echoAt = 0;

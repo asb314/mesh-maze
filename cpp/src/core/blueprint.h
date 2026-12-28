@@ -7,6 +7,7 @@
 #include "core/maze.h"
 #include "core/prop.h"
 #include "core/skill.h"
+#include "core/soundscape.h"
 #include "core/weapon.h"
 
 #include <array>
@@ -160,6 +161,11 @@ struct Blueprint {
 	std::vector<ItemPlan> items; // lo que hay por el suelo: armas, munición, barriles que explotan, poderes...
 	int escapeSeconds = 0;		 // los que hay para salir después de coger el ídolo; 0, según lo lejos que esté (escape.h)
 	std::optional<std::vector<CharacterPlan>> characters; // los personajes, igual que los objetos (ver charactersOf)
+	Tune music = Tune::Usual;	 // la música del nivel (soundscape.h)
+	int song = 0;				 // cuál de las de su estilo, de 1 a kSongCount; 0, la que salga con la semilla
+	std::vector<Tune> tunes;	 // y la de cada celda; Usual, la del nivel
+	std::vector<Noise> ambiences; // el sonido que hay por todas partes en esa celda
+	std::vector<SoundPlan> sounds; // y los que vienen de un sitio, uno por celda como mucho
 
 	// ¿Hay más de un material?
 	bool hasZones() const;
@@ -199,6 +205,9 @@ struct Blueprint {
 	bool hasCurrents() const;
 	bool hasCrushers() const;
 	bool hasLows() const;
+	bool hasTunes() const; // ¿pide otra música alguna celda?
+	bool hasAmbiences() const;
+	Tune tuneAt(int cell) const { return tunes[cell] == Tune::Usual ? music : tunes[cell]; }
 	// ¿Hay algo en medio de esa celda? El inicio, la salida, un cristal, una llave, la linterna, un arma...
 	bool isTaken(int cell) const;
 	bool operator==(const Blueprint&) const = default;
