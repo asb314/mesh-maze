@@ -3,6 +3,7 @@
 #include "core/ambush.h"
 #include "core/barrel.h"
 #include "core/fire.h"
+#include "core/flood.h"
 #include "core/gas.h"
 #include "core/language.h"
 #include "core/lock.h"
@@ -289,6 +290,28 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	}
 	if (const int cell = findSpill(blueprint); cell >= 0) {
 		minor.push_back({false, tr("The water would run out of here: flood the cells next to it and below it too, or close the way"), cell});
+	} else if (blueprint.hasFlood()) {
+		Blueprint risen = blueprint;
+		for (const TriggerPlan& trigger : blueprint.triggers) {
+			for (const std::vector<int>& floor : trigger.effect == Effect::Flood ? listFlood(blueprint, trigger.target) : std::vector<std::vector<int>>{}) {
+				for (const int wet : floor) {
+					risen.waters[wet] = waterAfter(blueprint, wet, 1);
+				}
+			}
+		}
+		if (const int edge = findSpill(risen); edge >= 0) {
+			minor.push_back({false, tr("The rising water stops here, next to the open air, a lift or a platform: it will look like a wall of water"), edge});
+		}
+	}
+	for (const TriggerPlan& trigger : blueprint.triggers) {
+		if (trigger.effect != Effect::Close || reachable[layout.exit] == kUnreachable) {
+			continue;
+		}
+		Maze closed = withKeys;
+		setLink(closed, trigger.target, trigger.direction, false);
+		if (stepsFrom(closed, trigger.cell)[layout.exit] == kUnreachable) {
+			minor.push_back({false, tr("This wall would never come down: from the cell of its trigger there is no other way out"), trigger.target});
+		}
 	}
 
 	if (blueprint.flashlight >= 0 && withLuck[blueprint.flashlight] == kUnreachable) {

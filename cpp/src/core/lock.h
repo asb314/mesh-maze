@@ -28,6 +28,9 @@ struct Lock {
 	int farCell = -1;	  // la de detrás, donde no está la palanca: desde ahí se abre sola, para que nadie se quede encerrado
 	bool hasClosed = false; // ya se ha cerrado alguna vez
 
+	// Al buscar el camino, una pared que va a bajar cuenta como una puerta al revés: está abierta hasta que se pasa por `keyCell`.
+	bool closes = false;
+
 	bool isTimed() const { return openSeconds > 0; }
 	bool isCounting() const { return isTimed() && isOpen && hasKey; } // alguien ha tirado de la palanca
 };

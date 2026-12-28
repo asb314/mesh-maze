@@ -54,6 +54,8 @@ ThingListener::Known ThingListener::look(const Session& session) {
 		.movingHoists = check(session.hoists(), [](const Hoist& hoist) { return hoist.isMoving(); }),
 		.movingRafts = check(session.rafts(), [](const Raft& raft) { return raft.isMoving; }),
 		.openSecrets = check(session.secrets(), [](const Secret& secret) { return secret.openness > 0; }),
+		.movingShutters = check(session.shutters(), [](const Shutter& shutter) { return shutter.openness > 0 && shutter.openness < 1; }),
+		.closedShutters = check(session.shutters(), [](const Shutter& shutter) { return shutter.openness <= 0; }),
 		.brokenProps = check(session.fragileProps(), [](const FragileProp& prop) { return prop.isBroken; }),
 		.brokenWindows = check(session.windows(), [](const Window& window) { return window.glass == Window::Glass::Broken; }),
 		.blownBarrels = check(session.barrels(), [](const Barrel& barrel) { return barrel.state == Barrel::State::Gone; }),
@@ -112,6 +114,15 @@ std::vector<HeardThing> ThingListener::listen(const Session& session, const std:
 		if (!before.openSecrets[i] && m_known.openSecrets[i]) {
 			const Secret& secret = session.secrets()[i];
 			addLoud(secret.isCracked ? ThingSound::WallFall : ThingSound::WallSlide, centerOfPanel(session, secret.cell, secret.direction), kBreakRange);
+		}
+	}
+	for (std::size_t i = 0; i < before.movingShutters.size(); ++i) {
+		const Shutter& shutter = session.shutters()[i];
+		const Vec3 place = centerOfPanel(session, shutter.cell, shutter.direction);
+		if (!before.movingShutters[i] && m_known.movingShutters[i]) {
+			addLoud(ThingSound::WallSlide, place, kBreakRange);
+		} else if (!before.closedShutters[i] && m_known.closedShutters[i]) {
+			addLoud(ThingSound::CrusherFall, place, kBreakRange);
 		}
 	}
 	for (std::size_t i = 0; i < before.brokenProps.size(); ++i) {

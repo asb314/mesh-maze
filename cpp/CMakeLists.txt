@@ -56,6 +56,7 @@ add_library(mesh_maze_core STATIC
 	src/core/low_passage.cpp
 	src/core/cable.cpp
 	src/core/fire.cpp
+	src/core/flood.cpp
 	src/core/fog.cpp
 	src/core/gas.cpp
 	src/core/water.cpp
@@ -206,6 +207,7 @@ add_executable(mesh_maze_tests
 	tests/fragile_tests.cpp
 	tests/music_tests.cpp
 	tests/sign_tests.cpp
+	tests/flood_tests.cpp
 	tests/trigger_tests.cpp
 	tests/soundscape_tests.cpp
 	tests/video_tests.cpp

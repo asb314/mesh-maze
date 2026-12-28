@@ -205,6 +205,7 @@ struct Blueprint {
 	bool isMisty(int cell) const { return foggy[cell] || gases[cell] != Gas::None; } // con niebla o con gas, no se ve de lejos
 	bool hasWater() const;
 	bool hasDeepWater() const;
+	bool hasFlood() const; // algún disparador hace subir el agua (flood.h)
 	bool hasToxicWater() const;
 	bool hasCurrents() const;
 	bool hasCrushers() const;

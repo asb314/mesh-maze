@@ -29,7 +29,7 @@ public:
 	// Da un paso hacia un punto de esa celda. Mientras no esté en ella, va hacia la siguiente puerta: por el medio o, con
 	// `lane`, eso más a un lado, para que varios juntos no vayan en fila. Delante de una prensa espera a que suba y a que le dé
 	// tiempo a cruzarla; con `isRash` no mira más que si cabe.
-	void moveTo(const Maze& layout, bool gravity, int cell, const Vec3& point, double distance, double lane = 0, bool isRash = false);
+	bool moveTo(const Maze& layout, bool gravity, int cell, const Vec3& point, double distance, double lane = 0, bool isRash = false);
 	void finish(double seconds, const std::optional<Vec3>& gaze = std::nullopt);
 
 	const Vec3& position() const { return m_now.position; }

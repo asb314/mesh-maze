@@ -654,6 +654,9 @@ void addFigures(Scene& scene, const Session& session, double blend, double time)
 	static_assert(std::size(kKinds) == kCharacterKindCount);
 	for (std::size_t i = 0; i < session.characters().size(); ++i) {
 		const Character& character = session.characters()[i];
+		if (isDeep(session.now().waters[character.cell()])) {
+			continue; // se lo ha llevado el agua que sube
+		}
 		Stance stance = character.stanceAt(blend);
 		const std::optional<Vec3>& pointing = character.pointing();
 		if (pointing && (*pointing)[1] == 0) {
@@ -1072,7 +1075,7 @@ void addRafts(Scene& scene, const Session& session, double range) {
 	constexpr double kThick = 0.018;
 	const Vec3& eye = scene.camera.eye;
 	for (const Raft& raft : session.rafts()) {
-		const bool isIron = session.blueprint().burning[raft.row[0]];
+		const bool isIron = session.now().burning[raft.row[0]];
 		const Vec3 aside = {std::abs(raft.way[2]), 0, std::abs(raft.way[0])};
 		for (const int cell : raft.row) {
 			const Vec3 floor = centerOf(session.layout().cellOf(cell)) - Vec3{0, 0.494, 0};
@@ -1121,7 +1124,7 @@ void addRafts(Scene& scene, const Session& session, double range) {
 void addSparks(Scene& scene, const Session& session, double time) {
 	for (int cell = 0; cell < session.layout().cellCount(); ++cell) {
 		const Vec3 floor = centerOf(session.layout().cellOf(cell)) - Vec3{0, 0.5, 0};
-		if (!session.blueprint().burning[cell] || length(floor - scene.camera.eye) > kSparkRange) {
+		if (!session.now().burning[cell] || length(floor - scene.camera.eye) > kSparkRange) {
 			continue;
 		}
 		for (int spark = 0; spark < 9; ++spark) {
@@ -1207,7 +1210,7 @@ void addSnowfall(Scene& scene, const Session& session, double time) {
 void addBubbles(Scene& scene, const Session& session, double time) {
 	const auto addBubble = [&](const Vec3& place, double light, double size) { scene.addPoint(place, scale(palette::kBubble, light), size); };
 	for (int cell = 0; cell < session.layout().cellCount(); ++cell) {
-		const Water water = session.blueprint().waters[cell];
+		const Water water = session.now().waters[cell];
 		const Vec3 floor = centerOf(session.layout().cellOf(cell)) - Vec3{0, 0.5, 0};
 		if (water == Water::None || water == Water::Pond || length(floor - scene.camera.eye) > kSparkRange) {
 			continue;
@@ -1542,6 +1545,9 @@ void addDoors(Scene& scene, const Session& session) {
 	for (const Secret& secret : session.secrets()) {
 		scene.secrets.push_back({secret.openness, secret.isCracked});
 	}
+	for (const Shutter& shutter : session.shutters()) {
+		scene.secrets.push_back({shutter.openness, false});
+	}
 }
 
 void addWindows(Scene& scene, const Session& session) {
@@ -1587,19 +1593,19 @@ void addMirrors(Scene& scene, const Session& session) {
 		add(mirror, prop.cell);
 	}
 	for (int cell = 0; cell < session.layout().cellCount(); ++cell) {
-		if (isShallow(session.blueprint().waters[cell])) {
-			add(pondIn(session.layout(), session.blueprint().waters, cell), cell);
+		if (isShallow(session.now().waters[cell])) {
+			add(pondIn(session.layout(), session.now().waters, cell, session.waterRise(cell)), cell);
 		}
 	}
 }
 
-// Los que están en un estanque, hundidos: el suelo les tapa los pies.
+// Los que están en un estanque, hundidos: el suelo les tapa los pies. Si el agua ha subido, los tapa ella.
 void sinkFigures(std::vector<Figure>& figures, const Session& session) {
 	for (Figure& figure : figures) {
 		const Vec3 inside = {figure.stance.position[0], std::max(0.0, figure.stance.position[1]), figure.stance.position[2]};
 		const bool isStanding = !figure.isFloating && !figure.isOnFace && figure.kind != FigureKind::Item && figure.kind != FigureKind::Player && figure.kind != FigureKind::Ghost;
-		if (isStanding && isShallow(session.blueprint().waters[session.layout().indexAt(inside)])) {
-			figure.stance.position[1] -= kWadeDepth;
+		if (const int cell = session.layout().indexAt(inside); isStanding && isShallow(session.now().waters[cell])) {
+			figure.stance.position[1] -= std::max(0.0, kWadeDepth - session.waterRise(cell));
 		}
 	}
 }
@@ -1731,6 +1737,9 @@ Scene buildPlayScene(
 	Scene scene;
 	scene.hasReflections = hasReflections;
 	scene.camera = {session.positionAt(blend), session.look()};
+	if (const double rise = session.waterRise(session.currentCell()); rise > 0 && session.isWading()) { // agachado, la cabeza fuera del agua
+		scene.camera.eye[1] = std::max(scene.camera.eye[1], session.maze().cellOf(session.currentCell())[1] + rise + 0.04);
+	}
 	scene.walls = view;
 	scene.mazeSize = maze.size;
 	scene.exitCell = session.isArena() ? Cell{-9, -9, -9} : maze.cellOf(maze.exit); // en una arena no hay salida
@@ -1998,10 +2007,10 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 		} else {
 			scene.addPoint(from, shade(session.hasVisited(index) ? palette::kVisited : palette::kPassage), 0.12);
 		}
-		if (session.blueprint().burning[index]) {
+		if (session.now().burning[index]) {
 			scene.addPoint(from - Vec3{0, 0.3, 0}, shade(palette::kFire), 0.2);
 		}
-		if (const Water water = session.blueprint().waters[index]; isShallow(water)) {
+		if (const Water water = session.now().waters[index]; isShallow(water)) {
 			scene.addPoint(from - Vec3{0, 0.3, 0}, shade(palette::waterColor(water)), 0.2);
 		} else if (isDeep(water)) {
 			scene.addPoint(from, shade(palette::waterColor(water)), 0.34);

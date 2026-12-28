@@ -132,8 +132,17 @@ std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, 
 	const auto hasBit = [](unsigned keys, std::size_t lock) { return (keys >> lock & 1) != 0; };
 	// La puerta cerrada que hay entre dos celdas vecinas, o locks.size().
 	const auto doorBetween = [&](int one, int other) {
-		const auto door = std::find_if(locks.begin(), locks.end(), [&](const Lock& lock) { return !lock.isOpen && maze.joins(lock.cell, lock.direction, one, other); });
+		const auto door = std::find_if(locks.begin(), locks.end(), [&](const Lock& lock) { return !lock.closes && !lock.isOpen && maze.joins(lock.cell, lock.direction, one, other); });
 		return static_cast<std::size_t>(door - locks.begin());
+	};
+	// ¿Ha bajado ya la pared que había que bajar entre las dos?
+	const auto isShut = [&](int one, int other, unsigned keys) {
+		for (std::size_t i = 0; i < locks.size(); ++i) {
+			if (locks[i].closes && hasBit(keys, i) && maze.joins(locks[i].cell, locks[i].direction, one, other)) {
+				return true;
+			}
+		}
+		return false;
 	};
 	const std::size_t armed = locks.size();
 	unsigned held = arms.isArmed ? 1u << armed : 0;
@@ -165,7 +174,7 @@ std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, 
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
 			const int next = maze.neighborOf(stop.cell, direction);
 			const std::size_t door = next < 0 || maze.hasLink(stop.cell, direction) ? locks.size() : doorBetween(stop.cell, next);
-			if (maze.hasLink(stop.cell, direction) || (door < locks.size() && (hasBit(stop.keys, door) || locks[door].farCell == stop.cell))) {
+			if (maze.hasLink(stop.cell, direction) ? !isShut(stop.cell, next, stop.keys) : door < locks.size() && (hasBit(stop.keys, door) || locks[door].farCell == stop.cell)) {
 				reach(next, last, stop.keys, true);
 			}
 		}
@@ -204,7 +213,9 @@ std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, 
 
 int findNearest(Maze maze, const std::vector<Lock>& locks, int from, const std::vector<int>& people) {
 	for (const Lock& lock : locks) {
-		setLink(maze, lock.cell, lock.direction, true);
+		if (!lock.closes) {
+			setLink(maze, lock.cell, lock.direction, true);
+		}
 	}
 	const std::vector<int> steps = stepsFrom(maze, from);
 	const auto nearest = std::min_element(people.begin(), people.end(), [&](int one, int other) { return steps[one] < steps[other]; });
@@ -225,7 +236,9 @@ std::vector<int> findWayOut(Maze maze, std::vector<Lock> locks, int idol, std::v
 		arms.isArmed = arms.isArmed || std::any_of(path.begin(), path.end(), [&](int step) { return isIn(arms.cells, step); });
 		for (Lock& lock : locks) {
 			lock.hasKey = lock.hasKey || std::find(path.begin(), path.end(), lock.keyCell) != path.end() || (arms.isArmed && isIn(lock.aims, cell));
-			if (!lock.isOpen && lock.hasKey && (lock.isLever || cell == lock.cell || cell == maze.neighborOf(lock.cell, lock.direction))) {
+			if (lock.closes && lock.hasKey) {
+				setLink(maze, lock.cell, lock.direction, false);
+			} else if (!lock.closes && !lock.isOpen && lock.hasKey && (lock.isLever || cell == lock.cell || cell == maze.neighborOf(lock.cell, lock.direction))) {
 				lock.isOpen = true;
 				setLink(maze, lock.cell, lock.direction, true);
 			}

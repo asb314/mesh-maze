@@ -44,6 +44,8 @@ private:
 		std::vector<bool> movingHoists;
 		std::vector<bool> movingRafts;
 		std::vector<bool> openSecrets;
+		std::vector<bool> movingShutters;
+		std::vector<bool> closedShutters;
 		std::vector<bool> brokenProps;
 		std::vector<bool> brokenWindows;
 		std::vector<bool> blownBarrels;

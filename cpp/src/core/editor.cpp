@@ -648,7 +648,7 @@ void Editor::applySound(int cell) {
 }
 
 bool Editor::usesSides() const {
-	return tool == Tool::Passage || tool == Tool::Lock || tool == Tool::Prop || tool == Tool::Sign || (tool == Tool::Trigger && effect == Effect::Open && triggerCell >= 0) || (tool == Tool::Light && light > LightOption::Flashlight);
+	return tool == Tool::Passage || tool == Tool::Lock || tool == Tool::Prop || tool == Tool::Sign || (tool == Tool::Trigger && movesWall(effect) && triggerCell >= 0) || (tool == Tool::Light && light > LightOption::Flashlight);
 }
 
 int Editor::findGuard(int cell) const {
@@ -1084,6 +1084,7 @@ void Editor::writeSign(const SignPlan& sign) {
 std::string Editor::addTrigger(const Spot& spot) {
 	TriggerPlan trigger = {.cause = cause, .cell = triggerCell, .effect = effect, .target = spot.cell};
 	trigger.noise = effect == Effect::Ring ? ringing : Noise::None;
+	trigger.seconds = effect == Effect::Flood ? floodSeconds : 0;
 	const Maze& maze = m_blueprint.layout;
 	std::optional<DoorPlan> wall;
 	if (effect == Effect::Open) {
@@ -1101,11 +1102,23 @@ std::string Editor::addTrigger(const Spot& spot) {
 		trigger.target = wall->cell;
 		trigger.direction = wall->direction;
 		wall = door ? std::nullopt : wall;
+	} else if (effect == Effect::Close) {
+		if (!fitsShutter(m_blueprint, spot.cell, spot.direction)) {
+			return tr("Click near an open side of the cell, without a door: that is where the wall comes down");
+		}
+		const DoorPlan way = doorAt(maze, spot.cell, spot.direction);
+		if (findCloser(m_blueprint, way.cell, way.direction)) {
+			return tr("Another trigger closes that way already");
+		}
+		trigger.target = way.cell;
+		trigger.direction = way.direction;
+	} else if (effect == Effect::Flood && !fitsFlood(m_blueprint, spot.cell)) {
+		return tr("The water can't reach the open air, a lift or a platform");
 	} else if (effect == Effect::Appear && findGuard(spot.cell) < 0) {
 		return tr("No guard starts in that cell. Put one there first");
 	}
 	if (!hasRoomFor(m_blueprint, trigger)) {
-		return tr("There can be up to {} triggers, and they can open up to {} walls", kMaxTriggers, kMaxTriggerWalls);
+		return tr("There can be up to {} triggers, and they can move up to {} walls", kMaxTriggers, kMaxTriggerWalls);
 	}
 	begin();
 	if (wall) {

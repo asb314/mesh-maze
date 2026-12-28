@@ -37,7 +37,7 @@ public:
 	// Un paso a una celda de al lado. False si se atasca o lo atrapan. Si por ahí pasan clavos o hay una prensa o un cable roto,
 	// espera antes a que no le den.
 	bool stepTo(int next) {
-		const bool isGassy = m_session.isInGas() || m_session.blueprint().gases[next] != Gas::None;
+		const bool isGassy = m_session.isInGas() || m_session.now().gases[next] != Gas::None;
 		if (usesMask && m_session.hasMask() && m_session.isMaskOn() != isGassy) {
 			m_session.toggleMask(); // solo donde hace falta
 		}
@@ -78,7 +78,7 @@ public:
 					continue;
 				}
 				Maze roads = m_session.layout();
-				closeWater(roads, m_session.blueprint()); // en el agua no se meten
+				closeWater(roads, m_session.now()); // en el agua no se meten
 				const std::vector<int> steps = stepsFrom(roads, maze.indexAt(guard.position()));
 				for (std::size_t i = 0; i < gap.size(); ++i) {
 					gap[i] = std::min(gap[i], steps[i]);
@@ -102,7 +102,7 @@ public:
 			if (next < 0) {
 				next = here;
 				// Donde quema, o debajo de una prensa o de un cable roto, no se espera: a donde sea.
-				const auto isBad = [&](int cell) { return m_session.blueprint().burning[cell] || m_session.blueprint().crushers[cell] || isByWire(cell); };
+				const auto isBad = [&](int cell) { return m_session.now().burning[cell] || m_session.blueprint().crushers[cell] || isByWire(cell); };
 				waited += 0.2;
 				int safest = isBad(here) ? -1 : gap[here];
 				for (int direction = 0; direction < kDirectionCount; ++direction) {
@@ -740,7 +740,7 @@ private:
 
 	// La careta que hay que coger antes de nada, si hace falta y se llega a ella; o -1.
 	int findMask() const {
-		if (!usesMask || m_session.hasMask() || !m_session.blueprint().hasGas()) {
+		if (!usesMask || m_session.hasMask() || !m_session.now().hasGas()) {
 			return -1;
 		}
 		for (const Item& item : m_session.items()) {
@@ -758,7 +758,7 @@ private:
 		const Maze& maze = m_session.maze();
 		const int clear = sightAt(m_session.blueprint().lights[cell], m_session.isFlashlightOn());
 		for (const Guard& guard : m_session.guards()) {
-			const int base = isFogBetween(m_session.blueprint(), maze.indexAt(guard.position()), cell) ? std::min(clear, kFogSight) : clear;
+			const int base = isFogBetween(m_session.now(), maze.indexAt(guard.position()), cell) ? std::min(clear, kFogSight) : clear;
 			const auto sight = static_cast<int>(std::lround(base * traitsOf(m_session.blueprint().skill).sight));
 			if (guard.isAlive() && (canSee(maze, m_session.hasGravity(), maze.indexAt(guard.position()), cell, sight) ||
 									canSee(m_session.walls(), m_session.hasGravity(), maze.indexAt(guard.position()), cell, sight))) { // por una ventana
@@ -850,7 +850,7 @@ private:
 	}
 
 	bool walkOrSwimTo(int from, int to) {
-		const std::vector<Water>& waters = m_session.blueprint().waters;
+		const std::vector<Water>& waters = m_session.now().waters;
 		return isDeep(waters[from]) || isDeep(waters[to]) ? swimTo(from, to) : walkTo(from, to);
 	}
 
@@ -864,7 +864,7 @@ private:
 									  repeat([&] { return PlayerInput{0, 0, isUp, !isUp}; }, [&] { return m_session.currentCell() == to && (m_session.isInWater() || feet() >= cell[1]); }))) {
 			return false;
 		}
-		if (isDeep(m_session.blueprint().waters[to])) {
+		if (isDeep(m_session.now().waters[to])) {
 			return flyTo(to);
 		}
 		const double x = cell[0] + 0.2;

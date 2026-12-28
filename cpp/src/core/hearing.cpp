@@ -89,15 +89,15 @@ Hearing hearExit(const Session& session) {
 }
 
 Hearing hearFire(const Session& session) {
-	return session.blueprint().hasFires() ? hearNearest(session, kFireRange, [&](int cell) { return session.blueprint().burning[cell]; }) : Hearing{};
+	return session.blueprint().hasFires() ? hearNearest(session, kFireRange, [&](int cell) { return session.now().burning[cell]; }) : Hearing{};
 }
 
 Hearing hearToxicWater(const Session& session) {
-	return session.blueprint().hasToxicWater() ? hearNearest(session, kFireRange, [&](int cell) { return isToxic(session.blueprint().waters[cell]); }) : Hearing{};
+	return session.blueprint().hasToxicWater() ? hearNearest(session, kFireRange, [&](int cell) { return isToxic(session.now().waters[cell]); }) : Hearing{};
 }
 
 Hearing hearGas(const Session& session) {
-	return session.blueprint().hasGas() ? hearNearest(session, kFireRange, [&](int cell) { return session.blueprint().gases[cell] != Gas::None; }) : Hearing{};
+	return session.blueprint().hasGas() ? hearNearest(session, kFireRange, [&](int cell) { return session.now().gases[cell] != Gas::None; }) : Hearing{};
 }
 
 Hearing hearFountain(const Session& session) {
@@ -108,7 +108,8 @@ Hearing hearFountain(const Session& session) {
 
 Hearing hearCurrent(const Session& session) {
 	const Blueprint& plan = session.blueprint();
-	return plan.hasCurrents() ? hearNearest(session, kCurrentRange, [&](int cell) { return plan.currents[cell] >= 0; }) : Hearing{};
+	const auto isRunning = [&](int cell) { return plan.currents[cell] >= 0 || (session.waterRise(cell) > 0 && session.waterRise(cell) < 1); }; // también la que está subiendo
+	return plan.hasCurrents() || plan.hasFlood() ? hearNearest(session, kCurrentRange, isRunning) : Hearing{};
 }
 
 Hearing hearLamps(const Session& session) {

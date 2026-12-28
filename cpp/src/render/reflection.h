@@ -34,7 +34,8 @@ struct Mirror {
 Mirror mirrorOf(const Maze& layout, const Prop& prop);
 
 // El agua de la celda de un estanque. Se acaba donde se pueda pasar a una celda que no la tiene; en lo demás llega a la pared.
-Mirror pondIn(const Maze& layout, const std::vector<Water>& waters, int cell);
+// `rise`: cuánto ha subido el agua, de 0 a 1.
+Mirror pondIn(const Maze& layout, const std::vector<Water>& waters, int cell, double rise = 0);
 
 // El punto del cristal que está a esa parte (de -1 a 1) de su centro, a lo largo y a lo alto.
 Vec3 pointOn(const Mirror& mirror, double along, double across);

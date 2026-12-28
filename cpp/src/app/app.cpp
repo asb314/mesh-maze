@@ -290,6 +290,9 @@ void App::raiseWalls(const Session& session) {
 	for (const Secret& secret : session.secrets()) {
 		panels.push_back(panelAt(layout, secret.cell, secret.direction));
 	}
+	for (const Shutter& shutter : session.shutters()) { // en el mismo orden que en scene.secrets
+		panels.push_back(panelAt(layout, shutter.cell, shutter.direction));
+	}
 	std::vector<PanelLook> looks = dressPanels(layout, panels, blueprint.materials, blueprint.seed);
 	const std::vector<Secret>& secrets = session.secrets();
 	const bool hasCracks = std::any_of(secrets.begin(), secrets.end(), [](const Secret& secret) { return secret.isCracked; });
@@ -306,10 +309,10 @@ void App::raiseWalls(const Session& session) {
 	}
 	const std::vector<PanelLight> lights = lightPanels(session.layout(), panels, session.plannedLights(), blueprint.gravity);
 	std::vector<bool> toxic;
-	std::transform(blueprint.waters.begin(), blueprint.waters.end(), std::back_inserter(toxic), [](Water water) { return water == Water::ToxicPond; });
-	m_renderer.setPanels(panels, looks, lights, findGlows(layout, panels, propsOf(blueprint), blueprint.burning, toxic, session.plannedLights()), blueprint.land);
+	std::transform(session.now().waters.begin(), session.now().waters.end(), std::back_inserter(toxic), [](Water water) { return water == Water::ToxicPond; });
+	m_renderer.setPanels(panels, looks, lights, findGlows(layout, panels, propsOf(blueprint), session.now().burning, toxic, session.plannedLights()), blueprint.land);
 	m_renderer.setProps(blueprint);
-	m_renderer.setFog(blueprint, session.lights());
+	m_renderer.setFog(session.now(), session.lights());
 }
 
 // Lo que hace falta para jugar un laberinto y también para ver una grabación. Si juegan varias personas, `me` es la que se maneja aquí.
@@ -550,6 +553,22 @@ void App::playEvents(double seconds) {
 			m_sounds.play(Sound::Secret);
 			m_notices.showWall();
 			break;
+		case GameEvent::WallClosing:
+			m_sounds.play(Sound::Ambush);
+			m_notices.showShutter();
+			break;
+		case GameEvent::FloodStarted:
+			m_sounds.play(Sound::Alarm);
+			m_notices.showFlood();
+			break;
+		case GameEvent::WaterMoved:
+			if (m_session->blueprint().hasFires() || m_session->blueprint().hasToxicWater()) { // el resplandor del suelo está en las paredes
+				raiseWalls(*m_session);
+				showBrokenProps();
+			} else {
+				m_renderer.setFog(m_session->now(), m_session->lights());
+			}
+			break;
 		case GameEvent::GuardCame:
 			m_sounds.play(Sound::Ambush);
 			break;
@@ -585,7 +604,7 @@ void App::playEvents(double seconds) {
 			m_notices.showLever(m_session->locks()[m_session->lastLever()].color);
 			break;
 		case GameEvent::LightsChanged:
-			m_renderer.setFog(m_session->blueprint(), m_session->lights()); // también brilla según la luz que haya
+			m_renderer.setFog(m_session->now(), m_session->lights()); // también brilla según la luz que haya
 			if (m_session->flicker() != Light::Dim && !isSilent(hearLamps(*m_session))) {
 				m_sounds.play(Sound::Lamps);
 			}

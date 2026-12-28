@@ -679,21 +679,29 @@ click the cell where it goes off and, after it, what it acts on.
 
 | ...this happens | |
 | --- | --- |
-| A wall opens | a wall like the ones of the [ambushes](#ambushes). Click next to it: if it is a plain wall, it becomes one of these. Up to 6 |
+| A wall opens | a wall like the ones of the [ambushes](#ambushes). Click next to it: if it is a plain wall, it becomes one of these |
+| A wall closes | a wall comes down in an open gap and shuts it. Click next to the gap. Between those that open and those that close, up to 6 |
+| The water rises | it floods the level from the lowest floor it can fall to, up to the floor of the cell you click. On the left you choose how long each floor takes, from 5 to 60 seconds |
 | A guard comes | the guard who starts in that cell is not there until then, and goes to where the player is. It doesn't come out on top of anybody |
 | A sound | one of the [sounds](#sounds-and-music), once, loud enough to be heard from anywhere |
 | A message | a text of up to 160 letters, on the screen of everybody. You write it after the first click |
 
-The threads between the cells only show with this tool. Nothing of it is seen in the game. Each trigger goes off only once in each game, and there can
-be up to 40. When you move a guard or a key, its triggers go along.
+The threads between the cells only show with this tool. Nothing of it is seen in the game. Each trigger goes off only once in each game, except as
+said below, and there can be up to 40. When you move a guard or a key, its triggers go along.
 
 - The way to the exit can go through a wall that opens like this: the hint, the arrows and the test flight know where to go first. The editor warns if
   the cell of its trigger can't be reached. A wall that waits for a guard to fall can't be in the only way, since you may not be able to bring it down.
+- A wall that closes never traps anybody: it waits while someone is under it, and it doesn't come down at all if that would leave a player without a
+  way out. The editor warns if it would never come down.
+- The water that rises is a [pond](#ponds) at first, and you wade through it. When it gets to your eyes you have to
+  [swim](#water), with your air running out. It carries away the guards it catches, puts out the fire and takes the gas and the fog. It
+  goes under the doors, but not out to the open air, nor where there is a lift or a platform. The editor colors where it will get to.
+- When someone goes back to the start, the water drains, the walls that closed rise again, and their triggers wait once more.
 - In Stroll there are no guards, and the triggers about them go away. A wall that only a guard would open is left open.
 - [The colossus](#the-colossus) can be the one who comes: the exit is open until then, and closes until it falls.
 - When you copy a piece of the level, its triggers go with it if both cells are in it; the ones about guards don't, as the guards are not copied.
 - In a match against each other there are no triggers.
-- Sounds and messages don't change the records of the level; walls and guards do.
+- Sounds and messages don't change the records of the level; walls, water and guards do.
 
 Some of [the levels drawn by hand](#the-levels-drawn-by-hand) have one: a bell rings when you take a key, or a storm breaks. L10M03 is made with them from beginning to end: open it as text to see how. What a trigger is, is in `src/core/trigger.h`,
 and what it does in the game, in `fire` and `stepTriggers` (`src/core/session.cpp`).
@@ -817,7 +825,8 @@ floor 2
 - For the [signs](#signs-and-notes), a `signs` block with one per line: `board 3,1,2 north Beware of the spider` is the kind (`board`, `note` or
   `plaque`), the cell, the wall and what it says.
 - For the [triggers](#triggers), a `triggers` block with one per line: when (`step`, `take` or `fall`) and in which cell, and then what happens:
-  `step 3,1,2 open 5,1,2 north`, `take 3,1,2 appear 5,1,4`, `fall 3,1,2 sound 5,1,4 bell` or `step 3,1,2 say Run!`.
+  `step 3,1,2 open 5,1,2 north`, `take 3,1,2 appear 5,1,4`, `fall 3,1,2 sound 5,1,4 bell` or `step 3,1,2 say Run!`. Also
+  `take 3,1,2 close 5,1,2 north`, and `step 3,1,2 flood 5,4,2 20`, which floods up to that cell with 20 seconds for each floor.
 - `music: doom 3`, a line above the drawing, is the [music](#sounds-and-music) of the level: `heavy`, `thrash`, `doom`, `calm` or `silence` and, if you
   want, which song. For another one in some cells, a `music 1` block per floor: `h`, `t`, `d`, `c`, `s`, and `.` for the one of the level.
 - To place the harmless characters yourself, a `characters` block with one per line: `robot 3,1,2` is the kind and the

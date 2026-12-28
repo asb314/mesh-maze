@@ -217,6 +217,14 @@ void NoticeBoard::showWall() {
 	m_wallLeft = kHurtSeconds;
 }
 
+void NoticeBoard::showShutter() {
+	m_shutterLeft = kHurtSeconds;
+}
+
+void NoticeBoard::showFlood() {
+	m_floodLeft = kSecretSeconds;
+}
+
 void NoticeBoard::showFlashlight() {
 	m_flashlightLeft = kTipSeconds;
 }
@@ -378,6 +386,8 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	m_crackLeft -= seconds;
 	m_ambushLeft -= seconds;
 	m_wallLeft -= seconds;
+	m_shutterLeft -= seconds;
+	m_floodLeft -= seconds;
 	m_weaponLeft -= seconds;
 	m_emptyLeft -= seconds;
 	m_leverLeft -= seconds;
@@ -428,6 +438,10 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("An ambush! A wall is opening"), m_ambushLeft);
 	} else if (m_wallLeft > 0) {
 		show(tr("A wall is opening somewhere"), m_wallLeft);
+	} else if (m_floodLeft > 0) {
+		show(tr("The water is rising!"), m_floodLeft);
+	} else if (m_shutterLeft > 0) {
+		show(tr("A wall is coming down!"), m_shutterLeft);
 	} else if (m_alarmLeft > 0) {
 		show(tr("The alarm! Every guard is coming to where the camera sees you"), m_alarmLeft);
 	} else if (m_spottedLeft > 0) {

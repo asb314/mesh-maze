@@ -44,7 +44,7 @@ void resetPassage(Blueprint& plan, int cell, int direction, bool isOpen) {
 // ¿Va ese disparador con el trozo que tiene esas celdas? Entero, y si no es de un vigilante, que no se copia.
 bool isCopied(const Maze& maze, const TriggerPlan& trigger, const std::function<bool(int)>& isInside) {
 	const bool isAboutGuard = trigger.cause == Cause::Fall || trigger.effect == Effect::Appear;
-	const bool hasWall = trigger.effect != Effect::Open || isInside(maze.neighborOf(trigger.target, trigger.direction));
+	const bool hasWall = !movesWall(trigger.effect) || isInside(maze.neighborOf(trigger.target, trigger.direction));
 	return !isAboutGuard && hasWall && isInside(trigger.cell) && isInside(trigger.target);
 }
 
@@ -179,7 +179,7 @@ void transfer(const Blueprint& from, Blueprint& to, const Placement& place) {
 		}
 		trigger.cell = cells[trigger.cell];
 		trigger.target = cells[trigger.target];
-		if (trigger.effect == Effect::Open) {
+		if (movesWall(trigger.effect)) {
 			const DoorPlan wall = doorAt(to.layout, trigger.target, place.directions[trigger.direction]);
 			trigger.target = wall.cell;
 			trigger.direction = wall.direction;

@@ -24,8 +24,11 @@ Blueprint describeKnown(const Session& session, bool showAll) {
 	const auto isKnown = [&](int cell) { return showAll || discovery.hasSeenInside(cell); };
 	const auto isSideKnown = [&](int cell, int direction) { return showAll || discovery.knowsSide(session.layout(), cell, direction); };
 
-	Blueprint plan = session.blueprint();
+	Blueprint plan = session.now();
 	plan.layout = showAll ? plan.layout : session.layout(); // sin las puertas secretas que no ha encontrado
+	for (const Shutter& shutter : session.shutters()) {
+		setLink(plan.layout, shutter.cell, shutter.direction, !shutter.isShut);
+	}
 	plan.guards.clear();									// van aparte, donde estén ahora
 	plan.crystals.clear();
 	for (const Crystal& crystal : session.crystals()) {

@@ -161,6 +161,9 @@ public:
 
 	// El plano del que ha salido. No cambia durante la partida.
 	const Blueprint& blueprint() const { return m_blueprint; }
+	// Y ese mismo plano como está ahora: si ha subido el agua (flood.h), con ella y sin lo que ha apagado. Lo demás es igual.
+	const Blueprint& now() const { return m_now; }
+	double waterRise(int cell) const { return m_rises[cell]; } // cuánto ha subido en esa celda, de 0 a 1
 	bool hasGravity() const { return m_blueprint.gravity; }
 	// El laberinto por el que se puede ir ahora: una puerta que pide su llave es un paso que falta. Con él se buscan los
 	// caminos del jugador, y por eso es el único que lleva los teletransportes.
@@ -205,17 +208,17 @@ public:
 	double dizziness() const { return me().dizziness; } // lo que lo ha mareado el gas, de 0 a 1 (gas.h)
 	// ¿Hay gas donde está, o en una celda de al lado? Y la careta: si la tiene, si la lleva puesta y cuánto, de 0 a 1, mientras se
 	// la pone o se la quita.
-	bool isInGas() const { return m_blueprint.gases[me().cell] != Gas::None && !isInWater(); }
+	bool isInGas() const { return m_now.gases[me().cell] != Gas::None && !isInWater(); }
 	bool isByGas() const;
 	bool hasMask() const { return me().hasMask; }
 	bool isMaskOn() const { return me().isMaskOn; }
 	double maskShare() const { return me().maskShare; }
 	// ¿Está bajo el agua? Y el aire que le queda, de 0 a 1. Sin aire va perdiendo corazones.
-	bool isInWater() const { return isDeep(m_blueprint.waters[me().cell]); }
+	bool isInWater() const { return isDeep(m_now.waters[me().cell]); }
 	bool isInCurrent() const { return m_blueprint.currents[me().cell] >= 0; }
 	double air() const { return me().air; }
 	// ¿Anda por un estanque, con los pies en el suelo?
-	bool isWading() const { return hasGravity() && me().walker.grounded && isShallow(m_blueprint.waters[me().cell]) && !m_cheats.has(Cheat::Walls) && !m_cheats.has(Cheat::Flight) && !isOnRaft(); }
+	bool isWading() const { return hasGravity() && me().walker.grounded && isShallow(m_now.waters[me().cell]) && !m_cheats.has(Cheat::Walls) && !m_cheats.has(Cheat::Flight) && !isOnRaft(); }
 	const std::vector<Lift>& lifts() const { return m_lifts; }
 	const std::vector<Hoist>& hoists() const { return m_hoists; }
 	// El montacargas que puede llamar desde donde está: junto a su hueco, si está en otra planta y sin nadie. O -1.
@@ -259,6 +262,7 @@ public:
 	int secretCount() const;
 	const std::vector<Window>& windows() const { return m_windows; }
 	const std::vector<Trigger>& triggers() const { return m_triggers; }
+	const std::vector<Shutter>& shutters() const { return m_shutters; }
 	// El mensaje que se está leyendo, o nullptr. Lo leen todas las personas.
 	const Trigger* message() const;
 	bool isOutdoors(int cell) const { return m_spaces[cell] == Space::Open; } // al aire libre (outdoors.h)
@@ -285,7 +289,7 @@ public:
 	bool isHidden() const;
 	// Invisible, o volando con el truco: no se le ve ni en los espejos.
 	bool isUnseen() const { return hasPower(Power::Invisibility) || m_cheats.has(Cheat::Flight); }
-	bool isInFog() const { return m_blueprint.isMisty(me().cell); }
+	bool isInFog() const { return m_now.isMisty(me().cell); }
 	const std::vector<Item>& items() const { return m_items; }
 	// ¿Lo ha cogido ya? Casi todo hay para cada persona: lo que coge una, las demás lo siguen teniendo en su sitio.
 	bool hasTaken(const Item& item) const { return item.isSealed || (item.takenBy >> m_who & 1) != 0; }
@@ -449,11 +453,16 @@ private:
 	bool opensFromHere(const Lock& lock) const;
 	void touchDoors(double seconds);
 	bool isInDoorway(int cell, int direction);
+	bool isAnyoneAt(int cell, int direction, double reach) const;
 	void raiseSecrets(double seconds);
 	void spring(int cell);
 	void fire(Cause cause, int cell);
 	void stepTriggers(double seconds);
 	void bringOut(std::size_t number);
+	void resetTriggers();
+	void moveShutters(double seconds);
+	bool hasWayWithout(const Shutter& shutter);
+	void stepFloods();
 	std::vector<int> findWay(const std::function<std::vector<int>(const std::vector<Lock>&)>& find) const;
 	void stepGuards(double seconds);
 	void callHunters(double seconds);
@@ -510,6 +519,8 @@ private:
 	void explode(const Vec3& position, int culprit, ItemKind weapon);
 	void breakWall(Secret& secret);
 	void openSecret(const Secret& secret);
+	void setPassage(int cell, int direction, bool isOpen);
+	void layRoad(int cell, int direction);
 	void makeNoise(int cell, int reach);
 	int sightHere() const;
 	int sightFrom(const Vec3& position) const;
@@ -524,6 +535,7 @@ private:
 	PartyRules m_rules;
 	Random m_luck; // en una arena, para elegir dónde se aparece; en lo demás, nada depende de la suerte
 	Blueprint m_blueprint;
+	Blueprint m_now;
 	SkillTraits m_traits;
 	Maze m_layout;
 	Maze m_roads;	// el mismo sin los pasos al agua ni los pasadizos bajos: por donde van los vigilantes
@@ -553,6 +565,13 @@ private:
 	std::vector<Door> m_doors;
 	std::vector<Secret> m_secrets;
 	std::vector<Trigger> m_triggers;
+	std::vector<Shutter> m_shutters;
+	struct FloodPool {
+		std::size_t trigger;				  // cuál la hace subir
+		std::vector<std::vector<int>> floors; // ver listFlood
+	};
+	std::vector<FloodPool> m_floods;
+	std::vector<double> m_rises; // cuánto ha subido el agua en cada celda, de 0 a 1
 	std::vector<Window> m_windows;
 	std::vector<Space> m_spaces;
 	std::vector<Vec3> m_leverPositions; // una por puerta de color, aunque no lleve palanca

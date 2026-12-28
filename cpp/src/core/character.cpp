@@ -4,6 +4,7 @@
 #include "core/language.h"
 #include "core/trig.h"
 
+#include <algorithm>
 #include <iterator>
 #include <utility>
 
@@ -70,8 +71,8 @@ void Character::step(const Maze& maze, const Vec3& player, double seconds) {
 
 	if (m_refuge >= 0) {
 		const Vec3 goal = centerOf(m_ground.cellOf(m_refuge));
-		m_traveler.moveTo(m_ground, m_gravity, m_refuge, goal, kRunSpeed * seconds);
-		if (position() == goal) {
+		const bool hasWay = m_traveler.moveTo(m_ground, m_gravity, m_refuge, goal, kRunSpeed * seconds);
+		if (position() == goal || !hasWay) {
 			m_target = m_refuge;
 			m_refuge = -1;
 			m_isMeeting = false; // si lo han seguido hasta aquí, vuelve a empezar
@@ -87,6 +88,13 @@ void Character::step(const Maze& maze, const Vec3& player, double seconds) {
 	}
 }
 
+void Character::setPassage(int cell, int direction, bool isOpen) {
+	const auto isIn = [&](int place) { return std::find(m_zone.begin(), m_zone.end(), place) != m_zone.end(); };
+	if (isIn(cell) && isIn(m_ground.neighborOf(cell, direction))) {
+		setLink(m_ground, cell, direction, isOpen);
+	}
+}
+
 // De una celda a otra de las suyas, al azar, con un descanso en cada una.
 void Character::stroll(double seconds) {
 	if (m_pause > 0) {
@@ -94,8 +102,8 @@ void Character::stroll(double seconds) {
 		return;
 	}
 	const Vec3 goal = centerOf(m_ground.cellOf(m_target));
-	m_traveler.moveTo(m_ground, m_gravity, m_target, goal, speedOf(m_kind) * seconds);
-	if (position() == goal) {
+	const bool hasWay = m_traveler.moveTo(m_ground, m_gravity, m_target, goal, speedOf(m_kind) * seconds);
+	if (position() == goal || !hasWay) {
 		m_target = m_zone[m_random.below(static_cast<int>(m_zone.size()))];
 		m_pause = 0.6 + 2.4 * m_random.next();
 	}

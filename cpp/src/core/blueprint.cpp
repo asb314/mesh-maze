@@ -248,7 +248,7 @@ bool Blueprint::hasItem(ItemKind kind) const {
 }
 
 bool Blueprint::takesHearts() const {
-	return (hardFalls && gravity) || hasFires() || hasGas() || hasDeepWater() || hasToxicWater() || !traps.empty() || hasItem(ItemKind::Cable) || hasItem(ItemKind::Barrel) || hasItem(ItemKind::Launcher) || hasGuard(GuardKind::Spider) || hasGuard(GuardKind::Shooter) || hasGuard(GuardKind::Boss) || hasGuard(GuardKind::Wraith) || hasGuard(GuardKind::Flyer);
+	return (hardFalls && gravity) || hasFires() || hasGas() || hasDeepWater() || hasFlood() || hasToxicWater() || !traps.empty() || hasItem(ItemKind::Cable) || hasItem(ItemKind::Barrel) || hasItem(ItemKind::Launcher) || hasGuard(GuardKind::Spider) || hasGuard(GuardKind::Shooter) || hasGuard(GuardKind::Boss) || hasGuard(GuardKind::Wraith) || hasGuard(GuardKind::Flyer);
 }
 
 Blueprint planToPlay(Blueprint blueprint) {
@@ -281,6 +281,10 @@ Blueprint planToPlay(Blueprint blueprint) {
 int Blueprint::idolCell() const {
 	const auto found = std::find_if(items.begin(), items.end(), [](const ItemPlan& item) { return item.kind == ItemKind::Idol; });
 	return found == items.end() ? -1 : found->cell;
+}
+
+bool Blueprint::hasFlood() const {
+	return std::any_of(triggers.begin(), triggers.end(), [](const TriggerPlan& trigger) { return trigger.effect == Effect::Flood; });
 }
 
 bool Blueprint::hasTeleport(int cell) const {

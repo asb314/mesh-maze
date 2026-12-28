@@ -45,6 +45,9 @@ TriggerPlan openAt(Cause cause, int cell, int target, int direction) {
 TriggerPlan appearAt(Cause cause, int cell, int target) {
 	return {.cause = cause, .cell = cell, .effect = Effect::Appear, .target = target};
 }
+TriggerPlan closeAt(Cause cause, int cell, int target, int direction) {
+	return {.cause = cause, .cell = cell, .effect = Effect::Close, .target = target, .direction = direction};
+}
 TriggerPlan say(Cause cause, int cell, const std::string& text) {
 	return {.cause = cause, .cell = cell, .effect = Effect::Say, .target = cell, .text = text};
 }
@@ -84,6 +87,8 @@ Blueprint createSample() {
 		appearAt(Cause::Take, 3, 14),
 		{.cause = Cause::Fall, .cell = 12, .effect = Effect::Ring, .target = 9, .noise = Noise::Bell},
 		say(Cause::Step, 2, "Cuidado: ¡el suelo! # 3, y «más»"),
+		closeAt(Cause::Step, 1, 3, East),
+		{.cause = Cause::Take, .cell = 3, .effect = Effect::Flood, .target = 10, .seconds = 15},
 	};
 	return plan;
 }
@@ -127,7 +132,12 @@ TEST_CASE("Lo mal escrito de los disparadores se explica") {
 		return error;
 	};
 	CHECK(problemWith("jump 3,1,1 open 6,1,1 south").find("'jump'") != std::string::npos);
-	CHECK(problemWith("step 3,1,1 close 6,1,1 south").find("'close'") != std::string::npos);
+	CHECK(problemWith("step 3,1,1 shut 6,1,1 south").find("'shut'") != std::string::npos);
+	CHECK(problemWith("step 3,1,1 close 6,1,1 south").find("without a door") != std::string::npos); // ahí hay una pared de las que se abren
+	CHECK(problemWith("step 3,1,1 close 5,1,1 north").find("without a door") != std::string::npos);
+	CHECK(problemWith("step 3,1,1 close 5,1,1 west").find("closes that way already") != std::string::npos);
+	CHECK(problemWith("step 3,1,1 flood 5,1,1").find("from 5 to 60") != std::string::npos);
+	CHECK(problemWith("step 3,1,1 flood 5,1,1 61").find("from 5 to 60") != std::string::npos);
 	CHECK(problemWith("step 9,1,1 open 6,1,1 south").find("outside the maze") != std::string::npos);
 	CHECK(problemWith("step 3,1,1 open 6,1,1").find("not understood") != std::string::npos);
 	CHECK(problemWith("step 3,1,1 open 6,1,1 east").find("drawn as &") != std::string::npos);
@@ -317,6 +327,138 @@ TEST_CASE("El camino a la salida puede pasar por una pared que abre un disparado
 	CHECK(checkBlueprint(plan)[0].isSerious);
 }
 
+TEST_CASE("Una pared que baja corta el camino, y hay que buscar otro") {
+	Blueprint plan = createCorridors();
+	setLink(plan.layout, 0, South, true);
+	setLink(plan.layout, 7, South, true);
+	plan.triggers = {closeAt(Cause::Step, 2, 4, East)};
+	CHECK(checkBlueprint(plan).empty());
+
+	Session session(plan);
+	const std::vector<int> around = {0, 8, 9, 10, 11, 12, 13, 14, 15, 7}; // sabiendo que se cierra, por el otro pasillo
+	CHECK(session.wayOut() == around);
+	walkTo(session, 1);
+	wait(session, 3);
+	CHECK(session.shutters()[0].openness == 1);
+	session.takeEvents();
+	walkTo(session, 2);
+	CHECK(session.hintPath() == std::vector<int>{2, 1, 0, 8, 9, 10, 11, 12, 13, 14, 15, 7});
+	wait(session, 2.5);
+	CHECK(session.shutters()[0].isShut);
+	CHECK(session.shutters()[0].openness == 0);
+	CHECK_FALSE(session.layout().hasLink(4, East));
+	CHECK_FALSE(session.walls().hasLink(4, East));
+	CHECK(count(session.takeEvents(), GameEvent::WallClosing) == 1);
+	CHECK(session.blueprint() == plan); // el plano no cambia
+	CHECK(Bot(session).goTo(7));
+	CHECK(session.isFinished());
+}
+
+TEST_CASE("Una pared no baja encima de nadie") {
+	Blueprint plan = createCorridors();
+	plan.triggers = {closeAt(Cause::Step, 4, 4, East)};
+	Session session(plan);
+	walkTo(session, 4);
+	while (session.position()[0] < 4.97) {
+		session.step({.forward = 1}, kStep);
+	}
+	wait(session, 5);
+	CHECK_FALSE(session.shutters()[0].isShut);
+	CHECK(session.shutters()[0].openness > 0.7);
+	walkTo(session, 6);
+	wait(session, 2);
+	CHECK(session.shutters()[0].isShut); // ya no hace falta para salir
+	walkTo(session, 7);
+	CHECK(session.isFinished());
+}
+
+TEST_CASE("Una pared que dejaría a alguien sin salida no baja") {
+	Blueprint plan = createCorridors();
+	plan.triggers = {closeAt(Cause::Step, 2, 4, East)};
+	CHECK(hasProblem(plan, "never come down"));
+	CHECK_FALSE(checkBlueprint(plan)[0].isSerious);
+	CHECK_FALSE(Session(plan).wayOut().empty());
+	Session session(plan);
+	walkTo(session, 2);
+	wait(session, 5);
+	CHECK_FALSE(session.shutters()[0].isShut);
+	CHECK(session.hintPath().back() == 7);
+	walkTo(session, 7);
+	CHECK(session.isFinished());
+
+	// Con dos salidas del mismo sitio, baja una, y la otra espera.
+	Blueprint fork = createCorridors();
+	setLink(fork.layout, 0, South, true);
+	setLink(fork.layout, 7, South, true);
+	fork.triggers = {closeAt(Cause::Step, 1, 4, East), closeAt(Cause::Step, 1, 12, East)};
+	Session both(fork);
+	walkTo(both, 1);
+	wait(both, 5);
+	CHECK(both.shutters()[0].isShut);
+	CHECK_FALSE(both.shutters()[1].isShut);
+
+	// En compañía, espera a la persona que se ha quedado detrás.
+	Session company(plan, 2);
+	std::vector<PlayerInput> inputs(2);
+	company.turn(kPi / 2 - company.look().yaw, 0);
+	inputs[0].forward = 1;
+	for (double time = 0; time < 20 && company.currentCell() != 6; time += kStep) {
+		company.stepAll(inputs, kStep);
+	}
+	REQUIRE(company.currentCell() == 6);
+	inputs[0] = {};
+	for (double time = 0; time < 4; time += kStep) {
+		company.stepAll(inputs, kStep);
+	}
+	CHECK_FALSE(company.shutters()[0].isShut);
+}
+
+TEST_CASE("Al volver alguien al inicio, la pared que ha bajado sube otra vez") {
+	Blueprint plan = createCorridors();
+	setLink(plan.layout, 0, South, true);
+	setLink(plan.layout, 7, South, true);
+	plan.guards = {{.cell = 5}};
+	plan.triggers = {closeAt(Cause::Step, 2, 9, East)};
+	Session session(plan);
+	session.turn(kPi / 2 - session.look().yaw, 0);
+	bool wasShut = false;
+	for (double time = 0; time < 30 && session.timesCaught() == 0; time += kStep) {
+		session.step({.forward = session.currentCell() < 2 ? 1.0 : 0.0}, kStep);
+		wasShut = wasShut || session.shutters()[0].isShut;
+	}
+	REQUIRE(session.timesCaught() == 1);
+	CHECK_FALSE(session.triggers()[0].isSprung);
+	wait(session, 2);
+	CHECK(wasShut);
+	CHECK(session.layout().hasLink(9, East));
+	CHECK(session.shutters()[0].openness == 1);
+}
+
+TEST_CASE("Los vigilantes no cruzan una pared que ha bajado, ni se quedan pasmados delante") {
+	Blueprint plan = createCorridors();
+	plan.guards = {{.cell = 9, .patrol = Patrol::Route, .route = {11, 14}}};
+	plan.triggers = {closeAt(Cause::Step, 1, 12, East)};
+	Session session(plan);
+	wait(session, 0.1);
+	walkTo(session, 1);
+	const auto cellOfGuard = [&] { return session.layout().indexAt(session.guards()[0].position()); };
+	for (double time = 0; time < 20 && !session.shutters()[0].isShut; time += kStep) {
+		session.step({}, kStep);
+	}
+	REQUIRE(session.shutters()[0].isShut);
+	const bool wasBefore = cellOfGuard() <= 12;
+	std::vector<bool> isVisited(16, false);
+	for (double time = 0; time < 30; time += kStep) {
+		session.step({}, kStep);
+		isVisited[cellOfGuard()] = true;
+	}
+	CHECK((cellOfGuard() <= 12) == wasBefore);
+	if (wasBefore) {
+		CHECK(isVisited[9]);
+		CHECK(isVisited[11]);
+	}
+}
+
 TEST_CASE("Un disparador al que no se llega, o un vigilante cerca del inicio que aún no está") {
 	Blueprint plan = createCorridors();
 	plan.triggers = {say(Cause::Step, 12, "Hola")};
@@ -333,9 +475,7 @@ TEST_CASE("De paseo se quitan los que hablan de vigilantes, pero no la pared del
 	addWall(plan, 1, South); // esta la abriría el cristal
 	plan.skill = Skill::Stroll;
 	const Blueprint played = planToPlay(plan);
-	REQUIRE(played.triggers.size() == 2);
-	CHECK(played.triggers[0] == plan.triggers[0]);
-	CHECK(played.triggers[1] == plan.triggers[3]);
+	CHECK(played.triggers == std::vector<TriggerPlan>{plan.triggers[0], plan.triggers[3], plan.triggers[4], plan.triggers[5]});
 	REQUIRE(played.doors.size() == 1);
 	CHECK(played.doors[0].cell == 5);
 	CHECK(planToPlay(played) == played);
@@ -370,6 +510,31 @@ TEST_CASE("En el editor, un disparador se pone con dos clics") {
 	CHECK(editor.undo() >= 0); // la pared y el disparador, a la vez
 	CHECK(editor.blueprint() == createCorridors());
 	editor.redo();
+
+	editor.effect = Effect::Close;
+	CHECK(editor.usesSides());
+	CHECK_FALSE(editor.addTrigger({2, -1}).empty());
+	CHECK_FALSE(editor.addTrigger({2, South}).empty()); // ya hay una pared
+	CHECK_FALSE(editor.addTrigger({5, South}).empty()); // y ahí, una de las que se abren
+	CHECK(editor.addTrigger({3, West}).empty());
+	CHECK(editor.blueprint().triggers.back() == closeAt(Cause::Step, 3, 2, East));
+	editor.triggerCell = 1;
+	CHECK_FALSE(editor.addTrigger({2, East}).empty()); // ese paso ya lo cierra otro
+	editor.tool = Tool::Passage;
+	editor.press({2, East}, false); // con una pared ya no hay nada que cerrar
+	editor.release();
+	CHECK(editor.blueprint().triggers.size() == 1);
+	editor.undo();
+	editor.undo();
+	editor.tool = Tool::Trigger;
+	editor.effect = Effect::Flood;
+	editor.floodSeconds = 35;
+	editor.triggerCell = 3;
+	CHECK_FALSE(editor.usesSides());
+	CHECK(editor.addTrigger({8, -1}).empty());
+	CHECK(editor.blueprint().triggers.back() == TriggerPlan{.cause = Cause::Step, .cell = 3, .effect = Effect::Flood, .target = 8, .seconds = 35});
+	editor.undo();
+	editor.triggerCell = 3;
 
 	editor.effect = Effect::Appear;
 	CHECK_FALSE(editor.addTrigger({6, -1}).empty());
@@ -429,18 +594,27 @@ TEST_CASE("Los disparadores siguen en su sitio al cambiar las medidas, y se copi
 	Editor editor(plan);
 	editor.resize({10, 1, 3});
 	const Blueprint& larger = editor.blueprint();
-	REQUIRE(larger.triggers.size() == 4);
+	REQUIRE(larger.triggers.size() == 6);
 	CHECK(larger.layout.cellOf(larger.triggers[0].target) == Cell{5, 0, 0});
 	CHECK(larger.triggers[0].direction == South);
+	CHECK(larger.layout.cellOf(larger.triggers[5].target) == Cell{2, 0, 1});
 	editor.resize({4, 1, 3});
-	CHECK(editor.blueprint().triggers.size() == 1); // solo queda el mensaje
+	CHECK(editor.blueprint().triggers.size() == 1); // solo queda el mensaje: el cristal estaba donde ahora está la salida
 
 	const Blueprint copied = copyBlock(plan, {.corner = {2, 0, 0}, .width = 4, .depth = 2});
 	Blueprint target = createEmptyBlueprint({8, 1, 4});
 	pasteBlock(target, turnBlock(copied), {0, 0, 0});
-	REQUIRE(target.triggers.size() == 2); // sin los de los vigilantes, que no se copian
+	REQUIRE(target.triggers.size() == 3); // sin los de los vigilantes, que no se copian, ni el que salta fuera
 	CHECK(fitsTrigger(target, target.triggers[0]));
 	CHECK(target.triggers[1].text == plan.triggers[3].text);
+	CHECK(target.triggers[2].seconds == 15);
+	const Blueprint shutter = copyBlock(plan, {.corner = {1, 0, 0}, .width = 4, .depth = 1});
+	Blueprint turned = createEmptyBlueprint({8, 1, 4});
+	pasteBlock(turned, turnBlock(shutter), {5, 0, 0});
+	const auto close = std::find_if(turned.triggers.begin(), turned.triggers.end(), [](const TriggerPlan& trigger) { return trigger.effect == Effect::Close; });
+	REQUIRE(close != turned.triggers.end());
+	CHECK(axisOf(close->direction) == 2); // la pared gira con el trozo
+	CHECK(fitsTrigger(turned, *close));
 }
 
 TEST_CASE("Al pegar encima o vaciar un trozo solo se van los disparadores que caben enteros en él y no son de un vigilante") {
@@ -448,13 +622,13 @@ TEST_CASE("Al pegar encima o vaciar un trozo solo se van los disparadores que ca
 	const Blueprint empty = createEmptyBlueprint({4, 1, 2});
 	Blueprint pasted = plan;
 	pasteBlock(pasted, empty, {2, 0, 0}); // el vigilante sigue ahí, y tiene que seguir esperando a su disparador
-	CHECK(pasted.triggers == std::vector<TriggerPlan>{plan.triggers[1], plan.triggers[2]});
+	CHECK(pasted.triggers == std::vector<TriggerPlan>{plan.triggers[1], plan.triggers[2], plan.triggers[4]}); // y el último salta fuera
 	Blueprint wiped = plan;
 	wipeBlock(wiped, {.corner = {2, 0, 0}, .width = 4, .depth = 2});
 	CHECK(wiped.triggers == pasted.triggers);
 	Blueprint half = plan;
 	wipeBlock(half, {.corner = {2, 0, 0}, .width = 4, .depth = 1}); // la pared da a la otra fila: no va con el trozo
-	CHECK(half.triggers == std::vector<TriggerPlan>{plan.triggers[0], plan.triggers[1], plan.triggers[2]});
+	CHECK(half.triggers == std::vector<TriggerPlan>{plan.triggers[0], plan.triggers[1], plan.triggers[2], plan.triggers[4], plan.triggers[5]});
 	const Blueprint block = copyBlock(plan, {.corner = {2, 0, 0}, .width = 4, .depth = 1});
 	CHECK(block.triggers.size() == 1); // solo el mensaje
 }

@@ -48,7 +48,7 @@ void Traveler::placeIn(const Maze& maze, int cell) {
 	m_previous = m_now;
 }
 
-void Traveler::moveTo(const Maze& layout, bool gravity, int cell, const Vec3& point, double distance, double lane, bool isRash) {
+bool Traveler::moveTo(const Maze& layout, bool gravity, int cell, const Vec3& point, double distance, double lane, bool isRash) {
 	Vec3& position = m_now.position;
 	Vec3 goal = point;
 	const int current = layout.indexAt(position);
@@ -56,7 +56,7 @@ void Traveler::moveTo(const Maze& layout, bool gravity, int cell, const Vec3& po
 		if (m_routeFrom != current || m_routeTo != cell || !layout.areLinked(current, m_routeNext)) {
 			const std::vector<int> path = findPath(layout, current, cell);
 			if (path.empty()) {
-				return; // el jugador, con el truco de las paredes, se ha metido donde no se llega
+				return false; // el jugador, con el truco de las paredes, se ha metido donde no se llega; o se ha cerrado el paso
 			}
 			m_routeFrom = current;
 			m_routeTo = cell;
@@ -76,6 +76,7 @@ void Traveler::moveTo(const Maze& layout, bool gravity, int cell, const Vec3& po
 		distance *= m_climb; // va casi en vertical: está en una trampilla
 	}
 	position = left <= distance ? goal : position + way * (distance / left);
+	return true;
 }
 
 void Traveler::finish(double seconds, const std::optional<Vec3>& gaze) {

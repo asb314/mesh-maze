@@ -371,8 +371,11 @@ void Guard::move(const Maze& layout, bool gravity, const Vec3& player, double se
 	}
 	const Vec3 goal = centerOf(layout.cellOf(m_target));
 	const double speed = m_isCutting ? chaseSpeed() : (m_isSearching ? kSearchSpeed : kPatrolSpeed) * m_traits.speed;
-	m_traveler.moveTo(layout, gravity, m_target, goal, speed * seconds);
-	if (position() == goal && isLooking() && !m_spots.empty()) {
+	const bool hasWay = m_traveler.moveTo(layout, gravity, m_target, goal, speed * seconds);
+	if (!hasWay && m_isSearching) { // ha bajado una pared por medio, o ha subido el agua: vuelve a su ronda
+		calmDown();
+		m_pause = kPatrolPause;
+	} else if (position() == goal && isLooking() && !m_spots.empty()) {
 		m_target = m_spots.front();
 		m_spots.erase(m_spots.begin());
 		m_pause = kSpotPause;
@@ -381,7 +384,7 @@ void Guard::move(const Maze& layout, bool gravity, const Vec3& player, double se
 		calmDown();
 		m_trail = isNoise ? layout.indexAt(goal) : -1;
 		m_pause = kSearchPause;
-	} else if (position() == goal) {
+	} else if (position() == goal || !hasWay) {
 		m_turn = m_inOrder ? (m_turn + 1) % m_zone.size() : m_random.below(static_cast<int>(m_zone.size()));
 		m_target = m_zone[m_turn];
 		m_pause = kPatrolPause;

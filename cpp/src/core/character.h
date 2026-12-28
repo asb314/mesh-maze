@@ -44,6 +44,8 @@ public:
 
 	// Avanza un instante. `maze` es el laberinto tal como está ahora: una puerta cerrada no deja ver al jugador.
 	void step(const Maze& maze, const Vec3& player, double seconds);
+	// Ha bajado una pared entre esas dos celdas, o ha vuelto a subir.
+	void setPassage(int cell, int direction, bool isOpen);
 
 	CharacterKind kind() const { return m_kind; }
 	int cell() const { return m_ground.indexAt(m_traveler.position()); }

@@ -77,10 +77,10 @@ Mirror mirrorOf(const Maze& layout, const Prop& prop) {
 	return mirror;
 }
 
-Mirror pondIn(const Maze& layout, const std::vector<Water>& waters, int cell) {
+Mirror pondIn(const Maze& layout, const std::vector<Water>& waters, int cell, double rise) {
 	Mirror mirror;
 	mirror.axis = 1;
-	mirror.center = centerOf(layout.cellOf(cell)) - Vec3{0, 0.5 - kWaterDepth, 0};
+	mirror.center = centerOf(layout.cellOf(cell)) - Vec3{0, 0.5 - std::max(kWaterDepth, rise), 0};
 	mirror.halfAlong = 0.5;
 	mirror.halfAcross = 0.5;
 	mirror.isWater = true;
