@@ -63,7 +63,7 @@ constexpr const char* kHunterLegend = "# hunter 1: like guard 1, but when anothe
 constexpr const char* kBossLegend = "# boss 1: like guard 1, but much tougher. The exit is closed until it falls.\n";
 constexpr const char* kWraithLegend = "# wraith 1: like guard 1, but it can only be seen in the mirrors and the puddles.\n";
 constexpr const char* kFlyerLegend = "# flyer 1: like guard 1, but it also flies up and down the shaft of a freight lift, and shoots through it.\n";
-constexpr const char* kSkillLegend = "# skill: calm or nightmare. Without it, normal.\n";
+constexpr const char* kSkillLegend = "# skill: stroll, calm or nightmare. Without it, normal.\n";
 constexpr const char* kFogLegend = "# fog: . clear, ~ foggy: nobody sees far through it.\n";
 constexpr const char* kGasLegend = "# gas: . clean air; g green, y yellow and v violet toxic gas: whoever breathes it without a mask loses hearts.\n";
 constexpr const char* kWaterLegend = "# water: . dry, ~ flooded up to the ceiling: you swim, and your air runs out.\n";
@@ -289,7 +289,7 @@ Skill readSkill(const std::string& text, int line) {
 			return static_cast<Skill>(skill);
 		}
 	}
-	fail(line, tr("skill is 'calm', 'normal' or 'nightmare'"));
+	fail(line, tr("skill is 'stroll', 'calm', 'normal' or 'nightmare'"));
 }
 
 Land readLand(const std::string& text, int line) {

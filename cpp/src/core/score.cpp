@@ -18,7 +18,7 @@ constexpr int kExitPoints = 1000;
 constexpr int kCrystalPoints = 1000; // si se cogen todos
 constexpr int kTimePoints = 1000;	 // para quien no tardara nada; con el tiempo justo de la estrella, la mitad
 constexpr int kMedalPoints = 500;
-constexpr double kSkillShares[] = {0.5, 1, 1.5};
+constexpr double kSkillShares[] = {0.5, 1, 1.5, 0.25};
 static_assert(std::size(kSkillShares) == kSkillCount);
 
 const std::string kDaily = "daily-";

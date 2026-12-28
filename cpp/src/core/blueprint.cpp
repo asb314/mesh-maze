@@ -251,6 +251,31 @@ bool Blueprint::takesHearts() const {
 	return (hardFalls && gravity) || hasFires() || hasGas() || hasDeepWater() || hasToxicWater() || !traps.empty() || hasItem(ItemKind::Cable) || hasItem(ItemKind::Barrel) || hasItem(ItemKind::Launcher) || hasGuard(GuardKind::Spider) || hasGuard(GuardKind::Shooter) || hasGuard(GuardKind::Boss) || hasGuard(GuardKind::Wraith) || hasGuard(GuardKind::Flyer);
 }
 
+Blueprint planToPlay(Blueprint blueprint) {
+	if (traitsOf(blueprint.skill).hasGuards) {
+		return blueprint;
+	}
+	blueprint.guards.clear();
+	blueprint.cleverGuards = false;
+	std::erase_if(blueprint.doors, [](const DoorPlan& door) { return door.isAmbush; }); // detrás ya no espera nadie
+	const bool takesHearts = blueprint.takesHearts();
+	std::erase_if(blueprint.items, [&](const ItemPlan& item) {
+		switch (item.kind) {
+		case ItemKind::Camera:
+		case ItemKind::Invisibility:
+		case ItemKind::Strength:
+			return true;
+		case ItemKind::Medikit:
+		case ItemKind::Heart:
+		case ItemKind::Armor:
+			return !takesHearts;
+		default:
+			return false;
+		}
+	});
+	return blueprint;
+}
+
 int Blueprint::idolCell() const {
 	const auto found = std::find_if(items.begin(), items.end(), [](const ItemPlan& item) { return item.kind == ItemKind::Idol; });
 	return found == items.end() ? -1 : found->cell;

@@ -118,6 +118,9 @@ void App::startLevel(int levelIndex) {
 	m_levelIndex = levelIndex;
 	Blueprint blueprint = createBlueprint(campaignLevels()[levelIndex]);
 	blueprint.skill = m_progress.skill;
+	if (!traitsOf(blueprint.skill).hasGuards && campaignLevels()[levelIndex].isTipOnGuards) {
+		blueprint.tip = kStrollTip;
+	}
 	startSession(blueprint);
 }
 

@@ -71,14 +71,14 @@ cpp/
 | `language.h` | `tr`: los textos del juego en el idioma elegido, y sus traducciones |
 | `level.h` | `Level`, la receta de un nivel, y la lista de los del juego. Los ocultos (`hiddenBehind`) van al final, y `levelAfter` dice cuál sigue a cada uno. `exposedFrom` marca los que no se pueden pasar sin ser visto. Cada elemento es un laberinto; en el juego van en niveles de diez (`kMazesPerChapter`, `chapterOf`), y `numberOf` les da el nombre: `N3L06` |
 | `handmade_levels.h` | los dibujos de los niveles hechos a mano, cada uno con su idea explicada en el `.cpp` |
-| `blueprint.h` | `Blueprint`: el plano de un nivel, con todo en su sitio. Sale de una receta, de un fichero o del editor |
+| `blueprint.h` | `Blueprint`: el plano de un nivel, con todo en su sitio. Sale de una receta, de un fichero o del editor. `planToPlay` le quita los vigilantes si se juega de paseo |
 | `blueprint_text.h` | el plano como texto dibujado: escribirlo y leerlo |
 | `editor.h` | `Editor`: lo que hace cada herramienta del editor de niveles, deshacer y rehacer |
 | `block.h` | Un trozo de una planta: copiarlo, girarlo, reflejarlo, pegarlo y vaciarlo. Es un `Blueprint` pequeño, sin inicio ni salida |
 | `level_code.h` | un nivel en una línea de letras, para mandarlo en un mensaje: el texto del plano, comprimido. Lee también el de un fichero, y dice por qué no se entiende lo que llega |
 | `blueprint_check.h` | revisa un plano: si se puede terminar y qué sobra o falta |
 | `difficulty.h` | `Difficulty` y `createRandomLevel`: inventa un laberinto al azar de una dificultad |
-| `skill.h` | `Skill`: las tres dificultades de la campaña, y qué cambia en cada una (`traitsOf`). La lleva el plano (`Blueprint::skill`) |
+| `skill.h` | `Skill`: las cuatro dificultades de la campaña, y qué cambia en cada una (`traitsOf`). La lleva el plano (`Blueprint::skill`) |
 | `daily.h` | el laberinto del día: la fecha como texto, qué dificultad toca (`difficultyOf`) y su receta (`createDailyLevel`) |
 | `ghost.h` | `GhostTrack`: el recorrido de una partida, diez puntos por segundo, para verlo después como un fantasma |
 | `recording.h` | `Recording`: una partida grabada, con su laberinto y todas las órdenes (`Order`) que se le dieron al jugador; `giveOrder` las cumple y `Playback` las repite. Todo lo que hace quien juega pasa por ahí |

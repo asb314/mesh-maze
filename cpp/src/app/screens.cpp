@@ -59,6 +59,7 @@ const char* describeSkill(Skill skill) {
 		tr("Guards are slower and see less far, and you have one more heart"),
 		tr("The mazes as they were meant to be"),
 		tr("Guards are faster, see further, work as a team and get up again"),
+		tr("The same mazes, with nobody after you. The traps stay"),
 	};
 	static_assert(std::size(texts) == kSkillCount);
 	return texts[static_cast<int>(skill)];

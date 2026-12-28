@@ -368,7 +368,7 @@ Progress Progress::fromText(const std::string& text) {
 		} else if (name == "ghost") {
 			settings.showGhost = value != 0;
 		} else if (name == "skill") {
-			progress.skill = static_cast<Skill>(std::clamp(value, 0, kSkillCount - 1));
+			progress.skill = value >= 0 && value < kSkillCount ? static_cast<Skill>(value) : Skill::Normal;
 		} else if (name == "difficulty") {
 			progress.difficulty = static_cast<Difficulty>(std::clamp(value, 0, kDifficultyCount - 1));
 		} else if (name == "free" && values.size() >= 4) {

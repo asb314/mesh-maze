@@ -171,7 +171,7 @@ TEST_CASE("Un nivel oculto no sale ni cuenta hasta que se encuentra") {
 
 	progress.markFound("h38");
 	progress = Progress::fromText(progress.toText()); // se guarda
-	progress.skill = Skill::Nightmare;				  // y vale para las tres dificultades
+	progress.skill = Skill::Nightmare;				  // y vale para todas las dificultades
 	CHECK(progress.isListed(hidden));
 	CHECK(progress.isUnlocked(hidden));
 	CHECK(progress.mostStars() == levels.size() * 3);
@@ -186,7 +186,7 @@ TEST_CASE("Un nivel oculto no sale ni cuenta hasta que se encuentra") {
 }
 
 TEST_CASE("Todos los niveles: la salida secreta del aljibe se alcanza sin quedarse sin aire") {
-	for (const Skill skill : {Skill::Calm, Skill::Normal, Skill::Nightmare}) {
+	for (const Skill skill : {Skill::Stroll, Skill::Calm, Skill::Normal, Skill::Nightmare}) {
 		CAPTURE(static_cast<int>(skill));
 		Blueprint plan = createBlueprint(campaignLevels()[indexOf("h36")]);
 		plan.skill = skill;

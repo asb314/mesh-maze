@@ -115,10 +115,15 @@ struct Level {
 	const char* hiddenBehind = nullptr;
 	// Desde qué dificultad no hay forma de pasar sin que lo vean: ahí ese reto no sale (ver Medal, en session.h).
 	std::optional<Skill> exposedFrom = {};
+	// ¿Habla el consejo de los vigilantes? De paseo no los hay, y sale otro.
+	bool isTipOnGuards = false;
 
 	bool isHidden() const { return hiddenBehind != nullptr; }
 	bool canHide(Skill skill) const { return !exposedFrom || skill < *exposedFrom; }
 };
+
+// El consejo que sale de paseo, en lugar de los que hablan de vigilantes.
+extern const char* const kStrollTip;
 
 // Los niveles del juego, en orden. Para añadir uno basta con añadir una línea en level.cpp. Los generados
 // presentan lo nuevo, y los hechos a mano que van detrás le dan una vuelta. Los ocultos van al final.

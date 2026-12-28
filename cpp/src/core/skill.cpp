@@ -11,13 +11,14 @@ const SkillTraits& traitsOf(Skill skill) {
 		{.speed = 0.85, .sight = 0.8, .hearts = 4, .areClever = false, .riseSeconds = 0},
 		{.speed = 1, .sight = 1, .hearts = 3, .areClever = false, .riseSeconds = 0},
 		{.speed = 1.15, .sight = 1.4, .hearts = 3, .areClever = true, .riseSeconds = 20},
+		{.speed = 1, .sight = 1, .hearts = 4, .areClever = false, .riseSeconds = 0, .hasGuards = false},
 	};
 	static_assert(std::size(kTraits) == kSkillCount);
 	return kTraits[static_cast<int>(skill)];
 }
 
 const char* fileNameOf(Skill skill) {
-	static constexpr const char* kNames[] = {"calm", "normal", "nightmare"};
+	static constexpr const char* kNames[] = {"calm", "normal", "nightmare", "stroll"};
 	static_assert(std::size(kNames) == kSkillCount);
 	return kNames[static_cast<int>(skill)];
 }

@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
 The full game, for one person or [up to four over the network](#playing-together): 3D mazes with corridors in all six directions. It has 92 mazes in [levels](#levels-and-mazes) of ten, with three
-stars each, sixty-nine of them drawn by hand; three difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
+stars each, sixty-nine of them drawn by hand; four difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
 [scores with your name](#names-and-scores), up to four people on the same network, [together](#playing-together) or
 [against each other](#deathmatch), and a level editor. It grew out of the [web version](../README.md), which stays separate as a prototype.
 
@@ -148,7 +148,7 @@ for your name and puts you in its table.
 | The time | 500 if you take exactly the target time; more if you are faster, up to 1000, and less if you are slower |
 | Each [medal](#medals) | 500 |
 
-In Calm it all counts half, and in Nightmare, half as much again.
+In Calm it all counts half; in Stroll, a quarter; and in Nightmare, half as much again.
 
 - A name is only a name: there are no accounts or passwords, and it has nothing to do with the user of the computer. Anyone can write any
   name, up to 16 letters. `↑` and `↓` go through the ones already in the tables, so it works with a gamepad too. If you leave it
@@ -166,7 +166,8 @@ screens, in `src/app/score_screens.cpp`.
 
 ### Difficulty
 
-The main menu has three difficulties for the levels of the game. The mazes are the same; what changes is who is in them:
+The main menu has four difficulties for the levels of the game. The mazes are the same; what changes is who is in them. In **Stroll**
+there is nobody, for whoever only wants to explore; and in the other three:
 
 | | Calm | Normal | Nightmare |
 |---|---|---|---|
@@ -176,7 +177,10 @@ The main menu has three difficulties for the levels of the game. The mazes are t
 | [Clever](#clever-guards) guards | in the last levels | in the last levels | in all of them |
 | The ones you bring down | stay down | stay down | get up after 20 seconds |
 
-- Each difficulty has its own stars, times and [ghosts](#the-ghost). A level you finish in one is open in the three.
+- Stroll takes away guards, spiders, the colossus, [ambushes](#ambushes) and cameras, and also what is only of use against them: the dark sphere and
+  the strength. Where nothing else takes hearts, the medikits and the armor go too. Everything else stays: doors, traps, water, gas, targets and the people
+  to rescue. You have four hearts, and there is less time for the star, because nobody makes you wait. The tips about guards change too.
+- Each difficulty has its own stars, times and [ghosts](#the-ghost). A level you finish in one is open in all of them.
 - The sign at the top left says which one you are playing, unless it is Normal. You can change it whenever you want: it
   applies from the next level you start.
 - In Nightmare they get up at their place, and not while you are less than three cells away from it.
@@ -184,7 +188,8 @@ The main menu has three difficulties for the levels of the game. The mazes are t
 - [Random mazes](#random-mazes) and the maze of the day have their own difficulties, and your own levels are played as Normal,
   unless their [file](#my-levels) says otherwise.
 
-The numbers are in `src/core/skill.cpp`. A simulated player finishes all the levels in the three of them.
+The numbers are in `src/core/skill.cpp`, and what Stroll takes away, in `planToPlay` (`src/core/blueprint.cpp`). A simulated player finishes
+all the levels in the four of them.
 
 ### The levels drawn by hand
 
@@ -668,8 +673,8 @@ floor 2
   `~` where [the lamps fail](#failing-lamps). The floors without it are lit.
 - For the [burning floor](#burning-floor), a `ground 1` block per floor: `~` burns and `.` does not.
 - `falls: yes` makes [falling](#dangerous-falls) from three floors or more hurt.
-- `clever: yes` makes the guards [clever](#clever-guards), and `skill: calm` or `skill: nightmare` changes the
-  [difficulty](#difficulty).
+- `clever: yes` makes the guards [clever](#clever-guards), and `skill: stroll`, `skill: calm` or `skill: nightmare`
+  changes the [difficulty](#difficulty).
 - For the [fog](#fog), a `fog 1` block per floor: `~` is foggy and `.` is not. And for the [water](#water), a `water 1` block:
   `~` is flooded up to the ceiling and `-` is a [pond](#ponds); and if it is [toxic](#toxic-water), `X` and `x`.
 - For the [toxic gas](#toxic-gas), a `gas 1` block per floor: `g` is green, `y` is yellow, `v` is violet and `.` is clean air.
@@ -1428,7 +1433,7 @@ and nothing points to it: neither a label, nor the hint, nor the friend, nor the
 
 - When you finish that level by the usual exit, the last screen says that there is another one.
 - The hidden level appears at the end of the list, as `L10M03`, once you have found it. It counts for the
-  three difficulties, and its three stars are added to the total of the main menu. The [cheat](#cheats) that opens all the levels
+  four difficulties, and its three stars are added to the total of the main menu. The [cheat](#cheats) that opens all the levels
   shows it too.
 - After it you go on with the level that came next.
 - In your own levels you can put one too, with the `4` of the editor. There it is just another way to finish.

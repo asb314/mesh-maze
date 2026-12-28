@@ -32,6 +32,26 @@ struct Walkthrough {
 };
 const Walkthrough* findWalkthrough(const Level& level, Skill skill);
 
+// Lo mismo, cuando basta con abrir las puertas e ir hacia allí.
+bool walkToDoorstep(Session& session) {
+	Bot bot(session);
+	if (!bot.openDoors()) {
+		return false;
+	}
+	const std::vector<int> path = findPath(session.maze(), session.maze().start, session.maze().exit);
+	do { // si lo atrapan con el ídolo, vuelve a por él; y si se asusta alguien, a por esa persona
+		while (session.needsRescue() || session.needsIdol()) {
+			if (!bot.sneakTo(session.goal())) {
+				return false;
+			}
+		}
+		if (!bot.sneakTo(path[path.size() - 2])) {
+			return false;
+		}
+	} while (session.needsRescue() || session.needsIdol());
+	return true;
+}
+
 // Juega hasta la celda de antes de la salida.
 bool reachDoorstep(Session& session, const Level& level) {
 	Bot bot(session);
@@ -79,21 +99,7 @@ bool reachDoorstep(Session& session, const Level& level) {
 	if (level.id == "h21" && !bot.goTo(findItem(session, ItemKind::Invisibility))) {
 		return false; // sin ella no se pasa por delante de los centinelas
 	}
-	if (!bot.openDoors()) {
-		return false;
-	}
-	const std::vector<int> path = findPath(session.maze(), session.maze().start, session.maze().exit);
-	do { // si lo atrapan con el ídolo, vuelve a por él; y si se asusta alguien, a por esa persona
-		while (session.needsRescue() || session.needsIdol()) {
-			if (!bot.sneakTo(session.goal())) {
-				return false;
-			}
-		}
-		if (!bot.sneakTo(path[path.size() - 2])) {
-			return false;
-		}
-	} while (session.needsRescue() || session.needsIdol());
-	return true;
+	return walkToDoorstep(session);
 }
 
 // Y sale. Desde al lado, sin mirar a quién lleva detrás.
@@ -192,6 +198,21 @@ TEST_CASE("Tranquila: la campaña se puede terminar") {
 
 TEST_CASE("Pesadilla: la campaña se puede terminar") {
 	checkCampaign(Skill::Nightmare);
+}
+
+TEST_CASE("Paseo: la campaña se puede terminar, y a tiempo, sin que haya nadie") {
+	for (const Level& level : campaignLevels()) {
+		CAPTURE(level.name);
+		Blueprint blueprint = createBlueprint(level);
+		blueprint.skill = Skill::Stroll;
+		Session session(blueprint);
+		CHECK(session.guards().empty());
+		CHECK(session.spiderlings().empty());
+		CHECK(((level.id == "h28" ? reachDoorstep(session, level) : walkToDoorstep(session)) && leave(session))); // en el horno, primero el traje
+		CHECK(session.isFinished());
+		CHECK((session.stars() & StarTime) != 0);
+		CHECK((session.challenges() & MedalUnseen) == 0);
+	}
 }
 
 TEST_CASE("Todos los niveles se pueden terminar con las tres estrellas") {

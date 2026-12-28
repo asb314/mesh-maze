@@ -1,4 +1,4 @@
-// Las tres dificultades de la campaña.
+// Las cuatro dificultades de la campaña.
 #include "bot.h"
 #include "core/blueprint_text.h"
 #include "core/cry.h"
@@ -16,7 +16,7 @@ namespace {
 
 constexpr double kFrame = 1.0 / 120;
 constexpr PlayerInput kStay = {0.001, 0, false, false};
-constexpr Skill kSkills[] = {Skill::Calm, Skill::Normal, Skill::Nightmare};
+constexpr Skill kSkills[] = {Skill::Calm, Skill::Normal, Skill::Nightmare}; // las que tienen vigilantes
 
 // Un pasillo recto de 14 celdas, con una pistola en la segunda y el vigilante en `guard`.
 Blueprint createCorridor(int guard, Skill skill, GuardKind kind = GuardKind::Plain) {
@@ -182,10 +182,39 @@ TEST_CASE("En pesadilla, todos los vigilantes son astutos") {
 	}
 }
 
+TEST_CASE("De paseo no hay vigilantes, ni lo que solo sirve contra ellos, y las trampas siguen") {
+	Blueprint plan = createCorridor(6, Skill::Stroll, GuardKind::Spider);
+	plan.cleverGuards = true;
+	plan.items = {{ItemKind::Pistol, 1}, {ItemKind::Camera, 2}, {ItemKind::Bottles, 3}, {ItemKind::Medikit, 4}, {ItemKind::Strength, 5}};
+	plan.doors = {{.cell = 8, .direction = East, .isSecret = true, .isAmbush = true}, {.cell = 9, .direction = East, .isSecret = true}};
+	Session session(plan);
+	CHECK(session.guards().empty());
+	CHECK(session.spiderlings().empty());
+	CHECK(session.cameras().empty());
+	CHECK_FALSE(session.blueprint().hasCleverGuards());
+	REQUIRE(session.items().size() == 2); // tampoco el botiquín: no hay quien quite corazones
+	CHECK(session.items()[0].kind == ItemKind::Pistol);
+	CHECK(session.items()[1].kind == ItemKind::Bottles); // con ellas también se le da a una diana
+	REQUIRE(session.secrets().size() == 1); // la emboscada está abierta, y la puerta secreta sigue ahí
+	CHECK(session.maze().hasLink(8, East));
+	CHECK_FALSE(session.maze().hasLink(9, East));
+	CHECK(session.challenges() == MedalByHeart);
+	CHECK(planToPlay(session.blueprint()) == session.blueprint());
+
+	plan.traps = {{.cell = 7, .direction = South}};
+	const Session trapped(plan);
+	CHECK(trapped.traps().size() == 1);
+	CHECK(trapped.items().size() == 3);
+	CHECK(trapped.fullHearts() == kHearts + 1);
+
+	plan.skill = Skill::Normal;
+	CHECK(planToPlay(plan) == plan); // en las demás no se quita nada
+}
+
 TEST_CASE("La dificultad va en el fichero, y la normal no se escribe") {
 	const std::string normal = writeBlueprint(createCorridor(6, Skill::Normal));
 	CHECK(normal.find("skill") == std::string::npos); // así, los niveles de antes conservan su récord
-	for (const Skill skill : kSkills) {
+	for (const Skill skill : {Skill::Stroll, Skill::Calm, Skill::Normal, Skill::Nightmare}) {
 		const Blueprint plan = createCorridor(6, skill);
 		std::string error;
 		const std::optional<Blueprint> read = readBlueprint(writeBlueprint(plan), error);
@@ -202,6 +231,7 @@ TEST_CASE("La dificultad va en el fichero, y la normal no se escribe") {
 		recording.add(stepOrder(kStay));
 		const std::optional<Recording> loaded = Recording::fromText(recording.toText());
 		REQUIRE(loaded);
+		CHECK(loaded->blueprint.skill == skill);
 		CHECK(Session(loaded->blueprint).fullHearts() == traitsOf(skill).hearts);
 	}
 	std::string wrong = normal;
@@ -231,5 +261,6 @@ TEST_CASE("Cada dificultad tiene sus estrellas, pero los niveles se abren en tod
 	CHECK(loaded.skill == Skill::Calm);
 	CHECK(loaded.recordOf(recordIdOf("n01", Skill::Nightmare)).bestSeconds == 35);
 	CHECK(Progress::fromText("volume 7\n").skill == Skill::Normal);
-	CHECK(Progress::fromText("skill 9\n").skill == Skill::Nightmare);
+	CHECK(Progress::fromText("skill 9\n").skill == Skill::Normal);
+	CHECK(Progress::fromText("skill 3\n").skill == Skill::Stroll);
 }

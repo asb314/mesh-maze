@@ -86,7 +86,7 @@ class Session {
 public:
 	// `players` es cuántas personas juegan a la vez. Lo normal es que jueguen juntas: la salida es para cuando han llegado todas. Todas contra
 	// todas no hay salida, y se gana por puntos (versus.h).
-	explicit Session(const Blueprint& blueprint, int players = 1, const PartyRules& rules = {});
+	explicit Session(const Blueprint& plan, int players = 1, const PartyRules& rules = {});
 	explicit Session(const Level& level) : Session(createBlueprint(level)) {}
 
 	// Avanza la partida un instante, con lo que hace cada persona. Conviene que `seconds` sea siempre el mismo (ver App::update).

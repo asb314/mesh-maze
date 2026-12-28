@@ -207,6 +207,10 @@ struct Blueprint {
 // Sigue la receta de un nivel: genera el laberinto y reparte todo lo demás.
 Blueprint createBlueprint(const Level& level);
 
+// El plano tal como se juega con su dificultad: de paseo, sin vigilantes, arañas ni emboscadas, y sin lo que solo sirve contra ellos o de nada
+// si no hay quien quite corazones. Lo demás es igual. Lo pide Session, y hacerlo dos veces no cambia nada.
+Blueprint planToPlay(Blueprint blueprint);
+
 // Un plano vacío de esas medidas: todo paredes, con el inicio en una esquina y la salida en la contraria.
 Blueprint createEmptyBlueprint(const Cell& size);
 

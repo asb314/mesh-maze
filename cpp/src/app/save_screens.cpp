@@ -39,7 +39,7 @@ std::string titleOf(const Recording& header) {
 		return header.title;
 	}
 	const std::string title = numberOf(level) + " · " + tr(campaignLevels()[level].name);
-	for (const Skill skill : {Skill::Calm, Skill::Nightmare}) {
+	for (const Skill skill : {Skill::Stroll, Skill::Calm, Skill::Nightmare}) {
 		if (header.source == "campaign " + recordIdOf(campaignLevels()[level].id, skill)) {
 			return title + " · " + nameSkill(skill);
 		}

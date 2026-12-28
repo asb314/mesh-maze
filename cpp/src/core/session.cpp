@@ -112,8 +112,9 @@ double speedOf(MissileKind kind) {
 
 } // namespace
 
-Session::Session(const Blueprint& blueprint, int players, const PartyRules& rules)
-	: m_rules(rules), m_luck("aparecer:" + std::to_string(rules.round) + ":" + blueprint.seed), m_blueprint(blueprint), m_traits(traitsOf(blueprint.skill)), m_layout(layoutWithoutSecrets(blueprint)), m_roads(m_layout), m_tunnels(m_layout), m_maze(m_layout), m_plannedLights(lightsOf(blueprint)), m_lights(m_plannedLights), m_discovery(m_layout.cellCount()) {
+Session::Session(const Blueprint& plan, int players, const PartyRules& rules)
+	: m_rules(rules), m_luck("aparecer:" + std::to_string(rules.round) + ":" + plan.seed), m_blueprint(planToPlay(plan)), m_traits(traitsOf(plan.skill)), m_layout(layoutWithoutSecrets(m_blueprint)), m_roads(m_layout), m_tunnels(m_layout), m_maze(m_layout), m_plannedLights(lightsOf(m_blueprint)), m_lights(m_plannedLights), m_discovery(m_layout.cellCount()) {
+	const Blueprint& blueprint = m_blueprint;
 	for (int color = 0; color < kMaxDoors; ++color) {
 		const LockPlan& lock = blueprint.locks[color];
 		if (lock.hasDoor() && lock.hasKey()) {

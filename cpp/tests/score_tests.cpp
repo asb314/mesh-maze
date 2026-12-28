@@ -35,6 +35,7 @@ TEST_CASE("Cuanto más rápido y más difícil, más puntos") {
 	CHECK(fast > playFirst(Skill::Normal, 30));
 	CHECK(playFirst(Skill::Normal, 3000) >= 1000); // llegar vale siempre lo mismo
 	CHECK(playFirst(Skill::Calm, 0) == doctest::Approx(fast / 2).epsilon(0.01));
+	CHECK(playFirst(Skill::Stroll, 0) == doctest::Approx(fast / 4).epsilon(0.02));
 	CHECK(playFirst(Skill::Nightmare, 0) == doctest::Approx(fast * 3 / 2).epsilon(0.01));
 	CHECK(fast % 10 == 0);
 }

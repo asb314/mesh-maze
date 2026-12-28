@@ -357,7 +357,7 @@ void drawMedals(Canvas& canvas, unsigned medals, float size, float x, float y) {
 }
 
 const char* nameSkill(Skill skill) {
-	const char* names[] = {tr("Calm"), tr("Normal"), tr("Nightmare")};
+	const char* names[] = {tr("Calm"), tr("Normal"), tr("Nightmare"), tr("Stroll")};
 	static_assert(std::size(names) == kSkillCount);
 	return names[static_cast<int>(skill)];
 }
