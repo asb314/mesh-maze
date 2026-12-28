@@ -346,6 +346,21 @@ TEST_CASE("Un disparo lo oyen los que están cerca, que van a mirar; los demás,
 	CHECK(loud.guards()[1].isSearching());
 }
 
+TEST_CASE("Con un ruido detrás de otro, quien los oye no se queda clavado") {
+	Blueprint plan = createRange({ItemKind::Pistol}, {6});
+	plan.doors.push_back({3, East}); // no lo ve
+	Session session(plan);
+	collect(session, 1);
+	session.turn(0, -1.5); // al suelo
+	const double before = session.guards()[0].position()[0];
+	const int full = session.ammoOf(Weapon::Pistol);
+	for (int i = 0; i < 120 * 3 && session.guards()[0].position()[0] > before - 1.5; ++i) {
+		session.step({.fire = true}, kFrame);
+	}
+	CHECK(session.guards()[0].position()[0] <= before - 1.5);
+	CHECK(session.ammoOf(Weapon::Pistol) <= full - 3); // lo ha oído varias veces
+}
+
 TEST_CASE("Quien oye un disparo en el inicio no entra: se queda a la puerta") {
 	Blueprint plan = createRange({ItemKind::Pistol}, {6});
 	plan.doors.push_back({3, East}); // no lo ve

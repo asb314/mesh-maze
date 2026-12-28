@@ -1838,7 +1838,7 @@ bool Session::isOnTarget() const {
 // Van a mirar los vigilantes que estén a esos pasos de la celda, o menos. Las puertas no paran el ruido.
 void Session::makeNoise(int cell, int reach) {
 	if (isHorde()) {
-		return; // ya saben dónde está cada persona; y parándose a escuchar cada disparo, no llegarían nunca
+		return; // ya saben dónde está cada persona
 	}
 	const std::vector<int> steps = stepsFrom(m_roads, cell);
 	const std::vector<int> throughTunnels = stepsFrom(m_tunnels, cell);

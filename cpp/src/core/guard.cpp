@@ -144,10 +144,11 @@ void Guard::rest(double seconds) {
 }
 
 void Guard::hear(const Maze& layout, int cell) {
+	const bool isComing = m_isSearching; // si ya iba a mirar, no se vuelve a parar: con un ruido detrás de otro, no llegaría nunca
 	if (goTo(layout, cell)) {
 		m_isCutting = false;
 		m_isLooking = false;
-		m_pause = kHearingPause;
+		m_pause = isComing ? std::min(m_pause, kHearingPause) : kHearingPause;
 	}
 }
 

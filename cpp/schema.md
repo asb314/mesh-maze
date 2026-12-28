@@ -210,8 +210,8 @@ cpp/
   lleva andado: por eso va a la par de su velocidad. Las caídas, las cosas del suelo, los barriles, las chispas y
   las armas en la mano son hojas de una sola fila, y `Figure::age` dice qué dibujo toca.
 - Un disparo se resuelve al instante: `Session::shoot` sigue cada bala con `traceShot` por `walls()`, hiere con
-  `Guard::hurt` y llama con `Guard::hear` a los vigilantes que estén a menos pasos que el ruido del arma. Los muertos siguen
-  en la lista, para que nadie cambie de número.
+  `Guard::hurt` y llama con `Guard::hear` a los vigilantes que estén a menos pasos que el ruido del arma. Quien
+  lo oye se para un momento y va; si ya iba, no se vuelve a parar. Los muertos siguen en la lista, para que nadie cambie de número.
 - El plasma y los cohetes no: `Session::launch` los pone en la lista de `Missile`, con las bolas de fuego, y `stepMissiles` los mueve
   hasta que dan en algo. Un cohete acaba en `explode`, como un barril. El hacha va como una bala que solo llega a `reach`, y
   `Guard::isUnready` dice si pilla a alguien desprevenido.
