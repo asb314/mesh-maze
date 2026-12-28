@@ -502,11 +502,7 @@ void Editor::applyRaft(int cell) {
 	if (lengthOf(chosen) == 0) {
 		return;
 	}
-	const std::vector<int> row = listRow(plan.layout, *chosen);
-	std::erase_if(plan.rafts, [&](const RaftPlan& other) { // dos no pueden pasar por el mismo sitio
-		const std::vector<int> cells = listRow(plan.layout, other);
-		return std::any_of(cells.begin(), cells.end(), [&](int place) { return std::find(row.begin(), row.end(), place) != row.end(); });
-	});
+	std::erase_if(plan.rafts, [&](const RaftPlan& other) { return doMeet(plan.layout, other, *chosen); }); // dos no pueden pasar por el mismo sitio
 	plan.rafts.push_back(*chosen);
 }
 

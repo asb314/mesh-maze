@@ -141,6 +141,7 @@ int followHint(const Blueprint& blueprint) {
 	int cell = maze.start;
 	int goal = session.goal();
 	std::vector<int> people = blueprint.survivorCells();
+	Arms arms = armsOf(blueprint);
 	for (int steps = 0; steps < 10 * maze.cellCount(); ++steps) {
 		if (cell == goal && goal == maze.exit) {
 			return steps;
@@ -149,7 +150,7 @@ int followHint(const Blueprint& blueprint) {
 			std::erase(people, cell);
 			goal = people.empty() ? maze.exit : findNearest(maze, locks, cell, people);
 		}
-		const std::vector<int> path = findNextPath(maze, locks, cell, goal);
+		const std::vector<int> path = findNextPath(maze, locks, cell, goal, arms);
 		if (path.empty()) {
 			return -1;
 		}
@@ -161,8 +162,10 @@ int followHint(const Blueprint& blueprint) {
 				++steps;
 			}
 		}
+		arms.isArmed = arms.isArmed || std::find(arms.cells.begin(), arms.cells.end(), cell) != arms.cells.end();
 		for (Lock& lock : locks) {
-			lock.hasKey = lock.hasKey || (lock.keyCell == cell && (!lock.isLever || path.back() == cell));
+			const bool isInSight = arms.isArmed && std::find(lock.aims.begin(), lock.aims.end(), cell) != lock.aims.end(); // de una diana
+			lock.hasKey = lock.hasKey || isInSight || (lock.keyCell == cell && (!lock.isLever || path.back() == cell));
 			if (!lock.isOpen && lock.hasKey && (lock.isLever || cell == lock.cell || cell == maze.neighborOf(lock.cell, lock.direction))) {
 				lock.isOpen = true;
 				setLink(maze, lock.cell, lock.direction, true);
@@ -179,7 +182,7 @@ TEST_CASE("Quien sigue la pista paso a paso llega a la salida, sin dar vueltas")
 		const Session session(blueprint);
 		const int steps = followHint(blueprint);
 		REQUIRE(steps > 0);
-		CHECK(steps <= static_cast<int>(findWayOut(session.maze(), session.locks(), blueprint.idolCell(), blueprint.survivorCells()).size()) + 4);
+		CHECK(steps <= static_cast<int>(findWayOut(session.maze(), session.locks(), blueprint.idolCell(), blueprint.survivorCells(), armsOf(blueprint)).size()) + 4);
 	}
 }
 

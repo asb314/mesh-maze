@@ -115,6 +115,8 @@ const std::vector<Level>& campaignLevels() {
 		{.id = "h66", .name = "The zoo", .tip = "Some cages open by themselves when you take what is in front of them. One key is in the reptile house, and the other, behind the big fish tank.", .drawing = kZooDrawing},
 		{.id = "h67", .name = "The silo", .tip = "The launch codes are at the very bottom. Once you take them, there is little time to get out: leave the freight lift waiting for you.", .drawing = kSiloDrawing},
 		{.id = "h68", .name = "The volcano", .tip = "Whatever lives in the crater guards the way out. Get the rocket launcher before you go down, and keep the pillars between you and it.", .drawing = kVolcanoDrawing},
+		{.id = "h69", .name = "The steelworks", .tip = "Wait for each platform, and don't step off halfway. The targets open the gates: shoot them as you go by.", .drawing = kSteelworksDrawing, .exposedFrom = Skill::Calm},
+		{.id = "h70", .name = "The cathedral", .tip = "The key is down in the crypt, across the lake. Then go up the bell tower: the target over the roof opens the other one.", .drawing = kCathedralDrawing},
 		{.id = "h38", .name = "The screen saver", .tip = "Bricks, one floor and a rat, like on the computers of 1995. Nobody is after you here.", .drawing = kSaverDrawing, .hiddenBehind = "h36"},
 	};
 	return levels;

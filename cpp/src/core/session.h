@@ -246,6 +246,7 @@ public:
 	int leverHere() const;
 	// La puerta de la diana que tiene enfrente, si aún no le ha dado, o -1.
 	int targetAhead() const;
+	bool hasShotAt(int target) const; // ¿le daría desde donde está, o se interpone el marco de una ventana?
 	// Con qué darle: lo que lleva, y lo que queda por el suelo. Sin dianas, nada.
 	Arms listArms() const;
 	// La puerta de la última palanca de la que ha tirado, o -1.

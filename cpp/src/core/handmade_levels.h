@@ -59,6 +59,8 @@ extern const char* const kFireDrawing;
 extern const char* const kZooDrawing;
 extern const char* const kSiloDrawing;
 extern const char* const kVolcanoDrawing;
+extern const char* const kSteelworksDrawing;
+extern const char* const kCathedralDrawing;
 extern const char* const kHallDrawing;
 extern const char* const kCisternDrawing;
 extern const char* const kCellarDrawing;

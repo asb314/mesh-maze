@@ -56,7 +56,7 @@ Cheats withArrow() {
 	return cheats;
 }
 
-// Juega como alguien que solo mira la flecha: se gira hacia donde señala y anda.
+// Juega como alguien que solo mira la flecha: se gira hacia donde señala y anda. A una diana le dispara cuando la tiene enfrente.
 void followArrow(const Blueprint& blueprint) {
 	Session session(blueprint);
 	session.setCheats(withArrow());
@@ -66,6 +66,13 @@ void followArrow(const Blueprint& blueprint) {
 		const Vec3 aim = pointAlong(session, way);
 		if (way.size() == 1 && session.leverHere() >= 0) {
 			session.push();
+		}
+		if (const int target = session.targetAhead(); way.size() == 1 && target >= 0 && session.hasShotAt(target)) {
+			const Vec3 place = session.leverPosition(target) - session.position();
+			session.turn(std::atan2(place[0], -place[2]) - session.look().yaw, std::atan2(place[1], std::hypot(place[0], place[2])) - session.look().pitch);
+			session.throwBottle(); // si solo lleva botellas
+			session.step({.fire = true}, kStepSeconds);
+			continue;
 		}
 		if (session.hoistHere() >= 0) { // se lo dice un aviso
 			session.push();

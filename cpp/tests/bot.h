@@ -460,7 +460,8 @@ public:
 	}
 
 	// Sigue un recorrido escrito: las celdas por las que pasa, `wait` para esperar medio segundo, `open` para abrir la puerta de al
-	// lado, `pull` para tirar de la palanca que tenga delante y `throw`, con una celda detrás, para lanzar hacia ella una botella.
+	// lado, `pull` para tirar de la palanca que tenga delante y `throw`, con una celda detrás, para lanzar hacia ella una botella, y
+	// `fire` para un disparo a la diana que tenga enfrente o, si no, a quien vea más cerca.
 	// False si algo no sale o si lo atrapan.
 	bool play(const std::string& steps) {
 		std::istringstream words(steps);
@@ -478,6 +479,10 @@ public:
 			} else if (word == "pull") {
 				m_session.push();
 				m_session.step({0.001, 0, false, false}, kFrame);
+			} else if (word == "fire") {
+				if (!fire()) {
+					return false;
+				}
 			} else if (word == "throw") {
 				if (!(words >> word) || !readCell(word, cell) || !throwTo(cell)) {
 					return false;
@@ -487,6 +492,32 @@ public:
 			}
 		}
 		return m_session.timesCaught() == 0;
+	}
+
+	// Un disparo a la diana que tenga enfrente o, si no, al vigilante más cercano de los que ve. False si no hay a quién.
+	bool fire() {
+		const int target = m_session.targetAhead();
+		std::optional<Vec3> aim;
+		if (target >= 0) {
+			aim = m_session.leverPosition(target);
+		}
+		for (const Guard& guard : m_session.guards()) {
+			const bool isInView = target < 0 && guard.isAlive() && canSee(m_session.walls(), m_session.hasGravity(), m_session.currentCell(), m_session.maze().indexAt(guard.position()), 9);
+			if (isInView && (!aim || length(guard.position() - m_session.position()) < length(*aim - m_session.position()))) {
+				aim = guard.position();
+			}
+		}
+		if (!aim || !m_session.weapon()) {
+			return false;
+		}
+		const Vec3 way = *aim - m_session.position();
+		face((*aim)[0], (*aim)[2]);
+		m_session.turn(0, std::atan2(way[1], std::hypot(way[0], way[2])));
+		m_session.step({0.001, 0, false, false, true}, kFrame);
+		for (int frame = 0; frame < 50; ++frame) {
+			m_session.step({0.001, 0, false, false}, kFrame);
+		}
+		return true;
 	}
 
 	// Va por esas celdas y, en cada una, dispara a quien vea hasta que no quede nadie a la vista. True si no queda ninguno.

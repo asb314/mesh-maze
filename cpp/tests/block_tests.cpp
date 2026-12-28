@@ -22,6 +22,7 @@ Blueprint inOrder(Blueprint plan) {
 	sort(plan.doors, directionOf);
 	sort(plan.windows, directionOf);
 	sort(plan.traps, directionOf);
+	sort(plan.rafts, [](const RaftPlan& raft) { return raft.end; });
 	if (plan.props) {
 		sort(*plan.props, [](const Prop& prop) { return prop.wall; });
 	}
@@ -185,4 +186,29 @@ TEST_CASE("En el editor se elige arrastrando, cada clic pega una copia y todo se
 	editor.undo();
 	click(at(0, 0), true);
 	CHECK_FALSE(editor.selection());
+}
+
+TEST_CASE("Una plataforma va con el trozo si cabe entera, y al pegar encima solo se queda si aún puede pasar") {
+	Blueprint plan = createEmptyBlueprint({6, 1, 3});
+	plan.gravity = true;
+	for (int x = 0; x < 5; ++x) {
+		setLink(plan.layout, x, East, true);
+		plan.burning[x] = true;
+	}
+	plan.rafts = {{0, 4}};
+	CHECK(copyBlock(plan, {{0, 0, 0}, 3, 1}).rafts.empty());
+	const Blueprint whole = copyBlock(plan, {{0, 0, 0}, 5, 1});
+	CHECK(whole.rafts == plan.rafts);
+	CHECK(turnBlock(whole).rafts == std::vector<RaftPlan>{{0, 4}}); // ahora, hacia el sur
+	CHECK(mirrorBlock(whole).rafts == std::vector<RaftPlan>{{4, 0}});
+
+	Blueprint same = plan;
+	pasteBlock(same, copyBlock(plan, {{1, 0, 0}, 2, 1}), {1, 0, 0}); // solo un trozo, y sigue quemando
+	CHECK(same.rafts == plan.rafts);
+	Blueprint cold = plan;
+	pasteBlock(cold, copyBlock(plan, {{0, 0, 1}, 2, 1}), {1, 0, 0});
+	CHECK(cold.rafts.empty());
+	Blueprint wiped = plan;
+	wipeBlock(wiped, {{4, 0, 0}, 1, 1});
+	CHECK(wiped.rafts.empty());
 }

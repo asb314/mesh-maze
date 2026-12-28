@@ -8,6 +8,7 @@
 #include "core/lock.h"
 #include "core/hoist.h"
 #include "core/low_passage.h"
+#include "core/outdoors.h"
 #include "core/raft.h"
 #include "core/teleport.h"
 #include "core/water.h"
@@ -37,6 +38,7 @@ bool canOpen(const Blueprint& blueprint, const Maze& maze, const std::vector<int
 		}
 	}
 	openWindows(walls, blueprint);
+	walls.airs = listAirs(blueprint.layout, blueprint.materials); // al aire libre se dispara por encima de la valla
 	if (blueprint.gravity) {
 		markLows(walls, blueprint);
 	}

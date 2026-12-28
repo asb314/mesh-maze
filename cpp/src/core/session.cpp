@@ -2621,6 +2621,11 @@ int Session::targetAhead() const {
 	return found == m_locks.end() ? -1 : static_cast<int>(found - m_locks.begin());
 }
 
+bool Session::hasShotAt(int target) const {
+	const Vec3 way = m_leverPositions[target] - me().position;
+	return traceShot(m_walls, hasGravity(), me().position, way * (1 / length(way)), {{m_leverPositions[target], kTargetRadius}}).target >= 0;
+}
+
 Arms Session::listArms() const {
 	Arms arms;
 	if (std::none_of(m_locks.begin(), m_locks.end(), [](const Lock& lock) { return lock.isTarget && !lock.isOpen; })) {

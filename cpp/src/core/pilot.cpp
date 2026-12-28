@@ -135,6 +135,9 @@ Vec3 pointAlong(const Session& session, const std::vector<int>& path) {
 	if (isArriving) {
 		const int leverHere = session.leverHere();
 		const int lever = path.size() != 1 ? -1 : leverHere >= 0 ? leverHere : session.targetAhead(); // a una diana, desde donde se la tenga enfrente
+		if (lever >= 0 && leverHere < 0 && !session.hasShotAt(lever)) {
+			return unit(towards(center)); // desde el borde de la celda, una ventana puede taparla: desde el medio, no
+		}
 		return unit(towards(lever >= 0 ? session.leverPosition(lever) : isWalking ? standIn(maze, current) : center));
 	}
 	const auto hasHole = [&](int cell) { return isWalking && ((maze.hasLink(cell, Down) || maze.hasLift(cell)) && !maze.isInShaft(cell)); };

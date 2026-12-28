@@ -79,6 +79,7 @@ TEST_CASE("Una diana se enciende de un disparo, por una ventana, y abre su puert
 	CHECK(session.hintPath().back() == 3);
 	REQUIRE(bot.goTo(3));
 	CHECK(session.targetAhead() == 0);
+	CHECK(session.hasShotAt(0));
 	CHECK(session.hintPath() == std::vector<int>{3});
 	const Vec3 arrow = pointAlong(session, session.hintPath());
 	CHECK(arrow[2] > 0.9);
@@ -98,6 +99,22 @@ TEST_CASE("Una diana se enciende de un disparo, por una ventana, y abre su puert
 	CHECK(session.hintPath().back() == maze.exit);
 	REQUIRE(bot.goTo(maze.exit));
 	CHECK(session.isFinished());
+}
+
+TEST_CASE("Desde el borde de la celda el marco de la ventana la tapa, y la flecha lleva antes al medio") {
+	Session session(createGallery());
+	Bot bot(session);
+	REQUIRE(bot.goTo(3));
+	face(session, {0, 0.5, session.position()[2]});
+	while (session.position()[0] > 3.05) {
+		session.step({0.2, 0, false, false}, kFrame);
+	}
+	CHECK(session.targetAhead() == 0);
+	CHECK_FALSE(session.hasShotAt(0));
+	CHECK(pointAlong(session, session.hintPath())[0] > 0.8);
+	face(session, session.leverPosition(0));
+	run(session, kFire, 0.1);
+	CHECK_FALSE(session.locks()[0].isOpen);
 }
 
 TEST_CASE("También valen una botella, un cohete y pulsarla de cerca; un hacha, no") {

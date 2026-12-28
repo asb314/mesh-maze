@@ -92,6 +92,12 @@ std::optional<RaftPlan> findRun(const Blueprint& blueprint, int cell, int direct
 	return run.cell == run.end ? std::nullopt : std::optional(run);
 }
 
+bool doMeet(const Maze& maze, const RaftPlan& one, const RaftPlan& other) {
+	const std::vector<int> row = listRow(maze, one);
+	const std::vector<int> cells = listRow(maze, other);
+	return std::any_of(cells.begin(), cells.end(), [&](int cell) { return std::find(row.begin(), row.end(), cell) != row.end(); });
+}
+
 const RaftPlan* findRaft(const Blueprint& blueprint, int cell) {
 	const auto found = std::find_if(blueprint.rafts.begin(), blueprint.rafts.end(), [&](const RaftPlan& plan) {
 		const std::vector<int> row = listRow(blueprint.layout, plan);

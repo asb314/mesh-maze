@@ -34,6 +34,7 @@ bool fitsRaft(const Blueprint& blueprint, const RaftPlan& plan);
 std::optional<RaftPlan> findRun(const Blueprint& blueprint, int cell, int direction);
 // La que pasa por esa celda, o nullptr.
 const RaftPlan* findRaft(const Blueprint& blueprint, int cell);
+bool doMeet(const Maze& maze, const RaftPlan& one, const RaftPlan& other); // ¿pasan las dos por alguna celda?
 
 // Las de un plano, paradas en su primera celda. Sin gravedad, ninguna.
 std::vector<Raft> listRafts(const Blueprint& blueprint);

@@ -41,7 +41,7 @@ void resetPassage(Blueprint& plan, int cell, int direction, bool isOpen) {
 	std::erase_if(plan.doors, [&](const DoorPlan& other) { return other.cell == door.cell && other.direction == door.direction; });
 }
 
-// Quita de esa celda todo lo que se copia, menos los pasos, las puertas y las paredes.
+// Quita de esa celda todo lo que se copia, menos los pasos, las puertas, las paredes y las plataformas, que pasan por varias.
 void emptyCell(Blueprint& plan, int cell) {
 	const auto isHere = [cell](const auto& thing) { return thing.cell == cell; };
 	plan.lights[cell] = Light::Lit;
@@ -52,10 +52,6 @@ void emptyCell(Blueprint& plan, int cell) {
 	plan.currents[cell] = -1;
 	plan.crushers[cell] = false;
 	plan.lows[cell] = false;
-	std::erase_if(plan.rafts, [&](const RaftPlan& raft) {
-		const std::vector<int> row = listRow(plan.layout, raft);
-		return std::find(row.begin(), row.end(), cell) != row.end();
-	});
 	std::erase(plan.crystals, cell);
 	std::erase_if(plan.items, [&](const ItemPlan& item) { return item.cell == cell && !isUnique(item.kind); });
 	std::erase_if(plan.traps, isHere);
@@ -79,6 +75,11 @@ void transfer(const Blueprint& from, Blueprint& to, const Placement& place) {
 		cells[cell] = place.cellOf(cell);
 	}
 	const auto placeOf = [&](int cell) { return cell < 0 ? -1 : cells[cell]; };
+	// Las plataformas que iban por aquí se van. De la que solo pasa un trozo, se verá al final si aún cabe.
+	std::erase_if(to.rafts, [&](const RaftPlan& raft) {
+		const std::vector<int> row = listRow(to.layout, raft);
+		return std::all_of(row.begin(), row.end(), [&](int cell) { return std::find(cells.begin(), cells.end(), cell) != cells.end(); });
+	});
 
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
 		const int there = cells[cell];
@@ -122,12 +123,15 @@ void transfer(const Blueprint& from, Blueprint& to, const Placement& place) {
 			to.traps.push_back({cells[trap.cell], place.directions[trap.direction]});
 		}
 	}
-	// En una celda cabe una sola cosa: donde sigue habiendo algo, no se pone otra.
+	std::erase_if(to.rafts, [&](const RaftPlan& raft) { return !fitsRaft(to, raft); });
 	for (const RaftPlan& raft : from.rafts) {
 		if (placeOf(raft.cell) >= 0 && placeOf(raft.end) >= 0) {
-			to.rafts.push_back({cells[raft.cell], cells[raft.end]});
+			const RaftPlan moved = {cells[raft.cell], cells[raft.end]};
+			std::erase_if(to.rafts, [&](const RaftPlan& other) { return doMeet(to.layout, other, moved); });
+			to.rafts.push_back(moved);
 		}
 	}
+	// En una celda cabe una sola cosa: donde sigue habiendo algo, no se pone otra.
 	for (const int cell : from.crystals) {
 		if (placeOf(cell) >= 0 && !to.isTaken(cells[cell])) {
 			to.crystals.push_back(cells[cell]);
@@ -196,6 +200,10 @@ void pasteBlock(Blueprint& plan, const Blueprint& block, const Cell& corner) {
 }
 
 void wipeBlock(Blueprint& plan, const BlockArea& area) {
+	std::erase_if(plan.rafts, [&](const RaftPlan& raft) {
+		const std::vector<int> row = listRow(plan.layout, raft);
+		return std::any_of(row.begin(), row.end(), [&](int cell) { return area.contains(plan.layout.cellOf(cell)); });
+	});
 	for (int cell = 0; cell < plan.layout.cellCount(); ++cell) {
 		if (!area.contains(plan.layout.cellOf(cell))) {
 			continue;
