@@ -168,8 +168,8 @@ TEST_CASE("En la campaña, dónde duelen las caídas, y dónde hay montacargas y
 		CAPTURE(level.id);
 		const Blueprint plan = createBlueprint(level);
 		CHECK(plan.hardFalls == (level.id == "h60" || level.id == "h61" || level.id == "h65" || level.id == "h67"));
-		CHECK(plan.hoists.empty() != (level.id == "h60" || level.id == "h61" || level.id == "h63" || level.id == "h65" || level.id == "h67" || level.id == "h70"));
-		CHECK(plan.hasLows() == (level.id == "h59" || level.id == "h62" || level.id == "h66" || level.id == "h67"));
+		CHECK(plan.hoists.empty() != (level.id == "h60" || level.id == "h61" || level.id == "h63" || level.id == "h65" || level.id == "h67" || level.id == "h70" || level.id == "h74"));
+		CHECK(plan.hasLows() == (level.id == "h59" || level.id == "h62" || level.id == "h66" || level.id == "h67" || level.id == "h74" || level.id == "h75"));
 	}
 }
 

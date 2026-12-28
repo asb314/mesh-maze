@@ -128,7 +128,7 @@ TEST_CASE("Los espectros están en la sala de los espejos, en el parque de atrac
 	for (const Level& level : campaignLevels()) {
 		CAPTURE(level.id);
 		const Blueprint blueprint = createBlueprint(level);
-		CHECK(blueprint.hasGuard(GuardKind::Wraith) == (level.id == "h35" || level.id == "h63" || level.id == "h71"));
+		CHECK(blueprint.hasGuard(GuardKind::Wraith) == (level.id == "h35" || level.id == "h63" || level.id == "h71" || level.id == "h75"));
 		// El espejo de pared entera solo lo hay donde alguien lo pone.
 		const std::vector<Prop> props = propsOf(blueprint);
 		const auto count = std::count_if(props.begin(), props.end(), [](const Prop& prop) { return prop.kind == PropKind::Mirror && prop.variant == kWallMirror; });

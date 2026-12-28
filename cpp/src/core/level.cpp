@@ -122,6 +122,8 @@ const std::vector<Level>& campaignLevels() {
 		{.id = "h71", .name = "The haunted house", .tip = "There is a light in the attic, and no stairs that go up to it. Walk around: the house opens its own walls. And whatever you take, the owners will notice.", .drawing = kHauntedDrawing},
 		{.id = "h72", .name = "The city museum", .tip = "The golden idol is upstairs. When you take it, the museum locks itself up: find another way out before you touch it.", .drawing = kCityMuseumDrawing},
 		{.id = "h73", .name = "The ocean liner", .tip = "The sea is coming into the hold. Climb, deck by deck: the bridge is at the very top, and its key is in one of the first class cabins.", .drawing = kLinerDrawing},
+		{.id = "h74", .name = "The flooded mine", .tip = "The key is at the very bottom, and the mine is full of water. The pumps still work: there is a lever for each one.", .drawing = kFloodedMineDrawing},
+		{.id = "h75", .name = "The theater", .tip = "To get to the stage door you have to cross the stage. The key is under it. And they say that only the mirrors see who lives down there.", .drawing = kTheaterDrawing},
 		{.id = "h38", .name = "The screen saver", .tip = "Bricks, one floor and a rat, like on the computers of 1995. Nobody is after you here.", .drawing = kSaverDrawing, .hiddenBehind = "h36"},
 	};
 	return levels;

@@ -783,3 +783,54 @@ TEST_CASE("En el transatlántico, quien no se da prisa se ahoga, y al volver a e
 		CHECK_FALSE(shutter.isShut);
 	}
 }
+
+TEST_CASE("En la mina, cada bomba deja seca una parte más: se coge la llave sin mojarse, y al cogerla vuelve el agua") {
+	Session session(createCampaign("h74"));
+	Bot bot(session);
+	const int gallery = session.maze().indexOf({11, 2, 7});
+	const int bottom = session.locks()[2].keyCell;
+	CHECK(session.now().waters[gallery] == Water::Deep);
+	CHECK(session.now().waters[bottom] == Water::Deep);
+	const auto pump = [&](int number) {
+		REQUIRE(bot.goTo(session.locks()[number].keyCell));
+		session.push();
+		for (int i = 0; i < 30 * 120; ++i) {
+			session.step({}, kStep);
+		}
+	};
+	pump(0);
+	CHECK(session.now().waters[gallery] == Water::None);
+	CHECK(session.now().waters[bottom] == Water::Deep);
+	pump(1);
+	CHECK_FALSE(session.now().hasWater());
+	REQUIRE(bot.goTo(bottom));
+	CHECK(session.air() == 1);
+	for (int i = 0; i < 20 * 120; ++i) {
+		session.step({}, kStep);
+	}
+	CHECK(session.isInWater()); // quien se queda, nada
+}
+
+TEST_CASE("En el teatro, los focos siguen a quien cruza el escenario") {
+	Session session(createCampaign("h75"));
+	Bot bot(session);
+	const Maze& maze = session.maze();
+	const Cell spots[] = {{3, 1, 3}, {5, 1, 4}, {7, 1, 2}, {9, 1, 4}, {11, 1, 2}};
+	REQUIRE(bot.goTo(session.locks()[0].keyCell));
+	session.push();
+	session.step({}, kStep);
+	CHECK(session.lights()[maze.indexOf({7, 1, 7})] == Light::Dark); // la sala
+	REQUIRE(bot.goTo(session.locks()[1].keyCell));
+	for (int i = 0; i < 3 * 120; ++i) { // se levanta el telón
+		session.step({}, kStep);
+	}
+	for (const Cell& spot : spots) {
+		CHECK(session.lights()[maze.indexOf(spot)] != Light::Lit);
+	}
+	for (const Cell& spot : spots) {
+		REQUIRE(bot.goTo(maze.indexOf(spot)));
+		for (const Cell& other : spots) {
+			CHECK((session.lights()[maze.indexOf(other)] == Light::Lit) == (other == spot));
+		}
+	}
+}

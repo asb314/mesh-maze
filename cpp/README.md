@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
-The full game, for one person or [up to four over the network](#playing-together): 3D mazes with corridors in all six directions. It has 95 mazes in [levels](#levels-and-mazes) of ten, with three
-stars each, seventy-two of them drawn by hand; four difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
+The full game, for one person or [up to four over the network](#playing-together): 3D mazes with corridors in all six directions. It has 97 mazes in [levels](#levels-and-mazes) of ten, with three
+stars each, seventy-four of them drawn by hand; four difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
 [scores with your name](#names-and-scores), [waves of guards](#horde) to hold out against, up to four people on the same network,
 [together](#playing-together) or [against each other](#deathmatch), and a level editor. It grew out of the [web version](../README.md), which stays separate as a prototype.
 
@@ -213,7 +213,7 @@ all the levels in the four of them.
 
 ### The levels drawn by hand
 
-A generator makes 23 of the levels, and most of them introduce the rules. The other seventy-two are drawn by hand, and each
+A generator makes 23 of the levels, and most of them introduce the rules. The other seventy-four are drawn by hand, and each
 one is built around one idea:
 
 | Maze | The idea |
@@ -290,6 +290,8 @@ one is built around one idea:
 | L10M03 · The haunted house | the exit shines in the attic, and nothing goes up to it. The house [opens its walls](#triggers) as you walk around it, and whoever lives there comes out when you take something: a guard, a spider and a [wraith](#wraiths) |
 | L10M04 · The city museum | when you take the [idol](#the-idol-and-the-escape), the alarm goes off and [walls come down](#triggers) in the entrance and on the way to the stairs. There is another way out, over the roof, and you can get it ready before you touch anything |
 | L10M05 · The ocean liner | the sea comes in from the bottom of the ship and [rises](#triggers), 20 seconds for each deck. The watertight doors close in front of you, so you go around, wade, and in the end swim |
+| L10M06 · The flooded mine | the key is at the bottom of a mine full of water. Two pumps [make it go down](#triggers), each with its lever, and open the way to the next. When you take the key, they stop, and the water comes back |
+| L10M07 · The theater | the exit is on the other side of the stage. The [spotlights](#triggers) come on where you are and go off behind you, with a [shooter](#shooters-and-hunters) among the seats. The key is under the stage, and so is a [wraith](#wraiths) |
 
 You can leave them for later: finishing the generated ones is enough to go on.
 
@@ -712,7 +714,7 @@ said below, and there can be up to 40. When you move a guard or a key, its trigg
 - In a match against each other there are no triggers.
 - Sounds and messages don't change the records of the level; walls, water and guards do.
 
-Some of [the levels drawn by hand](#the-levels-drawn-by-hand) have one: a bell rings when you take a key, or a storm breaks. L10M03 is made with them from beginning to end: open it as text to see how. In L10M04 they close walls, and in L10M05, they also make the water rise. What a trigger is, is in `src/core/trigger.h`,
+Some of [the levels drawn by hand](#the-levels-drawn-by-hand) have one: a bell rings when you take a key, or a storm breaks. L10M03 is made with them from beginning to end: open it as text to see how. In L10M04 they close walls, and in L10M05, they also make the water rise. In L10M06 they pump it out, and in L10M07, they move the spotlights. What a trigger is, is in `src/core/trigger.h`,
 and what it does in the game, in `fire` and `stepTriggers` (`src/core/session.cpp`).
 
 ### My levels
@@ -854,7 +856,7 @@ only change its name, its author, its tip, its signs, its messages or what is he
 
 Some corridors are dim, and others have no light at all: you only see what is right next to you and what shines
 by itself, like the exit, the crystals, the keys and the guards. They are in L1M09, L2M02, L2M08, L2M10, L3M02, L3M04, L3M05, L3M09,
-L3M10, from L4M07 to L4M09, L5M09, from L6M06 to L6M08, from L6M10 to L7M03, from L7M05 to L7M09, in L8M01, L8M03, L8M04, L8M09, L9M01, L9M04, L9M05, L9M08, L9M09, L10M03 and L10M04, and in some random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
+L3M10, from L4M07 to L4M09, L5M09, from L6M06 to L6M08, from L6M10 to L7M03, from L7M05 to L7M09, in L8M01, L8M03, L8M04, L8M09, L9M01, L9M04, L9M05, L9M08, L9M09, L10M03, L10M04, L10M06 and L10M07, and in some random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
 
 - The flashlight (`F`) lights where you look. It has no battery: use it as much as you like.
 - In L1M09 you have to find it first. In the rest you always carry it.
@@ -868,7 +870,7 @@ How bright each kind of cell is, and how far guards see in it, is in `src/core/l
 
 ### Failing lamps
 
-As in DOOM, in some places the lights go on and off. They are in L6M09, L7M05 and L10M05 and in some random mazes; in "Custom", with "Light: Flickering".
+As in DOOM, in some places the lights go on and off. They are in L6M09, L7M05, L10M05 and, once you start its pump, L10M06, and in some random mazes; in "Custom", with "Light: Flickering".
 
 - All of them go out at once, stay out for a couple of seconds, and glow weakly for a moment before they come back: that is
   your warning.
@@ -929,7 +931,7 @@ inside the mask, by `kMaskFragment`, and the dizziness, by `kScreenFragment` (al
 
 ### Water
 
-Some corridors are flooded up to the ceiling. They are in L6M06, L6M08, L6M10, L7M07, L8M07, L8M10, L9M03, L9M08 and L10M05, where the water [rises](#triggers), and in random mazes, in corners that you enter only from
+Some corridors are flooded up to the ceiling. They are in L6M06, L6M08, L6M10, L7M07, L8M07, L8M10, L9M03, L9M08, L10M05, where the water [rises](#triggers), and L10M06, where it also [goes down](#triggers), and in random mazes, in corners that you enter only from
 above (up to 3, or 4 with "Custom").
 
 - In the water you swim where you look, up and down too, with gravity and without it: you weigh nothing and go slower than
@@ -1039,7 +1041,7 @@ Where they look is in `src/core/search.cpp`, and how many places and how far the
 ### Shooters and hunters
 
 Two other kinds of guard. They chase and catch you like the rest, and each one does something more. They are in L5M01,
-L5M02, L5M06, L5M08, L7M04, L8M01, L8M02, L8M04, from L8M06 to L9M03 and from L9M08 to L9M10, L10M04 and L10M05, and in random mazes some of the guards are one or the other.
+L5M02, L5M06, L5M08, L7M04, L8M01, L8M02, L8M04, from L8M06 to L9M03 and from L9M08 to L9M10, and from L10M04 to L10M07, and in random mazes some of the guards are one or the other.
 
 - **Shooters** look like a big blue insect without legs. When they see you, they stop, glow for less than a second and
   throw a ball of fire where you are. It is faster than you, but it goes straight: step aside, or turn a corner.
@@ -1082,7 +1084,7 @@ Its numbers are at the top of `src/core/guard.h` and `guard.cpp`.
 ### Wraiths
 
 A pale thing, all bones, with a single white eye, that you can only see in a [mirror or a puddle](#mirrors-and-puddles). There are
-two in L6M05, one in L9M05 and one in L10M03, and you can put them in your own levels.
+two in L6M05, one in L9M05, one in L10M03 and one in L10M07, and you can put them in your own levels.
 
 - Look for it where it is reflected, and work out where it stands. Its red light is only there too. Nothing else gives it
   away: not the map, nor the signs on the screen, nor the crosshair, nor the walls of the mesh view. But you do hear it.
@@ -1113,7 +1115,7 @@ How they move is in `src/core/traveler.cpp` and `guard.cpp`, and where, in `Sess
 ### Spiders
 
 A big spider patrols, sees and chases like a guard, but it does not send you back to the start: it bites. Four little
-ones go with it. They are in L3M01, L3M02, L8M03, L8M09, L8M10, L9M01, L9M04, L9M05, L9M08, L10M02 and L10M03, and in some random mazes: up to three, counting the guards.
+ones go with it. They are in L3M01, L3M02, L8M03, L8M09, L8M10, L9M01, L9M04, L9M05, L9M08, L10M02, L10M03 and L10M06, and in some random mazes: up to three, counting the guards.
 
 - You have three hearts, at the top of the screen. Each bite takes one, and then the spider stops for two and a half
   seconds, so that you can get away. With the third bite you go back to the start, as with a guard.
@@ -1169,7 +1171,7 @@ The numbers of each weapon are in `src/core/weapon.cpp`; what a shot does, in `s
 
 ### Bottles
 
-As in Thief, you can throw something so that the guards go somewhere else. There are bottles, two in each place, in L6M07, L6M09, L7M01, L7M03, L7M05, L8M02, L8M04, L8M05, from L8M07 to L9M04, L9M06 and from L9M08 to L10M04 and in
+As in Thief, you can throw something so that the guards go somewhere else. There are bottles, two in each place, in L6M07, L6M09, L7M01, L7M03, L7M05, L8M02, L8M04, L8M05, from L8M07 to L9M04, L9M06, from L9M08 to L10M04 and L10M07 and in
 random mazes with guards (in up to 4 places). The number you have left is at the bottom left, and `R` throws one.
 
 - It flies straight to where you look and breaks on the first thing it hits. It goes through windows, and breaks their glass.
@@ -1307,7 +1309,7 @@ How often they shoot is at the top of `src/core/trap.h`; where they go in random
 ### Crushers
 
 As in DOOM, some ceilings come down: a block of iron with a yellow and black edge, which drops every few seconds and goes back up
-slowly. They are in L6M09, L7M06, L7M08, L8M08 and L9M06 and in random mazes (up to 3, or 5 with "Custom").
+slowly. They are in L6M09, L7M06, L7M08, L8M08, L9M06 and L10M07 and in random mazes (up to 3, or 5 with "Custom").
 
 - **They warn you**: the block shakes and creaks for a moment before it drops. The stripes on the floor show where it lands, also
   when it is up.
@@ -1326,7 +1328,7 @@ How long each part takes is at the top of `src/core/crusher.h`; what it does to 
 With gravity, hold `Shift` (`B` on the gamepad) on the ground to crouch. You go at half the speed and can't jump, but the guards see
 you from half as far, and in a [pond](#ponds) you don't splash. On a ladder or a [lift](#lifts), the same key takes you down.
 
-Some passages are so low that you only fit crouching. They are in L9M01, L9M04, L9M08 and L9M09, in random mazes with gravity (up to 3, or 5 with "Custom"), and you
+Some passages are so low that you only fit crouching. They are in L9M01, L9M04, L9M08, L9M09, L10M06 and L10M07, in random mazes with gravity (up to 3, or 5 with "Custom"), and you
 can place them in the editor.
 
 - Next to one, the `Shift` key lights up in green. Once inside you can let go of it: you don't stand up until there is room.
@@ -1375,7 +1377,7 @@ Its times are at the top of `src/core/security_camera.h`; what it sees, in `isSe
 
 ### Levers
 
-Some of those doors open with a lever instead of a key. They are in L4M05, L6M09, L7M04, L7M06, L7M09, L8M01, L8M02, L8M07, L8M08, L9M01, L9M02, from L9M04 to L9M06, L9M09, L9M10 and L10M04, and in some random mazes.
+Some of those doors open with a lever instead of a key. They are in L4M05, L6M09, L7M04, L7M06, L7M09, L8M01, L8M02, L8M07, L8M08, L9M01, L9M02, from L9M04 to L9M06, L9M09, L9M10, L10M04, L10M06 and L10M07, and in some random mazes.
 
 - Stand next to the lever and pull it with `E`. The door of its color opens at once, wherever it is, and never closes again,
   unless it is a [timed one](#timed-doors).
@@ -1476,7 +1478,7 @@ The rule is `Session::land`, in `src/core/session.cpp`.
 
 ### Freight lifts
 
-An open shaft that takes the whole cell and goes through several floors, with a platform and no doors. They are in L9M02, L9M03, L9M05, L9M07, L9M09 and L10M02 and in random mazes with
+An open shaft that takes the whole cell and goes through several floors, with a platform and no doors. They are in L9M02, L9M03, L9M05, L9M07, L9M09, L10M02 and L10M06 and in random mazes with
 gravity (up to 3), and you can place them in the editor.
 
 - **It does not come by itself.** The post next to the shaft has a light: green, the platform is here; red, it is on another floor.
@@ -1541,7 +1543,7 @@ game where you can lose hearts. Random mazes have up to 6, but only those that a
 
 - **The medikit** gives you back one heart. The first one is in L3M01.
 - **The extra heart** fills them all and adds one more. When you lose that one, it does not come back. It is well hidden:
-  behind a secret door in L5M05, L7M08 and L7M10, out of the way in L9M07, L9M10 and L10M05, in a closet of L10M03 and, in random mazes, in the dead end that is furthest out of your way.
+  behind a secret door in L5M05, L7M08 and L7M10, out of the way in L9M07, L9M10 and from L10M05 to L10M07, in a closet of L10M03 and, in random mazes, in the dead end that is furthest out of your way.
 - **The armor** takes the next blow for you, whatever it is: a guard that catches you, a bite, a ball of fire, some nails, a shock or a blast.
   Then it breaks, and stuns the guards less than two cells away for two and a half seconds. It does not help with the burning floor. The first one is in L5M01.
 - **The protective suit** lets you walk on the [burning floor](#burning-floor), breathe under [water](#water) and in the [toxic
@@ -1568,7 +1570,7 @@ How they open is in `touchDoors` (`src/core/session.cpp`); where they go, in `sr
 ### Secret doors
 
 As in DOOM, some walls are doors. Stand in front of one and push it with `E`: it goes up into the ceiling and stays
-open. They are in L3M05, L3M08, L4M01, L4M03, L5M05, L5M06, L6M02, L6M06, L7M04, L7M08, L7M10, L8M01, L8M03, L8M05 and L8M10, and in random mazes (up to 5).
+open. They are in L3M05, L3M08, L4M01, L4M03, L5M05, L5M06, L6M02, L6M06, L7M04, L7M08, L7M10, L8M01, L8M03, L8M05, L8M10, L10M06 and L10M07, and in random mazes (up to 5).
 
 - **How to spot one**: it does not quite fit, and leaves a thin slit all around, just inside its edges. In the solid
   and DOOM views the slit is dark; in the mesh view, a brighter line. It also has no cracks, pipes or objects.
@@ -1586,7 +1588,7 @@ As in DOOM, one of the levels has another exit, and it leads to a hidden level. 
 and nothing points to it: neither a label, nor the hint, nor the friend, nor the explorers.
 
 - When you finish that level by the usual exit, the last screen says that there is another one.
-- The hidden level appears at the end of the list, as `L10M06`, once you have found it. It counts for the
+- The hidden level appears at the end of the list, as `L10M08`, once you have found it. It counts for the
   four difficulties, and its three stars are added to the total of the main menu. The [cheat](#cheats) that opens all the levels
   shows it too.
 - After it you go on with the level that came next.
@@ -1614,7 +1616,7 @@ What opens each one, and where they go in random mazes, is in `src/core/ambush.c
 
 Some walls have a window. The ones in the outer walls show a landscape: mountains, woods and lakes. The others show another
 part of the maze, one that takes a while to reach. Some have no glass: they are just an opening. They are in every level
-made by the generator, in L3M07, from L4M05 to L5M09, in L6M01, from L6M06 to L6M09, in L7M03, L7M05, L7M09, L7M10, from L8M01 to L8M05 and from L8M07 to L10M05 and in random mazes; "Custom" can turn them off.
+made by the generator, in L3M07, from L4M05 to L5M09, in L6M01, from L6M06 to L6M09, in L7M03, L7M05, L7M09, L7M10, from L8M01 to L8M05 and from L8M07 to L10M07 and in random mazes; "Custom" can turn them off.
 
 - Nobody goes through a window, with or without glass.
 - **You see through them, and so do the guards**: one that spots you through a window comes for you the long way around.
@@ -1627,7 +1629,7 @@ Where they go in random mazes is in `src/core/window.cpp`; the landscape, in `kL
 
 ### Outdoors
 
-Level 8 is outdoors: a castle, a village, a cemetery, a ravine, a monastery, a tournament, a harbor, a mill, a ski station and some ruins; and level 9 goes on with a bunker, a building site, an oil rig, the subway, an amusement park, a power station, a burning tower, a zoo, a silo and a volcano. Level 10 begins with a steelworks, a cathedral, a haunted house, a museum and an ocean liner. In your own levels you can go outdoors too. There are two kinds of open-air cell, both
+Level 8 is outdoors: a castle, a village, a cemetery, a ravine, a monastery, a tournament, a harbor, a mill, a ski station and some ruins; and level 9 goes on with a bunker, a building site, an oil rig, the subway, an amusement park, a power station, a burning tower, a zoo, a silo and a volcano. Level 10 begins with a steelworks, a cathedral, a haunted house, a museum, an ocean liner, a flooded mine and a theater. In your own levels you can go outdoors too. There are two kinds of open-air cell, both
 in the tool `8` of the [editor](#the-level-editor):
 
 - **Field**: grass, with the sky above. Between two cells with no passage there is a hedge, and where the field ends, a fence. A cell with

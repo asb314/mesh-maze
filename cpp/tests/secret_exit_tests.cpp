@@ -149,7 +149,7 @@ TEST_CASE("Cada nivel oculto está detrás de una salida secreta, y al final de 
 		}
 	}
 	CHECK(hidden == 1);
-	CHECK(levelAfter(indexOf("h73"), false) == -1); // después del último no hay nada, tampoco el oculto
+	CHECK(levelAfter(indexOf("h75"), false) == -1); // después del último no hay nada, tampoco el oculto
 	CHECK(levelAfter(0, false) == 1);
 }
 
