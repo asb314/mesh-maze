@@ -33,6 +33,7 @@ CAST = {
 	"character_friend": ("sswv", "abcd" "f" "g"),  # en vez del dolor, el disparo
 	"monster_colossus": ("cybr", "abcd" "f" "g"),
 	"monster_wraith": ("vile", "abcdef" "g" "q"),
+	"monster_flyer": ("pain", "abcd" "f" "g"),
 	"shot_rocket": ("misl", "a"),
 	"character_survivor": ("play", "abcd" "i"),  # con otra ropa (DRESSED); el gesto es de miedo, encogido
 }
@@ -49,6 +50,7 @@ DEATHS = {
 	"monster_spider_death": ("spid", "jklmnopqr", 235),
 	"monster_colossus_death": ("cybr", "hijklmnop", 112),
 	"monster_wraith_death": ("vile", "rstuvwxyz", 86),
+	"monster_flyer_death": ("pain", "hijklm", 91),
 }
 # Dibujos sueltos: lo que se coge, en el orden de ItemKind (core/weapon.h) y sin lo que se dibuja aparte; los de una chispa y los de la sangre; un
 # barril, con sus luces encendidas y apagadas, y cómo explota; y una bola de fuego, volando y al reventar.

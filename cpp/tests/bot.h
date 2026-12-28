@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <sstream>
 #include <string>
+#include <utility>
 
 namespace meshmaze {
 
@@ -504,6 +505,7 @@ public:
 	// vuelve. True si no queda ninguno a su alcance: los que hay detrás de una puerta cerrada, no.
 	bool hunt(double limit = 200) {
 		const double end = m_session.seconds() + limit;
+		bool isSettled = false;
 		while (m_session.seconds() < end) {
 			const Maze& maze = m_session.maze();
 			const std::vector<int> steps = stepsFrom(maze, m_session.currentCell());
@@ -533,9 +535,17 @@ public:
 				}
 			}
 			const std::vector<int> path = goal < 0 ? std::vector<int>{} : findPath(maze, m_session.currentCell(), goal);
+			if (path.size() == 1) {
+				settle(); // está en esta celda, pero a desmano o recién caída
+				m_session.step({0.001, 0, false, false}, kFrame);
+			}
 			if (path.size() < 2) {
+				if (goal >= 0 && !std::exchange(isSettled, true)) {
+					continue;
+				}
 				return false; // sin munición
 			}
+			isSettled = false;
 			const int caught = m_session.timesCaught();
 			if (!stepTo(path[1]) && m_session.timesCaught() == caught) {
 				settle(); // al disparar se ha quedado contra una esquina
@@ -549,7 +559,8 @@ public:
 
 	// Coge las armas una a una y, cada vez, derriba a quien salga.
 	bool joust() {
-		for (const Item& item : m_session.items()) {
+		const std::vector<Item> items = m_session.items(); // una copia: quien cae suelta munición, y la lista crece
+		for (const Item& item : items) {
 			if (isWeapon(item.kind) && !(goTo(item.cell) && hunt())) {
 				return false;
 			}

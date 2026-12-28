@@ -280,7 +280,7 @@ simulated player who does not know the maze: the shortest and the longest runs a
 decides how many of the locked doors open with a [lever](#levers) instead of a key, how many of the levers are [timed](#timed-doors), whether the [lamps fail](#failing-lamps) and, except in the easy ones, how
 many pairs of [teleporters](#teleporters), how many cells with a [burning floor](#burning-floor), how many [nail traps](#nail-traps) and [crushers](#crushers), whether there are [security cameras](#security-cameras) and [broken cables](#broken-cables), how many
 [lifts](#lifts), [freight lifts](#freight-lifts), [low passages](#crouching-and-low-passages), banks of [fog](#fog), clouds of [toxic gas](#toxic-gas), [flooded corners](#water), with or without a [current](#currents), [ponds](#ponds), [toxic ponds](#toxic-water) and [fountains](#fountains) there are, whether there are [bottles](#bottles) to throw, how many of the guards are [shooters or
-hunters](#shooters-and-hunters), whether you have to escape with the [idol](#the-idol-and-the-escape) or find some
+hunters](#shooters-and-hunters) or [fly](#flyers), whether you have to escape with the [idol](#the-idol-and-the-escape) or find some
 [powers](#powers) or [medikits and the like](#medikits-armor-and-strength), and whether someone waits for you in an
 [ambush](#ambushes). In half of the hard and extreme ones, the guards are [clever](#clever-guards), in some of them [falling hurts](#dangerous-falls), and sometimes a
 [friend](#a-friend) waits for you, or there are [people to rescue](#people-to-rescue). With "Custom" you choose everything by hand, from size 3 to 12.
@@ -490,7 +490,7 @@ the maze is 2D.
 | `2` | Ways up, floor | opens the way to the floor above, with a ladder, a lift or a [freight lift](#freight-lifts); or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers) or lowers it, for a [low passage](#crouching-and-low-passages). With "Current", dragging makes the water [flow](#currents) that way, and a click turns it | closes the way; removes the teleporter, the fire, the water, the crusher or the low passage, or stops the current |
 | `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
 | `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend), someone to [rescue](#people-to-rescue), a [security camera](#security-cameras), a [gas mask](#toxic-gas) or a [broken cable](#broken-cables): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
-| `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss or wraith; explorers, robots and critters: adds or drags one | removes it |
+| `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss, wraith or flyer; explorers, robots and critters: adds or drags one | removes it |
 | `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, another one for a [timed](#timed-doors) lever, and another one back. With "no key", "secret", "cracked" and "ambush", as many as you like. "Window" and "no glass" put a window, also in the outer walls, and "nail trap", a [nail trap](#nail-traps), which shoots from that wall towards the cell you click; the dashed line shows where the nails go | removes it; where there was a secret, a cracked one or an ambush, it leaves the wall |
 | `8` | Walls, outdoors | what the walls of that cell are made of, or "Field" and "Open air", to take it [outdoors](#outdoors); also by dragging | makes them plain |
 | `9` | Objects | puts one against the wall you click next to; on one already there, changes the model | removes it |
@@ -623,8 +623,9 @@ floor 2
 - Each cell is three letters wide; the order inside it does not matter.
 - A guard is `random`, `still` or on a `route` through some stops: column, floor and row, counting from 1. For a big
   spider, write `spider 1:` instead of `guard 1:`; its little ones come by themselves. And `shooter 1:` or `hunter 1:`
-  for one that [shoots or cuts you off](#shooters-and-hunters), `boss 1:` for [the colossus](#the-colossus), and `wraith 1:` for
-  one that [only the mirrors show](#wraiths).
+  for one that [shoots or cuts you off](#shooters-and-hunters), `boss 1:` for [the colossus](#the-colossus), `wraith 1:` for
+  one that [only the mirrors show](#wraiths), and `flyer 1:` for [one that flies](#flyers). Only this one can have stops in the shaft of
+  a freight lift.
 - Optional lines: `tip:`, the tip shown at the start; `seed:`, which decides the cracks, the objects, the harmless
   characters and the random walks; and one `walls 1` block per floor, with one letter per cell: `B` brick, `S`
   stone, `M` metal, `W` wood, `T` tile, `C` castle and `.` plain; and, [outdoors](#outdoors), `F` field and `A` open air.
@@ -897,6 +898,23 @@ two in L6M05 and one in L9M05, and you can put them in your own levels.
 
 What it takes is in `src/core/session.cpp`, and when it hides, in `Guard::isUnseen` (`src/core/guard.h`).
 
+### Flyers
+
+A big round head with horns and a mouth full of teeth, which floats in the air like the cacodemon of DOOM. There can be some in random
+mazes, and you can put them in your own levels.
+
+- They go up and down the shafts of the [freight lifts](#freight-lifts), which stop everybody else: do not count on losing them on
+  another floor. The hatches with a ladder and the [low passages](#crouching-and-low-passages) are too small for them, and the
+  [water](#water) stops them as it stops the others.
+- They also see you through the shaft, from any floor, and throw balls of fire like the [shooters](#shooters-and-hunters). You can shoot
+  them there too, up or down.
+- The platform is in their way. While it is between you, they neither see you, nor shoot, nor pass: leave it there.
+- They are a little slower than you, and much slower when they go up or down. A bite takes one heart, and then they stop for two and a
+  half seconds.
+- They go down with 6 hits, and fall: in a shaft, down to the platform or the bottom.
+
+How they move is in `src/core/traveler.cpp` and `guard.cpp`, and where, in `Session::roadsOf` (`src/core/session.cpp`).
+
 ### Spiders
 
 A big spider patrols, sees and chases like a guard, but it does not send you back to the start: it bites. Four little
@@ -945,6 +963,8 @@ bullets is the challenge. You never need a weapon to finish a level, except in L
 - In the dark, the flash lets them see you as if you had the flashlight on.
 - The one you hit stops for a moment and then knows where you are.
 - The dead do not come back, not even if another one catches you. You keep your weapons and your ammunition.
+- **Whoever falls drops half a box of ammunition**: guards, shooters and hunters, where there is some gun that uses it. Spiders,
+  wraiths, flyers and the colossus carry none. In Nightmare, where they get up again, they drop it only the first time.
 - Closed doors stop the shots, but not the noise. Explorers, robots and critters cannot be hurt.
 - When the ammunition of one runs out, you draw another one, but never the rocket launcher: that is up to you. The end of the level says how many guards you brought down;
   they give no star.

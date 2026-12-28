@@ -28,7 +28,7 @@ struct HoistShaft {
 
 std::vector<HoistShaft> listShafts(const Blueprint& blueprint);
 // ¿Puede haber uno ahí? Necesita gravedad, un suelo abajo del todo y una salida sin puerta: quien caiga dentro tiene que poder salir. En
-// sus celdas no puede haber nada que no flote, ni pasar un vigilante.
+// sus celdas no puede haber nada que no flote, ni pasar un vigilante que no vuele.
 bool fitsShaft(const Blueprint& blueprint, const HoistShaft& shaft);
 
 // Apunta en un laberinto qué subidas son el hueco de uno (ver Maze::shafts).

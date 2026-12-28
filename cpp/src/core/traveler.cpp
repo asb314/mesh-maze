@@ -10,9 +10,6 @@ namespace meshmaze {
 namespace {
 
 constexpr double kPi = std::numbers::pi;
-// Con gravedad, por las trampillas va a la mitad: el jugador trepa a 1,3 y tiene que poder escapar de un vigilante
-// también por las escaleras.
-constexpr double kHatchShare = 0.5;
 constexpr double kTurnSpeed = 7;   // radianes por segundo
 constexpr double kStrideSpeed = 6; // lo deprisa que echa a andar y se para
 constexpr double kWaitingPlace = 0.15; // dónde espera a una prensa: a eso del centro de su celda
@@ -56,7 +53,7 @@ void Traveler::moveTo(const Maze& layout, bool gravity, int cell, const Vec3& po
 	Vec3 goal = point;
 	const int current = layout.indexAt(position);
 	if (current != cell) {
-		if (m_routeFrom != current || m_routeTo != cell) {
+		if (m_routeFrom != current || m_routeTo != cell || !layout.areLinked(current, m_routeNext)) {
 			const std::vector<int> path = findPath(layout, current, cell);
 			if (path.empty()) {
 				return; // el jugador, con el truco de las paredes, se ha metido donde no se llega
@@ -76,7 +73,7 @@ void Traveler::moveTo(const Maze& layout, bool gravity, int cell, const Vec3& po
 	const Vec3 way = goal - position;
 	const double left = length(way);
 	if (gravity && std::abs(way[1]) > 0.9 * left) {
-		distance *= kHatchShare; // va casi en vertical: está en una trampilla
+		distance *= m_climb; // va casi en vertical: está en una trampilla
 	}
 	position = left <= distance ? goal : position + way * (distance / left);
 }

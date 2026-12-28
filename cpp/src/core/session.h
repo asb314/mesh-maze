@@ -63,7 +63,8 @@ struct Item {
 	int cell = 0;
 	Vec3 position; // en medio de su celda o, si estaba dentro de una caja, donde ha caído
 	unsigned takenBy = 0; // quién lo ha cogido ya, un bit cada persona (ver Session::hasTaken)
-	bool isLoose = false; // estaba dentro de una caja: en un todos contra todos, no vuelve a salir
+	bool isLoose = false; // estaba dentro de una caja, o la ha soltado alguien: en un todos contra todos, no vuelve a salir
+	bool isHalf = false;  // munición de un vigilante: media caja
 	double returnLeft = 0; // y lo demás, sí: los segundos que faltan
 };
 
@@ -161,8 +162,9 @@ public:
 	const std::vector<Crystal>& crystals() const { return m_crystals; }
 	const std::vector<Guard>& guards() const { return m_guards; }
 	bool isSpider(std::size_t guard) const { return m_guards[guard].kind() == GuardKind::Spider; }
-	// Por dónde anda ese vigilante: por un pasadizo bajo solo caben las arañas.
-	const Maze& roadsOf(const Guard& guard) const { return guard.kind() == GuardKind::Spider ? m_tunnels : m_roads; }
+	// Por dónde anda un vigilante de esa clase: por un pasadizo bajo solo caben las arañas, y por el hueco de un montacargas, los voladores.
+	const Maze& roadsOf(GuardKind kind) const { return kind == GuardKind::Spider ? m_tunnels : kind == GuardKind::Flyer ? m_skies : m_roads; }
+	const Maze& roadsOf(const Guard& guard) const { return roadsOf(guard.kind()); }
 	// Las arañas pequeñas, cuatro por cada grande.
 	const std::vector<Spiderling>& spiderlings() const { return m_spiderlings; }
 	// Cuántas lleva encima el jugador. Cada una lo frena un poco.
@@ -375,6 +377,7 @@ private:
 	void land(double drop);
 	void stepLifts(std::span<const PlayerInput> inputs, double seconds);
 	void stepHoists(std::span<const PlayerInput> inputs, double seconds);
+	void blockShaft(const Hoist& hoist);
 	void fly(const PlayerInput& input, double seconds);
 	void swim(const PlayerInput& input, double seconds);
 	void crossSurface();
@@ -411,6 +414,7 @@ private:
 	void callHunters(double seconds);
 	int choosePrey(std::size_t number);
 	void searchFrom(Guard& guard, int trail);
+	void dropAmmo();
 	bool canRise(const Guard& guard) const;
 	void duel(std::size_t number, double seconds);
 	void strike(int struck, int striker, int damage);
@@ -463,6 +467,7 @@ private:
 	Maze m_layout;
 	Maze m_roads;	// el mismo sin los pasos al agua ni los pasadizos bajos: por donde van los vigilantes
 	Maze m_tunnels; // y con los pasadizos: por donde van las arañas
+	Maze m_skies;	// o con los huecos de los montacargas: por donde van los voladores
 	Maze m_maze;
 	Maze m_walls;
 	std::vector<Light> m_plannedLights;
@@ -494,6 +499,7 @@ private:
 	std::vector<Crystal> m_crystals;
 	std::vector<Guard> m_guards;
 	std::vector<int> m_preys; // a qué persona persigue cada uno, o a cuál tiene más a mano
+	std::vector<bool> m_haveDropped; // los que ya han caído alguna vez
 	std::vector<Spiderling> m_spiderlings; // seguidas las de cada madre, en el orden de m_guards
 	std::vector<int> m_spiderlingPreys;
 	std::vector<Character> m_characters;

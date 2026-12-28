@@ -18,6 +18,8 @@ struct Stance {
 // dónde va, y esto lo lleva.
 class Traveler {
 public:
+	// A qué parte de su velocidad va por las trampillas y los huecos.
+	void setClimb(double share) { m_climb = share; }
 	// En medio de esa celda, mirando a su pasillo más largo.
 	void placeIn(const Maze& maze, int cell);
 
@@ -37,8 +39,9 @@ public:
 private:
 	Stance m_now;
 	Stance m_previous;
+	double m_climb = 0.5; // lo normal, la mitad: el jugador trepa a 1,3 y tiene que poder escapar también por las escaleras
 
-	// La próxima celda del camino. Se guarda para no buscar el camino en cada instante.
+	// La próxima celda del camino. Se guarda para no buscar el camino en cada instante, mientras se pueda pasar a ella.
 	int m_routeFrom = -1;
 	int m_routeTo = -1;
 	int m_routeNext = -1;

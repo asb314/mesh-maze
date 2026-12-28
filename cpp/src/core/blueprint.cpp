@@ -246,7 +246,7 @@ bool Blueprint::hasItem(ItemKind kind) const {
 }
 
 bool Blueprint::takesHearts() const {
-	return (hardFalls && gravity) || hasFires() || hasGas() || hasDeepWater() || hasToxicWater() || !traps.empty() || hasItem(ItemKind::Cable) || hasItem(ItemKind::Barrel) || hasItem(ItemKind::Launcher) || hasGuard(GuardKind::Spider) || hasGuard(GuardKind::Shooter) || hasGuard(GuardKind::Boss) || hasGuard(GuardKind::Wraith);
+	return (hardFalls && gravity) || hasFires() || hasGas() || hasDeepWater() || hasToxicWater() || !traps.empty() || hasItem(ItemKind::Cable) || hasItem(ItemKind::Barrel) || hasItem(ItemKind::Launcher) || hasGuard(GuardKind::Spider) || hasGuard(GuardKind::Shooter) || hasGuard(GuardKind::Boss) || hasGuard(GuardKind::Wraith) || hasGuard(GuardKind::Flyer);
 }
 
 int Blueprint::idolCell() const {
@@ -470,7 +470,9 @@ std::vector<bool> patrolZone(const Blueprint& blueprint, const GuardPlan& guard)
 	const Maze open = layoutWithoutSecrets(blueprint);
 	Maze maze = open;
 	closeWater(maze, blueprint);
-	closeShafts(maze, blueprint);
+	if (guard.kind != GuardKind::Flyer) {
+		closeShafts(maze, blueprint);
+	}
 	if (guard.kind != GuardKind::Spider) {
 		closeLows(maze, blueprint);
 	}
@@ -533,9 +535,11 @@ Blueprint createBlueprint(const Level& level) {
 	blueprint.doors = placeDoors(blueprint, level.plainDoors);
 	blueprint.crystals = placeCrystals(blueprint, level.crystals);
 	blueprint.guards = placeGuards(maze, guards);
-	// Primero los tiradores, luego los cazadores, los normales y, al final, las arañas.
+	// Primero los tiradores, luego los cazadores, los voladores, los normales y, al final, las arañas.
 	for (int i = 0; i < static_cast<int>(blueprint.guards.size()); ++i) {
-		blueprint.guards[i].kind = i >= level.guards ? GuardKind::Spider : i < level.shooters ? GuardKind::Shooter : i < level.shooters + level.hunters ? GuardKind::Hunter : GuardKind::Plain;
+		const int beyondShooters = i - level.shooters;
+		const int beyondHunters = beyondShooters - level.hunters;
+		blueprint.guards[i].kind = i >= level.guards ? GuardKind::Spider : beyondShooters < 0 ? GuardKind::Shooter : beyondHunters < 0 ? GuardKind::Hunter : beyondHunters < level.flyers ? GuardKind::Flyer : GuardKind::Plain;
 	}
 	// Al final: todo lo demás se ha repartido sin contar con ellas.
 	for (const DoorPlan& secret : placeSecrets(blueprint, level.secrets)) {

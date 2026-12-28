@@ -115,6 +115,8 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	const Maze ground = layoutWithoutSecrets(blueprint);
 	Maze roads = ground; // por donde van los vigilantes
 	closeWater(roads, blueprint);
+	Maze skies = roads; // los voladores
+	closeLows(skies, blueprint);
 	closeShafts(roads, blueprint);
 	Maze tunnels = roads; // y las arañas
 	closeLows(roads, blueprint);
@@ -349,7 +351,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	// A uno quieto en medio del paso se lo puede apartar con una botella. Con un hacha, que no se gasta, siempre se puede con él. Y si
 	// uno lanza bolas y hay otro de distinta clase, se los puede hacer pelear, y entonces dejan pasar.
 	const bool canFight = blueprint.hasItem(ItemKind::Axe) || std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [&](const GuardPlan& thrower) {
-		const bool isThrower = thrower.kind == GuardKind::Shooter || thrower.kind == GuardKind::Boss;
+		const bool isThrower = thrower.kind == GuardKind::Shooter || thrower.kind == GuardKind::Boss || thrower.kind == GuardKind::Flyer;
 		return isThrower && std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [&](const GuardPlan& other) { return other.kind != thrower.kind; });
 	});
 	for (std::size_t i = 0; i < blueprint.guards.size(); ++i) {
@@ -370,7 +372,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			minor.push_back({false, tr("Guard {} stands still in the only way to the exit", number), guard.cell});
 		}
 		if (guard.patrol == Patrol::Route) {
-			const std::vector<int> fromHome = stepsFrom(guard.kind == GuardKind::Spider ? tunnels : roads, guard.cell);
+			const std::vector<int> fromHome = stepsFrom(guard.kind == GuardKind::Spider ? tunnels : guard.kind == GuardKind::Flyer ? skies : roads, guard.cell);
 			const auto isLost = [&](int cell) { return fromHome[cell] == kUnreachable; };
 			const auto point = std::find_if(guard.route.begin(), guard.route.end(), isLost);
 			if (guard.route.empty()) {

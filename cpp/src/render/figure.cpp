@@ -20,6 +20,8 @@ constexpr double kMostTilt = 0.45;
 // igual de grande.
 constexpr double kPull = 0.14;
 constexpr double kHoverHeight = 0.28; // a lo que vuela un bicho sobre el suelo
+constexpr double kFlyerHeight = 0.2;	  // y un volador
+constexpr double kDropSeconds = 0.4;	  // lo que tarda en llegar al suelo cuando cae
 constexpr double kSmallSize = 0.36;	  // una araña pequeña, respecto a su madre
 constexpr double kPowerSize = 0.65;	  // los poderes y las provisiones, respecto a las armas: en la hoja van muy grandes
 // Las que van en la cara del jugador: a qué distancia del ojo, lo que mide ahí media pantalla de alto y lo que ellas.
@@ -125,6 +127,8 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"monster_wraith_death", 9, 1, 0, 0.85},
 		{"shot_bottle", 8, 1, 0, 0.48},
 		{"character_survivor", 5, 5, 4, 0.7},
+		{"monster_flyer", 5, 6, 4, 0.56},
+		{"monster_flyer_death", 6, 1, 0, 0.62},
 	};
 	static_assert(std::size(kPlans) == kSheetCount);
 	return kPlans[static_cast<int>(sheet)];
@@ -149,6 +153,8 @@ Sheet sheetOf(const Figure& figure) {
 		return isDead(figure) ? Sheet::ColossusDeath : Sheet::Colossus;
 	case FigureKind::Wraith:
 		return isDead(figure) ? Sheet::WraithDeath : Sheet::Wraith;
+	case FigureKind::Flyer:
+		return isDead(figure) ? Sheet::FlyerDeath : Sheet::Flyer;
 	case FigureKind::Missile: {
 		constexpr Sheet kMissiles[] = {Sheet::Fireball, Sheet::PlasmaBolt, Sheet::Rocket, Sheet::Bottle}; // en el orden de MissileKind
 		static_assert(std::size(kMissiles) == kMissileKindCount);
@@ -216,9 +222,10 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 	} else if (!isCreature) {
 		board.column = std::min(static_cast<int>(figure.age / kDeathFrame), plan.columns - 1); // el último se queda en el suelo
 	} else {
-		// Qué paso toca. Los bichos vuelan: baten sin parar.
-		const double steps = figure.kind == FigureKind::Critter ? time * 7 : stance.walked / kStepLength;
-		const bool isMoving = figure.kind == FigureKind::Critter || stance.stride > 0.05;
+		// Qué paso toca. Los bichos y los voladores no paran nunca.
+		const bool isFlying = figure.kind == FigureKind::Critter || figure.kind == FigureKind::Flyer;
+		const double steps = isFlying ? time * (figure.kind == FigureKind::Critter ? 7 : 4) : stance.walked / kStepLength;
+		const bool isMoving = isFlying || stance.stride > 0.05;
 		const bool isHurting = figure.isInPain && plan.rows > plan.steps + 1;
 		board.row = isHurting ? plan.steps + 1 : figure.isGesturing ? plan.steps : isMoving ? static_cast<int>(steps) % plan.steps : 0;
 	}
@@ -257,7 +264,8 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 	const bool isLargeItem = figure.kind == FigureKind::Item && figure.variant != static_cast<int>(ItemKind::Ammo) && !isWeapon(static_cast<ItemKind>(figure.variant));
 	const double height = plan.height * (figure.kind == FigureKind::Spiderling ? kSmallSize : isLargeItem ? kPowerSize : 1);
 	// Con gravedad la celda se pisa por abajo; sin ella, la figura flota en medio.
-	const double hover = figure.kind == FigureKind::Critter ? kHoverHeight : figure.kind == FigureKind::Item ? kItemHeight : 0;
+	const double flight = kFlyerHeight * std::clamp(1 - figure.age / kDropSeconds, 0.0, 1.0); // muerto, cae
+	const double hover = figure.kind == FigureKind::Critter ? kHoverHeight : figure.kind == FigureKind::Flyer ? flight : figure.kind == FigureKind::Item ? kItemHeight : 0;
 	const bool isStill = figure.kind == FigureKind::Impact || figure.kind == FigureKind::Missile || (!figure.isFloating && hover == 0);
 	const double bob = isStill ? 0 : 0.025 * std::sin(time * 2.2 + 5 * stance.position[0] + 3 * stance.position[2]);
 	const double lift = bob + (figure.isFloating ? 0 : hover - 0.5);

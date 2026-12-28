@@ -659,6 +659,10 @@ void App::playEvents(double seconds) {
 			m_sounds.play(Sound::Bite);
 			m_notices.showHurt(Harm::Wraith);
 			break;
+		case GameEvent::Gnawed:
+			m_sounds.play(Sound::Bite);
+			m_notices.showHurt(Harm::Flyer);
+			break;
 		case GameEvent::GuardsFighting:
 			m_notices.showFight();
 			break;
@@ -905,7 +909,7 @@ void App::playRecordings(const std::vector<GameEvent>& events, double seconds) {
 	}
 	if (has({GameEvent::Caught, GameEvent::BlownUp, GameEvent::BurnedUp, GameEvent::ShotDown, GameEvent::NailedDown, GameEvent::FallEnded, GameEvent::Drowned, GameEvent::Dissolved, GameEvent::Suffocated, GameEvent::Electrocuted, GameEvent::DownedByPartner})) {
 		m_sounds.playRecording("player_caught", kOwn);
-	} else if (has({GameEvent::Bitten, GameEvent::Blasted, GameEvent::Burned, GameEvent::Scorched, GameEvent::Nailed, GameEvent::FallHurt, GameEvent::Mauled, GameEvent::Clawed, GameEvent::Poisoned, GameEvent::Gassed, GameEvent::Shocked, GameEvent::HurtByPartner})) {
+	} else if (has({GameEvent::Bitten, GameEvent::Blasted, GameEvent::Burned, GameEvent::Scorched, GameEvent::Nailed, GameEvent::FallHurt, GameEvent::Mauled, GameEvent::Clawed, GameEvent::Gnawed, GameEvent::Poisoned, GameEvent::Gassed, GameEvent::Shocked, GameEvent::HurtByPartner})) {
 		m_sounds.playRecording("player_hurt", kOwn);
 	}
 	if (has({GameEvent::PartnerHurt, GameEvent::PartnerDowned})) { // el quejido de la otra persona

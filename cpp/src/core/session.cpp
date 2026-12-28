@@ -132,6 +132,8 @@ Session::Session(const Blueprint& blueprint, int players, const PartyRules& rule
 	}
 	std::replace(m_lights.begin(), m_lights.end(), Light::Flickering, m_flicker);
 	closeWater(m_roads, blueprint);
+	m_skies = m_roads;
+	closeLows(m_skies, blueprint);
 	closeShafts(m_roads, blueprint);
 	m_tunnels = m_roads;
 	closeLows(m_roads, blueprint);
@@ -139,7 +141,7 @@ Session::Session(const Blueprint& blueprint, int players, const PartyRules& rule
 	m_hasHearts = blueprint.takesHearts() || isVersus() || (players > 1 && rules.hasFriendlyFire && hasWeapons);
 	m_players.resize(players);
 	if (hasGravity()) {
-		for (Maze* maze : {&m_layout, &m_roads, &m_tunnels, &m_maze, &m_walls}) {
+		for (Maze* maze : {&m_layout, &m_roads, &m_tunnels, &m_skies, &m_maze, &m_walls}) {
 			markLifts(*maze, blueprint);
 			markLows(*maze, blueprint);
 			markShafts(*maze, blueprint);
@@ -173,7 +175,7 @@ Session::Session(const Blueprint& blueprint, int players, const PartyRules& rule
 	}
 	if (!m_crushers.empty()) {
 		m_layout.perils.assign(m_layout.links.size(), Maze::Peril::None);
-		m_roads.perils = m_tunnels.perils = m_layout.perils;
+		m_roads.perils = m_tunnels.perils = m_skies.perils = m_layout.perils;
 	}
 	for (const int cell : blueprint.crystals) {
 		m_crystals.push_back({cell});
@@ -337,13 +339,14 @@ void Session::placeGuards() {
 			}
 		} else if (plan.patrol == Patrol::Route) {
 			// A un punto al que no se llega no se puede ir: se lo salta.
-			const std::vector<int> fromHome = stepsFrom(plan.kind == GuardKind::Spider ? m_tunnels : m_roads, plan.cell);
+			const std::vector<int> fromHome = stepsFrom(roadsOf(plan.kind), plan.cell);
 			std::copy_if(plan.route.begin(), plan.route.end(), std::back_inserter(zone), [&](int cell) {
 				return fromHome[cell] < kUnreachable;
 			});
 		}
 		const std::string seed = "vigilante:" + std::to_string(i) + ":" + m_blueprint.seed;
 		m_preys.push_back(0);
+		m_haveDropped.push_back(false);
 		m_guards.emplace_back(m_maze, plan.cell, zone, seed, plan.patrol == Patrol::Route, plan.kind, m_blueprint.skill);
 		for (int number = 0; number < kBroodSize && plan.kind == GuardKind::Spider; ++number) {
 			m_spiderlings.emplace_back(m_tunnels, plan.cell, number);
@@ -486,6 +489,7 @@ void Session::stepAll(std::span<const PlayerInput> inputs, double seconds) {
 		stepTraps(seconds);
 		stepSpiderlings(seconds);
 		stepBarrels(seconds);
+		dropAmmo();
 		if (m_hadBoss && !boss()) {
 			tellAll(GameEvent::BossFallen);
 		}
@@ -568,13 +572,14 @@ void Session::stepGuards(double seconds) {
 			if (isSafe() || !guard.touches(me().position) || breakArmor()) {
 				return;
 			}
-			const bool isWraith = guard.kind() == GuardKind::Wraith;
-			const int bite = isSpider(i) || isWraith ? 1 : guard.kind() == GuardKind::Boss ? 2 : mostHearts(); // los demás lo atrapan
+			const GuardKind kind = guard.kind();
+			const bool isBiter = kind == GuardKind::Spider || kind == GuardKind::Wraith || kind == GuardKind::Flyer;
+			const int bite = isBiter ? 1 : kind == GuardKind::Boss ? 2 : mostHearts(); // los demás lo atrapan
 			if (me().hearts > bite) {
 				// Pica y se queda un momento quieta: da tiempo a escapar.
 				me().hearts -= bite;
 				m_wasHurt = true;
-				tell(isSpider(i) ? GameEvent::Bitten : isWraith ? GameEvent::Clawed : GameEvent::Mauled);
+				tell(kind == GuardKind::Spider ? GameEvent::Bitten : kind == GuardKind::Wraith ? GameEvent::Clawed : kind == GuardKind::Flyer ? GameEvent::Gnawed : GameEvent::Mauled);
 				guard.rest();
 			} else {
 				isCaught[m_who] = true;
@@ -639,6 +644,24 @@ void Session::strike(int struck, int striker, int damage) {
 	}
 	if (isNews && guard.isFighting()) {
 		tellAll(GameEvent::GuardsFighting);
+	}
+}
+
+// Quien cae suelta la munición que llevaba, si en el laberinto sirve de algo. Solo la primera vez: en la dificultad más alta se
+// levantan. Las arañas, los espectros, los voladores y los jefes no llevan, y debajo de una prensa no queda nada.
+void Session::dropAmmo() {
+	for (std::size_t i = 0; i < m_guards.size(); ++i) {
+		const Guard& guard = m_guards[i];
+		if (guard.isAlive() || m_haveDropped[i]) {
+			continue;
+		}
+		m_haveDropped[i] = true;
+		const int cell = m_maze.indexAt(guard.position());
+		const bool isCarrier = guard.kind() == GuardKind::Plain || guard.kind() == GuardKind::Shooter || guard.kind() == GuardKind::Hunter;
+		if (isCarrier && m_blueprint.usesAmmo() && !m_blueprint.crushers[cell]) {
+			const Vec3 place = centerOf(m_maze.cellOf(cell)) + Vec3{-0.2, 0, -0.2}; // a su lado, y fuera de la trampilla
+			m_items.push_back({.kind = ItemKind::Ammo, .cell = cell, .position = place, .isLoose = true, .isHalf = true});
+		}
 	}
 }
 
@@ -974,7 +997,7 @@ void Session::stepCrushers(double seconds) {
 		}
 		const double left = crusher.secondsLeft();
 		const Maze::Peril peril = left <= 0 ? Maze::Peril::Now : left < kCrusherCaution ? Maze::Peril::Soon : Maze::Peril::None;
-		m_layout.perils[crusher.cell] = m_roads.perils[crusher.cell] = m_tunnels.perils[crusher.cell] = peril;
+		m_layout.perils[crusher.cell] = m_roads.perils[crusher.cell] = m_tunnels.perils[crusher.cell] = m_skies.perils[crusher.cell] = peril;
 	}
 }
 
@@ -1645,6 +1668,7 @@ void Session::openSecret(const Secret& secret) {
 	setLink(m_tunnels, secret.cell, secret.direction, !isWet && !isByShaft);
 	const bool isLow = m_layout.isLow(secret.cell) || m_layout.isLow(m_layout.neighborOf(secret.cell, secret.direction));
 	setLink(m_roads, secret.cell, secret.direction, !isWet && !isByShaft && !isLow);
+	setLink(m_skies, secret.cell, secret.direction, !isWet && !isLow);
 }
 
 bool Session::isByBarrel() const {
@@ -1735,8 +1759,11 @@ bool Session::isOnTarget() const {
 void Session::makeNoise(int cell, int reach) {
 	const std::vector<int> steps = stepsFrom(m_roads, cell);
 	const std::vector<int> throughTunnels = stepsFrom(m_tunnels, cell);
+	const std::vector<int> throughSkies = stepsFrom(m_skies, cell);
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
-		if ((isSpider(i) ? throughTunnels : steps)[m_roads.indexAt(m_guards[i].position())] <= reach) {
+		const GuardKind kind = m_guards[i].kind();
+		const std::vector<int>& away = kind == GuardKind::Spider ? throughTunnels : kind == GuardKind::Flyer ? throughSkies : steps;
+		if (away[m_roads.indexAt(m_guards[i].position())] <= reach) {
 			m_guards[i].hear(roadsOf(m_guards[i]), cell);
 		}
 	}
@@ -1988,6 +2015,7 @@ void Session::stepHoists(std::span<const PlayerInput> inputs, double seconds) {
 	for (std::size_t i = 0; i < m_hoists.size(); ++i) {
 		const bool wasMoving = m_hoists[i].isMoving();
 		stepHoist(m_hoists[i], m_walls, m_walls.platforms[i], users, seconds);
+		blockShaft(m_hoists[i]);
 		forEach([&] { me().isOnHoist = me().isOnHoist || (isWalking() && isAboard(m_walls, m_hoists[i], me().walker)); });
 		if (m_hoists[i].isMoving() && !wasMoving) {
 			forEach([&] { // solo quien lo tiene cerca
@@ -1996,6 +2024,15 @@ void Session::stepHoists(std::span<const PlayerInput> inputs, double seconds) {
 				}
 			});
 		}
+	}
+}
+
+// Los voladores no atraviesan la plataforma: el paso entre dos plantas está cerrado mientras ella anda por ahí.
+void Session::blockShaft(const Hoist& hoist) {
+	int cell = hoist.cell;
+	for (int floor = 1; floor <= hoist.floors; ++floor) {
+		setLink(m_skies, cell, Up, std::abs(hoist.height - floor) >= 0.5);
+		cell = m_skies.neighborOf(cell, Up);
 	}
 }
 
@@ -2317,7 +2354,9 @@ void Session::take(Item& item) {
 	const bool isShared = item.kind == ItemKind::Idol || item.kind == ItemKind::Friend || item.kind == ItemKind::Plan; // de estos solo hay uno
 	item.takenBy |= isShared || isVersus() ? ~0u : 1u << m_who;
 	item.returnLeft = isVersus() && !item.isLoose ? secondsToReturn(item.kind) : 0;
-	spring(item.cell);
+	if (!item.isHalf) { // lo que suelta un vigilante no es lo que esperaba una emboscada
+		spring(item.cell);
+	}
 	const auto start = [&](Power power, GameEvent event) {
 		me().powerLeft[static_cast<int>(power)] = kPowerSeconds[static_cast<int>(power)];
 		tell(event);
@@ -2341,7 +2380,8 @@ void Session::take(Item& item) {
 	}
 	case ItemKind::Ammo:
 		for (int weapon = 0; weapon < kWeaponCount; ++weapon) {
-			me().ammo[weapon] += traitsOf(static_cast<Weapon>(weapon)).box;
+			const int box = traitsOf(static_cast<Weapon>(weapon)).box;
+			me().ammo[weapon] += item.isHalf ? (box + 1) / 2 : box;
 		}
 		tell(GameEvent::AmmoTaken);
 		break;

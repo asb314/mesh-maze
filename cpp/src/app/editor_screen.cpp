@@ -401,7 +401,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 				addButton({x + static_cast<float>(i) * (size + kGap), y, size, kSmallRow}, patrols[i], [this, patrol] { m_editor.setPatrol(patrol); }, guard.patrol == patrol);
 			}
 			y += kSmallRow + kSmallGap;
-			const char* kinds[] = {tr("Common"), tr("Spider"), tr("Shooter"), tr("Hunter"), tr("Boss"), tr("Wraith")};
+			const char* kinds[] = {tr("Common"), tr("Spider"), tr("Shooter"), tr("Hunter"), tr("Boss"), tr("Wraith"), tr("Flyer")};
 			static_assert(std::size(kinds) == kGuardKindCount);
 			for (int i = 0; i < kGuardKindCount; ++i) {
 				const auto kind = static_cast<GuardKind>(i);
@@ -1177,6 +1177,9 @@ std::string EditorScreen::helpText() const {
 		}
 		if (kind == GuardKind::Wraith) {
 			return tr("A wraith: the player can only see it in the mirrors and the puddles, so put some around it · Right button: remove");
+		}
+		if (kind == GuardKind::Flyer) {
+			return tr("A flyer: the shaft of a freight lift is one more way for it, and it shoots balls of fire up and down it · Right button: remove");
 		}
 	}
 	if (m_editor.tool == Tool::Lock && m_editor.lock > kAmbushColor) {

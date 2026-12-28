@@ -599,19 +599,20 @@ void addShooting(Scene& scene, const Session& session) {
 }
 
 void addFigures(Scene& scene, const Session& session, double blend, double time) {
-	constexpr FigureKind kGuards[] = {FigureKind::Guard, FigureKind::Spider, FigureKind::Shooter, FigureKind::Hunter, FigureKind::Boss, FigureKind::Wraith}; // en el orden de GuardKind
+	constexpr FigureKind kGuards[] = {FigureKind::Guard, FigureKind::Spider, FigureKind::Shooter, FigureKind::Hunter, FigureKind::Boss, FigureKind::Wraith, FigureKind::Flyer}; // en el orden de GuardKind
 	static_assert(std::size(kGuards) == kGuardKindCount);
 	for (std::size_t i = 0; i < session.guards().size(); ++i) {
 		const Guard& guard = session.guards()[i];
 		const Stance stance = guard.stanceAt(blend);
 		const bool isReflected = guard.isUnseen() && scene.hasReflections;
+		const bool isThrower = guard.kind() == GuardKind::Shooter || guard.kind() == GuardKind::Boss || guard.kind() == GuardKind::Flyer;
 		(isReflected ? scene.reflectedFigures : scene.figures).push_back({
 			.kind = kGuards[static_cast<int>(guard.kind())],
 			.variant = static_cast<int>(i),
 			.isFloating = !session.hasGravity(),
 			.stance = stance,
-			// Se queda un momento quieto al ver al jugador; un tirador o un jefe se encienden al apuntar.
-			.isGesturing = guard.isStriking() || (guard.kind() == GuardKind::Shooter || guard.kind() == GuardKind::Boss ? guard.isAiming() : guard.isChasing() && stance.stride < 0.5),
+			// Se queda un momento quieto al ver al jugador; un tirador, un jefe o un volador se encienden al apuntar.
+			.isGesturing = guard.isStriking() || (isThrower ? guard.isAiming() : guard.isChasing() && stance.stride < 0.5),
 			.isInPain = guard.isInPain(),
 			.light = roomLightAt(session, stance.position),
 			.opacity = guard.isUnseen() && !isReflected ? 0.25 : 1,

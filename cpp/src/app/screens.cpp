@@ -449,6 +449,7 @@ void makeRoom(Level& level, int Level::*kept) {
 	}
 	level.shooters = std::min(level.shooters, level.guards);
 	level.hunters = std::min(level.hunters, level.guards - level.shooters);
+	level.flyers = std::min(level.flyers, level.guards - level.shooters - level.hunters);
 }
 
 } // namespace
@@ -507,10 +508,17 @@ void App::buildFreeMazeMenu() {
 		{tr("Of them, shooters"), {}, std::to_string(level.shooters), apply([](Level& l, int step) {
 			 l.shooters = std::clamp(l.shooters + step, 0, l.guards);
 			 l.hunters = std::min(l.hunters, l.guards - l.shooters);
+			 l.flyers = std::min(l.flyers, l.guards - l.shooters - l.hunters);
 		 })},
 		{tr("Of them, hunters"), {}, std::to_string(level.hunters), apply([](Level& l, int step) {
 			 l.hunters = std::clamp(l.hunters + step, 0, l.guards);
 			 l.shooters = std::min(l.shooters, l.guards - l.hunters);
+			 l.flyers = std::min(l.flyers, l.guards - l.shooters - l.hunters);
+		 })},
+		{tr("Of them, flyers"), {}, std::to_string(level.flyers), apply([](Level& l, int step) {
+			 l.flyers = std::clamp(l.flyers + step, 0, l.guards);
+			 l.shooters = std::min(l.shooters, l.guards - l.flyers);
+			 l.hunters = std::min(l.hunters, l.guards - l.flyers - l.shooters);
 		 })},
 		{tr("Clever guards"), {}, yesOrNo(level.cleverGuards), apply([](Level& l, int) {
 			 l.cleverGuards = !l.cleverGuards;

@@ -19,6 +19,7 @@ inline constexpr double kGuardReach = 0.4;
 inline constexpr int kGuardHealth = 4;
 inline constexpr int kSpiderHealth = 8;
 inline constexpr int kBossHealth = 30;
+inline constexpr int kFlyerHealth = 6;
 
 // Los segundos que descansa una araña después de picar.
 inline constexpr double kGuardRest = 2.5;
@@ -31,11 +32,12 @@ enum class GuardKind {
 	Hunter,	 // un cazador: cuando otro persigue al jugador, va a cortarle el paso (ver Session::callHunters)
 	Boss,	 // un jefe: aguanta mucho, ve de más lejos y lanza las bolas de tres en tres. Mientras vive, la salida está cerrada
 	Wraith,	 // un espectro: solo se le ve en los espejos y en los charcos. Quita un corazón
+	Flyer,	 // un volador: también va por el hueco de un montacargas, y por él ve y dispara arriba y abajo. Quita un corazón
 };
-inline constexpr int kGuardKindCount = 6;
+inline constexpr int kGuardKindCount = 7;
 int healthOf(GuardKind kind);
 
-// Un vigilante: un monstruo con una luz roja que patrulla cerca de su sitio y persigue al jugador si lo ve. Hay seis
+// Un vigilante: un monstruo con una luz roja que patrulla cerca de su sitio y persigue al jugador si lo ve. Hay siete
 // clases; lo que pasa al tocarlos lo decide Session::stepGuards.
 // Va por los mismos pasos que el jugador, trampillas incluidas, pero flota: ni cae ni choca. Las puertas
 // no lo paran, aunque cerradas sí le tapan la vista. Si oye un disparo, va a mirar. Si le da otro monstruo, se pelea con él y se
@@ -141,7 +143,7 @@ private:
 };
 
 // ¿Se ve una celda desde la otra? Solo por un pasillo recto, sin paredes en medio. Con gravedad,
-// el suelo tapa: no se ve de una planta a otra.
-bool canSee(const Maze& maze, bool gravity, int from, int to, int sight = kGuardSight);
+// el suelo tapa: no se ve de una planta a otra. Un volador sí, por el hueco de un montacargas, si no está en medio la plataforma.
+bool canSee(const Maze& maze, bool gravity, int from, int to, int sight = kGuardSight, bool isFlying = false);
 
 } // namespace meshmaze

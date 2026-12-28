@@ -397,7 +397,7 @@ TEST_CASE("Los muertos siguen muertos aunque otro atrape al jugador, y los herid
 	while (session.killCount() == 0) {
 		run(session, {.fire = true}, kFrame);
 	}
-	const int ammo = session.ammoOf(Weapon::Pistol);
+	const int ammo = session.ammoOf(Weapon::Pistol) + (traitsOf(Weapon::Pistol).box + 1) / 2; // la que ha soltado quien ha caído, que está de camino
 	for (int i = 0; i < 120 * 60 && session.timesCaught() == 0; ++i) {
 		run(session, {session.position()[0] < 5 ? 1.0 : 0.001}, kFrame);
 	}

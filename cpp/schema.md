@@ -32,8 +32,8 @@ cpp/
 | `random.h` | `Random`: números al azar a partir de una semilla |
 | `maze.h` | `Maze`: crear el laberinto, buscar caminos, listar paredes y chocar con ellas |
 | `movement.h` | un instante de movimiento, volando (`stepFlight`) o andando (`stepWalk`) |
-| `traveler.h` | `Traveler`: quien se mueve solo de celda en celda, y en qué postura va; lo usan vigilantes, arañas pequeñas y personajes. Se para delante de una prensa (`Maze::perils`) |
-| `guard.h` | `Guard`: un vigilante de cualquiera de las clases de `GuardKind` (normal, araña grande, tirador, cazador, jefe o espectro), con su ronda, lo que ve y oye, cómo persigue, cómo se pelea con otro (`duel`) y los tiros que aguanta |
+| `traveler.h` | `Traveler`: quien se mueve solo de celda en celda, y en qué postura va; lo usan vigilantes, arañas pequeñas y personajes. Se para delante de una prensa (`Maze::perils`), y si cierran el paso que iba a coger, busca otro. `setClimb` dice lo deprisa que sube y baja |
+| `guard.h` | `Guard`: un vigilante de cualquiera de las clases de `GuardKind` (normal, araña grande, tirador, cazador, jefe, espectro o volador), con su ronda, lo que ve y oye, cómo persigue, cómo se pelea con otro (`duel`) y los tiros que aguanta |
 | `missile.h` | `Missile`: algo que vuela y revienta: la bola de fuego de un tirador o de un jefe, o el plasma, los cohetes y las botellas del jugador. Los mueve `Session::stepMissiles` |
 | `weapon.h` | `Weapon`: las armas y sus números, lo que se encuentra por el suelo (`ItemPlan`) y hasta dónde llega una bala (`traceShot`) |
 | `spiderling.h` | `Spiderling`: una araña pequeña: cómo sigue a su madre, se sube al jugador y huye de la linterna |
@@ -219,7 +219,8 @@ cpp/
   `Session::crush` dice qué le pasa a quien esté debajo.
 - `Maze::lows` dice qué celdas tienen el techo bajo. Lo miran `hitsWall` (de pie no se cabe), `canSee` e `isInSight` (por la boca solo ve
   quien está delante) y `traceShot`. Los vigilantes andan por `m_roads`, que no pasa por ellas, y las arañas por `m_tunnels`, que sí
-  (`Session::roadsOf`). `Walker::crouch` es cuánto está agachado el jugador, y `Walker::body`, lo que ocupa.
+  (`Session::roadsOf`). Los voladores, por `m_skies`, que tampoco, pero sí por los huecos de los montacargas: `Session::blockShaft` les
+  cierra el paso donde esté la plataforma. `Walker::crouch` es cuánto está agachado el jugador, y `Walker::body`, lo que ocupa.
 - El hueco de un montacargas son subidas seguidas de `Maze::shafts`: ahí el paso es la celda entera, y no la trampilla (`isInOpening`). Su
   plataforma está en `Maze::platforms`, solo en `walls()`: para quien anda es un suelo más (`hitsWall`), y tapa la vista y los
   disparos. `Session::push` lo llama, si `hoistHere` dice que hay uno al lado, y `Session::stepHoists` lo mueve antes que a las personas.

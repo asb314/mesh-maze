@@ -51,7 +51,7 @@ bool fitsShaft(const Blueprint& blueprint, const HoistShaft& shaft) {
 		const bool isTop = floor == shaft.floors;
 		const bool isOpenAbove = maze.hasLink(cell, Up) && !blueprint.hasDoor(cell, Up) && !blueprint.hasLift(cell);
 		const bool hasGuard = std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [&](const GuardPlan& guard) {
-			return guard.cell == cell || std::find(guard.route.begin(), guard.route.end(), cell) != guard.route.end();
+			return guard.kind != GuardKind::Flyer && (guard.cell == cell || std::find(guard.route.begin(), guard.route.end(), cell) != guard.route.end());
 		});
 		if ((isTop ? maze.hasLink(cell, Up) : !isOpenAbove) || hasGuard || blueprint.burning[cell] || blueprint.lows[cell] || !isClear(blueprint, cell)) {
 			return false;
