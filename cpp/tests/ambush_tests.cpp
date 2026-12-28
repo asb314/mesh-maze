@@ -1,5 +1,6 @@
 #include "bot.h"
 #include "core/ambush.h"
+#include "core/trigger.h"
 #include "core/blueprint_check.h"
 #include "core/blueprint_text.h"
 #include "core/difficulty.h"
@@ -284,7 +285,7 @@ TEST_CASE("En los niveles del juego, ninguna emboscada la abre un botiquín, una
 		CAPTURE(level.name);
 		const Blueprint plan = createBlueprint(level);
 		for (const DoorPlan& door : plan.doors) {
-			if (door.isAmbush) {
+			if (door.isAmbush && !findOpener(plan, door.cell, door.direction)) { // a las demás las abre un disparador
 				++count;
 				const int trigger = triggerOf(plan, door);
 				CHECK(std::none_of(plan.items.begin(), plan.items.end(), [&](const ItemPlan& item) {

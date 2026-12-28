@@ -834,3 +834,75 @@ TEST_CASE("En el teatro, los focos siguen a quien cruza el escenario") {
 		}
 	}
 }
+
+TEST_CASE("En el hospital, cada cosa que se coge deja a oscuras una parte") {
+	Session session(createCampaign("h76"));
+	Bot bot(session);
+	const Maze& maze = session.maze();
+	const int wing = maze.indexOf({3, 1, 8});
+	const int upstairs = maze.indexOf({7, 2, 6});
+	const auto isOut = [&](int cell) { return session.lights()[cell] == Light::Dark; };
+	CHECK_FALSE(isOut(wing));
+	CHECK_FALSE(isOut(upstairs));
+	REQUIRE(bot.play("1,1,3"));
+	CHECK(session.locks()[0].hasKey);
+	CHECK(isOut(wing));
+	CHECK_FALSE(isOut(upstairs));
+	REQUIRE(bot.play("7,2,6 open 10,2,9"));
+	CHECK(session.locks()[1].hasKey);
+	CHECK(isOut(upstairs));
+	REQUIRE(bot.play("7,1,7 7,1,6 7,0,6 14,0,12 pull")); // el generador
+	CHECK(session.locks()[2].isOpen);
+	bool isBack = false;
+	bool isFailing = false;
+	for (int i = 0; i < 20 * 120; ++i) { // la luz vuelve, pero falla
+		session.step({}, kStep);
+		isFailing = isFailing || (isBack && isOut(wing));
+		isBack = isBack || session.lights()[wing] == Light::Lit;
+	}
+	CHECK(isBack);
+	CHECK(isFailing);
+}
+
+TEST_CASE("En la estación espacial, los meteoritos cierran un paso y abren el de fuera") {
+	Session session(createCampaign("h77"));
+	Bot bot(session);
+	const Maze& maze = session.maze();
+	const int greenhouse = maze.indexOf({9, 3, 10});
+	const int corridor = maze.indexOf({9, 2, 6});
+	CHECK_FALSE(session.hasGravity());
+	CHECK(maze.hasLink(corridor, East));
+	CHECK_FALSE(maze.hasLink(greenhouse, East));
+	CHECK(session.isOutdoors(maze.neighborOf(greenhouse, East)));
+	REQUIRE(bot.play("5,2,3 7,3,6 open 5,4,5 pull"));
+	CHECK(session.locks()[1].isOpen);
+	for (int i = 0; i < 5 * 120; ++i) {
+		session.step({}, kStep);
+	}
+	CHECK_FALSE(maze.hasLink(corridor, East));
+	CHECK(maze.hasLink(greenhouse, East));
+	CHECK_FALSE(findPath(maze, session.currentCell(), session.locks()[2].keyCell).empty()); // se llega al reactor, por fuera
+}
+
+TEST_CASE("En la fortaleza, el coloso no sale de su foso, y si se inunda, se ahoga") {
+	Blueprint plan = createCampaign("h78");
+	plan.skill = Skill::Calm;
+	Session session(plan);
+	Bot bot(session);
+	const Maze& maze = session.maze();
+	const int pit = maze.indexOf({7, 0, 2});
+	CHECK(session.now().waters[pit] == Water::None);
+	REQUIRE(bot.openDoors());
+	REQUIRE(session.boss() != nullptr);
+	const auto isInPit = [&] {
+		const Cell cell = maze.cellOf(maze.indexAt(session.boss()->position()));
+		return cell[1] == 0 && cell[0] >= 3 && cell[0] <= 11 && cell[2] <= 3;
+	};
+	for (int i = 0; i < 20 * 120 && session.boss() != nullptr; ++i) {
+		CHECK(isInPit());
+		session.step({}, kStep);
+	}
+	CHECK(session.boss() == nullptr);
+	CHECK(session.now().waters[pit] == Water::Deep);
+	CHECK(session.timesCaught() == 0);
+}

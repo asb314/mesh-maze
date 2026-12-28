@@ -143,6 +143,10 @@ public:
 			if (!lock.isOpen && lock.hasKey && !lock.isLever && (here == lock.cell || here == other)) {
 				const Vec3 beyond = centerOf(m_session.maze().cellOf(here == lock.cell ? other : lock.cell));
 				face(beyond[0], beyond[2]);
+				if (axisOf(lock.direction) == 1) { // una escotilla: volando, se mira hacia ella
+					const Vec3 way = beyond - m_session.position();
+					m_session.turn(0, std::atan2(way[1], std::hypot(way[0], way[2])) - m_session.look().pitch);
+				}
 				for (int frame = 0; frame < 120 && !lock.isOpen; ++frame) {
 					m_session.step({1, 0, false, false}, kFrame);
 				}

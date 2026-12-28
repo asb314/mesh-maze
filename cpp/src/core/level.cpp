@@ -124,6 +124,9 @@ const std::vector<Level>& campaignLevels() {
 		{.id = "h73", .name = "The ocean liner", .tip = "The sea is coming into the hold. Climb, deck by deck: the bridge is at the very top, and its key is in one of the first class cabins.", .drawing = kLinerDrawing},
 		{.id = "h74", .name = "The flooded mine", .tip = "The key is at the very bottom, and the mine is full of water. The pumps still work: there is a lever for each one.", .drawing = kFloodedMineDrawing},
 		{.id = "h75", .name = "The theater", .tip = "To get to the stage door you have to cross the stage. The key is under it. And they say that only the mirrors see who lives down there.", .drawing = kTheaterDrawing},
+		{.id = "h76", .name = "The hospital", .tip = "Nobody has worked here for years, and there is light. The ambulance is at the back, but its door is electric.", .drawing = kHospitalDrawing},
+		{.id = "h77", .name = "The space station", .tip = "Nobody answers on the radio. The escape pod is under the hub, but it needs power. Start in the laboratory.", .drawing = kStationDrawing},
+		{.id = "h78", .name = "The fortress", .tip = "The gate only opens inwards. Start with the pump, in the tower on the right, and remember: what is too big does not fit through low places.", .drawing = kFortressDrawing},
 		{.id = "h38", .name = "The screen saver", .tip = "Bricks, one floor and a rat, like on the computers of 1995. Nobody is after you here.", .drawing = kSaverDrawing, .hiddenBehind = "h36"},
 	};
 	return levels;

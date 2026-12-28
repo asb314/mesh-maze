@@ -264,15 +264,15 @@ TEST_CASE("En el editor, sacar una habitación al aire libre quita lo que colgab
 	CHECK(editor.blueprint().props->front().kind == PropKind::Barrel);
 }
 
-TEST_CASE("Desde el nivel 8, todos los laberintos son al aire libre, y ningún otro. En todos se empieza en el campo, menos en el barco") {
+TEST_CASE("Desde el nivel 8, todos los laberintos son al aire libre, y ningún otro. En todos se empieza en el campo, menos en el barco y en el espacio") {
 	int count = 0;
 	for (const Level& level : campaignLevels()) {
 		CAPTURE(level.id);
 		const Blueprint plan = createBlueprint(level);
 		const bool isLast = !level.isHidden() && chapterOf(count++) >= 7;
 		CHECK(hasOutdoors(plan.materials) == isLast);
-		CHECK((isLast && plan.materials[plan.layout.start] == Material::Field) == (isLast && level.id != "h73"));
-		CHECK((skyOf(plan) == Sky::Night) == (isLast ? level.id == "h51" || level.id == "h63" || level.id == "h71" || level.id == "h72" || level.id == "h75" : plan.hasDark()));
+		CHECK((isLast && plan.materials[plan.layout.start] == Material::Field) == (isLast && level.id != "h73" && level.id != "h77"));
+		CHECK((skyOf(plan) == Sky::Night) == (isLast ? level.id == "h51" || level.id == "h63" || level.id == "h71" || level.id == "h72" || level.id == "h75" || level.id == "h76" : plan.hasDark()));
 	}
 }
 
@@ -397,7 +397,7 @@ TEST_CASE("Cada paisaje tiene sus árboles, y en un prado salen los de siempre")
 }
 
 TEST_CASE("Cada laberinto del nivel 8 tiene su paisaje") {
-	const std::map<std::string, Land> lands = {{"h55", Land::Coast}, {"h56", Land::Farm}, {"h57", Land::Snow}, {"h58", Land::Jungle}, {"h61", Land::Coast}, {"h73", Land::Coast}, {"h67", Land::Snow}, {"h68", Land::Jungle}};
+	const std::map<std::string, Land> lands = {{"h55", Land::Coast}, {"h56", Land::Farm}, {"h57", Land::Snow}, {"h58", Land::Jungle}, {"h61", Land::Coast}, {"h73", Land::Coast}, {"h67", Land::Snow}, {"h68", Land::Jungle}, {"h77", Land::Space}, {"h78", Land::Snow}};
 	for (const Level& level : campaignLevels()) {
 		CAPTURE(level.id);
 		const auto found = lands.find(level.id);

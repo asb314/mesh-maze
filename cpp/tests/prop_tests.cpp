@@ -45,7 +45,7 @@ TEST_CASE("Cada objeto está pegado a una pared de verdad, y no estorba") {
 			CHECK(prop.variant < countVariants(prop.kind));
 			if (prop.kind == PropKind::Vine) {
 				CHECK_FALSE(maze.hasLink(prop.cell, Up));
-			} else if (prop.kind != PropKind::Picture) {
+			} else if (prop.kind != PropKind::Picture && prop.kind != PropKind::Banner) {
 				CHECK_FALSE(maze.hasLink(prop.cell, Down)); // que no flote sobre una trampilla
 			}
 			if (maze.hasLink(prop.cell, Up)) {
