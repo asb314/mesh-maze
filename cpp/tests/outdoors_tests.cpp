@@ -272,7 +272,7 @@ TEST_CASE("Los laberintos de los niveles 8 y 9 son al aire libre, y ningún otro
 		const bool isLast = !level.isHidden() && chapterOf(count++) >= 7;
 		CHECK(hasOutdoors(plan.materials) == isLast);
 		CHECK((!isLast || plan.materials[plan.layout.start] == Material::Field));
-		CHECK((skyOf(plan) == Sky::Night) == (isLast ? level.id == "h51" : plan.hasDark()));
+		CHECK((skyOf(plan) == Sky::Night) == (isLast ? level.id == "h51" || level.id == "h63" : plan.hasDark()));
 	}
 }
 
@@ -356,7 +356,7 @@ TEST_CASE("Cada paisaje tiene sus árboles, y en un prado salen los de siempre")
 }
 
 TEST_CASE("Cada laberinto del nivel 8 tiene su paisaje") {
-	const std::map<std::string, Land> lands = {{"h55", Land::Coast}, {"h56", Land::Farm}, {"h57", Land::Snow}, {"h58", Land::Jungle}};
+	const std::map<std::string, Land> lands = {{"h55", Land::Coast}, {"h56", Land::Farm}, {"h57", Land::Snow}, {"h58", Land::Jungle}, {"h61", Land::Coast}, {"h67", Land::Snow}, {"h68", Land::Jungle}};
 	for (const Level& level : campaignLevels()) {
 		CAPTURE(level.id);
 		const auto found = lands.find(level.id);

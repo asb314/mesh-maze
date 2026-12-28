@@ -492,6 +492,14 @@ public:
 		return areFighting();
 	}
 
+	// Después de disparar puede quedarse en cualquier sitio de la celda: vuelve a la esquina de la que salen los demás pasos.
+	void settle() {
+		if (m_session.hasGravity() && m_session.walker().grounded) {
+			const Cell cell = m_session.maze().cellOf(m_session.currentCell());
+			walkToPoint(cell[0] + 0.2, cell[2] + 0.2);
+		}
+	}
+
 	// Va a por los que queden, sin esconderse: coge armas y munición y dispara a quien ve, moviéndose a los lados. Si lo atrapan,
 	// vuelve. True si no queda ninguno a su alcance: los que hay detrás de una puerta cerrada, no.
 	bool hunt(double limit = 200) {
@@ -530,7 +538,10 @@ public:
 			}
 			const int caught = m_session.timesCaught();
 			if (!stepTo(path[1]) && m_session.timesCaught() == caught) {
-				return false;
+				settle(); // al disparar se ha quedado contra una esquina
+				if (!stepTo(path[1]) && m_session.timesCaught() == caught) {
+					return false;
+				}
 			}
 		}
 		return false;

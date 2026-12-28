@@ -163,13 +163,13 @@ TEST_CASE("Las caídas se guardan en el fichero, en las preferencias y con el ed
 	CHECK(Progress::fromText(progress.toText()).freeMaze.hardFalls);
 }
 
-TEST_CASE("En la campaña solo duelen en la obra; allí está el único montacargas, y los pasadizos bajos, en el búnker") {
+TEST_CASE("En la campaña, dónde duelen las caídas, y dónde hay montacargas y pasadizos bajos") {
 	for (const Level& level : campaignLevels()) {
 		CAPTURE(level.id);
 		const Blueprint plan = createBlueprint(level);
-		CHECK(plan.hardFalls == (level.id == "h60"));
-		CHECK(plan.hoists.empty() == (level.id != "h60"));
-		CHECK(plan.hasLows() == (level.id == "h59"));
+		CHECK(plan.hardFalls == (level.id == "h60" || level.id == "h61" || level.id == "h65" || level.id == "h67"));
+		CHECK(plan.hoists.empty() != (level.id == "h60" || level.id == "h61" || level.id == "h63" || level.id == "h65" || level.id == "h67"));
+		CHECK(plan.hasLows() == (level.id == "h59" || level.id == "h62" || level.id == "h66" || level.id == "h67"));
 	}
 }
 

@@ -124,11 +124,11 @@ TEST_CASE("Un espectro tiene su voz y su dibujo") {
 	CHECK(std::count(cries.begin(), cries.end(), Cry::Pain) == 0); // descansar después de dar no le duele
 }
 
-TEST_CASE("Los espectros solo están en su nivel, rodeados de espejos") {
+TEST_CASE("Los espectros están en la sala de los espejos y en el parque de atracciones") {
 	for (const Level& level : campaignLevels()) {
 		CAPTURE(level.id);
 		const Blueprint blueprint = createBlueprint(level);
-		CHECK(blueprint.hasGuard(GuardKind::Wraith) == (level.id == "h35"));
+		CHECK(blueprint.hasGuard(GuardKind::Wraith) == (level.id == "h35" || level.id == "h63"));
 		// El espejo de pared entera solo lo hay donde alguien lo pone.
 		const std::vector<Prop> props = propsOf(blueprint);
 		const auto count = std::count_if(props.begin(), props.end(), [](const Prop& prop) { return prop.kind == PropKind::Mirror && prop.variant == kWallMirror; });

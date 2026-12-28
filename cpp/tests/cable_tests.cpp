@@ -356,10 +356,10 @@ TEST_CASE("Con cables al azar se llega a la salida sin que dé ninguno") {
 	CHECK(total > 20);
 }
 
-TEST_CASE("En la campaña hay cables en la fábrica y en la ventilación, y en ningún otro nivel") {
+TEST_CASE("En la campaña hay cables en la fábrica, en la ventilación y en la central eléctrica, y en ningún otro nivel") {
 	for (const Level& level : campaignLevels()) {
 		CAPTURE(level.name);
-		CHECK(Session(level).cables().size() == (level.id == "h40" || level.id == "n22" ? 2 : 0));
+		CHECK(Session(level).cables().size() == (level.id == "h40" || level.id == "n22" ? 2 : level.id == "h64" ? 3 : 0));
 	}
 }
 

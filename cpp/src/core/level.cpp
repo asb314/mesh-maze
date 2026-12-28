@@ -107,6 +107,14 @@ const std::vector<Level>& campaignLevels() {
 		{.id = "h58", .name = "The jungle ruins", .tip = "Two explorers are lost, and the temple stays closed without its key. The front of the pyramid is sealed, but the pool goes a long way under it.", .drawing = kRuinsDrawing},
 		{.id = "h59", .name = "The bunker", .tip = "The hatch to the exit opens from inside, from the control room. Get in through the ventilation: the guards don't fit in the ducts.", .drawing = kBunkerDrawing},
 		{.id = "h60", .name = "The building site", .tip = "The only way to the top is the freight lift. Call it, and look before you step in: falling hurts here.", .drawing = kSiteDrawing},
+		{.id = "h61", .name = "The oil rig", .tip = "The rig has no stairs to the sea: dive, and come up through the pool in the middle. The key to the cabins is on top of the derrick.", .drawing = kRigDrawing},
+		{.id = "h62", .name = "The subway", .tip = "A train is stopped at each platform: crawl under the first and walk through the second. The gate at the way out needs the key from the office.", .drawing = kSubwayDrawing},
+		{.id = "h63", .name = "The amusement park", .tip = "At night the rides run by themselves. In the house of mirrors, trust only the mirrors; and from the top of the big wheel you see it all.", .drawing = kFairDrawing, .exposedFrom = Skill::Calm},
+		{.id = "h64", .name = "The power station", .tip = "The turbine hall is flooded and has broken cables: cross right after the shock. Each lever opens the way to the next.", .drawing = kPowerDrawing},
+		{.id = "h65", .name = "The burning tower", .tip = "Three people are trapped by the fire, and the helicopter won't leave without them. Never stop on the embers.", .drawing = kFireDrawing},
+		{.id = "h66", .name = "The zoo", .tip = "Some cages open by themselves when you take what is in front of them. One key is in the reptile house, and the other, behind the big fish tank.", .drawing = kZooDrawing},
+		{.id = "h67", .name = "The silo", .tip = "The launch codes are at the very bottom. Once you take them, there is little time to get out: leave the freight lift waiting for you.", .drawing = kSiloDrawing},
+		{.id = "h68", .name = "The volcano", .tip = "Whatever lives in the crater guards the way out. Get the rocket launcher before you go down, and keep the pillars between you and it.", .drawing = kVolcanoDrawing},
 		{.id = "h38", .name = "The screen saver", .tip = "Bricks, one floor and a rat, like on the computers of 1995. Nobody is after you here.", .drawing = kSaverDrawing, .hiddenBehind = "h36"},
 	};
 	return levels;

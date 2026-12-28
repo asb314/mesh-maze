@@ -68,6 +68,11 @@ bool reachDoorstep(Session& session, const Level& level) {
 	if (level.id == "h54") {
 		return bot.joust() && bot.openDoors() && bot.goTo(session.maze().neighborOf(session.maze().exit, West));
 	}
+	if (level.id == "h68") {
+		bot.hunt(); // a quien pueda de los de arriba; el coloso, abajo, detrás de la puerta
+		bot.settle();
+		return bot.openDoors() && bot.hunt() && (bot.settle(), bot.sneakTo(session.maze().neighborOf(session.maze().exit, North)));
+	}
 	if (level.id == "h32") {
 		return bot.hunt() && bot.goTo(session.maze().neighborOf(session.maze().exit, South));
 	}
@@ -155,6 +160,7 @@ const Walkthrough kWalkthroughs[] = {
 	{"h58", Skill::Nightmare, "3,1,14 5,1,13 7,1,12 9,1,11 11,0,11 9,0,10 9,0,7 8,0,5 7,0,3 5,0,2 6,1,1 5,1,3 8,1,3 9,1,5 9,1,2 7,1,1 5,0,1 7,0,2 7,0,5 9,0,6 9,0,9 11,0,10 10,1,11 10,1,8 8,1,7 5,1,7 2,1,7 3,1,5 3,1,2 2,1,0 1,1,0 3,1,1 3,1,4 2,1,6 4,1,7 7,1,7 6,2,6 4,2,5 4,2,2 5,2,0 8,2,0 10,2,1 10,2,4 9,2,6 8,2,6 10,2,5 10,3,3 9,3,5 6,3,5 5,3,3 open 7,3,4 8,3,2"},
 	{"h59", Skill::Nightmare, "3,2,7 6,2,7 9,2,7 8,1,6 5,1,6 5,1,3 3,1,2 1,1,1 1,0,1 4,0,1 7,0,1 9,0,2 10,0,3 pull 9,1,2 10,2,2"},
 	{"h60", Skill::Nightmare, "1,0,4 3,0,3 4,0,1 6,1,1 7,1,3 6,2,4 3,2,4 4,2,5 pull 4,2,4 5,1,3 4,3,3 wait wait wait wait 3,3,1 6,3,1 6,3,3 7,3,1 7,3,4 6,2,5 5,2,3 5,5,3 6,5,1 7,5,3 5,5,4 3,5,5 3,6,3 2,6,3 0,6,3"},
+	{"h63", Skill::Nightmare, "4,0,7 3,0,5 4,0,4 5,0,2 5,3,2 6,4,1 pull 5,3,2 wait wait wait wait 5,0,2 4,0,4 1,0,4 0,0,2 wait wait wait wait 1,0,2 2,0,2 0,0,1 0,0,4 2,0,5 4,0,5 7,0,5 open 8,0,3 10,0,2 8,0,1 10,0,0 11,0,1 11,0,5 11,0,8"},
 };
 
 const Walkthrough* findWalkthrough(const Level& level, Skill skill) {
@@ -225,6 +231,13 @@ TEST_CASE("Todos los niveles se pueden terminar con las tres estrellas") {
 		}
 		if (level.id == "h49" || level.id == "h50" || level.id == "h52" || level.id == "h55" || level.id == "h57") {
 			REQUIRE(fullBot.hunt()); // en el castillo, al de la gran sala, por los ventanales; y en el puerto y en la ladera, a los que cortan el paso
+		}
+		if (level.id == "h68") {
+			fullBot.hunt();
+			fullBot.settle();
+			REQUIRE(fullBot.openDoors());
+			REQUIRE(fullBot.hunt());
+			fullBot.settle();
 		}
 		if (level.id == "h33") {
 			REQUIRE(fullBot.chop(kWoodcutterPlan));

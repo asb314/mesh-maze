@@ -258,7 +258,7 @@ TEST_CASE("En la campaña, las prensas, las luces que fallan y las puertas con t
 		CAPTURE(level.name);
 		const Blueprint plan = createBlueprint(level);
 		const bool isFactory = level.id == "h40";
-		CHECK(plan.hasCrushers() == (isFactory || level.id == "h46" || level.id == "h47" || level.id == "h56"));
+		CHECK(plan.hasCrushers() == (isFactory || level.id == "h46" || level.id == "h47" || level.id == "h56" || level.id == "h64"));
 		CHECK((std::count(plan.lights.begin(), plan.lights.end(), Light::Flickering) > 0) == (isFactory || level.id == "h45"));
 		CHECK(std::any_of(plan.locks.begin(), plan.locks.end(), [](const LockPlan& lock) { return lock.isTimed; }) == (isFactory || level.id == "h46"));
 	}

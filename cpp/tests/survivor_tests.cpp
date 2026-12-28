@@ -235,7 +235,7 @@ TEST_CASE("En la campaña hay tres personas en la mina, una en la prisión y dos
 	for (const Level& level : campaignLevels()) {
 		CAPTURE(level.name);
 		const Blueprint plan = createBlueprint(level);
-		CHECK(plan.survivorCells().size() == (level.id == "h41" ? 3 : level.id == "h42" ? 1 : level.id == "n23" || level.id == "h58" ? 2 : 0));
+		CHECK(plan.survivorCells().size() == (level.id == "h41" || level.id == "h65" ? 3 : level.id == "h42" ? 1 : level.id == "n23" || level.id == "h58" ? 2 : 0));
 		CHECK(plan.hasCurrents() == (level.id == "h41" || level.id == "n23" || level.id == "h58"));
 	}
 }

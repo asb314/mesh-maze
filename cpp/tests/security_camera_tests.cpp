@@ -280,10 +280,10 @@ TEST_CASE("El editor pone y quita cámaras, y avisa si no hay vigilantes") {
 	CHECK(std::any_of(problems.begin(), problems.end(), isComplaint));
 }
 
-TEST_CASE("En la campaña hay cámaras en la prisión, la ventilación y el reactor, y en ningún otro nivel") {
+TEST_CASE("En la campaña hay cámaras en la prisión, la ventilación, el reactor y el silo, y en ningún otro nivel") {
 	for (const Level& level : campaignLevels()) {
 		CAPTURE(level.name);
-		CHECK(Session(level).cameras().size() == (level.id == "h42" ? 3 : level.id == "n22" || level.id == "h48" ? 2 : 0));
+		CHECK(Session(level).cameras().size() == (level.id == "h42" ? 3 : level.id == "n22" || level.id == "h48" ? 2 : level.id == "h67" ? 1 : 0));
 	}
 }
 

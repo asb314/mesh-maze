@@ -231,7 +231,7 @@ TEST_CASE("En la campaña hay agua en la cisterna, los jardines, la mina, el emb
 	for (const Level& level : campaignLevels()) {
 		CAPTURE(level.id);
 		const Blueprint plan = createBlueprint(level);
-		CHECK(plan.hasWater() == (level.id == "h36" || level.id == "h39" || level.id == "h41" || level.id == "h49" || level.id == "h52" || level.id == "h55" || level.id == "h58" || level.id == "h59" || level.id == "n23"));
+		CHECK(plan.hasWater() == (level.id == "h36" || level.id == "h39" || level.id == "h41" || level.id == "h49" || level.id == "h52" || level.id == "h55" || level.id == "h58" || level.id == "h59" || level.id == "h61" || level.id == "h64" || level.id == "h66" || level.id == "n23"));
 		CHECK(plan.hasToxicWater() == (level.id == "h39" || level.id == "h59" || level.id == "n23"));
 		CHECK(findSpill(plan) < 0);
 	}

@@ -153,12 +153,12 @@ TEST_CASE("El jefe se guarda en el fichero, y se avisa si no se puede con él") 
 	CHECK(checkBlueprint(plan)[0].isSerious);
 }
 
-TEST_CASE("La guarida cierra el séptimo nivel, y solo hay jefes en ella y en el torneo") {
+TEST_CASE("La guarida cierra el séptimo nivel, y solo hay jefes en ella, en el torneo y en el volcán") {
 	const std::vector<Level>& levels = campaignLevels();
 	CHECK(levels[7 * kMazesPerChapter - 1].id == "h32");
 	for (const Level& level : levels) {
 		CAPTURE(level.id);
-		CHECK(createBlueprint(level).hasGuard(GuardKind::Boss) == (level.id == "h32" || level.id == "h54"));
+		CHECK(createBlueprint(level).hasGuard(GuardKind::Boss) == (level.id == "h32" || level.id == "h54" || level.id == "h68"));
 	}
 }
 

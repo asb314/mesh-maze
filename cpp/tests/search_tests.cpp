@@ -149,7 +149,7 @@ TEST_CASE("En la campaña son astutos desde el nivel de la alarma hasta el final
 	for (const Level& level : campaignLevels()) {
 		CAPTURE(level.id);
 		isLate = isLate || level.id == "h26";
-		CHECK(createBlueprint(level).cleverGuards == (isLate && level.id != "h35" && level.id != "h46" && !level.isHidden()));
+		CHECK(createBlueprint(level).cleverGuards == (isLate && level.id != "h35" && level.id != "h46" && level.id != "h65" && !level.isHidden()));
 	}
 }
 
