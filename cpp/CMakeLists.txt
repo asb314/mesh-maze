@@ -41,6 +41,7 @@ add_library(mesh_maze_core STATIC
 	src/core/blueprint_check.cpp
 	src/core/editor.cpp
 	src/core/cheats.cpp
+	src/core/controls.cpp
 	src/core/lock.cpp
 	src/core/door.cpp
 	src/core/search.cpp
@@ -134,6 +135,7 @@ add_executable(mesh_maze_tests
 	tests/difficulty_tests.cpp
 	tests/skill_tests.cpp
 	tests/cheats_tests.cpp
+	tests/controls_tests.cpp
 	tests/lock_tests.cpp
 	tests/door_tests.cpp
 	tests/search_tests.cpp
@@ -263,6 +265,8 @@ if(MESH_MAZE_BUILD_APP)
 	add_executable(mesh_maze
 		src/main.cpp
 		src/app/app.cpp
+		src/app/control_names.cpp
+		src/app/controls_screen.cpp
 		src/app/editor_screen.cpp
 		src/app/gamepad.cpp
 		src/app/hud.cpp

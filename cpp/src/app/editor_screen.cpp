@@ -848,9 +848,6 @@ void EditorScreen::turnInside(double yaw, double pitch) {
 }
 
 void EditorScreen::moveInside(const PlayerInput& input, double seconds) {
-	if (input.fire) {
-		return; // con Control pulsado, las letras son órdenes
-	}
 	const Basis basis = basisOf(m_insideLook);
 	const Vec3 direction = basis.forward * input.forward + basis.right * input.right + Vec3{0, static_cast<double>(input.up - input.down), 0};
 	m_eye = stepFlight(blueprint().layout, m_eye, direction, kInsidePace * std::min(1.0, length(direction)), seconds, true);

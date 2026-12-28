@@ -1,6 +1,6 @@
 #pragma once
 
-#include "app/gamepad.h"
+#include "app/control_names.h"
 #include "core/session.h"
 #include "core/talk.h"
 #include "render/canvas.h"
@@ -44,7 +44,7 @@ public:
 	void update(double seconds, const Session& session);
 
 	// `tip` es el consejo del nivel, ya en el idioma del jugador; vacío, si no tiene.
-	void draw(Canvas& canvas, const Session& session, const std::string& tip, const Gamepad& gamepad, bool useGamepad) const;
+	void draw(Canvas& canvas, const Session& session, const std::string& tip, const ControlNames& names) const;
 	// Va aparte, arriba, porque también sale en el mapa.
 	void drawNews(Canvas& canvas) const;
 

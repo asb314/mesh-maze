@@ -739,11 +739,11 @@ void drawArrowLabel(Canvas& canvas, const Session& session, const std::vector<in
 	canvas.drawTextIn(box, text, 17, arrowColor(session, way));
 }
 
-std::array<std::string, 6> moveLabels(const Gamepad& gamepad, bool useGamepad) {
-	const std::string up = nameControls("{up}", gamepad, useGamepad);
-	const std::string down = nameControls("{down}", gamepad, useGamepad);
-	if (!useGamepad) {
-		return {"W", "A", "S", "D", up + " ↑", down + " ↓"};
+std::array<std::string, 6> moveLabels(const ControlNames& names) {
+	const std::string up = names.of(Action::Up);
+	const std::string down = names.of(Action::Down);
+	if (!names.usesGamepad()) {
+		return {names.of(Action::Forward), names.of(Action::Left), names.of(Action::Backward), names.of(Action::Right), up + " ↑", down + " ↓"};
 	}
 	return {"↑", "←", "↓", "→", up + " " + tr("up"), down + " " + tr("down")};
 }
@@ -762,7 +762,7 @@ void drawKeyLights(Canvas& canvas, const Session& session, const std::vector<int
 		int direction;
 		float width;
 	};
-	const std::array<Key, 6> keys = {{
+	std::array<Key, 6> keys = {{
 		{labels[0], forward, 40},
 		{labels[1], oppositeOf(right), 40},
 		{labels[2], oppositeOf(forward), 40},
@@ -771,7 +771,8 @@ void drawKeyLights(Canvas& canvas, const Session& session, const std::vector<int
 		{labels[5], Down, 92},
 	}};
 	float total = 0;
-	for (const Key& key : keys) {
+	for (Key& key : keys) {
+		key.width = std::max(key.width, canvas.textWidth(key.label, 18) + 14); // una tecla puede llamarse «Bloq Mayús»
 		total += key.width + 8;
 	}
 	float x = (canvas.width() - total + 8) / 2;
@@ -809,9 +810,8 @@ void drawKeyLights(Canvas& canvas, const Session& session, const std::vector<int
 	}
 }
 
-std::array<std::string, 5> toolLabels(const Gamepad& gamepad, bool useGamepad) {
-	const auto name = [&](const char* mark) { return nameControls(mark, gamepad, useGamepad); };
-	return {name("{light}"), name("{map}"), name("{hint}"), name("{view}"), name("{mask}")};
+std::array<std::string, 5> toolLabels(const ControlNames& names) {
+	return {names.of(Action::Light), names.of(Action::Map), names.of(Action::Hint), names.of(Action::View), names.of(Action::Mask)};
 }
 
 void drawTools(Canvas& canvas, const Session& session, WallView view, const std::array<std::string, 5>& labels) {
@@ -889,7 +889,7 @@ void drawTools(Canvas& canvas, const Session& session, WallView view, const std:
 				paint(18.5f, 13, 9, 6, palette::kButton);
 			}
 		}
-		canvas.drawTextIn({slot.x, slot.y + 29, slot.w, 18}, labels[i], 14, isOn[i] ? palette::kDark : palette::kTextDim);
+		canvas.drawTextIn({slot.x, slot.y + 29, slot.w, 18}, canvas.shorten(labels[i], 14, slot.w - 4), 14, isOn[i] ? palette::kDark : palette::kTextDim);
 	}
 	if (session.isHidden() && !session.isChased()) {
 		const Rect box = {left, top - 32, width, 26};
@@ -898,8 +898,8 @@ void drawTools(Canvas& canvas, const Session& session, WallView view, const std:
 	}
 }
 
-std::array<std::string, 3> weaponLabels(const Gamepad& gamepad, bool useGamepad) {
-	return {nameControls("{fire}", gamepad, useGamepad), nameControls("{weapon}", gamepad, useGamepad), nameControls("{throw}", gamepad, useGamepad)};
+std::array<std::string, 3> weaponLabels(const ControlNames& names) {
+	return {names.of(Action::Fire), names.of(Action::Weapon), names.of(Action::Throw)};
 }
 
 void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::string, 3>& labels, const Camera& camera) {
@@ -943,7 +943,7 @@ void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::s
 		}
 		drawItemIcon(canvas, slot.x + 8, slot.y + 17, itemOf(weapon), ink);
 		canvas.drawText(ammo, 22, slot.x + slot.w - 9, slot.y + 2, count, Align::Right);
-		canvas.drawTextIn({slot.x, slot.y + 29, slot.w, 18}, labels[isHeld ? 0 : 1], 14, isHeld ? palette::kDark : palette::kTextDim);
+		canvas.drawTextIn({slot.x, slot.y + 29, slot.w, 18}, canvas.shorten(labels[isHeld ? 0 : 1], 14, slot.w - 4), 14, isHeld ? palette::kDark : palette::kTextDim);
 	}
 }
 

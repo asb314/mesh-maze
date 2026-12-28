@@ -234,6 +234,8 @@ std::string Progress::toText() const {
 	text << "showfps " << settings.showFps << '\n';
 	text << "map3d " << settings.is3dMap << '\n';
 	text << "ghost " << settings.showGhost << '\n';
+	text << "swapsticks " << settings.swapSticks << '\n';
+	text << settings.controls.toText();
 	text << "skill " << static_cast<int>(skill) << '\n';
 	text << "difficulty " << static_cast<int>(difficulty) << '\n';
 	text << "free " << freeMaze.size << ' ' << freeMaze.gravity << ' ' << freeMaze.longCorridors << ' '
@@ -281,6 +283,12 @@ Progress Progress::fromText(const std::string& text) {
 		if (name == "player") {
 			std::getline(words, progress.player);
 			progress.player = cleanName(progress.player);
+			continue;
+		}
+		if (name == "key" || name == "button") {
+			std::string rest;
+			std::getline(words >> std::ws, rest);
+			settings.controls.read(name == "key" ? Device::Keyboard : Device::Gamepad, rest);
 			continue;
 		}
 		if (name == "partner") {
@@ -372,6 +380,8 @@ Progress Progress::fromText(const std::string& text) {
 			settings.is3dMap = value != 0;
 		} else if (name == "ghost") {
 			settings.showGhost = value != 0;
+		} else if (name == "swapsticks") {
+			settings.swapSticks = value != 0;
 		} else if (name == "skill") {
 			progress.skill = value >= 0 && value < kSkillCount ? static_cast<Skill>(value) : Skill::Normal;
 		} else if (name == "difficulty") {

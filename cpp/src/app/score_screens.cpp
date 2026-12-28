@@ -70,7 +70,7 @@ void App::startTyping() {
 
 // Al llegar a la salida aún se están pulsando las teclas de andar, que son letras: hasta que se sueltan no se escribe.
 void App::updateTyping() {
-	m_canType = m_canType || (m_screenTime > kTypeSeconds && m_heldKeys.empty()) || m_screenTime > kLongestHold;
+	m_canType = m_canType || (m_screenTime > kTypeSeconds && m_held.empty()) || m_screenTime > kLongestHold;
 }
 
 void App::typeName(const std::string& text) {

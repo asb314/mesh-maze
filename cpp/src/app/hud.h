@@ -1,6 +1,6 @@
 #pragma once
 
-#include "app/gamepad.h"
+#include "app/control_names.h"
 #include "core/progress.h"
 #include "core/session.h"
 #include "render/canvas.h"
@@ -78,18 +78,18 @@ void drawKeyLights(Canvas& canvas, const Session& session, const std::vector<int
 
 // Nombres de las seis teclas de moverse, o sus equivalentes en el mando: adelante, izquierda, atrás,
 // derecha, subir y bajar.
-std::array<std::string, 6> moveLabels(const Gamepad& gamepad, bool useGamepad);
+std::array<std::string, 6> moveLabels(const ControlNames& names);
 
 // La barra de herramientas, abajo a la derecha: linterna, mapa, pista y vista de las paredes, en el orden de las teclas
 // 1 a 4. La linterna sale encendida, apagada o, si aún hay que encontrarla, casi borrada. Encima avisa de si se está a
 // salvo de los vigilantes en la oscuridad.
 void drawTools(Canvas& canvas, const Session& session, WallView view, const std::array<std::string, 5>& labels);
-std::array<std::string, 5> toolLabels(const Gamepad& gamepad, bool useGamepad);
+std::array<std::string, 5> toolLabels(const ControlNames& names);
 
 // Las armas que lleva y su munición, abajo a la izquierda, con la que tiene en la mano encendida; a su lado, las botellas. Y el
 // punto de mira, que con la vista acercada abarca más. `labels` son las teclas de disparar, de cambiar de arma y de lanzar una botella.
 void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::string, 3>& labels, const Camera& camera);
-std::array<std::string, 3> weaponLabels(const Gamepad& gamepad, bool useGamepad);
+std::array<std::string, 3> weaponLabels(const ControlNames& names);
 
 // Una frase en una caja, centrada. `y` es su borde de arriba y `opacity` va de 0 a 1.
 void drawNotice(Canvas& canvas, const std::string& text, float y, float opacity = 1);

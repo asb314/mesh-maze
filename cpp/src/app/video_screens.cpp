@@ -50,7 +50,7 @@ void App::makeVideo() {
 	settings.frameLimit = 0;
 	applyGraphics();
 	m_sounds.detach();
-	m_heldKeys.clear();
+	m_held.clear();
 	captureMouse(); // se suelta: se puede seguir con otra cosa
 }
 

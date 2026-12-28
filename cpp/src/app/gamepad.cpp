@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 
 namespace meshmaze {
 
@@ -11,6 +12,7 @@ namespace {
 
 // Una palanca suelta nunca queda en el centro exacto: por debajo de esto se toma como quieta.
 constexpr double kDeadZone = 0.2;
+constexpr std::string_view kPrefix = "Pad "; // delante de los nombres de SDL
 
 } // namespace
 
@@ -51,8 +53,17 @@ Stick Gamepad::readStick(SDL_GamepadAxis x, SDL_GamepadAxis y) const {
 	return {stick.x * scale, stick.y * scale};
 }
 
-std::string Gamepad::nameOf(SDL_GamepadButton button) const {
-	switch (SDL_GetGamepadButtonLabel(m_pad, button)) {
+std::string Gamepad::nameMoveStick() const {
+	return m_areSwapped ? tr("Right stick") : tr("Left stick");
+}
+
+std::string Gamepad::nameLookStick() const {
+	return m_areSwapped ? tr("Left stick") : tr("Right stick");
+}
+
+std::string Gamepad::nameOf(const std::string& control) const {
+	const std::string name = control.substr(std::min(control.size(), kPrefix.size()));
+	switch (SDL_GetGamepadButtonLabel(m_pad, SDL_GetGamepadButtonFromString(name.c_str()))) {
 	case SDL_GAMEPAD_BUTTON_LABEL_A:
 		return "A";
 	case SDL_GAMEPAD_BUTTON_LABEL_B:
@@ -72,74 +83,36 @@ std::string Gamepad::nameOf(SDL_GamepadButton button) const {
 	default:
 		break;
 	}
+	struct ButtonName {
+		const char* name;
+		const char* xbox;
+		const char* playStation;
+	};
+	constexpr ButtonName kNames[] = {
+		{"a", "A", "✕"}, {"b", "B", "○"}, {"x", "X", "□"}, {"y", "Y", "△"}, // sin mando enchufado no hay etiquetas
+		{"leftshoulder", "LB", "L1"}, {"rightshoulder", "RB", "R1"}, {"lefttrigger", "LT", "L2"}, {"righttrigger", "RT", "R2"},
+		{"leftstick", "LS", "L3"}, {"rightstick", "RS", "R3"}, // pulsar la palanca
+		{"dpup", "✚↑", "✚↑"}, {"dpdown", "✚↓", "✚↓"}, {"dpleft", "✚←", "✚←"}, {"dpright", "✚→", "✚→"}, // la cruceta
+		{"start", "Start", "Options"}, {"back", "Back", "Share"},
+	};
 	const SDL_GamepadType type = SDL_GetGamepadType(m_pad);
 	const bool isPlayStation = type == SDL_GAMEPAD_TYPE_PS3 || type == SDL_GAMEPAD_TYPE_PS4 || type == SDL_GAMEPAD_TYPE_PS5;
-	if (button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) {
-		return isPlayStation ? "L1" : "LB";
+	for (const ButtonName& button : kNames) {
+		if (name == button.name) {
+			return isPlayStation ? button.playStation : button.xbox;
+		}
 	}
-	if (button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) {
-		return isPlayStation ? "R1" : "RB";
-	}
-	if (button == SDL_GAMEPAD_BUTTON_RIGHT_STICK) { // pulsar la palanca
-		return isPlayStation ? "R3" : "RS";
-	}
-	if (button == SDL_GAMEPAD_BUTTON_LEFT_STICK) {
-		return isPlayStation ? "L3" : "LS";
-	}
-	if (button == SDL_GAMEPAD_BUTTON_DPAD_DOWN) { // la cruceta, hacia abajo
-		return "✚↓";
-	}
-	return isPlayStation ? "Options" : "Start";
+	return name; // uno de los que solo llevan algunos mandos
 }
 
-std::string Gamepad::nameOf(SDL_GamepadAxis trigger) const {
-	const SDL_GamepadType type = SDL_GetGamepadType(m_pad);
-	const bool isPlayStation = type == SDL_GAMEPAD_TYPE_PS3 || type == SDL_GAMEPAD_TYPE_PS4 || type == SDL_GAMEPAD_TYPE_PS5;
-	if (trigger == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) {
-		return isPlayStation ? "R2" : "RT";
-	}
-	return isPlayStation ? "L2" : "LT";
+std::string controlOf(SDL_GamepadButton button) {
+	const char* name = SDL_GetGamepadStringForButton(button);
+	return std::string(kPrefix) + (name ? name : "");
 }
 
-std::string nameControls(std::string text, const Gamepad& gamepad, bool useGamepad) {
-	struct ControlName {
-		const char* mark;
-		const char* key;
-		SDL_GamepadButton button; // INVALID es la palanca derecha o, si se dice cuál, un gatillo
-		SDL_GamepadAxis trigger = SDL_GAMEPAD_AXIS_INVALID;
-	};
-	const ControlName controls[] = {
-		{"{up}", tr("Space"), SDL_GAMEPAD_BUTTON_SOUTH},
-		{"{down}", tr("Shift"), SDL_GAMEPAD_BUTTON_EAST},
-		{"{view}", "V", SDL_GAMEPAD_BUTTON_WEST},
-		{"{hint}", "H", SDL_GAMEPAD_BUTTON_NORTH},
-		{"{map}", "Tab", SDL_GAMEPAD_BUTTON_LEFT_SHOULDER},
-		{"{light}", "F", SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER},
-		{"{push}", "E", SDL_GAMEPAD_BUTTON_RIGHT_STICK},
-		{"{throw}", "R", SDL_GAMEPAD_BUTTON_LEFT_STICK},
-		{"{mask}", "X", SDL_GAMEPAD_BUTTON_DPAD_DOWN},
-		{"{fire}", tr("Click"), SDL_GAMEPAD_BUTTON_INVALID, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER},
-		{"{weapon}", "Q", SDL_GAMEPAD_BUTTON_INVALID, SDL_GAMEPAD_AXIS_LEFT_TRIGGER},
-		{"{pause}", "Esc", SDL_GAMEPAD_BUTTON_START},
-		{"{select}", tr("Enter"), SDL_GAMEPAD_BUTTON_SOUTH},
-		{"{back}", "Esc", SDL_GAMEPAD_BUTTON_EAST},
-		{"{delete}", tr("Del"), SDL_GAMEPAD_BUTTON_WEST},
-		{"{look}", tr("Mouse"), SDL_GAMEPAD_BUTTON_INVALID},
-	};
-	for (const ControlName& control : controls) {
-		const std::size_t place = text.find(control.mark);
-		if (place == std::string::npos) {
-			continue;
-		}
-		std::string name = control.key;
-		if (useGamepad) {
-			const bool isTrigger = control.trigger != SDL_GAMEPAD_AXIS_INVALID;
-			const bool isStick = !isTrigger && control.button == SDL_GAMEPAD_BUTTON_INVALID;
-			name = isTrigger ? gamepad.nameOf(control.trigger) : isStick ? tr("Right stick") : gamepad.nameOf(control.button);
-		}
-		text.replace(place, std::string(control.mark).size(), name);
-	}
-	return text;
+std::string controlOf(SDL_GamepadAxis trigger) {
+	const char* name = SDL_GetGamepadStringForAxis(trigger);
+	return std::string(kPrefix) + (name ? name : "");
 }
 
 } // namespace meshmaze

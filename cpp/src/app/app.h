@@ -2,6 +2,7 @@
 
 #include "app/editor_screen.h"
 #include "app/floor_map.h"
+#include "app/control_names.h"
 #include "app/gamepad.h"
 #include "app/level_library.h"
 #include "app/menu.h"
@@ -53,6 +54,7 @@ enum class Screen {
 	EditorExit, // salir del editor con cambios sin guardar
 	Cheats,
 	Graphics, // la ventana, la resolución... Se abre desde Options, como los trucos
+	Controls, // y con qué tecla o con qué botón se hace cada cosa
 	Recordings,	  // la lista de partidas grabadas
 	OneRecording, // una de ellas: verla o borrarla
 	Saves,		  // las partidas guardadas: seguir una o, si no caben más, elegir cuál se sustituye
@@ -80,9 +82,9 @@ enum class Origin {
 };
 
 // Junta todas las piezas: recibe el teclado, el ratón y el mando, avanza la partida y manda dibujar.
-// Está en doce ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), level_screens.cpp («Mis niveles»), replay_screens.cpp (las
+// Está en trece ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), level_screens.cpp («Mis niveles»), replay_screens.cpp (las
 // grabaciones), video_screens.cpp (pasarlas a vídeo), save_screens.cpp (las partidas guardadas), score_screens.cpp (los nombres y las puntuaciones) company_screens.cpp (jugar
-// con otras personas), exchange_screens.cpp (intercambiar niveles con ellas), versus_screens.cpp (jugar contra ellas), horde_screens.cpp (aguantar oleadas) y graphics_screen.cpp (los ajustes de la pantalla). El editor de niveles va aparte, en EditorScreen.
+// con otras personas), exchange_screens.cpp (intercambiar niveles con ellas), versus_screens.cpp (jugar contra ellas), horde_screens.cpp (aguantar oleadas), graphics_screen.cpp (los ajustes de la pantalla) y controls_screen.cpp (con qué se maneja). El editor de niveles va aparte, en EditorScreen.
 class App {
 public:
 	// `savePath` es el fichero del progreso; los niveles propios van en una carpeta a su lado. Vacío, no se
@@ -108,6 +110,10 @@ public:
 private:
 	// app.cpp
 	void handleKey(SDL_Scancode key, bool isRepeat);
+	void press(const std::string& control);
+	void start(Action action);
+	bool isDoing(Action action) const; // tiene pulsado algo que hace eso
+	bool isCtrlHeld() const { return m_held.contains("Left Ctrl") || m_held.contains("Right Ctrl"); }
 	void typeCode(SDL_Keycode key);
 	void toggleFlashlight();
 	void changeWeapon(int step = 1);
@@ -115,6 +121,7 @@ private:
 	void handleMouseMove(const SDL_MouseMotionEvent& motion);
 	SDL_FPoint toCanvas(float x, float y) const;
 	void handleButton(SDL_GamepadButton button, bool isDown);
+	void readTriggers();
 	void readSticks(double seconds);
 	double zoomFactor() const; // cuántas veces más cerca se ve ahora
 	void look(double yaw, double pitch);
@@ -169,6 +176,7 @@ private:
 	std::string sessionTitle() const;
 	std::string titleWithSkill() const;
 	std::string nameControls(const std::string& text) const;
+	ControlNames controlNames() const { return {m_progress.settings.controls, m_gamepad, m_usesGamepad}; }
 	void drawGame(int width, int height);
 	void drawEditor(int width, int height);
 	Camera drawWorld(int width, int height, const std::vector<int>& hint);
@@ -349,6 +357,11 @@ private:
 	void drawExchange();
 	void drawOffering();
 
+	// controls_screen.cpp
+	void buildControlsMenu();
+	void finishRebinding(const std::string& control);
+	void drawControls();
+
 	// versus_screens.cpp
 	PartyMode arenaMode() const;
 	std::vector<std::string> listArenaIds() const;
@@ -471,7 +484,14 @@ private:
 	Vec3 m_arrow = {0, 0, 0};			 // hacia dónde señala la flecha del truco; 0, si no se ve
 	Color3 m_arrowColor = {0, 0, 0};
 	double m_arrowTime = 0;				 // y cuándo se movió por última vez
-	std::set<SDL_Scancode> m_heldKeys;
+	std::set<std::string> m_held; // las teclas y los botones que se están pulsando, con su nombre (controls.h)
+	std::set<std::string> m_triggers; // y los gatillos, también en los menús
+	// Lo que se está cambiando en «Controles»: la próxima tecla, o el próximo botón, es para eso.
+	struct Rebinding {
+		Action action;
+		Device device;
+	};
+	std::optional<Rebinding> m_rebinding;
 
 	Gamepad m_gamepad;
 	// Para no hacer caso al ratón en un menú hasta que se mueva de verdad (ver handleMouseMove).
@@ -480,12 +500,9 @@ private:
 	float m_restY = -1;
 
 	bool m_usesGamepad = false;							// lo último que se ha tocado es el mando
-	bool m_isFireHeld = false;							// el botón izquierdo del ratón, pulsado durante la partida
-	bool m_isZoomHeld = false;							// y el derecho
 	double m_zoom = 0;									// de 0, como siempre, a 1, lo más cerca
 	bool m_isFirePending = false;						// un clic tan corto que aún no ha llegado a la partida
-	bool m_isTriggerHeld = false;						// el gatillo izquierdo del mando
-	SDL_Scancode m_stickKey = SDL_SCANCODE_UNKNOWN; // flecha hacia la que apunta la palanca izquierda
+	SDL_Scancode m_stickKey = SDL_SCANCODE_UNKNOWN; // flecha hacia la que apunta la palanca de andar
 
 	FloorMap m_floorMap; // el mapa por plantas
 	Look m_mapLook;		 // desde dónde se mira el mapa en 3D

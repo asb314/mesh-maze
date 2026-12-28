@@ -34,6 +34,8 @@ crystals and beating the target time. They can be won in different runs.
 | `F3` | | load a [saved game](#saved-games) |
 | `F11` | | full screen (also in [Graphics](#graphics)) |
 
+These are the usual ones: you can [change them](#changing-the-controls).
+
 The four tools are in the bar at the bottom right, in the order of their numbers, and it shows which ones are on. The gas mask
 is the fifth one, only in the levels where there is gas, and it is dim until you find it.
 Each has one key and there is no menu to open: you use them without taking your hand off `W` `A` `S` `D`.
@@ -66,6 +68,23 @@ areas are off. In a [castle](#outdoors) they are chandeliers and torches. Others
 
 In some levels you fly in all directions. In others there is gravity: you walk, the vertical passages are
 hatches with a ladder, and stepping on one makes you fall, without damage except [in some mazes](#dangerous-falls). And under some of them there is [water](#water).
+
+### Changing the controls
+
+"Options" → "Controls" lists the sixteen things you can do, each with its key and its gamepad button. Choose one and press the new
+one: any key, a mouse button or, in the gamepad column, any button or trigger.
+
+- If the new one was already taken, the two are swapped, so nothing is ever left without a key.
+- `Esc` cancels. It can't be chosen, and neither can `Start`, the Windows key and `F1` to `F12`: the menus and the shortcuts need them.
+- With the gamepad you always walk with a stick. "Swapped sticks" walks with the right one and looks with the left one.
+- The arrows, `Ctrl`, `Z` and the numbers `1` to `9` go on doing the same as always, unless you choose them for something else. To walk with the arrows,
+  for example, give them to the first four; you then look around with the mouse.
+- The menus, the editor, the recordings and the `F` keys are not changed, but flying [inside a level](#the-level-editor) in the editor is done with yours.
+- The texts, the bars at the bottom and "How to play" name your own keys. The wheel always changes weapon, or floor in the map.
+- "Usual controls" puts them all back.
+
+They are saved in `progress.txt`, only the ones you have changed: `key light G`, `button fire Pad a`. The rules are in
+`src/core/controls.cpp`; the screen, in `src/app/controls_screen.cpp`.
 
 ### Levels and mazes
 

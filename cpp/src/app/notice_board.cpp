@@ -391,9 +391,9 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	m_speechLeft -= seconds;
 }
 
-void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string& tip, const Gamepad& gamepad, bool useGamepad) const {
+void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string& tip, const ControlNames& names) const {
 	const auto show = [&](const std::string& text, double left) {
-		drawNotice(canvas, nameControls(text, gamepad, useGamepad), kTop, fade(left));
+		drawNotice(canvas, names.fill(text), kTop, fade(left));
 	};
 	if (m_speechLeft > 0) {
 		const std::string speaker = speakerOf(m_phrase) == Speaker::Friend ? tr("Friend") : speakerOf(m_phrase) == Speaker::Survivor ? tr("Trapped person") : nameCharacter(CharacterKind::Explorer);

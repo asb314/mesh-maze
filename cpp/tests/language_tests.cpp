@@ -78,6 +78,8 @@ TEST_CASE("Todos los textos del juego están traducidos y con los mismos huecos"
 		CAPTURE(text);
 		CHECK((tr(text) != text || same.contains(text)));
 		CHECK(marksOf(tr(text)) == marksOf(text));
+		const std::multiset<std::string> marks = marksOf(text);
+		CHECK((!marks.contains("{}") || marks.count("{}") == marks.size())); // los huecos los rellena tr, que no sabe nada de los controles
 	}
 }
 

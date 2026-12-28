@@ -29,38 +29,37 @@ constexpr double kZoomSeconds = 0.15; // y lo que tarda
 constexpr double kKeyTurn = 2;		  // radianes por segundo con las flechas
 constexpr double kStickTurn = 2.8;	  // y con la palanca a tope, con la velocidad en 5
 
-// El mando no tiene órdenes propias: cada botón hace de una tecla, distinta en los menús y en la partida.
-SDL_Scancode keyOfButton(SDL_GamepadButton button, bool isMenu) {
+// En los menús, y al ver una grabación, cada botón del mando hace de una tecla. En la partida, lo que diga Controls.
+SDL_Scancode menuKeyOf(SDL_GamepadButton button) {
 	switch (button) {
 	case SDL_GAMEPAD_BUTTON_DPAD_UP:
-		return isMenu ? SDL_SCANCODE_UP : SDL_SCANCODE_Z;
+		return SDL_SCANCODE_UP;
 	case SDL_GAMEPAD_BUTTON_DPAD_DOWN:
-		return isMenu ? SDL_SCANCODE_DOWN : SDL_SCANCODE_X;
+		return SDL_SCANCODE_DOWN;
 	case SDL_GAMEPAD_BUTTON_DPAD_LEFT:
 		return SDL_SCANCODE_LEFT;
 	case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:
 		return SDL_SCANCODE_RIGHT;
 	case SDL_GAMEPAD_BUTTON_SOUTH:
-		return isMenu ? SDL_SCANCODE_RETURN : SDL_SCANCODE_SPACE;
-	case SDL_GAMEPAD_BUTTON_EAST:
-		return isMenu ? SDL_SCANCODE_ESCAPE : SDL_SCANCODE_LSHIFT;
-	case SDL_GAMEPAD_BUTTON_NORTH:
-		return SDL_SCANCODE_H;
-	case SDL_GAMEPAD_BUTTON_WEST:
-		return isMenu ? SDL_SCANCODE_UNKNOWN : SDL_SCANCODE_V;
-	case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER:
-		return isMenu ? SDL_SCANCODE_UNKNOWN : SDL_SCANCODE_F;
-	case SDL_GAMEPAD_BUTTON_RIGHT_STICK:
-		return isMenu ? SDL_SCANCODE_UNKNOWN : SDL_SCANCODE_E;
-	case SDL_GAMEPAD_BUTTON_LEFT_STICK:
-		return isMenu ? SDL_SCANCODE_UNKNOWN : SDL_SCANCODE_R;
-	case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER:
-	case SDL_GAMEPAD_BUTTON_BACK:
-		return SDL_SCANCODE_TAB;
 	case SDL_GAMEPAD_BUTTON_START:
-		return isMenu ? SDL_SCANCODE_RETURN : SDL_SCANCODE_ESCAPE;
+		return SDL_SCANCODE_RETURN;
+	case SDL_GAMEPAD_BUTTON_EAST:
+		return SDL_SCANCODE_ESCAPE;
 	default:
 		return SDL_SCANCODE_UNKNOWN;
+	}
+}
+
+std::string controlOf(Uint8 mouseButton) {
+	switch (mouseButton) {
+	case SDL_BUTTON_LEFT:
+		return "Mouse left";
+	case SDL_BUTTON_RIGHT:
+		return "Mouse right";
+	case SDL_BUTTON_MIDDLE:
+		return "Mouse middle";
+	default:
+		return mouseButton == SDL_BUTTON_X1 ? "Mouse x1" : "Mouse x2";
 	}
 }
 
@@ -100,6 +99,7 @@ void App::applySettings() {
 	m_sounds.setVolume(m_progress.settings.volume);
 	m_sounds.setMusicVolume(m_progress.settings.music);
 	m_sounds.setMusic(m_progress.settings.musicStyle, m_song);
+	m_gamepad.swapSticks(m_progress.settings.swapSticks);
 	applyGraphics();
 }
 
@@ -325,7 +325,7 @@ void App::prepareSession(const Blueprint& blueprint, int players, int me, const 
 	m_notices.start();
 	listenAnew();
 	m_turn = {};
-	m_isFireHeld = m_isZoomHeld = false; // puede haber soltado el botón en el editor
+	std::erase_if(m_held, [](const std::string& control) { return control.rfind("Mouse", 0) == 0; }); // puede haber soltado el botón en el editor
 	m_zoom = 0;
 	m_pending = 0;
 	openScreen(Screen::Playing);
@@ -990,7 +990,24 @@ bool App::isInControl() const {
 }
 
 std::string App::nameControls(const std::string& text) const {
-	return meshmaze::nameControls(text, m_gamepad, m_usesGamepad);
+	return controlNames().fill(text);
+}
+
+bool App::isDoing(Action action) const {
+	return std::any_of(m_held.begin(), m_held.end(), [&](const std::string& control) { return m_progress.settings.controls.actionOf(control) == action; });
+}
+
+// Una tecla o un botón que se acaba de pulsar durante la partida.
+void App::press(const std::string& control) {
+	if (!control.empty()) {
+		m_held.insert(control);
+	}
+	const std::optional<Action> action = m_progress.settings.controls.actionOf(control);
+	if (action == Action::Fire && isInControl()) {
+		m_isFirePending = true;
+	} else if (action) {
+		start(*action);
+	}
 }
 
 void App::handleEvent(const SDL_Event& event) {
@@ -1027,8 +1044,7 @@ void App::handleEvent(const SDL_Event& event) {
 		break;
 	case SDL_EVENT_WINDOW_FOCUS_LOST:
 		// Al cambiar de ventana se pausa, y se sueltan las teclas: su «soltar» ya no llegaría.
-		m_heldKeys.clear();
-		m_isFireHeld = m_isZoomHeld = false;
+		m_held.clear();
 		if (m_editor) {
 			m_editor->releaseMouse();
 		}
@@ -1054,7 +1070,8 @@ void App::handleEvent(const SDL_Event& event) {
 		if (m_gamepad.handleConnection(event)) {
 			// Se ha quedado sin mando a media partida.
 			m_usesGamepad = false;
-			m_heldKeys.clear();
+			m_held.clear();
+			m_rebinding.reset();
 			pause();
 		}
 		break;
@@ -1063,14 +1080,20 @@ void App::handleEvent(const SDL_Event& event) {
 		handleButton(static_cast<SDL_GamepadButton>(event.gbutton.button), event.gbutton.down);
 		break;
 	case SDL_EVENT_KEY_DOWN:
-		m_heldKeys.insert(event.key.scancode);
+		if (m_rebinding) {
+			if (!event.key.repeat) {
+				finishRebinding(SDL_GetScancodeName(event.key.scancode));
+			}
+			break;
+		}
+		m_held.insert(SDL_GetScancodeName(event.key.scancode));
 		handleKey(event.key.scancode, event.key.repeat);
 		if ((m_screen == Screen::Playing || m_screen == Screen::Map) && !event.key.repeat) {
 			typeCode(event.key.key);
 		}
 		break;
 	case SDL_EVENT_KEY_UP:
-		m_heldKeys.erase(event.key.scancode);
+		m_held.erase(SDL_GetScancodeName(event.key.scancode));
 		break;
 	case SDL_EVENT_TEXT_INPUT:
 		typeName(event.text.text);
@@ -1079,21 +1102,19 @@ void App::handleEvent(const SDL_Event& event) {
 		handleMouseMove(event.motion);
 		break;
 	case SDL_EVENT_MOUSE_BUTTON_DOWN:
-		if (isMenuScreen() && event.button.button == SDL_BUTTON_LEFT) {
+		if (m_rebinding) {
+			finishRebinding(controlOf(event.button.button));
+		} else if (isMenuScreen() && event.button.button == SDL_BUTTON_LEFT) {
 			const SDL_FPoint point = toCanvas(event.button.x, event.button.y);
 			if (((m_screen != Screen::PlayerName && m_screen != Screen::Address) || m_canType) && m_menu.click(point.x, point.y)) {
 				m_sounds.play(Sound::MenuPick);
 			}
-		} else if (isInControl() && event.button.button == SDL_BUTTON_LEFT) {
-			m_isFireHeld = true;
-			m_isFirePending = true;
-		} else if (event.button.button == SDL_BUTTON_RIGHT) {
-			m_isZoomHeld = true;
+		} else if (!isMenuScreen()) {
+			press(controlOf(event.button.button));
 		}
 		break;
 	case SDL_EVENT_MOUSE_BUTTON_UP:
-		m_isFireHeld = m_isFireHeld && event.button.button != SDL_BUTTON_LEFT;
-		m_isZoomHeld = m_isZoomHeld && event.button.button != SDL_BUTTON_RIGHT;
+		m_held.erase(controlOf(event.button.button));
 		break;
 	case SDL_EVENT_MOUSE_WHEEL:
 		if (m_screen == Screen::Map && isInControl()) {
@@ -1151,9 +1172,7 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 		return;
 	}
 	if (m_screen == Screen::Editor) {
-		const auto isHeld = [&](SDL_Scancode left, SDL_Scancode right) { return m_heldKeys.contains(left) || m_heldKeys.contains(right); };
-		const bool isCtrl = isHeld(SDL_SCANCODE_LCTRL, SDL_SCANCODE_RCTRL);
-		m_editor->handleKey(key, isCtrl, isHeld(SDL_SCANCODE_LSHIFT, SDL_SCANCODE_RSHIFT));
+		m_editor->handleKey(key, isCtrlHeld(), m_held.contains("Left Shift") || m_held.contains("Right Shift"));
 		answerEditor();
 		return;
 	}
@@ -1172,7 +1191,7 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 		return;
 	}
 	// Copiar y pegar niveles, con las de siempre.
-	if (!isRepeat && (m_heldKeys.contains(SDL_SCANCODE_LCTRL) || m_heldKeys.contains(SDL_SCANCODE_RCTRL))) {
+	if (!isRepeat && isCtrlHeld()) {
 		if (key == SDL_SCANCODE_C && m_screen == Screen::OwnLevel) {
 			copyLevel();
 			return;
@@ -1228,62 +1247,54 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 		}
 		return;
 	}
-	// Cada herramienta tiene su tecla y, como las armas en DOOM, el número de su sitio en la barra (drawTools).
-	switch (key) {
-	case SDL_SCANCODE_F:
-	case SDL_SCANCODE_1:
+	const std::string control = SDL_GetScancodeName(key);
+	if (m_progress.settings.controls.actionOf(control)) {
+		press(control);
+	} else if (key >= SDL_SCANCODE_5 && key <= SDL_SCANCODE_9 && isInControl()) { // las armas, detrás de las herramientas
+		command({Order::Kind::Weapon, key - SDL_SCANCODE_5 + 1});
+	} else if ((key == SDL_SCANCODE_PAGEUP || key == SDL_SCANCODE_PAGEDOWN) && m_screen == Screen::Map && isInControl()) {
+		m_floorMap.changeFloor(*m_session, key == SDL_SCANCODE_PAGEUP ? 1 : -1);
+	}
+}
+
+// Lo que se hace una vez, al pulsar. Andar, disparar y mirar de cerca duran lo que se tenga pulsado: ver isDoing.
+void App::start(Action action) {
+	switch (action) {
+	case Action::Light:
 		toggleFlashlight();
 		break;
-	case SDL_SCANCODE_TAB:
-	case SDL_SCANCODE_2:
+	case Action::Map:
 		if (m_screen == Screen::Playing) {
 			command({Order::Kind::Map});
 		}
 		m_floorMap.open(*m_session);
 		openScreen(m_screen == Screen::Map ? Screen::Playing : Screen::Map);
 		break;
-	case SDL_SCANCODE_H:
-	case SDL_SCANCODE_3:
+	case Action::Hint:
 		if (!m_session->isHintVisible() && !m_session->isArena()) {
 			command({Order::Kind::Hint});
 		}
 		break;
-	case SDL_SCANCODE_V:
-	case SDL_SCANCODE_4:
+	case Action::View:
 		changeView(1);
 		break;
-	case SDL_SCANCODE_E: // la de «usar», que en DOOM era el espacio
+	case Action::Push:
 		if (isInControl()) {
 			command({Order::Kind::Push});
 		}
 		break;
-	case SDL_SCANCODE_R: // ningún código de los de escribir la lleva: una botella rota no se puede deshacer
+	case Action::Throw:
 		if (isInControl()) {
 			command({Order::Kind::Throw});
 		}
 		break;
-	case SDL_SCANCODE_X: // la careta: de las herramientas, la única sin número, porque los demás son de las armas
+	case Action::Mask:
 		if (isInControl()) {
 			command({Order::Kind::Mask});
 		}
 		break;
-	case SDL_SCANCODE_PAGEUP:
-	case SDL_SCANCODE_PAGEDOWN:
-		if (m_screen == Screen::Map && isInControl()) {
-			m_floorMap.changeFloor(*m_session, key == SDL_SCANCODE_PAGEUP ? 1 : -1);
-		}
-		break;
-	case SDL_SCANCODE_Q:
+	case Action::Weapon:
 		changeWeapon();
-		break;
-	case SDL_SCANCODE_5: // las armas, detrás de las herramientas
-	case SDL_SCANCODE_6:
-	case SDL_SCANCODE_7:
-	case SDL_SCANCODE_8:
-	case SDL_SCANCODE_9:
-		if (isInControl()) {
-			command({Order::Kind::Weapon, key - SDL_SCANCODE_5 + 1});
-		}
 		break;
 	default:
 		break;
@@ -1333,14 +1344,16 @@ void App::typeCode(SDL_Keycode key) {
 	if (!cheat) {
 		return;
 	}
-	// Algunos códigos llevan la letra de una herramienta: se deshace lo que ha hecho al escribirla.
+	// Algunos códigos llevan la letra de una herramienta: se deshace lo que ha hecho al escribirla. Una botella rota o una pista, no.
 	for (const char letter : std::string_view(codeOf(*cheat))) {
-		if (letter == 'f') {
-			command({Order::Kind::Flashlight});
-		} else if (letter == 'v') {
+		const SDL_Scancode typed = SDL_GetScancodeFromKey(static_cast<SDL_Keycode>(letter), nullptr);
+		const std::optional<Action> action = m_progress.settings.controls.actionOf(SDL_GetScancodeName(typed));
+		if (action == Action::View) {
 			changeView(-1);
-		} else if (letter == 'q') {
+		} else if (action == Action::Weapon) {
 			changeWeapon(-1);
+		} else if (action == Action::Light || action == Action::Mask || action == Action::Map) {
+			start(*action); // otra vez, y queda como estaba
 		}
 	}
 	m_sounds.play(Sound::Hint);
@@ -1387,6 +1400,7 @@ void App::goBack() {
 		break;
 	case Screen::Cheats:
 	case Screen::Graphics:
+	case Screen::Controls:
 		openScreen(Screen::Options);
 		break;
 	case Screen::OwnLevel:
@@ -1480,10 +1494,11 @@ Look App::readMouseTurn(const SDL_MouseMotionEvent& motion) const {
 	return {motion.xrel * speed, motion.yrel * speed * (m_progress.settings.invertMouse ? 1 : -1)};
 }
 
-// Las flechas también giran, para quien no quiera usar el ratón.
+// Las flechas también giran, para quien no quiera usar el ratón; y la cruceta, hacia los lados. Salvo que se hayan elegido para otra cosa.
 Look App::readKeyTurn(double seconds) const {
-	const auto isHeld = [&](SDL_Scancode key) { return m_heldKeys.contains(key); };
-	return {(isHeld(SDL_SCANCODE_RIGHT) - isHeld(SDL_SCANCODE_LEFT)) * kKeyTurn * seconds, (isHeld(SDL_SCANCODE_UP) - isHeld(SDL_SCANCODE_DOWN)) * kKeyTurn * seconds};
+	const auto isHeld = [&](const char* control) { return m_held.contains(control) && m_progress.settings.controls.isFree(control); };
+	const int across = (isHeld("Right") || isHeld("Pad dpright")) - (isHeld("Left") || isHeld("Pad dpleft"));
+	return {across * kKeyTurn * seconds, (isHeld("Up") - isHeld("Down")) * kKeyTurn * seconds};
 }
 
 // Cuando el ratón gira la cámara, en la partida o dentro de un nivel que se edita, se oculta y no se sale de la ventana.
@@ -1513,20 +1528,21 @@ void App::zoomMap(double steps) {
 }
 
 void App::handleButton(SDL_GamepadButton button, bool isDown) {
-	const bool isMenu = isMenuScreen() || m_screen == Screen::Review;
+	const std::string control = controlOf(button);
 	if (!isDown) {
-		// Puede haberse pulsado en otra pantalla, donde hacía de otra tecla: se sueltan las dos.
-		m_heldKeys.erase(keyOfButton(button, true));
-		m_heldKeys.erase(keyOfButton(button, false));
+		m_held.erase(control);
 		return;
 	}
 	m_usesGamepad = true;
+	if (m_rebinding) {
+		finishRebinding(control);
+		return;
+	}
 	if (m_screen == Screen::Map && isInControl() && (button == SDL_GAMEPAD_BUTTON_DPAD_UP || button == SDL_GAMEPAD_BUTTON_DPAD_DOWN)) {
 		m_floorMap.changeFloor(*m_session, button == SDL_GAMEPAD_BUTTON_DPAD_UP ? 1 : -1);
 		return;
 	}
 	const bool isPad = button >= SDL_GAMEPAD_BUTTON_DPAD_UP && button <= SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
-	const SDL_Scancode key = keyOfButton(button, isMenu || (m_replay && isPad)); // al ver una grabación, la cruceta cambia la velocidad
 	if (m_screen == Screen::Levels && (button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER || button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) {
 		handleKey(button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ? SDL_SCANCODE_PAGEUP : SDL_SCANCODE_PAGEDOWN, false);
 		return;
@@ -1535,19 +1551,48 @@ void App::handleButton(SDL_GamepadButton button, bool isDown) {
 		handleKey(SDL_SCANCODE_DELETE, false);
 		return;
 	}
-	m_heldKeys.insert(key);
-	handleKey(key, false);
+	if (isMenuScreen() || m_screen == Screen::Review || (m_replay && isPad)) { // al ver una grabación, la cruceta cambia la velocidad
+		handleKey(menuKeyOf(button), false);
+	} else if (button == SDL_GAMEPAD_BUTTON_START) {
+		handleKey(SDL_SCANCODE_ESCAPE, false);
+	} else if (m_replay && button == SDL_GAMEPAD_BUTTON_SOUTH) {
+		handleKey(SDL_SCANCODE_SPACE, false);
+	} else {
+		press(control);
+	}
+}
+
+// Los gatillos, como si fueran botones: aquí se ve cuándo se aprietan y cuándo se sueltan.
+void App::readTriggers() {
+	for (const SDL_GamepadAxis trigger : {SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER}) {
+		const std::string control = controlOf(trigger);
+		const bool isDown = m_gamepad.isTriggerHeld(trigger);
+		const bool wasDown = m_triggers.contains(control);
+		if (isDown && !wasDown) {
+			m_triggers.insert(control);
+			m_usesGamepad = true;
+			if (m_rebinding) {
+				finishRebinding(control);
+			} else if (!isMenuScreen()) {
+				press(control);
+			}
+		} else if (!isDown && wasDown) {
+			m_triggers.erase(control);
+			m_held.erase(control);
+		}
+	}
 }
 
 // Palancas: se miran en cada fotograma, porque no son «pulsar y soltar».
 void App::readSticks(double seconds) {
-	const Stick left = m_gamepad.leftStick();
-	const Stick right = m_gamepad.rightStick();
+	readTriggers();
+	const Stick left = m_gamepad.moveStick();
+	const Stick right = m_gamepad.lookStick();
 	if (left.x != 0 || left.y != 0 || right.x != 0 || right.y != 0) {
 		m_usesGamepad = true;
 	}
 
-	// La izquierda, en los menús, hace de flechas. Cada empujón cuenta una vez, y uno que venga de antes
+	// La de andar, en los menús, hace de flechas. Cada empujón cuenta una vez, y uno que venga de antes
 	// (se llega a la salida andando) no mueve nada.
 	SDL_Scancode key = SDL_SCANCODE_UNKNOWN;
 	if (std::max(std::abs(left.x), std::abs(left.y)) > 0.5) {
@@ -1559,20 +1604,15 @@ void App::readSticks(double seconds) {
 	}
 	if (key != m_stickKey) {
 		m_stickKey = key;
-		if (isMenuScreen() && key != SDL_SCANCODE_UNKNOWN) {
+		if (isMenuScreen() && key != SDL_SCANCODE_UNKNOWN && !m_rebinding) {
 			handleKey(key, false);
 		}
 	}
-	const bool wasTriggerHeld = std::exchange(m_isTriggerHeld, m_gamepad.isTriggerHeld(SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
 	if (isMenuScreen()) {
 		return;
 	}
-	if (m_isTriggerHeld && !wasTriggerHeld) {
-		m_usesGamepad = true;
-		changeWeapon();
-	}
 
-	// La derecha mira. Al cuadrado: cerca del centro es más precisa y a tope sigue siendo rápida.
+	// La otra mira. Al cuadrado: cerca del centro es más precisa y a tope sigue siendo rápida.
 	const Settings& settings = m_progress.settings;
 	const double speed = kStickTurn * settings.mouseSpeed / 5 * seconds;
 	const double pitch = right.y * std::abs(right.y) * (settings.invertMouse ? 1 : -1);
@@ -1583,18 +1623,16 @@ void App::readSticks(double seconds) {
 }
 
 PlayerInput App::readInput() const {
-	const auto isHeld = [&](SDL_Scancode key) { return m_heldKeys.contains(key); };
 	PlayerInput input;
-	input.forward = isHeld(SDL_SCANCODE_W) - isHeld(SDL_SCANCODE_S);
-	input.right = isHeld(SDL_SCANCODE_D) - isHeld(SDL_SCANCODE_A);
-	input.up = isHeld(SDL_SCANCODE_SPACE);
-	input.down = isHeld(SDL_SCANCODE_LSHIFT) || isHeld(SDL_SCANCODE_RSHIFT);
+	input.forward = isDoing(Action::Forward) - isDoing(Action::Backward);
+	input.right = isDoing(Action::Right) - isDoing(Action::Left);
+	input.up = isDoing(Action::Up);
+	input.down = isDoing(Action::Down);
 	// El mando se suma al teclado. La y de la palanca crece hacia abajo, y por eso se resta.
-	const Stick stick = m_gamepad.leftStick();
+	const Stick stick = m_gamepad.moveStick();
 	input.forward = std::clamp(input.forward - stick.y, -1.0, 1.0);
 	input.right = std::clamp(input.right + stick.x, -1.0, 1.0);
-	// Control es la tecla de DOOM.
-	input.fire = m_isFireHeld || m_isFirePending || isHeld(SDL_SCANCODE_LCTRL) || isHeld(SDL_SCANCODE_RCTRL) || m_gamepad.isTriggerHeld(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
+	input.fire = m_isFirePending || isDoing(Action::Fire);
 	return input;
 }
 
@@ -1626,7 +1664,7 @@ void App::play(double seconds) {
 	if (m_screen == Screen::Editor && m_editor->isInside()) {
 		const Look turn = readKeyTurn(seconds);
 		m_editor->turnInside(turn.yaw, turn.pitch);
-		m_editor->moveInside(readInput(), seconds);
+		m_editor->moveInside(isCtrlHeld() ? PlayerInput{} : readInput(), seconds); // con Control, las letras son órdenes
 	}
 	if (m_screen == Screen::PlayerName || m_screen == Screen::Address) {
 		updateTyping();
@@ -1634,7 +1672,7 @@ void App::play(double seconds) {
 	if (isMenuScreen() && (!isInCompany() || isLeftAlone())) { // en compañía no se para nunca, salvo que ya se hayan ido todas
 		return;
 	}
-	const bool isClosing = m_screen == Screen::Playing && (m_isZoomHeld || m_heldKeys.contains(SDL_SCANCODE_Z));
+	const bool isClosing = m_screen == Screen::Playing && isDoing(Action::Zoom);
 	m_zoom = std::clamp(m_zoom + (isClosing ? 1 : -1) * seconds / kZoomSeconds, 0.0, 1.0);
 
 	if (m_replay) {
@@ -1860,10 +1898,10 @@ void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 			drawReplayBar();
 		}
 	} else if (m_progress.settings.keyLights) {
-		drawKeyLights(m_canvas, *m_session, hint, moveLabels(m_gamepad, m_usesGamepad));
-		drawTools(m_canvas, *m_session, m_progress.settings.view, toolLabels(m_gamepad, m_usesGamepad));
+		drawKeyLights(m_canvas, *m_session, hint, moveLabels(controlNames()));
+		drawTools(m_canvas, *m_session, m_progress.settings.view, toolLabels(controlNames()));
 	}
-	drawWeapons(m_canvas, *m_session, weaponLabels(m_gamepad, m_usesGamepad), camera);
+	drawWeapons(m_canvas, *m_session, weaponLabels(controlNames()), camera);
 	drawNotices();
 }
 
@@ -1899,7 +1937,7 @@ void App::drawMap(const std::vector<int>& hint) {
 void App::drawNotices() {
 	const std::string& tip = m_session->blueprint().tip;
 	const bool isOurs = m_origin == Origin::Campaign || m_origin == Origin::Horde || m_replay || isInCompany(); // los de los niveles propios, tal como estén escritos
-	m_notices.draw(m_canvas, *m_session, isOurs ? tr(tip) : tip, m_gamepad, m_usesGamepad);
+	m_notices.draw(m_canvas, *m_session, isOurs ? tr(tip) : tip, controlNames());
 	m_notices.drawNews(m_canvas);
 	if (isInCompany() && !m_session->isFinished() && m_session->watched() != m_company->game()->me()) {
 		drawNotice(m_canvas, tr("You are out until the next wave. This is what {} sees", nameInGame(m_session->watched())), 120);

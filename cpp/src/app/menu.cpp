@@ -40,6 +40,9 @@ bool Menu::move(int columns, int rows) {
 			target = (target + rows + count) % count;
 		}
 	}
+	if (m_columns > 1 && rows > 0 && target >= count && m_selected / m_columns < (count - 1) / m_columns) {
+		target = count - 1; // debajo no hay nada, pero sí en esa fila
+	}
 	if (target < 0 || target >= count || target == m_selected || !m_items[target].enabled) {
 		return false;
 	}

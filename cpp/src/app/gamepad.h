@@ -13,7 +13,6 @@ struct Stick {
 };
 
 // El mando. Se puede enchufar y quitar en cualquier momento; sin él, todo devuelve cero.
-// Los botones se nombran por su sitio (sur, este...) porque cada marca les pone una letra distinta.
 class Gamepad {
 public:
 	Gamepad() = default;
@@ -24,23 +23,30 @@ public:
 	// Atiende solo a si se enchufa o se quita. Devuelve true si se ha perdido el que se usaba.
 	bool handleConnection(const SDL_Event& event);
 
-	Stick leftStick() const { return readStick(SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY); }
-	Stick rightStick() const { return readStick(SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY); }
+	// Se anda con la izquierda y se mira con la derecha; con las palancas cambiadas, al revés.
+	void swapSticks(bool areSwapped) { m_areSwapped = areSwapped; }
+	Stick moveStick() const { return m_areSwapped ? rightStick() : leftStick(); }
+	Stick lookStick() const { return m_areSwapped ? leftStick() : rightStick(); }
+	std::string nameMoveStick() const;
+	std::string nameLookStick() const;
 	bool isTriggerHeld(SDL_GamepadAxis trigger) const { return readAxis(trigger) > 0.3; }
 
-	// Lo que pone en el botón: «A» en un mando de Xbox, «✕» en uno de PlayStation...
-	std::string nameOf(SDL_GamepadButton button) const;
-	std::string nameOf(SDL_GamepadAxis trigger) const; // «RT», «R2»...
+	// Lo que pone en ese botón o gatillo, que aquí se llama como en controls.h: con «Pad a», «A» en un mando de Xbox y «✕» en uno
+	// de PlayStation.
+	std::string nameOf(const std::string& control) const;
 
 private:
+	Stick leftStick() const { return readStick(SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY); }
+	Stick rightStick() const { return readStick(SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY); }
 	double readAxis(SDL_GamepadAxis axis) const;
 	Stick readStick(SDL_GamepadAxis x, SDL_GamepadAxis y) const;
 
 	SDL_Gamepad* m_pad = nullptr;
+	bool m_areSwapped = false;
 };
 
-// Pone en un texto el nombre de la tecla o del botón que toque. Por ejemplo, «{up}: climb» queda en
-// «Space: climb» o, con `useGamepad`, en «A: climb». Los nombres posibles están en gamepad.cpp.
-std::string nameControls(std::string text, const Gamepad& gamepad, bool useGamepad);
+// Cómo se llaman aquí ese botón y ese gatillo: «Pad a», «Pad lefttrigger»...
+std::string controlOf(SDL_GamepadButton button);
+std::string controlOf(SDL_GamepadAxis trigger);
 
 } // namespace meshmaze

@@ -98,6 +98,7 @@ cpp/
 | `arena_drawings.h` | los planos de las arenas hechas a mano, en el formato de los ficheros de nivel |
 | `hearing.h` | con qué fuerza llegan a cada oído los vigilantes, la salida, el suelo que quema, el agua tóxica, el gas, las fuentes, las lámparas y los cables rotos, y cuánto eco hay |
 | `score.h` | los puntos de una partida (`pointsOf`) y `ScoreTable`: los diez mejores de cada laberinto, con su nombre |
+| `controls.h` | con qué tecla y con qué botón del mando se hace cada cosa (`Action`): las de siempre, las elegidas, y las fijas que también valen mientras no se elijan para otra cosa. Cada una se llama como en SDL (`Left Shift`, `Mouse left`, `Pad a`) |
 | `letters.h` | lo que se escribe con el teclado: limpiar un nombre (`cleanName`) y borrar la última letra |
 | `progress.h` | `Progress`: lo que se guarda entre partidas. Las estrellas, las medallas y los tiempos de la campaña, por dificultad (`recordIdOf`), y qué niveles ocultos se han encontrado (`isListed`). También los ajustes (`Settings`), y la calidad de los gráficos (`Quality`), que cambia varios de una vez |
 
@@ -142,8 +143,10 @@ cpp/
 | `video/video_file.h` | `VideoFile`: un MP4 que se va escribiendo, fotograma a fotograma, con su sonido |
 | `video/video_picture.h` | `VideoPicture`: la imagen donde se dibuja cada fotograma, en vez de en la ventana (`setScreen`), y su paso a los colores de los vídeos |
 | `app/app.h` | `App`: pantalla actual, entrada, partida y ajustes |
-| `app/gamepad.h` | `Gamepad`: el mando, y el nombre de cada tecla o botón para los textos |
+| `app/gamepad.h` | `Gamepad`: el mando, con qué palanca se anda y cómo se llama cada botón según la marca |
+| `app/control_names.h` | `ControlNames`: cómo se llama en los textos la tecla o el botón de cada cosa (`{light}`, `{map}`), según lo que se esté usando |
 | `app/screens.cpp` | los menús de `App` |
+| `app/controls_screen.cpp` | Opciones, Controles, en `App`: elegir con qué se hace cada cosa |
 | `app/graphics_screen.cpp` | Opciones, Gráficos, en `App`: la calidad, la ventana, la resolución, los fotogramas por segundo... |
 | `app/level_screens.cpp` | «Mis niveles», en `App`: la lista, la ficha de cada uno, copiarlo y pegarlo como texto, y mirar los que llegan de fuera antes de guardarlos (`receiveLevel`) |
 | `app/replay_screens.cpp` | las grabaciones, en `App`: guardarlas, la lista y verlas |

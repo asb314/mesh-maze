@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/arena.h"
+#include "core/controls.h"
 #include "core/difficulty.h"
 #include "core/language.h"
 #include "core/level.h"
@@ -54,6 +55,9 @@ struct Settings {
 	bool vsync = true;		  // esperar a la pantalla para enseñar cada fotograma
 	int frameLimit = 0;		  // fotogramas por segundo, como mucho; 0, sin límite
 	bool showFps = false;
+	// Con qué se maneja.
+	Controls controls = {};
+	bool swapSticks = false; // en el mando, andar con la palanca derecha y mirar con la izquierda
 };
 // Lo que se puede elegir de lo que no vale cualquier número.
 inline constexpr int kResolutions[] = {50, 60, 70, 80, 90, 100, 125, 150};

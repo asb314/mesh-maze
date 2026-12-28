@@ -110,6 +110,7 @@ void App::openScreen(Screen screen) {
 	} else if (!m_networkTest) {
 		startNetworkTest();
 	}
+	m_rebinding.reset();
 	m_isRemoving = false;
 	m_isCopied = false;
 	m_isFirePending = false; // un clic de antes no dispara al volver
@@ -256,6 +257,9 @@ void App::buildMenu() {
 	case Screen::Graphics:
 		buildGraphicsMenu();
 		break;
+	case Screen::Controls:
+		buildControlsMenu();
+		break;
 	case Screen::Won:
 		buildWonMenu();
 		break;
@@ -351,6 +355,7 @@ void App::buildOptionsMenu() {
 			 s.language = cycle(s.language, step, kLanguageCount);
 		 })},
 		{tr("Graphics"), [this] { openScreen(Screen::Graphics); }},
+		{tr("Controls"), [this] { openScreen(Screen::Controls); }},
 		{tr("Volume"), {}, std::to_string(settings.volume), apply([](Settings& s, int step) {
 			 s.volume = std::clamp(s.volume + step, 0, 10);
 		 })},
@@ -846,6 +851,9 @@ void App::drawScreen() {
 	case Screen::Cheats:
 		drawCheats();
 		break;
+	case Screen::Controls:
+		drawControls();
+		break;
 	case Screen::Graphics:
 		drawGraphics();
 		break;
@@ -984,7 +992,7 @@ void App::drawLevels() {
 		drawMedals(m_canvas, record.medals, 8, rect.x + rect.w - 14, rect.y + 96);
 	}
 	m_canvas.drawText("★ " + std::to_string(stars) + " / " + std::to_string(3 * count), 24, middle, 590, palette::kGold, Align::Center);
-	const char* footer = m_usesGamepad ? tr("{select}: play · {map} {light}: another level · {back}: back") : tr("Arrows and Enter, or mouse · Page Up, Page Down: another level · {back}: back");
+	const char* footer = m_usesGamepad ? tr("{select}: play · {previous} {next}: another level · {back}: back") : tr("Arrows and Enter, or mouse · {previous}, {next}: another level · {back}: back");
 	m_canvas.drawText(nameControls(footer), 17, middle, 662, palette::kTextDim, Align::Center);
 }
 
@@ -993,9 +1001,9 @@ void App::drawHelp() {
 	m_canvas.drawText(tr("How to play"), 40, middle, 34, palette::kText, Align::Center);
 	m_canvas.drawText(tr("Find the golden cell. Crystals and time give more stars."), 19, middle, 92, palette::kTextDim, Align::Center);
 	const std::pair<const char*, const char*> lines[] = {
-		{m_usesGamepad ? tr("Left stick") : "W A S D", tr("Move towards where you look")},
+		{"{move}", tr("Move towards where you look")},
 		{"{up} · {down}", tr("Up and down. With gravity: ladder, jump or crouch")},
-		{m_usesGamepad ? tr("Right stick") : tr("Mouse or arrows"), tr("Look around")},
+		{m_usesGamepad ? "{look}" : m_progress.settings.controls.isFree("Left") ? tr("Mouse or arrows") : tr("Mouse"), tr("Look around")},
 		{"{light}", tr("Flashlight. In the dark, with it off, guards only see you up close")},
 		{"{push}", tr("Pull a lever, or push the wall in front of you: some are secret doors")},
 		{"{fire} · {weapon}", tr("With a weapon: shoot, and change it (or 5 to 9). The noise attracts guards")},
