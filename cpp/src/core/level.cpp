@@ -120,6 +120,8 @@ const std::vector<Level>& campaignLevels() {
 		{.id = "h69", .name = "The steelworks", .tip = "Wait for each platform, and don't step off halfway. The targets open the gates: shoot them as you go by.", .drawing = kSteelworksDrawing, .exposedFrom = Skill::Calm},
 		{.id = "h70", .name = "The cathedral", .tip = "The key is down in the crypt, across the lake. Then go up the bell tower: the target over the roof opens the other one.", .drawing = kCathedralDrawing},
 		{.id = "h71", .name = "The haunted house", .tip = "There is a light in the attic, and no stairs that go up to it. Walk around: the house opens its own walls. And whatever you take, the owners will notice.", .drawing = kHauntedDrawing},
+		{.id = "h72", .name = "The city museum", .tip = "The golden idol is upstairs. When you take it, the museum locks itself up: find another way out before you touch it.", .drawing = kCityMuseumDrawing},
+		{.id = "h73", .name = "The ocean liner", .tip = "The sea is coming into the hold. Climb, deck by deck: the bridge is at the very top, and its key is in one of the first class cabins.", .drawing = kLinerDrawing},
 		{.id = "h38", .name = "The screen saver", .tip = "Bricks, one floor and a rat, like on the computers of 1995. Nobody is after you here.", .drawing = kSaverDrawing, .hiddenBehind = "h36"},
 	};
 	return levels;

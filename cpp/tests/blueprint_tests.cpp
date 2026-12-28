@@ -263,7 +263,7 @@ TEST_CASE("Los niveles hechos a mano están bien, y conservan su idea") {
 			CHECK(findPath(without, maze.start, maze.exit).size() == findPath(maze, maze.start, maze.exit).size());
 		}
 	}
-	CHECK(count == 71);
+	CHECK(count == 73);
 }
 
 TEST_CASE("Da igual cómo guarde el editor de texto: marcas, finales de línea o espacios que faltan") {

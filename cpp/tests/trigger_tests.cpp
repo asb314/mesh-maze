@@ -654,3 +654,52 @@ TEST_CASE("En la casa encantada no hay nadie hasta que se coge algo, y de camino
 	}
 	CHECK_FALSE(session.wayOut().empty());
 }
+
+namespace {
+
+Blueprint createCampaign(const std::string& id) {
+	const std::vector<Level>& levels = campaignLevels();
+	const auto level = std::find_if(levels.begin(), levels.end(), [&](const Level& one) { return one.id == id; });
+	REQUIRE(level != levels.end());
+	Blueprint plan = createBlueprint(*level);
+	plan.skill = Skill::Stroll;
+	return plan;
+}
+
+} // namespace
+
+TEST_CASE("En el museo, al coger el ídolo se cierran cuatro pasos, y la salida va por la puerta que se abre desde dentro") {
+	Session session(createCampaign("h72"));
+	REQUIRE(session.shutters().size() == 4);
+	Bot bot(session);
+	REQUIRE(bot.goTo(session.locks()[0].keyCell));
+	REQUIRE(bot.openDoors()); // la de la sala del tesoro y, por el tejado, la del taller: la huida queda preparada
+	REQUIRE(bot.goTo(session.blueprint().idolCell()));
+	CHECK_FALSE(session.needsIdol());
+	for (int i = 0; i < 5 * 120; ++i) {
+		session.step({}, kStep);
+	}
+	for (const Shutter& shutter : session.shutters()) {
+		CHECK(shutter.isShut);
+	}
+	REQUIRE(bot.goTo(session.maze().exit));
+	CHECK(session.isFinished());
+	CHECK(session.timesCaught() == 0);
+}
+
+TEST_CASE("En el transatlántico, quien no se da prisa se ahoga, y al volver a empezar el barco está vacío") {
+	Session session(createCampaign("h73"));
+	Bot bot(session);
+	CHECK(session.now().waters[session.currentCell()] == Water::None);
+	REQUIRE(bot.goTo(session.maze().indexOf({4, 0, 3})));
+	CHECK(session.waterRise(session.currentCell()) > 0); // ya ha empezado a subir
+	for (int i = 0; i < 90 * 120 && session.timesCaught() == 0; ++i) {
+		session.step({}, kStep);
+	}
+	CHECK(session.timesCaught() == 1);
+	CHECK(session.currentCell() == session.maze().start);
+	CHECK(session.waterRise(session.currentCell()) == 0);
+	for (const Shutter& shutter : session.shutters()) {
+		CHECK_FALSE(shutter.isShut);
+	}
+}
