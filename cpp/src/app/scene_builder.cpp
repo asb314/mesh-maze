@@ -1335,9 +1335,9 @@ void addFountains(Scene& scene, const Session& session, double time) {
 	}
 }
 
-// Un cuadrado en la frontera entre una celda y su vecina, tan grande como el paso que hay en medio.
-// `scale` lo encoge.
-void addFrame(Scene& scene, const Session& session, int cell, int direction, double scale, const Color3& color, double width) {
+// Un punto del paso que hay entre una celda y su vecina: `u` y `v` van de -1 a 1, de un borde a otro, por los dos ejes que siguen al de
+// `direction`.
+Vec3 pointOn(const Session& session, int cell, int direction, double u, double v) {
 	const int axis = axisOf(direction);
 	// Algo menos de media celda, para que el marco no se meta en la esquina de las paredes.
 	double middle = 0;
@@ -1348,14 +1348,17 @@ void addFrame(Scene& scene, const Session& session, int cell, int direction, dou
 	}
 	const int beyond = session.maze().neighborOf(cell, direction);
 	const bool isLow = axis != 1 && (session.layout().isLow(cell) || (beyond >= 0 && session.layout().isLow(beyond)));
-	const auto corner = [&](int u, int v) {
-		Vec3 point = centerOf(session.maze().cellOf(cell));
-		point[axis] += signOf(direction) * 0.5;
-		point[(axis + 1) % 3] += middle + u * half * scale;
-		point[(axis + 2) % 3] += middle + v * half * scale;
-		point[1] = isLow ? std::floor(point[1]) + kLowHeight * (point[1] - std::floor(point[1])) : point[1]; // aplastado, como el paso
-		return point;
-	};
+	Vec3 point = centerOf(session.maze().cellOf(cell));
+	point[axis] += signOf(direction) * 0.5;
+	point[(axis + 1) % 3] += middle + u * half;
+	point[(axis + 2) % 3] += middle + v * half;
+	point[1] = isLow ? std::floor(point[1]) + kLowHeight * (point[1] - std::floor(point[1])) : point[1]; // aplastado, como el paso
+	return point;
+}
+
+// Un cuadrado tan grande como el paso entre una celda y su vecina. `scale` lo encoge.
+void addFrame(Scene& scene, const Session& session, int cell, int direction, double scale, const Color3& color, double width) {
+	const auto corner = [&](int u, int v) { return pointOn(session, cell, direction, u * scale, v * scale); };
 	scene.addLine(corner(-1, -1), corner(1, -1), color, width);
 	scene.addLine(corner(1, -1), corner(1, 1), color, width);
 	scene.addLine(corner(1, 1), corner(-1, 1), color, width);
@@ -1376,18 +1379,39 @@ void addOpenings(Scene& scene, const Session& session) {
 	}
 }
 
-// Una llave que gira: un aro, la tija y dos dientes.
-void addKey(Scene& scene, const Vec3& center, double time, const Color3& color) {
+// La forma de esa puerta (Lock::color), que tiene cada una además de su color: un círculo, un triángulo o un cuadrado. `side` y `up` dicen
+// cómo está puesta y lo grande que es. Las mismas están en getLockEdge (shaders.h) y en drawLockShape (hud.cpp).
+void addLockShape(Scene& scene, const Vec3& center, const Vec3& side, const Vec3& up, int lock, const Color3& color, double width) {
+	if (lock == 0) {
+		scene.addRing(center, side, up, color, width);
+		return;
+	}
+	const std::vector<Vec3> corners = lock == 1 ? std::vector<Vec3>{up * 1.4, side * 1.21 - up * 0.7, side * -1.21 - up * 0.7} : std::vector<Vec3>{(side + up) * 0.88, (side - up) * 0.88, (side + up) * -0.88, (up - side) * 0.88};
+	for (std::size_t corner = 0; corner < corners.size(); ++corner) {
+		scene.addLine(center + corners[corner], center + corners[(corner + 1) % corners.size()], color, width);
+	}
+}
+
+// Una llave que gira: un aro con la forma de su puerta, la tija y dos dientes.
+void addKey(Scene& scene, const Vec3& center, double time, int lock) {
+	const Color3& color = palette::kLocks[lock];
 	const Vec3 side = {std::cos(time), 0, std::sin(time)};
 	const Vec3 base = center + Vec3{0, 0.03 * std::sin(time * 2), 0};
 	const auto at = [&](double x, double y) { return base + side * x + Vec3{0, y, 0}; };
-	scene.addRing(at(0, 0.11), side * 0.075, {0, 0.075, 0}, color, 7);
-	scene.addLine(at(0, 0.035), at(0, -0.18), color, 7);
+	addLockShape(scene, at(0, 0.12), side * 0.085, {0, 0.085, 0}, lock, color, 7);
+	scene.addLine(at(0, lock == 1 ? 0.06 : 0.035), at(0, -0.18), color, 7);
 	scene.addLine(at(0, -0.17), at(0.075, -0.17), color, 7);
 	scene.addLine(at(0, -0.1), at(0.055, -0.1), color, 7);
 }
 
-// Una palanca: una caja en el suelo, con su ranura, y el brazo, que acaba en una bola del color de su puerta. Al tirar cae
+// Hacia qué lado, en horizontal, hay que extender algo que está ahí para que se vea de cara.
+Vec3 sideTo(const Scene& scene, const Vec3& point) {
+	const Vec3 way = point - scene.camera.eye;
+	const double away = std::max(std::hypot(way[0], way[2]), 1e-6);
+	return {-way[2] / away, 0, way[0] / away};
+}
+
+// Una palanca: una caja en el suelo, con su ranura, y el brazo, que acaba en una bola del color de su puerta dentro de su forma. Al tirar cae
 // al otro lado. Sin gravedad, flota a media altura.
 void addLever(Scene& scene, const Session& session, const Lock& lock, int number, double time) {
 	const Color3& color = palette::kLocks[lock.color];
@@ -1401,21 +1425,22 @@ void addLever(Scene& scene, const Session& session, const Lock& lock, int number
 	const double lean = 0.75 * (1 - 2 * std::min(1.0, pulled));
 	const Vec3 tip = base + Vec3{-0.3 * std::sin(lean), 0.05 + 0.3 * std::cos(lean), 0};
 	scene.addLine(base + Vec3{0, 0.05, 0}, tip, metal, 14);
-	scene.addGem(tip, lock.isOpen ? 0.06 : 0.075 + 0.012 * std::sin(time * 4), 0, lock.isOpen ? scale(color, 0.55) : color);
+	const Color3 paint = lock.isOpen ? scale(color, 0.55) : color;
+	scene.addGem(tip, lock.isOpen ? 0.05 : 0.055 + 0.01 * std::sin(time * 4), 0, paint);
+	addLockShape(scene, tip, sideTo(scene, tip) * 0.1, {0, 0.1, 0}, lock.color, paint, 5);
 }
 
-// Una diana sobre su poste, siempre de cara, del color de su puerta. Al darle, cae hacia atrás y se apaga.
+// Una diana sobre su poste, siempre de cara, del color y de la forma de su puerta. Al darle, cae hacia atrás y se apaga.
 void addTarget(Scene& scene, const Session& session, const Lock& lock, int number, double time) {
 	constexpr double kRadius = 0.17;
 	constexpr int kRings = 6;
 	const double light = std::max(brightnessAt(session, lock.keyCell), 0.6); // a oscuras también se ve
 	const Color3 color = scale(palette::kLocks[lock.color], lock.isOpen ? 0.45 : 1.05 + 0.15 * std::sin(time * 4));
-	const Color3 white = scale(palette::kTargetWhite, lock.isOpen ? 0.45 * light : light);
+	const double gap = lock.color == 2 ? 0.2 : 1; // la de la puerta blanca alterna con gris oscuro
+	const Color3 other = scale(palette::kTargetWhite, gap * (lock.isOpen ? 0.45 * light : light));
 	const Vec3& center = session.leverPosition(number);
-	const Vec3 way = center - scene.camera.eye;
-	const double away = std::max(std::hypot(way[0], way[2]), 1e-6);
-	const Vec3 side = {-way[2] / away, 0, way[0] / away};
-	const Vec3 back = {way[0] / away, 0, way[2] / away};
+	const Vec3 side = sideTo(scene, center);
+	const Vec3 back = {side[2], 0, -side[0]};
 	const double lean = 1.45 * std::min(1.0, 1.6 * lock.openness);
 	const Vec3 up = Vec3{0, std::cos(lean), 0} + back * std::sin(lean);
 	const Vec3 hinge = center - Vec3{0, kRadius, 0};
@@ -1424,7 +1449,7 @@ void addTarget(Scene& scene, const Session& session, const Lock& lock, int numbe
 	}
 	for (int ring = 0; ring < kRings; ++ring) { // dos aros de cada color, para que no se vea lo de detrás
 		const double radius = kRadius * (ring + 0.6) / kRings;
-		scene.addRing(hinge + up * kRadius, side * radius, up * radius, ring / 2 % 2 == 0 ? color : white, 14);
+		addLockShape(scene, hinge + up * kRadius, side * radius, up * radius, lock.color, ring / 2 % 2 == 0 ? color : other, 16);
 	}
 }
 
@@ -1436,7 +1461,7 @@ void addKeys(Scene& scene, const Session& session, double time, const CellFilter
 		} else if (lock.isLever && isShown(lock.keyCell)) {
 			addLever(scene, session, lock, static_cast<int>(i), time);
 		} else if (!lock.hasKey && isShown(lock.keyCell)) {
-			addKey(scene, middleOf(session.layout(), lock.keyCell) + Vec3{0, session.layout().isLow(lock.keyCell) ? 0.03 : 0, 0}, time, palette::kLocks[lock.color]);
+			addKey(scene, middleOf(session.layout(), lock.keyCell) + Vec3{0, session.layout().isLow(lock.keyCell) ? 0.03 : 0, 0}, time, lock.color);
 		}
 	}
 }
@@ -1484,7 +1509,7 @@ void addDoors(Scene& scene, const Session& session) {
 	for (const Lock& lock : session.locks()) {
 		if (lock.openness < 1) {
 			const Scene::DoorStyle style = lock.isTarget ? Scene::DoorStyle::Target : lock.isTimed() ? Scene::DoorStyle::Timed : lock.isLever ? Scene::DoorStyle::Remote : Scene::DoorStyle::Locked;
-			scene.doors.push_back({panelOf(session, lock.cell, lock.direction), palette::kLocks[lock.color], lock.openness, style});
+			scene.doors.push_back({panelOf(session, lock.cell, lock.direction), palette::kLocks[lock.color], lock.openness, style, 1, lock.color});
 		}
 	}
 	for (const Door& door : session.doors()) {
@@ -1846,13 +1871,15 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 			addItemMark(scene, centerOf(maze.cellOf(barrel.cell)), ItemKind::Barrel, time);
 		}
 	}
-	// Las llaves y, como dos cuadrados de su color, las puertas cerradas.
+	// Las llaves y, como un cuadrado de su color con su forma dentro, las puertas cerradas.
 	addKeys(scene, session, time, isShown);
 	addTeleports(scene, session, time, isShown);
 	for (const Lock& lock : session.locks()) {
 		if (!lock.isOpen && isSideShown(lock.cell, lock.direction)) {
 			addFrame(scene, session, lock.cell, lock.direction, 0.8, palette::kLocks[lock.color], 5);
-			addFrame(scene, session, lock.cell, lock.direction, 0.4, palette::kLocks[lock.color], 5);
+			const auto at = [&](double side, double up) { return axisOf(lock.direction) == 0 ? pointOn(session, lock.cell, lock.direction, up, side) : pointOn(session, lock.cell, lock.direction, side, up); };
+			constexpr double kSize = 0.4;
+			addLockShape(scene, at(0, 0), at(kSize, 0) - at(0, 0), at(0, kSize) - at(0, 0), lock.color, palette::kLocks[lock.color], 5);
 		}
 	}
 	// Las que no llevan llave, un cuadrado más pequeño.

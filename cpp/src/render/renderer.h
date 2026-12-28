@@ -67,6 +67,7 @@ struct Scene {
 		double openness = 0;
 		DoorStyle style = DoorStyle::Locked;
 		double light = 1; // la que hay delante; a las de color no les hace falta
+		int shape = 0; // y estas, además del color, tienen una forma: 0, un círculo; 1, un triángulo; 2, un cuadrado
 	};
 	std::vector<Door> doors;
 	// Las puertas secretas, en el orden en que se dieron a setPanels. `openness`, de 0 a 1, es cuánto han subido; una pared

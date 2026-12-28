@@ -381,12 +381,17 @@ void PlanView::drawCharacters(Canvas& canvas, const Maze& maze, int floor, const
 }
 
 // Una puerta: una barra en su lado o, en una trampilla, la flecha de cada planta sobre un cuadro de su color.
-void PlanView::drawDoor(Canvas& canvas, const Maze& maze, int floor, int cell, int direction, const Rgba& color) const {
+void PlanView::drawDoor(Canvas& canvas, const Maze& maze, int floor, int cell, int direction, const Rgba& color, int lock) const {
 	const auto isHere = [&](int place) { return maze.cellOf(place)[1] == floor; };
 	if (axisOf(direction) != 1) {
 		if (isHere(cell)) {
 			canvas.fillRect(sideOf(maze.cellOf(cell), direction, 0.8f, m_side * 0.2f), palette::kDark, 3);
-			canvas.fillRect(sideOf(maze.cellOf(cell), direction, 0.72f, m_side * 0.13f), color, 2);
+			const Rect bar = sideOf(maze.cellOf(cell), direction, 0.72f, m_side * 0.13f);
+			canvas.fillRect(bar, color, 2);
+			if (lock >= 0) {
+				drawLockShape(canvas, bar.x + bar.w / 2, bar.y + bar.h / 2, m_side * 0.2f, lock, palette::kDark);
+				drawLockShape(canvas, bar.x + bar.w / 2, bar.y + bar.h / 2, m_side * 0.14f, lock, color);
+			}
 		}
 		return;
 	}
@@ -575,10 +580,10 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor, cons
 		const LockPlan& lock = plan.locks[color];
 		if (isHere(lock.keyCell)) {
 			const Rect box = middleOf(lock.keyCell, 0.6f);
-			drawLockIcon(canvas, box.x, box.y + box.h / 2, palette::lockRgba(color), lock.isLever, lock.isTimed, lock.isTarget, box.w / 30);
+			drawLockIcon(canvas, box.x, box.y + box.h / 2, color, palette::lockRgba(color), lock.isLever, lock.isTimed, lock.isTarget, box.w / 30);
 		}
 		if (lock.hasDoor()) {
-			drawDoor(canvas, maze, floor, lock.cell, lock.direction, palette::lockRgba(color));
+			drawDoor(canvas, maze, floor, lock.cell, lock.direction, palette::lockRgba(color), color);
 		}
 	}
 	for (const DoorPlan& door : plan.doors) {

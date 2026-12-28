@@ -368,6 +368,7 @@ uniform float exitLight;
 uniform vec3 secretCell; // la salida secreta
 uniform vec4 door;      // color de la puerta que se dibuja y de qué clase es (DoorStyle); con 0, es una pared
 uniform float doorLight; // la luz que hay delante de ella
+uniform int doorShape;   // y la forma de su cerradura
 uniform float lift;      // si es una puerta secreta, cuánto ha subido; si no, -1
 uniform int crack;       // 1, una pared agrietada; 2, el boquete que deja al caer; 0, ni una cosa ni otra
 uniform sampler2DArray colorMap;  // color y brillo
@@ -647,6 +648,13 @@ vec4 getOutdoors(float range, float cracks, float hole) {
 	return vec4(addHaze(fire == vec3(0.0) ? color : 0.35 * color + fire, range), 1.0);
 }
 
+// El borde de la cerradura: 0 en él, y más hacia fuera. Cada color tiene su forma, para quien no los distinga: un círculo, un triángulo o un cuadrado.
+// Las mismas están en addLockShape (scene_builder.cpp) y en drawLockShape (hud.cpp).
+float getLockEdge(vec2 point) {
+	vec2 side = abs(point);
+	return doorShape == 1 ? max(0.866 * side.x + 0.5 * point.y, -point.y) - 0.115 : doorShape == 2 ? max(side.x, side.y) - 0.135 : length(point) - 0.15;
+}
+
 // Una puerta: plancha de color con marco, nervios y una cerradura en medio, partida en dos hojas.
 vec3 getDoor() {
 	vec2 point = (vAxis == 0 ? vUv.yx : vUv) - 0.5; // horizontal y vertical, con el centro en 0
@@ -654,8 +662,8 @@ vec3 getDoor() {
 	float border = step(0.43, max(abs(point.x), abs(point.y)));
 	float seam = 1.0 - smoothstep(0.004, 0.012, abs(point.x));
 	vec3 color = door.rgb * mix(0.5 * rib, 1.0, border) * (1.0 - 0.8 * seam);
-	// La cerradura: un disco claro con el ojo oscuro. En la que se abre desde lejos, el dibujo de una palanca.
-	float disc = 1.0 - smoothstep(0.125, 0.135, length(point));
+	// La cerradura: una placa clara con el ojo oscuro. En la que se abre desde lejos, el dibujo de una palanca.
+	float plate = 1.0 - smoothstep(-0.005, 0.005, getLockEdge(point));
 	bool isHole = length(point - vec2(0.0, 0.03)) < 0.035 || (abs(point.x) < 0.014 && point.y < 0.03 && point.y > -0.07);
 	if (door.a == REMOTE) {
 		vec2 arm = point - vec2(0.0, -0.05);
@@ -670,7 +678,7 @@ vec3 getDoor() {
 	if (door.a == TARGET) { // la que se abre de un disparo: una diana
 		isHole = length(point) < 0.026 || abs(length(point) - 0.075) < 0.018;
 	}
-	return mix(color, isHole ? vec3(0.02) : 0.35 + 0.75 * door.rgb, disc);
+	return mix(color, isHole ? vec3(0.02) : 0.35 + 0.75 * door.rgb, plate);
 }
 
 // Una puerta sin llave: de madera, con cuarterones, o de chapa, con dos ventanas. En una trampilla es una tapa: de
@@ -1522,7 +1530,7 @@ in vec2 vPoint;
 uniform vec4 box;
 uniform vec4 color;
 uniform float radius;   // esquinas redondeadas
-uniform int shape;      // 0, un rectángulo; 1, un texto; 2, una punta de flecha
+uniform int shape;      // 0, un rectángulo; 1, un texto; 2, una punta de flecha; 3, un triángulo
 uniform vec2 aim;       // hacia dónde señala
 uniform sampler2D letters;
 out vec4 fragment;
@@ -1539,6 +1547,12 @@ void main() {
 		float along = dot(place, aim);
 		float across = abs(dot(place, vec2(-aim.y, aim.x)));
 		float outside = max((-along - 0.34 * size - 0.5 * across) / 1.12, dot(vec2(along - size, across), vec2(0.404, 0.915)));
+		fragment = vec4(color.rgb, color.a * clamp(0.5 - outside, 0.0, 1.0));
+		return;
+	}
+	if (shape == 3) {
+		vec2 place = (vPoint - 0.5) * box.zw;
+		float outside = max(0.866 * abs(place.x) - 0.5 * place.y, place.y) - 0.5 * (0.5 * box.z - 1.0);
 		fragment = vec4(color.rgb, color.a * clamp(0.5 - outside, 0.0, 1.0));
 		return;
 	}

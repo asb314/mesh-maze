@@ -29,7 +29,7 @@ bool isIn(const std::vector<int>& cells, int cell) {
 } // namespace
 
 const char* nameLock(int color) {
-	const char* names[] = {tr("violet"), tr("orange"), tr("white")};
+	const char* names[] = {tr("violet ●"), tr("orange ▲"), tr("white ■")};
 	static_assert(std::size(names) == kMaxDoors);
 	return names[color];
 }

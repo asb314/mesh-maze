@@ -64,7 +64,7 @@ private:
 	void drawPatrol(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
 	void drawProps(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;
 	void drawCharacters(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;
-	void drawDoor(Canvas& canvas, const Maze& maze, int floor, int cell, int direction, const Rgba& color) const;
+	void drawDoor(Canvas& canvas, const Maze& maze, int floor, int cell, int direction, const Rgba& color, int lock = -1) const; // `lock`, si es una de color: también se ve su forma
 	void drawWindows(Canvas& canvas, const Blueprint& plan, int floor) const;
 	void drawCrusher(Canvas& canvas, const Rect& cell) const;
 	void drawLow(Canvas& canvas, const Rect& cell) const;

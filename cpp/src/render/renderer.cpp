@@ -403,7 +403,7 @@ double flashlightAt(const Scene& scene, const Vec3& point) {
 // Sube las puertas a la tarjeta gráfica. Va en cada fotograma, porque se mueven al abrirse.
 void Renderer::setDoors(const std::vector<Scene::Door>& doors) {
 	std::vector<float> values;
-	for (const auto& [panel, color, openness, style, light] : doors) {
+	for (const auto& [panel, color, openness, style, light, shape] : doors) {
 		// Las hojas se apartan en horizontal. En las paredes de eje x, eso es la v del panel.
 		const int slide = panel.axis == 0 ? 1 : 0;
 		for (const bool isSecond : {false, true}) {
@@ -668,6 +668,7 @@ void Renderer::drawWalls(const Scene& scene, const Matrix& matrix, int mode, boo
 		const Color3& color = scene.doors[i].color;
 		m_wallProgram.set("door", color[0], color[1], color[2], static_cast<float>(scene.doors[i].style));
 		m_wallProgram.set("doorLight", toFloat(scene.doors[i].light));
+		m_wallProgram.set("doorShape", scene.doors[i].shape);
 		glDrawArrays(GL_TRIANGLES, static_cast<GLint>(i) * 12, 12);
 	}
 }

@@ -1120,7 +1120,9 @@ from a copy of Freedoom. Which one each creature uses, and its size, is in `src/
 
 ### Keys and doors
 
-There are violet, orange and white doors, and each one opens with the key of its color. They appear from
+There are violet, orange and white doors, and each one opens with the key of its color. Each color has its shape too, so you can tell them
+apart without it: a circle, a triangle and a square. You see it on the lock and on the key, the [lever](#levers) or the [target](#targets), at the top of
+the screen, on the map and in the messages. They appear from
 L3M09 on, except in L3M10, L4M07, L4M08, L4M09, L5M01, from L5M03 to L6M01, L6M03, L6M05, L6M07, L6M09, L6M10, L7M08 and L7M10, and in random mazes (from 0 to 3).
 
 - You pick up keys by passing over them. If you have its key, a door opens by itself when you get close, and

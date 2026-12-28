@@ -125,18 +125,29 @@ void drawVersusClock(Canvas& canvas, const Session& session) {
 
 } // namespace
 
-void drawKeyIcon(Canvas& canvas, float x, float y, const Rgba& color, float size) {
-	const auto fill = [&](float left, float top, float width, float height, const Rgba& paint, float radius) {
-		canvas.fillRect({x + left * size, y + top * size, width * size, height * size}, paint, radius * size);
-	};
-	fill(0, -7, 14, 14, color, 7);
-	fill(4, -3, 6, 6, palette::kDark, 3);
-	fill(13, -2, 17, 4, color, 0);
-	fill(21, 2, 3, 5, color, 0);
-	fill(27, 2, 3, 6, color, 0);
+void drawLockShape(Canvas& canvas, float x, float y, float radius, int lock, const Rgba& color) {
+	if (lock == 1) {
+		canvas.fillTriangle(x, y + 0.2f * radius, 1.4f * radius, color);
+		return;
+	}
+	const float half = lock == 2 ? 0.88f * radius : radius;
+	canvas.fillRect({x - half, y - half, 2 * half, 2 * half}, color, lock == 2 ? 0 : radius);
 }
 
-void drawLeverIcon(Canvas& canvas, float x, float y, const Rgba& color, float size) {
+namespace {
+
+void drawKeyIcon(Canvas& canvas, float x, float y, int lock, const Rgba& color, float size) {
+	const auto fill = [&](float left, float top, float width, float height) {
+		canvas.fillRect({x + left * size, y + top * size, width * size, height * size}, color);
+	};
+	drawLockShape(canvas, x + 7 * size, y, 8 * size, lock, color);
+	drawLockShape(canvas, x + 7 * size, y, 3.2f * size, lock, palette::kDark);
+	fill(13, -2, 17, 4);
+	fill(21, 2, 3, 5);
+	fill(27, 2, 3, 6);
+}
+
+void drawLeverIcon(Canvas& canvas, float x, float y, int lock, const Rgba& color, float size) {
 	const auto fill = [&](float left, float top, float width, float height, float radius) {
 		canvas.fillRect({x + left * size, y + top * size, width * size, height * size}, color, radius * size);
 	};
@@ -144,18 +155,19 @@ void drawLeverIcon(Canvas& canvas, float x, float y, const Rgba& color, float si
 	for (int part = 0; part < 6; ++part) { // el brazo, inclinado
 		fill(7 + 1.7f * static_cast<float>(part), -6 + 2.2f * static_cast<float>(part), 4, 4, 1);
 	}
-	fill(3, -11, 9, 9, 4.5f); // la bola
+	drawLockShape(canvas, x + 7.5f * size, y - 6.5f * size, 5.5f * size, lock, color); // la bola
 }
 
-void drawTargetIcon(Canvas& canvas, float x, float y, const Rgba& color, float size) {
-	const auto fill = [&](float radius, const Rgba& paint) { canvas.fillRect({x + (15 - radius) * size, y - radius * size, 2 * radius * size, 2 * radius * size}, paint, radius * size); };
-	fill(12, color);
-	fill(8.5f, palette::kDark);
-	fill(5, color);
+void drawTargetIcon(Canvas& canvas, float x, float y, int lock, const Rgba& color, float size) {
+	drawLockShape(canvas, x + 15 * size, y, 12 * size, lock, color);
+	drawLockShape(canvas, x + 15 * size, y, 8.5f * size, lock, palette::kDark);
+	drawLockShape(canvas, x + 15 * size, y, 5 * size, lock, color);
 }
 
-void drawLockIcon(Canvas& canvas, float x, float y, const Rgba& color, bool isLever, bool isTimed, bool isTarget, float size) {
-	(isTarget ? drawTargetIcon : isLever ? drawLeverIcon : drawKeyIcon)(canvas, x, y, color, size);
+} // namespace
+
+void drawLockIcon(Canvas& canvas, float x, float y, int lock, const Rgba& color, bool isLever, bool isTimed, bool isTarget, float size) {
+	(isTarget ? drawTargetIcon : isLever ? drawLeverIcon : drawKeyIcon)(canvas, x, y, lock, color, size);
 	if (isTimed) {
 		canvas.fillRect({x + 17 * size, y - 13 * size, 14 * size, 14 * size}, color, 7 * size);
 		canvas.fillRect({x + 23 * size, y - 11 * size, 2 * size, 6 * size}, palette::kDark);
@@ -453,7 +465,7 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 			const Lock& lock = session.locks()[i];
 			Rgba color = palette::lockRgba(lock.color);
 			color.a = lock.hasKey ? 1 : 0.3f;
-			drawLockIcon(canvas, left + 11 + static_cast<float>(i) * 38, 41, color, lock.isLever, lock.isTimed(), lock.isTarget);
+			drawLockIcon(canvas, left + 11 + static_cast<float>(i) * 38, 41, lock.color, color, lock.isLever, lock.isTimed(), lock.isTarget);
 		}
 		left -= 8;
 	}

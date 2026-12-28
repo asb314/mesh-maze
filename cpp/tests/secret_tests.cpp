@@ -248,7 +248,7 @@ TEST_CASE("La revisión de un nivel avisa si hace falta un secreto para terminar
 	CHECK(problemsOf(plan).empty());
 	plan.flashlight = -1;
 	plan.locks[0] = {plan.layout.indexOf({2, 0, 1}), East, 3};
-	CHECK(problemsOf(plan) == Texts{"! The violet key is behind a secret door or an ambush"});
+	CHECK(problemsOf(plan) == Texts{"! The violet ● key is behind a secret door or an ambush"});
 	plan.locks[0] = {1, South, 3};
 	setLink(plan.layout, 1, South, true);
 	CHECK(problemsOf(plan).empty());

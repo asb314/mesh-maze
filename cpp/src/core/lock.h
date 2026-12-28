@@ -32,7 +32,7 @@ struct Lock {
 	bool isCounting() const { return isTimed() && isOpen && hasKey; } // alguien ha tirado de la palanca
 };
 
-const char* nameLock(int color); // «violeta», «naranja»... en el idioma del jugador
+const char* nameLock(int color); // «violeta ●», «naranja ▲»... en el idioma del jugador: su color y su forma
 
 // Convierte la puerta de una palanca en una puerta con tiempo: da para ir de la palanca a la puerta sin entretenerse.
 void setTimer(Lock& lock, const Maze& layout, const Blueprint& blueprint);

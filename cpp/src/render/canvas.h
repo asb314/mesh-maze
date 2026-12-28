@@ -45,6 +45,8 @@ public:
 	void fillRect(const Rect& rect, const Rgba& color, float radius = 0);
 	// Una punta de flecha: su centro, lo que hay de él a la punta, y hacia dónde señala, que mide uno en total.
 	void fillArrow(float x, float y, float size, float aimX, float aimY, const Rgba& color);
+	// Un triángulo de lados iguales, con la punta hacia arriba: su centro, y lo que hay de él a cada punta.
+	void fillTriangle(float x, float y, float size, const Rgba& color);
 	// La careta antigás, vista desde dentro. `share` es cuánto la lleva puesta, de 0 a 1.
 	void drawMask(float share, double seconds);
 	// Dibuja una línea de texto. `x` es su izquierda, su centro o su derecha, según `align`.

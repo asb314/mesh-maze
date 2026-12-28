@@ -100,6 +100,14 @@ void Canvas::fillArrow(float x, float y, float size, float aimX, float aimY, con
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 }
 
+void Canvas::fillTriangle(float x, float y, float size, const Rgba& color) {
+	const float half = size * m_scale + 1; // sitio para que el borde salga suave
+	m_program.set("box", x * m_scale - half, y * m_scale - half, 2 * half, 2 * half);
+	m_program.set("color", color.r, color.g, color.b, color.a);
+	m_program.set("shape", 3);
+	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+
 void Canvas::drawMask(float share, double seconds) {
 	if (share <= 0) {
 		return;

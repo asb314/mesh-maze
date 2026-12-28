@@ -338,7 +338,7 @@ TEST_CASE("La revisión encuentra lo que impide terminar un nivel") {
 	// La llave, detrás de su propia puerta.
 	Blueprint trapped = sample;
 	trapped.locks[0].keyCell = sample.layout.indexOf({1, 1, 1});
-	CHECK(hasProblem(trapped, "The violet key can't be reached", true));
+	CHECK(hasProblem(trapped, "The violet ● key can't be reached", true));
 	CHECK_FALSE(isPlayable(trapped));
 	// Dos puertas, cada una con la llave de la otra detrás.
 	Blueprint crossed = trapped;
