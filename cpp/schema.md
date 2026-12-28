@@ -98,6 +98,7 @@ cpp/
 | `arena_drawings.h` | los planos de las arenas hechas a mano, en el formato de los ficheros de nivel |
 | `soundscape.h` | lo que suena en un nivel porque lo ha puesto quien lo ha hecho: los estilos de música (`MusicStyle`), la que pide cada sitio (`Tune`), las clases de sonido (`Noise`) y los que están en una celda (`SoundPlan`) |
 | `sign.h` | los carteles que se leen al ponerse delante (`SignPlan`): dónde caben (`fitsSign`) y cuál se está leyendo (`findSignAhead`) |
+| `trigger.h` | los disparadores: cuándo salta cada uno (`Cause`), qué pasa (`Effect`), dónde (`TriggerPlan`) y cómo va en la partida (`Trigger`). Los hacen saltar `fire` y `stepTriggers`, de `Session` |
 | `hearing.h` | con qué fuerza llegan a cada oído los vigilantes, la salida, el suelo que quema, el agua tóxica, el gas, las fuentes, las lámparas, los cables rotos y los sonidos del nivel (`hearNoises`), y cuánto eco hay |
 | `score.h` | los puntos de una partida (`pointsOf`) y `ScoreTable`: los diez mejores de cada laberinto, con su nombre |
 | `controls.h` | con qué tecla y con qué botón del mando se hace cada cosa (`Action`): las de siempre, las elegidas, y las fijas que también valen mientras no se elijan para otra cosa. Cada una se llama como en SDL (`Left Shift`, `Mouse left`, `Pad a`) |

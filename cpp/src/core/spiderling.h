@@ -36,6 +36,7 @@ public:
 	void hide();
 	void comeAt(const Maze& layout, int cell);
 	bool isAlive() const { return m_isAlive; }
+	bool isAway() const; // no ha salido todavía
 	double secondsDead() const { return m_dead; }
 
 	// ¿Va encima del jugador?

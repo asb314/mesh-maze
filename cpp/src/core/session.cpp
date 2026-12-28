@@ -93,8 +93,7 @@ constexpr double kSecretGap = 0.75;
 // Diez segundos de margen, dos por celda del camino, quince por vigilante, que obliga a esperar o a dar
 // un rodeo, sesenta por un jefe, que hay que derribarlo, ocho por montacargas y una vuelta por plataforma, que hay que esperarlos, y diez por llave, persona o ídolo, que hay que encontrar. Redondeado
 // hacia arriba a múltiplos de cinco.
-double targetFor(const Maze& maze, const std::vector<Lock>& locks, const std::vector<GuardPlan>& guards, int idol, const std::vector<int>& people, const Arms& arms, const std::vector<Raft>& rafts) {
-	const std::vector<int> way = findWayOut(maze, locks, idol, people, arms);
+double targetFor(const Maze& maze, const std::vector<int>& way, std::size_t locks, const std::vector<GuardPlan>& guards, int idol, std::size_t people, const std::vector<Raft>& rafts) {
 	const std::size_t steps = way.empty() ? 0 : way.size() - 1;
 	std::size_t hoists = 0;
 	for (std::size_t i = 0; i < steps; ++i) {
@@ -102,7 +101,7 @@ double targetFor(const Maze& maze, const std::vector<Lock>& locks, const std::ve
 	}
 	const auto bosses = static_cast<std::size_t>(std::count_if(guards.begin(), guards.end(), [](const GuardPlan& guard) { return guard.kind == GuardKind::Boss; }));
 	const auto wait = static_cast<std::size_t>(waitAlong(rafts, way));
-	const std::size_t total = 10 + wait + 2 * steps + 15 * guards.size() + 45 * bosses + 8 * hoists + 10 * (locks.size() + people.size()) + (idol >= 0 ? 10 : 0);
+	const std::size_t total = 10 + wait + 2 * steps + 15 * guards.size() + 45 * bosses + 8 * hoists + 10 * (locks + people) + (idol >= 0 ? 10 : 0);
 	return std::ceil(static_cast<double>(total) / 5) * 5;
 }
 
@@ -128,7 +127,7 @@ Session::Session(const Blueprint& plan, int players, const PartyRules& rules)
 	m_walls = m_maze;
 	for (const DoorPlan& door : blueprint.doors) {
 		if (door.isSecret) {
-			m_secrets.push_back({.cell = door.cell, .direction = door.direction, .isCracked = door.isCracked, .isAmbush = door.isAmbush, .trigger = door.isAmbush ? triggerOf(blueprint, door) : -1});
+			m_secrets.push_back({.cell = door.cell, .direction = door.direction, .isCracked = door.isCracked, .isAmbush = door.isAmbush, .trigger = door.isAmbush && !findOpener(blueprint, door.cell, door.direction) ? triggerOf(blueprint, door) : -1});
 		} else {
 			m_doors.push_back({door.cell, door.direction});
 			setLink(m_walls, door.cell, door.direction, false);
@@ -190,7 +189,10 @@ Session::Session(const Blueprint& plan, int players, const PartyRules& rules)
 	for (Lock& lock : m_locks) {
 		lock.aims = lock.isTarget ? listAims(m_walls, hasGravity(), lock.keyCell) : std::vector<int>{};
 	}
-	m_targetSeconds = targetFor(m_maze, m_locks, blueprint.guards, m_idol, blueprint.survivorCells(), armsOf(blueprint), m_rafts);
+	for (const TriggerPlan& trigger : blueprint.triggers) {
+		m_triggers.push_back({trigger});
+	}
+	m_targetSeconds = targetFor(m_maze, wayOut(), m_locks.size(), blueprint.guards, m_idol, blueprint.survivorCells().size(), m_rafts);
 	m_visited.assign(m_maze.links.size(), false);
 	m_crossed.assign(m_maze.links.size(), 0);
 	if (isArena()) { // el laberinto se conoce desde el principio, y la partida ya ha empezado
@@ -361,6 +363,13 @@ void Session::placeGuards() {
 			m_spiderlings.emplace_back(m_tunnels, plan.cell, number);
 			m_spiderlingPreys.push_back(0);
 		}
+		if (isAwaited(m_blueprint, plan.cell)) {
+			m_guards.back().hide();
+			m_haveDropped.back() = true; // no ha caído: aún no ha salido
+			for (int daughter = 0; daughter < kBroodSize && plan.kind == GuardKind::Spider; ++daughter) {
+				m_spiderlings[m_spiderlings.size() - 1 - daughter].hide();
+			}
+		}
 	}
 }
 
@@ -460,6 +469,7 @@ void Session::stepAll(std::span<const PlayerInput> inputs, double seconds) {
 	}
 	m_hintLeft = std::max(0.0, m_hintLeft - seconds);
 	forEach([&] { touchPlace(seconds); });
+	stepTriggers(seconds);
 	stepEscape(seconds);
 	forEach([&] { stepPowers(seconds); });
 	touchLocks(seconds);
@@ -626,7 +636,7 @@ int Session::choosePrey(std::size_t number) {
 // un jefe, se volvería a cerrar la salida.
 bool Session::canRise(const Guard& guard) const {
 	constexpr double kRiseDistance = 3;
-	const bool isDue = m_traits.riseSeconds > 0 && !isHorde() && !guard.isAlive() && guard.secondsDead() > m_traits.riseSeconds;
+	const bool isDue = m_traits.riseSeconds > 0 && !isHorde() && !guard.isAlive() && !guard.isAway() && guard.secondsDead() > m_traits.riseSeconds;
 	const Vec3 home = centerOf(m_maze.cellOf(guard.home()));
 	return isDue && guard.kind() != GuardKind::Boss && length(home - m_players[nearestTo(home)].position) > kRiseDistance;
 }
@@ -668,6 +678,7 @@ void Session::dropAmmo() {
 			continue;
 		}
 		m_haveDropped[i] = true;
+		fire(Cause::Fall, guard.home());
 		if (isHorde()) {
 			rewardFall(i);
 		}
@@ -707,7 +718,7 @@ void Session::callHunters(double seconds) {
 	}
 	m_callWait = kCallSeconds;
 	const int watched = std::exchange(m_who, chased);
-	const std::vector<int> path = findNextPath(m_maze, m_locks, me().cell, goal(), listArms());
+	const std::vector<int> path = findWay([&](const std::vector<Lock>& locks) { return findNextPath(m_maze, locks, me().cell, goal(), listArms()); });
 	int steps = std::min(kCutSteps, static_cast<int>(path.size()) - 2); // delante de la salida, no encima
 	steps -= steps > 0 && m_blueprint.crushers[path[steps]] ? 1 : 0;	 // ni debajo de una prensa
 	const int cell = steps < 1 || path[1] == me().lastCell ? me().cell : path[steps];
@@ -1868,7 +1879,7 @@ void Session::noteWound(std::size_t guard, int shooter) {
 }
 
 int Session::killCount() const {
-	return isHorde() ? m_kills : static_cast<int>(std::count_if(m_guards.begin(), m_guards.end(), [](const Guard& guard) { return !guard.isAlive(); }));
+	return isHorde() ? m_kills : static_cast<int>(std::count_if(m_guards.begin(), m_guards.end(), [](const Guard& guard) { return !guard.isAlive() && !guard.isAway(); }));
 }
 
 int Session::clingingCount() const {
@@ -1892,7 +1903,7 @@ void Session::stepCharacters(double seconds) {
 		if (character.isMeeting() && character.kind() == CharacterKind::Explorer && (m_guideWait <= 0 || !character.pointing())) {
 			// Señala lo mismo que la pista, pero solo el primer paso. Se mira cada poco, porque cambia al coger una llave; en cada
 			// instante sería mucho trabajo.
-			const std::vector<int> path = findNextPath(m_maze, m_locks, character.cell(), goal(), listArms());
+			const std::vector<int> path = findWay([&](const std::vector<Lock>& locks) { return findNextPath(m_maze, locks, character.cell(), goal(), listArms()); });
 			if (path.size() > 1) {
 				character.pointAt(centerOf(m_maze.cellOf(path[1])) - centerOf(m_maze.cellOf(path[0])));
 			}
@@ -1983,7 +1994,7 @@ std::vector<int> Session::listMissing() const {
 
 // La más cercana. No cambia mientras va hacia ella, aunque pase cerca de otra: si no, podría ir y venir sin parar.
 void Session::chooseRescue() {
-	me().rescue = findNearest(m_maze, m_locks, me().cell, listMissing());
+	me().rescue = findNearest(m_maze, barriers(), me().cell, listMissing());
 }
 
 bool Session::isGuided() const {
@@ -2311,6 +2322,7 @@ void Session::visit(int cell) {
 	}
 	m_visited[cell] = true;
 	m_discovery.enter(cell);
+	fire(Cause::Step, cell);
 }
 
 // Quien llega al medio de un teletransporte sale por el otro, mirando hacia donde se puede ir. Para volver tiene que salir
@@ -2575,7 +2587,7 @@ void Session::takeIdol() {
 	m_idolBearer = m_who;
 	Maze fromHere = m_maze;
 	fromHere.start = m_idol;
-	const std::vector<int> path = findWayOut(fromHere, m_locks, -1, listMissing(), listArms());
+	const std::vector<int> path = findWay([&](const std::vector<Lock>& locks) { return findWayOut(fromHere, locks, -1, listMissing(), listArms()); });
 	const auto slowCells = std::count_if(path.begin(), path.end(), [&](int cell) { return m_blueprint.crushers[cell] || m_blueprint.lows[cell] || m_layout.isInShaft(cell); });
 	m_escapeLeft = m_blueprint.escapeSeconds > 0 ? m_blueprint.escapeSeconds : secondsToEscape(static_cast<int>(path.size())) + 2.0 * static_cast<double>(slowCells) + std::ceil(waitAlong(m_rafts, path)); // a una prensa o a un montacargas puede que haya que esperarlos, y agachado se va despacio
 	tellAll(GameEvent::IdolTaken);
@@ -2849,6 +2861,115 @@ void Session::spring(int cell) {
 			tellAll(GameEvent::AmbushSprung);
 		}
 	}
+	fire(Cause::Take, cell);
+}
+
+// Saltan los disparadores que esperaban eso en esa celda. Lo que se oye y lo que se lee sale de ellos mismos (hearNoises, message), y los
+// vigilantes salen en stepTriggers.
+void Session::fire(Cause cause, int cell) {
+	for (Trigger& trigger : m_triggers) {
+		const TriggerPlan& plan = trigger.plan;
+		if (trigger.isSprung || plan.cause != cause || plan.cell != cell) {
+			continue;
+		}
+		trigger.isSprung = true;
+		for (Secret& secret : m_secrets) {
+			if (plan.effect == Effect::Open && !secret.isFound && secret.cell == plan.target && secret.direction == plan.direction) {
+				secret.isFound = true;
+				secret.finder = nearestTo(centerOf(m_maze.cellOf(cell)));
+				tellAll(GameEvent::WallOpened);
+			}
+		}
+	}
+}
+
+void Session::stepTriggers(double seconds) {
+	if (m_started) { // en el inicio se está sin haber entrado
+		forEach([&] {
+			if (me().cell == m_maze.start) {
+				fire(Cause::Step, me().cell);
+			}
+		});
+	}
+	for (Trigger& trigger : m_triggers) {
+		trigger.age += trigger.isSprung ? seconds : 0;
+		if (!trigger.isSprung || trigger.plan.effect != Effect::Appear) {
+			continue;
+		}
+		for (std::size_t i = 0; i < m_guards.size(); ++i) {
+			constexpr double kElbowRoom = 0.9; // no sale encima de nadie: espera a que se aparte
+			const Vec3 place = centerOf(m_maze.cellOf(m_guards[i].home()));
+			if (m_guards[i].isAway() && m_guards[i].home() == trigger.plan.target && length(place - m_players[nearestTo(place)].position) > kElbowRoom) {
+				bringOut(i);
+			}
+		}
+	}
+}
+
+// El que esperaba a un disparador sale en su sitio, y va hacia la persona más cercana.
+void Session::bringOut(std::size_t number) {
+	Guard& guard = m_guards[number];
+	guard.rise(m_maze);
+	m_haveDropped[number] = false;
+	m_preys[number] = nearestTo(guard.position());
+	for (int daughter = 0; daughter < kBroodSize && isSpider(number); ++daughter) {
+		m_spiderlings[firstDaughterOf(number) + daughter].comeAt(m_tunnels, guard.home());
+	}
+	guard.hear(roadsOf(guard), m_players[m_preys[number]].cell);
+	m_impacts.push_back({guard.position()});
+	tellAll(GameEvent::GuardCame);
+}
+
+void Session::gatherGuards() {
+	for (std::size_t i = 0; i < m_guards.size(); ++i) {
+		if (m_guards[i].isAway()) {
+			m_guards[i].rise(m_maze);
+			for (int daughter = 0; daughter < kBroodSize && isSpider(i); ++daughter) {
+				m_spiderlings[firstDaughterOf(i) + daughter].comeAt(m_tunnels, m_guards[i].home());
+			}
+		}
+	}
+}
+
+// El último que ha saltado, si aún no ha dado tiempo a leerlo.
+const Trigger* Session::message() const {
+	const Trigger* latest = nullptr;
+	for (const Trigger& trigger : m_triggers) {
+		const bool isShown = trigger.isSprung && trigger.plan.effect == Effect::Say && trigger.age < messageSeconds(trigger.plan.text);
+		latest = isShown && (!latest || trigger.age < latest->age) ? &trigger : latest;
+	}
+	return latest;
+}
+
+// Las puertas de color y, como si lo fueran, las paredes que abre un disparador: su llave es la celda en la que salta. No están las que
+// dependen de que caiga un vigilante, si no ha caído ya.
+std::vector<Lock> Session::barriers() const {
+	std::vector<Lock> barriers = m_locks;
+	for (const Trigger& trigger : m_triggers) {
+		const TriggerPlan& plan = trigger.plan;
+		if (plan.effect == Effect::Open && (trigger.isSprung || isSure(plan)) && !m_layout.hasLink(plan.target, plan.direction)) {
+			Lock wall;
+			wall.cell = plan.target;
+			wall.direction = plan.direction;
+			wall.keyCell = plan.cell;
+			wall.isLever = true; // se abre desde lejos
+			wall.hasKey = trigger.isSprung;
+			barriers.push_back(wall);
+		}
+	}
+	return barriers;
+}
+
+// Un camino, buscado con `find`: contando solo con las puertas de color y, si así no lo hay, también con esas paredes. Lo normal es que no
+// hagan falta, y con cada una se tarda más.
+std::vector<int> Session::findWay(const std::function<std::vector<int>(const std::vector<Lock>&)>& find) const {
+	const std::vector<int> way = find(m_locks);
+	const std::vector<Lock> all = way.empty() ? barriers() : m_locks;
+	return all.size() > m_locks.size() ? find(all) : way;
+}
+
+std::vector<int> Session::wayOut() const {
+	return findWay([&](const std::vector<Lock>& locks) { return findWayOut(m_maze, locks, m_idol, m_blueprint.survivorCells(), armsOf(m_blueprint)); });
 }
 
 // Suben las que se han empujado. Cuando ya se cabe por debajo, son un paso más.
@@ -2883,10 +3004,10 @@ std::vector<int> Session::hintPath() const {
 		return {}; // no hay a dónde ir
 	}
 	const Arms arms = listArms();
-	std::vector<int> path = findNextPath(m_maze, m_locks, me().cell, goal(), arms);
+	std::vector<int> path = findWay([&](const std::vector<Lock>& locks) { return findNextPath(m_maze, locks, me().cell, goal(), arms); });
 	// Si está entrando en un teletransporte, puede que lo mejor sea seguir y que se lo lleve.
 	if (const int beyond = m_maze.jumpFrom(me().cell); beyond >= 0 && me().arrival != me().cell) {
-		std::vector<int> onward = findNextPath(m_maze, m_locks, beyond, goal(), arms);
+		std::vector<int> onward = findWay([&](const std::vector<Lock>& locks) { return findNextPath(m_maze, locks, beyond, goal(), arms); });
 		if (!onward.empty() && onward.size() < path.size()) {
 			onward.insert(onward.begin(), me().cell);
 			return onward;

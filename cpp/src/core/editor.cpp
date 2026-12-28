@@ -5,6 +5,7 @@
 #include "core/fire.h"
 #include "core/fountain.h"
 #include "core/hoist.h"
+#include "core/language.h"
 #include "core/security_camera.h"
 #include "core/lift.h"
 #include "core/low_passage.h"
@@ -65,6 +66,13 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 		for (const SignPlan& sign : *one) {
 			if (std::find(other->begin(), other->end(), sign) == other->end()) {
 				return sign.cell;
+			}
+		}
+	}
+	for (const auto& [one, other] : {std::pair{&after.triggers, &before.triggers}, {&before.triggers, &after.triggers}}) {
+		for (const TriggerPlan& trigger : *one) {
+			if (std::find(other->begin(), other->end(), trigger) == other->end()) {
+				return trigger.cell;
 			}
 		}
 	}
@@ -197,6 +205,15 @@ void dropMisfits(Blueprint& plan) {
 	if (plan.characters) {
 		// Y los personajes que se han quedado sin suelo, o a los que se les ha puesto algo encima.
 		std::erase_if(*plan.characters, [&](const CharacterPlan& other) { return !fitsCharacter(plan, other.cell); });
+	}
+	std::erase_if(plan.triggers, [&](const TriggerPlan& other) { return !fitsTrigger(plan, other); });
+}
+
+// Al mover un vigilante o una llave, sus disparadores van detrás.
+void moveTriggers(Blueprint& plan, Cause cause, int from, int to) {
+	for (TriggerPlan& trigger : plan.triggers) {
+		trigger.cell = trigger.cause == cause && trigger.cell == from ? to : trigger.cell;
+		trigger.target = trigger.effect == Effect::Say ? trigger.cell : cause == Cause::Fall && trigger.effect == Effect::Appear && trigger.target == from ? to : trigger.target;
 	}
 }
 
@@ -451,6 +468,11 @@ void Editor::apply(const Spot& spot) {
 	case Tool::Sign: // al pinchar se abre para escribirlo (writeSign): aquí solo se quita
 		std::erase_if(m_blueprint.signs, [&](const SignPlan& other) { return m_isErasing && other.cell == cell && (spot.direction < 0 || other.wall == spot.direction); });
 		break;
+	case Tool::Trigger: // se ponen con dos clics (addTrigger): aquí se quitan los de esa celda o, si no hay, los que hacen pasar algo en ella
+		if (m_isErasing && std::erase_if(plan.triggers, [&](const TriggerPlan& other) { return other.cell == cell; }) == 0) {
+			std::erase_if(plan.triggers, [&](const TriggerPlan& other) { return other.target == cell; });
+		}
+		break;
 	case Tool::Block:
 		pasteBlock(plan, *m_block, pasteArea(cell).corner);
 		break;
@@ -626,7 +648,7 @@ void Editor::applySound(int cell) {
 }
 
 bool Editor::usesSides() const {
-	return tool == Tool::Passage || tool == Tool::Lock || tool == Tool::Prop || tool == Tool::Sign || (tool == Tool::Light && light > LightOption::Flashlight);
+	return tool == Tool::Passage || tool == Tool::Lock || tool == Tool::Prop || tool == Tool::Sign || (tool == Tool::Trigger && effect == Effect::Open && triggerCell >= 0) || (tool == Tool::Light && light > LightOption::Flashlight);
 }
 
 int Editor::findGuard(int cell) const {
@@ -655,6 +677,7 @@ void Editor::applyGuard(int cell) {
 			guards.push_back({cell});
 		}
 	} else if (m_isMovingGuard) {
+		moveTriggers(m_blueprint, Cause::Fall, guards[m_guard].cell, cell);
 		guards[m_guard].cell = cell;
 	} else {
 		guards[m_guard].route.push_back(cell); // el siguiente punto de su ronda
@@ -715,6 +738,9 @@ void Editor::applyLock(const Spot& spot) {
 			own.isTarget = own.isTimed;
 			own.isTimed = isPlainLever;
 		} else if (makeRoom(spot.cell)) {
+			if (plan.locks[lock].hasKey()) {
+				moveTriggers(plan, Cause::Take, plan.locks[lock].keyCell, spot.cell);
+			}
 			plan.locks[lock].keyCell = spot.cell;
 		}
 		return;
@@ -1055,6 +1081,68 @@ void Editor::writeSign(const SignPlan& sign) {
 	commit();
 }
 
+std::string Editor::addTrigger(const Spot& spot) {
+	TriggerPlan trigger = {.cause = cause, .cell = triggerCell, .effect = effect, .target = spot.cell};
+	trigger.noise = effect == Effect::Ring ? ringing : Noise::None;
+	const Maze& maze = m_blueprint.layout;
+	std::optional<DoorPlan> wall;
+	if (effect == Effect::Open) {
+		if (spot.direction < 0 || axisOf(spot.direction) == 1 || maze.neighborOf(spot.cell, spot.direction) < 0) {
+			return tr("Click near a side of the cell: that is the wall that opens. It can't be an outer one");
+		}
+		wall = doorAt(maze, spot.cell, spot.direction, true, false, true);
+		const DoorPlan* const door = m_blueprint.findDoor(spot.cell, spot.direction);
+		if (m_blueprint.hasDoor(spot.cell, spot.direction) && !(door && door->isAmbush)) {
+			return tr("There is another door there. Remove it first");
+		}
+		if (findOpener(m_blueprint, wall->cell, wall->direction)) {
+			return tr("Another trigger opens that wall already");
+		}
+		trigger.target = wall->cell;
+		trigger.direction = wall->direction;
+		wall = door ? std::nullopt : wall;
+	} else if (effect == Effect::Appear && findGuard(spot.cell) < 0) {
+		return tr("No guard starts in that cell. Put one there first");
+	}
+	if (!hasRoomFor(m_blueprint, trigger)) {
+		return tr("There can be up to {} triggers, and they can open up to {} walls", kMaxTriggers, kMaxTriggerWalls);
+	}
+	begin();
+	if (wall) {
+		setLink(m_blueprint.layout, wall->cell, wall->direction, true);
+		m_blueprint.doors.push_back(*wall);
+	}
+	std::vector<TriggerPlan>& triggers = m_blueprint.triggers;
+	if (std::find(triggers.begin(), triggers.end(), trigger) == triggers.end()) {
+		triggers.push_back(trigger);
+	}
+	triggerCell = -1;
+	commit();
+	return "";
+}
+
+TriggerPlan Editor::messageAt(int cell) const {
+	const TriggerPlan message = {.cause = cause, .cell = cell, .effect = Effect::Say, .target = cell};
+	const auto found = std::find_if(m_blueprint.triggers.begin(), m_blueprint.triggers.end(), [&](const TriggerPlan& other) {
+		return other.cause == cause && other.cell == cell && other.effect == Effect::Say;
+	});
+	return found == m_blueprint.triggers.end() ? message : *found;
+}
+
+void Editor::writeMessage(const TriggerPlan& message) {
+	begin();
+	std::vector<TriggerPlan>& triggers = m_blueprint.triggers;
+	const auto found = std::find_if(triggers.begin(), triggers.end(), [&](const TriggerPlan& other) {
+		return other.cause == message.cause && other.cell == message.cell && other.effect == Effect::Say;
+	});
+	if (found != triggers.end()) {
+		found->text = message.text; // sin texto, lo quita commit
+	} else if (!message.text.empty() && hasRoomFor(m_blueprint, message)) {
+		triggers.push_back(message);
+	}
+	commit();
+}
+
 void Editor::changeEscape() {
 	begin();
 	const auto next = std::upper_bound(std::begin(kEscapeTimes), std::end(kEscapeTimes), m_blueprint.escapeSeconds);
@@ -1104,6 +1192,10 @@ void Editor::chooseNextOption(int step) {
 		break;
 	case Tool::Sign:
 		signKind = next(signKind, kSignKindCount);
+		break;
+	case Tool::Trigger:
+		effect = next(effect, kEffectCount);
+		triggerCell = -1;
 		break;
 	case Tool::Sound: // el primero de cada lista es «ninguno»: se salta
 		if (sound == SoundOption::Music) {
@@ -1232,6 +1324,11 @@ void Editor::resize(const Cell& size) {
 		other.cell = move(other.cell);
 	}
 	std::erase_if(plan.signs, [](const SignPlan& other) { return other.cell < 0; });
+	for (TriggerPlan& other : plan.triggers) {
+		other.cell = move(other.cell);
+		other.target = move(other.target);
+	}
+	std::erase_if(plan.triggers, [](const TriggerPlan& other) { return other.cell < 0 || other.target < 0; });
 	plan.flashlight = move(plan.flashlight);
 	plan.secretExit = move(plan.secretExit);
 	for (TeleportPlan& pair : plan.teleports) {

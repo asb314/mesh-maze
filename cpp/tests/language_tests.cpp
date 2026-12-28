@@ -66,6 +66,9 @@ TEST_CASE("Todos los textos del juego están traducidos y con los mismos huecos"
 		for (const SignPlan& sign : createBlueprint(level).signs) {
 			texts.insert(sign.text);
 		}
+		for (const TriggerPlan& trigger : createBlueprint(level).triggers) {
+			texts.insert(trigger.text.empty() ? level.name : trigger.text);
+		}
 	}
 	for (const Arena& arena : listArenas()) {
 		texts.insert(arena.name);

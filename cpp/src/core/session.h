@@ -126,13 +126,16 @@ public:
 	std::optional<ItemKind> released() const { return m_released; } // el arma que ha dejado libre el último coloso
 	bool isDown() const { return me().isDown; }
 	// ¿Se ve aún a ese vigilante? Los que caen desaparecen al cabo de un rato.
-	bool isInSight(const Guard& guard) const { return !isHorde() || guard.isAlive() || guard.secondsDead() < kHordeCorpseSeconds; }
+	bool isInSight(const Guard& guard) const { return !guard.isAway() && (!isHorde() || guard.isAlive() || guard.secondsDead() < kHordeCorpseSeconds); }
+	bool isInSight(const Spiderling& spiderling) const { return !spiderling.isAway() && (!isHorde() || spiderling.isAlive() || spiderling.secondsDead() < kHordeCorpseSeconds); }
 	// De una manera o de la otra: ni inicio, ni salida, ni camino que buscar. El laberinto se conoce desde el principio, y lo que se coge vuelve.
 	bool isArena() const { return isVersus() || isHorde(); }
 
 	// ¿Está en la salida, esperando a que lleguen los demás? Ahí no le pasa nada.
 	bool isWaiting() const { return playerCount() > 1 && me().isAtExit && !isExitClosed(); }
 
+	// Para enseñarlo en el editor: salen ya los vigilantes que esperan a un disparador.
+	void gatherGuards();
 	// Lo lleva ahí sin jugar: así enseña el editor un nivel por dentro.
 	void placeAt(const Vec3& position, const Look& look, bool hasLight);
 	void turn(double yaw, double pitch);
@@ -255,6 +258,9 @@ public:
 	int foundSecrets() const;
 	int secretCount() const;
 	const std::vector<Window>& windows() const { return m_windows; }
+	const std::vector<Trigger>& triggers() const { return m_triggers; }
+	// El mensaje que se está leyendo, o nullptr. Lo leen todas las personas.
+	const Trigger* message() const;
 	bool isOutdoors(int cell) const { return m_spaces[cell] == Space::Open; } // al aire libre (outdoors.h)
 	// Puerta cerrada que el jugador tiene delante sin su llave, o -1.
 	int blockingLock() const { return me().blockingLock; }
@@ -328,6 +334,8 @@ public:
 
 	// Camino que enseña la pista: a la próxima llave, a su puerta o a la salida.
 	std::vector<int> hintPath() const;
+	// Y el de quien ya se lo sabe todo, desde el inicio (ver findWayOut). Vacío si no se puede salir.
+	std::vector<int> wayOut() const;
 
 	// ¿Lo persigue algún vigilante?
 	bool isChased() const;
@@ -441,6 +449,11 @@ private:
 	bool isInDoorway(int cell, int direction);
 	void raiseSecrets(double seconds);
 	void spring(int cell);
+	void fire(Cause cause, int cell);
+	void stepTriggers(double seconds);
+	void bringOut(std::size_t number);
+	std::vector<Lock> barriers() const;
+	std::vector<int> findWay(const std::function<std::vector<int>(const std::vector<Lock>&)>& find) const;
 	void stepGuards(double seconds);
 	void callHunters(double seconds);
 	int choosePrey(std::size_t number);
@@ -538,6 +551,7 @@ private:
 	std::vector<Lock> m_locks;
 	std::vector<Door> m_doors;
 	std::vector<Secret> m_secrets;
+	std::vector<Trigger> m_triggers;
 	std::vector<Window> m_windows;
 	std::vector<Space> m_spaces;
 	std::vector<Vec3> m_leverPositions; // una por puerta de color, aunque no lleve palanca

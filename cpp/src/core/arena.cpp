@@ -243,6 +243,7 @@ Blueprint arenaOf(Blueprint blueprint) {
 	blueprint.secretExit = -1;
 	blueprint.flashlight = -1; // cada persona, la suya
 	blueprint.escapeSeconds = 0;
+	blueprint.triggers.clear();
 	std::erase_if(blueprint.doors, [](const DoorPlan& door) { return door.isAmbush; }); // detrás ya no espera nadie
 	std::erase_if(blueprint.items, [](const ItemPlan& item) {
 		return isPerson(item.kind) || item.kind == ItemKind::Idol || item.kind == ItemKind::Camera || item.kind == ItemKind::Plan || item.kind == ItemKind::Bottles;

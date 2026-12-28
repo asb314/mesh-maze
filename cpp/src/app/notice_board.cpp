@@ -213,6 +213,10 @@ void NoticeBoard::showAmbush() {
 	m_ambushLeft = kHurtSeconds;
 }
 
+void NoticeBoard::showWall() {
+	m_wallLeft = kHurtSeconds;
+}
+
 void NoticeBoard::showFlashlight() {
 	m_flashlightLeft = kTipSeconds;
 }
@@ -373,6 +377,7 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	m_secretLeft -= seconds;
 	m_crackLeft -= seconds;
 	m_ambushLeft -= seconds;
+	m_wallLeft -= seconds;
 	m_weaponLeft -= seconds;
 	m_emptyLeft -= seconds;
 	m_leverLeft -= seconds;
@@ -391,13 +396,14 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	m_speechLeft -= seconds;
 }
 
-void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string& tip, const ControlNames& names) const {
+void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string& tip, const ControlNames& names, float bottom) const {
+	const float lift = std::max(0.0f, kTop + 54 - bottom); // lo que hay que subirlos para que no tapen lo de debajo
 	const auto show = [&](const std::string& text, double left) {
-		drawNotice(canvas, names.fill(text), kTop, fade(left));
+		drawNotice(canvas, names.fill(text), kTop - lift, fade(left));
 	};
 	if (m_speechLeft > 0) {
 		const std::string speaker = speakerOf(m_phrase) == Speaker::Friend ? tr("Friend") : speakerOf(m_phrase) == Speaker::Survivor ? tr("Trapped person") : nameCharacter(CharacterKind::Explorer);
-		drawNotice(canvas, speaker + ": " + phraseText(m_phrase), kSpeechTop, fade(m_speechLeft));
+		drawNotice(canvas, speaker + ": " + phraseText(m_phrase), kSpeechTop - lift, fade(m_speechLeft));
 	}
 	// La pantalla se tiñe de rojo y se aclara en menos de un segundo.
 	const auto flash = [&](double left, double strength) {
@@ -420,6 +426,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("Your armor took the blow, and it is broken. Run!"), m_armorLeft);
 	} else if (m_ambushLeft > 0) {
 		show(tr("An ambush! A wall is opening"), m_ambushLeft);
+	} else if (m_wallLeft > 0) {
+		show(tr("A wall is opening somewhere"), m_wallLeft);
 	} else if (m_alarmLeft > 0) {
 		show(tr("The alarm! Every guard is coming to where the camera sees you"), m_alarmLeft);
 	} else if (m_spottedLeft > 0) {

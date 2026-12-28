@@ -163,6 +163,13 @@ std::array<Hearing, kNoiseCount> hearNoises(const Session& session, double secon
 			add(sound.noise, {power * one.left, power * one.right});
 		}
 	}
+	for (const Trigger& trigger : session.triggers()) {
+		const double power = trigger.isSprung && trigger.plan.effect == Effect::Ring ? noiseTailAt(trigger.age) : 0;
+		if (power > 0) { // se tiene que oír, haya o no camino hasta allí
+			const Hearing one = hearStraight(session, centerOf(session.layout().cellOf(trigger.plan.target)), kLongestReach);
+			add(trigger.plan.noise, {power * one.left, power * one.right});
+		}
+	}
 	return heard;
 }
 

@@ -13,7 +13,25 @@ namespace {
 constexpr int kTriggerSteps = 5;
 constexpr int kStartSteps = 5;
 
-// Todo lo que se puede coger, por orden de importancia.
+// ¿Se puede terminar sin volver a pasar por delante de quien espera en `home`, una vez cogido lo que hay en `trigger`? Entre
+// puertas de color no hay rodeos: junto al único camino, no dejaría pasar.
+bool canAvoid(const Blueprint& blueprint, const Maze& maze, int home, int trigger) {
+	Maze hidden = maze; // sin las celdas que ve desde ahí
+	for (int cell = 0; cell < maze.cellCount(); ++cell) {
+		for (int direction = 0; direction < kDirectionCount; ++direction) {
+			if (hidden.hasLink(cell, direction) && canSee(maze, blueprint.gravity, home, cell)) {
+				setLink(hidden, cell, direction, false);
+			}
+		}
+	}
+	const std::vector<int> steps = stepsFrom(hidden, maze.start);
+	return steps[maze.exit] < kUnreachable && std::all_of(blueprint.locks.begin(), blueprint.locks.end(), [&](const LockPlan& lock) {
+			   return !lock.hasDoor() || lock.keyCell == trigger || steps[lock.keyCell] < kUnreachable;
+		   });
+}
+
+} // namespace
+
 std::vector<int> listPrizes(const Blueprint& blueprint) {
 	std::vector<int> cells;
 	for (const LockPlan& lock : blueprint.locks) {
@@ -37,25 +55,6 @@ std::vector<int> listPrizes(const Blueprint& blueprint) {
 	}
 	return cells;
 }
-
-// ¿Se puede terminar sin volver a pasar por delante de quien espera en `home`, una vez cogido lo que hay en `trigger`? Entre
-// puertas de color no hay rodeos: junto al único camino, no dejaría pasar.
-bool canAvoid(const Blueprint& blueprint, const Maze& maze, int home, int trigger) {
-	Maze hidden = maze; // sin las celdas que ve desde ahí
-	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		for (int direction = 0; direction < kDirectionCount; ++direction) {
-			if (hidden.hasLink(cell, direction) && canSee(maze, blueprint.gravity, home, cell)) {
-				setLink(hidden, cell, direction, false);
-			}
-		}
-	}
-	const std::vector<int> steps = stepsFrom(hidden, maze.start);
-	return steps[maze.exit] < kUnreachable && std::all_of(blueprint.locks.begin(), blueprint.locks.end(), [&](const LockPlan& lock) {
-			   return !lock.hasDoor() || lock.keyCell == trigger || steps[lock.keyCell] < kUnreachable;
-		   });
-}
-
-} // namespace
 
 int triggerOf(const Blueprint& blueprint, const DoorPlan& wall) {
 	const std::vector<int> steps = stepsFrom(blueprint.layout, wall.cell);

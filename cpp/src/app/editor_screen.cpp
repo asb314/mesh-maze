@@ -19,8 +19,8 @@ constexpr float kMargin = 12;
 constexpr float kGap = 4;
 constexpr float kRow = 30;
 constexpr float kToolWidth = 172; // las herramientas
-constexpr float kToolRow = 22;
-constexpr float kToolGap = 3;
+constexpr float kToolRow = 20;
+constexpr float kToolGap = 2;
 constexpr float kSmallRow = 23; // en las listas más largas
 constexpr float kPropRow = 21; // y en la de los objetos, la más larga
 constexpr float kSmallGap = 2;
@@ -54,6 +54,7 @@ ToolText textOf(Tool tool) {
 		{tr("Copy, paste"), tr("Drag: choose a piece of the floor, to copy it, cut it or empty it · Right button: forget it")},
 		{tr("Sounds, music"), tr("Click: put the sound chosen on the left; it is heard along the corridors · Drag: move it · Right button: remove")},
 		{tr("Signs"), tr("Click next to a wall: write a sign on it, or change the one there is. It is read by standing in front · Right button: remove")},
+		{tr("Triggers"), tr("Click the cell where it goes off and then, on what it does. Each one, only once in a game · Right button: remove")},
 	};
 	static_assert(std::size(texts) == kToolCount);
 	return texts[static_cast<int>(tool)];
@@ -86,10 +87,11 @@ void EditorScreen::refresh() {
 	if (m_revision != m_editor.revision()) {
 		m_revision = m_editor.revision();
 		m_preview = std::make_unique<Session>(plan);
+		m_preview->gatherGuards();
 		m_problems = checkBlueprint(plan);
 		m_problem = 0;
 		const bool isPlayable = m_problems.empty() || !m_problems[0].isSerious;
-		m_wayOut = isPlayable ? findWayOut(m_preview->maze(), m_preview->locks(), plan.idolCell(), plan.survivorCells()) : std::vector<int>{};
+		m_wayOut = isPlayable ? m_preview->wayOut() : std::vector<int>{};
 		m_floor = std::clamp(m_floor, 0, plan.layout.size[1] - 1);
 		for (int axis = 0; axis < 3; ++axis) { // al deshacer pueden cambiar las medidas
 			m_eye[axis] = std::clamp(m_eye[axis], 0.1, plan.layout.size[axis] - 0.1);
@@ -107,6 +109,9 @@ void EditorScreen::refresh() {
 	m_marks.areLampsBright = m_editor.tool == Tool::Light;
 	m_marks.areCharactersBright = m_editor.tool == Tool::Guard;
 	m_marks.areSignsBright = m_editor.tool == Tool::Sign;
+	m_marks.areTriggersBright = m_editor.tool == Tool::Trigger;
+	m_marks.triggerCell = m_editor.tool == Tool::Trigger ? m_editor.triggerCell : -1;
+	m_marks.triggerColor = palette::kEffects[static_cast<int>(m_editor.effect)];
 	m_marks.sounds = m_editor.tool == Tool::Sound ? std::optional(m_editor.sound) : std::nullopt;
 	m_marks.heard.clear();
 	if (m_marks.sounds == SoundOption::Source && m_marks.hover.cell >= 0) { // hasta dónde se oye el que hay ahí o, si no hay, el que se pondría
@@ -214,7 +219,9 @@ void EditorScreen::placeTools() {
 		if (m_isInside && static_cast<Tool>(tool) == Tool::Block) {
 			continue; // dentro no se copia ni se pega
 		}
-		const std::string key = tool < kNumberedToolCount ? std::to_string((tool + 1) % 10) : static_cast<Tool>(tool) == Tool::Block ? "B" : static_cast<Tool>(tool) == Tool::Sound ? "N" : "T";
+		constexpr const char* kLetters[] = {"B", "N", "T", "E"}; // las que van detrás de las del número
+		static_assert(kNumberedToolCount + std::size(kLetters) == kToolCount);
+		const std::string key = tool < kNumberedToolCount ? std::to_string((tool + 1) % 10) : kLetters[tool - kNumberedToolCount];
 		addButton({kMargin, y, kToolWidth, kToolRow}, key + "  " + textOf(static_cast<Tool>(tool)).name, [this, tool] { selectTool(tool); }, static_cast<int>(m_editor.tool) == tool);
 		y += kToolRow + kToolGap;
 	}
@@ -372,6 +379,8 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		}
 	} else if (m_editor.tool == Tool::Sound) {
 		placeSoundOptions(x, y, width);
+	} else if (m_editor.tool == Tool::Trigger) {
+		placeTriggerOptions(x, y, width);
 	} else if (m_editor.tool == Tool::Sign) {
 		for (int i = 0; i < kSignKindCount; ++i) {
 			const auto kind = static_cast<SignKind>(i);
@@ -508,6 +517,39 @@ void EditorScreen::placeSoundOptions(float x, float y, float width) {
 	}
 }
 
+// Cuándo salta y qué pasa.
+void EditorScreen::placeTriggerOptions(float x, float y, float width) {
+	const auto addRow = [&](const std::string& label, bool isOn, const Rgba& color, std::function<void()> press) {
+		addButton({x, y, width, kSmallRow}, label, std::move(press), isOn);
+		m_buttons.back().color = color;
+		y += kSmallRow + kSmallGap;
+	};
+	m_labels.push_back({{x, y - 4, width, 22}, tr("When...")});
+	y += 20;
+	for (int i = 0; i < kCauseCount; ++i) {
+		const auto cause = static_cast<Cause>(i);
+		addRow(nameCause(cause), m_editor.cause == cause, {0, 0, 0, 0}, [this, cause] {
+			m_editor.cause = cause;
+			m_editor.triggerCell = -1;
+		});
+	}
+	m_labels.push_back({{x, y, width, 22}, tr("...this happens")});
+	y += 24;
+	for (int i = 0; i < kEffectCount; ++i) {
+		const auto effect = static_cast<Effect>(i);
+		addRow(nameEffect(effect), m_editor.effect == effect, palette::kEffects[i], [this, effect] {
+			m_editor.effect = effect;
+			m_editor.triggerCell = -1;
+		});
+	}
+	if (m_editor.effect == Effect::Ring) {
+		addRow(nameNoise(m_editor.ringing), false, palette::kNoises[static_cast<int>(m_editor.ringing)], [this] { // el siguiente, y se oye
+			m_editor.ringing = static_cast<Noise>(1 + static_cast<int>(m_editor.ringing) % (kNoiseCount - 1));
+			m_noiseUntil = m_time + kNoiseSeconds;
+		});
+	}
+}
+
 void EditorScreen::placeSettings(float x, float y, float width) {
 	const Blueprint& plan = blueprint();
 	addButton({x, y, width, kRow}, m_isViewLarge ? tr("Larger plan · Tab") : tr("Larger 3D · Tab"), [this] { m_isViewLarge = !m_isViewLarge; });
@@ -561,7 +603,9 @@ void EditorScreen::selectTool(int tool) {
 	m_editor.release();
 	m_editor.stopPasting();
 	m_editor.tool = static_cast<Tool>(tool);
+	m_editor.triggerCell = -1;
 	m_isTuneHeard = false;
+	m_noiseUntil = 0;
 }
 
 const SoundPlan* EditorScreen::findSound(int cell) const {
@@ -580,7 +624,7 @@ std::array<Hearing, kNoiseCount> EditorScreen::noises() const {
 		heard = hearNoises(*m_preview, m_time);
 	}
 	if (m_time < m_noiseUntil) {
-		heard[static_cast<std::size_t>(m_editor.noise)] = {0.5, 0.5};
+		heard[static_cast<std::size_t>(m_editor.tool == Tool::Trigger ? m_editor.ringing : m_editor.noise)] = {0.5, 0.5};
 	}
 	return heard;
 }
@@ -678,7 +722,7 @@ void EditorScreen::notify(const std::string& text, const Rgba& color) {
 
 void EditorScreen::startTyping(Field field) {
 	m_field = field;
-	m_text = field == Field::Name ? blueprint().name : field == Field::Tip ? blueprint().tip : m_sign.text;
+	m_text = field == Field::Name ? blueprint().name : field == Field::Tip ? blueprint().tip : field == Field::Sign ? m_sign.text : m_message.text;
 }
 
 // Se escribe a la vista, igual que se leerá en la partida.
@@ -693,11 +737,41 @@ void EditorScreen::openSign(const Spot& spot) {
 	startTyping(Field::Sign);
 }
 
+// El primer clic dice dónde salta y el segundo, sobre qué actúa. Un mensaje se escribe con el primero.
+void EditorScreen::clickTrigger(const Spot& spot) {
+	m_noticeUntil = 0; // si el clic anterior no valía, ya da igual
+	if (m_editor.triggerCell >= 0) {
+		if (const std::string problem = m_editor.addTrigger(spot); !problem.empty()) {
+			notify(problem, palette::kGold);
+		}
+	} else if (!fitsCause(blueprint(), m_editor.cause, spot.cell)) {
+		notify(m_editor.cause == Cause::Take ? tr("There is nothing to take in that cell. Put something there first") : tr("No guard starts in that cell. Put one there first"), palette::kGold);
+	} else if (m_editor.effect == Effect::Say) {
+		m_message = m_editor.messageAt(spot.cell);
+		startTyping(Field::Message);
+	} else {
+		m_editor.triggerCell = spot.cell;
+	}
+}
+
+// Las herramientas que no ponen algo con cada clic. Devuelve si lo era.
+bool EditorScreen::click(const Spot& spot) {
+	if (m_editor.tool == Tool::Sign) {
+		openSign(spot);
+	} else if (m_editor.tool == Tool::Trigger && spot.cell >= 0) {
+		clickTrigger(spot);
+	}
+	return m_editor.tool == Tool::Sign || m_editor.tool == Tool::Trigger;
+}
+
 void EditorScreen::finishTyping(bool isKept) {
 	if (isKept && m_field == Field::Sign) {
 		m_sign.kind = m_editor.signKind;
 		m_sign.text = cleanName(m_text, kLongestSign);
 		m_editor.writeSign(m_sign);
+	} else if (isKept && m_field == Field::Message) {
+		m_message.text = cleanName(m_text, kLongestMessage);
+		m_editor.writeMessage(m_message);
 	} else if (isKept && m_field != Field::None) {
 		const bool isName = m_field == Field::Name;
 		m_editor.setTexts(isName ? m_text : blueprint().name, isName ? blueprint().tip : m_text);
@@ -710,7 +784,7 @@ void EditorScreen::finishTyping(bool isKept) {
 // ---------------------------------------------------------------------------------------------
 
 void EditorScreen::handleText(const std::string& text) {
-	const std::size_t limit = m_field == Field::Name ? kNameLimit : m_field == Field::Tip ? kTipLimit : kLongestSign; // en bytes: con acentos caben menos letras
+	const std::size_t limit = m_field == Field::Name ? kNameLimit : m_field == Field::Tip ? kTipLimit : m_field == Field::Sign ? kLongestSign : kLongestMessage; // en bytes: con acentos caben menos letras
 	if (isTyping() && m_text.size() + text.size() <= limit) {
 		m_text += text;
 	}
@@ -769,6 +843,18 @@ void EditorScreen::handleKey(SDL_Scancode key, bool isCtrl, bool isShift) {
 		} else {
 			selectTool(static_cast<int>(Tool::Sign));
 		}
+		return;
+	}
+	if (key == SDL_SCANCODE_E) {
+		if (m_editor.tool == Tool::Trigger) {
+			m_editor.chooseNextOption();
+		} else {
+			selectTool(static_cast<int>(Tool::Trigger));
+		}
+		return;
+	}
+	if (key == SDL_SCANCODE_ESCAPE && m_editor.triggerCell >= 0) {
+		m_editor.triggerCell = -1; // a medio poner: se deja
 		return;
 	}
 	if (m_isInside && (key == SDL_SCANCODE_ESCAPE || key == SDL_SCANCODE_F)) {
@@ -880,20 +966,23 @@ Spot EditorScreen::spotAt(float x, float y) const {
 }
 
 void EditorScreen::pressMouse(float x, float y, bool isRight) {
-	const bool isWriting = m_field == Field::Sign;
+	const bool wasWriting = isWriting();
 	for (const Button& button : m_buttons) {
-		if (isWriting && !m_isInside && button.keepsText && button.rect.contains(x, y)) {
+		if (m_field == Field::Sign && !m_isInside && button.keepsText && button.rect.contains(x, y)) {
 			button.press();
 			return;
 		}
 	}
 	finishTyping(true); // pinchar fuera de un texto lo da por bueno
 	place(m_width);
-	if (isWriting) {
+	if (wasWriting) {
 		return; // y nada más: no se pone otro cartel donde se ha pinchado
 	}
-	if (m_isInside && m_editor.tool == Tool::Sign && !isRight) {
-		openSign(spotInside(false));
+	if (isRight && m_editor.triggerCell >= 0) {
+		m_editor.triggerCell = -1;
+		return;
+	}
+	if (m_isInside && !isRight && click(spotInside(false))) {
 		return;
 	}
 	if (m_isInside) {
@@ -924,9 +1013,7 @@ void EditorScreen::pressMouse(float x, float y, bool isRight) {
 	if (spot.cell >= 0) {
 		m_marks.hover = spot;
 		m_floor = blueprint().layout.cellOf(spot.cell)[1]; // en el 3D se puede pinchar en cualquier planta
-		if (m_editor.tool == Tool::Sign && !isRight) {
-			openSign(spot);
-		} else {
+		if (isRight || !click(spot)) {
 			m_editor.press(spot, isRight);
 		}
 	} else if (m_view.contains(x, y)) {
@@ -1033,6 +1120,7 @@ Scene EditorScreen::buildInside(double time, const Settings& settings) const {
 	Scene scene = buildPlayScene(*m_preview, {}, settings.view, settings.reflections, 0, time);
 	markUnfinished(scene);
 	markSounds(scene);
+	markTriggers(scene);
 	const Spot& spot = m_marks.hover;
 	if (spot.cell < 0) {
 		return scene;
@@ -1066,6 +1154,31 @@ void EditorScreen::markSigns(Scene& scene) const {
 			at[axisOf(sign.wall)] += signOf(sign.wall) * 0.34;
 			scene.addPoint(at, {color.r, color.g, color.b}, 0.2);
 		}
+	}
+}
+
+// Con su herramienta, los disparadores: un punto donde saltan y una línea hasta lo que hacen.
+void EditorScreen::markTriggers(Scene& scene) const {
+	const Maze& maze = blueprint().layout;
+	const auto toColor = [](const Rgba& color) { return Color3{color.r, color.g, color.b}; };
+	if (m_editor.tool != Tool::Trigger) {
+		return;
+	}
+	for (const TriggerPlan& trigger : blueprint().triggers) {
+		const Color3 color = toColor(palette::kEffects[static_cast<int>(trigger.effect)]);
+		const Vec3 from = centerOf(maze.cellOf(trigger.cell)) + Vec3{0, -0.2, 0};
+		Vec3 to = centerOf(maze.cellOf(trigger.target));
+		if (trigger.effect == Effect::Open) {
+			to[axisOf(trigger.direction)] += 0.5 * signOf(trigger.direction);
+		}
+		scene.addPoint(from, color, 0.16);
+		if (trigger.effect != Effect::Say) {
+			scene.addPoint(to, color, 0.1);
+			scene.addLine(from, to, color, 2.5);
+		}
+	}
+	if (m_editor.triggerCell >= 0) {
+		scene.addPoint(centerOf(maze.cellOf(m_editor.triggerCell)) + Vec3{0, -0.2, 0}, toColor(m_marks.triggerColor), 0.25);
 	}
 }
 
@@ -1135,6 +1248,7 @@ Scene EditorScreen::buildScene(double time, const Settings& settings) const {
 	addTrail(m_marks.route, palette::kGuard);
 	markSounds(scene);
 	markSigns(scene);
+	markTriggers(scene);
 	// Dónde acaba cada planta; la del plano, enmarcada, y la celda que se señala.
 	for (int floor = 1; floor < maze.size[1]; ++floor) {
 		scene.addBox({center[0], static_cast<double>(floor), center[2]}, {center[0], 0, center[2]}, palette::kFrame, 1);
@@ -1217,8 +1331,11 @@ void EditorScreen::drawButtons(Canvas& canvas) const {
 }
 
 void EditorScreen::drawOpenSign(Canvas& canvas, double time) const {
+	const std::string text = m_text + (std::fmod(time, 1.0) < 0.6 ? "|" : "");
 	if (m_field == Field::Sign) {
-		drawSign(canvas, m_editor.signKind, m_text + (std::fmod(time, 1.0) < 0.6 ? "|" : ""), kBottom - 24);
+		drawSign(canvas, m_editor.signKind, text, kBottom - 24);
+	} else if (m_field == Field::Message) {
+		drawMessage(canvas, text, kBottom - 24);
 	}
 }
 
@@ -1244,12 +1361,37 @@ void EditorScreen::drawField(Canvas& canvas, const Rect& rect, Field field, cons
 	canvas.drawText(canvas.shorten(isHint ? hint : text, size, room), size, rect.x + 10, rect.y + (rect.h - size * 1.35f) / 2, isHint ? palette::kTextOff : palette::kText);
 }
 
+// Lo que salta en esa celda y lo que pasa en ella porque ha saltado algo en otra.
+std::string EditorScreen::describeTriggers(int cell) const {
+	std::string text;
+	for (const TriggerPlan& trigger : blueprint().triggers) {
+		if (trigger.cell == cell || trigger.target == cell) {
+			text += (text.empty() ? "" : " · ") + std::string(nameCause(trigger.cause)) + " → " + nameEffect(trigger.effect);
+			text += trigger.effect == Effect::Say ? ": " + trigger.text : trigger.effect == Effect::Ring ? std::string(": ") + nameNoise(trigger.noise) : "";
+		}
+	}
+	return text;
+}
+
 std::string EditorScreen::helpText() const {
 	if (m_isInside && m_editor.tool == Tool::Passage) {
 		return tr("Click: open the wall, the floor or the ceiling in front of you · Right button: put a wall on that side of your cell");
 	}
 	if (m_field == Field::Sign) {
 		return tr("Write what the sign says · Enter: done · Esc: leave it as it was · With nothing written, it is removed");
+	}
+	if (m_field == Field::Message) {
+		return tr("Write the message · Enter: done · Esc: leave it as it was · With nothing written, it is removed");
+	}
+	if (m_editor.tool == Tool::Trigger && m_editor.triggerCell >= 0) {
+		return m_editor.effect == Effect::Open	   ? tr("Now click next to the wall that opens. If there isn't one, it is put there · Right button: leave it")
+			   : m_editor.effect == Effect::Appear ? tr("Now click on the guard who comes out. Until then, nobody will be there · Right button: leave it")
+												   : tr("Now click where it sounds · Right button: leave it");
+	}
+	if (m_editor.tool == Tool::Trigger) {
+		if (const std::string text = describeTriggers(m_marks.hover.cell); !text.empty()) {
+			return text;
+		}
 	}
 	if (const SignPlan* const sign = m_editor.tool == Tool::Sign && m_marks.hover.cell >= 0 ? findSign(blueprint(), m_marks.hover.cell, m_marks.hover.direction) : nullptr) {
 		return std::string(nameSign(sign->kind)) + ": " + sign->text;
@@ -1438,7 +1580,7 @@ std::string EditorScreen::describe() const {
 	text += " objetos=" + (plan.props ? std::to_string(plan.props->size()) : std::string("solos"));
 	text += " puertas=" + std::to_string(plan.doors.size()) + " oscuras=" + std::to_string(std::count(plan.lights.begin(), plan.lights.end(), Light::Dark)) + " linterna=" + std::to_string(plan.flashlight) + " niebla=" + std::to_string(std::count(plan.foggy.begin(), plan.foggy.end(), true)) + " gas=" + std::to_string(std::count_if(plan.gases.begin(), plan.gases.end(), [](Gas gas) { return gas != Gas::None; })) + " agua=" + std::to_string(std::count_if(plan.waters.begin(), plan.waters.end(), [](Water water) { return water != Water::None; }));
 	text += " sonidos=" + std::to_string(plan.sounds.size()) + " musica=" + std::to_string(static_cast<int>(plan.music)) + "/" + std::to_string(plan.song);
-	text += " carteles=" + std::to_string(plan.signs.size());
+	text += " carteles=" + std::to_string(plan.signs.size()) + " disparadores=" + std::to_string(plan.triggers.size());
 	text += " cambios=" + std::to_string(hasChanges()) + " fallos=" + std::to_string(m_problems.size()) + " nombre=" + plan.name;
 	return text;
 }

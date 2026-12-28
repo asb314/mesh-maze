@@ -55,6 +55,10 @@ void Spiderling::hide() {
 	m_dead = kLongAgo;
 }
 
+bool Spiderling::isAway() const {
+	return !m_isAlive && m_dead >= kLongAgo;
+}
+
 void Spiderling::comeAt(const Maze& layout, int cell) {
 	m_home = cell;
 	m_isAlive = true;

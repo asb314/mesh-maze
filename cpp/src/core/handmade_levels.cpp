@@ -3043,6 +3043,9 @@ fog 2
 ...........~~~~~....
 ...........~~~~~....
 
+triggers
+take 15,1,2 say There is nobody in the engine. Who is driving this train?
+
 objects
 crate 5,1,1 north 4
 crate 16,1,1 north 4
@@ -3287,6 +3290,9 @@ wind 2,8,2 8
 
 signs
 note 1,3,1 north I have left the key at the very top, next to the light. The keeper
+
+triggers
+take 3,8,3 sound 2,8,2 thunder
 
 objects
 barrel 1,1,1 north 6
@@ -3761,6 +3767,10 @@ ceiling 4
 ...........
 ...........
 ...........
+
+triggers
+take 6,4,4 say Four thousand years of silence have just ended
+take 6,4,4 sound 7,1,9 thunder
 
 objects
 vase 8,1,1 north 6
@@ -4721,6 +4731,9 @@ bell 12,4,6 16 sometimes
 signs
 board 3,1,2 north The gate is opened from the bell tower
 
+triggers
+take 12,4,6 sound 12,4,6 bell
+
 objects
 hay 10,1,10 south 5
 hay 12,1,9 north 2
@@ -5013,6 +5026,10 @@ dripping 7,1,6 8
 crickets 4,2,9 8
 wind 9,2,3 8
 bell 7,2,7 16 sometimes
+
+triggers
+take 1,2,2 sound 2,2,4 wind
+take 1,2,2 say A cold draft comes out from under the gravestones
 
 objects
 sconce 6,2,2 west 1
@@ -5856,6 +5873,9 @@ bell 10,4,1 16 sometimes
 
 signs
 plaque 6,1,10 north Silence. In the cloister we walk slowly
+
+triggers
+take 1,2,3 sound 10,4,1 bell
 
 objects
 shelf 11,1,5 south 2
@@ -9474,6 +9494,9 @@ wind 7,5,5 8
 signs
 plaque 9,5,3 south Cabins. Quiet: the night shift is asleep
 
+triggers
+take 7,6,3 sound 7,6,4 thunder
+
 objects
 lamp 9,5,3 up 1
 crate 4,4,2 east 4
@@ -10401,6 +10424,10 @@ machine 7,1,5 16
 
 signs
 plaque 1,1,6 north High voltage. Do not touch the cables
+
+triggers
+take 8,1,7 sound 5,2,5 machine
+take 8,2,6 sound 4,1,2 machine
 
 objects
 bush 3,1,1 east 1
@@ -11822,6 +11849,9 @@ wind 6,7,5 8
 signs
 plaque 8,7,3 east Military zone. No entry
 
+triggers
+take 1,1,5 say Launch codes removed. The base is about to be sealed
+
 objects
 lamp 9,7,3 up 1
 bush 5,7,1 north 6
@@ -12202,6 +12232,9 @@ ground 3
 
 sounds
 wind 5,3,6 8
+
+triggers
+fall 10,1,6 say The mountain goes quiet
 
 objects
 tree 3,2,1 north 1
@@ -12794,6 +12827,9 @@ bell 6,5,9 16 sometimes
 
 signs
 plaque 5,2,8 south The crypt is closed to visitors
+
+triggers
+take 5,1,5 sound 5,5,2 bell
 
 objects
 statue 8,4,4 south 1

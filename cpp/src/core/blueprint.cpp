@@ -257,7 +257,6 @@ Blueprint planToPlay(Blueprint blueprint) {
 	}
 	blueprint.guards.clear();
 	blueprint.cleverGuards = false;
-	std::erase_if(blueprint.doors, [](const DoorPlan& door) { return door.isAmbush; }); // detrás ya no espera nadie
 	const bool takesHearts = blueprint.takesHearts();
 	std::erase_if(blueprint.items, [&](const ItemPlan& item) {
 		switch (item.kind) {
@@ -273,6 +272,9 @@ Blueprint planToPlay(Blueprint blueprint) {
 			return false;
 		}
 	});
+	// Tampoco están los disparadores que esperaban algo de lo que se ha quitado, ni las paredes que se quedan sin nadie que las abra.
+	std::erase_if(blueprint.triggers, [&](const TriggerPlan& trigger) { return !fitsTrigger(blueprint, trigger); });
+	std::erase_if(blueprint.doors, [&](const DoorPlan& door) { return door.isAmbush && !findOpener(blueprint, door.cell, door.direction); });
 	return blueprint;
 }
 

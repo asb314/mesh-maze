@@ -521,7 +521,7 @@ void addMissiles(Scene& scene, const Session& session, double blend) {
 void addSpiderlings(Scene& scene, const Session& session, double blend, double time) {
 	for (std::size_t i = 0; i < session.spiderlings().size(); ++i) {
 		const Spiderling& spiderling = session.spiderlings()[i];
-		if (session.isHorde() && !spiderling.isAlive() && spiderling.secondsDead() > kHordeCorpseSeconds) {
+		if (!session.isInSight(spiderling)) {
 			continue;
 		}
 		const auto number = static_cast<double>(i);

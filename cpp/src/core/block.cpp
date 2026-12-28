@@ -41,7 +41,18 @@ void resetPassage(Blueprint& plan, int cell, int direction, bool isOpen) {
 	std::erase_if(plan.doors, [&](const DoorPlan& other) { return other.cell == door.cell && other.direction == door.direction; });
 }
 
-// Quita de esa celda todo lo que se copia, menos los pasos, las puertas, las paredes y las plataformas, que pasan por varias.
+// ¿Va ese disparador con el trozo que tiene esas celdas? Entero, y si no es de un vigilante, que no se copia.
+bool isCopied(const Maze& maze, const TriggerPlan& trigger, const std::function<bool(int)>& isInside) {
+	const bool isAboutGuard = trigger.cause == Cause::Fall || trigger.effect == Effect::Appear;
+	const bool hasWall = trigger.effect != Effect::Open || isInside(maze.neighborOf(trigger.target, trigger.direction));
+	return !isAboutGuard && hasWall && isInside(trigger.cell) && isInside(trigger.target);
+}
+
+void removeTriggers(Blueprint& plan, const std::function<bool(int)>& isInside) {
+	std::erase_if(plan.triggers, [&](const TriggerPlan& trigger) { return isCopied(plan.layout, trigger, isInside); });
+}
+
+// Quita de esa celda todo lo que se copia, menos los pasos, las puertas, las paredes, las plataformas y los disparadores, que pasan por varias.
 void emptyCell(Blueprint& plan, int cell) {
 	const auto isHere = [cell](const auto& thing) { return thing.cell == cell; };
 	plan.lights[cell] = Light::Lit;
@@ -84,6 +95,7 @@ void transfer(const Blueprint& from, Blueprint& to, const Placement& place) {
 		const std::vector<int> row = listRow(to.layout, raft);
 		return std::all_of(row.begin(), row.end(), [&](int cell) { return std::find(cells.begin(), cells.end(), cell) != cells.end(); });
 	});
+	removeTriggers(to, [&](int cell) { return cell >= 0 && std::find(cells.begin(), cells.end(), cell) != cells.end(); });
 
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
 		const int there = cells[cell];
@@ -161,6 +173,21 @@ void transfer(const Blueprint& from, Blueprint& to, const Placement& place) {
 			to.signs.push_back(sign);
 		}
 	}
+	for (TriggerPlan trigger : from.triggers) {
+		if (!isCopied(maze, trigger, [&](int cell) { return placeOf(cell) >= 0; })) {
+			continue;
+		}
+		trigger.cell = cells[trigger.cell];
+		trigger.target = cells[trigger.target];
+		if (trigger.effect == Effect::Open) {
+			const DoorPlan wall = doorAt(to.layout, trigger.target, place.directions[trigger.direction]);
+			trigger.target = wall.cell;
+			trigger.direction = wall.direction;
+		}
+		if (hasRoomFor(to, trigger)) {
+			to.triggers.push_back(trigger);
+		}
+	}
 	if (from.props && to.props) { // si se ponen solos, ya saldrán
 		for (Prop prop : *from.props) {
 			if (placeOf(prop.cell) >= 0) {
@@ -219,6 +246,7 @@ void pasteBlock(Blueprint& plan, const Blueprint& block, const Cell& corner) {
 }
 
 void wipeBlock(Blueprint& plan, const BlockArea& area) {
+	removeTriggers(plan, [&](int cell) { return cell >= 0 && area.contains(plan.layout.cellOf(cell)); });
 	std::erase_if(plan.rafts, [&](const RaftPlan& raft) {
 		const std::vector<int> row = listRow(plan.layout, raft);
 		return std::any_of(row.begin(), row.end(), [&](int cell) { return area.contains(plan.layout.cellOf(cell)); });

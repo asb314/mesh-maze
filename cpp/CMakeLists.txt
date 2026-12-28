@@ -20,6 +20,7 @@ add_library(mesh_maze_core STATIC
 	src/core/movement.cpp
 	src/core/difficulty.cpp
 	src/core/sign.cpp
+	src/core/trigger.cpp
 	src/core/skill.cpp
 	src/core/traveler.cpp
 	src/core/ghost.cpp
@@ -205,6 +206,7 @@ add_executable(mesh_maze_tests
 	tests/fragile_tests.cpp
 	tests/music_tests.cpp
 	tests/sign_tests.cpp
+	tests/trigger_tests.cpp
 	tests/soundscape_tests.cpp
 	tests/video_tests.cpp
 	src/audio/calm_tune.cpp

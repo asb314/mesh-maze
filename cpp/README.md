@@ -572,6 +572,7 @@ the maze is 2D.
 | `B` | Copy, paste | dragging chooses a [piece of the floor](#copying-and-pasting) | forgets it, or stops pasting |
 | `N` | Sounds, music | puts a [sound](#sounds-and-music) in the cell, or moves it by dragging; with "Zone" and "Music", also by dragging, what is heard all over some cells and which music plays in them | removes it |
 | `T` | Signs | opens the text of a [sign](#signs-and-notes) on the wall next to it, to write it or change it | removes it |
+| `E` | Triggers | with two clicks, [something happens](#triggers) when something else does: first the cell where it goes off, and then what it acts on | removes the ones of the cell or, if there are none, the ones that act on it |
 
 Pressing the key of the current tool again goes to its next option: the next wall, object, door color, weapon...
 
@@ -664,6 +665,38 @@ is no wall, it goes on a post.
 In the game, what it says appears on the screen while you stand in front of it. Up to 40 signs, of 160 letters each. Like the
 [sounds](#sounds-and-music), they don't change the records of the level. Some of [the levels drawn by hand](#the-levels-drawn-by-hand) have one too.
 
+#### Triggers
+
+With the `E` tool, something happens when something else does, as in the editors of DOOM and Quake. On the left you choose both things; then you
+click the cell where it goes off and, after it, what it acts on.
+
+| When... | |
+| --- | --- |
+| Someone steps here | a player goes into the cell. In the cell of the start, on beginning to walk |
+| Something is taken | a player takes what is in the cell: a crystal, a key, a weapon, the idol, a trapped person... or pulls its lever, or hits its target |
+| The guard falls | the guard who starts in the cell is brought down |
+
+| ...this happens | |
+| --- | --- |
+| A wall opens | a wall like the ones of the [ambushes](#ambushes). Click next to it: if it is a plain wall, it becomes one of these. Up to 6 |
+| A guard comes | the guard who starts in that cell is not there until then, and goes to where the player is. It doesn't come out on top of anybody |
+| A sound | one of the [sounds](#sounds-and-music), once, loud enough to be heard from anywhere |
+| A message | a text of up to 160 letters, on the screen of everybody. You write it after the first click |
+
+The threads between the cells only show with this tool. Nothing of it is seen in the game. Each trigger goes off only once in each game, and there can
+be up to 40. When you move a guard or a key, its triggers go along.
+
+- The way to the exit can go through a wall that opens like this: the hint, the arrows and the test flight know where to go first. The editor warns if
+  the cell of its trigger can't be reached. A wall that waits for a guard to fall can't be in the only way, since you may not be able to bring it down.
+- In Stroll there are no guards, and the triggers about them go away. A wall that only a guard would open is left open.
+- [The colossus](#the-colossus) can be the one who comes: the exit is open until then, and closes until it falls.
+- When you copy a piece of the level, its triggers go with it if both cells are in it; the ones about guards don't, as the guards are not copied.
+- In a match against each other there are no triggers.
+- Sounds and messages don't change the records of the level; walls and guards do.
+
+Some of [the levels drawn by hand](#the-levels-drawn-by-hand) have one: a bell rings when you take a key, or a storm breaks. What a trigger is, is in `src/core/trigger.h`,
+and what it does in the game, in `fire` and `stepTriggers` (`src/core/session.cpp`).
+
 ### My levels
 
 Each level of your own is a text file in `%APPDATA%\Mesh Maze\levels`. The first time, there is an example. If
@@ -741,7 +774,7 @@ floor 2
 - `?`: a secret door, in the gap of a wall. The exit and the keys must be reachable without it.
 - `%`: a cracked wall. The same goes for it, and it needs a rocket launcher in the level, or a barrel in
   one of the two cells it separates or in the next one.
-- `&`: an [ambush](#ambushes), also in the gap of a wall. The nearest thing to take opens it; put a guard behind.
+- `&`: an [ambush](#ambushes), also in the gap of a wall. The nearest thing to take opens it, or its [trigger](#triggers) if it has one; put a guard behind.
 - `=`: a window, and `:`, one without glass, in place of a wall: `+-=-+`, or `=` instead of `|`. In the outer walls they show
   the landscape.
 - `<` `>` `v`, and `^` in the gap of a wall: a [nail trap](#nail-traps), and the way it shoots. In the outer walls, inwards.
@@ -782,6 +815,8 @@ floor 2
   `t` thunder, `v` waves, `d` dripping, `m` machine, `k` clock, `b` bell, `i` birds, `c` crickets and `.` nothing.
 - For the [signs](#signs-and-notes), a `signs` block with one per line: `board 3,1,2 north Beware of the spider` is the kind (`board`, `note` or
   `plaque`), the cell, the wall and what it says.
+- For the [triggers](#triggers), a `triggers` block with one per line: when (`step`, `take` or `fall`) and in which cell, and then what happens:
+  `step 3,1,2 open 5,1,2 north`, `take 3,1,2 appear 5,1,4`, `fall 3,1,2 sound 5,1,4 bell` or `step 3,1,2 say Run!`.
 - `music: doom 3`, a line above the drawing, is the [music](#sounds-and-music) of the level: `heavy`, `thrash`, `doom`, `calm` or `silence` and, if you
   want, which song. For another one in some cells, a `music 1` block per floor: `h`, `t`, `d`, `c`, `s`, and `.` for the one of the level.
 - To place the harmless characters yourself, a `characters` block with one per line: `robot 3,1,2` is the kind and the
@@ -793,7 +828,7 @@ If something is written wrong, the game says what and on which line. It also war
 finished.
 
 The record of a level of your own goes with its content: if you change the level, it starts from zero; if you
-only change its name, its author, its tip, its signs or what is heard in it, it does not.
+only change its name, its author, its tip, its signs, its messages or what is heard in it, it does not.
 
 ### Darkness and the flashlight
 
@@ -1550,6 +1585,7 @@ three guards in all). In random mazes with locked doors, you never have to walk 
 - It opens only once, and stays open. If you get caught, whoever was behind it goes back there.
 - They do not count as secrets. The map shows them in dark red once they have opened.
 - The editor warns about one that never opens: there is nothing to take, or it is behind another ambush that waits for this one.
+- With a [trigger](#triggers), you choose what opens it: another thing, a cell or a guard that falls.
 
 What opens each one, and where they go in random mazes, is in `src/core/ambush.cpp`; how they open, in `spring`
 (`src/core/session.cpp`).

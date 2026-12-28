@@ -46,7 +46,16 @@ bool canOpen(const Blueprint& blueprint, const Maze& maze, const std::vector<int
 	return std::any_of(aims.begin(), aims.end(), isReached);
 }
 
-// A qué distancia está cada celda, cogiendo por el camino todas las llaves que se pueda. Las puertas que
+// Deja abiertas, o cerradas, las paredes que seguro que abre un disparador cuando se llega a su celda.
+void setOpeners(const Blueprint& blueprint, Maze& maze, bool areOpen) {
+	for (const TriggerPlan& trigger : blueprint.triggers) {
+		if (trigger.effect == Effect::Open && isSure(trigger)) {
+			setLink(maze, trigger.target, trigger.direction, areOpen);
+		}
+	}
+}
+
+// A qué distancia está cada celda, cogiendo por el camino todas las llaves que se pueda. Las puertas y esas paredes que
 // siguen cerradas al final se quedan en `maze` como pared.
 std::vector<int> stepsWithKeys(const Blueprint& blueprint, Maze& maze) {
 	std::array<bool, kMaxDoors> isOpen = {};
@@ -55,6 +64,7 @@ std::vector<int> stepsWithKeys(const Blueprint& blueprint, Maze& maze) {
 			setLink(maze, lock.cell, lock.direction, false);
 		}
 	}
+	setOpeners(blueprint, maze, false);
 	while (true) {
 		const std::vector<int> steps = stepsFrom(maze, maze.start);
 		bool hasChanged = false;
@@ -64,6 +74,12 @@ std::vector<int> stepsWithKeys(const Blueprint& blueprint, Maze& maze) {
 				isOpen[color] = true;
 				hasChanged = true;
 				setLink(maze, lock.cell, lock.direction, true);
+			}
+		}
+		for (const TriggerPlan& trigger : blueprint.triggers) {
+			if (trigger.effect == Effect::Open && isSure(trigger) && steps[trigger.cell] < kUnreachable && !maze.hasLink(trigger.target, trigger.direction)) {
+				hasChanged = true;
+				setLink(maze, trigger.target, trigger.direction, true);
 			}
 		}
 		if (!hasChanged) {
@@ -85,7 +101,8 @@ std::vector<DoorPlan> closeStuckAmbushes(const Blueprint& blueprint, Maze& maze)
 		Maze withKeys = maze;
 		const std::vector<int> steps = stepsWithKeys(blueprint, withKeys);
 		hasChanged = std::erase_if(stuck, [&](const DoorPlan& door) {
-			const int trigger = triggerOf(blueprint, door);
+			const TriggerPlan* const opener = findOpener(blueprint, door.cell, door.direction);
+			const int trigger = opener ? opener->cell : triggerOf(blueprint, door);
 			const bool opens = trigger >= 0 && steps[trigger] < kUnreachable;
 			if (opens) {
 				setLink(maze, door.cell, door.direction, true);
@@ -149,6 +166,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	Maze tunnels = roads; // y las arañas
 	closeLows(roads, blueprint);
 	Maze layout = ground;
+	setOpeners(blueprint, layout, true); // estas no son un secreto: se abren al pasar por donde sea
 	openTeleports(layout, blueprint);
 	const std::vector<int> steps = stepsFrom(layout, layout.start);
 	Maze withKeys = layout;
@@ -176,6 +194,17 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		serious.push_back({true, tr("The only way to the exit is through a secret door or an ambush"), layout.exit});
 	} else if (steps[layout.exit] == kUnreachable) {
 		serious.push_back({true, tr("There is no way from the start to the exit"), layout.exit});
+	} else if (reachable[layout.exit] == kUnreachable) {
+		const auto stuck = std::find_if(blueprint.triggers.begin(), blueprint.triggers.end(), [&](const TriggerPlan& trigger) {
+			return trigger.effect == Effect::Open && isSure(trigger) && reachable[trigger.cell] == kUnreachable;
+		});
+		if (stuck != blueprint.triggers.end()) {
+			serious.push_back({true, tr("A wall of the way to the exit never opens: the cell of its trigger can't be reached"), stuck->cell});
+		}
+	}
+	const auto lonely = std::find_if(blueprint.triggers.begin(), blueprint.triggers.end(), [&](const TriggerPlan& trigger) { return withLuck[trigger.cell] == kUnreachable; });
+	if (lonely != blueprint.triggers.end()) {
+		minor.push_back({false, tr("There is a trigger that nobody can set off: its cell can't be reached"), lonely->cell});
 	}
 
 	if (const int secret = blueprint.secretExit; secret >= 0) {
@@ -352,8 +381,9 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		}
 	}
 
-	if (!stuckAmbushes.empty()) {
-		const DoorPlan& door = stuckAmbushes[0];
+	const auto unexplained = std::find_if(stuckAmbushes.begin(), stuckAmbushes.end(), [&](const DoorPlan& door) { return !findOpener(blueprint, door.cell, door.direction); });
+	if (unexplained != stuckAmbushes.end()) {
+		const DoorPlan& door = *unexplained;
 		const char* reason = triggerOf(blueprint, door) < 0 ? tr("There is an ambush wall, but nothing to take that would open it") : tr("There is an ambush wall that never opens: what would open it can't be reached");
 		minor.push_back({false, reason, door.cell});
 	}
@@ -399,7 +429,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			minor.push_back({false, tr("Guard {} is under water, and guards don't swim", number), guard.cell});
 			continue;
 		}
-		if (steps[guard.cell] <= 2) {
+		if (steps[guard.cell] <= 2 && !isAwaited(blueprint, guard.cell)) {
 			minor.push_back({false, tr("Guard {} is too close to the start", number), guard.cell});
 		}
 		if (guard.patrol == Patrol::Still && !canFight && !blueprint.hasItem(ItemKind::Bottles) && steps[layout.exit] < kUnreachable && guard.cell != layout.exit && !canAvoid(layout, guard.cell)) {

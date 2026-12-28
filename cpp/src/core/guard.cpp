@@ -116,6 +116,10 @@ void Guard::hide() {
 	m_dead = kLongAgo;
 }
 
+bool Guard::isAway() const {
+	return !isAlive() && m_dead >= kLongAgo;
+}
+
 void Guard::comeAt(const Maze& maze, int cell) {
 	m_home = cell;
 	m_zone = {cell};

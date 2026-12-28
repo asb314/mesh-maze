@@ -215,6 +215,15 @@ inline constexpr Rgba kSignMarks[] = { // y para distinguirlos en el editor
 };
 static_assert(std::size(kSigns) == kSignKindCount && std::size(kSignInks) == kSignKindCount && std::size(kSignMarks) == kSignKindCount);
 
+// Lo que hacen los disparadores, en el orden de Effect. En el editor.
+inline constexpr Rgba kEffects[] = {
+	{1.0f, 0.42f, 0.55f},
+	{1.0f, 0.5f, 0.2f},
+	{0.3f, 0.85f, 0.95f},
+	{0.95f, 0.9f, 0.7f},
+};
+static_assert(std::size(kEffects) == kEffectCount);
+
 // Los sonidos de un nivel, en el orden de Noise, y sus músicas, en el de Tune. En el editor.
 inline constexpr Rgba kNoises[] = {
 	{0.3f, 0.33f, 0.4f},

@@ -23,6 +23,7 @@ public:
 	void showHurt(Harm harm);	// le ha quitado corazones
 	void showPartner(const std::string& name) { m_partner = name; } // de quién habla Harm::Partner
 	void showAmbush();
+	void showWall(); // un disparador ha abierto una pared
 	void showCrack();			   // ha empujado una pared agrietada
 	void showFlashlight(); // acaba de coger la linterna
 	void showSecret();	   // ha encontrado una puerta secreta
@@ -44,7 +45,7 @@ public:
 	void update(double seconds, const Session& session);
 
 	// `tip` es el consejo del nivel, ya en el idioma del jugador; vacío, si no tiene.
-	void draw(Canvas& canvas, const Session& session, const std::string& tip, const ControlNames& names) const;
+	void draw(Canvas& canvas, const Session& session, const std::string& tip, const ControlNames& names, float bottom) const;
 	// Va aparte, arriba, porque también sale en el mapa.
 	void drawNews(Canvas& canvas) const;
 
@@ -83,6 +84,7 @@ private:
 	bool m_hasDrifted = false;
 	double m_crackLeft = 0;
 	double m_ambushLeft = 0;
+	double m_wallLeft = 0;
 	double m_flashlightLeft = 0;
 	double m_secretLeft = 0;
 	double m_weaponLeft = 0;

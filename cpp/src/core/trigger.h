@@ -1,0 +1,66 @@
+#pragma once
+
+#include "core/maze.h"
+#include "core/soundscape.h"
+
+#include <cstdint>
+#include <string>
+
+namespace meshmaze {
+
+struct Blueprint;
+
+// Los disparadores, como los de los editores de DOOM y de Quake: cuando pasa algo en una celda, pasa otra cosa, ahí o en otro sitio. Los pone
+// quien hace el nivel, no se ven, y cada uno salta una sola vez.
+
+// Cuándo: alguien entra en la celda, coge lo que hay en ella (o tira de su palanca), o cae el vigilante que empieza ahí.
+enum class Cause : std::uint8_t { Step, Take, Fall }; // en el orden de sus nombres, en blueprint_text.cpp
+inline constexpr int kCauseCount = 3;
+
+// Y qué: se abre una pared de las que se abren solas (ambush.h), sale un vigilante que hasta entonces no estaba, suena algo o se lee un mensaje.
+enum class Effect : std::uint8_t { Open, Appear, Ring, Say }; // también en el orden de sus nombres
+inline constexpr int kEffectCount = 4;
+
+const char* nameCause(Cause cause);
+const char* nameEffect(Effect effect);
+
+struct TriggerPlan {
+	Cause cause = Cause::Step;
+	int cell = 0;
+	Effect effect = Effect::Open;
+	int target = 0;		  // la celda de lo que pasa; la de un mensaje es la misma
+	int direction = East; // con Open, en qué lado de `target` está la pared, dicho como en doorAt
+	Noise noise = Noise::None; // con Ring
+	std::string text = {};	   // con Say
+
+	bool operator==(const TriggerPlan&) const = default;
+};
+inline constexpr int kMaxTriggers = 40;
+inline constexpr int kMaxTriggerWalls = 6; // las paredes que pueden abrir: al buscar el camino cuentan como las puertas de color
+inline constexpr int kLongestMessage = 160; // en letras
+
+// ¿Puede pasar eso en esa celda? Hace falta que haya algo que coger, o un vigilante.
+bool fitsCause(const Blueprint& blueprint, Cause cause, int cell);
+// ¿Tiene todo lo que nombra? El sitio, y la pared o el vigilante.
+bool fitsTrigger(const Blueprint& blueprint, const TriggerPlan& trigger);
+// ¿Cabe uno más? No, si ya hay muchos o si a esa pared ya la abre otro.
+bool hasRoomFor(const Blueprint& blueprint, const TriggerPlan& trigger);
+
+// El que abre la pared de ese lado de esa celda, dicho como en doorAt; o nullptr.
+const TriggerPlan* findOpener(const Blueprint& blueprint, int cell, int direction);
+// ¿Seguro que salta, si se llega a su celda? A un vigilante no siempre se lo puede derribar.
+inline bool isSure(const TriggerPlan& trigger) { return trigger.cause != Cause::Fall; }
+// ¿Espera el vigilante de esa celda a que lo llame uno?
+bool isAwaited(const Blueprint& blueprint, int guardCell);
+
+// Uno durante la partida.
+struct Trigger {
+	TriggerPlan plan;
+	bool isSprung = false;
+	double age = 0; // segundos desde que ha saltado
+};
+
+// Lo que dura un mensaje en la pantalla: lo que se tarda en leerlo.
+double messageSeconds(const std::string& text);
+
+} // namespace meshmaze

@@ -40,7 +40,11 @@ double noisePowerAt(const SoundPlan& sound, double seconds) {
 	const double own = std::fmod(sound.cell * 0.618034, 1.0); // de 0 a 1, distinto en cada celda
 	const double turn = kRareSeconds + kShortestPause + kPauseSpread * own;
 	const double time = std::fmod(seconds + own * turn, turn);
-	return std::clamp((kRareSeconds - time) / kFadeSeconds, 0.0, 1.0);
+	return noiseTailAt(time);
+}
+
+double noiseTailAt(double seconds) {
+	return std::clamp((kRareSeconds - seconds) / kFadeSeconds, 0.0, 1.0);
 }
 
 } // namespace meshmaze

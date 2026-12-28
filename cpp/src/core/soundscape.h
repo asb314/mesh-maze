@@ -40,5 +40,7 @@ inline constexpr int kLongestReach = 40;
 
 // Con qué fuerza suena en ese momento, de 0 a 1. El que suena de vez en cuando está unos segundos y se calla un rato, cada uno a su ritmo.
 double noisePowerAt(const SoundPlan& sound, double seconds);
+// Y el que suena una sola vez, a los segundos de empezar.
+double noiseTailAt(double seconds);
 
 } // namespace meshmaze

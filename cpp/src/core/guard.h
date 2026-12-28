@@ -61,8 +61,10 @@ public:
 	void reset(const Maze& maze);
 	// El que había caído se levanta en su sitio, como nuevo.
 	void rise(const Maze& maze);
-	// Aguantando oleadas (horde.h), espera fuera hasta que le toca; y entonces sale en esa celda, que pasa a ser su sitio.
+	// Aguantando oleadas (horde.h), espera fuera hasta que le toca; y entonces sale en esa celda, que pasa a ser su sitio. También el que
+	// llama un disparador (trigger.h), que sale en el suyo.
 	void hide();
+	bool isAway() const; // todavía no ha salido
 	void comeAt(const Maze& maze, int cell);
 	// Ha oído un disparo en esa celda: si no tiene nada mejor que hacer, va a ver.
 	void hear(const Maze& layout, int cell);

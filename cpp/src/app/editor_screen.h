@@ -74,7 +74,7 @@ public:
 	std::string describe() const;
 
 private:
-	enum class Field { None, Name, Tip, Sign };
+	enum class Field { None, Name, Tip, Sign, Message };
 
 	struct Button {
 		Rect rect;
@@ -91,6 +91,7 @@ private:
 	void placeTools();
 	void placeToolOptions(float x, float y, float width);
 	void placeSoundOptions(float x, float y, float width);
+	void placeTriggerOptions(float x, float y, float width);
 	void placeSettings(float x, float y, float width);
 	void selectTool(int tool);
 	void selectFloor(int floor);
@@ -103,6 +104,7 @@ private:
 	void markUnfinished(Scene& scene) const;
 	void markSounds(Scene& scene) const;
 	void markSigns(Scene& scene) const;
+	void markTriggers(Scene& scene) const;
 	const SoundPlan* findSound(int cell) const; // el de esa celda, o nullptr
 	void showCell(int cell);
 	void showNextProblem();
@@ -110,6 +112,8 @@ private:
 	void requestFlight();
 	void startTyping(Field field);
 	void openSign(const Spot& spot);
+	void clickTrigger(const Spot& spot);
+	bool click(const Spot& spot);
 	void finishTyping(bool isKept);
 	void notify(const std::string& text, const Rgba& color);
 	Camera viewCamera() const;
@@ -117,8 +121,10 @@ private:
 	int pickCell(float x, float y) const;
 	void refresh();
 	void fillMarks(PlanView::Marks& marks, const Blueprint& plan) const;
+	bool isWriting() const { return m_field == Field::Sign || m_field == Field::Message; } // algo que se leerá en la partida
 	bool isPlacingBlock() const { return m_editor.isPasting() && m_marks.hover.cell >= 0; }
 	std::string helpText() const;
+	std::string describeTriggers(int cell) const;
 	void drawButtons(Canvas& canvas) const;
 	void drawStatus(Canvas& canvas, double time);
 	void drawOpenSign(Canvas& canvas, double time) const;
@@ -155,6 +161,7 @@ private:
 	Field m_field = Field::None;
 	std::string m_text; // lo que se está escribiendo
 	SignPlan m_sign;	// y, con Field::Sign, en qué cartel
+	TriggerPlan m_message; // o, con Field::Message, en qué mensaje
 	std::string m_notice;
 	Rgba m_noticeColor = {1, 1, 1};
 	double m_noticeUntil = 0;

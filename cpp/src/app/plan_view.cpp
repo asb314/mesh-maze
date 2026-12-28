@@ -178,6 +178,7 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 	if (marks.selection) {
 		drawSelection(canvas, maze, floor, *marks.selection);
 	}
+	drawTriggers(canvas, plan, floor, marks);
 	drawHover(canvas, maze, floor, marks);
 }
 
@@ -384,6 +385,82 @@ void PlanView::drawSigns(Canvas& canvas, const Blueprint& plan, int floor, const
 		for (const float part : {0.32f, 0.62f}) {
 			canvas.fillRect(isSide ? Rect{box.x + box.w * part, box.y + box.h * 0.2f, 1.5f, box.h * 0.6f} : Rect{box.x + box.w * 0.2f, box.y + box.h * part, box.w * 0.6f, 1.5f}, ink);
 		}
+	}
+}
+
+// De una celda a otra de la misma planta, o a uno de sus lados si `side` no es -1: primero a lo ancho y después al fondo, con una punta en
+// el medio.
+void PlanView::drawThread(Canvas& canvas, const Cell& from, const Cell& to, int side, const Rgba& color) const {
+	const float half = m_side / 2;
+	const float reach = side < 0 ? 0 : signOf(side) * half;
+	const float startX = rectOf(from).x + half;
+	const float startY = rectOf(from).y + half;
+	const float endX = rectOf(to).x + half + (side >= 0 && axisOf(side) == 0 ? reach : 0);
+	const float endY = rectOf(to).y + half + (side >= 0 && axisOf(side) == 2 ? reach : 0);
+	const float wide = std::abs(endX - startX);
+	const float deep = std::abs(endY - startY);
+	const float thick = std::max(2.0f, m_side * 0.05f);
+	const float size = m_side * 0.17f;
+	if (wide > 1) {
+		canvas.fillRect({std::min(startX, endX) - thick / 2, startY - thick / 2, wide + thick, thick}, color, thick / 2);
+	}
+	if (deep > 1) {
+		canvas.fillRect({endX - thick / 2, std::min(startY, endY) - thick / 2, thick, deep + thick}, color, thick / 2);
+		canvas.fillArrow(endX, (startY + endY) / 2, size, 0, endY > startY ? 1.0f : -1.0f, color);
+	} else if (wide > 1) {
+		canvas.fillArrow((startX + endX) / 2, startY, size, endX > startX ? 1.0f : -1.0f, 0, color);
+	}
+}
+
+// Solo en el editor: arriba a la derecha de la celda en la que salta, un cuadro con lo que lo hace saltar, del color de lo que pasa. Con su
+// herramienta, un hilo lo une con lo que pasa, que se marca también; si es en otra planta, va el número de la planta.
+void PlanView::drawTriggers(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const {
+	if (marks.session) {
+		return;
+	}
+	const Maze& maze = plan.layout;
+	if (marks.triggerCell >= 0 && maze.cellOf(marks.triggerCell)[1] == floor) {
+		Rgba color = marks.triggerColor;
+		color.a = 0.3f;
+		canvas.fillRect(rectOf(maze.cellOf(marks.triggerCell)), color, 4);
+		if (marks.hover.cell >= 0 && maze.cellOf(marks.hover.cell)[1] == floor) {
+			drawThread(canvas, maze.cellOf(marks.triggerCell), maze.cellOf(marks.hover.cell), marks.hover.direction, marks.triggerColor);
+		}
+	}
+	std::vector<int> counts(maze.cellCount(), 0); // los que ya se han dibujado en cada celda
+	for (const TriggerPlan& trigger : plan.triggers) {
+		const Cell from = maze.cellOf(trigger.cell);
+		const Cell to = maze.cellOf(trigger.target);
+		Rgba color = palette::kEffects[static_cast<int>(trigger.effect)];
+		color.a = marks.areTriggersBright ? 1 : 0.5f;
+		if (marks.areTriggersBright && to[1] == floor && trigger.effect != Effect::Say) {
+			if (from[1] == floor) {
+				drawThread(canvas, from, to, trigger.effect == Effect::Open ? trigger.direction : -1, color);
+			}
+			const Rect rect = rectOf(to);
+			if (trigger.effect == Effect::Open) {
+				canvas.fillRect(sideOf(to, trigger.direction, 0.9f, std::max(4.0f, m_side * 0.16f)), color, 2);
+			} else if (trigger.effect == Effect::Ring) {
+				canvas.drawTextIn(rect, "♪", m_side * 0.55f, color);
+			} else {
+				const float size = m_side * 0.72f;
+				Rgba halo = color;
+				halo.a = 0.35f;
+				canvas.fillRect({rect.x + (m_side - size) / 2, rect.y + (m_side - size) / 2, size, size}, halo, size / 2);
+			}
+		}
+		if (from[1] != floor) {
+			continue;
+		}
+		constexpr const char* kMarks[] = {"↓", "+", "×"}; // en el orden de Cause
+		static_assert(std::size(kMarks) == kCauseCount);
+		const float size = m_side * (marks.areTriggersBright ? 0.34f : 0.24f);
+		const Rect rect = rectOf(from);
+		const Rect box = {rect.x + m_side * 0.95f - size - static_cast<float>(counts[trigger.cell]++ % 3) * (size * 0.8f), rect.y + m_side * 0.05f, size, size};
+		canvas.fillRect(box, color, 3);
+		canvas.fillRect({box.x + 1.5f, box.y + 1.5f, box.w - 3, box.h - 3}, palette::kDark, 2);
+		const bool isFar = marks.areTriggersBright && to[1] != floor;
+		canvas.drawTextIn(box, isFar ? std::to_string(to[1] + 1) : kMarks[static_cast<int>(trigger.cause)], size * 0.8f, color);
 	}
 }
 

@@ -329,6 +329,9 @@ void App::prepareSession(const Blueprint& blueprint, int players, int me, const 
 	for (const Noise noise : blueprint.ambiences) {
 		m_sounds.prepare(noise);
 	}
+	for (const TriggerPlan& trigger : blueprint.triggers) {
+		m_sounds.prepare(trigger.noise);
+	}
 	raiseWalls(*m_session);
 	m_raisedRevision = -1;
 	m_mapLook = {0.55, mapPitchFor(m_session->maze())};
@@ -542,6 +545,13 @@ void App::playEvents(double seconds) {
 		case GameEvent::AmbushSprung:
 			m_sounds.play(Sound::Ambush);
 			m_notices.showAmbush();
+			break;
+		case GameEvent::WallOpened:
+			m_sounds.play(Sound::Secret);
+			m_notices.showWall();
+			break;
+		case GameEvent::GuardCame:
+			m_sounds.play(Sound::Ambush);
 			break;
 		case GameEvent::WallPushed:
 			m_sounds.play(Sound::Push);
@@ -1999,10 +2009,16 @@ void App::updateSign(double seconds) {
 void App::drawNotices() {
 	const std::string& tip = m_session->blueprint().tip;
 	const bool isOurs = m_origin == Origin::Campaign || m_origin == Origin::Horde || m_replay || isInCompany(); // los de los niveles propios, tal como estén escritos
-	if (m_sign && m_signShare > 0) {
-		drawSign(m_canvas, m_sign->kind, isOurs ? tr(m_sign->text) : m_sign->text, 640, static_cast<float>(m_signShare));
+	float bottom = 640; // hasta dónde pueden llegar los avisos: van encima de lo que se esté leyendo
+	if (const Trigger* const message = m_session->message()) { // tapa el cartel que se estuviera leyendo
+		constexpr double kFade = 0.3;
+		const std::string& text = message->plan.text;
+		const double share = std::min(message->age, messageSeconds(text) - message->age) / kFade;
+		bottom = drawMessage(m_canvas, isOurs ? tr(text) : text, bottom, static_cast<float>(std::clamp(share, 0.0, 1.0)));
+	} else if (m_sign && m_signShare > 0) {
+		bottom = drawSign(m_canvas, m_sign->kind, isOurs ? tr(m_sign->text) : m_sign->text, bottom, static_cast<float>(m_signShare));
 	}
-	m_notices.draw(m_canvas, *m_session, isOurs ? tr(tip) : tip, controlNames());
+	m_notices.draw(m_canvas, *m_session, isOurs ? tr(tip) : tip, controlNames(), bottom);
 	m_notices.drawNews(m_canvas);
 	if (isInCompany() && !m_session->isFinished() && m_session->watched() != m_company->game()->me()) {
 		drawNotice(m_canvas, tr("You are out until the next wave. This is what {} sees", nameInGame(m_session->watched())), 120);

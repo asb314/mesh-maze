@@ -99,6 +99,8 @@ constexpr const char* kSoundLegend =
 	"# sounds: wind, rain, thunder, waves, dripping, machine, clock, bell, birds or crickets; its cell (column, floor, row), from how many steps it is heard and, if it only sounds now and then, 'sometimes'.\n";
 constexpr const char* kAmbienceLegend = "# ambience: what is heard all over a cell: w wind, r rain, t thunder, v waves, d dripping, m machine, k clock, b bell, i birds, c crickets; . nothing.\n";
 constexpr const char* kSignLegend = "# signs: board, note or plaque; its cell (column, floor, row), its wall (north, south, east or west) and what it says.\n";
+constexpr const char* kTriggerLegend =
+	"# triggers: step, take or fall, and in which cell (column, floor, row); then, once: 'open' a wall like & (its cell and its side), 'appear' the guard of a cell, 'sound' one of the sounds in a cell, or 'say' a message.\n";
 constexpr const char* kLandLegend = "# land: meadow, coast, farm, jungle or snow: what the fields and the landscape are like. Without it, meadow.\n";
 constexpr const char* kLandNames[] = {"meadow", "coast", "farm", "jungle", "snow"}; // en el orden de Land
 static_assert(std::size(kLandNames) == kLandCount);
@@ -136,6 +138,10 @@ static_assert(std::size(kNoiseLetters) == kNoiseCount);
 constexpr const char* kRareMark = "sometimes";
 constexpr const char* kSignNames[] = {"board", "note", "plaque"}; // en el orden de SignKind
 static_assert(std::size(kSignNames) == kSignKindCount);
+constexpr const char* kCauseNames[] = {"step", "take", "fall"}; // en el orden de Cause
+static_assert(std::size(kCauseNames) == kCauseCount);
+constexpr const char* kEffectNames[] = {"open", "appear", "sound", "say"}; // en el de Effect
+static_assert(std::size(kEffectNames) == kEffectCount);
 
 constexpr char kPlainDoor = 'D'; // una puerta sin llave; las de color son A, B y C
 static_assert(kPlainDoor >= 'A' + kMaxDoors);
@@ -343,6 +349,7 @@ struct Reader {
 	std::map<int, Block> ambiences; // y las de lo que se oye
 	std::optional<Block> sounds;
 	std::optional<Block> signs;
+	std::optional<Block> triggers;
 	std::optional<Block> props;
 	std::optional<Block> characters;
 	std::map<int, Line> patrols;	// la ronda de cada vigilante, sin interpretar aún
@@ -368,6 +375,7 @@ struct Reader {
 	void readMusic(const std::string& text, int line);
 	void readSounds(const Block& block);
 	void readSigns(const Block& block);
+	void readTriggers(const Block& block);
 	void readGuards();
 	void readLevers(const Line& line, bool LockPlan::*mark);
 	void readRafts();
@@ -417,8 +425,8 @@ void Reader::readLines(const std::string& text) {
 		std::string name;
 		std::string floor;
 		words >> name >> floor;
-		if ((line == "objects" && !props) || (line == "characters" && !characters) || (line == "sounds" && !sounds) || (line == "signs" && !signs)) {
-			std::optional<Block>& list = line == "objects" ? props : line == "characters" ? characters : line == "sounds" ? sounds : signs;
+		if ((line == "objects" && !props) || (line == "characters" && !characters) || (line == "sounds" && !sounds) || (line == "signs" && !signs) || (line == "triggers" && !triggers)) {
+			std::optional<Block>& list = line == "objects" ? props : line == "characters" ? characters : line == "sounds" ? sounds : line == "signs" ? signs : triggers;
 			list = Block{number, {}};
 			block = &*list;
 			continue;
@@ -877,6 +885,66 @@ void Reader::readSigns(const Block& block) {
 	}
 }
 
+// Lo último: nombran a los vigilantes, las paredes y las cosas que se cogen.
+void Reader::readTriggers(const Block& block) {
+	for (const auto& [number, line] : block.lines) {
+		std::istringstream words(line);
+		const auto readName = [&, &number = number](const auto& names) {
+			std::string name;
+			words >> name;
+			const auto found = std::find(std::begin(names), std::end(names), name);
+			if (found == std::end(names) || name.empty()) {
+				fail(number, tr("'{}' is not understood", name.empty() ? line : name));
+			}
+			return static_cast<int>(found - std::begin(names));
+		};
+		const auto readPlace = [&, &number = number] {
+			std::string cell;
+			words >> cell;
+			return blueprint.layout.indexOf(readCell(cell, number, tr("that trigger is outside the maze")));
+		};
+		TriggerPlan trigger;
+		trigger.cause = static_cast<Cause>(readName(kCauseNames));
+		trigger.cell = readPlace();
+		trigger.effect = static_cast<Effect>(readName(kEffectNames));
+		trigger.target = trigger.effect == Effect::Say ? trigger.cell : readPlace();
+		if (!fitsCause(blueprint, trigger.cause, trigger.cell)) {
+			fail(number, trigger.cause == Cause::Take ? tr("there is nothing to take in that cell") : tr("no guard starts in that cell"));
+		}
+		if (trigger.effect == Effect::Open) {
+			const int side = readName(kWallNames);
+			const DoorPlan* const door = blueprint.findDoor(trigger.target, side);
+			if (!door || !door->isAmbush) {
+				fail(number, tr("a trigger can only open a wall drawn as &"));
+			}
+			trigger.target = door->cell;
+			trigger.direction = door->direction;
+			if (findOpener(blueprint, door->cell, door->direction)) {
+				fail(number, tr("another trigger opens that wall already"));
+			}
+		} else if (trigger.effect == Effect::Appear && !fitsTrigger(blueprint, trigger)) {
+			fail(number, tr("no guard starts in that cell"));
+		} else if (trigger.effect == Effect::Ring) {
+			trigger.noise = static_cast<Noise>(readName(kNoiseNames));
+		}
+		std::string rest;
+		std::getline(words, rest);
+		rest = cleanName(rest, kLongestMessage);
+		if (trigger.effect == Effect::Say) {
+			trigger.text = rest;
+			if (rest.empty()) {
+				fail(number, tr("a message has to say something"));
+			}
+		} else if (!rest.empty()) {
+			fail(number, tr("'{}' is not understood", rest));
+		}
+		if (!hasRoomFor(blueprint, trigger)) {
+			fail(number, tr("there can be up to {} triggers, and they can open up to {} walls", kMaxTriggers, kMaxTriggerWalls));
+		}
+		blueprint.triggers.push_back(trigger);
+	}
+}
+
 void Reader::readCharacters(const Block& block) {
 	std::vector<CharacterPlan> characters;
 	for (const auto& [number, line] : block.lines) {
@@ -1133,6 +1201,7 @@ std::string levelIdOf(const Blueprint& blueprint) {
 	content.ambiences.assign(content.ambiences.size(), Noise::None);
 	content.sounds.clear();
 	content.signs.clear();
+	std::erase_if(content.triggers, [](const TriggerPlan& trigger) { return trigger.effect == Effect::Ring || trigger.effect == Effect::Say; });
 	content.name.clear();
 	content.author.clear();
 	content.tip.clear();
@@ -1180,7 +1249,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	text << (blueprint.hasCurrents() ? kCurrentLegend : "") << (blueprint.hasCrushers() ? kCeilingLegend : "") << (blueprint.hasLows() ? kLowLegend : "") << (isAllLit ? "" : kLightLegend) << (hasFlicker ? kFlickerLegend : "") << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (hasMirrors ? kMirrorLegend : "") << (hasNewProps ? kCastlePropLegend : "") << (hasLandProps ? kLandPropLegend : "") << (blueprint.characters ? kCharacterLegend : "");
 	const bool hasNewWalls = std::any_of(blueprint.materials.begin(), blueprint.materials.end(), [](Material material) { return material > Material::Mixed; });
 	text << (hasNewWalls ? kCastleLegend : "") << (blueprint.land != Land::Meadow ? kLandLegend : "");
-	text << (blueprint.music != Tune::Usual ? kMusicLegend : "") << (blueprint.hasTunes() ? kTuneLegend : "") << (blueprint.sounds.empty() ? "" : kSoundLegend) << (blueprint.hasAmbiences() ? kAmbienceLegend : "") << (blueprint.signs.empty() ? "" : kSignLegend);
+	text << (blueprint.music != Tune::Usual ? kMusicLegend : "") << (blueprint.hasTunes() ? kTuneLegend : "") << (blueprint.sounds.empty() ? "" : kSoundLegend) << (blueprint.hasAmbiences() ? kAmbienceLegend : "") << (blueprint.signs.empty() ? "" : kSignLegend) << (blueprint.triggers.empty() ? "" : kTriggerLegend);
 	text << "name: " << blueprint.name << '\n';
 	if (!blueprint.author.empty()) {
 		text << "author: " << blueprint.author << '\n';
@@ -1289,6 +1358,14 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 			text << kSignNames[static_cast<int>(sign.kind)] << ' ' << nameCell(maze, sign.cell) << ' ' << kWallNames[sign.wall] << ' ' << sign.text << '\n';
 		}
 	}
+	if (!blueprint.triggers.empty()) {
+		text << "\ntriggers\n";
+		for (const TriggerPlan& trigger : blueprint.triggers) {
+			text << kCauseNames[static_cast<int>(trigger.cause)] << ' ' << nameCell(maze, trigger.cell) << ' ' << kEffectNames[static_cast<int>(trigger.effect)] << ' ';
+			text << (trigger.effect == Effect::Say ? trigger.text : nameCell(maze, trigger.target));
+			text << (trigger.effect == Effect::Open ? std::string(" ") + kWallNames[trigger.direction] : trigger.effect == Effect::Ring ? std::string(" ") + kNoiseNames[static_cast<int>(trigger.noise)] : "") << '\n';
+		}
+	}
 	if (blueprint.props) {
 		text << "\nobjects\n";
 		for (const Prop& prop : *blueprint.props) {
@@ -1373,6 +1450,9 @@ std::optional<Blueprint> readBlueprint(const std::string& text, std::string& err
 		reader.readLevers(reader.targets, &LockPlan::isTarget);
 		reader.checkPlaces();
 		reader.readRafts();
+		if (reader.triggers) {
+			reader.readTriggers(*reader.triggers);
+		}
 		const int drawing = reader.floors.begin()->second.number;
 		if (reader.starts != 1) {
 			fail(drawing, tr("there has to be one start (S), and only one"));

@@ -9,9 +9,9 @@
 
 namespace meshmaze {
 
-enum class Tool { Passage, Hatch, Start, Exit, Crystal, Guard, Lock, Material, Prop, Light, Block, Sound, Sign };
-inline constexpr int kToolCount = 13;
-inline constexpr int kNumberedToolCount = 10; // las que se eligen con un número; Tool::Block, con la B; Tool::Sound, con la N, y Tool::Sign, con la T
+enum class Tool { Passage, Hatch, Start, Exit, Crystal, Guard, Lock, Material, Prop, Light, Block, Sound, Sign, Trigger };
+inline constexpr int kToolCount = 14;
+inline constexpr int kNumberedToolCount = 10; // las que se eligen con un número; las demás, con una letra: B, N, T y E
 
 // Con Tool::Hatch: una subida con escalera o con ascensor, los teletransportes, por parejas de un color, el suelo que quema,
 // las clases de agua, en el orden de Water, las prensas, las corrientes, los pasadizos bajos, un montacargas, y una plataforma que va y viene.
@@ -86,6 +86,10 @@ public:
 	bool isRare = false;
 	Tune tune = Tune::Silence;
 	SignKind signKind = SignKind::Board;
+	Cause cause = Cause::Step; // con Tool::Trigger: cuándo salta, y qué pasa
+	Effect effect = Effect::Open;
+	Noise ringing = Noise::Bell;
+	int triggerCell = -1; // la celda en la que salta, ya elegida, mientras se elige lo que pasa; o -1
 	std::optional<ItemKind> item; // con Tool::Crystal, pone un arma o munición en vez de un cristal
 	// ¿Lo que pone la herramienta va en un lado de la celda? Si no, da igual a qué lado se señale.
 	bool usesSides() const;
@@ -130,6 +134,12 @@ public:
 	// El cartel que se escribe al pinchar ahí: el que haya o, si no, uno nuevo, sin texto. Vacío, si no cabe ninguno.
 	std::optional<SignPlan> signAt(const Spot& spot) const;
 	void writeSign(const SignPlan& sign); // lo pone, o cambia el que hubiera; sin texto, lo quita
+	// El disparador elegido, con triggerCell y lo que se señala. Con Effect::Open, si no hay una pared que se abra sola, la pone. Devuelve por
+	// qué no se puede, o vacío.
+	std::string addTrigger(const Spot& spot);
+	// Un mensaje que sale en esa celda: el que haya o, si no, uno nuevo, sin texto. Al escribirlo se pone, y sin texto se quita.
+	TriggerPlan messageAt(int cell) const;
+	void writeMessage(const TriggerPlan& message);
 	// Pasa al siguiente tiempo para salir con el ídolo, de unos cuantos; el primero, 0, es el automático.
 	void changeEscape();
 	// Objetos puestos a mano o repartidos solos. Al pasar a mano se empieza con los que hubiera.

@@ -39,6 +39,9 @@ public:
 		std::vector<CharacterPlan> characters; // los personajes, igual que los objetos
 		bool areCharactersBright = false;
 		bool areSignsBright = false;
+		bool areTriggersBright = false; // solo entonces se ven los hilos
+		int triggerCell = -1;			// el que se está poniendo: dónde salta, y de qué color es
+		Rgba triggerColor = {1, 1, 1};
 		std::optional<SoundOption> sounds; // con la herramienta de los sonidos, lo que pone: solo entonces se ven del todo
 		std::vector<bool> heard;		   // hasta dónde se oye el que se señala
 		// Solo en el mapa de una partida:
@@ -67,6 +70,8 @@ private:
 	void drawPatrol(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
 	void drawProps(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;
 	void drawSigns(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
+	void drawTriggers(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
+	void drawThread(Canvas& canvas, const Cell& from, const Cell& to, int side, const Rgba& color) const;
 	void drawSounds(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
 	void drawCharacters(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;
 	void drawDoor(Canvas& canvas, const Maze& maze, int floor, int cell, int direction, const Rgba& color, int lock = -1) const; // `lock`, si es una de color: también se ve su forma
