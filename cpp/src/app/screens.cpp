@@ -18,7 +18,7 @@ namespace {
 constexpr const char* kLanguageNames[] = {"English", "Español"}; // cada uno en el suyo, para encontrarlo
 static_assert(std::size(kLanguageNames) == kLanguageCount);
 constexpr int kLevelColumns = 5;
-constexpr int kFilesPerPage = 16; // caben veinte casillas: las otras cuatro son botones
+constexpr int kFilesPerPage = 15; // caben veinte casillas: las otras cinco son botones
 
 std::string yesOrNo(bool value) {
 	return value ? tr("Yes") : tr("No");
@@ -681,7 +681,8 @@ void App::drawFileCards(const std::function<bool(const std::string&, const Rect&
 		const MenuItem& item = m_menu.items()[i];
 		m_canvas.fillRect(item.rect, i == m_menu.selected() ? palette::kButtonSelected : palette::kButton, 12);
 		if (!drawFile(item.label, item.rect)) {
-			m_canvas.drawTextIn(item.rect, item.label, 18, palette::kTextDim);
+			m_canvas.drawTextIn(item.rect, item.label, 18, item.enabled ? palette::kTextDim : palette::kTextOff);
+			m_canvas.drawText(item.value, 14, item.rect.x + item.rect.w / 2, item.rect.y + 76, palette::kTextOff, Align::Center);
 		}
 	}
 }

@@ -589,6 +589,10 @@ What arrives from outside is always shown first: its plan, who made it and wheth
 it never replaces a level of yours: if there is another with the same name, its file gets a number. A level is only text, with no programs or
 pictures inside, and the game rejects what it does not understand or what is too big.
 
+**Not done yet**: "Web gallery" is in "My levels", but switched off, as a reminder. The idea is a list of levels by other people that you
+can look through from the game, to see their plan and keep them, as in "Paste a level". The simplest way is a folder of level files
+in a public repository, with no server or accounts of our own; new ones would be looked at before they go in.
+
 When you save a level in the editor, it keeps [your name](#names-and-scores) on the `author:` line. If someone else made it, theirs stays.
 
 The text of a message is that of the file without its comments, compressed and in base64. It is in `src/core/level_code.cpp`, and the screens,

@@ -329,6 +329,8 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"Can't be read", "No se entiende"},
 	{"To add a level that someone has sent you, paste its text or drop its file here", "Para añadir un nivel que te hayan mandado, pega su texto o suelta aquí su fichero"},
 	{"Paste a level", "Pegar un nivel"},
+	{"Web gallery", "Galería web"},
+	{"Later on", "Más adelante"},
 	{"Exchange levels", "Intercambiar niveles"},
 	{"Exchange levels · {}", "Intercambiar niveles · {}"},
 	{"Offer yours", "Ofrecer los tuyos"},

@@ -55,6 +55,9 @@ void App::buildOwnLevelsMenu() {
 		{tr("Paste a level"), [this] { pasteLevel(); }},
 	};
 	addFileCards(items, paths, m_library.folder(), [this](const std::string& path) { openOwnLevel(path); });
+	// Sin hacer: está a la vista, pero apagada, para no olvidarla. La idea está en el README, en «My levels».
+	// Va la última porque las flechas no pasan por encima de una casilla apagada.
+	items.push_back({.label = tr("Web gallery"), .value = tr("Later on"), .enabled = false});
 	m_menu.setItems(items, kFileColumns);
 }
 
