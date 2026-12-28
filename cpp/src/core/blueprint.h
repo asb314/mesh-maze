@@ -128,6 +128,7 @@ struct Blueprint {
 	std::vector<bool> crushers;		 // y en cuáles el techo es una prensa (crusher.h)
 	std::vector<bool> lows;			 // o tan bajo que hay que ir agachado (low_passage.h)
 	std::vector<int> lifts;			 // de cuáles se sube en ascensor, y no por una escalera (lift.h)
+	std::vector<int> hoists;		 // y en montacargas, por el hueco de la celda entera (hoist.h)
 	int secretExit = -1;			 // la otra salida, escondida, o -1 si no la hay; en la campaña lleva a un nivel oculto (level.h)
 	int flashlight = -1;			 // dónde está la linterna, o -1 si se lleva desde el principio
 	std::optional<std::vector<Prop>> props; // los objetos, si se han puesto a mano (ver propsOf)
@@ -170,6 +171,8 @@ struct Blueprint {
 	std::vector<int> survivorCells() const; // y las personas atrapadas
 	bool hasTeleport(int cell) const;
 	bool hasLift(int cell) const;
+	bool hasHoist(int cell) const;
+	bool isInShaft(int cell) const; // por ahí pasa un montacargas; también la de arriba del todo
 	bool hasFires() const;
 	bool hasFog() const;
 	bool hasGas() const;
@@ -194,6 +197,10 @@ Blueprint createEmptyBlueprint(const Cell& size);
 // El laberinto tal como parece: con una pared en cada puerta secreta. Es el que cuenta para casi todo, porque nadie sabe
 // que están ahí.
 Maze layoutWithoutSecrets(const Blueprint& blueprint);
+
+// ¿No hay en esa celda nada que necesite el suelo, el techo o el aire? Un cristal o una llave, que flotan en medio, no cuentan. Los
+// vigilantes los mira quien lo pregunta.
+bool isClear(const Blueprint& blueprint, int cell);
 
 // Los objetos del nivel: los puestos a mano o, si no, los que reparten placeProps y placeFixtures.
 std::vector<Prop> propsOf(const Blueprint& blueprint);

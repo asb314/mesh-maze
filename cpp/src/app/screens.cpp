@@ -474,13 +474,17 @@ void App::buildFreeMazeMenu() {
 		 })},
 		{tr("Gravity"), {}, yesOrNo(level.gravity), apply([](Level& l, int) {
 			 l.gravity = !l.gravity;
-			 if (!l.gravity) { // sin ella no hay ascensores, estanques ni pasadizos bajos
-				 l.lifts = l.ponds = l.toxicPonds = l.lows = 0;
+			 if (!l.gravity) { // sin ella no hay ascensores, montacargas, estanques ni pasadizos bajos
+				 l.lifts = l.hoists = l.ponds = l.toxicPonds = l.lows = 0;
 			 }
 		 })},
 		{tr("Lifts"), {}, std::to_string(level.lifts), apply([](Level& l, int step) {
 			 l.lifts = std::clamp(l.lifts + step, 0, kMaxLifts);
 			 l.gravity = l.gravity || l.lifts > 0;
+		 })},
+		{tr("Freight lifts"), {}, std::to_string(level.hoists), apply([](Level& l, int step) {
+			 l.hoists = std::clamp(l.hoists + step, 0, kMaxHoists);
+			 l.gravity = l.gravity || l.hoists > 0;
 		 })},
 		{tr("Low passages"), {}, std::to_string(level.lows), apply([](Level& l, int step) {
 			 l.lows = std::clamp(l.lows + step, 0, kMaxLows);

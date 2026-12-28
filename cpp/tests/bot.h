@@ -774,6 +774,9 @@ private:
 		const Cell cell = m_session.maze().cellOf(to);
 		m_hasJumped = false;
 		m_isCrouching = m_session.walls().isLow(from) || m_session.walls().isLow(to);
+		if (m_session.walls().isInShaft(from) || m_session.walls().isInShaft(to)) {
+			return rideTo(from, to);
+		}
 		if (cell[1] > before[1]) {
 			const bool ok = walkToPoint(cell[0] + kHatchCenter, cell[2] + kHatchCenter, true) &&
 							repeat([] { return PlayerInput{0, 0, true, false}; }, [&] { return feet() >= cell[1]; });
@@ -801,6 +804,35 @@ private:
 		// La esquina donde siempre hay suelo. Primero un eje y luego el otro, para rodear la trampilla.
 		const double x = cell[0] + 0.2;
 		return walkToPoint(x, m_session.position()[2]) && walkToPoint(x, cell[2] + 0.2);
+	}
+
+	// Por el hueco de un montacargas: lo llama, espera a que llegue, se pone en medio y lo manda.
+	bool rideTo(int from, int to) {
+		const Maze& walls = m_session.walls();
+		const Cell before = walls.cellOf(from);
+		const Cell cell = walls.cellOf(to);
+		const auto wait = [] { return PlayerInput{0.001, 0, false, false}; };
+		const auto isAt = [&](int place) {
+			const double floor = walls.cellOf(place)[1];
+			return walls.platformBetween(place, floor - 1e-6, floor + 1e-6) != nullptr;
+		};
+		if (!walls.isInShaft(from)) {
+			if (m_session.hoistHere() >= 0) {
+				m_session.push();
+			}
+			return repeat(wait, [&] { return isAt(to); }) && walkToPoint(cell[0] + 0.5, cell[2] + 0.5);
+		}
+		if (cell[1] != before[1] && m_session.isOnHoist()) {
+			const bool isUp = cell[1] > before[1];
+			return repeat([&] { return PlayerInput{0, 0, isUp, !isUp}; }, [&] { return isAt(to); });
+		}
+		int way = to;
+		for (const int direction : {East, West, South, North}) { // si ha caído dentro, sale a llamarlo
+			way = cell[1] != before[1] && walls.hasLink(from, direction) ? walls.neighborOf(from, direction) : way;
+		}
+		const Cell beyond = walls.cellOf(way);
+		const bool hasFloor = !walls.hasLink(from, Down);
+		return repeat(wait, [&] { return hasFloor || isAt(from); }) && walkToPoint(beyond[0] + 0.5, before[2] + 0.5) && walkToPoint(beyond[0] + (walls.hasLink(way, Down) || walls.hasLift(way) ? 0.2 : 0.5), beyond[2] + 0.5);
 	}
 
 	Session& m_session;

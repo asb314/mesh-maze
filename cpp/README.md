@@ -91,7 +91,7 @@ and the white arrow is you.
   the golden one, the floor of the exit.
 - Guards appear, in red, when they pass where you have already been.
 - `V` (`X` on the gamepad) changes to the whole maze in 3D, which you turn with the mouse; there you do not walk. A
-  yellow square between two floors is a lift. The choice is remembered.
+  yellow square between two floors is a lift, and an orange one, a [freight lift](#freight-lifts). The choice is remembered.
 - To see everything, type `IDDT`, one of the [cheats](#cheats): what you have not discovered comes out in gray, with every
   guard.
 
@@ -269,7 +269,7 @@ explode](#barrels-and-cracked-walls), and one of the secret doors is a cracked w
 simulated player who does not know the maze: the shortest and the longest runs are quite far from it. Chance also
 decides how many of the locked doors open with a [lever](#levers) instead of a key, how many of the levers are [timed](#timed-doors), whether the [lamps fail](#failing-lamps) and, except in the easy ones, how
 many pairs of [teleporters](#teleporters), how many cells with a [burning floor](#burning-floor), how many [nail traps](#nail-traps) and [crushers](#crushers), whether there are [security cameras](#security-cameras) and [broken cables](#broken-cables), how many
-[lifts](#lifts), [low passages](#crouching-and-low-passages), banks of [fog](#fog), clouds of [toxic gas](#toxic-gas), [flooded corners](#water), with or without a [current](#currents), [ponds](#ponds), [toxic ponds](#toxic-water) and [fountains](#fountains) there are, whether there are [bottles](#bottles) to throw, how many of the guards are [shooters or
+[lifts](#lifts), [freight lifts](#freight-lifts), [low passages](#crouching-and-low-passages), banks of [fog](#fog), clouds of [toxic gas](#toxic-gas), [flooded corners](#water), with or without a [current](#currents), [ponds](#ponds), [toxic ponds](#toxic-water) and [fountains](#fountains) there are, whether there are [bottles](#bottles) to throw, how many of the guards are [shooters or
 hunters](#shooters-and-hunters), whether you have to escape with the [idol](#the-idol-and-the-escape) or find some
 [powers](#powers) or [medikits and the like](#medikits-armor-and-strength), and whether someone waits for you in an
 [ambush](#ambushes). In half of the hard and extreme ones, the guards are [clever](#clever-guards), and sometimes a
@@ -477,7 +477,7 @@ the maze is 2D.
 | Key | Tool | Left button | Right button |
 |---|---|---|---|
 | `1` | Passages | dragging opens a corridor; a click next to a wall removes it or puts it back | dragging closes it |
-| `2` | Ways up, floor | opens the way to the floor above, with a ladder or a lift; or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers) or lowers it, for a [low passage](#crouching-and-low-passages). With "Current", dragging makes the water [flow](#currents) that way, and a click turns it | closes the way; removes the teleporter, the fire, the water, the crusher or the low passage, or stops the current |
+| `2` | Ways up, floor | opens the way to the floor above, with a ladder, a lift or a [freight lift](#freight-lifts); or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers) or lowers it, for a [low passage](#crouching-and-low-passages). With "Current", dragging makes the water [flow](#currents) that way, and a click turns it | closes the way; removes the teleporter, the fire, the water, the crusher or the low passage, or stops the current |
 | `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
 | `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend), someone to [rescue](#people-to-rescue), a [security camera](#security-cameras), a [gas mask](#toxic-gas) or a [broken cable](#broken-cables): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss or wraith; explorers, robots and critters: adds or drags one | removes it |
@@ -607,7 +607,8 @@ floor 2
 - `=`: a window, and `:`, one without glass, in place of a wall: `+-=-+`, or `=` instead of `|`. In the outer walls they show
   the landscape.
 - `<` `>` `v`, and `^` in the gap of a wall: a [nail trap](#nail-traps), and the way it shoots. In the outer walls, inwards.
-- `^`, inside a cell: there is a way to the floor above; `L`, the same, but with a [lift](#lifts), which needs a floor under it. They go only on
+- `^`, inside a cell: there is a way to the floor above; `L`, the same, but with a [lift](#lifts), which needs a floor under it; and `h`,
+  with the shaft of a [freight lift](#freight-lifts), all one if there are several in a row. They go only on
   the lower floor.
 - Each cell is three letters wide; the order inside it does not matter.
 - A guard is `random`, `still` or on a `route` through some stops: column, floor and row, counting from 1. For a big
@@ -1209,6 +1210,23 @@ gravity (up to 3, or 5 with "Custom").
 - Without gravity there is no platform, and you fly through.
 
 How they move is in `src/core/lift.cpp`.
+
+### Freight lifts
+
+An open shaft that takes the whole cell and goes through several floors, with a platform and no doors. They are in random mazes with
+gravity (up to 3), and you can place them in the editor.
+
+- **It does not come by itself.** The post next to the shaft has a light: green, the platform is here; red, it is on another floor.
+  `E` calls it, and the light blinks while it comes.
+- **Where the platform is not, there is only the hole**: if you walk in, you fall.
+- On it, `Space` and `Shift` send it one floor up or down. Hold the key to go on to the next one.
+- It never crushes anybody: if there is someone below, it waits above them until they step out.
+- Guards, spiders and critters do not go near the shaft. [A friend](#a-friend) climbs the rails.
+- There may be a crystal or a key in the shaft: you take it from the platform.
+- On the map it is an orange frame.
+
+In the editor, each click opens the shaft to the floor above, and several in a row make one long freight lift. The rules are in
+`src/core/hoist.cpp`.
 
 ### The idol and the escape
 

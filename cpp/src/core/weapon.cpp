@@ -53,7 +53,7 @@ Hit follow(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, c
 				continue;
 			}
 			const int direction = axis * 2 + (change > 0 ? 0 : 1);
-			if (walls.hasLink(cell, direction) && !(gravity && axis == 1 && !isInHatch(next))) {
+			if (walls.hasLink(cell, direction) && !(gravity && axis == 1 && !walls.isInOpening(cell, direction, next))) {
 				cell = walls.neighborOf(cell, direction);
 				continue;
 			}
@@ -71,7 +71,8 @@ Hit follow(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, c
 				return hit;
 			}
 		}
-		if (walls.isOverhead(cell, next)) {
+		const bool hitsPlatform = !walls.platforms.empty() && walls.platformBetween(cell, std::min(point[1], next[1]), std::max(point[1], next[1]));
+		if (hitsPlatform || walls.isOverhead(cell, next)) {
 			hit.position = point - aim * (2 * kStep);
 			return hit;
 		}

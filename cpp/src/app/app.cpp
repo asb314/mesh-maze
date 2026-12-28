@@ -8,6 +8,7 @@
 #include "core/blueprint_text.h"
 #include "core/daily.h"
 #include "core/hearing.h"
+#include "core/hoist.h"
 #include "core/language.h"
 #include "core/low_passage.h"
 #include "core/outdoors.h"
@@ -263,6 +264,7 @@ void App::raiseWalls(const Session& session) {
 	Maze layout = blueprint.layout;
 	openWindows(layout, blueprint);
 	markLows(layout, blueprint);
+	markShafts(layout, blueprint);
 	std::vector<Panel> panels = listWalls(layout); // sin las puertas: se dibujan aparte
 	if (session.hasGravity()) {
 		const std::vector<Panel> floors = listHatchPanels(layout);
@@ -551,6 +553,7 @@ void App::playEvents(double seconds) {
 		case GameEvent::DoorOpened:
 		case GameEvent::DoorMoved:
 		case GameEvent::LiftMoved:
+		case GameEvent::HoistCalled:
 		case GameEvent::GlassBroken:
 		case GameEvent::Exploded:
 		case GameEvent::FireballThrown:
@@ -887,7 +890,7 @@ void App::playRecordings(const std::vector<GameEvent>& events, double seconds) {
 	if (has({GameEvent::AxeStuck})) {
 		m_sounds.playRecording(has({GameEvent::EnemyHurt, GameEvent::EnemyKilled}) ? "blow" : "axe_hit", kOwn);
 	}
-	if (has({GameEvent::LeverPulled})) {
+	if (has({GameEvent::LeverPulled, GameEvent::HoistCalled})) {
 		m_sounds.playRecording("lever", kOwn);
 	}
 	if (has({GameEvent::Burned, GameEvent::BurnedUp, GameEvent::Poisoned, GameEvent::Dissolved, GameEvent::Scorched, GameEvent::ShotDown})) {

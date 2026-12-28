@@ -688,7 +688,7 @@ void addFlashlight(Scene& scene, const Vec3& center, double time) {
 void addLadders(Scene& scene, const Session& session, double range) {
 	const Maze& maze = session.layout();
 	for (int index = 0; index < maze.cellCount(); ++index) {
-		if (!maze.hasLink(index, Up) || maze.hasLift(index)) {
+		if (!maze.hasLink(index, Up) || maze.hasLift(index) || maze.hasShaft(index)) {
 			continue;
 		}
 		const double height = session.walls().hasLink(index, Up) ? 1.12 : 0.98; // con la trampilla cerrada no asoma
@@ -995,6 +995,69 @@ void addLifts(Scene& scene, const Session& session, double range) {
 	}
 }
 
+// Los montacargas: la plataforma, con rayas de aviso en el borde, los cables de los que cuelga y los carriles de las esquinas. En cada planta,
+// la franja que avisa del hueco y un poste para llamarlo, con una luz: verde, si está ahí; ámbar, si viene; roja, si no.
+void addHoists(Scene& scene, const Session& session, double range, double time) {
+	constexpr double kHalf = 0.48;
+	constexpr int kDashes = 8;
+	const Maze& maze = session.layout();
+	const Vec3& eye = scene.camera.eye;
+	// Una fila de rayas amarillas y negras entre dos puntos.
+	const auto addDashes = [&](const Vec3& from, const Vec3& to, double light, float width) {
+		for (int dash = 0; dash < kDashes; ++dash) {
+			const Vec3 step = (to - from) * (1.0 / kDashes);
+			scene.addLine(from + step * dash, from + step * (dash + 1), scale(dash % 2 == 0 ? palette::kCrusher : palette::kCrusherStripe, light), width);
+		}
+	};
+	for (const Hoist& hoist : session.hoists()) {
+		const Cell cell = maze.cellOf(hoist.cell);
+		const Vec3 base = {cell[0] + 0.5, static_cast<double>(cell[1]), cell[2] + 0.5};
+		if (std::hypot(base[0] - eye[0], base[2] - eye[2]) > range || eye[1] < cell[1] - range || eye[1] > cell[1] + hoist.floors + 1 + range) {
+			continue;
+		}
+		const auto cellAt = [&](int floor) { return maze.indexOf({cell[0], cell[1] + floor, cell[2]}); };
+		const Vec3 center = base + Vec3{0, hoist.height, 0};
+		const double light = std::max(0.2, std::min(1.0, lightAt(scene, session, cellAt(static_cast<int>(std::lround(hoist.height))), center + Vec3{0, 0.1, 0})));
+		scene.addBlock(center - Vec3{0, 0.016, 0}, {kHalf, 0.022, kHalf}, scale(palette::kLift, 0.8 * light)); // asoma un poco: abajo del todo está a ras de suelo
+		for (int plank = -2; plank <= 2; ++plank) { // las juntas de las planchas
+			const Vec3 middle = center + Vec3{0, 0.008, plank * 0.16};
+			scene.addLine(middle - Vec3{0.42, 0, 0}, middle + Vec3{0.42, 0, 0}, scale(palette::kLift, 0.45 * light), 2);
+		}
+		const double top = hoist.floors + 0.99;
+		for (const double side : {-1.0, 1.0}) {
+			const Vec3 edge = center + Vec3{0, 0.01, 0};
+			addDashes(edge + Vec3{-kHalf, 0, side * 0.45}, edge + Vec3{kHalf, 0, side * 0.45}, light, 6);
+			addDashes(edge + Vec3{side * 0.45, 0, -kHalf}, edge + Vec3{side * 0.45, 0, kHalf}, light, 6);
+			for (const double other : {-1.0, 1.0}) {
+				const Vec3 corner = {side * kHalf, 0, other * kHalf};
+				scene.addLine(base + corner, base + corner + Vec3{0, top, 0}, scale(palette::kLadder, 0.6 * light), 3);
+				scene.addLine(center + corner * 0.94, base + corner * 0.94 + Vec3{0, top, 0}, scale(palette::kLift, 0.5 * light), 2);
+			}
+		}
+		for (int floor = 0; floor <= hoist.floors; ++floor) {
+			const int here = cellAt(floor);
+			for (const int direction : {East, West, South, North}) {
+				if (!maze.hasLink(here, direction)) {
+					continue;
+				}
+				Vec3 out = {0, 0, 0};
+				out[axisOf(direction)] = signOf(direction);
+				const Vec3 along = {out[2], 0, out[0]};
+				const Vec3 mouth = base + Vec3{0, floor + 0.004, 0} + out * 0.53;
+				const double shine = std::max(0.2, std::min(1.0, lightAt(scene, session, maze.neighborOf(here, direction), mouth + Vec3{0, 0.1, 0})));
+				addDashes(mouth - along * 0.48, mouth + along * 0.48, shine, 6);
+				const Vec3 post = mouth + out * 0.05 + along * 0.43;
+				scene.addBlock(post + Vec3{0, 0.17, 0}, {0.014, 0.17, 0.014}, scale(palette::kLift, 0.6 * shine));
+				scene.addBlock(post + Vec3{0, 0.37, 0}, {0.022, 0.04, 0.022}, scale(palette::kCrusher, 0.9 * shine));
+				const bool isHere = hoist.height == floor;
+				const bool isLit = isHere || hoist.target != floor || std::fmod(time, 0.5) < 0.25; // mientras viene, parpadea
+				const Color3 lamp = isHere ? palette::kVisited : hoist.target == floor ? palette::kCrusher : palette::kGuard;
+				scene.addBlock(post + Vec3{0, 0.42, 0}, {0.013, 0.012, 0.013}, scale(lamp, isLit ? 1 : 0.2));
+			}
+		}
+	}
+}
+
 // Chispas que suben de donde quema el suelo.
 void addSparks(Scene& scene, const Session& session, double time) {
 	for (int cell = 0; cell < session.layout().cellCount(); ++cell) {
@@ -1227,7 +1290,7 @@ void addFrame(Scene& scene, const Session& session, int cell, int direction, dou
 	// Algo menos de media celda, para que el marco no se meta en la esquina de las paredes.
 	double middle = 0;
 	double half = 0.44;
-	if (session.hasGravity() && axis == 1) {
+	if (session.hasGravity() && axis == 1 && !session.layout().hasShaft(direction == Up ? cell : session.layout().neighborOf(cell, Down))) {
 		middle = kHatchCenter - 0.5;
 		half = (kHatchTo - kHatchFrom) / 2;
 	}
@@ -1634,6 +1697,7 @@ Scene buildPlayScene(
 		const double range = view == WallView::Mesh ? kLadderRangeMesh : kLadderRange;
 		addLadders(scene, session, range);
 		addLifts(scene, session, range);
+		addHoists(scene, session, range, time);
 	}
 	lightOutdoors(scene, session);
 	return scene;
@@ -1727,6 +1791,16 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 	for (const Lift& lift : session.lifts()) {
 		if (isSideShown(lift.cell, Up)) {
 			addFrame(scene, session, lift.cell, Up, 0.3, palette::kLiftEdge, 4);
+		}
+	}
+	// Los huecos de los montacargas, más grandes y naranjas, y su plataforma.
+	for (const Hoist& hoist : session.hoists()) {
+		int cell = hoist.cell;
+		for (int floor = 0; floor < hoist.floors; ++floor) {
+			if (isSideShown(cell, Up)) {
+				addFrame(scene, session, cell, Up, 0.5, palette::kHoist, 4);
+			}
+			cell = maze.neighborOf(cell, Up);
 		}
 	}
 	// Las ventanas, pequeñas y de su color: con vidrio y sin él.

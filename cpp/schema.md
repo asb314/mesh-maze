@@ -46,6 +46,7 @@ cpp/
 | `window.h` | `Window`: una ventana durante la partida, qué cielo se ve por ella (`skyOf`), dónde caben y cómo se reparten solas (`placeWindows`) |
 | `trap.h` | `Trap` y `Volley`: un lanzaclavos durante la partida y una salva suya, por dónde pasa (`listTrapLine`), dónde caben y cómo se reparten solos (`placeTraps`). Los mueve `Session::stepTraps` |
 | `crusher.h` | `Crusher`: una prensa durante la partida (`height`, `secondsLeft`), dónde cabe y cómo se reparten solas (`placeCrushers`). Las mueve `Session::stepCrushers` |
+| `hoist.h` | `Hoist`: un montacargas durante la partida (`stepHoist` lo mueve, con quienes lleva encima), el hueco de cada uno en un plano (`listShafts`), dónde cabe (`fitsShaft`) y cómo se reparten solos (`placeHoists`) |
 | `low_passage.h` | Los pasadizos bajos: dónde caben (`fitsLow`), cómo se apuntan en un laberinto (`markLows`), qué se dibuja (`listLowPanels`) y cómo se reparten solos (`placeLows`) |
 | `cable.h` | `Cable`: un cable roto durante la partida: cuánto chisporrotea (`sparkAt`), cuándo da la descarga y a qué celdas llega; dónde cabe (`fitsCable`) y cómo se reparten solos (`placeCables`). Los mueve `Session::stepCables` |
 | `security_camera.h` | `SecurityCamera`: una cámara de seguridad durante la partida: a qué pasillo mira, cuándo avisa y cuándo da la alarma; dónde cabe (`fitsCamera`) y cómo se reparten solas (`placeCameras`). `Session::stepCameras` le dice si ve al jugador |
@@ -219,6 +220,9 @@ cpp/
 - `Maze::lows` dice qué celdas tienen el techo bajo. Lo miran `hitsWall` (de pie no se cabe), `canSee` e `isInSight` (por la boca solo ve
   quien está delante) y `traceShot`. Los vigilantes andan por `m_roads`, que no pasa por ellas, y las arañas por `m_tunnels`, que sí
   (`Session::roadsOf`). `Walker::crouch` es cuánto está agachado el jugador, y `Walker::body`, lo que ocupa.
+- El hueco de un montacargas son subidas seguidas de `Maze::shafts`: ahí el paso es la celda entera, y no la trampilla (`isInOpening`). Su
+  plataforma está en `Maze::platforms`, solo en `walls()`: para quien anda es un suelo más (`hitsWall`), y tapa la vista y los
+  disparos. `Session::push` lo llama, si `hoistHere` dice que hay uno al lado, y `Session::stepHoists` lo mueve antes que a las personas.
 - `Blueprint::items` lleva las armas, las cajas de munición y los barriles que explotan. Como las luces, en el fichero solo
   se escriben si los hay. `Session` aparta los barriles en su propia lista, porque no se cogen.
 - Un tiro solo prende el barril (`Barrel::ignite`); a los dos décimos de segundo, `Session::explode` tira las paredes

@@ -67,6 +67,9 @@ void followArrow(const Blueprint& blueprint) {
 		if (way.size() == 1 && session.leverHere() >= 0) {
 			session.push();
 		}
+		if (session.hoistHere() >= 0) { // se lo dice un aviso
+			session.push();
+		}
 		const bool isFlat = std::hypot(aim[0], aim[2]) > 0.2;
 		if (isFlat) {
 			session.turn(std::atan2(aim[0], -aim[2]) - session.look().yaw, -session.look().pitch);

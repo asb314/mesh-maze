@@ -37,6 +37,7 @@ inline constexpr int kMaxTeleports = 3; // parejas, una por color (palette.h)
 // Los que se pueden pedir en un laberinto al azar. En el editor no hay tope.
 inline constexpr int kMaxFires = 9;
 inline constexpr int kMaxLifts = 5;
+inline constexpr int kMaxHoists = 3;
 inline constexpr int kMaxPowers = 3;
 inline constexpr int kMaxSupplies = 6;
 inline constexpr int kMaxPools = 4;
@@ -102,6 +103,7 @@ struct Level {
 	int gases = 0;			   // nubes de gas tóxico (gas.h)
 	int cables = 0;			   // cables rotos (cable.h)
 	int lows = 0;			   // pasadizos bajos; solo con gravedad (low_passage.h)
+	int hoists = 0;			   // y montacargas (hoist.h)
 	// Si está hecho a mano, su dibujo (handmade_levels.h). Entonces solo cuentan el nombre y el consejo.
 	const char* drawing = nullptr;
 	// Si es un nivel oculto, el `id` de aquel cuya salida secreta lleva hasta él.

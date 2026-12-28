@@ -1,7 +1,6 @@
 #include "core/low_passage.h"
 
 #include "core/random.h"
-#include "core/trap.h"
 
 #include <algorithm>
 
@@ -17,9 +16,8 @@ constexpr double kInset = 0.02; // lo que se mete hacia dentro la pared de la bo
 
 bool fitsLow(const Blueprint& blueprint, int cell) {
 	const Maze& maze = blueprint.layout;
-	const bool isSpecial = cell == maze.start || cell == maze.exit || cell == blueprint.secretExit || cell == blueprint.flashlight || blueprint.hasTeleport(cell);
 	const bool isOutdoors = blueprint.materials[cell] == Material::Field || blueprint.materials[cell] == Material::OpenAir;
-	if (!blueprint.gravity || isSpecial || isOutdoors || maze.linkCount(cell) == 0 || maze.hasLink(cell, Up) || maze.hasLink(cell, Down) || blueprint.crushers[cell] || blueprint.waters[cell] != Water::None) {
+	if (!blueprint.gravity || isOutdoors || maze.linkCount(cell) == 0 || maze.hasLink(cell, Up) || maze.hasLink(cell, Down) || !isClear(blueprint, cell)) {
 		return false;
 	}
 	for (const int direction : {East, West, South, North}) {
@@ -27,16 +25,9 @@ bool fitsLow(const Blueprint& blueprint, int cell) {
 			return false;
 		}
 	}
-	const bool isSwept = std::any_of(blueprint.traps.begin(), blueprint.traps.end(), [&](const TrapPlan& trap) {
-		const std::vector<int> line = listTrapLine(maze, trap.cell, trap.direction);
-		return std::find(line.begin(), line.end(), cell) != line.end();
-	});
-	const bool hasGuard = std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [&](const GuardPlan& guard) {
+	return std::none_of(blueprint.guards.begin(), blueprint.guards.end(), [&](const GuardPlan& guard) {
 		return guard.kind != GuardKind::Spider && (guard.cell == cell || std::find(guard.route.begin(), guard.route.end(), cell) != guard.route.end());
 	});
-	const bool hasLever = std::any_of(blueprint.locks.begin(), blueprint.locks.end(), [&](const LockPlan& lock) { return lock.isLever && lock.keyCell == cell; });
-	const bool hasItem = std::any_of(blueprint.items.begin(), blueprint.items.end(), [&](const ItemPlan& item) { return item.cell == cell; });
-	return !isSwept && !hasGuard && !hasLever && !hasItem;
 }
 
 void markLows(Maze& maze, const Blueprint& blueprint) {
@@ -51,10 +42,8 @@ Vec3 middleOf(const Maze& maze, int cell) {
 
 void closeLows(Maze& maze, const Blueprint& blueprint) {
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		for (int direction = 0; direction < kDirectionCount; ++direction) {
-			if (blueprint.lows[cell] && maze.hasLink(cell, direction)) {
-				setLink(maze, cell, direction, false);
-			}
+		if (blueprint.lows[cell]) {
+			sealCell(maze, cell);
 		}
 	}
 }

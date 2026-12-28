@@ -61,6 +61,7 @@ add_library(mesh_maze_core STATIC
 	src/core/talk.cpp
 	src/core/cry.cpp
 	src/core/thing_sound.cpp
+	src/core/hoist.cpp
 	src/core/lift.cpp
 	src/core/power.cpp
 	src/core/teleport.cpp
@@ -160,6 +161,7 @@ add_executable(mesh_maze_tests
 	tests/connection_tests.cpp
 	tests/network_tests.cpp
 	tests/security_camera_tests.cpp
+	tests/hoist_tests.cpp
 	tests/lift_tests.cpp
 	tests/power_tests.cpp
 	tests/supply_tests.cpp

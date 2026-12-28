@@ -6,6 +6,7 @@
 #include "core/escape.h"
 #include "core/fire.h"
 #include "core/fountain.h"
+#include "core/hoist.h"
 #include "core/language.h"
 #include "core/lift.h"
 #include "core/low_passage.h"
@@ -47,6 +48,7 @@ constexpr const char* kFlashlightLegend = "# F the flashlight; if it is not in t
 constexpr const char* kLeverLegend = "# levers: the keys that are levers: pulling one opens its door from afar.\n";
 constexpr const char* kTimedLegend = "# timed: the levers whose door closes again after a few seconds.\n";
 constexpr const char* kTeleportLegend = "# x y z teleporters, in pairs: you go into one and come out of the other.\n";
+constexpr const char* kHoistLegend = "# h like ^, but the shaft of a freight lift: it takes the whole cell, and its platform goes through all the floors in a row.\n";
 constexpr const char* kLiftLegend = "# L like ^, but with a lift instead of a ladder. It needs floor under it.\n";
 constexpr const char* kGroundLegend = "# ground: . cool, ~ red hot: standing on it burns.\n";
 constexpr const char* kItemLegend = "# P a pistol, G a shotgun, ! a box of ammunition for both.\n";
@@ -118,6 +120,7 @@ constexpr char kSecretDoor = '?';
 constexpr char kCrackedWall = '%';
 constexpr char kAmbushWall = '&';
 constexpr char kLift = 'L'; // en el sitio de la subida
+constexpr char kHoist = 'h'; // también
 constexpr char kGlassWindow = '=';
 constexpr char kOpenWindow = ':';
 constexpr char kTrapLetters[] = {'>', '<', '\0', '\0', 'v', '^'}; // hacia dónde dispara, en el orden de Direction
@@ -210,7 +213,7 @@ void writeFloor(std::ostream& text, const Blueprint& blueprint, int floor) {
 			const char hatch = doorLetter(blueprint, cell, Up);
 			cells += thingLetter(blueprint, cell);
 			cells += guardLetter(blueprint, cell);
-			cells += hatch ? hatch : blueprint.hasLift(cell) ? kLift : maze.hasLink(cell, Up) ? '^' : ' ';
+			cells += hatch ? hatch : blueprint.hasLift(cell) ? kLift : blueprint.hasHoist(cell) ? kHoist : maze.hasLink(cell, Up) ? '^' : ' ';
 			const char right = sideLetter(blueprint, cell, East);
 			cells += right ? right : maze.hasLink(cell, East) ? ' ' : '|';
 			const char below = sideLetter(blueprint, cell, South);
@@ -600,10 +603,10 @@ void Reader::putHatch(char letter, int cell, int line) {
 	if (letter == kSecretDoor || letter == kCrackedWall || letter == kAmbushWall) {
 		fail(line, letter == kSecretDoor ? tr("a secret door goes in a wall, not in a floor") : letter == kCrackedWall ? tr("a cracked wall can't be a floor") : tr("an ambush goes in a wall, not in a floor"));
 	}
-	if (letter == '^' || letter == kLift) {
+	if (letter == '^' || letter == kLift || letter == kHoist) {
 		setLink(blueprint.layout, cell, Up, true);
-		if (letter == kLift) {
-			blueprint.lifts.push_back(cell);
+		if (letter != '^') {
+			(letter == kLift ? blueprint.lifts : blueprint.hoists).push_back(cell);
 		}
 	} else {
 		putDoor(letter, cell, Up, line);
@@ -625,7 +628,7 @@ void Reader::readFloor(int floor, const Block& block) {
 			int hatches = 0;
 			for (int place = 0; place < kCellWidth - 1; ++place) {
 				const char letter = letterAt(cells.text, column + place);
-				if (letter == '^' || letter == kLift || isDoor(letter)) {
+				if (letter == '^' || letter == kLift || letter == kHoist || isDoor(letter)) {
 					putHatch(letter, cell, cells.number);
 					++hatches;
 				} else if (letter != ' ') {
@@ -831,6 +834,11 @@ void Reader::checkPlaces() const {
 			fail(lineOf(floors, cell), tr("a lift has no floor: there is a hatch under it"));
 		}
 	}
+	for (const HoistShaft& shaft : listShafts(blueprint)) {
+		if (!fitsShaft(blueprint, shaft)) {
+			fail(lineOf(floors, shaft.cell), tr("a freight lift needs gravity, a floor under it and a way out without a door at the bottom, and nothing else can be in its shaft, nor guards or nails cross it"));
+		}
+	}
 	for (const ItemPlan& item : blueprint.items) {
 		if (item.kind == ItemKind::Fountain && wallOfFountain(blueprint, item.cell) < 0) {
 			fail(lineOf(floors, item.cell), tr("a fountain needs a wall to hang on, and can't be under water"));
@@ -995,7 +1003,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	const std::string levers = listLevers(&LockPlan::isLever);
 	const std::string timedLevers = listLevers(&LockPlan::isTimed);
 	const bool hasTeleports = std::any_of(blueprint.teleports.begin(), blueprint.teleports.end(), [](const TeleportPlan& pair) { return pair != TeleportPlan{}; });
-	text << (levers.empty() ? "" : kLeverLegend) << (timedLevers.empty() ? "" : kTimedLegend) << (hasTeleports ? kTeleportLegend : "") << (blueprint.lifts.empty() ? "" : kLiftLegend) << (blueprint.hasFires() ? kGroundLegend : "") << (blueprint.hasFog() ? kFogLegend : "") << (blueprint.hasGas() ? kGasLegend : "") << (blueprint.hasWater() ? kWaterLegend : "") << (blueprint.hasToxicWater() || std::any_of(blueprint.waters.begin(), blueprint.waters.end(), isShallow) ? kPondLegend : "");
+	text << (levers.empty() ? "" : kLeverLegend) << (timedLevers.empty() ? "" : kTimedLegend) << (hasTeleports ? kTeleportLegend : "") << (blueprint.lifts.empty() ? "" : kLiftLegend) << (blueprint.hoists.empty() ? "" : kHoistLegend) << (blueprint.hasFires() ? kGroundLegend : "") << (blueprint.hasFog() ? kFogLegend : "") << (blueprint.hasGas() ? kGasLegend : "") << (blueprint.hasWater() ? kWaterLegend : "") << (blueprint.hasToxicWater() || std::any_of(blueprint.waters.begin(), blueprint.waters.end(), isShallow) ? kPondLegend : "");
 	const auto hasAny = [&](std::initializer_list<ItemKind> kinds) { return std::any_of(kinds.begin(), kinds.end(), [&](ItemKind kind) { return blueprint.hasItem(kind); }); };
 	text << (hasAny({ItemKind::Pistol, ItemKind::Shotgun, ItemKind::Ammo}) ? kItemLegend : "") << (hasAny({ItemKind::Axe, ItemKind::Plasma, ItemKind::Launcher}) ? kHeavyLegend : "") << (blueprint.hasItem(ItemKind::Barrel) ? kBarrelLegend : "");
 	text << (blueprint.hasItem(ItemKind::Friend) ? kFriendLegend : "") << (blueprint.cleverGuards ? kCleverLegend : "") << (blueprint.skill != Skill::Normal ? kSkillLegend : "") << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasAny({ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Plan}) ? kPowerLegend : "");

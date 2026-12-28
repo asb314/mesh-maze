@@ -6,6 +6,7 @@
 #include "core/gas.h"
 #include "core/language.h"
 #include "core/lock.h"
+#include "core/hoist.h"
 #include "core/low_passage.h"
 #include "core/teleport.h"
 #include "core/water.h"
@@ -101,11 +102,7 @@ bool canCross(const Maze& maze, const std::vector<bool>& isHarmful, int most, in
 
 // ¿Se llega a la salida sin pasar por esa celda?
 bool canAvoid(Maze maze, int cell) {
-	for (int direction = 0; direction < kDirectionCount; ++direction) {
-		if (maze.hasLink(cell, direction)) {
-			setLink(maze, cell, direction, false);
-		}
-	}
+	sealCell(maze, cell);
 	return !findPath(maze, maze.start, maze.exit).empty();
 }
 
@@ -118,6 +115,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	const Maze ground = layoutWithoutSecrets(blueprint);
 	Maze roads = ground; // por donde van los vigilantes
 	closeWater(roads, blueprint);
+	closeShafts(roads, blueprint);
 	Maze tunnels = roads; // y las arañas
 	closeLows(roads, blueprint);
 	Maze layout = ground;

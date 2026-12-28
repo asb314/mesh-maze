@@ -14,7 +14,7 @@ inline constexpr int kToolCount = 11;
 inline constexpr int kNumberedToolCount = 10; // las que se eligen con un número; Tool::Block, con la B
 
 // Con Tool::Hatch: una subida con escalera o con ascensor, los teletransportes, por parejas de un color, el suelo que quema,
-// las clases de agua, en el orden de Water, las prensas, las corrientes y los pasadizos bajos.
+// las clases de agua, en el orden de Water, las prensas, las corrientes, los pasadizos bajos, y un montacargas.
 inline constexpr int kLadderWay = 0;
 inline constexpr int kLiftWay = 1;
 inline constexpr int kTeleportWay = 2;
@@ -23,7 +23,8 @@ inline constexpr int kWaterWay = kFireWay + 1;
 inline constexpr int kCrusherWay = kWaterWay + kWaterCount - 1;
 inline constexpr int kCurrentWay = kCrusherWay + 1;
 inline constexpr int kLowWay = kCurrentWay + 1;
-inline constexpr int kWayOptionCount = kLowWay + 1;
+inline constexpr int kHoistWay = kLowWay + 1;
+inline constexpr int kWayOptionCount = kHoistWay + 1;
 
 // Lo que pone Tool::Light: más o menos luz, niebla, gas de un color, la linterna, o una lámpara o un aplique, encendidos, apagados o flojos.
 enum class LightOption { Lit, Dim, Dark, Flickering, Fog, GreenGas, YellowGas, VioletGas, Flashlight, Lamp, LampOff, LooseLamp, Sconce, SconceOff, LooseSconce };
@@ -146,6 +147,7 @@ private:
 	void applyCharacter(int cell);
 	void applyWay(int cell);
 	void applyCurrent(int cell);
+	void applyHoist(int cell);
 	int findTeleport(int cell) const;
 	void applyLock(const Spot& spot);
 	void applyWindow(const Spot& spot);

@@ -456,6 +456,16 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor, cons
 	for (int z = 0; z < maze.size[2]; ++z) {
 		for (int x = 0; x < maze.size[0]; ++x) {
 			const int cell = maze.indexOf({x, floor, z});
+			if (plan.isInShaft(cell) && knowsCell(marks, cell)) { // el hueco de un montacargas: un marco
+				const Rect rect = rectOf({x, floor, z});
+				const float edge = std::max(1.0f, 0.07f * m_side);
+				const float inset = 0.1f * m_side;
+				const Rgba color = toRgba(palette::kHoist, 1);
+				for (const float at : {inset, m_side - inset - edge}) {
+					canvas.fillRect({rect.x + inset, rect.y + at, m_side - 2 * inset, edge}, color);
+					canvas.fillRect({rect.x + at, rect.y + inset, edge, m_side - 2 * inset}, color);
+				}
+			}
 			for (const int direction : {Up, Down}) {
 				const bool isKnown = knowsSide(marks, maze, cell, direction);
 				if (maze.hasLink(cell, direction) && (isKnown || marks.isRestShown)) {

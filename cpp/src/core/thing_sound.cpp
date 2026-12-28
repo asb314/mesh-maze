@@ -51,6 +51,7 @@ ThingListener::Known ThingListener::look(const Session& session) {
 		.openDoors = check(session.doors(), [](const Door& door) { return door.isOpen; }),
 		.openLocks = check(session.locks(), [](const Lock& lock) { return lock.isOpen; }),
 		.movingLifts = check(session.lifts(), [](const Lift& lift) { return lift.isMoving(); }),
+		.movingHoists = check(session.hoists(), [](const Hoist& hoist) { return hoist.isMoving(); }),
 		.openSecrets = check(session.secrets(), [](const Secret& secret) { return secret.openness > 0; }),
 		.brokenProps = check(session.fragileProps(), [](const FragileProp& prop) { return prop.isBroken; }),
 		.brokenWindows = check(session.windows(), [](const Window& window) { return window.glass == Window::Glass::Broken; }),
@@ -92,6 +93,12 @@ std::vector<HeardThing> ThingListener::listen(const Session& session, const std:
 			const Lift& lift = session.lifts()[i];
 			const Vec3 bottom = centerOf(session.layout().cellOf(lift.cell));
 			addNear(lift.isMoving() ? ThingSound::LiftStart : ThingSound::LiftStop, bottom + Vec3{0, lift.height, 0});
+		}
+	}
+	for (std::size_t i = 0; i < before.movingHoists.size(); ++i) {
+		if (before.movingHoists[i] != m_known.movingHoists[i]) {
+			const Hoist& hoist = session.hoists()[i];
+			addNear(hoist.isMoving() ? ThingSound::LiftStart : ThingSound::LiftStop, centerOf(session.layout().cellOf(hoist.cell)) + Vec3{0, hoist.height, 0});
 		}
 	}
 	for (std::size_t i = 0; i < before.openSecrets.size(); ++i) {

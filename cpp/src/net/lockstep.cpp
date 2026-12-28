@@ -145,6 +145,9 @@ std::uint32_t digestOf(const Session& session) {
 	for (const Lift& lift : session.lifts()) {
 		digest.add(lift.height);
 	}
+	for (const Hoist& hoist : session.hoists()) {
+		digest.add(hoist.height);
+	}
 	digest.add(session.seconds());
 	digest.add(session.timesCaught());
 	digest.add(session.takenCount());

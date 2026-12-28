@@ -36,6 +36,13 @@ Vec3 hatchOf(const Vec3& center) {
 	return {std::floor(center[0]) + kHatchCenter, center[1], std::floor(center[2]) + kHatchCenter};
 }
 
+// ¿Es el hueco de un montacargas, y no está ahí? Entonces no hay suelo, o no hay con qué subir.
+bool lacksPlatform(const Session& session, int cell) {
+	const Maze& walls = session.walls();
+	const double floor = walls.cellOf(cell)[1];
+	return walls.isInShaft(cell) && !walls.platformBetween(cell, floor - 0.001, floor + 0.001);
+}
+
 Vec3 unit(const Vec3& arrow) {
 	const double size = length(arrow);
 	return size < 0.05 ? Vec3{0, 0, 0} : arrow * (1 / size);
@@ -90,6 +97,12 @@ Vec3 pointAlong(const Session& session, const std::vector<int>& path) {
 	const auto towards = [&](const Vec3& point) { return point - (isWalking ? Vec3{here[0], point[1], here[2]} : here); };
 	const bool isArriving = path.size() < 2 || maze.jumpFrom(current) == path[1]; // lo que busca está en esta celda
 	const Vec3 way = isArriving ? Vec3{0, 0, 0} : centerOf(maze.cellOf(path[1])) - center; // si no, mide 1 y va por un solo eje
+	if (isWalking && way[1] != 0 && maze.isInShaft(current) && maze.isInShaft(path[1])) {
+		return way; // en un montacargas
+	}
+	if (isWalking && !isArriving && !maze.isInShaft(current) && lacksPlatform(session, path[1])) {
+		return {0, 0, 0}; // antes hay que llamarlo, y esperar
+	}
 	if (isWalking && way[1] != 0) {
 		const Vec3 side = towards(hatchOf(center));
 		// Para subir, a la vez hacia la escalera y hacia arriba: debajo puede haber otra trampilla.
@@ -102,7 +115,7 @@ Vec3 pointAlong(const Session& session, const std::vector<int>& path) {
 		const int lever = path.size() == 1 ? session.leverHere() : -1;
 		return unit(towards(lever >= 0 ? session.leverPosition(lever) : isWalking ? standIn(maze, current) : center));
 	}
-	const auto hasHole = [&](int cell) { return isWalking && (maze.hasLink(cell, Down) || maze.hasLift(cell)); };
+	const auto hasHole = [&](int cell) { return isWalking && ((maze.hasLink(cell, Down) || maze.hasLift(cell)) && !maze.isInShaft(cell)); };
 	// El carril: por el medio o, donde hay un agujero, por la orilla. Si está muy apartado, primero vuelve a él.
 	const Vec3 lane = !isWalking ? center : standIn(maze, hasHole(current) || !hasHole(path[1]) ? current : path[1]);
 	Vec3 aside = towards(lane);

@@ -61,6 +61,7 @@ inline constexpr Color3 kGases[] = {kFog, {0.42f, 0.86f, 0.16f}, {0.95f, 0.8f, 0
 static_assert(std::size(kGases) == kGasCount);
 inline constexpr Color3 kBubble = {0.6f, 0.85f, 0.95f};
 inline constexpr Color3 kLift = {0.5f, 0.56f, 0.64f}; // la plataforma de un ascensor, y su borde
+inline constexpr Color3 kHoist = {1.0f, 0.55f, 0.18f}; // un montacargas, en los planos y en el mapa
 inline constexpr Color3 kLiftEdge = {1.0f, 0.78f, 0.2f};
 inline constexpr Color3 kLeverBox = {0.62f, 0.68f, 0.76f}; // la caja y el brazo de una palanca
 

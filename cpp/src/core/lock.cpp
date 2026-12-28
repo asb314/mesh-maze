@@ -16,6 +16,7 @@ constexpr double kStepSeconds = 0.9;
 constexpr double kCrusherSeconds = 2; // lo que puede haber que esperar a que suba una prensa
 constexpr double kLadderSeconds = 2;
 constexpr double kCrouchSeconds = 1; // lo que se tarda de más por un pasadizo bajo
+constexpr double kHoistSeconds = 6;	 // y lo que puede haber que esperar a un montacargas
 
 } // namespace
 
@@ -36,7 +37,7 @@ void setTimer(Lock& lock, const Maze& layout, const Blueprint& blueprint) {
 	lock.openSeconds = kStartSeconds;
 	for (std::size_t i = 1; i < path.size(); ++i) {
 		const bool isLadder = blueprint.gravity && layout.cellOf(path[i])[1] != layout.cellOf(path[i - 1])[1];
-		lock.openSeconds += (isLadder ? kLadderSeconds : kStepSeconds) + (blueprint.crushers[path[i]] ? kCrusherSeconds : 0) + (blueprint.lows[path[i]] ? kCrouchSeconds : 0);
+		lock.openSeconds += (isLadder ? kLadderSeconds : kStepSeconds) + (blueprint.crushers[path[i]] ? kCrusherSeconds : 0) + (blueprint.lows[path[i]] ? kCrouchSeconds : 0) + (blueprint.isInShaft(path[i]) && !blueprint.isInShaft(path[i - 1]) ? kHoistSeconds : 0);
 	}
 	lock.openSeconds = std::ceil(lock.openSeconds);
 }

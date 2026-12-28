@@ -164,6 +164,7 @@ void NoticeBoard::start() {
 	m_trapLeft = kTipSeconds;
 	m_crusherLeft = kTipSeconds;
 	m_lowLeft = kTipSeconds;
+	m_hoistLeft = kTipSeconds;
 	m_cameraLeft = kTipSeconds;
 	m_cableLeft = kTipSeconds;
 	m_broodLeft = kTipSeconds;
@@ -290,6 +291,9 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	}
 	if (m_tipLeft <= 0 && session.isByLow()) {
 		m_lowLeft -= seconds;
+	}
+	if (m_tipLeft <= 0 && session.isOnHoist()) {
+		m_hoistLeft -= seconds;
 	}
 	if (m_tipLeft <= 0 && session.isByCamera()) {
 		m_cameraLeft -= seconds;
@@ -423,6 +427,12 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		const Lock& lock = session.locks()[lever];
 		const std::string use = lock.isTimed() ? tr("A lever: it opens the {} door for {} seconds", nameLock(lock.color), static_cast<int>(lock.openSeconds)) : tr("A lever: it opens the {} door", nameLock(lock.color));
 		show(use + " · " + tr("{push}: pull it"), 1);
+	} else if (session.isUnderHoist()) {
+		show(tr("The freight lift is waiting for you to step out from under it"), 1);
+	} else if (session.hoistHere() >= 0) {
+		show(tr("A freight lift · {push}: call it to this floor"), 1);
+	} else if (m_hoistLeft > 0 && session.isOnHoist()) {
+		show(tr("{up} and {down}: one floor up or down. Hold it down to go on"), m_hoistLeft);
 	} else if (const int number = session.blockingLock(); number >= 0) {
 		const Lock& lock = session.locks()[number];
 		show(lock.isTimed() ? tr("Locked: a lever opens it for a while, somewhere else") : lock.isLever ? tr("Locked: a lever opens it, somewhere else") : tr("Locked: find the {} key", nameLock(lock.color)), 1);

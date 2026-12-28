@@ -89,13 +89,17 @@ constexpr double kSecretSeconds = 1.3;
 constexpr double kSecretGap = 0.75;
 
 // Diez segundos de margen, dos por celda del camino, quince por vigilante, que obliga a esperar o a dar
-// un rodeo, sesenta por un jefe, que hay que derribarlo, y diez por llave, persona o ídolo, que hay que encontrar. Redondeado
+// un rodeo, sesenta por un jefe, que hay que derribarlo, ocho por montacargas, que hay que esperarlo, y diez por llave, persona o ídolo, que hay que encontrar. Redondeado
 // hacia arriba a múltiplos de cinco.
 double targetFor(const Maze& maze, const std::vector<Lock>& locks, const std::vector<GuardPlan>& guards, int idol, const std::vector<int>& people) {
-	const std::size_t cells = findWayOut(maze, locks, idol, people).size();
-	const std::size_t steps = cells > 0 ? cells - 1 : 0;
+	const std::vector<int> way = findWayOut(maze, locks, idol, people);
+	const std::size_t steps = way.empty() ? 0 : way.size() - 1;
+	std::size_t hoists = 0;
+	for (std::size_t i = 0; i < steps; ++i) {
+		hoists += !maze.isInShaft(way[i]) && maze.isInShaft(way[i + 1]);
+	}
 	const auto bosses = static_cast<std::size_t>(std::count_if(guards.begin(), guards.end(), [](const GuardPlan& guard) { return guard.kind == GuardKind::Boss; }));
-	const std::size_t total = 10 + 2 * steps + 15 * guards.size() + 45 * bosses + 10 * (locks.size() + people.size()) + (idol >= 0 ? 10 : 0);
+	const std::size_t total = 10 + 2 * steps + 15 * guards.size() + 45 * bosses + 8 * hoists + 10 * (locks.size() + people.size()) + (idol >= 0 ? 10 : 0);
 	return std::ceil(static_cast<double>(total) / 5) * 5;
 }
 
@@ -128,6 +132,7 @@ Session::Session(const Blueprint& blueprint, int players, const PartyRules& rule
 	}
 	std::replace(m_lights.begin(), m_lights.end(), Light::Flickering, m_flicker);
 	closeWater(m_roads, blueprint);
+	closeShafts(m_roads, blueprint);
 	m_tunnels = m_roads;
 	closeLows(m_roads, blueprint);
 	const bool hasWeapons = std::any_of(blueprint.items.begin(), blueprint.items.end(), [](const ItemPlan& item) { return isWeapon(item.kind); });
@@ -137,6 +142,11 @@ Session::Session(const Blueprint& blueprint, int players, const PartyRules& rule
 		for (Maze* maze : {&m_layout, &m_roads, &m_tunnels, &m_maze, &m_walls}) {
 			markLifts(*maze, blueprint);
 			markLows(*maze, blueprint);
+			markShafts(*maze, blueprint);
+		}
+		for (const HoistShaft& shaft : listShafts(blueprint)) {
+			m_hoists.push_back({shaft.cell, shaft.floors});
+			m_walls.platforms.push_back({shaft.cell, platformOf(m_walls, m_hoists.back())});
 		}
 		for (const int cell : blueprint.lifts) {
 			m_lifts.push_back({cell});
@@ -427,6 +437,7 @@ void Session::stepAll(std::span<const PlayerInput> inputs, double seconds) {
 	m_hasCheated = m_hasCheated || m_cheats.changeGame();
 	stepLights(seconds);
 	stepLifts(inputs, seconds);
+	stepHoists(inputs, seconds);
 	forEach([&] { move(inputs[m_who], seconds); });
 	// El reloj arranca con el primer movimiento, no mientras se lee el consejo.
 	m_started = m_started || m_cheats.has(Cheat::Flight) || std::any_of(inputs.begin(), inputs.end(), [](const PlayerInput& input) { return !input.isIdle(); });
@@ -1626,9 +1637,10 @@ void Session::openSecret(const Secret& secret) {
 		setLink(*maze, secret.cell, secret.direction, true);
 	}
 	const bool isWet = isDeep(m_blueprint.waters[secret.cell]) || isDeep(m_blueprint.waters[m_layout.neighborOf(secret.cell, secret.direction)]);
-	setLink(m_tunnels, secret.cell, secret.direction, !isWet);
+	const bool isByShaft = m_layout.isInShaft(secret.cell) || m_layout.isInShaft(m_layout.neighborOf(secret.cell, secret.direction));
+	setLink(m_tunnels, secret.cell, secret.direction, !isWet && !isByShaft);
 	const bool isLow = m_layout.isLow(secret.cell) || m_layout.isLow(m_layout.neighborOf(secret.cell, secret.direction));
-	setLink(m_roads, secret.cell, secret.direction, !isWet && !isLow);
+	setLink(m_roads, secret.cell, secret.direction, !isWet && !isByShaft && !isLow);
 }
 
 bool Session::isByBarrel() const {
@@ -1876,7 +1888,7 @@ void Session::walk(const PlayerInput& input, double seconds) {
 		}
 	}
 	const double speed = pace() * (1 - (1 - kWadePace) * me().sink); // el agua frena
-	me().walker = stepWalk(m_walls, before, speed * direction[0], speed * direction[2], input.up && !me().isCarried, input.down, seconds, platform);
+	me().walker = stepWalk(m_walls, before, speed * direction[0], speed * direction[2], input.up && !me().isCarried && !me().isOnHoist, input.down && !me().isOnHoist, seconds, platform);
 	me().position = me().walker.position;
 
 	// Ruidos: un paso cada cierta distancia, tanto por el suelo como por la escalera.
@@ -1945,6 +1957,57 @@ void Session::stepLifts(std::span<const PlayerInput> inputs, double seconds) {
 			tellAll(GameEvent::LiftMoved); // solo salen con alguien cerca
 		}
 	}
+}
+
+void Session::stepHoists(std::span<const PlayerInput> inputs, double seconds) {
+	std::vector<HoistUser> users;
+	forEach([&] {
+		me().isOnHoist = false;
+		if (isWalking()) {
+			users.push_back({me().walker, inputs[m_who].up, inputs[m_who].down});
+		}
+	});
+	for (std::size_t i = 0; i < m_hoists.size(); ++i) {
+		const bool wasMoving = m_hoists[i].isMoving();
+		stepHoist(m_hoists[i], m_walls, m_walls.platforms[i], users, seconds);
+		forEach([&] { me().isOnHoist = me().isOnHoist || (isWalking() && isAboard(m_walls, m_hoists[i], me().walker)); });
+		if (m_hoists[i].isMoving() && !wasMoving) {
+			forEach([&] { // solo quien lo tiene cerca
+				if (length(me().position - centerOf(m_layout.cellOf(m_hoists[i].cell)) - Vec3{0, m_hoists[i].height, 0}) < kDoorEar) {
+					tell(GameEvent::LiftMoved);
+				}
+			});
+		}
+	}
+}
+
+bool Session::isUnderHoist() const {
+	return std::any_of(m_hoists.begin(), m_hoists.end(), [&](const Hoist& hoist) {
+		const Cell bottom = m_layout.cellOf(hoist.cell);
+		const Cell here = m_layout.cellOf(me().cell);
+		return hoist.isBlocked && here[0] == bottom[0] && here[2] == bottom[2];
+	});
+}
+
+int Session::hoistHere() const {
+	if (!isWalking() || me().isOnHoist) {
+		return -1;
+	}
+	const Cell here = m_layout.cellOf(me().cell);
+	for (int i = 0; i < static_cast<int>(m_hoists.size()); ++i) {
+		const Cell bottom = m_layout.cellOf(m_hoists[i].cell);
+		const int floor = here[1] - bottom[1];
+		if (floor < 0 || floor > m_hoists[i].floors || floor == m_hoists[i].target) {
+			continue;
+		}
+		const int shaft = m_layout.indexOf({bottom[0], here[1], bottom[2]});
+		const bool isBeside = shaft == me().cell || m_walls.areLinked(me().cell, shaft);
+		const bool isTaken = std::any_of(m_players.begin(), m_players.end(), [&](const Player& player) { return !player.isGone && isAboard(m_walls, m_hoists[i], player.walker); });
+		if (isBeside && !isTaken) {
+			return i;
+		}
+	}
+	return -1;
 }
 
 void Session::fly(const PlayerInput& input, double seconds) {
@@ -2325,8 +2388,8 @@ void Session::takeIdol() {
 	Maze fromHere = m_maze;
 	fromHere.start = m_idol;
 	const std::vector<int> path = findWayOut(fromHere, m_locks, -1, listMissing());
-	const auto slowCells = std::count_if(path.begin(), path.end(), [&](int cell) { return m_blueprint.crushers[cell] || m_blueprint.lows[cell]; });
-	m_escapeLeft = m_blueprint.escapeSeconds > 0 ? m_blueprint.escapeSeconds : secondsToEscape(static_cast<int>(path.size())) + 2.0 * static_cast<double>(slowCells); // una prensa puede que haya que esperarla, y agachado se va despacio
+	const auto slowCells = std::count_if(path.begin(), path.end(), [&](int cell) { return m_blueprint.crushers[cell] || m_blueprint.lows[cell] || m_layout.isInShaft(cell); });
+	m_escapeLeft = m_blueprint.escapeSeconds > 0 ? m_blueprint.escapeSeconds : secondsToEscape(static_cast<int>(path.size())) + 2.0 * static_cast<double>(slowCells); // a una prensa o a un montacargas puede que haya que esperarlos, y agachado se va despacio
 	tellAll(GameEvent::IdolTaken);
 }
 
@@ -2489,6 +2552,12 @@ void Session::push() {
 		openLock(m_locks[lever]);
 		tellAll(GameEvent::LeverPulled);
 		spring(m_locks[lever].keyCell);
+		return;
+	}
+	if (const int hoist = hoistHere(); hoist >= 0) {
+		m_started = true;
+		m_hoists[hoist].target = m_layout.cellOf(me().cell)[1] - m_layout.cellOf(m_hoists[hoist].cell)[1];
+		tell(GameEvent::HoistCalled);
 		return;
 	}
 	// La primera pared de su celda a la que se llega yendo recto hacia donde mira. Mire arriba o abajo, da igual.

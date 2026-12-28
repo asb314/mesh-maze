@@ -27,7 +27,8 @@ Vec3 gateOf(const Maze& maze, bool gravity, int cell, int next, const Vec3& posi
 		return center + step * 0.55 + side * lane;
 	}
 	// Por una trampilla: primero se pone debajo (o encima) y luego sube o baja.
-	const Vec3 hatch = {center[0] - 0.5 + kHatchCenter, position[1], center[2] - 0.5 + kHatchCenter};
+	const double aside = maze.hasShaft(step[1] > 0 ? cell : next) ? 0 : kHatchCenter - 0.5;
+	const Vec3 hatch = {center[0] + aside, position[1], center[2] + aside};
 	return length(hatch - position) > 0.01 ? hatch : hatch + Vec3{0, center[1] + step[1] * 0.55 - position[1], 0};
 }
 

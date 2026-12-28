@@ -4,6 +4,7 @@
 #include "core/crusher.h"
 #include "core/fire.h"
 #include "core/fountain.h"
+#include "core/hoist.h"
 #include "core/security_camera.h"
 #include "core/lift.h"
 #include "core/low_passage.h"
@@ -45,7 +46,7 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 	if (before.secretExit != after.secretExit) {
 		return after.secretExit >= 0 ? after.secretExit : before.secretExit;
 	}
-	for (const auto& [one, other] : {std::pair{&after.crystals, &before.crystals}, {&before.crystals, &after.crystals}, {&after.lifts, &before.lifts}, {&before.lifts, &after.lifts}}) {
+	for (const auto& [one, other] : {std::pair{&after.crystals, &before.crystals}, {&before.crystals, &after.crystals}, {&after.lifts, &before.lifts}, {&before.lifts, &after.lifts}, {&after.hoists, &before.hoists}, {&before.hoists, &after.hoists}}) {
 		for (const int cell : *one) {
 			if (std::find(other->begin(), other->end(), cell) == other->end()) {
 				return cell;
@@ -145,6 +146,15 @@ void dropMisfits(Blueprint& plan) {
 		}
 	}
 	std::erase_if(plan.lifts, [&](int cell) { return !fitsLift(plan, cell); });
+	for (const HoistShaft& shaft : listShafts(plan)) {
+		if (!fitsShaft(plan, shaft)) { // vuelve a ser una escalera
+			int cell = shaft.cell;
+			for (int floor = 0; floor < shaft.floors; ++floor) {
+				std::erase(plan.hoists, cell);
+				cell = plan.layout.neighborOf(cell, Up);
+			}
+		}
+	}
 	plan.escapeSeconds = plan.idolCell() < 0 ? 0 : plan.escapeSeconds;
 	for (int cell = 0; cell < plan.layout.cellCount(); ++cell) {
 		plan.burning[cell] = plan.burning[cell] && fitsFire(plan, cell);
@@ -442,6 +452,31 @@ void Editor::applyCurrent(int cell) {
 	plan.currents[cell] = next;
 }
 
+// Un montacargas pasa por todas las plantas seguidas: al añadir una subida, las que ya había encima y debajo son también suyas.
+void Editor::applyHoist(int cell) {
+	Blueprint& plan = m_blueprint;
+	const Maze& maze = plan.layout;
+	const int first = m_isErasing && !maze.hasLink(cell, Up) ? maze.neighborOf(cell, Down) : cell; // al quitar, si no se sube, la bajada
+	if (first < 0 || maze.neighborOf(first, Up) < 0) {
+		return;
+	}
+	setPassage(first, Up, !m_isErasing);
+	std::erase(plan.hoists, first);
+	if (m_isErasing) {
+		return;
+	}
+	int bottom = first;
+	while (maze.hasLink(bottom, Down)) {
+		bottom = maze.neighborOf(bottom, Down);
+	}
+	for (int next = bottom; maze.hasLink(next, Up); next = maze.neighborOf(next, Up)) {
+		std::erase(plan.lifts, next);
+		std::erase(plan.hoists, next);
+		plan.hoists.push_back(next);
+	}
+	std::sort(plan.hoists.begin(), plan.hoists.end());
+}
+
 void Editor::applyWay(int cell) {
 	Blueprint& plan = m_blueprint;
 	if (m_isErasing && plan.hasTeleport(cell)) {
@@ -456,6 +491,8 @@ void Editor::applyWay(int cell) {
 		plan.crushers[cell] = !m_isErasing && fitsCrusher(plan, cell);
 	} else if (way == kLowWay) {
 		plan.lows[cell] = !m_isErasing && fitsLow(plan, cell);
+	} else if (way == kHoistWay) {
+		applyHoist(cell);
 	} else if (way >= kWaterWay) {
 		plan.burning[cell] = plan.burning[cell] && m_isErasing; // una cosa o la otra: al revés lo hace fitsWater
 		if (m_isErasing || fitsWater(plan, cell, water())) {
@@ -466,6 +503,7 @@ void Editor::applyWay(int cell) {
 		const bool isDown = m_isErasing && !plan.layout.hasLink(cell, Up);
 		setPassage(cell, isDown ? Down : Up, !m_isErasing);
 		std::erase(plan.lifts, cell);
+		std::erase(plan.hoists, cell);
 		if (way == kLiftWay && !m_isErasing && fitsLift(plan, cell)) {
 			plan.lifts.push_back(cell);
 			std::sort(plan.lifts.begin(), plan.lifts.end());
@@ -1040,6 +1078,7 @@ void Editor::resize(const Cell& size) {
 	}
 	moveAll(plan.crystals);
 	moveAll(plan.lifts);
+	moveAll(plan.hoists);
 	for (ItemPlan& other : plan.items) {
 		other.cell = move(other.cell);
 	}

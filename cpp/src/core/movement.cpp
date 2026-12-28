@@ -54,7 +54,7 @@ Walker walkerAt(const Maze& maze, const Vec3& position) {
 
 Vec3 standIn(const Maze& maze, int index) {
 	const Cell cell = maze.cellOf(index);
-	const double side = maze.hasLink(index, Down) || maze.hasLift(index) ? 0.2 : 0.5; // ni sobre la trampilla ni sobre el ascensor
+	const double side = !maze.isInShaft(index) && (maze.hasLink(index, Down) || maze.hasLift(index)) ? 0.2 : 0.5; // ni sobre la trampilla ni sobre el ascensor
 	return {cell[0] + side, cell[1] + (maze.isLow(index) ? kCrouchBody : kWalkBody).below + kSkin, cell[2] + side};
 }
 
@@ -70,7 +70,7 @@ bool isOnLadder(const Maze& maze, const Walker& walker) {
 			continue;
 		}
 		const Cell cell = {static_cast<int>(position[0]), level, static_cast<int>(position[2])};
-		if (maze.hasLink(maze.indexOf(cell), Up) && !maze.hasLift(maze.indexOf(cell))) {
+		if (maze.hasLink(maze.indexOf(cell), Up) && !maze.hasLift(maze.indexOf(cell)) && !maze.hasShaft(maze.indexOf(cell))) {
 			return true;
 		}
 	}

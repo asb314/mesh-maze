@@ -52,6 +52,7 @@ struct Player {
 	std::vector<int> liftCalls; // desde qué planta llama a cada ascensor (ver stepLift), estando en callCell
 	int callCell = -1;
 	bool isCarried = false; // lo está llevando uno: la tecla de subir es para el ascensor, y no salta
+	bool isOnHoist = false; // va en un montacargas: tampoco salta ni se agacha
 
 	// Cómo se encuentra.
 	int hearts = kHearts;

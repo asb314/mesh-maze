@@ -40,6 +40,8 @@ void followGlance(const Maze& walls, bool gravity, const Vec3& eye, const Vec3& 
 		stride[axis] = isMoving ? 1 / std::abs(aim[axis]) : std::numeric_limits<double>::infinity();
 		next[axis] = isMoving ? (from[axis] + (aim[axis] > 0 ? 1 : 0) - eye[axis]) / aim[axis] : stride[axis];
 	}
+	constexpr double kEdge = 1e-6;
+	double entered = 0; // a qué distancia ha entrado en la celda
 	while (true) {
 		const int axis = next[0] < next[1] ? (next[0] < next[2] ? 0 : 2) : (next[1] < next[2] ? 1 : 2);
 		const double distance = next[axis];
@@ -49,8 +51,16 @@ void followGlance(const Maze& walls, bool gravity, const Vec3& eye, const Vec3& 
 			cross(cell, Up, (walls.cellOf(cell)[1] + kLowHeight - eye[1]) / aim[1], -1);
 			return;
 		}
+		if (!walls.platforms.empty() && std::abs(aim[1]) > 1e-9) { // o en la plataforma de un montacargas
+			const double from = eye[1] + aim[1] * entered;
+			const Maze::Platform* platform = walls.platformBetween(cell, std::min(from, point[1]) - kEdge, std::max(from, point[1]) + kEdge);
+			if (platform) {
+				cross(cell, aim[1] > 0 ? Up : Down, (platform->height - eye[1]) / aim[1], -1);
+				return;
+			}
+		}
 		int beyond = -1;
-		if (walls.hasLink(cell, direction) && !(gravity && axis == 1 && !isInHatch(point))) {
+		if (walls.hasLink(cell, direction) && !(gravity && axis == 1 && !walls.isInOpening(cell, direction, point))) {
 			beyond = walls.neighborOf(cell, direction);
 		} else if (walls.isOpenAt(cell, direction, point)) {
 			beyond = walls.beyondWindow(cell, direction);
@@ -62,6 +72,7 @@ void followGlance(const Maze& walls, bool gravity, const Vec3& eye, const Vec3& 
 			return;
 		}
 		cell = beyond;
+		entered = distance;
 		next[axis] += stride[axis];
 	}
 }

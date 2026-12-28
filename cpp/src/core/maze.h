@@ -49,6 +49,17 @@ struct Maze {
 	std::vector<bool> lifts;
 	// Qué celdas son un pasadizo bajo: su techo queda a kLowHeight del suelo (ver markLows, en low_passage.h). Vacío, si no hay ninguna.
 	std::vector<bool> lows;
+	// En qué celdas la subida es el hueco de un montacargas: sin escalera y del tamaño de la celda, no de una trampilla (ver markShafts,
+	// en hoist.h). Vacío, si no hay ninguno.
+	std::vector<bool> shafts;
+	// Las plataformas de los montacargas, que se mueven. Para quien anda son un suelo más, y tapan la vista y los disparos.
+	struct Platform {
+		int cell = 0;	   // una de las de su hueco
+		double height = 0; // desde el suelo del laberinto
+
+		bool operator==(const Platform&) const = default;
+	};
+	std::vector<Platform> platforms;
 	// Y el peligro que hay en cada una. Vacío, si no hay prensas. Quien va solo por el laberinto se para delante (ver Traveler).
 	std::vector<Peril> perils;
 	// Hacia dónde lleva la corriente en cada una, o -1 (water.h). Vacío, si no hay ninguna. Un camino da un rodeo por no ir en contra.
@@ -79,6 +90,13 @@ struct Maze {
 	int effortOf(int index, int direction) const;
 	bool hasLift(int index) const { return !lifts.empty() && lifts[index]; }
 	bool isLow(int index) const { return !lows.empty() && lows[index]; }
+	bool hasShaft(int index) const { return !shafts.empty() && shafts[index]; }
+	// ¿Es parte del hueco de un montacargas? También la de arriba del todo, de la que ya no se sube.
+	bool isInShaft(int index) const { return hasShaft(index) || (!shafts.empty() && neighborOf(index, Down) >= 0 && hasShaft(neighborOf(index, Down))); }
+	// Con gravedad, ¿queda ese punto, a la altura del suelo o del techo de la celda, en el hueco por el que se baja o se sube?
+	bool isInOpening(int index, int direction, const Vec3& point) const;
+	// ¿Hay una plataforma en esa columna de celdas entre esas dos alturas?
+	const Platform* platformBetween(int index, double low, double high) const;
 	// ¿Queda ese punto, que está en esa celda, por encima de su techo?
 	bool isOverhead(int index, const Vec3& point) const;
 	// ¿Se puede estar en la celda? A una sin ningún paso no se llega: es como si fuera de piedra.
@@ -161,6 +179,9 @@ void openLoops(Maze& maze, int count, const std::string& seed);
 
 // Abre o cierra un paso, por sus dos lados.
 void setLink(Maze& maze, int cell, int direction, bool isOpen);
+
+// Cierra todos los pasos de una celda.
+void sealCell(Maze& maze, int cell);
 
 // A cuántos pasos está cada celda de `from`. Las que quedan tras una puerta cerrada, a kUnreachable.
 inline constexpr int kUnreachable = 1'000'000;

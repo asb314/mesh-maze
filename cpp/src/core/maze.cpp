@@ -125,6 +125,18 @@ bool Maze::isOverhead(int index, const Vec3& point) const {
 	return isLow(index) && point[1] - cellOf(index)[1] > kLowHeight;
 }
 
+bool Maze::isInOpening(int index, int direction, const Vec3& point) const {
+	return hasShaft(direction == Up ? index : neighborOf(index, Down)) || isInHatch(point);
+}
+
+const Maze::Platform* Maze::platformBetween(int index, double low, double high) const {
+	const auto found = std::find_if(platforms.begin(), platforms.end(), [&](const Platform& platform) {
+		const Cell cell = cellOf(platform.cell);
+		return cell[0] == cellOf(index)[0] && cell[2] == cellOf(index)[2] && platform.height > low && platform.height < high;
+	});
+	return found == platforms.end() ? nullptr : &*found;
+}
+
 bool Maze::isOpenAt(int index, int direction, const Vec3& point) const {
 	const int axis = axisOf(direction);
 	if (hasAir(index, direction)) {
@@ -214,6 +226,14 @@ void setLink(Maze& maze, int cell, int direction, bool isOpen) {
 	} else {
 		maze.links[cell] &= static_cast<std::uint8_t>(~here);
 		maze.links[neighbor] &= static_cast<std::uint8_t>(~there);
+	}
+}
+
+void sealCell(Maze& maze, int cell) {
+	for (int direction = 0; direction < kDirectionCount; ++direction) {
+		if (maze.hasLink(cell, direction)) {
+			setLink(maze, cell, direction, false);
+		}
 	}
 }
 
@@ -361,11 +381,11 @@ std::vector<Panel> listWalls(const Maze& maze) {
 	return walls;
 }
 
-// Suelo que queda alrededor de cada trampilla: cuatro trozos de panel.
+// Suelo que queda alrededor de cada trampilla: cuatro trozos de panel. En el hueco de un montacargas no queda nada.
 std::vector<Panel> listHatchPanels(const Maze& maze) {
 	std::vector<Panel> panels;
 	for (int index = 0; index < maze.cellCount(); ++index) {
-		if (!maze.hasLink(index, Up)) {
+		if (!maze.hasLink(index, Up) || maze.hasShaft(index)) {
 			continue;
 		}
 		Cell corner = maze.cellOf(index);
@@ -402,6 +422,10 @@ bool hitsWall(const Maze& maze, const Vec3& position, const Body& body) {
 	if (!maze.lows.empty() && hitsLowCeiling(maze, low, high)) {
 		return true;
 	}
+	// Una plataforma cuenta desde que el medio está en su hueco: en el borde aún lo sostiene el suelo.
+	if (body.hatches && !maze.platforms.empty() && maze.platformBetween(maze.indexAt(position), low[1], high[1])) {
+		return true;
+	}
 	const auto toCell = [&](double value, int axis) {
 		return std::clamp(static_cast<int>(std::floor(value)), 0, maze.size[axis] - 1);
 	};
@@ -419,7 +443,8 @@ bool hitsWall(const Maze& maze, const Vec3& position, const Body& body) {
 					}
 					const bool fitsHatch = low[u] >= i + kHatchFrom && high[u] <= i + kHatchTo &&
 										   low[v] >= j + kHatchFrom && high[v] <= j + kHatchTo;
-					if (body.hatches && axis == 1 && !fitsHatch) {
+					cell[axis] = plane - 1;
+					if (body.hatches && axis == 1 && !fitsHatch && !maze.hasShaft(maze.indexOf(cell))) {
 						return true;
 					}
 				}
