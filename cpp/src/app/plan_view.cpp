@@ -76,7 +76,7 @@ Spot PlanView::spotAt(float x, float y, const Maze& maze, int floor, bool withHa
 	Spot spot = {maze.indexOf(cell), -1};
 	if (withHatches) {
 		for (const int direction : {Up, Down}) {
-			if (maze.hasLink(spot.cell, direction) && hatchRect(rectOf(cell), direction).contains(x, y)) {
+			if (maze.hasLink(spot.cell, direction) && !maze.isStairWay(spot.cell, direction) && hatchRect(rectOf(cell), direction).contains(x, y)) {
 				spot.direction = direction;
 				return spot;
 			}
@@ -249,6 +249,26 @@ void PlanView::drawHall(Canvas& canvas, const Rect& cell, bool isHollow) const {
 			canvas.fillRect({cell.x + inset, cell.y + across, length, thickness}, color);
 			canvas.fillRect({cell.x + across, cell.y + inset, thickness, length}, color);
 		}
+	}
+}
+
+// Una escalera de peldaños: una raya por peldaño y una punta de flecha hacia donde se sube o, desde la planta de arriba, hacia donde se baja.
+void PlanView::drawStair(Canvas& canvas, const Rect& cell, int direction, const Rgba& color) const {
+	constexpr int kLines = 6;
+	constexpr int kSlices = 6; // tiras de la punta, cada vez más cortas
+	const float thickness = std::max(1.0f, 0.045f * m_side);
+	const auto addBar = [&](float along, float half, float deep, const Rgba& paint) {
+		const float from = (signOf(direction) > 0 ? along : 1 - along) * m_side - deep / 2;
+		canvas.fillRect(axisOf(direction) == 0 ? Rect{cell.x + from, cell.y + m_side / 2 - half, deep, 2 * half} : Rect{cell.x + m_side / 2 - half, cell.y + from, 2 * half, deep}, paint);
+	};
+	Rgba faint = color;
+	faint.a *= 0.55f;
+	for (int line = 0; line < kLines; ++line) {
+		addBar((static_cast<float>(line) + 0.5f) / kLines, 0.42f * m_side, thickness, faint);
+	}
+	const float deep = 0.3f * m_side / kSlices;
+	for (int slice = 0; slice < kSlices; ++slice) {
+		addBar(0.4f + 0.3f * (static_cast<float>(slice) + 0.5f) / kSlices, 0.24f * m_side * static_cast<float>(kSlices - slice) / kSlices, deep, color);
 	}
 }
 
@@ -689,6 +709,11 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor, cons
 					const Rect rect = hatchRect(rectOf({x, floor, z}), direction);
 					const bool isCrossed = marks.session && marks.session->hasCrossed(cell, direction);
 					const Rgba color = isCrossed ? palette::kGreen : isKnown ? palette::kPlanHatch : toRgba(palette::kUnseen, 1.8f);
+					if (maze.isStairWay(cell, direction)) {
+						const int way = maze.flightAt(cell);
+						drawStair(canvas, rectOf({x, floor, z}), direction == Up ? way : oppositeOf(way), isCrossed || !isKnown ? color : toRgba(palette::kStair, 1));
+						continue;
+					}
 					if (plan.hasLift(direction == Up ? cell : maze.neighborOf(cell, Down))) { // un ascensor: la flecha, en su caja
 						const float edge = std::max(1.0f, rect.w * 0.1f);
 						canvas.fillRect(rect, color, 2);

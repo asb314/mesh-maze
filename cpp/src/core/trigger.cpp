@@ -68,8 +68,8 @@ std::vector<int> listRelit(const Blueprint& blueprint, int cell) {
 	reach(cell);
 	for (std::size_t i = 0; i < cells.size(); ++i) {
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
-			const bool isLevel = axes == 3 || axisOf(direction) != 1;
-			if (const int from = cells[i]; isLevel && maze.hasLink(from, direction) && !blueprint.hasDoor(from, direction)) {
+			const bool isWide = axes == 3 || axisOf(direction) != 1 || maze.isStairWay(cells[i], direction);
+			if (const int from = cells[i]; isWide && maze.hasLink(from, direction) && !blueprint.hasDoor(from, direction)) {
 				reach(maze.neighborOf(from, direction));
 			}
 		}

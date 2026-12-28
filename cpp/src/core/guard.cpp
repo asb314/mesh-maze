@@ -58,7 +58,17 @@ bool canSee(const Maze& maze, bool gravity, int from, int to, int sight, bool is
 	const Cell a = maze.cellOf(from);
 	const Cell b = maze.cellOf(to);
 	if (gravity && a[1] != b[1] && maze.isHall(a[1] > b[1] ? from : to)) { // en una sala alta, de una galería a lo que hay más abajo, en cualquier dirección
-		return std::max({std::abs(a[0] - b[0]), std::abs(a[1] - b[1]), std::abs(a[2] - b[2])}) <= sight && isInSight(maze, gravity, centerOf(a), centerOf(b));
+		return std::max({std::abs(a[0] - b[0]), std::abs(a[1] - b[1]), std::abs(a[2] - b[2])}) <= sight && isInSight(maze, gravity, maze.middleOf(from), maze.middleOf(to));
+	}
+	if (gravity && !maze.stairs.empty() && std::abs(a[1] - b[1]) == 1) { // por el hueco de una escalera, igual
+		const Vec3 eye = maze.middleOf(from);
+		const Vec3 way = maze.middleOf(to) - eye;
+		const int upper = std::max(a[1], b[1]);
+		const Vec3 hole = eye + way * ((upper - eye[1]) / way[1]); // por dónde cruza el suelo de la planta de arriba
+		const bool isNear = std::max(std::abs(a[0] - b[0]), std::abs(a[2] - b[2])) <= sight;
+		if (isNear && maze.isStairwell(maze.indexOf({static_cast<int>(hole[0]), upper, static_cast<int>(hole[2])}))) {
+			return isInSight(maze, gravity, eye, eye + way);
+		}
 	}
 	int direction = -1;
 	for (int axis = 0; axis < 3; ++axis) {
@@ -374,7 +384,7 @@ void Guard::move(const Maze& layout, bool gravity, const Vec3& player, double se
 		}
 		return;
 	}
-	const Vec3 goal = centerOf(layout.cellOf(m_target));
+	const Vec3 goal = layout.middleOf(m_target);
 	const double speed = m_isCutting ? chaseSpeed() : (m_isSearching ? kSearchSpeed : kPatrolSpeed) * m_traits.speed;
 	const bool hasWay = m_traveler.moveTo(layout, gravity, m_target, goal, speed * seconds);
 	if (!hasWay && m_isSearching) { // ha bajado una pared por medio, o ha subido el agua: vuelve a su ronda
@@ -402,8 +412,8 @@ void Guard::fall(const Maze& layout, bool gravity, double seconds) {
 	int cell = layout.indexAt(position());
 	const bool isInShaft = gravity && layout.hasLink(cell, Down) && layout.hasShaft(layout.neighborOf(cell, Down));
 	cell = isInShaft ? layout.neighborOf(cell, Down) : cell;
-	Vec3 place = gravity ? centerOf(layout.cellOf(cell)) : position();
-	if (gravity && layout.hasLink(cell, Down) && !layout.hasShaft(layout.neighborOf(cell, Down))) {
+	Vec3 place = gravity && !layout.isInStair(cell) ? centerOf(layout.cellOf(cell)) : position(); // en una escalera, se queda en ella
+	if (gravity && !layout.isInStair(cell) && layout.hasLink(cell, Down) && !layout.hasShaft(layout.neighborOf(cell, Down))) {
 		place = place + Vec3{-0.2, 0, -0.2};
 	}
 	m_traveler.moveTo(layout, gravity, cell, place, kFallSpeed * seconds);

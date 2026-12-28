@@ -243,6 +243,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 	if (m_editor.tool == Tool::Hatch) {
 		addSample(tr("Way up"), palette::kPlanHatch, m_editor.way == kLadderWay, [this] { m_editor.way = kLadderWay; });
 		addSample(tr("Lift"), {palette::kLiftEdge[0], palette::kLiftEdge[1], palette::kLiftEdge[2]}, m_editor.way == kLiftWay, [this] { m_editor.way = kLiftWay; });
+		addSample(tr("Stairs"), {palette::kStair[0], palette::kStair[1], palette::kStair[2]}, m_editor.way == kStairWay, [this] { m_editor.way = kStairWay; });
 		addSample(tr("Freight lift"), {palette::kHoist[0], palette::kHoist[1], palette::kHoist[2]}, m_editor.way == kHoistWay, [this] { m_editor.way = kHoistWay; });
 		addSample(tr("Moving platform"), {palette::kRaft[0], palette::kRaft[1], palette::kRaft[2]}, m_editor.way == kRaftWay, [this] { m_editor.way = kRaftWay; });
 		// Los teletransportes, en una fila: el nombre y un botón de cada color.
@@ -1480,6 +1481,9 @@ std::string EditorScreen::helpText() const {
 	}
 	if (m_editor.tool == Tool::Hatch && m_editor.way == kLowWay) {
 		return tr("Click, or drag: the ceiling is so low that you have to crouch. Big guards don't fit; spiders do. It needs gravity · Right button: remove");
+	}
+	if (m_editor.tool == Tool::Hatch && m_editor.way == kStairWay) {
+		return tr("Click: stairs that you walk up, and come out one cell further on · Another click turns them · Side by side, wider ones. They need gravity · Right button: remove");
 	}
 	if (m_editor.tool == Tool::Hatch && m_editor.way == kHallWay) {
 		return tr("Drag over the floor above a room: the room goes on up there. A cell with no way in is just air; the others are a balcony. It needs gravity · Right button: remove");

@@ -38,7 +38,7 @@ bool fitsSign(const Blueprint& blueprint, int cell, int wall) {
 	if (axisOf(wall) == 1 || !maze.isInUse(cell) || maze.hasLink(cell, wall) || hasLadder || blueprint.findWindow(cell, wall) || blueprint.findTrap(cell, wall)) {
 		return false;
 	}
-	if (blueprint.crushers[cell] || blueprint.isInShaft(cell)) {
+	if (blueprint.crushers[cell] || blueprint.isInShaft(cell) || maze.hasStair(cell)) {
 		return false;
 	}
 	const std::vector<std::uint8_t> airs = listAirs(maze, blueprint.materials);

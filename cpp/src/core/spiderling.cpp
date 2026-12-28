@@ -96,7 +96,7 @@ bool Spiderling::step(const Surroundings& around, double seconds) {
 	}
 	bool isLanding = false;
 	if (m_refuge >= 0) {
-		const Vec3 goal = centerOf(around.layout.cellOf(m_refuge));
+		const Vec3 goal = around.layout.middleOf(m_refuge);
 		run(around, goal, kRushSpeed * seconds);
 		m_refuge = position() == goal ? -1 : m_refuge;
 	} else if (m_memory > 0 && !isSafe) {

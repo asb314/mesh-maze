@@ -48,7 +48,7 @@ std::vector<Mist> thickenFog(const Blueprint& blueprint) {
 		}
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
 			const int beyond = maze.hasLink(cell, direction) ? maze.neighborOf(cell, direction) : cell;
-			const bool isThroughHatch = blueprint.gravity && axisOf(direction) == 1; // por una trampilla apenas pasa
+			const bool isThroughHatch = blueprint.gravity && axisOf(direction) == 1 && !maze.isStairWay(cell, direction); // por una trampilla apenas pasa
 			if (blueprint.isMisty(beyond) && !isThroughHatch) {
 				mist[cell] = {kEdge, blueprint.gases[beyond]};
 			}

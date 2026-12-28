@@ -40,8 +40,12 @@ bool isAir(const Maze& maze, const std::vector<Space>& spaces, const std::vector
 	if (axisOf(direction) == 1) {
 		return !maze.isInUse(direction == Up ? beyond : cell); // en la de arriba, si se puede estar, hay suelo
 	}
+	const int stair = maze.hasStair(cell) ? cell : maze.hasStair(beyond) ? beyond : -1;
+	if (stair >= 0 && axisOf(maze.stairAt(stair)) == axisOf(direction)) {
+		return false; // lo de detrás de los peldaños es una pared
+	}
 	const bool isTerrace = (materials[cell] == Material::Field) != (materials[beyond] == Material::Field);
-	return !maze.isInUse(cell) || !maze.isInUse(beyond) || isTerrace;
+	return !maze.isInUse(cell) || !maze.isInUse(beyond) || isTerrace || stair >= 0;
 }
 
 } // namespace
@@ -127,6 +131,9 @@ std::vector<Railing> listRailings(const Maze& layout, const std::vector<Material
 			const int beyond = layout.neighborOf(cell, direction);
 			const bool isField = materials[cell] == Material::Field;
 			const bool isTheirs = isField && beyond >= 0 && layout.isInUse(beyond);
+			if (layout.isInStair(cell) || (beyond >= 0 && layout.hasStair(beyond))) {
+				continue; // la de una escalera sube con ella, y la dibuja quien la dibuja
+			}
 			if (layout.isInUse(cell) && !isTheirs && isAir(layout, spaces, materials, cell, direction)) {
 				railings.push_back({cell, direction, !isField, materialUnder(layout, materials, cell)});
 			} else if (layout.isInUse(cell) && layout.opensHall(cell, direction)) {
@@ -141,6 +148,12 @@ Panel lowWallAt(const Maze& layout, const Railing& railing) {
 	Panel wall = panelAt(layout, railing.cell, railing.direction);
 	wall.to[wall.axis == 0 ? 0 : 1] = kRailHeight; // de los otros dos ejes, el vertical
 	return wall;
+}
+
+Material materialOfStair(const Maze& layout, const std::vector<Material>& materials, int cell) {
+	const bool isOutside = materials[cell] == Material::Field || materials[cell] == Material::OpenAir;
+	const int above = layout.neighborOf(cell, Up);
+	return isOutside && above >= 0 ? materialUnder(layout, materials, above) : materials[cell];
 }
 
 Material materialUnder(const Maze& layout, const std::vector<Material>& materials, int cell) {

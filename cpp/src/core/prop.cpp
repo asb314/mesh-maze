@@ -172,6 +172,9 @@ bool fitsProp(const Maze& layout, const Prop& prop, const std::vector<std::uint8
 	if (!airs.empty() && !isStanding && (airs[prop.cell] >> prop.wall & 1) != 0) {
 		return false;
 	}
+	if (layout.hasStair(prop.cell)) {
+		return false; // no hay sitio: lo ocupan los peldaños
+	}
 	if (isOutward(prop.kind)) {
 		const int beyond = layout.neighborOf(prop.cell, prop.wall);
 		return axisOf(prop.wall) != 1 && !airs.empty() && (beyond < 0 || (!layout.isInUse(beyond) && !layout.isHollow(beyond) && airs[beyond] != 0));

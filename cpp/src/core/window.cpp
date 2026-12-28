@@ -48,6 +48,10 @@ bool fitsWindow(const Blueprint& blueprint, int cell, int direction) {
 	if (axisOf(direction) == 1 || maze.hasLink(cell, direction) || isLadder || maze.opensHall(cell, direction)) {
 		return false;
 	}
+	const int beyond = maze.neighborOf(cell, direction);
+	if (maze.hasStair(cell) || (beyond >= 0 && maze.hasStair(beyond))) {
+		return false; // la taparían los peldaños
+	}
 	if (!hasOutdoors(blueprint.materials)) {
 		return true;
 	}

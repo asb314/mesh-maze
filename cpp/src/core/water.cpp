@@ -47,7 +47,7 @@ bool hasDryThing(const Blueprint& blueprint, int cell) {
 
 bool fitsWater(const Blueprint& blueprint, int cell, Water water) {
 	const int below = blueprint.layout.neighborOf(cell, Down);
-	const bool fits = cell != blueprint.layout.start && !blueprint.burning[cell] && !blueprint.hasLift(cell) && (below < 0 || !blueprint.hasLift(below));
+	const bool fits = cell != blueprint.layout.start && !blueprint.layout.isInStair(cell) && !blueprint.burning[cell] && !blueprint.hasLift(cell) && (below < 0 || !blueprint.hasLift(below));
 	const bool isTooHigh = isDeep(water) && (blueprint.layout.isHall(cell) || blueprint.layout.opensHall(cell, Up)); // en una sala alta no hay techo al que llegar
 	return fits && !isTooHigh && (!isShallow(water) || (blueprint.gravity && !blueprint.layout.hasLink(cell, Down) && !blueprint.hasTeleport(cell)));
 }

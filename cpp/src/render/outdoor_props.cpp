@@ -3,6 +3,7 @@
 #include "core/light.h"
 #include "core/outdoors.h"
 #include "core/prop.h"
+#include "core/stair.h"
 #include "core/window.h"
 
 #include <algorithm>
@@ -705,6 +706,20 @@ void addStationGear(Shape& shape, const Blueprint& plan, const std::vector<Space
 	}
 }
 
+// El pasamanos de una escalera de peldaños, a un lado: barrotes en cada peldaño y una barra que sube con ellos. `along` va hacia arriba.
+void addBanister(Shape& shape, const Color& color, bool isMetal, Random& random) {
+	constexpr double kTop = 0.34;
+	const double thick = isMetal ? 0.008 : 0.012;
+	for (int step = 0; step < kStairSteps; ++step) {
+		const double along = (step + 1.0) / kStairSteps - 0.5;
+		const double foot = (step + 1.0) / kStairSteps;
+		const bool isPost = step == 0 || step == kStairSteps - 1; // el primero y el último, más gordos
+		shape.box({along, foot + kTop / 2, 0}, {isPost ? 2 * thick : thick, kTop / 2, isPost ? 2 * thick : thick}, 0, shade(color, 0.85 + 0.25 * random.next()));
+	}
+	const double first = 1.0 / kStairSteps - 0.5;
+	addLimb(shape, {first - 0.06, 1.0 / kStairSteps + kTop - 0.06, 0}, {0.5, 1 + kTop, 0}, 1.8 * thick, 1.8 * thick, shade(color, 1.15));
+}
+
 void addScenery(std::vector<float>& values, const Blueprint& plan) {
 	const Maze& maze = plan.layout;
 	const bool hasOutside = hasOutdoors(plan.materials);
@@ -746,6 +761,30 @@ void addScenery(std::vector<float>& values, const Blueprint& plan) {
 			addFence(shape, random);
 		}
 	}
+	const std::vector<std::uint8_t> airs = maze.stairs.empty() ? std::vector<std::uint8_t>{} : listAirs(maze, plan.materials);
+	for (int cell = 0; cell < maze.cellCount() && !airs.empty(); ++cell) {
+		const int way = maze.stairAt(cell);
+		for (const int side : kSides) {
+			if (way < 0 || axisOf(side) == axisOf(way)) {
+				continue;
+			}
+			// Si está abierta por ese lado, o si por encima se cae al hueco de una sala.
+			const int above = maze.neighborOf(cell, Up);
+			const int beyond = maze.neighborOf(above, side);
+			const bool isOpen = (airs[cell] >> side & 1) != 0 || ((airs[above] >> side & 1) != 0 && (beyond < 0 || !maze.isInUse(beyond)));
+			if (!isOpen) {
+				continue;
+			}
+			const bool isIndoors = spaces[cell] == Space::Inside;
+			const Material material = materialOfStair(maze, plan.materials, cell);
+			const bool isMetal = plan.land == Land::Space || material == Material::Metal;
+			const bool isWood = material == Material::Wood || material == Material::Brick || material == Material::Plain || material == Material::Tile;
+			Frame frame = frameAt(cell, side);
+			frame.along = wayOf(way);
+			Shape shape(values, frame, isIndoors ? std::vector<float>{packLight(lights[cell])} : tail);
+			addBanister(shape, isMetal ? Color{0.8, 0.82, 0.86} : isWood ? Color{0.45, 0.31, 0.18} : stoneOf(material), isMetal, random);
+		}
+	}
 	if (!hasOutside) {
 		return;
 	}
@@ -781,14 +820,14 @@ void addScenery(std::vector<float>& values, const Blueprint& plan) {
 			}
 			continue;
 		}
-		const bool isBare = maze.hasLink(cell, Down) || plan.burning[cell] || plan.waters[cell] != Water::None;
+		const bool isBare = maze.hasLink(cell, Down) || maze.hasStair(cell) || plan.burning[cell] || plan.waters[cell] != Water::None;
 		if (!isBare) {
 			addGrass(world, corner + Vec3{0, 0.001, 0}, plan.land, random);
 		}
 		for (const int direction : kSides) {
 			const int beyond = maze.neighborOf(cell, direction);
 			const bool isGrove = beyond >= 0 && spaces[beyond] == Space::Grove;
-			const bool isHedge = beyond >= 0 && direction % 2 == 0 && plan.materials[beyond] == Material::Field && maze.isInUse(beyond) && !maze.hasLink(cell, direction);
+			const bool isHedge = beyond >= 0 && direction % 2 == 0 && plan.materials[beyond] == Material::Field && maze.isInUse(beyond) && !maze.hasLink(cell, direction) && !maze.hasStair(cell) && !maze.hasStair(beyond);
 			if (isGrove || isHedge) {
 				Shape shape(values, frameAt(cell, direction), tail);
 				if (isDeep(plan.waters[cell])) {

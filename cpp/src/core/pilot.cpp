@@ -86,6 +86,13 @@ Steering steer(const Session& session, const std::vector<int>& path) {
 		return steering;
 	}
 
+	if (maze.isInStair(current) || maze.isInStair(path[1])) { // por encima de los peldaños
+		const Vec3 way = centerOf(maze.cellOf(path[1])) - centerOf(maze.cellOf(current));
+		const bool isWaiting = isShut(session.layout(), session.locks(), current, path[1]) || isShut(session.layout(), session.doors(), current, path[1]) || session.layout().perilOf(path[1]) != Maze::Peril::None;
+		steering.target = isWaiting ? maze.middleOf(current) + way * kWaitOffset : maze.middleOf(path[1]);
+		steering.sight = steering.target;
+		return steering;
+	}
 	const Vec3& here = session.position();
 	const Vec3 next = centerOf(maze.cellOf(path[1])) + drop;
 	const Vec3 way = next - center; // mide 1 y va por un solo eje
@@ -115,6 +122,9 @@ Vec3 pointAlong(const Session& session, const std::vector<int>& path) {
 	const auto towards = [&](const Vec3& point) { return point - (isWalking ? Vec3{here[0], point[1], here[2]} : here); };
 	const bool isArriving = path.size() < 2 || maze.jumpFrom(current) == path[1]; // lo que busca está en esta celda
 	const Vec3 way = isArriving ? Vec3{0, 0, 0} : centerOf(maze.cellOf(path[1])) - center; // si no, mide 1 y va por un solo eje
+	if (isWalking && !isArriving && (maze.isInStair(current) || maze.isInStair(path[1]))) {
+		return unit(towards(maze.middleOf(path[1]))); // por los peldaños, de frente
+	}
 	if (isWalking && way[1] != 0 && maze.isInShaft(current) && maze.isInShaft(path[1])) {
 		return way; // en un montacargas
 	}

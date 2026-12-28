@@ -42,6 +42,8 @@ Panel lowWallAt(const Maze& layout, const Railing& railing); // el murete de una
 // De qué es el edificio en el que está esa celda: en una azotea, el que hay debajo; en un balcón o una pasarela sobre el campo, el de al lado.
 // Un puente entre dos prados es de madera, y en el propio campo todo es como en un castillo.
 Material materialUnder(const Maze& layout, const std::vector<Material>& materials, int cell);
+// Y de qué es una escalera de peldaños: al aire libre, de lo mismo que el edificio al que sube, o de madera.
+Material materialOfStair(const Maze& layout, const std::vector<Material>& materials, int cell);
 
 // A qué altura está el campo; el paisaje sigue desde ahí. Sin campo, por debajo de todo. En la costa, lo que hay alrededor es el mar: llega a
 // donde la de las celdas inundadas que haya al aire libre o, si no hay ninguna, un poco por debajo de la playa. En órbita no hay suelo: kNoGround.

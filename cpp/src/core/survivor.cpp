@@ -36,7 +36,7 @@ void Survivor::step(const Around& around, double seconds) {
 	const Vec3 before = position();
 	if (!isFollowing()) {
 		const int cell = around.layout.indexAt(before);
-		m_follower.moveTo(around.layout, around.gravity, cell, centerOf(around.layout.cellOf(cell)), kReturnSpeed * seconds);
+		m_follower.moveTo(around.layout, around.gravity, cell, around.layout.middleOf(cell), kReturnSpeed * seconds);
 	} else if (length(around.player - before) < kElbowRoom) {
 		m_follower.stepAside(around.layout, around.gravity, around.player, seconds);
 	} else {

@@ -918,6 +918,9 @@ private:
 		if (m_session.walls().isInShaft(from) || m_session.walls().isInShaft(to)) {
 			return rideTo(from, to);
 		}
+		if (m_session.walls().isInStair(from) || m_session.walls().isInStair(to)) {
+			return climbTo(from, to);
+		}
 		if (!catchRaft(from, to)) {
 			return false;
 		}
@@ -951,6 +954,21 @@ private:
 		// La esquina donde siempre hay suelo. Primero un eje y luego el otro, para rodear la trampilla.
 		const double x = cell[0] + 0.2;
 		return walkToPoint(x, m_session.position()[2]) && walkToPoint(x, cell[2] + 0.2);
+	}
+
+	// Por unos peldaños, andando. Antes de dejarlos se pone en la esquina a la que va, y al entrar no se pone en medio hasta estar en ellos: en la
+	// celda de al lado puede haber una trampilla.
+	bool climbTo(int from, int to) {
+		const Maze& maze = m_session.walls();
+		const int axis = axisOf(maze.flightAt(maze.isInStair(from) ? from : to));
+		Vec3 goal = standIn(maze, to);
+		if (!maze.isInStair(to)) {
+			goal = centerOf(maze.cellOf(to)) + Vec3{-0.3, 0, -0.3};
+		}
+		const Vec3 here = m_session.position();
+		const bool isLeaving = !maze.isInStair(to);
+		const Vec3 turn = (axis == 0) == isLeaving ? Vec3{here[0], 0, goal[2]} : Vec3{goal[0], 0, here[2]};
+		return walkToPoint(turn[0], turn[2]) && walkToPoint(goal[0], goal[2]) && m_session.currentCell() == to;
 	}
 
 	// Con las plataformas que van y vienen: para subir espera a que llegue y se pone en medio, encima va quieto, y para bajar

@@ -13,7 +13,7 @@ constexpr int kStartSteps = 3; // los que hay, como poco, del inicio a la primer
 } // namespace
 
 bool fitsFire(const Blueprint& blueprint, int cell) {
-	return cell != blueprint.layout.start && (blueprint.gravity || !blueprint.layout.hasLink(cell, Down));
+	return cell != blueprint.layout.start && !blueprint.layout.isInStair(cell) && (blueprint.gravity || !blueprint.layout.hasLink(cell, Down));
 }
 
 void placeFires(Blueprint& blueprint, int count) {

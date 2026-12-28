@@ -68,6 +68,7 @@ areas are off. In a [castle](#outdoors) they are chandeliers and torches. Others
 
 In some levels you fly in all directions. In others there is gravity: you walk, the vertical passages are
 hatches with a ladder, and stepping on one makes you fall, without damage except [in some mazes](#dangerous-falls). And under some of them there is [water](#water).
+A few are [stairs](#stairs), which you just walk up and down.
 
 ### Changing the controls
 
@@ -115,6 +116,7 @@ and the white arrow is you.
 - `V` (`X` on the gamepad) changes to the whole maze in 3D, which you turn with the mouse; there you do not walk. A
   yellow square between two floors is a lift, an orange one, a [freight lift](#freight-lifts), and one the color of sand, a [moving platform](#moving-platforms). The choice is remembered.
 - The upper part of a [tall room](#tall-rooms) is marked in blue: a cross where there is only air, and a frame on the balconies.
+- The [stairs](#stairs) are a line for each step, with an arrow to where they go up or, on the floor above, down.
 - To see everything, type `IDDT`, one of the [cheats](#cheats): what you have not discovered comes out in gray, with every
   guard.
 
@@ -227,7 +229,7 @@ one is built around one idea:
 | L2M10 · The shadows | in the dark the guards cannot see you, unless you turn on the flashlight |
 | L3M02 · The web | the maze is a spider web, with the spider in the middle; there is always another way around it |
 | L3M04 · The sewers | three manholes in a dark street lead to the sewers; behind each door, the guard loses sight of you |
-| L3M05 · The manor | the guard walks around the rooms, and you walk inside the walls. The [living room](#tall-rooms) is two floors high |
+| L3M05 · The manor | the guard walks around the rooms, and you walk inside the walls. The [living room](#tall-rooms) is two floors high, with [stairs](#stairs) to the gallery |
 | L3M07 · The lookout | from the start you see the exit through two windows, but the way in is on the other side; the guard sees you through them too |
 | L3M09 · The barracks | three guards sleep in the dark around the key: pass between them, or draw them out with a shot |
 | L3M10 · The powder keg | one shot from the start of a dark corridor kills the guard asleep at the end and opens the way to the exit |
@@ -272,7 +274,7 @@ one is built around one idea:
 | L8M04 · The ravine | the bridge is broken, so you go down one side, cross the river and climb the other. The [shooters](#shooters-and-hunters) only see you from the ledge right across, and there are caves to hide in |
 | L8M05 · The monastery | two guards walk around the cloister, always one across from the other, and you walk between them; one key is in a cell and the other upstairs, across the terrace |
 | L8M06 · The tournament | a ring with stands and an audience: each weapon you take [opens the gate](#ambushes) of a rival, and the last one is [the colossus](#the-colossus) |
-| L8M07 · The harbor | by the sea: the key is on the deck of a wreck, and you only get there under the water. The lever is in the office, and opens the crane that takes you aboard the galleon, where the exit is |
+| L8M07 · The harbor | by the sea: the key is on the deck of a wreck, and you only get there under the water. The lever is in the office, and opens the crane that takes you aboard the galleon, where the exit is. [Stairs](#stairs) go down to the jetty |
 | L8M08 · The mill | the farmhouse, the barn and a windmill with [millstones](#crushers) that come down; from the top you see the whole cornfield, which is the maze you cross to the exit |
 | L8M09 · The ski station | an avalanche has cut the village in two, so you go over the mountain: up in the chairlift, across the [fog](#fog) of the ridge and down through a dark ice cave |
 | L8M10 · The jungle ruins | the front of the pyramid is sealed, but a pool leads under it to the crypt with the key. The exit stays closed until you find the [two people](#people-to-rescue) who are lost |
@@ -570,7 +572,7 @@ the maze is 2D.
 | Key | Tool | Left button | Right button |
 |---|---|---|---|
 | `1` | Passages | dragging opens a corridor; a click next to a wall removes it or puts it back | dragging closes it |
-| `2` | Ways up, floor | opens the way to the floor above, with a ladder, a lift or a [freight lift](#freight-lifts); or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers) or lowers it, for a [low passage](#crouching-and-low-passages); or puts a [moving platform](#moving-platforms) over the fire or the water; or makes the room below a [tall one](#tall-rooms). With "Current", dragging makes the water [flow](#currents) that way, and a click turns it | closes the way; removes the teleporter, the fire, the water, the crusher, the low passage, the platform or the tall room, or stops the current |
+| `2` | Ways up, floor | opens the way to the floor above, with a ladder, a lift, [stairs](#stairs) or a [freight lift](#freight-lifts); or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers) or lowers it, for a [low passage](#crouching-and-low-passages); or puts a [moving platform](#moving-platforms) over the fire or the water; or makes the room below a [tall one](#tall-rooms). With "Current", dragging makes the water [flow](#currents) that way, and a click turns it | closes the way; removes the teleporter, the fire, the water, the crusher, the low passage, the platform or the tall room, or stops the current |
 | `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
 | `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend), someone to [rescue](#people-to-rescue), a [security camera](#security-cameras), a [gas mask](#toxic-gas) or a [broken cable](#broken-cables): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss, wraith or flyer; explorers, robots and critters: adds or drags one | removes it |
@@ -828,6 +830,8 @@ floor 2
   drawing, `u` is up, `d` is down and `.` is still.
 - For the [crushers](#crushers), the [low passages](#crouching-and-low-passages) and the [tall rooms](#tall-rooms), a `ceiling 1` block per
   floor: `v` is a crusher, `n` is low, `h` is the upper part of a tall room and `.` is none of them.
+- For the [stairs](#stairs), a `stairs 1` block per floor: `>`, `<`, `^` and `v` are where they go up as you look at the drawing, and `.` is
+  none. In the drawing of the floors, that cell has its `^` too.
 - To place the objects yourself, an `objects` block with one per line: `picture 3,1,2 north 5` is the kind, the
   cell (column, floor and row), the wall and, if you want, the model. The kinds are `barrel`, `crate`, `plant`,
   `vine`, `vase`, `shelf`, `picture`, `mirror`, `tree`, `bush`, `banner`, `armor`, `hay`, `bed`, `statue`, `snowman`, `prow`, `sails`, `outlet` (a drainpipe) and `sconce`; and, with `down` and `up` instead of a
@@ -1503,10 +1507,10 @@ In the editor, each click opens the shaft to the floor above, and several in a r
 A room can be two or more floors high, with no ceiling in between and, if you like, with balconies around it. There is one in L3M05, L10M02, L10M07 and L10M10, and
 you can make them in the editor.
 
-- **From a balcony you see and shoot down, over the railing**, and from below, up. Nobody jumps or falls over it: to come down, use the ladders.
+- **From a balcony you see and shoot down, over the railing**, and from below, up. Nobody jumps or falls over it: to come down, use the ladders or the stairs.
 - The guards see you too, from any floor of the room, and [a shooter](#shooters-and-hunters) on a balcony throws its balls down. Right under the
   balcony you are out of its sight.
-- [The flyers](#flyers) cross the room through the air. The other guards go around, by the balconies and the ladders.
+- [The flyers](#flyers) cross the room through the air. The other guards go around, by the balconies, the ladders and the stairs.
 - An explosion reaches whoever is on the other side of the railing.
 
 In the editor, choose "Tall room" in the tool `2` and drag over the floor above the room. The cells with no passages are just air, and the ones with
@@ -1516,6 +1520,23 @@ with a crusher, a low passage or water up to the ceiling. What hung from the cei
 mazes do not have them.
 
 They are in `src/core/hall.cpp`, and `Maze::opensHall` (`src/core/maze.cpp`) says what is open.
+
+### Stairs
+
+Some ways up are not a ladder but eight steps, which you walk up and down without touching any other key. They are in L3M05, L8M07 and L10M02, and
+you can put them in the editor.
+
+- They start on one floor and come out on the next one, one cell further on. There is no floor over the steps: from above you see who is coming up.
+- You go a little slower on them, and you can jump, crouch and shoot. Guards, spiders, friends and rescued people use them too.
+- The steps cover you: from below, nobody sees or hits you if you step back from the edge.
+- In a tall room, or outdoors, they are open at the sides, with a banister. Nobody jumps or falls over it.
+
+In the editor, choose "Stairs" in the tool `2` and click on the cell where they start. They go up the way that suits the corridors best, and another click turns
+them. Drag sideways, or click beside them, and they become wider. They need gravity, and those two cells for themselves: a way in at the
+bottom and a way out at the top. The rest of the sides are closed, and nothing else fits there: no crystals, no guards standing on them, no water. But the walls and the ceiling
+over the steps can have a picture, a sign or a lamp, and there can be a door at each end. If you open another way into them, they go back to being a ladder. Random mazes do not have them.
+
+They are in `src/core/stair.cpp`, and `Maze::slopeAt` (`src/core/maze.cpp`) says how high the steps are at each point.
 
 ### Moving platforms
 

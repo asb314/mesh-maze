@@ -32,7 +32,7 @@ void openTeleports(Maze& maze, const Blueprint& blueprint) {
 }
 
 bool fitsTeleport(const Blueprint& blueprint, int cell) {
-	return !(blueprint.gravity && blueprint.layout.hasLink(cell, Down));
+	return !(blueprint.gravity && blueprint.layout.hasLink(cell, Down)) && !blueprint.layout.hasStair(cell);
 }
 
 void placeTeleports(Blueprint& blueprint, int count) {

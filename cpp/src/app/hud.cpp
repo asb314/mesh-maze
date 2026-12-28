@@ -749,6 +749,15 @@ std::array<std::string, 6> moveLabels(const ControlNames& names) {
 	return {"↑", "←", "↓", "→", up + " " + tr("up"), down + " " + tr("down")};
 }
 
+// Por qué paso se va con la tecla que lleva hacia ese lado. Una escalera de peldaños se sube y se baja andando: a lo de arriba se va de frente, y
+// a lo de abajo, de espaldas.
+int passageOf(const Maze& maze, int cell, int direction) {
+	const int flight = maze.flightAt(cell);
+	const int side = maze.hasStair(cell) ? flight : flight < 0 ? -1 : oppositeOf(flight);
+	const int level = maze.hasStair(cell) ? Up : Down;
+	return side < 0 ? direction : direction == side ? level : direction == level ? side : direction;
+}
+
 void drawKeyLights(Canvas& canvas, const Session& session, const std::vector<int>& hint, const std::array<std::string, 6>& labels) {
 	// Al andar solo cuenta hacia dónde se mira en horizontal.
 	const double pitch = session.hasGravity() ? 0 : session.look().pitch;
@@ -780,9 +789,10 @@ void drawKeyLights(Canvas& canvas, const Session& session, const std::vector<int
 	const float y = Canvas::kHeight - 54;
 	canvas.fillRect({x - 12, y - 8, total + 16, 52}, palette::kPanel, 12);
 	for (const Key& key : keys) {
-		const int neighbor = maze.neighborOf(current, key.direction); // -1 si ahí se acaba el laberinto
-		const bool isOpen = maze.hasLink(current, key.direction);
-		const bool isCrossed = session.hasCrossed(current, key.direction);
+		const int passage = passageOf(maze, current, key.direction);
+		const int neighbor = maze.neighborOf(current, passage); // -1 si ahí se acaba el laberinto
+		const bool isOpen = maze.hasLink(current, passage);
+		const bool isCrossed = session.hasCrossed(current, passage);
 		Rgba background = isCrossed ? palette::kGreen : isOpen ? palette::kText : palette::kButton;
 		int door = -1; // la puerta cerrada que hay en esa dirección
 		for (int i = 0; i < static_cast<int>(session.locks().size()); ++i) {

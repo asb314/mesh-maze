@@ -699,7 +699,7 @@ void Session::dropAmmo() {
 		const int cell = m_maze.indexAt(guard.position());
 		const bool isCarrier = guard.kind() == GuardKind::Plain || guard.kind() == GuardKind::Shooter || guard.kind() == GuardKind::Hunter;
 		if (isCarrier && m_blueprint.usesAmmo() && !m_blueprint.crushers[cell]) {
-			const Vec3 place = centerOf(m_maze.cellOf(cell)) + Vec3{-0.2, 0, -0.2}; // a su lado, y fuera de la trampilla
+			const Vec3 place = m_maze.middleOf(cell) + (m_maze.isInStair(cell) ? Vec3{0, 0, 0} : Vec3{-0.2, 0, -0.2}); // a su lado, y fuera de la trampilla
 			m_items.push_back({.kind = ItemKind::Ammo, .cell = cell, .position = place, .isLoose = true, .isHalf = true});
 		}
 	}

@@ -122,6 +122,11 @@ std::vector<PanelLook> dressPanels(
 		if (spaces[cell] == Space::Inside) {
 			return isCeiling && cells[cell] == Material::Castle ? Material::Wood : cells[cell];
 		}
+		for (const int stair : {cell, beyond}) {
+			if (layout.hasStair(stair) && !isCeiling) {
+				return materialOfStair(layout, cells, stair);
+			}
+		}
 		if (axis == 1 && !isCeiling) { // el suelo: hierba en el campo y, si no, el tejado de lo que haya debajo
 			return cells[cell] == Material::Field ? Material::Field : materialUnder(layout, cells, cell);
 		}

@@ -28,7 +28,7 @@ void Follower::follow(const Maze& layout, bool gravity, const Vec3& leader, int 
 	if (m_steps > kLostSteps) {
 		comeTo(layout, trail);
 	} else if (m_steps > 1 || distance > kFollowDistance) {
-		moveTo(layout, gravity, leaderCell, centerOf(layout.cellOf(leaderCell)), kFollowSpeed * seconds);
+		moveTo(layout, gravity, leaderCell, layout.middleOf(leaderCell), kFollowSpeed * seconds);
 	} else if (distance < kElbowRoom) {
 		stepAside(layout, gravity, leader, seconds);
 	}
@@ -37,9 +37,10 @@ void Follower::follow(const Maze& layout, bool gravity, const Vec3& leader, int 
 // A la esquina de su celda que le queda más lejos.
 void Follower::stepAside(const Maze& layout, bool gravity, const Vec3& other, double seconds) {
 	const int cell = layout.indexAt(position());
-	Vec3 place = centerOf(layout.cellOf(cell));
+	Vec3 place = layout.middleOf(cell);
 	for (const int axis : {0, 2}) {
-		place[axis] += other[axis] > place[axis] ? -kCornerSide : kCornerSide;
+		const bool isAlongStairs = layout.isInStair(cell) && axisOf(layout.flightAt(cell)) == axis; // en unos peldaños, solo hacia un lado
+		place[axis] += isAlongStairs ? 0 : other[axis] > place[axis] ? -kCornerSide : kCornerSide;
 	}
 	moveTo(layout, gravity, cell, place, kAsideSpeed * seconds);
 }

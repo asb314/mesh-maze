@@ -9,6 +9,7 @@
 #include "core/daily.h"
 #include "core/hearing.h"
 #include "core/hoist.h"
+#include "core/stair.h"
 #include "core/language.h"
 #include "core/low_passage.h"
 #include "core/outdoors.h"
@@ -286,7 +287,9 @@ void App::raiseWalls(const Session& session) {
 	}
 	const std::vector<Panel> lows = listLowPanels(layout);
 	panels.insert(panels.end(), lows.begin(), lows.end());
-	const std::size_t fixed = panels.size();
+	const std::size_t fixed = panels.size(); // lo que viene ahora no lleva detalles, o se mueve
+	const std::vector<Panel> steps = listStairPanels(layout, listAirs(layout, blueprint.materials));
+	panels.insert(panels.end(), steps.begin(), steps.end());
 	for (const Secret& secret : session.secrets()) {
 		panels.push_back(panelAt(layout, secret.cell, secret.direction));
 	}

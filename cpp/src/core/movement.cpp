@@ -18,10 +18,19 @@ constexpr double kGravity = 6;
 constexpr double kGrip = 0.03;
 // Lo que quedan los pies por encima de un suelo.
 constexpr double kSkin = 0.001;
+// En una escalera de peldaños no se choca con lo que está más bajo que esto, desde los pies: es a lo que llega el cuerpo por delante.
+constexpr double kStepUp = 0.19;
+constexpr double kStairPace = 0.75; // y se anda algo más despacio
 
 bool isInsideHatch(double value) {
 	const double rest = value - std::floor(value);
 	return rest > kHatchFrom && rest < kHatchTo;
+}
+
+// Lo que choca de quien anda, si está ahí: en una escalera de peldaños, menos por abajo.
+Body bodyOn(const Maze& maze, const Vec3& position, Body body) {
+	body.below -= maze.slopeAt(position) ? kStepUp : 0;
+	return body;
 }
 
 // Se agacha o se levanta un poco, sin mover los pies. Si no cabe, se queda como estaba.
@@ -32,7 +41,7 @@ void changeCrouch(const Maze& maze, Walker& walker, bool isDown, double seconds)
 		return;
 	}
 	next.position[1] = walker.feet() + next.body().below;
-	if (isDown || !hitsWall(maze, next.position, next.body())) {
+	if (isDown || !hitsWall(maze, next.position, bodyOn(maze, next.position, next.body()))) {
 		walker = next;
 	}
 }
@@ -48,12 +57,16 @@ Body Walker::body() const {
 Walker walkerAt(const Maze& maze, const Vec3& position) {
 	Walker walker;
 	walker.position = position;
-	walker.crouch = maze.isLow(maze.indexAt(position)) || (hitsWall(maze, position, kWalkBody) && !hitsWall(maze, position, kCrouchBody)) ? 1 : 0;
+	walker.crouch = maze.isLow(maze.indexAt(position)) || (hitsWall(maze, position, bodyOn(maze, position, kWalkBody)) && !hitsWall(maze, position, kCrouchBody)) ? 1 : 0;
 	return walker;
 }
 
 Vec3 standIn(const Maze& maze, int index) {
 	const Cell cell = maze.cellOf(index);
+	if (maze.isInStair(index)) {
+		const Vec3 middle = maze.middleOf(index);
+		return {middle[0], middle[1] - 0.5 + kWalkBody.below + kSkin, middle[2]};
+	}
 	const double side = !maze.isInShaft(index) && (maze.hasLink(index, Down) || maze.hasLift(index)) ? 0.2 : 0.5; // ni sobre la trampilla ni sobre el ascensor
 	return {cell[0] + side, cell[1] + (maze.isLow(index) ? kCrouchBody : kWalkBody).below + kSkin, cell[2] + side};
 }
@@ -70,7 +83,7 @@ bool isOnLadder(const Maze& maze, const Walker& walker) {
 			continue;
 		}
 		const Cell cell = {static_cast<int>(position[0]), level, static_cast<int>(position[2])};
-		if (maze.hasLink(maze.indexOf(cell), Up) && !maze.hasLift(maze.indexOf(cell)) && !maze.hasShaft(maze.indexOf(cell))) {
+		if (maze.hasLink(maze.indexOf(cell), Up) && !maze.hasLift(maze.indexOf(cell)) && !maze.opensWide(maze.indexOf(cell))) {
 			return true;
 		}
 	}
@@ -85,7 +98,8 @@ Walker stepWalk(const Maze& maze, const Walker& before, double walkX, double wal
 	const bool isOnPlatform = isInHatch(walker.position) && std::abs(walker.feet() - platform) < kGrip;
 	const bool isCrouching = down && !climbing && !isOnPlatform && (walker.grounded || walker.crouch > 0);
 	changeCrouch(maze, walker, isCrouching, seconds);
-	const Body body = walker.body();
+	const bool isOnStairs = maze.slopeAt(walker.position).has_value();
+	const Body body = bodyOn(maze, walker.position, walker.body());
 
 	double speed = std::max(-kFallLimit, walker.fallSpeed - kGravity * seconds);
 	if (climbing) {
@@ -95,7 +109,7 @@ Walker stepWalk(const Maze& maze, const Walker& before, double walkX, double wal
 	}
 
 	// 1. Movimiento horizontal.
-	const double pace = kWalkSpeed * (1 - (1 - kCrouchPace) * walker.crouch);
+	const double pace = kWalkSpeed * (1 - (1 - kCrouchPace) * walker.crouch) * (isOnStairs ? kStairPace : 1);
 	Vec3 walk = {walkX * pace * seconds, 0, walkZ * pace * seconds};
 	if (climbing && speed != 0 && walk[0] == 0 && walk[2] == 0) {
 		// Al trepar sin andar se centra en la trampilla, para no engancharse en el borde.
@@ -105,7 +119,7 @@ Walker stepWalk(const Maze& maze, const Walker& before, double walkX, double wal
 			walk[axis] = std::clamp(center - walker.position[axis], -reach, reach);
 		}
 	}
-	const Vec3 moved = moveBody(maze, walker.position, walk, body);
+	Vec3 moved = moveBody(maze, walker.position, walk, body);
 	const Vec3 missing = walker.position + walk - moved;
 	if (climbing && !up && !down && std::abs(missing[0]) + std::abs(missing[2]) > 1e-9) {
 		// Agarrado y empujando contra el borde de la trampilla: sube, para no quedarse atascado.
@@ -114,7 +128,21 @@ Walker stepWalk(const Maze& maze, const Walker& before, double walkX, double wal
 
 	// 2. Movimiento vertical.
 	double rise = speed * seconds;
-	const double feet = moved[1] - body.below;
+	const double feet = moved[1] - walker.body().below;
+	const std::optional<double> slope = maze.slopeAt(moved);
+	if (slope || (isOnStairs && std::abs(feet - std::round(feet)) < kStepUp && (walker.grounded || feet < std::round(feet)))) {
+		// Los peldaños llevan los pies, también al salir de ellos. Al bajar no se despegan, si no salta.
+		const double ground = slope.value_or(std::round(feet)) + kSkin;
+		if (feet + rise < ground || (walker.grounded && speed <= 0)) {
+			moved[1] += ground - feet;
+			Walker next = walker;
+			next.position = moved;
+			next.fallSpeed = 0;
+			next.grounded = true;
+			next.climbing = false;
+			return next;
+		}
+	}
 	const bool isHeld = isInHatch(moved) && feet > platform - kGrip && feet + rise < platform + kSkin;
 	rise = isHeld ? platform + kSkin - feet : rise;
 	Walker next = walker;

@@ -5,6 +5,7 @@
 #include "core/fire.h"
 #include "core/fountain.h"
 #include "core/hall.h"
+#include "core/stair.h"
 #include "core/hoist.h"
 #include "core/language.h"
 #include "core/security_camera.h"
@@ -36,7 +37,7 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 		return -1;
 	}
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.gases[cell] != after.gases[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell] || before.lows[cell] != after.lows[cell] || before.layout.isHall(cell) != maze.isHall(cell) || before.tunes[cell] != after.tunes[cell] || before.ambiences[cell] != after.ambiences[cell]) {
+		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.gases[cell] != after.gases[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell] || before.lows[cell] != after.lows[cell] || before.layout.isHall(cell) != maze.isHall(cell) || before.layout.stairAt(cell) != maze.stairAt(cell) || before.tunes[cell] != after.tunes[cell] || before.ambiences[cell] != after.ambiences[cell]) {
 			return cell;
 		}
 	}
@@ -167,7 +168,14 @@ bool fitsHere(const Blueprint& plan, const Prop& other) {
 
 // Quita lo que ya no cabe donde está, después de cualquier cambio.
 void dropMisfits(Blueprint& plan) {
-	for (int cell = 0; cell < plan.layout.cellCount() && !plan.layout.halls.empty(); ++cell) { // lo primero: de esto depende lo que cabe alrededor
+	// Lo primero: de las escaleras y las salas altas depende lo que cabe alrededor. Al quitar una escalera puede sobrar la que iba a su lado.
+	for (int cell = 0; cell < plan.layout.cellCount() && !plan.layout.stairs.empty(); ++cell) {
+		if (plan.layout.hasStair(cell) && !fitsStair(plan, cell)) { // vuelve a ser una trampilla
+			setStair(plan.layout, cell, -1);
+			cell = -1;
+		}
+	}
+	for (int cell = 0; cell < plan.layout.cellCount() && !plan.layout.halls.empty(); ++cell) {
 		if (plan.layout.isHall(cell) && !fitsHall(plan, cell)) {
 			setHall(plan.layout, cell, false);
 		}
@@ -401,6 +409,10 @@ void Editor::release() {
 void Editor::apply(const Spot& spot) {
 	Blueprint& plan = m_blueprint;
 	const int cell = spot.cell;
+	const bool putsThing = tool == Tool::Start || tool == Tool::Exit || tool == Tool::Crystal || tool == Tool::Guard || (tool == Tool::Lock && spot.direction < 0) || (tool == Tool::Light && light == LightOption::Flashlight);
+	if (putsThing && !m_isErasing && plan.layout.isInStair(cell)) {
+		return; // en una escalera de peldaños no cabe nada: antes hay que quitarla
+	}
 	switch (tool) {
 	case Tool::Passage:
 		break; // lo llevan drag() y release()
@@ -559,8 +571,75 @@ void Editor::applyRaft(int cell) {
 	plan.rafts.push_back(*chosen);
 }
 
+// Una escalera de peldaños, hacia el primer lado en el que quepa: mejor, si sigue a otra que tenga al lado, si ya se llega a su entrada y si arriba
+// hay algo. Otro clic la gira.
+void Editor::applyStair(int cell) {
+	Blueprint& plan = m_blueprint;
+	const int foot = plan.layout.isStairwell(cell) ? plan.layout.neighborOf(cell, Down) : cell; // también vale señalar su hueco
+	const int old = plan.layout.stairAt(foot);
+	if (m_isErasing) {
+		if (old >= 0) {
+			removeStair(foot);
+			setPassage(foot, Up, false);
+		}
+		return;
+	}
+	const int above = plan.layout.neighborOf(foot, Up);
+	if (above < 0 || (old >= 0 && m_hasMoved)) {
+		return; // al arrastrar por encima se queda como está
+	}
+	constexpr int kTurns[] = {North, East, South, West};
+	const auto worth = [&](int way) {
+		if (old >= 0) { // las siguientes, por orden
+			const auto turnOf = [&](int side) { return std::find(std::begin(kTurns), std::end(kTurns), side) - std::begin(kTurns); };
+			return static_cast<int>((turnOf(old) - turnOf(way) + 4) % 4);
+		}
+		const Maze& maze = plan.layout;
+		const int entry = maze.neighborOf(foot, oppositeOf(way));
+		const int landing = maze.neighborOf(above, way);
+		const bool isBeside = std::any_of(std::begin(kTurns), std::end(kTurns), [&](int side) {
+			const int beside = axisOf(side) != axisOf(way) ? maze.neighborOf(foot, side) : -1;
+			return beside >= 0 && maze.stairAt(beside) == way;
+		});
+		return 8 * isBeside + 4 * maze.hasLink(foot, oppositeOf(way)) + 2 * (landing >= 0 && maze.isInUse(landing)) + (entry >= 0 && maze.isInUse(entry));
+	};
+	std::vector<int> ways(std::begin(kTurns), std::end(kTurns));
+	std::stable_sort(ways.begin(), ways.end(), [&](int one, int other) { return worth(one) > worth(other); });
+	const Blueprint before = plan;
+	for (const int way : ways) {
+		if (way == old || !buildStair(plan.layout, foot, way)) {
+			continue;
+		}
+		std::erase(plan.lifts, foot);
+		for (const int place : {foot, above}) { // en los lados que se han cerrado no puede quedar una puerta
+			for (int side = 0; side < kDirectionCount; ++side) {
+				if (!plan.layout.hasLink(place, side)) {
+					removeDoor(place, side);
+				}
+			}
+		}
+		if (fitsStair(plan, foot)) {
+			return;
+		}
+		plan = before;
+	}
+}
+
+void Editor::removeStair(int cell) {
+	Maze& maze = m_blueprint.layout;
+	for (const int side : {East, West, South, North}) {
+		const int beside = maze.neighborOf(cell, side);
+		if (maze.hasStair(cell) && beside >= 0 && maze.hasStair(beside)) {
+			setPassage(cell, side, false);
+			setPassage(maze.neighborOf(cell, Up), side, false);
+		}
+	}
+	setStair(maze, cell, -1);
+}
+
 void Editor::applyWay(int cell) {
 	Blueprint& plan = m_blueprint;
+	const bool isInTheWay = plan.layout.isInStair(cell) && !m_isErasing; // en una escalera de peldaños no cabe nada más
 	if (m_isErasing && plan.hasTeleport(cell)) {
 		for (TeleportPlan& pair : plan.teleports) {
 			pair.remove(cell);
@@ -575,6 +654,8 @@ void Editor::applyWay(int cell) {
 		plan.lows[cell] = !m_isErasing && fitsLow(plan, cell);
 	} else if (way == kHallWay) {
 		setHall(plan.layout, cell, !m_isErasing && fitsHall(plan, cell));
+	} else if (way == kStairWay) {
+		applyStair(cell);
 	} else if (way == kHoistWay) {
 		applyHoist(cell);
 	} else if (way == kRaftWay) {
@@ -588,13 +669,14 @@ void Editor::applyWay(int cell) {
 		// Al quitar, si no se sube, se quita la bajada.
 		const bool isDown = m_isErasing && !plan.layout.hasLink(cell, Up);
 		setPassage(cell, isDown ? Down : Up, !m_isErasing);
+		removeStair(cell);
 		std::erase(plan.lifts, cell);
 		std::erase(plan.hoists, cell);
 		if (way == kLiftWay && !m_isErasing && fitsLift(plan, cell)) {
 			plan.lifts.push_back(cell);
 			std::sort(plan.lifts.begin(), plan.lifts.end());
 		}
-	} else if (!m_isErasing && findTeleport(cell) < 0 && fitsTeleport(plan, cell) && makeRoom(cell)) {
+	} else if (!m_isErasing && !isInTheWay && findTeleport(cell) < 0 && fitsTeleport(plan, cell) && makeRoom(cell)) {
 		TeleportPlan& pair = plan.teleports[way - kTeleportWay];
 		if (m_movingEnd >= 0) {
 			(m_movingEnd == 0 ? pair.one : pair.other) = cell;
@@ -1326,6 +1408,7 @@ void Editor::resize(const Cell& size) {
 		plan.crushers[index] = near == cell && old.crushers[from.indexOf(near)];
 		plan.lows[index] = near == cell && old.lows[from.indexOf(near)];
 		setHall(to, index, near == cell && from.isHall(from.indexOf(near)));
+		setStair(to, index, near == cell ? from.stairAt(from.indexOf(near)) : -1);
 	}
 	to.start = moveInside(from.start);
 	to.exit = moveInside(from.exit);

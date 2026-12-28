@@ -30,7 +30,9 @@ void openHalls(Maze& skies, const Blueprint& blueprint) {
 	const Maze& layout = blueprint.layout;
 	for (int cell = 0; cell < layout.cellCount() && !layout.halls.empty(); ++cell) {
 		for (const int direction : {East, Up, South}) {
-			if (layout.opensHall(cell, direction)) {
+			// Por encima de la barandilla de una escalera, no: van a la altura de sus peldaños.
+			const bool isByStair = axisOf(direction) != 1 && layout.neighborOf(cell, direction) >= 0 && (layout.isInStair(cell) || layout.isInStair(layout.neighborOf(cell, direction)));
+			if (layout.opensHall(cell, direction) && !isByStair) {
 				setLink(skies, cell, direction, true);
 			}
 		}

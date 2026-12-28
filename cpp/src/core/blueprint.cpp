@@ -392,11 +392,11 @@ bool isClear(const Blueprint& blueprint, int cell) {
 }
 
 std::vector<Prop> propsOf(const Blueprint& blueprint) {
-	// Debajo de una prensa no dura nada, en un pasadizo bajo o un montacargas no hay sitio, y del mismo sitio no cuelgan una lámpara y una cámara o un cable. Ni
+	// Debajo de una prensa no dura nada, en un pasadizo bajo, un montacargas o unos peldaños no hay sitio, y del mismo sitio no cuelgan una lámpara y una cámara o un cable. Ni
 	// se tapa un cartel.
 	const auto isLost = [&](const Prop& prop) {
 		const auto isHanging = [&](const ItemPlan& item) { return (item.kind == ItemKind::Camera || item.kind == ItemKind::Cable) && item.cell == prop.cell; };
-		return findSign(blueprint, prop.cell, prop.wall) || blueprint.crushers[prop.cell] || blueprint.lows[prop.cell] || blueprint.isInShaft(prop.cell) || (prop.wall == Up && std::any_of(blueprint.items.begin(), blueprint.items.end(), isHanging));
+		return findSign(blueprint, prop.cell, prop.wall) || blueprint.crushers[prop.cell] || blueprint.lows[prop.cell] || blueprint.isInShaft(prop.cell) || blueprint.layout.hasStair(prop.cell) || (prop.wall == Up && std::any_of(blueprint.items.begin(), blueprint.items.end(), isHanging));
 	};
 	if (blueprint.props) {
 		std::vector<Prop> props = *blueprint.props;
@@ -469,7 +469,8 @@ std::vector<Light> lightsOf(const Blueprint& blueprint) {
 		lights[prop.cell] = Light::Lit;
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
 			// Por una trampilla no pasa bastante luz, y una puerta la tapa.
-			const bool isWay = maze.hasLink(prop.cell, direction) && !(blueprint.gravity && axisOf(direction) == 1) && !blueprint.hasDoor(prop.cell, direction);
+			const bool isHatch = blueprint.gravity && axisOf(direction) == 1 && !maze.isStairWay(prop.cell, direction);
+			const bool isWay = maze.hasLink(prop.cell, direction) && !isHatch && !blueprint.hasDoor(prop.cell, direction);
 			const int beyond = isWay ? maze.neighborOf(prop.cell, direction) : open.beyondWindow(prop.cell, direction);
 			if (beyond >= 0 && lights[beyond] == Light::Dark) {
 				lights[beyond] = Light::Dim;
@@ -484,7 +485,7 @@ std::vector<CharacterPlan> charactersOf(const Blueprint& blueprint) {
 }
 
 bool fitsCharacter(const Blueprint& blueprint, int cell) {
-	return !blueprint.isTaken(cell) && !blueprint.burning[cell] && !blueprint.crushers[cell] && !blueprint.lows[cell] && !blueprint.isInShaft(cell) && blueprint.waters[cell] == Water::None && !(blueprint.gravity && blueprint.layout.hasLink(cell, Down));
+	return !blueprint.isTaken(cell) && !blueprint.burning[cell] && !blueprint.crushers[cell] && !blueprint.lows[cell] && !blueprint.isInShaft(cell) && !blueprint.layout.isInStair(cell) && blueprint.waters[cell] == Water::None && !(blueprint.gravity && blueprint.layout.hasLink(cell, Down));
 }
 
 Maze groundOf(const Blueprint& blueprint, const CharacterPlan& character) {
@@ -533,7 +534,7 @@ std::vector<bool> patrolZone(const Blueprint& blueprint, const GuardPlan& guard)
 	const std::vector<int> fromHome = stepsFrom(maze, guard.cell);
 	std::vector<bool> zone(fromHome.size());
 	for (std::size_t cell = 0; cell < zone.size(); ++cell) {
-		zone[cell] = fromHome[cell] == 0 || (fromHome[cell] <= kPatrolRange && fromStart[cell] > kSafeSteps && !blueprint.crushers[cell]); // debajo de una prensa no se paran
+		zone[cell] = fromHome[cell] == 0 || (fromHome[cell] <= kPatrolRange && fromStart[cell] > kSafeSteps && !blueprint.crushers[cell] && !open.isInStair(static_cast<int>(cell))); // ni debajo de una prensa ni en unos peldaños se paran
 	}
 	return zone;
 }

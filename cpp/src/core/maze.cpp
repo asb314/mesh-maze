@@ -128,8 +128,38 @@ bool Maze::isOverhead(int index, const Vec3& point) const {
 }
 
 bool Maze::isInOpening(int index, int direction, const Vec3& point) const {
-	return hasShaft(direction == Up ? index : neighborOf(index, Down)) || isInHatch(point);
+	return opensWide(direction == Up ? index : neighborOf(index, Down)) || isInHatch(point);
 }
+
+double Maze::slopeIn(int index, const Vec3& point) const {
+	const int stair = hasStair(index) ? index : neighborOf(index, Down);
+	const int direction = stairs[stair];
+	const double along = std::clamp(point[axisOf(direction)] - cellOf(stair)[axisOf(direction)], 0.0, 1.0);
+	return cellOf(stair)[1] + (signOf(direction) > 0 ? along : 1 - along);
+}
+
+std::optional<double> Maze::slopeAt(const Vec3& point) const {
+	const int index = stairs.empty() ? -1 : indexAt(point);
+	return index >= 0 && isInStair(index) ? std::optional(slopeIn(index, point)) : std::nullopt;
+}
+
+Vec3 Maze::middleOf(int index) const {
+	Vec3 middle = centerOf(cellOf(index));
+	if (const int direction = flightAt(index); direction >= 0) { // abajo está la primera mitad de los peldaños, y arriba, la otra
+		middle[axisOf(direction)] += signOf(direction) * (hasStair(index) ? -0.25 : 0.25);
+		middle[1] = slopeIn(index, middle) + 0.5;
+	}
+	return middle;
+}
+
+namespace {
+
+// ¿Queda a la vista el lado de esos peldaños que da a `side`? Solo en una sala alta: con pared quedaría un cajón en medio.
+bool showsSteps(const Maze& maze, int stair, int side, int direction) {
+	return maze.hasStair(stair) && maze.neighborOf(stair, Up) >= 0 && axisOf(maze.stairAt(stair)) != axisOf(direction) && maze.isInUse(side) && maze.isHall(maze.neighborOf(stair, Up)) && maze.isHollow(maze.neighborOf(side, Up));
+}
+
+} // namespace
 
 bool Maze::opensHall(int index, int direction) const {
 	const int beyond = halls.empty() || hasLink(index, direction) ? -1 : neighborOf(index, direction);
@@ -141,7 +171,11 @@ bool Maze::opensHall(int index, int direction) const {
 		const int lower = direction == Up ? index : beyond;
 		return isHollow(upper) && (isInUse(lower) || isHollow(lower));
 	}
-	return isHall(index) && isHall(beyond) && (isHollow(index) || isHollow(beyond)); // entre dos galerías sin paso hay una pared
+	if (stairAt(index) == direction || stairAt(beyond) == oppositeOf(direction)) {
+		return false; // lo de detrás de los peldaños es una pared
+	}
+	const bool isGap = isHollow(index) || isHollow(beyond) || isStairwell(index) || isStairwell(beyond); // entre dos galerías sin paso hay una pared
+	return (isHall(index) && isHall(beyond) && isGap) || showsSteps(*this, index, beyond, direction) || showsSteps(*this, beyond, index, direction);
 }
 
 const Maze::Platform* Maze::platformBetween(int index, double low, double high) const {
@@ -155,9 +189,13 @@ const Maze::Platform* Maze::platformBetween(int index, double low, double high) 
 bool Maze::isOpenAt(int index, int direction, const Vec3& point) const {
 	const int axis = axisOf(direction);
 	if (hasAir(index, direction)) {
+		// Por encima de la barandilla de cada una. Los peldaños solo tapan lo suyo, y lo que tienen al lado no lleva ninguna.
+		const auto isClear = [&](int cell, int other) {
+			const bool hasRail = cell >= 0 && isInUse(cell) && !(other >= 0 && hasStair(other));
+			return !hasRail || point[1] > (isInStair(cell) ? slopeIn(cell, point) : cellOf(cell)[1] + kRailHeight);
+		};
 		const int beyond = neighborOf(index, direction);
-		const bool hasRail = axis != 1 && (isInUse(index) || (beyond >= 0 && isInUse(beyond)));
-		return !hasRail || point[1] - std::floor(point[1]) > kRailHeight;
+		return axis == 1 || (isClear(index, beyond) && isClear(beyond, index));
 	}
 	return hasWindow(index, direction) && isInWindow(point, axis);
 }
@@ -396,11 +434,11 @@ std::vector<Panel> listWalls(const Maze& maze) {
 	return walls;
 }
 
-// Suelo que queda alrededor de cada trampilla: cuatro trozos de panel. En el hueco de un montacargas no queda nada.
+// Suelo que queda alrededor de cada trampilla: cuatro trozos de panel. En el hueco de un montacargas o de una escalera no queda nada.
 std::vector<Panel> listHatchPanels(const Maze& maze) {
 	std::vector<Panel> panels;
 	for (int index = 0; index < maze.cellCount(); ++index) {
-		if (!maze.hasLink(index, Up) || maze.hasShaft(index)) {
+		if (!maze.hasLink(index, Up) || maze.opensWide(index)) {
 			continue;
 		}
 		Cell corner = maze.cellOf(index);
@@ -441,6 +479,10 @@ bool hitsWall(const Maze& maze, const Vec3& position, const Body& body) {
 	if (body.hatches && !maze.platforms.empty() && maze.platformBetween(maze.indexAt(position), low[1], high[1])) {
 		return true;
 	}
+	// Quien vuela no atraviesa los peldaños. A quien anda lo llevan (stepWalk, en movement.cpp).
+	if (const std::optional<double> slope = body.hatches ? std::nullopt : maze.slopeAt(position); slope && low[1] < *slope) {
+		return true;
+	}
 	const auto toCell = [&](double value, int axis) {
 		return std::clamp(static_cast<int>(std::floor(value)), 0, maze.size[axis] - 1);
 	};
@@ -459,7 +501,7 @@ bool hitsWall(const Maze& maze, const Vec3& position, const Body& body) {
 					const bool fitsHatch = low[u] >= i + kHatchFrom && high[u] <= i + kHatchTo &&
 										   low[v] >= j + kHatchFrom && high[v] <= j + kHatchTo;
 					cell[axis] = plane - 1;
-					if (body.hatches && axis == 1 && !fitsHatch && !maze.hasShaft(maze.indexOf(cell))) {
+					if (body.hatches && axis == 1 && !fitsHatch && !maze.opensWide(maze.indexOf(cell))) {
 						return true;
 					}
 				}

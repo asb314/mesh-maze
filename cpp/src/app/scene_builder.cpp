@@ -6,6 +6,7 @@
 #include "core/low_passage.h"
 #include "core/outdoors.h"
 #include "core/recording.h"
+#include "core/stair.h"
 #include "render/prop_maker.h"
 
 #include <algorithm>
@@ -699,7 +700,7 @@ void addFlashlight(Scene& scene, const Vec3& center, double time) {
 void addLadders(Scene& scene, const Session& session, double range) {
 	const Maze& maze = session.layout();
 	for (int index = 0; index < maze.cellCount(); ++index) {
-		if (!maze.hasLink(index, Up) || maze.hasLift(index) || maze.hasShaft(index)) {
+		if (!maze.hasLink(index, Up) || maze.hasLift(index) || maze.opensWide(index)) {
 			continue;
 		}
 		const double height = session.walls().hasLink(index, Up) ? 1.12 : 0.98; // con la trampilla cerrada no asoma
@@ -721,6 +722,26 @@ void addLadders(Scene& scene, const Session& session, double range) {
 		}
 		for (double rung = 0.08; rung < height - 0.02; rung += 0.125) {
 			scene.addLine({x, y + rung, left}, {x, y + rung, right}, colorAt(rung), 3);
+		}
+	}
+}
+
+// El canto de cada peldaño, para que se distingan unos de otros.
+void addStairEdges(Scene& scene, const Session& session, double range) {
+	const Maze& maze = session.layout();
+	for (int index = 0; index < maze.cellCount() && !maze.stairs.empty(); ++index) {
+		const int way = maze.stairAt(index);
+		if (way < 0 || length(centerOf(maze.cellOf(index)) - scene.camera.eye) > range) {
+			continue;
+		}
+		Vec3 ahead = {0, 0, 0};
+		ahead[axisOf(way)] = signOf(way);
+		const Vec3 aside = Vec3{ahead[2], 0, ahead[0]} * 0.5;
+		const Vec3 foot = centerOf(maze.cellOf(index)) - Vec3{0, 0.5, 0} - ahead * 0.5;
+		for (int step = 0; step < kStairSteps; ++step) {
+			const double high = (step + 1.0) / kStairSteps;
+			const Vec3 middle = foot + ahead * ((step + 0.5) / kStairSteps - 0.004) + Vec3{0, high + 0.002, 0};
+			scene.addLine(middle - aside, middle + aside, scale(palette::kStair, 0.8 * lightAt(scene, session, index, middle)), 1.5);
 		}
 	}
 }
@@ -779,7 +800,7 @@ void addLooseLamps(Scene& scene, const Session& session) {
 		}
 		int ways = 0;
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
-			const bool isWay = walls.hasLink(cell, direction) && !(session.hasGravity() && axisOf(direction) == 1);
+			const bool isWay = walls.hasLink(cell, direction) && (!(session.hasGravity() && axisOf(direction) == 1) || walls.isStairWay(cell, direction));
 			ways |= isWay ? 1 << direction : 0;
 		}
 		scene.looseLamps.push_back({cell, center, loosePowerAt(session.age(), cell), ways});
@@ -1352,7 +1373,7 @@ Vec3 pointOn(const Session& session, int cell, int direction, double u, double v
 	// Algo menos de media celda, para que el marco no se meta en la esquina de las paredes.
 	double middle = 0;
 	double half = 0.44;
-	if (session.hasGravity() && axis == 1 && !session.layout().hasShaft(direction == Up ? cell : session.layout().neighborOf(cell, Down))) {
+	if (session.hasGravity() && axis == 1 && !session.layout().opensWide(direction == Up ? cell : session.layout().neighborOf(cell, Down))) {
 		middle = kHatchCenter - 0.5;
 		half = (kHatchTo - kHatchFrom) / 2;
 	}
@@ -1697,15 +1718,15 @@ void addPlayers(Scene& scene, const Session& session, double blend) {
 	}
 }
 
-void addHintPath(Scene& scene, const Session& session, const std::vector<int>& path, const Vec3& offset, double lineWidth) {
+// `isOnMap`: por el medio de las celdas, como el resto del mapa. Si no, por encima de los peldaños.
+void addHintPath(Scene& scene, const Session& session, const std::vector<int>& path, const Vec3& offset, double lineWidth, bool isOnMap = false) {
 	const Maze& maze = session.layout(); // sin puertas de color: el camino llega al otro lado de la primera
+	const auto placeOf = [&](int cell) { return (isOnMap ? centerOf(maze.cellOf(cell)) : maze.middleOf(cell)) + offset; };
 	for (std::size_t i = 1; i < path.size(); ++i) {
 		if (!maze.areLinked(path[i - 1], path[i])) {
 			continue; // un teletransporte: la línea acaba en uno y sigue en el otro
 		}
-		const Vec3 from = centerOf(maze.cellOf(path[i - 1])) + offset;
-		const Vec3 to = centerOf(maze.cellOf(path[i])) + offset;
-		scene.addLine(from, to, palette::kHint, lineWidth);
+		scene.addLine(placeOf(path[i - 1]), placeOf(path[i]), palette::kHint, lineWidth);
 	}
 }
 
@@ -1791,8 +1812,8 @@ Scene buildPlayScene(
 	for (int index = 0; index < maze.cellCount(); ++index) {
 		for (const int direction : {East, Up, South}) { // las otras tres son las mismas, vistas al revés
 			if (session.hasCrossed(index, direction)) {
-				const Vec3 from = centerOf(maze.cellOf(index)) + kGuideOffset;
-				const Vec3 to = centerOf(maze.cellOf(maze.neighborOf(index, direction))) + kGuideOffset;
+				const Vec3 from = maze.middleOf(index) + kGuideOffset;
+				const Vec3 to = maze.middleOf(maze.neighborOf(index, direction)) + kGuideOffset;
 				scene.addLine(from, to, palette::kVisited, 1.5);
 			}
 		}
@@ -1816,6 +1837,7 @@ Scene buildPlayScene(
 	if (session.hasGravity()) {
 		const double range = view == WallView::Mesh ? kLadderRangeMesh : kLadderRange;
 		addLadders(scene, session, range);
+		addStairEdges(scene, session, range);
 		addLifts(scene, session, range);
 		addHoists(scene, session, range, time);
 		addRafts(scene, session, kLadderRange); // a través de la malla también: solo está en el suelo
@@ -2055,7 +2077,7 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 		}
 	}
 	if (session.isHintVisible()) {
-		addHintPath(scene, session, session.hintPath(), {0, 0, 0}, 7);
+		addHintPath(scene, session, session.hintPath(), {0, 0, 0}, 7, true);
 	}
 	return scene;
 }

@@ -23,6 +23,15 @@ Vec3 gateOf(const Maze& maze, bool gravity, int cell, int next, const Vec3& posi
 		const Vec3 side = step[1] == 0 ? Vec3{-step[2], 0, step[0]} : Vec3{1, 0, 0};
 		return center + step * 0.55 + side * lane;
 	}
+	const int stair = step[1] > 0 ? cell : next;
+	if (maze.hasStair(stair)) { // por los peldaños, hasta un poco más allá de la mitad
+		const int way = maze.stairAt(stair);
+		Vec3 half = center;
+		half[axisOf(way)] += signOf(way) * step[1] * 0.05;
+		half[axisOf(way) == 0 ? 2 : 0] += lane;
+		half[1] = maze.slopeIn(cell, half) + 0.5;
+		return half;
+	}
 	// Por una trampilla: primero se pone debajo (o encima) y luego sube o baja.
 	const double aside = maze.hasShaft(step[1] > 0 ? cell : next) ? 0 : kHatchCenter - 0.5;
 	const Vec3 hatch = {center[0] + aside, position[1], center[2] + aside};
@@ -76,6 +85,9 @@ bool Traveler::moveTo(const Maze& layout, bool gravity, int cell, const Vec3& po
 		distance *= m_climb; // va casi en vertical: está en una trampilla
 	}
 	position = left <= distance ? goal : position + way * (distance / left);
+	if (const std::optional<double> slope = gravity ? layout.slopeAt(position) : std::nullopt) {
+		position[1] = *slope + 0.5; // pisa los peldaños
+	}
 	return true;
 }
 

@@ -59,6 +59,15 @@ void followGlance(const Maze& walls, bool gravity, const Vec3& eye, const Vec3& 
 				return;
 			}
 		}
+		if (walls.hasStair(cell)) { // o en los peldaños
+			const Vec3 start = eye + aim * entered;
+			const double above = std::max(0.0, start[1] - walls.slopeIn(cell, start));
+			const double below = walls.slopeIn(cell, point) - point[1];
+			if (below > kEdge) {
+				cross(cell, Down, entered + (distance - entered) * above / (above + below), -1);
+				return;
+			}
+		}
 		int beyond = -1;
 		if (walls.hasLink(cell, direction) && !(gravity && axis == 1 && !walls.isInOpening(cell, direction, point))) {
 			beyond = walls.neighborOf(cell, direction);

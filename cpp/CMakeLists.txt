@@ -68,6 +68,7 @@ add_library(mesh_maze_core STATIC
 	src/core/thing_sound.cpp
 	src/core/hoist.cpp
 	src/core/hall.cpp
+	src/core/stair.cpp
 	src/core/raft.cpp
 	src/core/lift.cpp
 	src/core/power.cpp
@@ -180,6 +181,7 @@ add_executable(mesh_maze_tests
 	tests/hard_fall_tests.cpp
 	tests/hoist_tests.cpp
 	tests/hall_tests.cpp
+	tests/stair_tests.cpp
 	tests/raft_tests.cpp
 	tests/lift_tests.cpp
 	tests/power_tests.cpp
