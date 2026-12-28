@@ -65,6 +65,7 @@ constexpr double kBarrelNotice = 4; // desde donde se avisa de lo que hace un ba
 constexpr double kTrapNotice = 3;	// y un lanzaclavos
 // Lo que pasa entre dos chasquidos cuando no queda munición.
 constexpr double kEmptySeconds = 0.4;
+constexpr double kRestockSeconds = 1; // cada cuánto se mira si hay con qué darle a una diana
 // Distancia entre dos ruidos de pasos.
 constexpr double kStrideLength = 0.6;
 
@@ -78,6 +79,7 @@ constexpr double kGlideStrength = 1.3;
 constexpr double kGlideBrake = 5;
 constexpr double kGlideTurn = 10;
 constexpr double kGlideLook = 5;
+constexpr double kGlideClose = 0.1; // con lo centrado que tiene que estar para darle a una diana
 constexpr double kPlainDoorReach = 0.55; // se abren un poco antes: quien no las conoce no llega a frenar
 // Cuánto espera abierta una puerta sin llave cuando ya no hay nadie, y a cuántas celdas la oye el jugador moverse.
 constexpr double kDoorWait = 0.7;
@@ -91,8 +93,8 @@ constexpr double kSecretGap = 0.75;
 // Diez segundos de margen, dos por celda del camino, quince por vigilante, que obliga a esperar o a dar
 // un rodeo, sesenta por un jefe, que hay que derribarlo, ocho por montacargas, que hay que esperarlo, y diez por llave, persona o ídolo, que hay que encontrar. Redondeado
 // hacia arriba a múltiplos de cinco.
-double targetFor(const Maze& maze, const std::vector<Lock>& locks, const std::vector<GuardPlan>& guards, int idol, const std::vector<int>& people) {
-	const std::vector<int> way = findWayOut(maze, locks, idol, people);
+double targetFor(const Maze& maze, const std::vector<Lock>& locks, const std::vector<GuardPlan>& guards, int idol, const std::vector<int>& people, const Arms& arms) {
+	const std::vector<int> way = findWayOut(maze, locks, idol, people, arms);
 	const std::size_t steps = way.empty() ? 0 : way.size() - 1;
 	std::size_t hoists = 0;
 	for (std::size_t i = 0; i < steps; ++i) {
@@ -114,7 +116,7 @@ Session::Session(const Blueprint& blueprint, int players, const PartyRules& rule
 	for (int color = 0; color < kMaxDoors; ++color) {
 		const LockPlan& lock = blueprint.locks[color];
 		if (lock.hasDoor() && lock.hasKey()) {
-			m_locks.push_back({color, lock.cell, lock.direction, lock.keyCell, lock.isLever});
+			m_locks.push_back({color, lock.cell, lock.direction, lock.keyCell, lock.isLever, lock.isTarget});
 			if (lock.isTimed) {
 				setTimer(m_locks.back(), m_layout, blueprint);
 			}
@@ -182,7 +184,10 @@ Session::Session(const Blueprint& blueprint, int players, const PartyRules& rule
 	}
 	std::fill(m_players.begin(), m_players.end(), newcomer());
 	m_idol = blueprint.idolCell();
-	m_targetSeconds = targetFor(m_maze, m_locks, blueprint.guards, m_idol, blueprint.survivorCells());
+	for (Lock& lock : m_locks) {
+		lock.aims = lock.isTarget ? listAims(m_walls, hasGravity(), lock.keyCell) : std::vector<int>{};
+	}
+	m_targetSeconds = targetFor(m_maze, m_locks, blueprint.guards, m_idol, blueprint.survivorCells(), armsOf(blueprint));
 	m_visited.assign(m_maze.links.size(), false);
 	m_crossed.assign(m_maze.links.size(), 0);
 	if (isVersus()) { // el laberinto se conoce desde el principio, y la partida ya ha empezado
@@ -367,7 +372,7 @@ void Session::placeThings(const CornerList& corners) {
 		}
 	}
 	for (const Lock& lock : m_locks) {
-		m_leverPositions.push_back(standInCorner(layout(), lock.keyCell, corners[lock.keyCell]));
+		m_leverPositions.push_back(lock.isTarget ? middleOf(layout(), lock.keyCell) : standInCorner(layout(), lock.keyCell, corners[lock.keyCell]));
 	}
 	for (const ItemPlan& item : m_blueprint.items) {
 		if (item.kind == ItemKind::Barrel) {
@@ -490,6 +495,7 @@ void Session::stepAll(std::span<const PlayerInput> inputs, double seconds) {
 		stepSpiderlings(seconds);
 		stepBarrels(seconds);
 		dropAmmo();
+		restock(seconds);
 		if (m_hadBoss && !boss()) {
 			tellAll(GameEvent::BossFallen);
 		}
@@ -692,7 +698,7 @@ void Session::callHunters(double seconds) {
 	}
 	m_callWait = kCallSeconds;
 	const int watched = std::exchange(m_who, chased);
-	const std::vector<int> path = findNextPath(m_maze, m_locks, me().cell, goal());
+	const std::vector<int> path = findNextPath(m_maze, m_locks, me().cell, goal(), listArms());
 	int steps = std::min(kCutSteps, static_cast<int>(path.size()) - 2); // delante de la salida, no encima
 	steps -= steps > 0 && m_blueprint.crushers[path[steps]] ? 1 : 0;	 // ni debajo de una prensa
 	const int cell = steps < 1 || path[1] == me().lastCell ? me().cell : path[steps];
@@ -1465,9 +1471,14 @@ std::optional<GameEvent> Session::hurtTarget(int target, int damage, bool isBlow
 		return std::nullopt; // eso va aparte (shootPartner)
 	} else if (number -= m_players.size(); number < m_fragileProps.size()) {
 		breakProp(m_fragileProps[number]);
-	} else if (SecurityCamera& camera = m_cameras[number - m_fragileProps.size()]; !camera.isBroken()) {
-		camera.smash();
-		m_impacts.push_back({camera.position()});
+	} else if (number -= m_fragileProps.size(); number < m_cameras.size()) {
+		if (SecurityCamera& camera = m_cameras[number]; !camera.isBroken()) {
+			camera.smash();
+			m_impacts.push_back({camera.position()});
+		}
+	} else if (number -= m_cameras.size(); !m_locks[number].isOpen) {
+		m_impacts.push_back({m_leverPositions[number]});
+		pullLever(static_cast<int>(number));
 	}
 	return std::nullopt;
 }
@@ -1598,6 +1609,11 @@ void Session::explode(const Vec3& position, int culprit, ItemKind weapon) {
 			camera.smash();
 		}
 	}
+	for (std::size_t i = 0; i < m_locks.size(); ++i) {
+		if (m_locks[i].isTarget && !m_locks[i].isOpen && isInside(m_locks[i].keyCell)) {
+			pullLever(static_cast<int>(i));
+		}
+	}
 	for (Barrel& other : m_barrels) {
 		if (isInside(other.cell)) { // al de al lado, siempre: esté en la esquina que esté
 			other.ignite(culprit);
@@ -1696,8 +1712,8 @@ std::vector<Target> Session::listTargets(int shooter) const {
 	return targets;
 }
 
-// Y los adornos que se rompen y, detrás, las cámaras. No cuentan los que quedan detrás: el jugador puede tener uno pegado a la espalda. Tampoco los
-// espejos, que van aparte (breakMirrorAt).
+// Y los adornos que se rompen, las cámaras y las dianas. No cuentan los que quedan detrás: el jugador puede tener uno pegado a la espalda. Tampoco los
+// espejos, que van aparte (breakMirrorAt), ni las palancas, que no son dianas.
 std::vector<Target> Session::listBreakable(const Vec3& from, const Vec3& aim) const {
 	std::vector<Target> fragile;
 	for (const FragileProp& prop : m_fragileProps) {
@@ -1707,6 +1723,10 @@ std::vector<Target> Session::listBreakable(const Vec3& from, const Vec3& aim) co
 	for (const SecurityCamera& camera : m_cameras) {
 		const bool isOut = camera.isBroken() || dot(camera.position() - from, aim) <= 0;
 		fragile.push_back({camera.position(), isOut ? -1 : kCameraRadius});
+	}
+	for (std::size_t i = 0; i < m_locks.size(); ++i) {
+		const bool isOut = !m_locks[i].isTarget || m_locks[i].isOpen || dot(m_leverPositions[i] - from, aim) <= 0;
+		fragile.push_back({m_leverPositions[i], isOut ? -1 : kTargetRadius});
 	}
 	return fragile;
 }
@@ -1794,7 +1814,7 @@ void Session::stepCharacters(double seconds) {
 		if (character.isMeeting() && character.kind() == CharacterKind::Explorer && (m_guideWait <= 0 || !character.pointing())) {
 			// Señala lo mismo que la pista, pero solo el primer paso. Se mira cada poco, porque cambia al coger una llave; en cada
 			// instante sería mucho trabajo.
-			const std::vector<int> path = findNextPath(m_maze, m_locks, character.cell(), goal());
+			const std::vector<int> path = findNextPath(m_maze, m_locks, character.cell(), goal(), listArms());
 			if (path.size() > 1) {
 				character.pointAt(centerOf(m_maze.cellOf(path[1])) - centerOf(m_maze.cellOf(path[0])));
 			}
@@ -2142,6 +2162,10 @@ void Session::glide(double seconds) {
 		push();
 	}
 	const Vec3 way = steering.target - me().position;
+	if (steering.shotAt >= 0 && length(way) < kGlideClose) {
+		m_impacts.push_back({m_leverPositions[steering.shotAt]});
+		pullLever(steering.shotAt);
+	}
 	const Vec3 wanted = way * (std::min(1.0, length(way) * kGlideBrake) / std::max(length(way), 1e-6));
 	me().glide = me().glide + (wanted - me().glide) * std::min(1.0, seconds * kGlideTurn);
 	me().position = stepFlight(m_walls, me().position, me().glide, length(me().glide) * kGlideStrength, seconds, false);
@@ -2446,7 +2470,7 @@ void Session::takeIdol() {
 	m_idolBearer = m_who;
 	Maze fromHere = m_maze;
 	fromHere.start = m_idol;
-	const std::vector<int> path = findWayOut(fromHere, m_locks, -1, listMissing());
+	const std::vector<int> path = findWayOut(fromHere, m_locks, -1, listMissing(), listArms());
 	const auto slowCells = std::count_if(path.begin(), path.end(), [&](int cell) { return m_blueprint.crushers[cell] || m_blueprint.lows[cell] || m_layout.isInShaft(cell); });
 	m_escapeLeft = m_blueprint.escapeSeconds > 0 ? m_blueprint.escapeSeconds : secondsToEscape(static_cast<int>(path.size())) + 2.0 * static_cast<double>(slowCells); // a una prensa o a un montacargas puede que haya que esperarlos, y agachado se va despacio
 	tellAll(GameEvent::IdolTaken);
@@ -2564,6 +2588,59 @@ int Session::leverHere() const {
 	return found == m_locks.end() ? -1 : static_cast<int>(found - m_locks.begin());
 }
 
+int Session::targetAhead() const {
+	const auto found = std::find_if(m_locks.begin(), m_locks.end(), [&](const Lock& lock) { return !lock.isOpen && std::find(lock.aims.begin(), lock.aims.end(), me().cell) != lock.aims.end(); });
+	return found == m_locks.end() ? -1 : static_cast<int>(found - m_locks.begin());
+}
+
+Arms Session::listArms() const {
+	Arms arms;
+	if (std::none_of(m_locks.begin(), m_locks.end(), [](const Lock& lock) { return lock.isTarget && !lock.isOpen; })) {
+		return arms;
+	}
+	bool hasGun = false;
+	arms.isArmed = m_cheats.has(Cheat::Flight) || hasBottle(); // el vuelo guiado no necesita nada
+	for (int number = 0; number < kWeaponCount; ++number) {
+		const auto weapon = static_cast<Weapon>(number);
+		if (hasWeapon(weapon) && traitsOf(weapon).needsAmmo()) {
+			hasGun = true;
+			arms.isArmed = arms.isArmed || isLoaded(weapon);
+		}
+	}
+	for (const Item& item : m_items) {
+		if (!hasTaken(item) && (canHitFromAfar(item.kind) || (hasGun && item.kind == ItemKind::Ammo))) {
+			arms.cells.push_back(item.cell);
+		}
+	}
+	return arms;
+}
+
+// Mientras quede una diana, tiene que haber con qué darle. Si nadie lleva nada que disparar y no queda nada a mano, vuelve a salir algo
+// de lo que ya se ha cogido: munición, si alguien tiene un arma, o lo primero que sirva.
+void Session::restock(double seconds) {
+	m_restockWait -= seconds;
+	if (m_restockWait > 0) {
+		return;
+	}
+	m_restockWait = kRestockSeconds;
+	const bool isNeeded = std::any_of(m_locks.begin(), m_locks.end(), [](const Lock& lock) { return lock.isTarget && !lock.isOpen && !lock.hasKey; });
+	if (!isNeeded || findPlayer([&] {
+			const Arms arms = listArms();
+			const std::vector<int> steps = stepsFrom(m_maze, me().cell);
+			return arms.isArmed || std::any_of(arms.cells.begin(), arms.cells.end(), [&](int cell) { return steps[cell] < kUnreachable; });
+		}) >= 0) {
+		return;
+	}
+	const bool hasGun = findPlayer([&] { return hasWeapon(Weapon::Pistol) || hasWeapon(Weapon::Shotgun) || hasWeapon(Weapon::Plasma) || hasWeapon(Weapon::Launcher); }) >= 0;
+	const auto findTaken = [&](auto isUseful) { return std::find_if(m_items.begin(), m_items.end(), [&](const Item& item) { return item.takenBy != 0 && isUseful(item.kind); }); };
+	auto back = findTaken([&](ItemKind kind) { return hasGun && kind == ItemKind::Ammo; });
+	back = back == m_items.end() ? findTaken(canHitFromAfar) : back;
+	if (back != m_items.end()) {
+		back->takenBy = 0;
+		tellAll(GameEvent::ArmsBack);
+	}
+}
+
 // ¿Pillaría esa puerta a alguien al cerrarse? A la vuelta de la esquina ya no está a su lado, pero puede que aún la toque.
 bool Session::isInDoorway(int cell, int direction) {
 	Maze closed = m_walls;
@@ -2600,17 +2677,22 @@ void Session::touchDoors(double seconds) {
 	}
 }
 
+// Tira de una palanca, o le da a una diana.
+void Session::pullLever(int number) {
+	m_started = true; // puede estar al lado del inicio
+	m_locks[number].hasKey = true;
+	m_lastLever = number;
+	openLock(m_locks[number]);
+	tellAll(GameEvent::LeverPulled);
+	spring(m_locks[number].keyCell);
+}
+
 void Session::push() {
 	if (m_finished) {
 		return;
 	}
 	if (const int lever = leverHere(); lever >= 0 && (!m_locks[lever].isOpen || m_locks[lever].isTimed())) {
-		m_started = true; // puede estar al lado del inicio
-		m_locks[lever].hasKey = true;
-		m_lastLever = lever;
-		openLock(m_locks[lever]);
-		tellAll(GameEvent::LeverPulled);
-		spring(m_locks[lever].keyCell);
+		pullLever(lever);
 		return;
 	}
 	if (const int hoist = hoistHere(); hoist >= 0) {
@@ -2687,10 +2769,11 @@ int Session::secretCount() const {
 }
 
 std::vector<int> Session::hintPath() const {
-	std::vector<int> path = findNextPath(m_maze, m_locks, me().cell, goal());
+	const Arms arms = listArms();
+	std::vector<int> path = findNextPath(m_maze, m_locks, me().cell, goal(), arms);
 	// Si está entrando en un teletransporte, puede que lo mejor sea seguir y que se lo lleve.
 	if (const int beyond = m_maze.jumpFrom(me().cell); beyond >= 0 && me().arrival != me().cell) {
-		std::vector<int> onward = findNextPath(m_maze, m_locks, beyond, goal());
+		std::vector<int> onward = findNextPath(m_maze, m_locks, beyond, goal(), arms);
 		if (!onward.empty() && onward.size() < path.size()) {
 			onward.insert(onward.begin(), me().cell);
 			return onward;

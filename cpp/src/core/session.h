@@ -240,9 +240,13 @@ public:
 	int blockingLock() const { return me().blockingLock; }
 	// La puerta de la palanca que hay en su celda, haya tirado ya de ella o no; o -1.
 	int leverHere() const;
+	// La puerta de la diana que tiene enfrente, si aún no le ha dado, o -1.
+	int targetAhead() const;
+	// Con qué darle: lo que lleva, y lo que queda por el suelo. Sin dianas, nada.
+	Arms listArms() const;
 	// La puerta de la última palanca de la que ha tirado, o -1.
 	int lastLever() const { return m_lastLever; }
-	// Dónde está esa palanca: en una esquina de su celda, a media altura.
+	// Dónde está esa palanca: en una esquina de su celda, a media altura. Una diana, en el medio.
 	const Vec3& leverPosition(int lock) const { return m_leverPositions[lock]; }
 	// Segundos desde el último teletransporte: con ellos se dibuja el destello.
 	double secondsSinceJump() const { return me().jumpAge; }
@@ -404,6 +408,8 @@ private:
 	void touchThings();
 	void touchLocks(double seconds);
 	void openLock(Lock& lock);
+	void pullLever(int number);
+	void restock(double seconds);
 	void runTimer(Lock& lock, double seconds);
 	bool opensFromHere(const Lock& lock) const;
 	void touchDoors(double seconds);
@@ -486,6 +492,7 @@ private:
 	std::vector<Space> m_spaces;
 	std::vector<Vec3> m_leverPositions; // una por puerta de color, aunque no lleve palanca
 	int m_lastLever = -1;
+	double m_restockWait = 0; // lo que falta para volver a mirar si hay con qué darle a una diana
 	double m_guideWait = 0; // lo que falta para que los exploradores vuelvan a mirar el camino
 	std::vector<Lift> m_lifts;
 	std::vector<Hoist> m_hoists; // sus plataformas, en el mismo orden, en m_walls.platforms

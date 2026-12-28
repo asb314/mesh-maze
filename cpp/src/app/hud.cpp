@@ -147,8 +147,15 @@ void drawLeverIcon(Canvas& canvas, float x, float y, const Rgba& color, float si
 	fill(3, -11, 9, 9, 4.5f); // la bola
 }
 
-void drawLockIcon(Canvas& canvas, float x, float y, const Rgba& color, bool isLever, bool isTimed, float size) {
-	(isLever ? drawLeverIcon : drawKeyIcon)(canvas, x, y, color, size);
+void drawTargetIcon(Canvas& canvas, float x, float y, const Rgba& color, float size) {
+	const auto fill = [&](float radius, const Rgba& paint) { canvas.fillRect({x + (15 - radius) * size, y - radius * size, 2 * radius * size, 2 * radius * size}, paint, radius * size); };
+	fill(12, color);
+	fill(8.5f, palette::kDark);
+	fill(5, color);
+}
+
+void drawLockIcon(Canvas& canvas, float x, float y, const Rgba& color, bool isLever, bool isTimed, bool isTarget, float size) {
+	(isTarget ? drawTargetIcon : isLever ? drawLeverIcon : drawKeyIcon)(canvas, x, y, color, size);
 	if (isTimed) {
 		canvas.fillRect({x + 17 * size, y - 13 * size, 14 * size, 14 * size}, color, 7 * size);
 		canvas.fillRect({x + 23 * size, y - 11 * size, 2 * size, 6 * size}, palette::kDark);
@@ -439,7 +446,7 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 			const Lock& lock = session.locks()[i];
 			Rgba color = palette::lockRgba(lock.color);
 			color.a = lock.hasKey ? 1 : 0.3f;
-			drawLockIcon(canvas, left + 11 + static_cast<float>(i) * 38, 41, color, lock.isLever, lock.isTimed());
+			drawLockIcon(canvas, left + 11 + static_cast<float>(i) * 38, 41, color, lock.isLever, lock.isTimed(), lock.isTarget);
 		}
 		left -= 8;
 	}
@@ -639,7 +646,7 @@ void drawLabels(Canvas& canvas, const Session& session, const Camera& camera, co
 	}
 }
 
-// La puerta de color a la que tiene que ver el final del camino: por su llave, por su palanca o porque la cruza. Sin
+// La puerta de color con la que tiene que ver el final del camino: por su llave, por su palanca, porque desde ahí se da a su diana o porque la cruza. Sin
 // ninguna, nullptr: lleva a una persona, al ídolo o a la salida.
 const Lock* lockAtEnd(const Session& session, const std::vector<int>& way) {
 	const auto isAtEnd = [&](const Lock& lock) {
@@ -648,8 +655,13 @@ const Lock* lockAtEnd(const Session& session, const std::vector<int>& way) {
 		}
 		return lock.hasKey ? way.size() > 1 && session.maze().joins(lock.cell, lock.direction, way[way.size() - 2], way.back()) : lock.keyCell == way.back();
 	};
-	const auto found = std::find_if(session.locks().begin(), session.locks().end(), isAtEnd);
-	return found == session.locks().end() ? nullptr : &*found;
+	const auto isAimed = [&](const Lock& lock) {
+		return !lock.isOpen && !lock.hasKey && !way.empty() && way.back() != session.goal() && std::find(lock.aims.begin(), lock.aims.end(), way.back()) != lock.aims.end();
+	};
+	const std::vector<Lock>& locks = session.locks();
+	const auto found = std::find_if(locks.begin(), locks.end(), isAtEnd);
+	const auto aimed = found == locks.end() ? std::find_if(locks.begin(), locks.end(), isAimed) : found;
+	return aimed == locks.end() ? nullptr : &*aimed;
 }
 
 Rgba arrowColor(const Session& session, const std::vector<int>& way) {
@@ -661,7 +673,9 @@ void drawArrowLabel(Canvas& canvas, const Session& session, const std::vector<in
 	std::string text = tr("There is no way to the exit from here");
 	if (!way.empty()) {
 		const Lock* lock = lockAtEnd(session, way);
-		const char* place = !lock ? nameGoal(session) : lock->hasKey ? "{} door" : lock->isLever ? "{} lever" : "{} key";
+		const std::vector<int> arms = session.listArms().cells;
+		const bool isForArms = !lock && way.back() != session.goal() && std::find(arms.begin(), arms.end(), way.back()) != arms.end();
+		const char* place = isForArms ? "something to shoot with" : !lock ? nameGoal(session) : lock->hasKey ? "{} door" : lock->isTarget ? "{} target" : lock->isLever ? "{} lever" : "{} key";
 		const std::string name = lock ? tr(place, nameLock(lock->color)) : tr(std::string(place));
 		const std::size_t steps = way.size() - 1;
 		text = steps == 1 ? tr("{} · 1 step", name) : steps > 1 ? tr("{} · {} steps", name, steps) : name;

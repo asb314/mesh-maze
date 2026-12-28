@@ -28,7 +28,8 @@ public:
 	void showSecret();	   // ha encontrado una puerta secreta
 	void showWeapon(Weapon weapon); // un arma nueva
 	void showEmpty();				// ha apretado el gatillo sin munición
-	void showLever(int color);		// ha tirado de la palanca que abre la puerta de ese color
+	void showLever(int color);		// ha tirado de la palanca que abre la puerta de ese color, o le ha dado a su diana
+	void showArmsBack();			// ha vuelto a salir algo que disparar
 	void showItem(ItemKind kind);	// ha cogido el ídolo, un poder, una armadura...
 	void showLeftItem();			// está encima de algo que ahora no le hace falta
 	void showBrokenArmor();
@@ -96,6 +97,7 @@ private:
 	double m_bossLeft = 0;
 	double m_emptyLeft = 0;
 	double m_leverLeft = 0;
+	double m_armsLeft = 0;
 	int m_leverColor = 0;
 	double m_teleportLeft = 0;
 	bool m_hasTeleported = false; // solo se explica la primera vez

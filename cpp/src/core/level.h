@@ -106,6 +106,7 @@ struct Level {
 	int lows = 0;			   // pasadizos bajos; solo con gravedad (low_passage.h)
 	int hoists = 0;			   // y montacargas (hoist.h)
 	int flyers = 0;			   // cuántos de los `guards` vuelan (guard.h)
+	int targets = 0;		   // cuántas puertas se abren disparando a una diana, además de las que llevan palanca (lock.h)
 	// Si está hecho a mano, su dibujo (handmade_levels.h). Entonces solo cuentan el nombre y el consejo.
 	const char* drawing = nullptr;
 	// Si es un nivel oculto, el `id` de aquel cuya salida secreta lleva hasta él.

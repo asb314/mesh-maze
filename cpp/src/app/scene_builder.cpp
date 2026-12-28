@@ -1353,10 +1353,36 @@ void addLever(Scene& scene, const Session& session, const Lock& lock, int number
 	scene.addGem(tip, lock.isOpen ? 0.06 : 0.075 + 0.012 * std::sin(time * 4), 0, lock.isOpen ? scale(color, 0.55) : color);
 }
 
+// Una diana sobre su poste, siempre de cara, del color de su puerta. Al darle, cae hacia atrás y se apaga.
+void addTarget(Scene& scene, const Session& session, const Lock& lock, int number, double time) {
+	constexpr double kRadius = 0.17;
+	constexpr int kRings = 6;
+	const double light = std::max(brightnessAt(session, lock.keyCell), 0.6); // a oscuras también se ve
+	const Color3 color = scale(palette::kLocks[lock.color], lock.isOpen ? 0.45 : 1.05 + 0.15 * std::sin(time * 4));
+	const Color3 white = scale(palette::kTargetWhite, lock.isOpen ? 0.45 * light : light);
+	const Vec3& center = session.leverPosition(number);
+	const Vec3 way = center - scene.camera.eye;
+	const double away = std::max(std::hypot(way[0], way[2]), 1e-6);
+	const Vec3 side = {-way[2] / away, 0, way[0] / away};
+	const Vec3 back = {way[0] / away, 0, way[2] / away};
+	const double lean = 1.45 * std::min(1.0, 1.6 * lock.openness);
+	const Vec3 up = Vec3{0, std::cos(lean), 0} + back * std::sin(lean);
+	const Vec3 hinge = center - Vec3{0, kRadius, 0};
+	if (session.hasGravity()) {
+		scene.addLine({center[0], std::floor(center[1]) + 0.02, center[2]}, hinge, scale(palette::kLeverBox, light), 9);
+	}
+	for (int ring = 0; ring < kRings; ++ring) { // dos aros de cada color, para que no se vea lo de detrás
+		const double radius = kRadius * (ring + 0.6) / kRings;
+		scene.addRing(hinge + up * kRadius, side * radius, up * radius, ring / 2 % 2 == 0 ? color : white, 14);
+	}
+}
+
 void addKeys(Scene& scene, const Session& session, double time, const CellFilter& isShown) {
 	for (std::size_t i = 0; i < session.locks().size(); ++i) {
 		const Lock& lock = session.locks()[i];
-		if (lock.isLever && isShown(lock.keyCell)) {
+		if (lock.isTarget && isShown(lock.keyCell)) {
+			addTarget(scene, session, lock, static_cast<int>(i), time);
+		} else if (lock.isLever && isShown(lock.keyCell)) {
 			addLever(scene, session, lock, static_cast<int>(i), time);
 		} else if (!lock.hasKey && isShown(lock.keyCell)) {
 			addKey(scene, middleOf(session.layout(), lock.keyCell) + Vec3{0, session.layout().isLow(lock.keyCell) ? 0.03 : 0, 0}, time, palette::kLocks[lock.color]);
@@ -1406,7 +1432,7 @@ Panel panelOf(const Session& session, int cell, int direction) {
 void addDoors(Scene& scene, const Session& session) {
 	for (const Lock& lock : session.locks()) {
 		if (lock.openness < 1) {
-			const Scene::DoorStyle style = lock.isTimed() ? Scene::DoorStyle::Timed : lock.isLever ? Scene::DoorStyle::Remote : Scene::DoorStyle::Locked;
+			const Scene::DoorStyle style = lock.isTarget ? Scene::DoorStyle::Target : lock.isTimed() ? Scene::DoorStyle::Timed : lock.isLever ? Scene::DoorStyle::Remote : Scene::DoorStyle::Locked;
 			scene.doors.push_back({panelOf(session, lock.cell, lock.direction), palette::kLocks[lock.color], lock.openness, style});
 		}
 	}

@@ -129,6 +129,9 @@ std::uint32_t digestOf(const Session& session) {
 		digest.add(player.air);
 		digest.add(player.points);
 	}
+	for (const Lock& lock : session.locks()) {
+		digest.add(lock.isOpen ? 1 : 0);
+	}
 	for (const Item& item : session.items()) {
 		digest.add(static_cast<std::uint64_t>(item.takenBy));
 	}

@@ -16,6 +16,8 @@ struct Lock {
 	int direction = East;
 	int keyCell = 0;
 	bool isLever = false; // lo que hay en keyCell es una palanca
+	bool isTarget = false; // y, en concreto, una diana
+	std::vector<int> aims = {}; // desde dónde se le acierta (ver listAims), si es una diana
 	bool hasKey = false;  // o ha tirado ya de la palanca
 	bool isOpen = false;
 	double openness = 0; // de 0 a 1: cuánto se han apartado ya las dos hojas
@@ -40,16 +42,31 @@ void setTimer(Lock& lock, const Maze& layout, const Blueprint& blueprint);
 // Hay que llamarla antes que a openLoops, cuando el camino a la salida todavía es único.
 std::vector<LockPlan> placeLocks(Maze& maze, int count, const std::string& seed);
 
+// Lo grande que es una diana, para acertarle.
+inline constexpr double kTargetRadius = 0.2;
+
+// Desde qué celdas se tiene enfrente la diana de esa celda, sin nada en medio: las de su fila y su columna, y la suya. `walls` es el
+// laberinto con las puertas cerradas; por las ventanas se dispara.
+std::vector<int> listAims(const Maze& walls, bool gravity, int cell);
+
+// Con qué darle a una diana: si ya se lleva algo, y en qué celdas hay más por el suelo.
+struct Arms {
+	bool isArmed = false;
+	std::vector<int> cells = {};
+};
+bool canHitFromAfar(ItemKind kind); // un arma de fuego o unas botellas
+Arms armsOf(const Blueprint& blueprint); // antes de empezar
+
 // El camino de `from` a lo próximo que hace falta para llegar a `goal`, que es la salida o el ídolo que la abre: una llave,
-// el otro lado de una puerta que ya se puede abrir o el propio `goal`. `maze` es el laberinto como está ahora. Vacío si no
-// hay forma de llegar.
-std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, int from, int goal);
+// un sitio desde el que darle a una diana, algo con que dispararle, el otro lado de una puerta que ya se puede abrir o el propio
+// `goal`. `maze` es el laberinto como está ahora. Vacío si no hay forma de llegar.
+std::vector<int> findNextPath(const Maze& maze, const std::vector<Lock>& locks, int from, int goal, const Arms& arms = {});
 
 // De esas personas, cuál le queda más cerca a quien está en `from`, contando con abrir las puertas. -1 si no hay ninguna.
 int findNearest(Maze maze, const std::vector<Lock>& locks, int from, const std::vector<int>& people);
 
 // Todo el camino de quien ya se sabe el laberinto: del inicio a por cada persona atrapada, y cada llave que haga falta, a por el
 // ídolo, si lo hay (`idol`, o -1), y a la salida. Vacío si no hay forma de salir.
-std::vector<int> findWayOut(Maze maze, std::vector<Lock> locks, int idol, std::vector<int> people = {});
+std::vector<int> findWayOut(Maze maze, std::vector<Lock> locks, int idol, std::vector<int> people = {}, Arms arms = {});
 
 } // namespace meshmaze

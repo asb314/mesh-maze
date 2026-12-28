@@ -139,6 +139,7 @@ add_executable(mesh_maze_tests
 	tests/boss_tests.cpp
 	tests/wraith_tests.cpp
 	tests/flyer_tests.cpp
+	tests/target_tests.cpp
 	tests/escape_tests.cpp
 	tests/crusher_tests.cpp
 	tests/low_passage_tests.cpp

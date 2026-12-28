@@ -183,6 +183,7 @@ void LockPlan::removeKey() {
 	keyCell = -1;
 	isLever = false;
 	isTimed = false;
+	isTarget = false;
 }
 
 void TeleportPlan::remove(int cell) {
@@ -514,6 +515,10 @@ Blueprint createBlueprint(const Level& level) {
 	for (int color = 0; color < std::min<int>(level.levers, static_cast<int>(locks.size())); ++color) {
 		blueprint.locks[color].isLever = true;
 		blueprint.locks[color].isTimed = color < level.timedLevers;
+	}
+	for (int color = level.levers; color < std::min<int>(level.levers + level.targets, static_cast<int>(locks.size())); ++color) {
+		blueprint.locks[color].isLever = true;
+		blueprint.locks[color].isTarget = true;
 	}
 	const int guards = std::min(level.guards + level.spiders, kMaxGuards);
 	if (guards > 0) {

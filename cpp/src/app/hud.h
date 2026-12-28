@@ -105,8 +105,10 @@ void drawReplayBar(Canvas& canvas, const ReplayStatus& status);
 void drawKeyIcon(Canvas& canvas, float x, float y, const Rgba& color, float size = 1);
 // Y una palanca, que ocupa lo mismo.
 void drawLeverIcon(Canvas& canvas, float x, float y, const Rgba& color, float size = 1);
-// El que toque: una llave, una palanca o, con un reloj al lado, una palanca con tiempo.
-void drawLockIcon(Canvas& canvas, float x, float y, const Rgba& color, bool isLever, bool isTimed, float size = 1);
+// O una diana.
+void drawTargetIcon(Canvas& canvas, float x, float y, const Rgba& color, float size = 1);
+// El que toque: una llave, una palanca, con un reloj al lado si es con tiempo, o una diana.
+void drawLockIcon(Canvas& canvas, float x, float y, const Rgba& color, bool isLever, bool isTimed, bool isTarget, float size = 1);
 // Igual de larga, un arma o una caja de munición.
 void drawItemIcon(Canvas& canvas, float x, float y, ItemKind kind, const Rgba& color, float size = 1);
 

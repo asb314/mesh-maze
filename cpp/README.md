@@ -277,7 +277,7 @@ the dark areas: half of the mazes have them. Where there are guards or spiders, 
 are no weapons, only a pistol, a shotgun too, or all five; with weapons come [barrels that
 explode](#barrels-and-cracked-walls), and one of the secret doors is a cracked wall. The times are the median of a
 simulated player who does not know the maze: the shortest and the longest runs are quite far from it. Chance also
-decides how many of the locked doors open with a [lever](#levers) instead of a key, how many of the levers are [timed](#timed-doors), whether the [lamps fail](#failing-lamps) and, except in the easy ones, how
+decides how many of the locked doors open with a [lever](#levers) instead of a key, how many of the levers are [timed](#timed-doors), how many doors open when you shoot a [target](#targets), whether the [lamps fail](#failing-lamps) and, except in the easy ones, how
 many pairs of [teleporters](#teleporters), how many cells with a [burning floor](#burning-floor), how many [nail traps](#nail-traps) and [crushers](#crushers), whether there are [security cameras](#security-cameras) and [broken cables](#broken-cables), how many
 [lifts](#lifts), [freight lifts](#freight-lifts), [low passages](#crouching-and-low-passages), banks of [fog](#fog), clouds of [toxic gas](#toxic-gas), [flooded corners](#water), with or without a [current](#currents), [ponds](#ponds), [toxic ponds](#toxic-water) and [fountains](#fountains) there are, whether there are [bottles](#bottles) to throw, how many of the guards are [shooters or
 hunters](#shooters-and-hunters) or [fly](#flyers), whether you have to escape with the [idol](#the-idol-and-the-escape) or find some
@@ -385,7 +385,7 @@ if it is the person who created the game, it is over for everybody.
 
 What is for everybody and what is not:
 
-- Keys, levers, doors, crystals, the idol, the map, the hint and the clock are for everybody. So is the friend, if there is one.
+- Keys, levers, targets, doors, crystals, the idol, the map, the hint and the clock are for everybody. So is the friend, if there is one.
 - Hearts, weapons, powers, the flashlight, the gas mask and bottles are for each one. What you pick up is still there for the others.
 - You can hurt each other, as in DOOM. A shot takes one heart, or two if it is a strong one: a shotgun up close, a rocket next to you, the
   strength power. Then there is a second of truce. Whoever loses the last heart goes back to the start. Nobody can be hurt at the start, nor
@@ -491,7 +491,7 @@ the maze is 2D.
 | `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
 | `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend), someone to [rescue](#people-to-rescue), a [security camera](#security-cameras), a [gas mask](#toxic-gas) or a [broken cable](#broken-cables): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss, wraith or flyer; explorers, robots and critters: adds or drags one | removes it |
-| `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, another one for a [timed](#timed-doors) lever, and another one back. With "no key", "secret", "cracked" and "ambush", as many as you like. "Window" and "no glass" put a window, also in the outer walls, and "nail trap", a [nail trap](#nail-traps), which shoots from that wall towards the cell you click; the dashed line shows where the nails go | removes it; where there was a secret, a cracked one or an ambush, it leaves the wall |
+| `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, another one for a [timed](#timed-doors) lever, another one for a [target](#targets), and another one back. With "no key", "secret", "cracked" and "ambush", as many as you like. "Window" and "no glass" put a window, also in the outer walls, and "nail trap", a [nail trap](#nail-traps), which shoots from that wall towards the cell you click; the dashed line shows where the nails go | removes it; where there was a secret, a cracked one or an ambush, it leaves the wall |
 | `8` | Walls, outdoors | what the walls of that cell are made of, or "Field" and "Open air", to take it [outdoors](#outdoors); also by dragging | makes them plain |
 | `9` | Objects | puts one against the wall you click next to; on one already there, changes the model | removes it |
 | `0` | Light | lit, dim, dark, [flickering](#failing-lamps), [fog](#fog) or [toxic gas](#toxic-gas) of one of three colors; also by dragging. With "Flashlight", the cell where the player finds it. Lamps and sconces, as the objects: on, off or [loose](#loose-lamps) | lit; removes the fog, the gas, the flashlight or the lamp |
@@ -608,6 +608,7 @@ floor 2
 - `a` `b` `c` are the keys, and `A` `B` `C`, their doors: violet, orange and white. A door goes in the gap of
   a wall, or in place of `^` if it is in a hatch.
 - `levers: a c`, a line above the drawing: those keys are [levers](#levers). `timed: c`: and that one is [timed](#timed-doors).
+  `targets: a`: and that one is a [target](#targets).
 - `x` `y` `z`: [teleporters](#teleporters), each one drawn twice. With gravity, they need a floor under them.
 - `D`: a door without a key, in the same places as the others.
 - `?`: a secret door, in the gap of a wall. The exit and the keys must be reachable without it.
@@ -1187,6 +1188,23 @@ Some of those doors open with a lever instead of a key. They are in L4M05, L6M09
   hint leads to it, and what you have opened stays open if a guard catches you.
 
 A lever is a `Lock` with `isLever` (`src/core/lock.h`); `push` (`src/core/session.cpp`) pulls it.
+
+### Targets
+
+A target is a lever that you can shoot: a round thing on a post, in the color of its door. There are some in random mazes, and you can put
+them in your own levels.
+
+- Any gun does it, a [bottle](#bottles) too, and so does a [barrel](#barrels-and-cracked-walls) that explodes nearby. An axe does not
+  reach. The shot can go through a [window](#windows), so the target may be somewhere you cannot get to.
+- If you can get to it, `E` works as well.
+- The door says it with a target drawn on it. When you hit one, it falls over and its door opens for good.
+- The hint and the guiding arrow lead to something to shoot with, if you have nothing, and then to where the target is right in front
+  of you. With the arrow you only have to turn to where it points.
+- You cannot be left with nothing to shoot: while there is a target to hit, if you run out and there is nothing left within reach, a box
+  of ammunition you had already taken comes back.
+
+It is a `Lock` with `isTarget` (`src/core/lock.h`). `listAims` says where you can hit it from, and `Session::restock`
+(`src/core/session.cpp`) brings the ammunition back.
 
 ### Timed doors
 

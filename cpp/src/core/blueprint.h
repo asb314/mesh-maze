@@ -45,6 +45,7 @@ struct LockPlan {
 	int keyCell = -1;
 	bool isLever = false; // en vez de una llave hay una palanca: al tirar de ella, la puerta se abre desde lejos
 	bool isTimed = false; // y al rato se vuelve a cerrar (ver setTimer, en lock.h)
+	bool isTarget = false; // o, en vez de tirar de ella, se le dispara: es una diana. También es una palanca, y no lleva tiempo
 
 	bool hasDoor() const { return cell >= 0; }
 	bool hasKey() const { return keyCell >= 0; }

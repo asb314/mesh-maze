@@ -78,6 +78,7 @@ Blueprint describeKnown(const Session& session, bool showAll) {
 		LockPlan& known = plan.locks[lock.color];
 		known.isLever = lock.isLever;
 		known.isTimed = lock.isTimed();
+		known.isTarget = lock.isTarget;
 		known.keyCell = !lock.hasKey && isKnown(lock.keyCell) ? lock.keyCell : -1;
 		known.cell = !lock.isOpen && isSideKnown(lock.cell, lock.direction) ? lock.cell : -1;
 	}

@@ -629,10 +629,11 @@ void Editor::applyLock(const Spot& spot) {
 				}
 			}
 		} else if (plan.locks[lock].keyCell == spot.cell) {
-			// Encima de la suya: de llave a palanca, de palanca a palanca con tiempo, y vuelta a empezar.
+			// Encima de la suya: de llave a palanca, de palanca a palanca con tiempo, de ahí a diana, y vuelta a empezar.
 			LockPlan& own = plan.locks[lock];
-			const bool isPlainLever = own.isLever && !own.isTimed;
-			own.isLever = !own.isTimed;
+			const bool isPlainLever = own.isLever && !own.isTimed && !own.isTarget;
+			own.isLever = !own.isTarget;
+			own.isTarget = own.isTimed;
 			own.isTimed = isPlainLever;
 		} else if (makeRoom(spot.cell)) {
 			plan.locks[lock].keyCell = spot.cell;

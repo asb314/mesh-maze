@@ -65,6 +65,10 @@ Steering steer(const Session& session, const std::vector<int>& path) {
 		// Lo que busca está en el medio de esta celda: una llave, el ídolo, un teletransporte... o una palanca, y tira de ella.
 		const int lever = session.leverHere();
 		steering.pullsLever = path.size() == 1 && lever >= 0 && !session.locks()[lever].isOpen;
+		if (path.size() == 1 && !steering.pullsLever && session.targetAhead() >= 0) {
+			steering.shotAt = session.targetAhead();
+			steering.sight = session.leverPosition(steering.shotAt);
+		}
 		return steering;
 	}
 
@@ -112,7 +116,8 @@ Vec3 pointAlong(const Session& session, const std::vector<int>& path) {
 		return {0, rise > 0 ? 1.0 : -1.0, 0}; // aún está en la escalera: primero, al suelo
 	}
 	if (isArriving) {
-		const int lever = path.size() == 1 ? session.leverHere() : -1;
+		const int leverHere = session.leverHere();
+		const int lever = path.size() != 1 ? -1 : leverHere >= 0 ? leverHere : session.targetAhead(); // a una diana, desde donde se la tenga enfrente
 		return unit(towards(lever >= 0 ? session.leverPosition(lever) : isWalking ? standIn(maze, current) : center));
 	}
 	const auto hasHole = [&](int cell) { return isWalking && ((maze.hasLink(cell, Down) || maze.hasLift(cell)) && !maze.isInShaft(cell)); };

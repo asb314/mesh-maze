@@ -10,6 +10,7 @@
 #include "core/low_passage.h"
 #include "core/teleport.h"
 #include "core/water.h"
+#include "core/window.h"
 
 #include <algorithm>
 #include <iterator>
@@ -17,6 +18,30 @@
 namespace meshmaze {
 
 namespace {
+
+// ¿Se puede abrir esa puerta de color, llegando a donde dice `steps`? A una diana también vale tenerla enfrente, con algo que dispararle.
+bool canOpen(const Blueprint& blueprint, const Maze& maze, const std::vector<int>& steps, const LockPlan& lock) {
+	const auto isReached = [&](int cell) { return steps[cell] < kUnreachable; };
+	if (isReached(lock.keyCell) || !lock.isTarget) {
+		return isReached(lock.keyCell);
+	}
+	const Arms arms = armsOf(blueprint);
+	if (std::none_of(arms.cells.begin(), arms.cells.end(), isReached)) {
+		return false;
+	}
+	Maze walls = maze;
+	for (const DoorPlan& door : blueprint.doors) {
+		if (!door.isSecret) {
+			setLink(walls, door.cell, door.direction, false);
+		}
+	}
+	openWindows(walls, blueprint);
+	if (blueprint.gravity) {
+		markLows(walls, blueprint);
+	}
+	const std::vector<int> aims = listAims(walls, blueprint.gravity, lock.keyCell);
+	return std::any_of(aims.begin(), aims.end(), isReached);
+}
 
 // A qué distancia está cada celda, cogiendo por el camino todas las llaves que se pueda. Las puertas que
 // siguen cerradas al final se quedan en `maze` como pared.
@@ -32,7 +57,7 @@ std::vector<int> stepsWithKeys(const Blueprint& blueprint, Maze& maze) {
 		bool hasChanged = false;
 		for (int color = 0; color < kMaxDoors; ++color) {
 			const LockPlan& lock = blueprint.locks[color];
-			if (!isOpen[color] && lock.hasDoor() && lock.hasKey() && steps[lock.keyCell] < kUnreachable) {
+			if (!isOpen[color] && lock.hasDoor() && lock.hasKey() && canOpen(blueprint, maze, steps, lock)) {
 				isOpen[color] = true;
 				hasChanged = true;
 				setLink(maze, lock.cell, lock.direction, true);
@@ -161,18 +186,19 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	for (int color = 0; color < kMaxDoors; ++color) {
 		const LockPlan& lock = blueprint.locks[color];
 		const char* name = nameLock(color);
+		const auto choose = [&](const char* key, const char* lever, const char* target) { return lock.isTarget ? target : lock.isLever ? lever : key; };
 		if (lock.hasDoor() && !lock.hasKey()) {
 			serious.push_back({true, tr("The {} door has no key", name), lock.cell});
 		} else if (!lock.hasDoor() && lock.hasKey()) {
-			minor.push_back({false, lock.isLever ? tr("The {} lever opens no door", name) : tr("The {} key opens no door", name), lock.keyCell});
-		} else if (lock.hasDoor() && reachable[lock.keyCell] == kUnreachable) {
+			minor.push_back({false, tr(choose("The {} key opens no door", "The {} lever opens no door", "The {} target opens no door"), name), lock.keyCell});
+		} else if (lock.hasDoor() && !canOpen(blueprint, withKeys, reachable, lock)) {
 			// Si impide terminar es grave; si no, solo sobra.
 			const bool isNeeded = reachable[layout.exit] == kUnreachable;
-			const bool isHidden = withLuck[lock.keyCell] < kUnreachable;
+			const bool isHidden = canOpen(blueprint, withSecrets, withLuck, lock);
 			if (isHidden && isNeeded) {
-				serious.push_back({true, lock.isLever ? tr("The {} lever is behind a secret door or an ambush", name) : tr("The {} key is behind a secret door or an ambush", name), lock.keyCell});
+				serious.push_back({true, tr(choose("The {} key is behind a secret door or an ambush", "The {} lever is behind a secret door or an ambush", "The {} target is behind a secret door or an ambush"), name), lock.keyCell});
 			} else if (!isHidden) {
-				(isNeeded ? serious : minor).push_back({isNeeded, lock.isLever ? tr("The {} lever can't be reached", name) : tr("The {} key can't be reached", name), lock.keyCell});
+				(isNeeded ? serious : minor).push_back({isNeeded, tr(choose("The {} key can't be reached", "The {} lever can't be reached", "The {} target can't be reached, nor shot from anywhere"), name), lock.keyCell});
 			}
 		}
 	}

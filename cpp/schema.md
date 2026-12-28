@@ -65,7 +65,7 @@ cpp/
 | `escape.h` | la huida con el ídolo: cuánto tiempo se da y dónde se pone (`placeIdol`). La cuenta atrás la lleva `Session::stepEscape` |
 | `power.h` | `Power`: los poderes que duran un rato, cuánto duran y cómo se reparten solos (`placePowers`); y lo que ayuda a aguantar (botiquín, corazón extra, armadura, traje y fuerza): cómo se reparte (`placeSupplies`), dónde van las botellas (`placeBottles`) y qué guardan las cajas y las vasijas (`surpriseIn`) |
 | `fire.h` | el suelo que quema: cuánto se aguanta, dónde cabe y cómo se reparte solo (`placeFires`) |
-| `lock.h` | `Lock`: una puerta de color y su llave o su palanca, dónde se ponen, cuánto está abierta la que tiene tiempo (`setTimer`), qué hace falta abrir y el camino entero a la salida |
+| `lock.h` | `Lock`: una puerta de color y su llave o su palanca, dónde se ponen, cuánto está abierta la que tiene tiempo (`setTimer`), desde dónde se le da a la que es una diana (`listAims`), qué hace falta abrir y el camino entero a la salida |
 | `cheats.h` | `Cheats`: qué trucos están puestos, y los códigos que los ponen |
 | `language.h` | `tr`: los textos del juego en el idioma elegido, y sus traducciones |
 | `level.h` | `Level`, la receta de un nivel, y la lista de los del juego. Los ocultos (`hiddenBehind`) van al final, y `levelAfter` dice cuál sigue a cada uno. `exposedFrom` marca los que no se pueden pasar sin ser visto. Cada elemento es un laberinto; en el juego van en niveles de diez (`kMazesPerChapter`, `chapterOf`), y `numberOf` les da el nombre: `N3L06` |
@@ -253,7 +253,7 @@ cpp/
   todos son una pared: con él se mueven los vigilantes. `maze()`, por dónde puede pasar el jugador: faltan además los
   pasos cerrados con llave, y con él se buscan caminos. `walls()`, lo que hay en este instante: faltan también las
   puertas sin llave que estén cerradas, y con él se choca y se ve.
-- Hay dos clases de puerta en el plano: `locks`, las tres de color con su llave o, con `isLever`, su palanca (con `isTimed`, la puerta se vuelve a cerrar), y `doors`, las que no llevan. De
+- Hay dos clases de puerta en el plano: `locks`, las tres de color con su llave o, con `isLever`, su palanca (con `isTimed`, la puerta se vuelve a cerrar; con `isTarget`, es una diana y también se le dispara: `Session::hurtTarget`), y `doors`, las que no llevan. De
   estas se guarda siempre el mismo lado (este, arriba o sur; `doorAt`), para que no haya dos en el mismo sitio.
 - Una puerta secreta es una de `doors` con `isSecret`. En `Blueprint::layout` tiene su paso, como las demás;
   `layoutWithoutSecrets` da el laberinto como se ve al empezar, y con él se reparte y se comprueba todo lo que no debe

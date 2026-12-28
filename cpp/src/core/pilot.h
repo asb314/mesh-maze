@@ -15,6 +15,7 @@ struct Steering {
 	Vec3 target;	 // a dónde volar en línea recta
 	Vec3 sight;		 // y a dónde mirar: un poco más adelante
 	bool pullsLever = false;
+	int shotAt = -1; // la puerta de la diana a la que tiene que darle desde ahí, o -1
 	bool isLost = false; // no hay forma de llegar
 };
 

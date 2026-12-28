@@ -533,18 +533,27 @@ void App::buildFreeMazeMenu() {
 		 })},
 		{tr("Doors"), {}, std::to_string(level.doors), apply([](Level& l, int step) {
 			 l.doors = std::clamp(l.doors + step, 0, kMaxDoors);
-			 l.levers = std::min(l.levers, l.doors);
+			 l.targets = std::min(l.targets, l.doors);
+			 l.levers = std::min(l.levers, l.doors - l.targets);
 			 l.timedLevers = std::min(l.timedLevers, l.levers);
 		 })},
 		{tr("Doors with a lever"), {}, std::to_string(level.levers), apply([](Level& l, int step) {
 			 l.levers = std::clamp(l.levers + step, 0, kMaxDoors);
-			 l.doors = std::max(l.doors, l.levers); // son algunas de las de antes
+			 l.targets = std::min(l.targets, kMaxDoors - l.levers);
+			 l.doors = std::max(l.doors, l.levers + l.targets); // son algunas de las de antes
 			 l.timedLevers = std::min(l.timedLevers, l.levers);
 		 })},
 		{tr("Of them, timed"), {}, std::to_string(level.timedLevers), apply([](Level& l, int step) {
 			 l.timedLevers = std::clamp(l.timedLevers + step, 0, kMaxDoors);
 			 l.levers = std::max(l.levers, l.timedLevers);
-			 l.doors = std::max(l.doors, l.levers);
+			 l.targets = std::min(l.targets, kMaxDoors - l.levers);
+			 l.doors = std::max(l.doors, l.levers + l.targets);
+		 })},
+		{tr("Doors with a target"), {}, std::to_string(level.targets), apply([](Level& l, int step) {
+			 l.targets = std::clamp(l.targets + step, 0, kMaxDoors);
+			 l.levers = std::min(l.levers, kMaxDoors - l.targets);
+			 l.timedLevers = std::min(l.timedLevers, l.levers);
+			 l.doors = std::max(l.doors, l.levers + l.targets);
 		 })},
 		{tr("Doors without a key"), {}, std::to_string(level.plainDoors), apply([](Level& l, int step) {
 			 l.plainDoors = std::clamp(l.plainDoors + step, 0, kMaxPlainDoors);

@@ -379,11 +379,12 @@ const int CASTLE = 5; // los de Pattern, en texture_maker.h
 const int GRASS = 6;
 const int HEDGE = 7;
 const int ICE = 10;
-// Las clases de puerta: con cerradura, de madera, de metal o de las que abre una palanca.
+// Las clases de puerta: con cerradura, de madera, de metal o de las que abre una palanca o una diana.
 const float LOCKED = 1.0;
 const float METAL = 3.0;
 const float REMOTE = 4.0;
 const float TIMED = 5.0;
+const float TARGET = 6.0;
 const vec3 GOLD = vec3(1.0, 0.78, 0.3);
 const vec3 PINK = vec3(1.0, 0.42, 0.72);
 // Los valores de Glow.
@@ -647,6 +648,9 @@ vec3 getDoor() {
 		bool isHand = (abs(point.x) < 0.012 && point.y > -0.012 && point.y < 0.075) || (abs(point.y) < 0.012 && point.x > 0.0 && point.x < 0.05);
 		isHole = isHand || abs(length(point) - 0.1) < 0.01;
 	}
+	if (door.a == TARGET) { // la que se abre de un disparo: una diana
+		isHole = length(point) < 0.026 || abs(length(point) - 0.075) < 0.018;
+	}
 	return mix(color, isHole ? vec3(0.02) : 0.35 + 0.75 * door.rgb, disc);
 }
 
@@ -697,7 +701,7 @@ vec4 getPaint(float hole) {
 	float cracks = getCracks();
 	if (door.a > 0.0) {
 		vec3 color;
-		if (door.a == LOCKED || door.a == REMOTE || door.a == TIMED) {
+		if (door.a == LOCKED || door.a == REMOTE || door.a == TIMED || door.a == TARGET) {
 			// Con algo de luz propia, para reconocer el color de lejos.
 			color = getDoor() * (0.4 + 0.8 / (1.0 + 0.12 * range * range)) + lightGuards();
 		} else {

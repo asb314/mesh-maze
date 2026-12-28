@@ -226,6 +226,10 @@ void NoticeBoard::showLever(int color) {
 	m_leverLeft = kSecretSeconds;
 }
 
+void NoticeBoard::showArmsBack() {
+	m_armsLeft = kSecretSeconds;
+}
+
 void NoticeBoard::showItem(ItemKind kind) {
 	m_item = kind;
 	m_itemLeft = kSecretSeconds;
@@ -357,6 +361,7 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	m_weaponLeft -= seconds;
 	m_emptyLeft -= seconds;
 	m_leverLeft -= seconds;
+	m_armsLeft -= seconds;
 	m_itemLeft -= seconds;
 	m_leftLeft -= seconds;
 	m_armorLeft -= seconds;
@@ -431,8 +436,9 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("The {} door has opened", nameLock(m_leverColor)), m_leverLeft);
 	} else if (const int lever = session.leverHere(); lever >= 0 && !session.locks()[lever].isOpen) {
 		const Lock& lock = session.locks()[lever];
-		const std::string use = lock.isTimed() ? tr("A lever: it opens the {} door for {} seconds", nameLock(lock.color), static_cast<int>(lock.openSeconds)) : tr("A lever: it opens the {} door", nameLock(lock.color));
-		show(use + " · " + tr("{push}: pull it"), 1);
+		const std::string use = lock.isTarget ? tr("A target: it opens the {} door. You can also shoot it from afar", nameLock(lock.color))
+								: lock.isTimed() ? tr("A lever: it opens the {} door for {} seconds", nameLock(lock.color), static_cast<int>(lock.openSeconds)) : tr("A lever: it opens the {} door", nameLock(lock.color));
+		show(use + " · " + (lock.isTarget ? tr("{push}: press it") : tr("{push}: pull it")), 1);
 	} else if (session.isUnderHoist()) {
 		show(tr("The freight lift is waiting for you to step out from under it"), 1);
 	} else if (session.hoistHere() >= 0) {
@@ -441,9 +447,11 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("{up} and {down}: one floor up or down. Hold it down to go on"), m_hoistLeft);
 	} else if (const int number = session.blockingLock(); number >= 0) {
 		const Lock& lock = session.locks()[number];
-		show(lock.isTimed() ? tr("Locked: a lever opens it for a while, somewhere else") : lock.isLever ? tr("Locked: a lever opens it, somewhere else") : tr("Locked: find the {} key", nameLock(lock.color)), 1);
+		show(lock.isTimed() ? tr("Locked: a lever opens it for a while, somewhere else") : lock.isTarget ? tr("Locked: a target opens it. Shoot it from wherever you see it") : lock.isLever ? tr("Locked: a lever opens it, somewhere else") : tr("Locked: find the {} key", nameLock(lock.color)), 1);
 	} else if (m_crackLeft > 0) {
 		show(session.hasWeapon(Weapon::Launcher) ? tr("This wall is cracked: a rocket would bring it down") : tr("This wall is cracked: a barrel exploding next to it would bring it down"), m_crackLeft);
+	} else if (m_armsLeft > 0) {
+		show(tr("There is something to shoot with again, where you found it"), m_armsLeft);
 	} else if (m_emptyLeft > 0) {
 		show(tr("No ammunition left"), m_emptyLeft);
 	} else if (m_weaponLeft > 0) {

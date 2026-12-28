@@ -531,6 +531,10 @@ void App::playEvents(double seconds) {
 		case GameEvent::Blasted:
 			m_notices.showHurt(Harm::Blast);
 			break;
+		case GameEvent::ArmsBack:
+			m_sounds.play(Sound::Ammo);
+			m_notices.showArmsBack();
+			break;
 		case GameEvent::LeverPulled:
 			m_notices.showLever(m_session->locks()[m_session->lastLever()].color);
 			break;

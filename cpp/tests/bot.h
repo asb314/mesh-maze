@@ -164,6 +164,12 @@ public:
 				const bool isNear = !findPath(maze, m_session.currentCell(), lock.cell).empty();
 				const int side = isNear ? lock.cell : other;
 				const int beyond = isNear ? other : lock.cell;
+				if (lock.isTarget && !lock.hasKey) {
+					if (!hitTarget(static_cast<int>(&lock - m_session.locks().data()))) {
+						return false;
+					}
+					continue;
+				}
 				if (!sneakTo(lock.hasKey ? side : lock.keyCell)) {
 					return false;
 				}
@@ -186,6 +192,42 @@ public:
 			}
 		}
 		return true;
+	}
+
+	// Le da a una diana: coge antes algo que disparar, si no lo lleva, y va a la celda más cercana desde la que la tiene enfrente. Si no hay
+	// nada a mano, la pulsa.
+	bool hitTarget(int number) {
+		const Lock& lock = m_session.locks()[number];
+		for (int tries = 0; tries < 30 && !lock.isOpen; ++tries) {
+			const Arms arms = m_session.listArms();
+			const std::vector<int> steps = stepsFrom(m_session.maze(), m_session.currentCell());
+			const std::vector<int>& cells = arms.isArmed ? lock.aims : arms.cells;
+			const auto nearest = std::min_element(cells.begin(), cells.end(), [&](int one, int two) { return steps[one] < steps[two]; });
+			const int goal = nearest == cells.end() || steps[*nearest] == kUnreachable ? lock.keyCell : *nearest;
+			if (steps[goal] == kUnreachable || !sneakTo(goal)) {
+				return false;
+			}
+			if (m_session.currentCell() != goal || (!arms.isArmed && goal != lock.keyCell)) {
+				continue; // acaba de coger el arma, o lo han atrapado
+			}
+			for (int weapon = 0; weapon < kWeaponCount; ++weapon) {
+				if (traitsOf(static_cast<Weapon>(weapon)).needsAmmo() && m_session.hasWeapon(static_cast<Weapon>(weapon)) && m_session.isLoaded(static_cast<Weapon>(weapon))) {
+					m_session.takeOut(static_cast<Weapon>(weapon));
+				}
+			}
+			const Vec3& place = m_session.leverPosition(number);
+			const int caught = m_session.timesCaught();
+			for (int frame = 0; frame < 240 && !lock.isOpen && m_session.timesCaught() == caught; ++frame) {
+				face(place[0], place[2]);
+				if (m_session.currentCell() == lock.keyCell) {
+					m_session.push();
+				} else if (frame % 60 == 0 && !m_session.weapon()) {
+					m_session.throwBottle();
+				}
+				m_session.step({0.001, 0, false, false, m_session.weapon().has_value()}, kFrame);
+			}
+		}
+		return lock.isOpen;
 	}
 
 	// Cruza una puerta con tiempo: por detrás se abre sola; si no, tira antes de la palanca y va derecho, sin mirar a nadie.
