@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
-The full game, for one person or [up to four over the network](#playing-together): 3D mazes with corridors in all six directions. It has 80 mazes in eight [levels](#levels-and-mazes), with three
-stars each, fifty-seven of them drawn by hand; three difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
+The full game, for one person or [up to four over the network](#playing-together): 3D mazes with corridors in all six directions. It has 82 mazes in nine [levels](#levels-and-mazes), with three
+stars each, fifty-nine of them drawn by hand; three difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
 [scores with your name](#names-and-scores), up to four people on the same network, [together](#playing-together) or
 [against each other](#deathmatch), and a level editor. It grew out of the [web version](../README.md), which stays separate as a prototype.
 
@@ -67,8 +67,8 @@ hatches with a ladder, and stepping on one makes you fall, without damage except
 ### Levels and mazes
 
 As DOOM had episodes of nine maps, the mazes of the game are in levels of ten. Each maze has its name: `L3M06` is the sixth
-maze of level 3 (in Spanish, `N3L06`: nivel 3, laberinto 6). Level 8 is all [outdoors](#outdoors), and it
-is not full yet: it has six mazes and the [hidden one](#the-secret-exit), which shows up when you find it.
+maze of level 3 (in Spanish, `N3L06`: nivel 3, laberinto 6). Levels 8 and 9 are [outdoors](#outdoors), and the ninth
+is not full yet: it has two mazes and the [hidden one](#the-secret-exit), which shows up when you find it.
 In the rest of this page, "level" also means just one of those mazes.
 
 "Choose level" shows one level at a time: `Page Up` and `Page Down` change it (on the gamepad, `LB` and `RB`), and so do the arrows
@@ -185,7 +185,7 @@ The numbers are in `src/core/skill.cpp`. A simulated player finishes all the lev
 
 ### The levels drawn by hand
 
-A generator makes 23 of the levels, and most of them introduce the rules. The other fifty-seven are drawn by hand, and each
+A generator makes 23 of the levels, and most of them introduce the rules. The other fifty-nine are drawn by hand, and each
 one is built around one idea:
 
 | Maze | The idea |
@@ -247,6 +247,8 @@ one is built around one idea:
 | L8M08 · The mill | the farmhouse, the barn and a windmill with [millstones](#crushers) that come down; from the top you see the whole cornfield, which is the maze you cross to the exit |
 | L8M09 · The ski station | an avalanche has cut the village in two, so you go over the mountain: up in the chairlift, across the [fog](#fog) of the ridge and down through a dark ice cave |
 | L8M10 · The jungle ruins | the front of the pyramid is sealed, but a pool leads under it to the crypt with the key. The exit stays closed until you find the [two people](#people-to-rescue) who are lost |
+| L9M01 · The bunker | the exit is in a locked hut that you see from the start, and it opens from the control room, two floors down. You get in through the ventilation, and [crawl](#crouching-and-low-passages) through the ducts, where the guards don't fit; the spider does |
+| L9M02 · The building site | the stairs end on the third floor: from there on, you need the [freight lift](#freight-lifts), and [falling hurts](#dangerous-falls). The key to the crane, where the exit is, is in the office on the fourth |
 
 You can leave them for later: finishing the generated ones is enough to go on.
 
@@ -652,7 +654,7 @@ only change its name, it does not.
 
 Some corridors are dim, and others have no light at all: you only see what is right next to you and what shines
 by itself, like the exit, the crystals, the keys and the guards. They are in L1M09, L2M02, L2M08, L2M10, L3M02, L3M04, L3M05, L3M09,
-L3M10, from L4M07 to L4M09, L5M09, from L6M06 to L6M08, from L6M10 to L7M03, from L7M05 to L7M09, in L8M01, L8M03, L8M04 and L8M09, and in some random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
+L3M10, from L4M07 to L4M09, L5M09, from L6M06 to L6M08, from L6M10 to L7M03, from L7M05 to L7M09, in L8M01, L8M03, L8M04, L8M09 and L9M01, and in some random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
 
 - The flashlight (`F`) lights where you look. It has no battery: use it as much as you like.
 - In L1M09 you have to find it first. In the rest you always carry it.
@@ -758,7 +760,7 @@ costs, `Maze::effortOf`.
 
 ### Ponds
 
-In a pond the water only comes up to your knees. There is a big one in L6M08, a moat in L8M01, a river in L8M04, and some in L7M07 and in random mazes with gravity (up to 3, or 4 with "Custom").
+In a pond the water only comes up to your knees. There is a big one in L6M08, a moat in L8M01, a river in L8M04, and some in L7M07, L9M01 and in random mazes with gravity (up to 3, or 4 with "Custom").
 
 - You wade slowly, at two thirds of your pace, and splash. The guards up to five steps away hear it and come to look. Jumping in is
   louder: eight steps.
@@ -769,7 +771,7 @@ In a pond the water only comes up to your knees. There is a big one in L6M08, a 
 
 ### Toxic water
 
-It is in L6M08 and L7M07, green and glowing in the dark, and you hear it bubble a few cells away. It takes your hearts, like the [burning
+It is in L6M08, L7M07 and L9M01, green and glowing in the dark, and you hear it bubble a few cells away. It takes your hearts, like the [burning
 floor](#burning-floor), but more slowly.
 
 - The edges of the screen turn green while it poisons you. You lose a heart every two and a half seconds, so two cells in a row
@@ -833,7 +835,7 @@ Where they look is in `src/core/search.cpp`, and how many places and how far the
 ### Shooters and hunters
 
 Two other kinds of guard. They chase and catch you like the rest, and each one does something more. They are in L5M01,
-L5M02, L5M06, L5M08, L7M04, L8M01, L8M02, L8M04 and from L8M06 to L8M10, and in random mazes some of the guards are one or the other.
+L5M02, L5M06, L5M08, L7M04, L8M01, L8M02, L8M04 and from L8M06 to L9M02, and in random mazes some of the guards are one or the other.
 
 - **Shooters** look like a big blue insect without legs. When they see you, they stop, glow for less than a second and
   throw a ball of fire where you are. It is faster than you, but it goes straight: step aside, or turn a corner.
@@ -890,7 +892,7 @@ What it takes is in `src/core/session.cpp`, and when it hides, in `Guard::isUnse
 ### Spiders
 
 A big spider patrols, sees and chases like a guard, but it does not send you back to the start: it bites. Four little
-ones go with it. They are in L3M01, L3M02, L8M03, L8M09 and L8M10, and in some random mazes: up to three, counting the guards.
+ones go with it. They are in L3M01, L3M02, L8M03, L8M09, L8M10 and L9M01, and in some random mazes: up to three, counting the guards.
 
 - You have three hearts, at the top of the screen. Each bite takes one, and then the spider stops for two and a half
   seconds, so that you can get away. With the third bite you go back to the start, as with a guard.
@@ -906,7 +908,7 @@ The bites are in `src/core/session.cpp`, and how the little ones move, in `src/c
 
 ### Weapons
 
-There is a pistol in L3M06, L3M07, L3M10, L4M10, L5M06, L7M01 and all of level 8, a pistol and a shotgun in L3M09, an axe in L5M09, a rocket launcher in
+There is a pistol in L3M06, L3M07, L3M10, L4M10, L5M06, L7M01 and all of levels 8 and 9, a pistol and a shotgun in L3M09, an axe in L5M09, a rocket launcher in
 L5M10, and a pistol, a shotgun and a plasma rifle in L7M10. In L8M01 there are also a shotgun and an axe, and in L8M06, a shotgun and a rocket launcher. Random mazes have one, two or all five. You pick them up, and the
 boxes of ammunition, by passing over them. Wherever there is a gun there is at least one box, except in L5M06, where making do with ten
 bullets is the challenge. You never need a weapon to finish a level, except in L5M09 and L7M10.
@@ -944,7 +946,7 @@ The numbers of each weapon are in `src/core/weapon.cpp`; what a shot does, in `s
 
 ### Bottles
 
-As in Thief, you can throw something so that the guards go somewhere else. There are bottles, two in each place, in L6M07, L6M09, L7M01, L7M03, L7M05, L8M02, L8M04, L8M05 and from L8M07 to L8M10 and in
+As in Thief, you can throw something so that the guards go somewhere else. There are bottles, two in each place, in L6M07, L6M09, L7M01, L7M03, L7M05, L8M02, L8M04, L8M05 and from L8M07 to L9M02 and in
 random mazes with guards (in up to 4 places). The number you have left is at the bottom left, and `R` throws one.
 
 - It flies straight to where you look and breaks on the first thing it hits. It goes through windows, and breaks their glass.
@@ -1099,7 +1101,7 @@ How long each part takes is at the top of `src/core/crusher.h`; what it does to 
 With gravity, hold `Shift` (`B` on the gamepad) on the ground to crouch. You go at half the speed and can't jump, but the guards see
 you from half as far, and in a [pond](#ponds) you don't splash. On a ladder or a [lift](#lifts), the same key takes you down.
 
-Some passages are so low that you only fit crouching. They are in random mazes with gravity (up to 3, or 5 with "Custom"), and you
+Some passages are so low that you only fit crouching. They are in L9M01, in random mazes with gravity (up to 3, or 5 with "Custom"), and you
 can place them in the editor.
 
 - Next to one, the `Shift` key lights up in green. Once inside you can let go of it: you don't stand up until there is room.
@@ -1148,7 +1150,7 @@ Its times are at the top of `src/core/security_camera.h`; what it sees, in `isSe
 
 ### Levers
 
-Some of those doors open with a lever instead of a key. They are in L4M05, L6M09, L7M04, L7M06, L7M09, L8M01, L8M02, L8M07 and L8M08, and in some random mazes.
+Some of those doors open with a lever instead of a key. They are in L4M05, L6M09, L7M04, L7M06, L7M09, L8M01, L8M02, L8M07, L8M08, L9M01 and L9M02, and in some random mazes.
 
 - Stand next to the lever and pull it with `E`. The door of its color opens at once, wherever it is, and never closes again,
   unless it is a [timed one](#timed-doors).
@@ -1225,13 +1227,13 @@ In most mazes, falling does not hurt, no matter how far. Where it does, it says 
 
 - **What saves you**: grabbing a ladder on the way down, with `Space`, and falling into [water](#water), even into a [pond](#ponds).
 - The armor does not help.
-- They are in some of the hard and extreme random mazes, and you can turn them on in "Custom" and in the editor, under "Gravity".
+- They hurt in L9M02 and in some of the hard and extreme random mazes, and you can turn them on in "Custom" and in the editor, under "Gravity".
 
 The rule is `Session::land`, in `src/core/session.cpp`.
 
 ### Freight lifts
 
-An open shaft that takes the whole cell and goes through several floors, with a platform and no doors. They are in random mazes with
+An open shaft that takes the whole cell and goes through several floors, with a platform and no doors. They are in L9M02 and in random mazes with
 gravity (up to 3), and you can place them in the editor.
 
 - **It does not come by itself.** The post next to the shaft has a light: green, the platform is here; red, it is on another floor.
@@ -1294,7 +1296,7 @@ Where they go in random mazes, and what is inside the crates, is in `src/core/po
 ### Doors without a key
 
 They are made of wood or metal, like the walls around them. In a hatch they are a lid: a manhole cover or some
-planks. They are in L3M03, L3M04, L3M05, L3M09, L5M06, L7M03, L7M04, L7M10 and all level 8, and in random mazes (up to 12).
+planks. They are in L3M03, L3M04, L3M05, L3M09, L5M06, L7M03, L7M04, L7M10 and all levels 8 and 9, and in random mazes (up to 12).
 
 - They open by themselves when anyone gets close, and close behind them. Stepping on a lid makes you fall.
 - Closed, they block the view: go through one, and the guard loses sight of you.
@@ -1323,7 +1325,7 @@ As in DOOM, one of the levels has another exit, and it leads to a hidden level. 
 and nothing points to it: neither a label, nor the hint, nor the friend, nor the explorers.
 
 - When you finish that level by the usual exit, the last screen says that there is another one.
-- The hidden level appears at the end of the list, as `L9M01`, once you have found it. It counts for the
+- The hidden level appears at the end of the list, as `L9M03`, once you have found it. It counts for the
   three difficulties, and its three stars are added to the total of the main menu. The [cheat](#cheats) that opens all the levels
   shows it too.
 - After it you go on with the level that came next.
@@ -1350,7 +1352,7 @@ What opens each one, and where they go in random mazes, is in `src/core/ambush.c
 
 Some walls have a window. The ones in the outer walls show a landscape: mountains, woods and lakes. The others show another
 part of the maze, one that takes a while to reach. Some have no glass: they are just an opening. They are in every level
-made by the generator, in L3M07, from L4M05 to L5M09, in L6M01, from L6M06 to L6M09, in L7M03, L7M05, L7M09, L7M10, from L8M01 to L8M05 and from L8M07 to L8M10 and in random mazes; "Custom" can turn them off.
+made by the generator, in L3M07, from L4M05 to L5M09, in L6M01, from L6M06 to L6M09, in L7M03, L7M05, L7M09, L7M10, from L8M01 to L8M05 and from L8M07 to L9M02 and in random mazes; "Custom" can turn them off.
 
 - Nobody goes through a window, with or without glass.
 - **You see through them, and so do the guards**: one that spots you through a window comes for you the long way around.
@@ -1363,7 +1365,7 @@ Where they go in random mazes is in `src/core/window.cpp`; the landscape, in `kL
 
 ### Outdoors
 
-Level 8 is outdoors: a castle, a village, a cemetery, a ravine, a monastery, a tournament, a harbor, a mill, a ski station and some ruins. In your own levels you can go outdoors too. There are two kinds of open-air cell, both
+Level 8 is outdoors: a castle, a village, a cemetery, a ravine, a monastery, a tournament, a harbor, a mill, a ski station and some ruins; and level 9 goes on with a bunker and a building site. In your own levels you can go outdoors too. There are two kinds of open-air cell, both
 in the tool `8` of the [editor](#the-level-editor):
 
 - **Field**: grass, with the sky above. Between two cells with no passage there is a hedge, and where the field ends, a fence. A cell with

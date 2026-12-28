@@ -105,6 +105,8 @@ const std::vector<Level>& campaignLevels() {
 		{.id = "h56", .name = "The mill", .tip = "From the top of the mill you can see the whole cornfield: learn the way to the exit before you go down. And mind the millstones.", .drawing = kMillDrawing},
 		{.id = "h57", .name = "The ski station", .tip = "An avalanche has cut the village in two. The only way round is over the mountain: up in the chairlift, across the blizzard and down the ice cave.", .drawing = kSkiDrawing},
 		{.id = "h58", .name = "The jungle ruins", .tip = "Two explorers are lost, and the temple stays closed without its key. The front of the pyramid is sealed, but the pool goes a long way under it.", .drawing = kRuinsDrawing},
+		{.id = "h59", .name = "The bunker", .tip = "The hatch to the exit opens from inside, from the control room. Get in through the ventilation: the guards don't fit in the ducts.", .drawing = kBunkerDrawing},
+		{.id = "h60", .name = "The building site", .tip = "The only way to the top is the freight lift. Call it, and look before you step in: falling hurts here.", .drawing = kSiteDrawing},
 		{.id = "h38", .name = "The screen saver", .tip = "Bricks, one floor and a rat, like on the computers of 1995. Nobody is after you here.", .drawing = kSaverDrawing, .hiddenBehind = "h36"},
 	};
 	return levels;

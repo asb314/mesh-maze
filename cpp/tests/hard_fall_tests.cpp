@@ -163,6 +163,16 @@ TEST_CASE("Las caídas se guardan en el fichero, en las preferencias y con el ed
 	CHECK(Progress::fromText(progress.toText()).freeMaze.hardFalls);
 }
 
+TEST_CASE("En la campaña solo duelen en la obra; allí está el único montacargas, y los pasadizos bajos, en el búnker") {
+	for (const Level& level : campaignLevels()) {
+		CAPTURE(level.id);
+		const Blueprint plan = createBlueprint(level);
+		CHECK(plan.hardFalls == (level.id == "h60"));
+		CHECK(plan.hoists.empty() == (level.id != "h60"));
+		CHECK(plan.hasLows() == (level.id == "h59"));
+	}
+}
+
 TEST_CASE("Al azar, solo duelen en las dos dificultades más altas") {
 	int total = 0;
 	for (int number = 0; number < 60; ++number) {

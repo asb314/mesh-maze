@@ -227,12 +227,12 @@ TEST_CASE("El tramo más largo que se da por bueno se cruza sin perder ningún c
 	}
 }
 
-TEST_CASE("En la campaña hay agua en la cisterna, los jardines, la mina, el embalse, el foso del castillo, el barranco, el puerto y el cenote, y en ningún otro nivel") {
+TEST_CASE("En la campaña hay agua en la cisterna, los jardines, la mina, el embalse, el foso del castillo, el barranco, el puerto, el cenote y el búnker, y en ningún otro nivel") {
 	for (const Level& level : campaignLevels()) {
 		CAPTURE(level.id);
 		const Blueprint plan = createBlueprint(level);
-		CHECK(plan.hasWater() == (level.id == "h36" || level.id == "h39" || level.id == "h41" || level.id == "h49" || level.id == "h52" || level.id == "h55" || level.id == "h58" || level.id == "n23"));
-		CHECK(plan.hasToxicWater() == (level.id == "h39" || level.id == "n23"));
+		CHECK(plan.hasWater() == (level.id == "h36" || level.id == "h39" || level.id == "h41" || level.id == "h49" || level.id == "h52" || level.id == "h55" || level.id == "h58" || level.id == "h59" || level.id == "n23"));
+		CHECK(plan.hasToxicWater() == (level.id == "h39" || level.id == "h59" || level.id == "n23"));
 		CHECK(findSpill(plan) < 0);
 	}
 }
