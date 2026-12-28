@@ -152,9 +152,31 @@ public:
 		return false;
 	}
 
+	// Pasa por las celdas de los disparadores que abren paredes, según va pudiendo llegar a ellas.
+	bool openWalls() {
+		for (std::size_t i = 0; i < m_session.triggers().size(); ++i) {
+			const Trigger& trigger = m_session.triggers()[i];
+			const bool isWall = trigger.plan.effect == Effect::Open && isSure(trigger.plan);
+			if (!isWall || trigger.isSprung || findPath(m_session.maze(), m_session.currentCell(), trigger.plan.cell).empty()) {
+				continue;
+			}
+			if (!sneakTo(trigger.plan.cell)) {
+				return false;
+			}
+			for (int frame = 0; frame < 240; ++frame) {
+				m_session.step({0.001, 0, false, false}, kFrame); // mientras se levanta
+			}
+			i = static_cast<std::size_t>(-1); // con esa abierta, a lo mejor se llega a otras
+		}
+		return true;
+	}
+
 	// Coge todas las llaves y abre todas las puertas, en orden.
 	bool openDoors() {
 		for (const Lock& lock : m_session.locks()) {
+			if (!openWalls()) {
+				return false;
+			}
 			// Si lo atrapan de camino a la puerta, vuelve a ir: la llave la conserva.
 			while (!lock.isOpen) {
 				const int caught = m_session.timesCaught();
@@ -191,7 +213,7 @@ public:
 				}
 			}
 		}
-		return true;
+		return openWalls();
 	}
 
 	// Le da a una diana: coge antes algo que disparar, si no lo lleva, y va a la celda más cercana desde la que la tiene enfrente. Si no hay

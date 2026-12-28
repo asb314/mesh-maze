@@ -336,6 +336,8 @@ public:
 	std::vector<int> hintPath() const;
 	// Y el de quien ya se lo sabe todo, desde el inicio (ver findWayOut). Vacío si no se puede salir.
 	std::vector<int> wayOut() const;
+	// Lo que hay que abrir para pasar: las puertas de color y las paredes de los disparadores, que son como puertas con palanca.
+	std::vector<Lock> barriers() const;
 
 	// ¿Lo persigue algún vigilante?
 	bool isChased() const;
@@ -452,7 +454,6 @@ private:
 	void fire(Cause cause, int cell);
 	void stepTriggers(double seconds);
 	void bringOut(std::size_t number);
-	std::vector<Lock> barriers() const;
 	std::vector<int> findWay(const std::function<std::vector<int>(const std::vector<Lock>&)>& find) const;
 	void stepGuards(double seconds);
 	void callHunters(double seconds);

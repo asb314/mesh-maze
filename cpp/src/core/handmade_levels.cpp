@@ -12929,4 +12929,447 @@ critter 2,2,10
 explorer 7,4,4
 )";
 
+// La casa encantada. Funciona toda con disparadores: las paredes se abren al pasar por ciertas celdas y al coger la llave, y los de dentro no
+// salen hasta que se coge algo o se vuelve de la bodega. El espectro, al caer, abre el armario del corazón.
+const char* const kHauntedDrawing = R"(mesh-maze 1
+# S start, E exit, * crystal, 1 2 3 guards. North is up.
+# a b c keys and A B C their doors: violet, orange and white.
+# ^ there is a way to the floor above; A, B or C there is a door in that way.
+# walls: B brick, S stone, M metal, W wood, T tile, . plain.
+# D a door without a key, or a lid in the way up: it opens by itself when anyone gets close.
+# & an ambush: a wall that opens by itself when the player takes the nearest thing. Put a guard behind it.
+# = a window, : a window without glass. They also go in the outer walls, to look at the landscape.
+# spider 1: like guard 1, but the one drawn as 1 is a spider, with its little ones.
+# wraith 1: like guard 1, but it can only be seen in the mirrors and the puddles.
+# P a pistol, G a shotgun, ! a box of ammunition for both.
+# clever: with 'yes', the guards call each other and look for you when they lose you.
+# K a medikit, H an extra heart, V an armor that takes one hit.
+# T two bottles to throw: the guards go to see what broke.
+# lights: . lit, - dim, x dark.
+# objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
+# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not and 7 to 9 flicker.
+# also mirror, and puddle (its wall is down).
+# also tree, bush, banner, armor (a suit of armor), hay and, with down, tombstone.
+# also statue and snowman; mast (its wall is down, and it needs the sky above); and outside a wall, prow (of a ship) and sails (of a windmill).
+# characters: explorer, robot or critter; and its cell (column, floor, row).
+# walls: also C castle, F field (outdoors, with hedges; where there is no way in, trees) and A open air (a roof to walk on, or just air).
+# music: silence, heavy, thrash, doom or calm, and which song of that style, from 1 to 9. Without it, the player's style.
+# sounds: wind, rain, thunder, waves, dripping, machine, clock, bell, birds or crickets; its cell (column, floor, row), from how many steps it is heard and, if it only sounds now and then, 'sometimes'.
+# signs: board, note or plaque; its cell (column, floor, row), its wall (north, south, east or west) and what it says.
+# triggers: step, take or fall, and in which cell (column, floor, row); then, once: 'open' a wall like & (its cell and its side), 'appear' the guard of a cell, 'sound' one of the sounds in a cell, or 'say' a message.
+name: The haunted house
+tip: There is a light in the attic, and no stairs that go up to it. Walk around: the house opens its own walls. And whatever you take, the owners will notice.
+seed: h71
+gravity: yes
+music: doom
+clever: yes
+guard 1: route 9,3,3 10,3,5 3,3,5 10,3,5
+wraith 2: route 7,2,5 7,2,7 5,2,8 3,2,7 5,2,6 7,2,7 9,2,6
+spider 3: route 3,1,5 10,1,5 10,1,8 3,1,8
+
+floor 1
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |  A !  :      ^                |   |   |
++---+---+   +---+---+---+---+---+---+   +---+---+
+|   |   |   |   |   |   |   |*  |   |   |   |   |
++---+---+   +---+---+---+---+   +---+   +---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+   +---+---+---+---+   +---+   +---+---+
+|   |   | 3                             |   |   |
++---+---+   +---+---+   +---+   +---+   +---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+   +---+---+   +---+   +---+   +---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+   +---+---+   +---+   +---+   +---+---+
+|   |   |K                              |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+
+
+floor 2
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |       |   |               |   |       |   |
++---+   +---+---+---+---+---+---+---+---+   +---+
+|       |       |   |       |    T     ^|*      |
++   +   +   +   +   +   +   +   +   +   +   +   +
+|       |          ^|       |   |       =       |
++   +   +   +---+   +   +   +   +   +   +---+   +
+|       =           |       |           |       |
++   +---+   +   +---+-&-+-=-+-=-+-&-+---+   +   +
+|       |       |H  &     2 |           |       |
++---+   +-D-+---+---+   +   +   +   +   +   +   +
+|   |   |           |       |           =   |   |
++---+   +   +---+   +   +   +   +---+---+   +---+
+|       =   |   |   D       D           |   |   |
++   +   +   +---+   +   +   +   +   +   +   +---+
+|       |           |       |        *  |       |
++   +   +---+-=-+---+-D-+---+---+-=-+---+   +   +
+|                                               |
++   +---+   +   +---+   +---+   +   +   +---+   +
+|               |               |               |
++   +   +---+   +   +   +   +   +---+   +   +   +
+|       |   |                   |   |           |
++---+   +---+   +   +   +   +   +---+   +   +---+
+|   |               |S      |               |   |
++---+---+---+---+---+---+---+---+---+---+---+---+
+
+floor 3
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+-=-+---+-=-+---+---+---+
+|   |   |a      |  ^&    P  |           |   |   |
++---+---+   +   +---+   +   +   +---+   +---+---+
+|   |   =       &   |   |   D     1     |   |   |
++---+---+   +   +---+   +   +   +   +   +---+---+
+|   |   |       |   |       |           |   |   |
++---+---+---+-D-+---+-D-+---+---+---+   +---+---+
+|   |   |                               |   |   |
++---+---+---+-D-+---+   +---+---+-D-+---+---+---+
+|   |   |           |       |           |   |   |
++---+---+   +   +   +   +   +   +   +   +---+---+
+|   |   |           D!  |   D           =   |   |
++---+---+   +   +   +   +   +   +---+   +---+---+
+|   |   |*          |       |        K  |   |   |
++---+---+---+-=-+---+-=-+---+---+-=-+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+
+
+floor 4
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |               |   |   |   |   |
++---+---+---+---+   +   +---+   +---+---+---+---+
+|   |   |   |   |       |   |   =   |   |   |   |
++---+---+---+---+   +   +---+   +---+---+---+---+
+|   |   |   |   |               |   |   |   |   |
++---+---+---+---+---+   +   +---+---+---+---+---+
+|   |   |   |   |               |   |   |   |   |
++---+---+---+---+   +---+   +   +---+---+---+---+
+|   |   |   |   |   |   |       |   |   |   |   |
++---+---+---+---+   +---+   +   +---+---+---+---+
+|   |   |   |   =   |           |   |   |   |   |
++---+---+---+---+   +   +---+   +---+---+---+---+
+|   |   |   |   |    E          |   |   |   |   |
++---+---+---+---+---+-=-+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+
+
+walls 1
+SSSSSSSSSSSS
+SSSSSSSSSSSS
+SSSSSSSSSSSS
+SSSSSSSSSSSS
+SSSSSSSSSSSS
+SSSSSSSSSSSS
+SSSSSSSSSSSS
+SSSSSSSSSSSS
+SSSSSSSSSSSS
+SSSSSSSSSSSS
+SSSSSSSSSSSS
+SSSSSSSSSSSS
+
+walls 2
+FFFFFFFFFFFF
+FFWWWWWWWWFF
+FFWWWWWWWWFF
+FFWWWWWWWWFF
+FFWWWWWWWWFF
+FFWWWWWWWWFF
+FFWWWWWWWWFF
+FFWWWWWWWWFF
+FFFFFFFFFFFF
+FFFFFFFFFFFF
+FFFFFFFFFFFF
+FFFFFFFFFFFF
+
+walls 3
+AAAAAAAAAAAA
+AAWWWWWWWWAA
+AAWWWWWWWWAA
+AAWWWWWWWWAA
+AAWWWWWWWWAA
+AAWWWWWWWWAA
+AAWWWWWWWWAA
+AAWWWWWWWWAA
+AAAAAAAAAAAA
+AAAAAAAAAAAA
+AAAAAAAAAAAA
+AAAAAAAAAAAA
+
+walls 4
+AAAAAAAAAAAA
+AAAAWWWWAAAA
+AAAAWWWWAAAA
+AAAAWWWWAAAA
+AAAAWWWWAAAA
+AAAAWWWWAAAA
+AAAAWWWWAAAA
+AAAAWWWWAAAA
+AAAAAAAAAAAA
+AAAAAAAAAAAA
+AAAAAAAAAAAA
+AAAAAAAAAAAA
+
+lights 1
+xxxxxxxxxxxx
+xxxxxxxxxxxx
+xxxxxxxxxxxx
+xxxxxxxxxxxx
+xxxxxxxxxxxx
+xxxxxxxxxxxx
+xxxxxxxxxxxx
+xxxxxxxxxxxx
+xxxxxxxxxxxx
+xxxxxxxxxxxx
+xxxxxxxxxxxx
+xxxxxxxxxxxx
+
+lights 2
+xxxxxxxxxxxx
+xx........xx
+xx........xx
+xx........xx
+xx........xx
+xx........xx
+xx........xx
+xx........xx
+xxxxxxxxxxxx
+xxxxxxxxxxxx
+xxxxxxxxxxxx
+xxxxxxxxxxxx
+
+lights 3
+............
+............
+............
+............
+............
+..xxx.......
+..xxx.......
+..xxx.......
+............
+............
+............
+............
+
+lights 4
+............
+............
+............
+............
+............
+............
+............
+............
+............
+............
+............
+............
+
+sounds
+clock 6,2,5 8
+wind 6,4,7 8
+
+signs
+board 7,2,9 north For sale. The owners are still inside
+note 4,2,2 north We have locked the cellar. The key is in the nursery, with the toys
+
+triggers
+step 6,2,8 say Come in. Nobody has lived here for a hundred years
+step 6,2,8 sound 6,2,5 bell
+step 3,2,5 open 9,2,4 south
+step 3,2,5 say In the library, a wall has just moved
+take 3,3,2 open 4,3,3 east
+take 3,3,2 appear 9,3,3
+take 3,3,2 say That is not yours
+take 10,2,8 appear 7,2,5
+take 10,2,8 sound 7,2,5 thunder
+take 8,1,3 appear 3,1,5
+take 3,1,8 appear 3,1,5
+take 3,3,8 appear 9,3,3
+take 3,3,8 sound 9,3,3 thunder
+take 11,2,2 appear 7,2,5
+step 10,1,2 open 6,2,4 south
+step 10,1,2 open 5,3,2 east
+step 10,1,2 appear 7,2,5
+step 10,1,2 say Upstairs there is a door that was not there before
+fall 7,2,5 open 5,2,5 east
+step 5,4,2 say Leaving so soon?
+
+objects
+mirror 6,2,6 west 2
+mirror 7,2,6 east 5
+armor 6,2,8 west 1
+armor 7,2,8 east 2
+mirror 10,2,7 east 3
+puddle 4,2,5 down 2
+mirror 3,3,5 west 4
+mirror 10,3,5 east 1
+lamp 6,2,6 up 7
+lamp 9,2,8 up 8
+lamp 5,3,5 up 7
+lamp 8,3,5 up 9
+lamp 6,4,5 up 7
+lamp 7,4,8 up 8
+statue 5,3,8 south 1
+tree 8,2,12 south 7
+tree 2,2,9 south 7
+tree 10,2,12 south 7
+tree 2,2,11 east 7
+tree 11,2,10 north 7
+tree 1,2,8 west 7
+tombstone 4,2,12 down 2
+tombstone 2,2,12 down 5
+tombstone 3,2,12 down 1
+tombstone 10,2,11 down 4
+tombstone 11,2,12 down 3
+tombstone 11,2,11 down 6
+tombstone 12,2,3 down 1
+tombstone 1,2,4 down 4
+tree 3,2,1 east 4
+tree 5,2,1 west 5
+bush 6,2,1 north 1
+tree 8,2,1 east 5
+tree 11,2,1 east 5
+vase 4,1,2 south 6
+barrel 5,1,2 north 1
+bush 2,2,2 east 1
+shelf 5,2,2 north 6
+picture 7,2,2 north 3
+shelf 8,2,2 north 4
+mirror 10,2,2 north 5
+bush 11,2,2 west 5
+shelf 6,3,2 north 3
+shelf 8,3,2 north 3
+picture 5,4,2 north 1
+barrel 8,1,3 east 1
+tree 1,2,3 west 6
+shelf 3,2,3 west 2
+shelf 4,2,3 south 6
+shelf 7,2,3 east 6
+tree 12,2,3 east 5
+picture 10,3,3 east 2
+crate 5,4,3 west 3
+shelf 6,2,4 west 1
+crate 10,2,4 south 4
+bush 12,2,4 east 1
+shelf 8,3,4 south 3
+crate 9,3,4 south 6
+shelf 10,3,4 east 3
+shelf 7,4,4 north 3
+barrel 3,1,5 west 4
+barrel 6,1,5 north 5
+vine 10,1,5 east 6
+shelf 5,2,5 west 1
+shelf 7,3,5 north 5
+vine 3,1,6 west 5
+vine 6,1,6 east 3
+vine 8,1,6 east 3
+tree 2,2,6 east 7
+crate 3,2,6 west 6
+picture 8,2,6 west 4
+shelf 9,2,6 south 2
+tree 12,2,6 south 6
+picture 8,4,6 east 7
+tree 1,2,7 north 1
+shelf 3,3,7 west 3
+mirror 9,3,7 south 3
+shelf 8,4,7 east 4
+vine 4,1,8 south 1
+vine 6,1,8 south 2
+vine 8,1,8 south 4
+tree 2,2,8 east 1
+bush 11,2,8 west 6
+crate 8,3,8 west 5
+shelf 8,4,8 south 6
+tree 1,2,9 west 3
+tree 3,2,9 north 1
+tree 8,2,9 north 1
+tree 10,2,9 north 7
+tree 1,2,10 west 3
+tree 2,2,10 north 4
+tree 4,2,10 east 3
+tree 5,2,10 north 2
+tree 8,2,10 east 4
+tree 1,2,11 west 3
+tree 8,2,11 east 2
+tree 10,2,11 west 6
+bush 4,2,12 south 3
+bush 8,2,12 west 3
+sconce 3,1,2 west 5
+outlet 6,1,2 south 4
+drain 8,1,2 down 6
+lamp 3,2,2 up 1
+lamp 6,2,2 up 5
+lamp 7,3,2 up 3
+lamp 10,3,2 up 1
+lamp 6,4,2 up 8
+lamp 6,2,3 up 8
+sconce 8,2,3 east 1
+sconce 9,2,3 west 3
+sconce 6,3,3 west 2
+lamp 9,3,3 up 5
+sconce 6,4,3 east 3
+lamp 10,2,4 up 3
+sconce 3,3,4 south 9
+sconce 6,3,4 west 3
+sconce 5,4,4 west 1
+lamp 7,4,4 up 1
+outlet 5,1,5 south 3
+drain 9,1,5 down 4
+sconce 9,3,5 north 3
+lamp 7,4,5 up 3
+sconce 4,2,6 north 1
+lamp 10,2,6 up 1
+lamp 4,3,6 up 5
+sconce 8,3,6 west 3
+sconce 6,1,7 west 5
+lamp 10,1,7 up 4
+lamp 6,2,7 up 1
+lamp 3,3,7 up 4
+sconce 6,4,7 west 1
+lamp 7,4,7 up 2
+lamp 3,2,8 up 1
+lamp 6,2,8 up 3
+sconce 10,2,8 east 3
+lamp 5,3,8 up 4
+puddle 8,2,1 down 1
+puddle 11,2,4 down 6
+puddle 11,2,5 down 1
+puddle 5,1,8 down 4
+puddle 2,2,9 down 3
+puddle 6,2,11 down 6
+
+characters
+critter 2,2,9
+explorer 2,2,5
+robot 9,3,4
+critter 7,3,6
+explorer 12,2,6
+robot 8,2,4
+critter 11,2,7
+explorer 8,4,4
+)";
+
 } // namespace meshmaze

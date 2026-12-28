@@ -1,12 +1,13 @@
-#include "core/trigger.h"
-
+#include "bot.h"
 #include "core/arena.h"
 #include "core/block.h"
 #include "core/blueprint_check.h"
 #include "core/blueprint_text.h"
 #include "core/editor.h"
 #include "core/hearing.h"
+#include "core/level.h"
 #include "core/session.h"
+#include "core/trigger.h"
 
 #include "doctest/doctest.h"
 
@@ -456,4 +457,26 @@ TEST_CASE("Al pegar encima o vaciar un trozo solo se van los disparadores que ca
 	CHECK(half.triggers == std::vector<TriggerPlan>{plan.triggers[0], plan.triggers[1], plan.triggers[2]});
 	const Blueprint block = copyBlock(plan, {.corner = {2, 0, 0}, .width = 4, .depth = 1});
 	CHECK(block.triggers.size() == 1); // solo el mensaje
+}
+
+TEST_CASE("En la casa encantada no hay nadie hasta que se coge algo, y de camino se abren todas las paredes menos la del armario") {
+	const std::vector<Level>& levels = campaignLevels();
+	const auto house = std::find_if(levels.begin(), levels.end(), [](const Level& level) { return level.id == "h71"; });
+	REQUIRE(house != levels.end());
+	Blueprint plan = createBlueprint(*house);
+	plan.skill = Skill::Calm;
+	Session session(plan);
+	const auto isAway = [](const Guard& guard) { return guard.isAway(); };
+	Bot bot(session);
+	REQUIRE(bot.sneakTo(session.maze().indexOf({2, 1, 4}))); // la cocina
+	CHECK(std::all_of(session.guards().begin(), session.guards().end(), isAway)); // de momento solo ha andado
+	CHECK(std::count_if(session.triggers().begin(), session.triggers().end(), [](const Trigger& trigger) { return trigger.isSprung && trigger.plan.effect == Effect::Open; }) == 1);
+	REQUIRE(bot.openDoors());
+	CHECK(std::count_if(session.guards().begin(), session.guards().end(), isAway) == 1); // la araña, que espera en la bodega
+	for (const Trigger& trigger : session.triggers()) {
+		if (trigger.plan.effect == Effect::Open) {
+			CHECK(trigger.isSprung == (trigger.plan.cause != Cause::Fall));
+		}
+	}
+	CHECK_FALSE(session.wayOut().empty());
 }

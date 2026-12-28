@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
-The full game, for one person or [up to four over the network](#playing-together): 3D mazes with corridors in all six directions. It has 92 mazes in [levels](#levels-and-mazes) of ten, with three
-stars each, sixty-nine of them drawn by hand; four difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
+The full game, for one person or [up to four over the network](#playing-together): 3D mazes with corridors in all six directions. It has 93 mazes in [levels](#levels-and-mazes) of ten, with three
+stars each, seventy of them drawn by hand; four difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
 [scores with your name](#names-and-scores), [waves of guards](#horde) to hold out against, up to four people on the same network,
 [together](#playing-together) or [against each other](#deathmatch), and a level editor. It grew out of the [web version](../README.md), which stays separate as a prototype.
 
@@ -213,7 +213,7 @@ all the levels in the four of them.
 
 ### The levels drawn by hand
 
-A generator makes 23 of the levels, and most of them introduce the rules. The other sixty-nine are drawn by hand, and each
+A generator makes 23 of the levels, and most of them introduce the rules. The other seventy are drawn by hand, and each
 one is built around one idea:
 
 | Maze | The idea |
@@ -287,6 +287,7 @@ one is built around one idea:
 | L9M10 · The volcano | the end of the level: the rocket launcher is in the caves, and [the colossus](#the-colossus), down in the crater, among pillars and burning ground |
 | L10M01 · The steelworks | two channels of molten metal that you cross on [platforms](#moving-platforms), while someone [flies](#flyers) over them. The [targets](#targets) that open the gates are seen through windows: one from a platform, and the other, over the yard |
 | L10M02 · The cathedral | the key is in the crypt: on foot, along the aisle of a spider, or across the lake on a silent [platform](#moving-platforms). From the top of the bell tower you shoot the [target](#targets) that opens the other one |
+| L10M03 · The haunted house | the exit shines in the attic, and nothing goes up to it. The house [opens its walls](#triggers) as you walk around it, and whoever lives there comes out when you take something: a guard, a spider and a [wraith](#wraiths) |
 
 You can leave them for later: finishing the generated ones is enough to go on.
 
@@ -694,7 +695,7 @@ be up to 40. When you move a guard or a key, its triggers go along.
 - In a match against each other there are no triggers.
 - Sounds and messages don't change the records of the level; walls and guards do.
 
-Some of [the levels drawn by hand](#the-levels-drawn-by-hand) have one: a bell rings when you take a key, or a storm breaks. What a trigger is, is in `src/core/trigger.h`,
+Some of [the levels drawn by hand](#the-levels-drawn-by-hand) have one: a bell rings when you take a key, or a storm breaks. L10M03 is made with them from beginning to end: open it as text to see how. What a trigger is, is in `src/core/trigger.h`,
 and what it does in the game, in `fire` and `stepTriggers` (`src/core/session.cpp`).
 
 ### My levels
@@ -834,7 +835,7 @@ only change its name, its author, its tip, its signs, its messages or what is he
 
 Some corridors are dim, and others have no light at all: you only see what is right next to you and what shines
 by itself, like the exit, the crystals, the keys and the guards. They are in L1M09, L2M02, L2M08, L2M10, L3M02, L3M04, L3M05, L3M09,
-L3M10, from L4M07 to L4M09, L5M09, from L6M06 to L6M08, from L6M10 to L7M03, from L7M05 to L7M09, in L8M01, L8M03, L8M04, L8M09, L9M01, L9M04, L9M05, L9M08 and L9M09, and in some random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
+L3M10, from L4M07 to L4M09, L5M09, from L6M06 to L6M08, from L6M10 to L7M03, from L7M05 to L7M09, in L8M01, L8M03, L8M04, L8M09, L9M01, L9M04, L9M05, L9M08, L9M09 and L10M03, and in some random mazes. In "Custom" you choose: "Light: Dark zones" or "Nowhere".
 
 - The flashlight (`F`) lights where you look. It has no battery: use it as much as you like.
 - In L1M09 you have to find it first. In the rest you always carry it.
@@ -1062,7 +1063,7 @@ Its numbers are at the top of `src/core/guard.h` and `guard.cpp`.
 ### Wraiths
 
 A pale thing, all bones, with a single white eye, that you can only see in a [mirror or a puddle](#mirrors-and-puddles). There are
-two in L6M05 and one in L9M05, and you can put them in your own levels.
+two in L6M05, one in L9M05 and one in L10M03, and you can put them in your own levels.
 
 - Look for it where it is reflected, and work out where it stands. Its red light is only there too. Nothing else gives it
   away: not the map, nor the signs on the screen, nor the crosshair, nor the walls of the mesh view. But you do hear it.
@@ -1093,7 +1094,7 @@ How they move is in `src/core/traveler.cpp` and `guard.cpp`, and where, in `Sess
 ### Spiders
 
 A big spider patrols, sees and chases like a guard, but it does not send you back to the start: it bites. Four little
-ones go with it. They are in L3M01, L3M02, L8M03, L8M09, L8M10, L9M01, L9M04, L9M05, L9M08 and L10M02, and in some random mazes: up to three, counting the guards.
+ones go with it. They are in L3M01, L3M02, L8M03, L8M09, L8M10, L9M01, L9M04, L9M05, L9M08, L10M02 and L10M03, and in some random mazes: up to three, counting the guards.
 
 - You have three hearts, at the top of the screen. Each bite takes one, and then the spider stops for two and a half
   seconds, so that you can get away. With the third bite you go back to the start, as with a guard.
@@ -1149,7 +1150,7 @@ The numbers of each weapon are in `src/core/weapon.cpp`; what a shot does, in `s
 
 ### Bottles
 
-As in Thief, you can throw something so that the guards go somewhere else. There are bottles, two in each place, in L6M07, L6M09, L7M01, L7M03, L7M05, L8M02, L8M04, L8M05, from L8M07 to L9M04, L9M06 and from L9M08 to L10M02 and in
+As in Thief, you can throw something so that the guards go somewhere else. There are bottles, two in each place, in L6M07, L6M09, L7M01, L7M03, L7M05, L8M02, L8M04, L8M05, from L8M07 to L9M04, L9M06 and from L9M08 to L10M03 and in
 random mazes with guards (in up to 4 places). The number you have left is at the bottom left, and `R` throws one.
 
 - It flies straight to where you look and breaks on the first thing it hits. It goes through windows, and breaks their glass.
@@ -1521,7 +1522,7 @@ game where you can lose hearts. Random mazes have up to 6, but only those that a
 
 - **The medikit** gives you back one heart. The first one is in L3M01.
 - **The extra heart** fills them all and adds one more. When you lose that one, it does not come back. It is well hidden:
-  behind a secret door in L5M05, L7M08 and L7M10, out of the way in L9M07 and L9M10 and, in random mazes, in the dead end that is furthest out of your way.
+  behind a secret door in L5M05, L7M08 and L7M10, out of the way in L9M07 and L9M10, in a closet of L10M03 and, in random mazes, in the dead end that is furthest out of your way.
 - **The armor** takes the next blow for you, whatever it is: a guard that catches you, a bite, a ball of fire, some nails, a shock or a blast.
   Then it breaks, and stuns the guards less than two cells away for two and a half seconds. It does not help with the burning floor. The first one is in L5M01.
 - **The protective suit** lets you walk on the [burning floor](#burning-floor), breathe under [water](#water) and in the [toxic
@@ -1566,7 +1567,7 @@ As in DOOM, one of the levels has another exit, and it leads to a hidden level. 
 and nothing points to it: neither a label, nor the hint, nor the friend, nor the explorers.
 
 - When you finish that level by the usual exit, the last screen says that there is another one.
-- The hidden level appears at the end of the list, as `L10M03`, once you have found it. It counts for the
+- The hidden level appears at the end of the list, as `L10M04`, once you have found it. It counts for the
   four difficulties, and its three stars are added to the total of the main menu. The [cheat](#cheats) that opens all the levels
   shows it too.
 - After it you go on with the level that came next.
@@ -1594,7 +1595,7 @@ What opens each one, and where they go in random mazes, is in `src/core/ambush.c
 
 Some walls have a window. The ones in the outer walls show a landscape: mountains, woods and lakes. The others show another
 part of the maze, one that takes a while to reach. Some have no glass: they are just an opening. They are in every level
-made by the generator, in L3M07, from L4M05 to L5M09, in L6M01, from L6M06 to L6M09, in L7M03, L7M05, L7M09, L7M10, from L8M01 to L8M05 and from L8M07 to L10M02 and in random mazes; "Custom" can turn them off.
+made by the generator, in L3M07, from L4M05 to L5M09, in L6M01, from L6M06 to L6M09, in L7M03, L7M05, L7M09, L7M10, from L8M01 to L8M05 and from L8M07 to L10M03 and in random mazes; "Custom" can turn them off.
 
 - Nobody goes through a window, with or without glass.
 - **You see through them, and so do the guards**: one that spots you through a window comes for you the long way around.
@@ -1607,7 +1608,7 @@ Where they go in random mazes is in `src/core/window.cpp`; the landscape, in `kL
 
 ### Outdoors
 
-Level 8 is outdoors: a castle, a village, a cemetery, a ravine, a monastery, a tournament, a harbor, a mill, a ski station and some ruins; and level 9 goes on with a bunker, a building site, an oil rig, the subway, an amusement park, a power station, a burning tower, a zoo, a silo and a volcano. Level 10 begins with a steelworks and a cathedral. In your own levels you can go outdoors too. There are two kinds of open-air cell, both
+Level 8 is outdoors: a castle, a village, a cemetery, a ravine, a monastery, a tournament, a harbor, a mill, a ski station and some ruins; and level 9 goes on with a bunker, a building site, an oil rig, the subway, an amusement park, a power station, a burning tower, a zoo, a silo and a volcano. Level 10 begins with a steelworks, a cathedral and a haunted house. In your own levels you can go outdoors too. There are two kinds of open-air cell, both
 in the tool `8` of the [editor](#the-level-editor):
 
 - **Field**: grass, with the sky above. Between two cells with no passage there is a hedge, and where the field ends, a fence. A cell with

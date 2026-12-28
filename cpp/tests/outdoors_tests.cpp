@@ -272,7 +272,7 @@ TEST_CASE("Los laberintos de los niveles 8 y 9 son al aire libre, y ningún otro
 		const bool isLast = !level.isHidden() && chapterOf(count++) >= 7;
 		CHECK(hasOutdoors(plan.materials) == isLast);
 		CHECK((!isLast || plan.materials[plan.layout.start] == Material::Field));
-		CHECK((skyOf(plan) == Sky::Night) == (isLast ? level.id == "h51" || level.id == "h63" : plan.hasDark()));
+		CHECK((skyOf(plan) == Sky::Night) == (isLast ? level.id == "h51" || level.id == "h63" || level.id == "h71" : plan.hasDark()));
 	}
 }
 

@@ -137,7 +137,7 @@ TEST_CASE("El camino a la salida pasa por todas las llaves, celda a celda") {
 int followHint(const Blueprint& blueprint) {
 	const Session session(blueprint);
 	Maze maze = session.maze();
-	std::vector<Lock> locks = session.locks();
+	std::vector<Lock> locks = session.barriers();
 	int cell = maze.start;
 	int goal = session.goal();
 	std::vector<int> people = blueprint.survivorCells();
@@ -182,7 +182,7 @@ TEST_CASE("Quien sigue la pista paso a paso llega a la salida, sin dar vueltas")
 		const Session session(blueprint);
 		const int steps = followHint(blueprint);
 		REQUIRE(steps > 0);
-		CHECK(steps <= static_cast<int>(findWayOut(session.maze(), session.locks(), blueprint.idolCell(), blueprint.survivorCells(), armsOf(blueprint)).size()) + 4);
+		CHECK(steps <= static_cast<int>(session.wayOut().size()) + 4);
 	}
 }
 
