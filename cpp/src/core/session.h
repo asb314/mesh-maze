@@ -184,6 +184,7 @@ public:
 	bool isBurning() const { return me().heat > 0 && me().hazard == Hazard::Fire; }
 	bool isPoisoned() const { return me().heat > 0 && me().hazard == Hazard::Water; }
 	bool isChoking() const { return me().heat > 0 && me().hazard == Hazard::Gas; }
+	double dizziness() const { return me().dizziness; } // lo que lo ha mareado el gas, de 0 a 1 (gas.h)
 	// ¿Hay gas donde está, o en una celda de al lado? Y la careta: si la tiene, si la lleva puesta y cuánto, de 0 a 1, mientras se
 	// la pone o se la quita.
 	bool isInGas() const { return m_blueprint.gases[me().cell] != Gas::None && !isInWater(); }

@@ -943,6 +943,7 @@ void App::updateAmbience() {
 		}
 		ambience.cables = hearCables(*m_session);
 		ambience.isUnderwater = m_session->isInWater();
+		ambience.isDizzy = m_session->dizziness() > 0.3;
 		ambience.echo = ambience.isUnderwater ? 0 : measureEcho(*m_session);
 	}
 	m_sounds.updateAmbience(ambience);

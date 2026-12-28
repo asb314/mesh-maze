@@ -22,6 +22,11 @@ constexpr float kTop = 556;
 constexpr float kSpeechTop = 478; // encima de un aviso de dos líneas
 constexpr float kNewsTop = 246; // debajo del marcador, de los poderes y de la flecha
 
+// ¿Sigue con el mareo, ya fuera del gas?
+bool isDizzyOutside(const Session& session) {
+	return session.dizziness() > 0.1 && !session.isByGas();
+}
+
 // Un aviso se va apagando en su último segundo.
 float fade(double left) {
 	return static_cast<float>(std::min(1.0, left));
@@ -176,6 +181,7 @@ void NoticeBoard::start() {
 	m_cableLeft = kTipSeconds;
 	m_broodLeft = kTipSeconds;
 	m_gasLeft = kTipSeconds;
+	m_dizzyLeft = kTipSeconds;
 	m_unmaskLeft = kTipSeconds;
 }
 
@@ -320,6 +326,9 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	}
 	if (session.isByGas() && !session.isMaskOn()) {
 		m_gasLeft -= seconds;
+	}
+	if (isDizzyOutside(session)) {
+		m_dizzyLeft -= seconds;
 	}
 	m_cleanAir = session.isMaskOn() && !session.isByGas() ? m_cleanAir + seconds : 0;
 	if (m_cleanAir > kCleanSeconds) {
@@ -478,6 +487,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("A teleporter: you have come out of the other one of its color"), m_teleportLeft);
 	} else if (m_tipLeft > 0 && !tip.empty()) {
 		show(tip, m_tipLeft);
+	} else if (m_dizzyLeft > 0 && isDizzyOutside(session)) {
+		show(tr("The gas has made you dizzy. It will pass in a few seconds"), m_dizzyLeft);
 	} else if (m_unmaskLeft > 0 && m_cleanAir > kCleanSeconds) {
 		show(tr("There is no gas here · {mask}: take the mask off, and you will see better"), m_unmaskLeft);
 	} else if (m_broodLeft > 0 && session.clingingCount() > 0) {

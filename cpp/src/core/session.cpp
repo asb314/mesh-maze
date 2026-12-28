@@ -1094,6 +1094,7 @@ void Session::sendToStart(GameEvent reason) {
 	}
 	me().hearts = std::max(me().hearts, fullHearts());
 	me().heat = 0;
+	me().dizziness = 0;
 	me().air = 1;
 	me().sink = me().previousSink = 0;
 	const bool isBearer = m_idolBearer == m_who;
@@ -2293,8 +2294,10 @@ void Session::touchFire(double seconds) {
 	const bool isTouching = !hasGravity() || m_cheats.has(Cheat::Walls) || (me().walker.grounded && std::none_of(m_lifts.begin(), m_lifts.end(), isCarried) && !isOnRaft());
 	const bool isInPoison = isToxic(m_blueprint.waters[me().cell]) && (isInWater() || isWading());
 	const bool isOnFire = m_blueprint.burning[me().cell] && isTouching;
+	const bool isProtected = isSafe() || hasPower(Power::Suit);
 	const bool isInBadAir = isInGas() && !me().isMaskOn;
-	if ((!isInPoison && !isOnFire && !isInBadAir) || isSafe() || hasPower(Power::Suit)) {
+	me().dizziness = std::clamp(me().dizziness + (isInBadAir && !isProtected ? seconds / kGasSeconds : -seconds / kDizzySeconds), 0.0, 1.0);
+	if ((!isInPoison && !isOnFire && !isInBadAir) || isProtected) {
 		me().heat = std::max(0.0, me().heat - seconds / kCoolSeconds);
 		return;
 	}

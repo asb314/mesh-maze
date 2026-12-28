@@ -1549,12 +1549,34 @@ uniform sampler2D picture;
 uniform float gamma; // el brillo: con más de 1, lo oscuro se aclara mucho y lo claro casi nada
 uniform sampler2D glow; // el resplandor, y cuánto se nota; 0, si no hay
 uniform float glowStrength;
+uniform float dizziness; // el mareo, de 0 a 1
+uniform bool canSway;    // si no, solo se ve doble
+uniform float time;
+uniform float aspect;
 out vec4 fragment;
 
+// Con el mareo, la vista se inclina a un lado y a otro y ondula. El centro no se mueve: ahí está el punto de mira. Se acerca un poco,
+// para que por las esquinas no asome el borde.
+vec2 sway(vec2 point) {
+	vec2 at = (point - 0.5) * vec2(aspect, 1.0) * (1.0 - 0.16 * dizziness);
+	float turn = 0.15 * dizziness * sin(1.1 * time) / max(aspect, 1.0); // cuanto más ancha, menos: sus esquinas están más lejos
+	at = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * at;
+	at += 0.012 * dizziness * smoothstep(0.02, 0.4, length(at)) * vec2(sin(7.0 * at.y + 1.9 * time), sin(6.0 * at.x + 1.5 * time));
+	return clamp(at / vec2(aspect, 1.0) + 0.5, 0.001, 0.999);
+}
+
 void main() {
-	vec3 color = texture(picture, vPoint).rgb;
+	vec2 point = vPoint;
+	if (dizziness > 0.0 && canSway) {
+		point = sway(point);
+	}
+	vec3 color = texture(picture, point).rgb;
+	if (dizziness > 0.0) {
+		vec2 apart = dizziness * (canSway ? vec2(0.016 * sin(0.8 * time), 0.006 * cos(1.3 * time)) : vec2(0.012, 0.0));
+		color = mix(color, texture(picture, clamp(point + apart, 0.001, 0.999)).rgb, 0.45 * min(1.0, 2.0 * dizziness)); // la otra imagen
+	}
 	if (glowStrength > 0.0) {
-		vec3 halo = glowStrength * texture(glow, vPoint).rgb;
+		vec3 halo = glowStrength * texture(glow, point).rgb;
 		halo /= 1.0 + 2.0 * max(halo.r, max(halo.g, halo.b)); // en lo que es claro y grande, como el cielo, no pasa de la mitad
 		color = 1.0 - (1.0 - color) * (1.0 - halo); // y la suma, nunca de blanco
 	}

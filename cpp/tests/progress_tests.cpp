@@ -27,6 +27,7 @@ TEST_CASE("Lo guardado se lee igual") {
 	progress.settings.fullFog = false;
 	progress.settings.glow = false;
 	progress.settings.softFlashes = true;
+	progress.settings.dizzySway = false;
 	progress.settings.fieldOfView = 90;
 	progress.settings.vsync = false;
 	progress.settings.frameLimit = 144;
@@ -65,6 +66,7 @@ TEST_CASE("Lo guardado se lee igual") {
 	CHECK_FALSE(loaded.settings.fullFog);
 	CHECK_FALSE(loaded.settings.glow);
 	CHECK(loaded.settings.softFlashes);
+	CHECK_FALSE(loaded.settings.dizzySway);
 	CHECK(loaded.settings.fieldOfView == 90);
 	CHECK_FALSE(loaded.settings.vsync);
 	CHECK(loaded.settings.frameLimit == 144);

@@ -47,6 +47,7 @@ struct Settings {
 	bool fullFog = true;	  // la niebla y el gas, con jirones que se mueven; si no, lisos: tapan lo mismo
 	bool glow = true;		  // un resplandor alrededor de lo que más brilla (bloom.h)
 	bool softFlashes = false; // sin golpes de luz en los disparos, las explosiones, los saltos y las lámparas que fallan
+	bool dizzySway = true;	  // con el mareo del gas, la vista se balancea; si no, solo se ve doble
 	int brightness = 5;		  // de 0 a 10; con 5 no se cambia nada
 	int fieldOfView = 75;	  // en grados, de arriba abajo; solo es para verlo: en la partida no cambia nada
 	bool vsync = true;		  // esperar a la pantalla para enseñar cada fotograma

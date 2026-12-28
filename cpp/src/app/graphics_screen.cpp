@@ -51,6 +51,7 @@ void App::applyGraphics() {
 		.gamma = std::pow(2.0, (settings.brightness - 5) / 5.0), // de la mitad al doble
 		.hasFullFog = settings.fullFog,
 		.hasGlow = settings.glow,
+		.canSway = settings.dizzySway,
 		.wallColors = settings.wallTextures ? std::vector<Color3>{} : std::vector<Color3>(std::begin(palette::kMaterials), std::end(palette::kMaterials)), // los del mapa
 	});
 	SDL_GL_SetSwapInterval(settings.vsync ? 1 : 0);
@@ -153,6 +154,9 @@ void App::buildGraphicsMenu() {
 		 })},
 		{tr("Soft flashes"), {}, yesOrNo(settings.softFlashes), apply([](Settings& s, int) {
 			 s.softFlashes = !s.softFlashes;
+		 })},
+		{tr("Sway when dizzy"), {}, yesOrNo(settings.dizzySway), apply([](Settings& s, int) {
+			 s.dizzySway = !s.dizzySway;
 		 })},
 		{tr("Field of view"), {}, std::to_string(settings.fieldOfView) + "°", apply([](Settings& s, int step) {
 			 s.fieldOfView = std::clamp(s.fieldOfView + 5 * step, kNarrowestView, kWidestView);

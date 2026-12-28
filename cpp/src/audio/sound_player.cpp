@@ -540,7 +540,7 @@ void SoundPlayer::updateAmbience(const Ambience& ambience) {
 	// Mientras persiguen al jugador, la música baja: lo que importa es oír por dónde vienen. Y si alguien habla, también.
 	const bool isQuieter = ambience.isChased || SDL_GetAudioStreamQueued(m_speech) > 0;
 	m_music.setVolume(static_cast<float>(m_musicVolume * (isQuieter ? 0.4 : 1)));
-	m_music.setMuffled(ambience.isUnderwater);
+	m_music.setMuffled(ambience.isUnderwater || ambience.isDizzy);
 
 	constexpr double kSilence = 0.001;
 	const auto isQuiet = [](const Ambience& a) {

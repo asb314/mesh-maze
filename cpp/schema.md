@@ -300,6 +300,8 @@ cpp/
   la usan los vigilantes, el mapa y el dibujo, que guarda el color en el cuarto valor de esa imagen. El daño lo lleva `touchFire`, como el
   del suelo que quema. La careta es una cosa más de las que se cogen (`ItemKind::Mask`); si hay gas y ninguna careta, se lleva desde el
   principio. Ponérsela es una orden (`Order::Kind::Mask`), así que también se graba, y `Session::maskShare` dice cuánto la lleva puesta.
+- El gas marea a quien lo respira (`Player::dizziness`, de 0 a 1). Solo cambia lo que se ve y se oye: lo dibuja `kScreenFragment` al pasar la
+  vista a la ventana, y `DrawQuality::canSway` le quita el balanceo.
 - `Blueprint::waters` dice en cuáles hay agua y de qué clase (`Water`): hasta el techo o un estanque, limpia o tóxica. Si llega al techo (`isDeep`), `Session::step` llama a `swim` en vez de a `walk`, y
   `breathe` lleva el aire. Los vigilantes y sus crías andan por `Session::m_roads`, que es `layout()` sin los pasos al agua. Se
   dibuja con la niebla: es el tercer valor de la misma imagen en 3D, y `getFog` pone también el brillo de la superficie.

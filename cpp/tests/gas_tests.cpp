@@ -100,6 +100,42 @@ TEST_CASE("El gas quita corazones a quien lo respira, y nada con la careta puest
 	CHECK(hasty.hearts() == hasty.fullHearts() - 1);
 }
 
+TEST_CASE("El gas marea, y se pasa al salir") {
+	const Blueprint plan = createCorridor({2, 3, 4});
+	Session session(plan);
+	Bot bot(session);
+	bot.usesMask = false;
+	REQUIRE(bot.goTo(1));
+	CHECK(session.dizziness() == 0);
+	REQUIRE(bot.goTo(2));
+	wait(session, kGasSeconds / 4);
+	const double little = session.dizziness();
+	CHECK(little > 0);
+	CHECK(little < 1);
+	wait(session, kGasSeconds);
+	CHECK(session.dizziness() == 1); // de ahí no pasa
+	session.toggleMask();			 // con la careta puesta ya no se respira
+	wait(session, kDizzySeconds / 2);
+	CHECK(session.dizziness() == doctest::Approx(0.5).epsilon(0.02));
+	wait(session, kDizzySeconds);
+	CHECK(session.dizziness() == 0);
+
+	session.toggleMask();
+	wait(session, 5 * kGasSeconds); // al caer vuelve al principio, y despejado
+	CHECK(session.timesCaught() == 1);
+	CHECK(session.dizziness() == 0);
+
+	Session safe(plan);
+	Cheats cheats;
+	cheats.set(Cheat::God, true);
+	safe.setCheats(cheats);
+	Bot other(safe);
+	other.usesMask = false;
+	REQUIRE(other.goTo(3));
+	wait(safe, kGasSeconds);
+	CHECK(safe.dizziness() == 0);
+}
+
 TEST_CASE("La careta se coge del suelo, y con una basta") {
 	const Blueprint plan = createCorridor({4, 5, 6}, {{ItemKind::Mask, 1}, {ItemKind::Mask, 2}});
 	CHECK_FALSE(startsWithMask(plan));

@@ -222,6 +222,7 @@ std::string Progress::toText() const {
 	text << "fullfog " << settings.fullFog << '\n';
 	text << "glow " << settings.glow << '\n';
 	text << "softflashes " << settings.softFlashes << '\n';
+	text << "dizzysway " << settings.dizzySway << '\n';
 	text << "brightness " << settings.brightness << '\n';
 	text << "fieldofview " << settings.fieldOfView << '\n';
 	text << "vsync " << settings.vsync << '\n';
@@ -347,6 +348,8 @@ Progress Progress::fromText(const std::string& text) {
 			settings.glow = value != 0;
 		} else if (name == "softflashes") {
 			settings.softFlashes = value != 0;
+		} else if (name == "dizzysway") {
+			settings.dizzySway = value != 0;
 		} else if (name == "brightness") {
 			settings.brightness = std::clamp(value, 0, 10);
 		} else if (name == "fieldofview") {

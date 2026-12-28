@@ -42,6 +42,7 @@ struct Scene {
 	double flashlight = 0; // fuerza de la linterna del jugador, que alumbra hacia donde mira; 0, apagada
 	double flash = 0;	   // la del fogonazo de un disparo, que alumbra todo alrededor
 	double nightVision = 0; // la luz que hay, como poco, en todas partes
+	double dizziness = 0;	// de 0 a 1: la vista se balancea y se ve doble
 	double power = 1;		// con qué fuerza alumbran las lámparas que fallan (powerAt, en light.h)
 
 	// Las lámparas flojas de cerca, que parpadean cada una a su aire. Las que pasan de kMaxLooseLamps alumbran sin parpadear.
@@ -134,6 +135,7 @@ struct DrawQuality {
 	double gamma = 1; // con más de 1, lo oscuro se aclara
 	bool hasFullFog = true; // la niebla, con jirones; si no, lisa
 	bool hasGlow = true;	// el resplandor (bloom.h)
+	bool canSway = true;	// con el mareo, la vista se balancea; si no, solo se ve doble
 	std::vector<Color3> wallColors; // uno por Material, para pintar cada pared de un solo color; vacío, con su textura
 };
 

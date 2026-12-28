@@ -34,6 +34,7 @@ struct Ambience {
 	double echo = 0; // cuánto resuena el sitio, de 0 a 1
 	bool isMasked = false; // la respiración dentro de la careta
 	bool isUnderwater = false; // un rumor de burbujas, y la música llega apagada
+	bool isDizzy = false; // la música también llega apagada
 };
 
 // Los sonidos del juego. Los avisos y el ambiente se calculan; las voces, los gritos, los disparos, las puertas y lo que se

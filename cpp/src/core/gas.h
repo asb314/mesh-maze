@@ -8,10 +8,14 @@ namespace meshmaze {
 // que no les hace nada. Quien lo respira se va ahogando y, al llegar al tope, pierde un corazón. Los colores son solo para
 // verlo: todos hacen lo mismo.
 //
+// Además marea: la vista se balancea y se ve doble, también un rato después de salir. No cambia nada de la partida: se anda y se
+// apunta igual.
+//
 // Con la careta puesta se respira bien, pero se ve peor: solo por sus dos cristales, que además se empañan. Se pone y se quita
 // cuando se quiera. Hay que encontrarla; si hay gas y no está en ningún sitio, el jugador la lleva desde el principio, como la
 // linterna. El traje también protege.
 inline constexpr double kGasSeconds = 1.6;	 // lo que se aguanta sin perder un corazón: dos celdas, sin pararse
+inline constexpr double kDizzySeconds = 6;	 // lo que tarda en pasarse del todo el mareo, si se ha respirado durante kGasSeconds
 inline constexpr int kMostGassed = 7;		 // celdas seguidas de las que se sale vivo sin ella
 inline constexpr double kMaskSeconds = 0.35; // lo que se tarda en ponérsela
 

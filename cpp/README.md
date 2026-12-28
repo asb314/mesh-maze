@@ -726,6 +726,9 @@ clouds of a few cells. The three colors do the same.
 
 - Without a mask, you cough and lose a heart every 1.6 seconds. Two cells in a row, or three when you fly, can be crossed without a scratch
   if you do not stop; more can not. The edges of the screen take the color of the gas while it chokes you.
+- It also makes you dizzy: the view tilts and ripples, you see double and the music sounds muffled. The more you breathe, the worse it gets,
+  and once you are out it takes up to six seconds to pass. It is only what you see: you walk and aim just the same, and the middle of
+  the view, where you aim, stays still. If the movement bothers you, turn off "Sway when dizzy" in [Graphics](#graphics).
 - With the **gas mask** on, it does nothing to you. In some levels you have to find it, and in the others you carry it from the
   start, like the flashlight. Once you have it, it does not wear out.
 - The price is that you see worse: only through its two round glasses, with dark edges, scratches and your breath misting them over. You also
@@ -735,8 +738,8 @@ clouds of a few cells. The three colors do the same.
 - It glows a little, so you also see it in the dark, and on the map its cells have its color. You hear it hiss from a few cells away.
 - In your own levels, the editor warns you if there is too much of it in a row and no mask before it.
 
-How much you can take, and where it goes in random mazes, is in `src/core/gas.h` and `gas.cpp`; it is drawn by `getFog`, and what you see from
-inside the mask, by `kMaskFragment` (both in `src/render/shaders.h`).
+How much you can take, and where it goes in random mazes, is in `src/core/gas.h` and `gas.cpp`; it is drawn by `getFog`, what you see from
+inside the mask, by `kMaskFragment`, and the dizziness, by `kScreenFragment` (all in `src/render/shaders.h`).
 
 ### Water
 
@@ -1572,6 +1575,7 @@ change a phrase in `src/core/talk.cpp` or its translation. All the other sounds 
 | Glow | a halo around lamps, fire, plasma and everything very bright |
 | Brightness | with less than 5, darker; with more, dark places are easier to see |
 | Soft flashes | takes away the bursts of light: gunshots and explosions light up much less, the white of the [teleporters](#teleporters) is faint, and [failing](#failing-lamps) and [loose](#loose-lamps) lamps go on and off little by little. It helps if they bother you, but it does not promise to be safe for people with photosensitive epilepsy |
+| Sway when dizzy | the view tilts and ripples when the [toxic gas](#toxic-gas) makes you dizzy. Without it, you only see double |
 | Field of view | degrees from top to bottom, from 50 to 95. The usual 75 are about 107 from side to side on a 16:9 screen. If moving makes you dizzy, try more |
 | Screen | in a window, or full screen, which is also `F11`. Full screen does not change the resolution of the monitor, so switching to another program is instant |
 | Window size | the usual ones that fit on your screen. You can also drag the edges, and it opens the next time as you left it |

@@ -1704,6 +1704,7 @@ Scene buildPlayScene(
 	scene.exitCell = session.isVersus() ? Cell{-9, -9, -9} : maze.cellOf(maze.exit); // en un todos contra todos no hay salida
 	scene.flashlight = session.isFlashlightOn() ? 1 : 0;
 	scene.nightVision = session.hasPower(Power::NightVision) ? 0.9 : 0;
+	scene.dizziness = session.dizziness();
 	scene.power = powerAt(session.flicker());
 	addLooseLamps(scene, session);
 	scene.exitLight = session.isExitClosed() ? 0.25 : 1.5 + 0.25 * std::sin(time * 3); // late despacio, para llamar la atención

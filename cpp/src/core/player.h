@@ -59,6 +59,7 @@ struct Player {
 	int hearts = kHearts;
 	double heat = 0;
 	Hazard hazard = Hazard::Fire; // lo último que lo ha calentado
+	double dizziness = 0; // lo que lo ha mareado el gas, de 0 a 1
 	double air = 1;
 	double choke = 0; // segundos que lleva sin aire desde el último corazón perdido
 	std::array<double, kPowerCount> powerLeft = {};

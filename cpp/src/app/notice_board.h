@@ -62,6 +62,7 @@ private:
 	double m_toxicLeft = 0;
 	bool m_hasBeenPoisoned = false; // y el agua tóxica, los estanques y la que llega al techo, igual
 	double m_gasLeft = 0;	 // qué hacer con el gas: solo se gasta con él al lado y sin la careta puesta
+	double m_dizzyLeft = 0;	 // y que el mareo se pasa: solo se gasta mientras dura, ya fuera
 	double m_cleanAir = 0;	 // segundos que lleva con ella donde no lo hay
 	double m_unmaskLeft = 0; // y que se la puede quitar: solo se gasta entonces
 	double m_pondLeft = 0;

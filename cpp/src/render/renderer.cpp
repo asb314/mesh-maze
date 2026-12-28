@@ -848,6 +848,10 @@ void Renderer::draw(const Scene& scene, const Viewport& place, float lineScale) 
 	m_screenProgram.use();
 	m_screenProgram.set("gamma", static_cast<float>(m_quality.gamma));
 	m_screenProgram.set("glowStrength", hasGlow ? kGlowStrength : 0.0f);
+	m_screenProgram.set("dizziness", scene.walls ? static_cast<float>(scene.dizziness) : 0.0f); // en los mapas, tampoco
+	m_screenProgram.set("canSway", m_quality.canSway ? 1 : 0);
+	m_screenProgram.set("time", static_cast<float>(scene.time));
+	m_screenProgram.set("aspect", static_cast<float>(width) / static_cast<float>(height));
 	m_screenProgram.set("picture", 0);
 	m_screenProgram.set("glow", 1);
 	glActiveTexture(GL_TEXTURE1);
