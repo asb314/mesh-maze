@@ -17,7 +17,7 @@ TEST_CASE("Lo guardado se lee igual") {
 	progress.settings.reflections = false;
 	progress.settings.wallTextures = false;
 	progress.settings.cellGrid = true;
-	progress.party = {false, true, 20, 5};
+	progress.party = {.hasFriendlyFire = false, .mode = PartyMode::Horde, .goal = 20, .minutes = 5, .waves = 0};
 	progress.arena = "mi arena";
 	progress.arenaSize = ArenaSize::Large;
 	progress.settings.windowWidth = 1600;

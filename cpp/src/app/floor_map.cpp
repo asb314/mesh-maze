@@ -130,15 +130,16 @@ void FloorMap::draw(Canvas& canvas, const Session& session, const std::vector<in
 	marks.reachable.assign(maze.links.size(), true);
 	marks.wayOut = hint;
 	marks.wayColor = palette::kGold;
-	// Los vigilantes, solo cuando pasan por donde ya ha estado. El jugador, el último, para que nada lo tape.
+	// Los vigilantes, solo cuando pasan por donde ya ha estado; aguantando oleadas, siempre: hay que dar con el último. El jugador se dibuja
+	// después, para que nada lo tape.
 	for (const Guard& guard : session.guards()) {
-		if (guard.isAlive() && (showAll || (!guard.isUnseen() && session.hasVisited(maze.indexAt(guard.position()))))) {
+		if (guard.isAlive() && (showAll || session.isHorde() || (!guard.isUnseen() && session.hasVisited(maze.indexAt(guard.position()))))) {
 			marks.arrows.push_back({guard.position(), guard.stanceAt(1).yaw, palette::kRed});
 		}
 	}
 	for (int number = 0; number < session.playerCount(); ++number) {
 		const Color3& color = palette::kPlayers[number];
-		if (number != session.watched() && !session.player(number).isGone && !session.isVersus()) { // contra las demás, no se dice dónde están
+		if (number != session.watched() && !session.player(number).isAway() && !session.isVersus()) { // contra las demás, no se dice dónde están
 			marks.arrows.push_back({session.player(number).position, session.player(number).look.yaw, {color[0], color[1], color[2]}});
 		}
 	}
@@ -170,7 +171,7 @@ void FloorMap::drawFloors(Canvas& canvas, const Session& session, bool showAll) 
 		if (floor == m_playerFloor) {
 			canvas.fillRect({rect.x + 3, y + (height - kDot) / 2, kDot, kDot}, {1, 1, 1}, kDot / 2);
 		}
-		if (floor == floorOf(session, maze.exit) && !session.isVersus()) {
+		if (floor == floorOf(session, maze.exit) && !session.isArena()) {
 			canvas.fillRect({rect.x + rect.w - kDot - 3, y + (height - kDot) / 2, kDot, kDot}, palette::kGold, kDot / 2);
 		}
 		y += height + kGap;

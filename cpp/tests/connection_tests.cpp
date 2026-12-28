@@ -148,7 +148,7 @@ TEST_CASE("Con el laberinto va cómo se juega, y repetirlo es otra ronda") {
 	REQUIRE(pair.meet());
 	const Blueprint arena = createArena(listArenas()[0]);
 	int lastRound = 0;
-	for (const PartyRules& rules : {PartyRules{.isVersus = true, .goal = 5, .minutes = 0}, PartyRules{.isVersus = true, .goal = 30, .minutes = 20}, PartyRules{.hasFriendlyFire = false}}) {
+	for (const PartyRules& rules : {PartyRules{.mode = PartyMode::Versus, .goal = 5, .minutes = 0}, PartyRules{.mode = PartyMode::Versus, .goal = 30, .minutes = 20}, PartyRules{.hasFriendlyFire = false}, PartyRules{.mode = PartyMode::Horde, .waves = 0}}) {
 		const auto here = pair.host->start({-1, arena, rules, rules.hasFriendlyFire});
 		REQUIRE(here);
 		std::optional<Company::SharedMaze> there;
@@ -156,10 +156,11 @@ TEST_CASE("Con el laberinto va cómo se juega, y repetirlo es otra ronda") {
 		CHECK(there->rules == here->rules);
 		CHECK(there->isRandom == rules.hasFriendlyFire);
 		CHECK(there->blueprint == here->blueprint);
-		CHECK(there->rules.isVersus == rules.isVersus);
+		CHECK(there->rules.mode == rules.mode);
 		CHECK(there->rules.hasFriendlyFire == rules.hasFriendlyFire);
 		CHECK(there->rules.goal == rules.goal);
 		CHECK(there->rules.minutes == rules.minutes);
+		CHECK(there->rules.waves == rules.waves);
 		CHECK(there->rules.round > lastRound);
 		lastRound = there->rules.round;
 	}

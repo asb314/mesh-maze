@@ -8,7 +8,7 @@
 
 namespace meshmaze {
 
-// Lo que se escribe encima de un todos contra todos (core/versus.h). `names` son los de las personas, por su número.
+// Lo que se escribe encima cuando se juega en una arena, todos contra todos (core/versus.h) o a aguantar oleadas (core/horde.h). `names` son los de las personas, por su número.
 
 // En el sitio de los cristales, quién va ganando y, debajo, quién acaba de caer y con qué.
 void drawScoreboard(Canvas& canvas, const Session& session, const std::vector<std::string>& names);

@@ -58,7 +58,7 @@ void App::watch(const Recording& recording) {
 	m_replaySpeed = kNormalSpeed;
 	m_isReplayPaused = false;
 	m_isReplayBroken = false;
-	prepareSession(recording.blueprint);
+	prepareSession(recording.blueprint, 1, 0, recording.rules);
 	m_replayLook = m_session->look();
 }
 
@@ -100,7 +100,7 @@ void App::updateReplay(double seconds) {
 void App::seekReplay(double seconds) {
 	if (seconds < m_replay->seconds()) {
 		m_replay->restart();
-		m_session = std::make_unique<Session>(m_replay->recording().blueprint);
+		m_session = std::make_unique<Session>(m_replay->recording().blueprint, 1, m_replay->recording().rules);
 		m_isReplayBroken = false;
 	}
 	while (m_replay->seconds() < seconds && !m_isReplayBroken) {
@@ -213,7 +213,9 @@ void App::drawRecordings() {
 		}
 		const Recording& header = *file->header;
 		m_canvas.drawText(m_canvas.shorten(header.title, 18, rect.w - 20), 18, cardMiddle, rect.y + 10, palette::kText, Align::Center);
-		drawStars(m_canvas, header.stars, 20, cardMiddle, rect.y + 44);
+		if (header.rules.mode != PartyMode::Horde) { // en una arena no hay estrellas
+			drawStars(m_canvas, header.stars, 20, cardMiddle, rect.y + 44);
+		}
 		m_canvas.drawText(formatTime(header.seconds, true) + " · " + header.date, 14, cardMiddle, rect.y + 82, palette::kTextDim, Align::Center);
 		return true;
 	});
@@ -228,7 +230,9 @@ void App::drawOneRecording() {
 	if (m_tape) {
 		m_canvas.drawText(m_canvas.shorten(m_tape->title, 44, m_canvas.width() - 60), 44, middle, 80, palette::kText, Align::Center);
 		m_canvas.drawText(formatTime(m_tape->seconds, true) + " · " + m_tape->date, 19, middle, 146, palette::kTextDim, Align::Center);
-		drawStars(m_canvas, m_tape->stars, 30, middle, 178);
+		if (m_tape->rules.mode != PartyMode::Horde) {
+			drawStars(m_canvas, m_tape->stars, 30, middle, 178);
+		}
 	} else {
 		const std::string name = file && file->header ? file->header->title : m_tapePath;
 		m_canvas.drawText(m_canvas.shorten(name, 30, m_canvas.width() - 60), 30, middle, 90, palette::kText, Align::Center);

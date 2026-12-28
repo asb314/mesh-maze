@@ -243,19 +243,21 @@ void App::answerEditor() {
 }
 
 void App::startSession(const Blueprint& blueprint) {
+	PartyRules rules = m_progress.party;
+	rules.mode = m_origin == Origin::Arena ? PartyMode::Versus : m_origin == Origin::Horde ? PartyMode::Horde : PartyMode::Cooperative;
 	if (isTogether() && m_origin != Origin::Test) { // en compañía, los empieza quien ha creado la partida, y para todas
-		PartyRules rules = m_progress.party;
-		rules.isVersus = m_origin == Origin::Arena;
 		const bool isRandom = m_origin == Origin::Random || m_origin == Origin::Daily;
 		if (const auto maze = m_company->start({m_origin == Origin::Campaign ? m_levelIndex : -1, blueprint, rules, isRandom})) {
 			beginTogether(*maze);
 		}
 		return;
 	}
-	prepareSession(blueprint);
+	rules.round = SDL_rand(1'000'000); // que no vengan siempre los mismos, ni por el mismo sitio
+	prepareSession(blueprint, 1, 0, rules);
 	m_track = {};
 	loadGhost();
 	m_recording = {};
+	m_recording.rules = rules;
 	m_recording.title = titleWithSkill();
 	m_recording.player = m_progress.player;
 	m_recording.date = today();
@@ -377,7 +379,10 @@ void App::applyTurn() {
 }
 
 void App::restartSession() {
-	const Blueprint blueprint = m_session->blueprint(); // copia: startSession borra la partida actual
+	Blueprint blueprint = m_session->blueprint(); // copia: startSession borra la partida actual
+	if (m_session->isHorde()) {
+		blueprint.guards.clear(); // los pone la partida
+	}
 	startSession(blueprint);
 }
 
@@ -388,7 +393,7 @@ std::string App::campaignId() const {
 
 // Dónde se guarda el recorrido de la mejor partida de este laberinto. Vacío si no se guarda: los del azar no se repiten.
 std::string App::ghostPath() const {
-	if (m_savePath.empty() || m_origin == Origin::Random || m_origin == Origin::Test) {
+	if (m_savePath.empty() || m_origin == Origin::Random || m_origin == Origin::Test || m_origin == Origin::Horde) {
 		return "";
 	}
 	const std::string name = m_origin == Origin::Campaign ? campaignId() : m_origin == Origin::Daily ? "daily" : levelIdOf(m_session->blueprint());
@@ -455,6 +460,8 @@ std::string App::sessionTitle() const {
 		return tr(blueprint.name) + " · " + blueprint.seed;
 	case Origin::Arena:
 		return tr(blueprint.name);
+	case Origin::Horde:
+		return tr("Horde") + std::string(" · ") + tr(blueprint.name);
 	case Origin::Daily:
 		return tr("Maze of the day") + (" · " + m_day);
 	case Origin::Test:
@@ -481,7 +488,19 @@ void App::playEvents(double seconds) {
 	for (const GameEvent event : events) {
 		switch (event) {
 		case GameEvent::MatchOver:
-			m_sounds.play(m_session->standings().front() == m_session->watched() ? Sound::Win : Sound::Caught);
+			m_sounds.play((m_session->isHorde() ? m_session->hasHeldOut() : m_session->standings().front() == m_session->watched()) ? Sound::Win : Sound::Caught);
+			break;
+		case GameEvent::WaveStarted:
+			m_sounds.play(Sound::Ambush);
+			m_notices.showNews(m_session->wave() % kBossWaves == 0 ? tr("Wave {}! A colossus is coming", m_session->wave()) : tr("Wave {}!", m_session->wave()));
+			break;
+		case GameEvent::WaveCleared:
+			m_sounds.play(Sound::Secret);
+			m_notices.showNews(tr("Wave {} is over! Everything is back in its place", m_session->wave()));
+			break;
+		case GameEvent::Struck:
+			m_sounds.play(Sound::Bite);
+			m_notices.showHurt(Harm::Guard);
 			break;
 		case GameEvent::Step:
 			m_sounds.play(Sound::Step);
@@ -791,7 +810,7 @@ void App::playEvents(double seconds) {
 			break;
 		case GameEvent::PartnerCaught:
 			m_sounds.play(Sound::Locked);
-			m_notices.showNews(tr("{} has been caught, and is back at the start", nameInGame(m_session->player(m_session->watched()).newsFrom)));
+			m_notices.showNews(tr(m_session->isHorde() ? "{} has fallen! Hold out until the wave is over" : "{} has been caught, and is back at the start", nameInGame(m_session->player(m_session->watched()).newsFrom)));
 			break;
 		case GameEvent::PartnerAtExit:
 			m_sounds.play(Sound::Friend);
@@ -822,7 +841,7 @@ void App::playEvents(double seconds) {
 				m_notices.showNews(tr("You have brought {} down! One point more", nameInGame(m_session->player(m_session->watched()).newsFrom)));
 				break;
 			}
-			m_notices.showNews(tr("You have brought {} down: they go back to the start", nameInGame(m_session->player(m_session->watched()).newsFrom)));
+			m_notices.showNews(tr(m_session->isHorde() ? "You have brought {} down!" : "You have brought {} down: they go back to the start", nameInGame(m_session->player(m_session->watched()).newsFrom)));
 			break;
 		case GameEvent::ExitWaiting:
 			m_sounds.play(Sound::Friend);
@@ -831,6 +850,8 @@ void App::playEvents(double seconds) {
 	}
 	if (m_session->isVersus()) {
 		playVersus();
+	} else if (m_session->isHorde()) {
+		playHorde();
 	}
 }
 
@@ -1223,7 +1244,7 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 		break;
 	case SDL_SCANCODE_H:
 	case SDL_SCANCODE_3:
-		if (!m_session->isHintVisible() && !m_session->isVersus()) {
+		if (!m_session->isHintVisible() && !m_session->isArena()) {
 			command({Order::Kind::Hint});
 		}
 		break;
@@ -1383,7 +1404,7 @@ void App::goBack() {
 		if (isTogether() && !m_company->isHost()) {
 			break; // espera al próximo
 		}
-		if (m_origin == Origin::Arena) {
+		if (m_origin == Origin::Arena || m_origin == Origin::Horde) {
 			openArenas();
 			break;
 		}
@@ -1391,7 +1412,7 @@ void App::goBack() {
 		break;
 	case Screen::Arenas:
 		save(); // lo elegido vale para la próxima vez
-		openScreen(Screen::Lobby);
+		openScreen(isTogether() ? Screen::Lobby : Screen::Title);
 		break;
 	case Screen::Company:
 		openScreen(Screen::Title);
@@ -1762,7 +1783,7 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 	if (isMap) {
 		// Dónde está cada persona. Todos contra todos, solo quien mira.
 		for (int number = 0; number < m_session->playerCount(); ++number) {
-			if (const Player& player = m_session->player(number); !player.isGone && (!m_session->isVersus() || number == m_session->watched())) {
+			if (const Player& player = m_session->player(number); !player.isAway() && (!m_session->isVersus() || number == m_session->watched())) {
 				const Color3& color = m_session->playerCount() > 1 ? palette::kPlayers[number] : palette::kPlayer;
 				scene.addCube(player.position, 0.26, 0, color, 2);
 				scene.addPoint(player.position, color, 0.3);
@@ -1780,7 +1801,7 @@ Look App::shownLook() const {
 		return m_replayLook;
 	}
 	Look look = m_session->look();
-	if (isInCompany()) {
+	if (isInCompany() && m_session->watched() == m_company->game()->me()) { // quien ha caído mira por los ojos de otra persona
 		const Look turn = m_company->game()->pendingTurn();
 		look.yaw += turn.yaw;
 		look.pitch = std::clamp(look.pitch + turn.pitch, -kPitchLimit, kPitchLimit);
@@ -1821,7 +1842,7 @@ void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 	drawEscapeAlarm(m_canvas, *m_session);
 	drawStatus(m_canvas, *m_session, sessionTitle());
 	std::vector<Label> labels;
-	if (m_progress.settings.exitLabel && !m_session->isVersus() && !m_session->hasArrow()) { // con la flecha del truco sobra, y la taparía
+	if (m_progress.settings.exitLabel && !m_session->isArena() && !m_session->hasArrow()) { // con la flecha del truco sobra, y la taparía
 		addGoal(labels, *m_session);
 	}
 	if (isInCompany() && !m_session->isVersus()) {
@@ -1831,7 +1852,7 @@ void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 		addGuards(labels, *m_session);
 	}
 	drawLabels(m_canvas, *m_session, camera, labels);
-	if (isInCompany() && m_session->isVersus()) {
+	if (isInCompany() && m_session->isArena()) {
 		drawScoreboard(m_canvas, *m_session, namesInGame());
 	}
 	if (m_replay) {
@@ -1857,8 +1878,10 @@ void App::drawMap(const std::vector<int>& hint) {
 												: tr("Green: your route · Wheel: floor · {view}: in 3D · {map}: back");
 	}
 	drawStatus(m_canvas, *m_session, sessionTitle());
-	if (isInCompany() && m_session->isVersus()) {
+	if (isInCompany() && m_session->isArena()) {
 		drawScoreboard(m_canvas, *m_session, namesInGame());
+	}
+	if (m_session->isArena()) { // sin camino recorrido
 		legend = isInControl() ? tr("{view}: in 3D · {map}: back") : tr("{view}: floor by floor · {map}: back");
 	}
 	if (m_replay) {
@@ -1875,9 +1898,12 @@ void App::drawMap(const std::vector<int>& hint) {
 
 void App::drawNotices() {
 	const std::string& tip = m_session->blueprint().tip;
-	const bool isOurs = m_origin == Origin::Campaign || m_replay || isInCompany(); // los de los niveles propios, tal como estén escritos
+	const bool isOurs = m_origin == Origin::Campaign || m_origin == Origin::Horde || m_replay || isInCompany(); // los de los niveles propios, tal como estén escritos
 	m_notices.draw(m_canvas, *m_session, isOurs ? tr(tip) : tip, m_gamepad, m_usesGamepad);
 	m_notices.drawNews(m_canvas);
+	if (isInCompany() && !m_session->isFinished() && m_session->watched() != m_company->game()->me()) {
+		drawNotice(m_canvas, tr("You are out until the next wave. This is what {} sees", nameInGame(m_session->watched())), 120);
+	}
 	constexpr double kPatience = 0.6; // segundos: un tropiezo de la red no merece un aviso
 	if (isInCompany() && m_company->game()->waited() > kPatience) {
 		drawNotice(m_canvas, tr("Waiting for {}...", nameInGame(std::max(0, m_company->game()->missing()))), 320);
@@ -1904,8 +1930,11 @@ std::string App::describe() const {
 		text += " paso=" + std::to_string(game.steps()) + " paradas=" + std::to_string(game.stalls()) + " adelanto=" + std::to_string(game.lead()) + " ping=" + std::to_string(m_company->ping());
 		for (int number = 0; number < m_session->playerCount(); ++number) {
 			text += " celda" + std::to_string(number) + "=" + std::to_string(m_session->player(number).cell);
-			text += m_session->isVersus() ? " puntos" + std::to_string(number) + "=" + std::to_string(m_session->player(number).points) : "";
+			text += m_session->isArena() ? " puntos" + std::to_string(number) + "=" + std::to_string(m_session->player(number).points) : "";
 		}
+	}
+	if (m_session && m_session->isHorde()) {
+		text += " oleada=" + std::to_string(m_session->wave()) + " quedan=" + std::to_string(m_session->enemiesLeft()) + " puntos=" + std::to_string(m_session->player(m_session->watched()).points);
 	}
 	if (m_session) {
 		text += " nivel=" + std::to_string(m_levelIndex + 1) + " celda=" + std::to_string(m_session->currentCell()) +

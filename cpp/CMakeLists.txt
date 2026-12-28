@@ -25,6 +25,7 @@ add_library(mesh_maze_core STATIC
 	src/core/recording.cpp
 	src/core/pilot.cpp
 	src/core/guard.cpp
+	src/core/horde.cpp
 	src/core/character.cpp
 	src/core/spiderling.cpp
 	src/core/survivor.cpp
@@ -163,6 +164,7 @@ add_executable(mesh_maze_tests
 	tests/survivor_tests.cpp
 	tests/company_tests.cpp
 	tests/versus_tests.cpp
+	tests/horde_tests.cpp
 	tests/arena_tests.cpp
 	tests/lockstep_tests.cpp
 	tests/connection_tests.cpp
@@ -280,6 +282,7 @@ if(MESH_MAZE_BUILD_APP)
 		src/app/exchange_screens.cpp
 		src/app/versus_screens.cpp
 		src/app/versus_hud.cpp
+		src/app/horde_screens.cpp
 		src/app/graphics_screen.cpp
 		src/app/scene_builder.cpp
 		src/app/screens.cpp

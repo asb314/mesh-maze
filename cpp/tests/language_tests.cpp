@@ -1,5 +1,6 @@
 #include "core/arena.h"
 #include "core/blueprint_check.h"
+#include "core/horde.h"
 #include "core/language.h"
 #include "core/level.h"
 #include "core/progress.h"
@@ -68,6 +69,7 @@ TEST_CASE("Todos los textos del juego están traducidos y con los mismos huecos"
 		texts.insert(arena.tip);
 	}
 	texts.insert(kPlainArenaTip);
+	texts.insert(kHordeTip);
 	texts.insert(createRandomArena(ArenaSize::Small, "a").name);
 	// Los que se escriben igual en los dos idiomas.
 	const std::set<std::string> same = {"No", "Normal", "DOOM", "Metal", "Robot", "Heavy metal", "Thrash metal", "Doom metal", "{} s", "Gas", "Arena"};

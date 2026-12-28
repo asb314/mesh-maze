@@ -62,7 +62,7 @@ void drawScoreboard(Canvas& canvas, const Session& session, const std::vector<st
 	float y = box.y + 6;
 	for (const int number : order) {
 		const Player& player = session.player(number);
-		const float opacity = player.isGone ? 0.35f : 1;
+		const float opacity = player.isAway() ? 0.35f : 1;
 		if (number == session.watched()) {
 			canvas.fillRect({box.x + 4, y, kWidth - 8, kRow}, palette::kButton, 6);
 		}

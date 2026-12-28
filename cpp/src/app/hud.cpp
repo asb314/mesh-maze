@@ -99,7 +99,19 @@ void drawHearts(Canvas& canvas, const Session& session, float right) {
 	}
 }
 
-// Lo que queda de un todos contra todos, y a cuántos puntos es. Debajo, si aún está a salvo.
+// Si aún está a salvo, recién aparecida.
+void drawShield(Canvas& canvas, const Session& session) {
+	const float middle = canvas.width() / 2;
+	if (const double left = session.player(session.watched()).shield; left > 0) {
+		const std::string text = tr("Nobody can hurt you, until you shoot");
+		const float width = canvas.textWidth(text, 15) + 24;
+		canvas.fillRect({middle - width / 2, 76, width, 34}, palette::kPanel, 10);
+		canvas.drawText(text, 15, middle, 78, palette::kGreen, Align::Center);
+		canvas.fillRect({middle - width / 2 + 12, 102, (width - 24) * static_cast<float>(left / kShieldSeconds), 4}, palette::kGreen, 2);
+	}
+}
+
+// Lo que queda de un todos contra todos, y a cuántos puntos es.
 void drawVersusClock(Canvas& canvas, const Session& session) {
 	const float middle = canvas.width() / 2;
 	const Rect clock = {middle - 90, 12, 180, 58};
@@ -114,13 +126,28 @@ void drawVersusClock(Canvas& canvas, const Session& session) {
 		canvas.drawText(formatTime(minutes > 0 ? std::ceil(session.secondsLeft()) : session.seconds()), 26, middle, 9, palette::kText, Align::Center);
 		canvas.drawText(goal, 15, middle, 43, isHot ? palette::kText : palette::kGold, Align::Center);
 	}
-	if (const double left = session.player(session.watched()).shield; left > 0) {
-		const std::string text = tr("Nobody can hurt you, until you shoot");
-		const float width = canvas.textWidth(text, 15) + 24;
-		canvas.fillRect({middle - width / 2, 76, width, 34}, palette::kPanel, 10);
-		canvas.drawText(text, 15, middle, 78, palette::kGreen, Align::Center);
-		canvas.fillRect({middle - width / 2 + 12, 102, (width - 24) * static_cast<float>(left / kShieldSeconds), 4}, palette::kGreen, 2);
-	}
+	drawShield(canvas, session);
+}
+
+// Aguantando oleadas: por cuál va y cuántos quedan o, entre una y otra, cuánto falta. Y a la derecha, los puntos. Devuelve su borde izquierdo.
+float drawHordeStatus(Canvas& canvas, const Session& session, float right) {
+	const float middle = canvas.width() / 2;
+	const bool isBreak = session.breakLeft() > 0;
+	const int waves = session.rules().waves;
+	const int number = session.wave() + (isBreak ? 1 : 0);
+	canvas.fillRect({middle - 95, 12, 190, 58}, palette::kPanel, 10);
+	canvas.drawText(waves > 0 ? tr("Wave {} of {}", number, waves) : tr("Wave {}", number), 23, middle, 11, palette::kText, Align::Center);
+	const std::string below = isBreak ? tr("Starts in {} s", static_cast<int>(std::ceil(session.breakLeft()))) : trCount(session.enemiesLeft(), "1 enemy left", "{} enemies left");
+	canvas.drawText(below, 15, middle, 43, isBreak ? palette::kGreen : palette::kGold, Align::Center);
+	drawShield(canvas, session);
+
+	const Player& player = session.player(session.watched());
+	const Rect box = {right - 134, 12, 140, 58};
+	canvas.fillRect(box, palette::kPanel, 10);
+	canvas.drawText(std::to_string(player.points), 24, right - 64, 10, palette::kText, Align::Center);
+	const bool isStreak = player.streakLeft > 0 && player.streak > 1;
+	canvas.drawText(isStreak ? tr("streak ×{}", player.streak) : tr("points"), 15, right - 64, 43, isStreak ? palette::kGold : palette::kTextDim, Align::Center);
+	return box.x - 8;
 }
 
 } // namespace
@@ -414,7 +441,7 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 	if (session.hasGravity() && session.blueprint().hardFalls) {
 		rules += std::string(" · ") + tr("dangerous falls");
 	}
-	if (const std::string guards = describeGuards(session.blueprint()); !guards.empty()) {
+	if (const std::string guards = describeGuards(session.blueprint()); !guards.empty() && !session.isHorde()) { // en las oleadas, van llegando
 		rules += " · " + guards;
 	}
 	if (session.hasCheated()) {
@@ -428,6 +455,10 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 	if (session.isVersus()) {
 		drawVersusClock(canvas, session);
 		drawHearts(canvas, session, right + 6);
+		return;
+	}
+	if (session.isHorde()) {
+		drawHearts(canvas, session, drawHordeStatus(canvas, session, right));
 		return;
 	}
 
@@ -600,7 +631,7 @@ void addGoal(std::vector<Label>& labels, const Session& session) {
 
 void addPartners(std::vector<Label>& labels, const Session& session, const std::vector<std::string>& names, double blend) {
 	for (int number = 0; number < session.playerCount(); ++number) {
-		if (number != session.watched() && !session.player(number).isGone) {
+		if (number != session.watched() && !session.player(number).isAway()) {
 			const Color3& own = palette::kPlayers[number];
 			labels.push_back({names[number], session.bodyAt(number, blend), {own[0], own[1], own[2]}});
 		}
@@ -785,7 +816,7 @@ std::array<std::string, 5> toolLabels(const Gamepad& gamepad, bool useGamepad) {
 
 void drawTools(Canvas& canvas, const Session& session, WallView view, const std::array<std::string, 5>& labels) {
 	std::vector<int> tools = {0, 1, 2, 3};
-	if (session.isVersus()) {
+	if (session.isArena()) {
 		std::erase(tools, 2); // no hay a dónde señalar
 	}
 	if (session.hasMask() || session.blueprint().hasItem(ItemKind::Mask)) { // la careta, solo donde la hay

@@ -32,6 +32,9 @@ public:
 	void reset(const Maze& layout);
 	// Aguanta un solo tiro. Muerta, se queda donde estaba.
 	void die();
+	// Lo mismo que hace su madre (guard.h): esperar fuera, y salir con ella en esa celda.
+	void hide();
+	void comeAt(const Maze& layout, int cell);
 	bool isAlive() const { return m_isAlive; }
 	double secondsDead() const { return m_dead; }
 

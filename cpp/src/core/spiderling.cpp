@@ -24,6 +24,7 @@ constexpr double kWarySeconds = 5;
 constexpr double kNestRadius = 0.32; // lo que se separa de su madre
 constexpr double kRushRadius = 0.2;	 // y del jugador al lanzarse: cada una le llega por un lado
 constexpr int kFleeSteps = 4;		 // lo lejos que huye
+constexpr double kLongAgo = 1e6;	 // la que aún no ha salido cuenta como muerta hace mucho
 constexpr double kLaneWidth = 0.16;	 // van en paralelo por el pasillo, a esta distancia unas de otras
 
 } // namespace
@@ -47,6 +48,18 @@ void Spiderling::reset(const Maze& layout) {
 void Spiderling::die() {
 	m_isAlive = false;
 	m_clingLeft = 0;
+}
+
+void Spiderling::hide() {
+	die();
+	m_dead = kLongAgo;
+}
+
+void Spiderling::comeAt(const Maze& layout, int cell) {
+	m_home = cell;
+	m_isAlive = true;
+	m_dead = 0;
+	reset(layout);
 }
 
 bool Spiderling::step(const Surroundings& around, double seconds) {

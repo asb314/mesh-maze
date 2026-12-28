@@ -174,7 +174,7 @@ void App::updateCompany(double seconds) {
 // Empieza en todos los ordenadores el mismo laberinto. No se graba, ni hay fantasma, ni valen los trucos.
 void App::beginTogether(const Company::SharedMaze& maze) {
 	if (!m_company->isHost()) {
-		m_origin = maze.rules.isVersus ? Origin::Arena : maze.level >= 0 ? Origin::Campaign : maze.isRandom ? Origin::Random : Origin::Own;
+		m_origin = maze.rules.mode == PartyMode::Versus ? Origin::Arena : maze.rules.mode == PartyMode::Horde ? Origin::Horde : maze.level >= 0 ? Origin::Campaign : maze.isRandom ? Origin::Random : Origin::Own;
 		m_levelIndex = maze.level;
 	}
 	m_ghost.reset();
@@ -186,6 +186,7 @@ void App::beginTogether(const Company::SharedMaze& maze) {
 // Lo que en una partida de una sola persona hace play(). Los pasos los da Lockstep, cuando sabe lo que hacen todas.
 void App::playTogether(double seconds) {
 	Lockstep& game = *m_company->game();
+	m_session->watch(game.me());
 	const bool wasFinished = m_session->isFinished();
 	const int made = game.made();
 	game.advance(*m_session, stepOrder(isInControl() ? readInput() : PlayerInput{}), seconds);
@@ -194,6 +195,8 @@ void App::playTogether(double seconds) {
 	playEvents(seconds);
 	if (m_session->isFinished() && !wasFinished) {
 		finishSession();
+	} else if (!m_session->isFinished()) {
+		watchPartner();
 	}
 }
 
@@ -278,22 +281,26 @@ void App::buildLobbyMenu() {
 	std::vector<MenuItem> items;
 	if (isTogether()) {
 		if (m_company->isHost()) {
-			PartyRules& rules = m_progress.party;
-			const auto flip = [this](bool PartyRules::* rule) {
-				return [this, rule](int) {
-					m_progress.party.*rule = !(m_progress.party.*rule);
-					save();
-					buildMenu();
-				};
-			};
-			if (rules.isVersus) {
+			const PartyRules& rules = m_progress.party;
+			if (rules.mode != PartyMode::Cooperative) {
 				items.push_back({tr("Choose the arena"), [this] { openArenas(); }});
 			} else {
 				items.push_back({tr("Choose the maze"), [this] { openScreen(Screen::Title); }});
 			}
-			items.push_back({tr("Mode"), {}, rules.isVersus ? tr("Deathmatch") : tr("Cooperative"), flip(&PartyRules::isVersus)});
-			if (!rules.isVersus) {
-				items.push_back({tr("Friendly fire"), {}, rules.hasFriendlyFire ? tr("Yes") : tr("No"), flip(&PartyRules::hasFriendlyFire)});
+			const char* modes[] = {tr("Cooperative"), tr("Deathmatch"), tr("Horde")};
+			static_assert(std::size(modes) == kPartyModeCount);
+			items.push_back({tr("Mode"), {}, modes[static_cast<int>(rules.mode)], [this](int step) {
+								 PartyMode& mode = m_progress.party.mode;
+								 mode = static_cast<PartyMode>((static_cast<int>(mode) + step + kPartyModeCount) % kPartyModeCount);
+								 save();
+								 buildMenu();
+							 }});
+			if (rules.mode != PartyMode::Versus) {
+				items.push_back({tr("Friendly fire"), {}, rules.hasFriendlyFire ? tr("Yes") : tr("No"), [this](int) {
+									 m_progress.party.hasFriendlyFire = !m_progress.party.hasFriendlyFire;
+									 save();
+									 buildMenu();
+								 }});
 			}
 		}
 		items.push_back(exchangeItem());
@@ -327,7 +334,7 @@ void App::buildTogetherTitleMenu() {
 
 // La partida no se para: las demás siguen.
 void App::buildTogetherPausedMenu() {
-	if (m_session->isVersus()) {
+	if (m_session->isArena()) {
 		buildVersusPausedMenu();
 		return;
 	}
@@ -346,7 +353,7 @@ void App::buildTogetherPausedMenu() {
 }
 
 void App::buildTogetherWonMenu() {
-	if (m_session->isVersus()) {
+	if (m_session->isArena()) {
 		buildVersusWonMenu();
 		return;
 	}
@@ -403,7 +410,7 @@ void App::drawCompany() {
 			tr("Up to four people in the same maze, each on their own computer, on the same network."),
 			tr("Keys, doors and crystals are for everybody. The maze ends when everybody is at the exit."),
 			tr("Mind where you shoot: you can hurt each other, too."),
-			tr("Or everybody against everybody, in arenas made for it: whoever creates the game chooses the mode."),
+			tr("Or everybody against everybody, or together against a horde: whoever creates the game chooses the mode."),
 		}
 	);
 	m_menu.placeRows(m_canvas.width() / 2, 312, 360);

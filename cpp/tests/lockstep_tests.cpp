@@ -179,7 +179,7 @@ TEST_CASE("Y tres, o cuatro") {
 }
 
 TEST_CASE("Todos contra todos, también con mala red: las mismas caídas y los mismos puntos en todas partes") {
-	const PartyRules rules = {.isVersus = true, .goal = 99, .round = 1};
+	const PartyRules rules = {.mode = PartyMode::Versus, .goal = 99, .round = 1};
 	int falls = 0;
 	for (const Arena& arena : listArenas()) {
 		CAPTURE(arena.id);

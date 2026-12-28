@@ -92,8 +92,9 @@ cpp/
 | `trig.h` | seno, coseno y arco tangente propios: dan lo mismo en cualquier ordenador, y por eso las reglas del juego no usan los de `<cmath>` |
 | `game_event.h` | `GameEvent`: lo que acaba de pasar, para que la app lo haga sonar o lo cuente |
 | `session.h` | `Session`: una partida, con un `Player` por persona y lo que es del laberinto: cristales, llaves, puertas, secretos, ventanas, vigilantes, arañas, personajes, barriles, reloj, pista, estrellas y medallas (`challenges`, los retos que hay; `medals`, los que no ha perdido) |
-| `versus.h` | todos contra todos: las reglas que elige quien crea la partida (`PartyRules`, que también lleva el fuego amigo), las caídas (`Fall`) y lo que tarda en volver cada cosa (`secondsToReturn`) |
-| `arena.h` | los laberintos para jugar todos contra todos: los hechos a mano (`listArenas`), al azar (`createRandomArena`) o a partir de cualquier nivel (`arenaOf`), y dónde se puede aparecer (`listSpots`) |
+| `versus.h` | cómo juegan varias personas (`PartyMode`), las reglas que elige quien crea la partida (`PartyRules`, que también lleva el fuego amigo y las oleadas), las caídas (`Fall`) y lo que tarda en volver cada cosa (`secondsToReturn`) |
+| `horde.h` | aguantar oleadas: quiénes vienen en cada una (`listWave`), cuántos a la vez, qué puntos dan y cómo se prepara la arena (`planOfHorde`). En `horde.cpp` está también lo que hace la `Session` |
+| `arena.h` | los laberintos para jugar todos contra todos y para aguantar oleadas: los hechos a mano (`listArenas`), al azar (`createRandomArena`) o a partir de cualquier nivel (`arenaOf`), y dónde se puede aparecer (`listSpots`) |
 | `arena_drawings.h` | los planos de las arenas hechas a mano, en el formato de los ficheros de nivel |
 | `hearing.h` | con qué fuerza llegan a cada oído los vigilantes, la salida, el suelo que quema, el agua tóxica, el gas, las fuentes, las lámparas y los cables rotos, y cuánto eco hay |
 | `score.h` | los puntos de una partida (`pointsOf`) y `ScoreTable`: los diez mejores de cada laberinto, con su nombre |
@@ -151,7 +152,8 @@ cpp/
 | `app/save_screens.cpp` | las partidas guardadas, en `App`: guardar (`saveGame`), la lista de diez y cargar; y la que se queda a medias al salir (`keepSession`, `resumeGame`) |
 | `app/company_screens.cpp` | jugar con otras personas, en `App`: crear una partida, unirse, probar la red (`drawNetworkTest`), esperar, y lo que cambia en la partida y en los menús (`updateCompany`, `playTogether`) |
 | `app/exchange_screens.cpp` | intercambiar niveles con quienes están en la partida, en `App`: elegir cuáles se ofrecen y ver los de las demás |
-| `app/versus_screens.cpp` | jugar todos contra todos, en `App`: elegir la arena, los puntos y el tiempo, y cómo ha quedado |
+| `app/versus_screens.cpp` | jugar todos contra todos, en `App`: elegir la arena (también para las oleadas), los puntos y el tiempo, y cómo ha quedado |
+| `app/horde_screens.cpp` | aguantar oleadas, en `App`: la pausa, el final, en qué tabla van los puntos (`hordeTable`) y lo que ve quien ha caído (`watchPartner`) |
 | `app/menu.h` | `Menu`: lista de opciones con teclado y ratón |
 | `app/editor_screen.h` | `EditorScreen`: la pantalla del editor, con sus botones (las cosas del suelo, en una rejilla de dibujos), el ratón y el teclado |
 | `app/plan_view.h` | `PlanView`: el plano de una planta, y qué celda hay bajo el ratón; lo usan el editor y el mapa |
@@ -162,7 +164,7 @@ cpp/
 | `app/scene_builder.h` | convierte la partida en una `Scene`, desde dentro o como mapa |
 | `app/hud.h` | marcador, teclas encendidas, barra de herramientas, armas y mira, y las etiquetas que señalan (`drawLabels`): la salida y los vigilantes, solo si se piden en las opciones, y las demás personas |
 | `app/marks.h` | dónde va cada etiqueta (la salida, los vigilantes y las personas con las que se juega) y hacia dónde señala su flecha, sin que se tapen (`placeMark`, `spreadMarks`) |
-| `app/versus_hud.h` | lo de un todos contra todos: los puntos, quién acaba de caer y la tabla del final |
+| `app/versus_hud.h` | lo de jugar varias personas en una arena: los puntos, quién acaba de caer y la tabla del final |
 | `app/notice_board.h` | `NoticeBoard`: los avisos de la partida (consejo, puerta cerrada, linterna, armas, barriles, trucos), cuánto duran y cuál va primero |
 | `app/palette.h` | los colores |
 | `app/script.h` | `Script`: jugar con un guion, para probar |
@@ -256,6 +258,12 @@ cpp/
   desaparece para todas y vuelve al rato (`Item::returnLeft`). El plano tiene que pasar antes por `arenaOf`, que le quita lo que solo vale jugando
   juntas. Tiene inicio y salida, porque un plano no puede ir sin ellos, pero no se usan ni se dibujan. Al dibujar, `addPlayers` esconde a quien
   está detrás de una pared: con la malla se vería.
+- Aguantar oleadas (`Session::isHorde`) también. Lo que comparten las dos maneras de jugar en una arena se pregunta con `isArena`. Los
+  vigilantes son siempre los mismos: `planOfHorde` pone todos los que pueden llegar a estar a la vez, esperan fuera (`Guard::hide`) y van
+  saliendo (`bringIn`, `Guard::comeAt`); el que cae deja su sitio a otro al cabo de un rato. Así, quien los dibuja o los oye no tiene que saber nada
+  de las oleadas. No hay refugio: a los laberintos por los que andan se les quita el inicio. Quien cae (`Player::isDown`) sigue en la lista, como quien se va,
+  hasta que acaba la oleada; las dos cosas se preguntan con `Player::isAway`. Cuántas oleadas son y el número de la partida van en la
+  grabación (`Recording::rules`).
 - `Session` tiene tres laberintos. `layout()`, con todas las puertas abiertas menos las secretas sin descubrir, que para
   todos son una pared: con él se mueven los vigilantes. `maze()`, por dónde puede pasar el jugador: faltan además los
   pasos cerrados con llave, y con él se buscan caminos. `walls()`, lo que hay en este instante: faltan también las

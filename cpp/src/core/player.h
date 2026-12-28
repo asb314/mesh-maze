@@ -29,6 +29,8 @@ inline constexpr int kMostHearts = kHearts + 1; // con el corazón extra; si lo 
 // en compañía es de todos: las llaves, las puertas, los cristales, el mapa, el reloj...
 struct Player {
 	bool isGone = false; // se ha ido: el laberinto sigue sin ella
+	bool isDown = false; // aguantando oleadas (horde.h), ha caído, y espera a la próxima
+	bool isAway() const { return isGone || isDown; }
 
 	// Dónde está. `previous` es donde estaba en el instante anterior.
 	Vec3 position = {0, 0, 0};
@@ -65,9 +67,12 @@ struct Player {
 	std::array<double, kPowerCount> powerLeft = {};
 	double truce = 0; // segundos que faltan para que otra persona pueda volver a herirla
 
-	// En un todos contra todos (versus.h).
+	// En una arena (versus.h y horde.h).
 	int points = 0;
 	int falls = 0;
+	double mercy = 0; // lo que queda de estar a salvo tras un golpe
+	int streak = 0; // los vigilantes que ha derribado seguidos, y lo que le queda para que valga el siguiente
+	double streakLeft = 0;
 	double shield = 0;						// segundos que le quedan a salvo, recién aparecida
 	int foe = -1;							// quién la ha herido, con qué, y cuánto le queda para que su caída sea cosa suya
 	ItemKind foeWeapon = ItemKind::Pistol;

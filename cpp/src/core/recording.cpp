@@ -66,6 +66,9 @@ std::optional<Recording> readTop(std::istream& lines) {
 			recording.player = value;
 		} else if (name == "source") {
 			recording.source = value;
+		} else if (name == "horde") {
+			recording.rules.mode = PartyMode::Horde;
+			number >> recording.rules.waves >> recording.rules.round;
 		}
 	}
 	return recording;
@@ -116,6 +119,9 @@ Order cheatsOrder(const Cheats& cheats) {
 }
 
 bool giveOrder(Session& session, const Order& order) {
+	if (session.isDown() && order.kind != Order::Kind::Step && order.kind != Order::Kind::Cheats && order.kind != Order::Kind::Check) {
+		return true; // quien ha caído no puede hacer nada
+	}
 	switch (order.kind) {
 	case Order::Kind::Step:
 		session.step(inputOf(order), kStepSeconds);
@@ -197,7 +203,11 @@ bool Recording::isTooLong() const {
 
 std::string Recording::toText() const {
 	std::ostringstream text;
-	text << kHeader << "\ntitle: " << title << "\ndate: " << date << "\nseconds: " << seconds << "\nstars: " << stars << '\n' << (player.empty() ? "" : "player: " + player + "\n") << (source.empty() ? "" : "source: " + source + "\n") << "orders\n";
+	text << kHeader << "\ntitle: " << title << "\ndate: " << date << "\nseconds: " << seconds << "\nstars: " << stars << '\n' << (player.empty() ? "" : "player: " + player + "\n") << (source.empty() ? "" : "source: " + source + "\n");
+	if (rules.mode == PartyMode::Horde) {
+		text << "horde: " << rules.waves << ' ' << rules.round << '\n';
+	}
+	text << "orders\n";
 	for (const Order& order : orders) {
 		const auto kind = static_cast<int>(order.kind);
 		text << kLetters[kind];

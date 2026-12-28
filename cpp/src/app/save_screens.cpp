@@ -72,13 +72,14 @@ std::string App::sourceOf() const {
 		return "own " + levelIdOf(m_session->blueprint());
 	case Origin::Test:
 	case Origin::Arena:
+	case Origin::Horde:
 		break;
 	}
 	return "";
 }
 
 bool App::canSaveGame() const {
-	return m_session && !m_replay && !isInCompany() && !m_session->isFinished() && m_origin != Origin::Test && !m_recording.isTooLong() && !m_savePath.empty();
+	return m_session && !m_replay && !isInCompany() && !m_session->isFinished() && m_origin != Origin::Test && m_origin != Origin::Horde && !m_recording.isTooLong() && !m_savePath.empty();
 }
 
 // La partida, como está ahora mismo.

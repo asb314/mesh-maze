@@ -524,7 +524,7 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor, cons
 		}
 	}
 
-	const auto isEnd = [&](int cell) { return isHere(cell) && !(marks.session && marks.session->isVersus()); }; // en un todos contra todos no hay inicio ni salida
+	const auto isEnd = [&](int cell) { return isHere(cell) && !(marks.session && marks.session->isArena()); }; // en una arena no hay inicio ni salida
 	if (isEnd(maze.start) && marks.session) {
 		// En la partida, un aro: con la flecha parecería el jugador.
 		const Rect box = middleOf(maze.start, 0.5f);

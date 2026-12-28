@@ -84,7 +84,7 @@ Hearing hearGuards(const Session& session) {
 
 Hearing hearExit(const Session& session) {
 	const Maze& maze = session.maze();
-	return session.isVersus() ? Hearing{} : hearPoint(session, maze, centerOf(maze.cellOf(session.goal())), kExitRange);
+	return session.isArena() ? Hearing{} : hearPoint(session, maze, centerOf(maze.cellOf(session.goal())), kExitRange);
 }
 
 Hearing hearFire(const Session& session) {

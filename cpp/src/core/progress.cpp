@@ -1,5 +1,7 @@
 #include "core/progress.h"
 
+#include "core/horde.h"
+
 #include "core/daily.h"
 #include "core/letters.h"
 #include "core/session.h"
@@ -200,7 +202,8 @@ std::string Progress::toText() const {
 		text << "partner " << partnerAddress << '\n';
 	}
 	text << "friendlyfire " << party.hasFriendlyFire << '\n';
-	text << "versus " << party.isVersus << ' ' << party.goal << ' ' << party.minutes << '\n';
+	text << "versus " << static_cast<int>(party.mode) << ' ' << party.goal << ' ' << party.minutes << '\n'; // el primero, cómo se juega
+	text << "waves " << party.waves << '\n';
 	text << "arena " << static_cast<int>(arenaSize) << ' ' << arena << '\n';
 	text << "language " << static_cast<int>(settings.language) << '\n';
 	text << "volume " << settings.volume << '\n';
@@ -315,9 +318,11 @@ Progress Progress::fromText(const std::string& text) {
 		} else if (name == "friendlyfire") {
 			progress.party.hasFriendlyFire = value != 0;
 		} else if (name == "versus" && values.size() >= 3) {
-			progress.party.isVersus = value != 0;
+			progress.party.mode = static_cast<PartyMode>(std::clamp(value, 0, kPartyModeCount - 1));
 			progress.party.goal = stepIn(kGoals, values[1], 0);
 			progress.party.minutes = stepIn(kMinutes, values[2], 0);
+		} else if (name == "waves") {
+			progress.party.waves = stepIn(kWaveChoices, value, 0);
 		} else if (name == "mouse") {
 			settings.mouseSpeed = std::clamp(value, 1, 10);
 		} else if (name == "invert") {

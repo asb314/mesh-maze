@@ -65,7 +65,7 @@ enum class Screen {
 	Lobby,		  // esperar a que entren, o a que se elija laberinto; también, por qué se ha cortado
 	Exchange,	  // los niveles que ofrecen las demás
 	Offering,	  // y elegir cuáles ofrecer
-	Arenas,		  // elegir dónde jugar todos contra todos, y a cuántos puntos
+	Arenas,		  // elegir dónde jugar todos contra todos o aguantar oleadas, y hasta cuándo
 };
 
 // De dónde ha salido el laberinto que se está jugando.
@@ -76,12 +76,13 @@ enum class Origin {
 	Own,
 	Test, // probar el nivel del editor
 	Arena, // todos contra todos, en red
+	Horde, // aguantar oleadas, a solas o en red
 };
 
 // Junta todas las piezas: recibe el teclado, el ratón y el mando, avanza la partida y manda dibujar.
-// Está en once ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), level_screens.cpp («Mis niveles»), replay_screens.cpp (las
+// Está en doce ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), level_screens.cpp («Mis niveles»), replay_screens.cpp (las
 // grabaciones), video_screens.cpp (pasarlas a vídeo), save_screens.cpp (las partidas guardadas), score_screens.cpp (los nombres y las puntuaciones) company_screens.cpp (jugar
-// con otras personas), exchange_screens.cpp (intercambiar niveles con ellas), versus_screens.cpp (jugar contra ellas) y graphics_screen.cpp (los ajustes de la pantalla). El editor de niveles va aparte, en EditorScreen.
+// con otras personas), exchange_screens.cpp (intercambiar niveles con ellas), versus_screens.cpp (jugar contra ellas), horde_screens.cpp (aguantar oleadas) y graphics_screen.cpp (los ajustes de la pantalla). El editor de niveles va aparte, en EditorScreen.
 class App {
 public:
 	// `savePath` es el fichero del progreso; los niveles propios van en una carpeta a su lado. Vacío, no se
@@ -349,6 +350,7 @@ private:
 	void drawOffering();
 
 	// versus_screens.cpp
+	PartyMode arenaMode() const;
 	std::vector<std::string> listArenaIds() const;
 	Blueprint createChosenArena() const;
 	void openArenas();
@@ -358,6 +360,17 @@ private:
 	void buildVersusWonMenu();
 	void drawArenas();
 	void drawVersusResult();
+
+	// horde_screens.cpp
+	std::string hordeTable() const;
+	static std::vector<std::pair<std::string, std::string>> listHordeTables();
+	Skill hordeSkill() const;
+	MenuItem hordeSkillItem();
+	void playHorde();
+	void watchPartner();
+	void buildHordePausedMenu();
+	void buildHordeWonMenu();
+	void drawHordeResult();
 
 	static constexpr int kFileColumns = 5; // las casillas de «Mis niveles» y de «Grabaciones»
 

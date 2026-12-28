@@ -82,7 +82,7 @@ TEST_CASE("Cualquier laberinto se puede preparar para jugar todos contra todos")
 		CHECK(std::none_of(arena.locks.begin(), arena.locks.end(), [](const LockPlan& lock) { return lock.hasDoor() || lock.hasKey(); }));
 		CHECK_FALSE(listSpots(arena).empty());
 		CHECK(writeBlueprint(arenaOf(arena)) == writeBlueprint(arena));
-		const Session session(arena, 4, {.isVersus = true});
+		const Session session(arena, 4, {.mode = PartyMode::Versus});
 		CHECK(session.player(0).cell != session.player(3).cell);
 	}
 }

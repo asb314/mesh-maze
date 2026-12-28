@@ -13,7 +13,7 @@ namespace meshmaze {
 
 namespace {
 
-constexpr int kVersion = 10;			   // hay que subirlo cuando cambien los mensajes, o las reglas entre varias personas
+constexpr int kVersion = 11;			   // hay que subirlo cuando cambien los mensajes, o las reglas entre varias personas
 constexpr int kCheckSteps = 60;		   // cada cuántos pasos se hace un resumen: dos por segundo
 constexpr std::size_t kKeptChecks = 16;
 constexpr int kMostAhead = 1000;	   // más pasos por delante no los puede llevar nadie: algo va mal
@@ -120,7 +120,7 @@ std::uint32_t digestOf(const Session& session) {
 	Digest digest;
 	for (int number = 0; number < session.playerCount(); ++number) {
 		const Player& player = session.player(number);
-		digest.add(player.isGone ? 1 : 0);
+		digest.add(player.isGone ? 1 : player.isDown ? 2 : 0);
 		digest.add(player.position);
 		digest.add(player.look.yaw);
 		digest.add(player.look.pitch);
@@ -154,6 +154,7 @@ std::uint32_t digestOf(const Session& session) {
 	digest.add(session.seconds());
 	digest.add(session.timesCaught());
 	digest.add(session.takenCount());
+	digest.add(session.wave());
 	return digest.value();
 }
 
@@ -167,7 +168,10 @@ std::uint32_t digestOfRules() {
 		trials.push_back({createBlueprint(campaignLevels()[number]), {}});
 	}
 	for (const Arena& arena : listArenas()) {
-		trials.push_back({createArena(arena), {.isVersus = true}});
+		trials.push_back({createArena(arena), {.mode = PartyMode::Versus}});
+	}
+	for (const Arena& arena : listArenas()) {
+		trials.push_back({createArena(arena), {.mode = PartyMode::Horde}});
 	}
 	Digest digest;
 	digest.add(kVersion);
@@ -176,7 +180,8 @@ std::uint32_t digestOfRules() {
 		Random random("rules-" + trial.plan.seed);
 		std::vector<PlayerInput> inputs(kMostPlayers);
 		Look turns[kMostPlayers];
-		for (int step = 0; step < 120 * 4; ++step) {
+		const int seconds = trial.rules.mode == PartyMode::Horde ? 10 : 4; // los primeros vigilantes tardan en salir
+		for (int step = 0; step < 120 * seconds; ++step) {
 			for (int who = 0; who < kMostPlayers; ++who) {
 				if (step % 30 == 0) {
 					inputs[who] = {random.next() < 0.85 ? 1.0 : -1.0, 0, random.next() < 0.3, random.next() < 0.2, random.next() < 0.3};

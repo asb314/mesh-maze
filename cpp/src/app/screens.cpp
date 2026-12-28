@@ -162,6 +162,7 @@ void App::buildMenu() {
 			skillItem(),
 			{tr("Random maze"), open(Screen::FreeMaze)},
 			{tr("Maze of the day"), [this] { startDailyMaze(); }},
+			{tr("Horde"), [this] { openArenas(); }},
 			{tr("Play together"), open(Screen::Company)},
 			ownLevelsItem(),
 			{tr("Recordings"), [this] {
@@ -304,6 +305,10 @@ void App::openAside(Screen screen) {
 void App::buildPausedMenu() {
 	if (isInCompany()) {
 		buildTogetherPausedMenu();
+		return;
+	}
+	if (m_origin == Origin::Horde) {
+		buildHordePausedMenu();
 		return;
 	}
 	std::vector<MenuItem> items = {
@@ -622,6 +627,10 @@ void App::buildWonMenu() {
 		buildTogetherWonMenu();
 		return;
 	}
+	if (m_origin == Origin::Horde) {
+		buildHordeWonMenu();
+		return;
+	}
 	std::vector<MenuItem> items;
 	if (m_origin == Origin::Test) {
 		items.push_back({tr("Back to the editor"), [this] { openScreen(Screen::Editor); }});
@@ -717,7 +726,7 @@ bool App::showsMazeAside() const {
 // Detrás de los menús gira un laberinto: el del nivel propio, el que llega de fuera, la grabación o la arena que se mira o, si no, uno cualquiera.
 void App::showBackdrop() {
 	if (m_screen == Screen::Arenas) {
-		m_backdrop = std::make_unique<Session>(createChosenArena(), 1, PartyRules{.isVersus = true});
+		m_backdrop = std::make_unique<Session>(createChosenArena(), 1, PartyRules{.mode = PartyMode::Versus});
 		return;
 	}
 	const LevelFile* file = m_screen == Screen::OwnLevel ? m_library.find(m_ownPath) : nullptr;
@@ -760,7 +769,7 @@ void App::drawScreen() {
 		drawHelp();
 		break;
 	case Screen::Won:
-		m_session->isVersus() ? drawVersusResult() : drawWon();
+		m_session->isHorde() ? drawHordeResult() : m_session->isVersus() ? drawVersusResult() : drawWon();
 		break;
 	case Screen::OwnLevels:
 		drawOwnLevels();
@@ -820,7 +829,7 @@ void App::drawScreen() {
 		if (isInCompany() && !isLeftAlone()) {
 			m_canvas.drawText(tr("The game goes on. Still playing: {}", listOthers()), 19, middle, 178, palette::kTextDim, Align::Center);
 		}
-		if (m_session->isVersus()) {
+		if (m_session->isArena() && isInCompany()) {
 			m_menu.placeRows(middle, drawStandings(m_canvas, *m_session, namesInGame(), 214) + 14, 360);
 			m_menu.drawRows(m_canvas);
 			break;
@@ -867,7 +876,7 @@ void App::drawTitle() {
 		subtitle = tr("You are playing with {}: choose a maze for everybody", listOthers());
 	}
 	m_canvas.drawText(subtitle, 22, middle, 152, palette::kTextDim, Align::Center);
-	m_menu.placeRows(middle, 206, 360, 626, 2);
+	m_menu.placeTwoColumns(middle, 206, 320, 626, 2);
 	const int last = static_cast<int>(m_menu.items().size()) - 1; // el nombre y las puntuaciones van abajo, uno al lado del otro
 	m_menu.place(last - 1, {middle - 245, 666, 240, 36});
 	m_menu.place(last, {middle + 5, 666, 240, 36});

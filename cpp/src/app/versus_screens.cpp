@@ -1,5 +1,5 @@
-// Jugar todos contra todos, en App: elegir la arena y lo que cambia en los menús. Las reglas están en core/versus.h, y las arenas, en
-// core/arena.h.
+// Jugar todos contra todos, en App: elegir la arena, también para aguantar oleadas (horde_screens.cpp), y lo que cambia en los menús. Las reglas
+// están en core/versus.h, y las arenas, en core/arena.h.
 #include "app/app.h"
 
 #include "app/hud.h"
@@ -16,8 +16,6 @@ namespace meshmaze {
 
 namespace {
 
-constexpr const char* kRandomArena = "random";
-
 // Un nivel propio se recuerda por el nombre de su fichero, que acaba en .txt: no se confunde con las demás.
 std::string fileNameOf(const LevelFile& file) {
 	return file.path.substr(file.path.find_last_of("/\\") + 1);
@@ -30,6 +28,11 @@ const char* nameArenaSize(ArenaSize size) {
 }
 
 } // namespace
+
+// A qué se va a jugar en la que se elija. A solas, no hay más que las oleadas.
+PartyMode App::arenaMode() const {
+	return isTogether() ? m_progress.party.mode : PartyMode::Horde;
+}
 
 // Entre cuáles se puede elegir: las hechas a mano, una al azar y los niveles propios.
 std::vector<std::string> App::listArenaIds() const {
@@ -69,9 +72,15 @@ void App::openArenas() {
 
 void App::startArena() {
 	save();
-	m_origin = Origin::Arena;
+	const bool isHorde = arenaMode() == PartyMode::Horde;
+	m_origin = isHorde ? Origin::Horde : Origin::Arena;
 	m_levelIndex = -1;
-	startSession(createChosenArena());
+	Blueprint arena = createChosenArena();
+	if (isHorde) {
+		arena.skill = hordeSkill();
+		arena.tip = kHordeTip;
+	}
+	startSession(arena);
 }
 
 void App::buildArenasMenu() {
@@ -100,8 +109,13 @@ void App::buildArenasMenu() {
 						 }});
 	}
 	const PartyRules& rules = m_progress.party;
-	items.push_back({tr("Points to win"), {}, std::to_string(rules.goal), turn(kGoals, &PartyRules::goal)});
-	items.push_back({tr("Time"), {}, rules.minutes > 0 ? tr("{} minutes", rules.minutes) : tr("No limit"), turn(kMinutes, &PartyRules::minutes)});
+	if (arenaMode() == PartyMode::Horde) {
+		items.push_back({tr("Waves"), {}, rules.waves > 0 ? std::to_string(rules.waves) : tr("Endless"), turn(kWaveChoices, &PartyRules::waves)});
+		items.push_back(hordeSkillItem());
+	} else {
+		items.push_back({tr("Points to win"), {}, std::to_string(rules.goal), turn(kGoals, &PartyRules::goal)});
+		items.push_back({tr("Time"), {}, rules.minutes > 0 ? tr("{} minutes", rules.minutes) : tr("No limit"), turn(kMinutes, &PartyRules::minutes)});
+	}
 	items.push_back({tr("Back"), [this] { goBack(); }});
 	m_menu.setItems(items);
 }
@@ -136,8 +150,10 @@ void App::buildVersusWonMenu() {
 
 void App::drawArenas() {
 	const float middle = m_canvas.width() / 2;
-	m_canvas.drawText(tr("Deathmatch"), 44, middle, 54, palette::kText, Align::Center);
-	m_canvas.drawText(tr("Bring someone down: one point. Fall by yourself: one point less."), 19, middle, 118, palette::kTextDim, Align::Center);
+	const bool isHorde = arenaMode() == PartyMode::Horde;
+	m_canvas.drawText(isHorde ? tr("Horde") : tr("Deathmatch"), 44, middle, 54, palette::kText, Align::Center);
+	const char* rule = isHorde ? tr("Wave after wave of guards, and a colossus every third one. How long can you hold out?") : tr("Bring someone down: one point. Fall by yourself: one point less.");
+	m_canvas.drawText(rule, 19, middle, 118, palette::kTextDim, Align::Center);
 	const float column = m_canvas.width() * 0.27f;
 	m_menu.placeRows(column, 190, 440);
 	m_menu.drawRows(m_canvas);
@@ -148,7 +164,7 @@ void App::drawArenas() {
 	const std::string facts = std::string(arena.gravity ? tr("With gravity") : tr("Flying")) + " · " + trCount(arena.layout.size[1], "1 floor", "{} floors");
 	m_canvas.drawText(tr(arena.name), 26, right, 180, palette::kGold, Align::Center);
 	m_canvas.drawText(facts, 17, right, 220, palette::kText, Align::Center);
-	const std::string tip = tr(arena.tip);
+	const std::string tip = tr(isHorde ? kHordeTip : arena.tip); // los de las arenas son para jugar todos contra todos
 	const float size = 17 * std::min(1.0f, room / m_canvas.textWidth(tip, 17)); // en una ventana estrecha, letra más pequeña
 	m_canvas.drawText(tip, size, right, 248, palette::kTextDim, Align::Center);
 }

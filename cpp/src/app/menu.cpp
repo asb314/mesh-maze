@@ -96,11 +96,12 @@ void Menu::placeRows(float centerX, float top, float width, float bottom, int lo
 	}
 }
 
-void Menu::placeTwoColumns(float centerX, float top, float width, float bottom) {
-	const int rows = (static_cast<int>(m_items.size()) + 1) / 2;
+void Menu::placeTwoColumns(float centerX, float top, float width, float bottom, int loose) {
+	const int count = static_cast<int>(m_items.size()) - loose;
+	const int rows = (count + 1) / 2;
 	const float step = std::min(kRowHeight + kGap, (bottom - top) / static_cast<float>(std::max(rows, 1)));
 	const float height = std::max(step - kGap, 0.86f * step); // si están apretadas, también con menos hueco entre ellas
-	for (int i = 0; i < static_cast<int>(m_items.size()); ++i) {
+	for (int i = 0; i < count; ++i) {
 		const float left = i < rows ? centerX - width - kGap / 2 : centerX + kGap / 2;
 		m_items[i].rect = {left, top + step * static_cast<float>(i % rows), width, height};
 	}

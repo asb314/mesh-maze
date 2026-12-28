@@ -11,6 +11,7 @@ namespace {
 // Celdas por segundo, sin contar la dificultad. El jugador vuela a 1,9 y anda a 1,7 (movement.cpp): corriendo se escapa.
 constexpr double kPatrolSpeed = 0.9;
 constexpr double kChaseSpeed = 1.4;
+constexpr double kClosest = 0.9 * kGuardReach; // hasta dónde se acerca a quien persigue
 // Al descubrir al jugador se queda quieto un momento: es la ocasión de echar a correr.
 constexpr double kAlertPause = 0.6;
 // Al dejar de verlo aún lo sigue este tiempo: un par de esquinas.
@@ -23,6 +24,7 @@ constexpr double kSearchSpeed = 1.2;
 constexpr double kSearchPause = 1.6; // y al llegar, busca un poco
 constexpr double kSpotPause = 0.7;	 // en cada sitio, si tiene varios en los que mirar
 constexpr double kFallSpeed = 1.5;
+constexpr double kLongAgo = 1e6; // el que aún no ha salido cuenta como caído hace mucho
 // Un tirador se para a apuntar, y brilla: da tiempo a apartarse. Más cerca de esto no dispara: va a por el jugador.
 constexpr double kAimSeconds = 0.7;
 constexpr double kReloadSeconds = 1.8;
@@ -109,6 +111,17 @@ void Guard::rise(const Maze& maze) {
 	reset(maze);
 }
 
+void Guard::hide() {
+	m_health = 0;
+	m_dead = kLongAgo;
+}
+
+void Guard::comeAt(const Maze& maze, int cell) {
+	m_home = cell;
+	m_zone = {cell};
+	rise(maze);
+}
+
 // Vuelve a su ronda.
 void Guard::calmDown() {
 	m_target = m_home;
@@ -135,6 +148,13 @@ void Guard::hear(const Maze& layout, int cell) {
 		m_isCutting = false;
 		m_isLooking = false;
 		m_pause = kHearingPause;
+	}
+}
+
+void Guard::seek(const Maze& layout, int cell) {
+	if (goTo(layout, cell)) {
+		m_isCutting = false;
+		m_isLooking = false;
 	}
 }
 
@@ -339,7 +359,9 @@ bool Guard::aim(const Vec3& prey, bool isInView, double seconds) {
 // Va detrás del jugador o, si no lo persigue, sigue con su ronda.
 void Guard::move(const Maze& layout, bool gravity, const Vec3& player, double seconds) {
 	if (isChasing()) {
-		m_traveler.moveTo(layout, gravity, layout.indexAt(player), player, chaseSpeed() * seconds, 0, true);
+		if (length(player - position()) > kClosest) { // si no le puede hacer nada (acaba de recibir otro golpe, o con trucos), no se le mete encima
+			m_traveler.moveTo(layout, gravity, layout.indexAt(player), player, chaseSpeed() * seconds, 0, true);
+		}
 		return;
 	}
 	const Vec3 goal = centerOf(layout.cellOf(m_target));

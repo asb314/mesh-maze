@@ -31,7 +31,7 @@ Blueprint createCorridor(const std::vector<ItemPlan>& items = {}) {
 }
 
 Session createMatch(const Blueprint& plan, int players = 2, PartyRules rules = {}) {
-	rules.isVersus = true;
+	rules.mode = PartyMode::Versus;
 	return Session(plan, players, rules);
 }
 
@@ -85,7 +85,7 @@ TEST_CASE("Todos contra todos: se empieza lejos, con una pistola y a salvo un mo
 	CHECK(session.hasHearts());
 	for (int who = 0; who < 3; ++who) {
 		const Player& player = session.player(who);
-		CHECK(player.hearts == kVersusHearts);
+		CHECK(player.hearts == kArenaHearts);
 		CHECK(player.hasWeapon[static_cast<int>(Weapon::Pistol)]);
 		CHECK(player.ammo[static_cast<int>(Weapon::Pistol)] == 20);
 		CHECK(player.shield > 0);
@@ -103,7 +103,7 @@ TEST_CASE("Quien derriba a otra persona gana un punto, y ella vuelve en otro sit
 	CHECK(session.player(0).falls == 0);
 	const Player& victim = session.player(1);
 	CHECK(victim.points == 0);
-	CHECK(victim.hearts == kVersusHearts);
+	CHECK(victim.hearts == kArenaHearts);
 	CHECK_FALSE(victim.hasWeapon[static_cast<int>(Weapon::Shotgun)]);
 	CHECK(std::abs(victim.cell - session.player(0).cell) >= 4);
 	CHECK(count(session, 0, GameEvent::PartnerDowned) == 1);
@@ -140,7 +140,7 @@ TEST_CASE("Las armas quitan según lo que pesan") {
 			session.step({1, 0, false, false}, kFrame);
 		}
 		fire(session);
-		return kVersusHearts - session.player(1).hearts;
+		return kArenaHearts - session.player(1).hearts;
 	};
 	CHECK(heartsLost(ItemKind::Medikit) == 1); // la pistola del principio
 	CHECK(heartsLost(ItemKind::Axe) == 2);
@@ -193,7 +193,7 @@ TEST_CASE("Si la remata el fuego poco después, el punto es de quien la hirió")
 		Session session = createMatch(plan);
 		face(session, 2, 4);
 		fire(session);
-		REQUIRE(session.player(1).hearts == kVersusHearts - 1);
+		REQUIRE(session.player(1).hearts == kArenaHearts - 1);
 		wait(session, isRecent ? 0 : kBlameSeconds);
 		session.watch(1);
 		while (session.player(1).hearts > 0 && session.player(1).cell < 5) {
@@ -279,9 +279,9 @@ TEST_CASE("Todos contra todos no hay salida ni inicio que proteja, y la mira avi
 	face(session, 1, 0);
 	CHECK(session.isOnTarget());
 	fire(session);
-	CHECK(session.player(1).hearts == kVersusHearts - 1);
+	CHECK(session.player(1).hearts == kArenaHearts - 1);
 	wait(session, 2);
-	CHECK(session.player(1).hearts == kVersusHearts - 1); // ni cura
+	CHECK(session.player(1).hearts == kArenaHearts - 1); // ni cura
 	REQUIRE(send(session, 1, 11));
 	REQUIRE(send(session, 0, 11));
 	wait(session, 0.5);

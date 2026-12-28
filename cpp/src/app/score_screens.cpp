@@ -39,6 +39,8 @@ std::string App::scoreMaze() const {
 		return dailyMaze(m_day);
 	case Origin::Own:
 		return levelIdOf(m_session->blueprint());
+	case Origin::Horde:
+		return hordeTable();
 	case Origin::Random:
 	case Origin::Test:
 	case Origin::Arena:
@@ -52,7 +54,7 @@ void App::openResult() {
 	m_newScore.reset();
 	if (const std::string maze = scoreMaze(); !maze.empty() && !m_session->hasCheated()) {
 		const Score score = {m_progress.player, pointsOf(*m_session, challengesHere() & m_session->medals()), m_session->seconds(), m_session->blueprint().skill, today()};
-		if (m_scores.placeOf(maze, score) >= 0) {
+		if (score.points > 0 && m_scores.placeOf(maze, score) >= 0) {
 			m_newScore = score;
 		}
 	}
@@ -184,6 +186,9 @@ std::vector<std::string> App::listScoreMazes() const {
 		add(level.id);
 	}
 	add(dailyMaze(today()));
+	for (const auto& [table, name] : listHordeTables()) {
+		add(table);
+	}
 	if (m_session) {
 		add(scoreMaze()); // la de uno propio, si se viene de acabarlo
 	}
@@ -199,7 +204,12 @@ std::string App::nameScoreMaze(const std::string& maze) const {
 	if (maze.empty()) {
 		return tr("All");
 	}
-	const bool isOwn = m_session && m_origin == Origin::Own && maze == scoreMaze();
+	for (const auto& [table, name] : listHordeTables()) {
+		if (table == maze) {
+			return name;
+		}
+	}
+	const bool isOwn = m_session && (m_origin == Origin::Own || m_origin == Origin::Horde) && maze == scoreMaze();
 	return isOwn ? m_session->blueprint().name : tr("Maze of the day");
 }
 

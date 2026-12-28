@@ -61,8 +61,13 @@ public:
 	void reset(const Maze& maze);
 	// El que había caído se levanta en su sitio, como nuevo.
 	void rise(const Maze& maze);
+	// Aguantando oleadas (horde.h), espera fuera hasta que le toca; y entonces sale en esa celda, que pasa a ser su sitio.
+	void hide();
+	void comeAt(const Maze& maze, int cell);
 	// Ha oído un disparo en esa celda: si no tiene nada mejor que hacer, va a ver.
 	void hear(const Maze& layout, int cell);
+	// Sabe que hay alguien en esa celda y va hacia allí, sin pararse a escuchar.
+	void seek(const Maze& layout, int cell);
 	// Un cazador va a esa celda, a esperar al jugador. Si ya lo ve, prefiere ir a por él.
 	void intercept(const Maze& layout, int cell);
 	// ¿Acaba de perder al jugador, o de llegar a donde lo oyó y no lo ha visto? Devuelve en qué celda, o -1. Solo lo dice una vez.

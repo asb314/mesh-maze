@@ -23,7 +23,8 @@ struct Score {
 
 inline constexpr int kMostScores = 10; // en la tabla de cada laberinto
 
-// Los de una partida acabada sin trucos. `medals`, los retos que ha ganado de los que cuentan ahí.
+// Los de una partida acabada sin trucos. `medals`, los retos que ha ganado de los que cuentan ahí. Aguantando oleadas, los que se han ganado
+// en ella (horde.h).
 int pointsOf(const Session& session, unsigned medals);
 
 // Las tablas de todos los laberintos. Se guardan en un texto, con una línea por puntuación:

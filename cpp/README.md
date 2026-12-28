@@ -2,8 +2,8 @@
 
 The full game, for one person or [up to four over the network](#playing-together): 3D mazes with corridors in all six directions. It has 92 mazes in [levels](#levels-and-mazes) of ten, with three
 stars each, sixty-nine of them drawn by hand; four difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
-[scores with your name](#names-and-scores), up to four people on the same network, [together](#playing-together) or
-[against each other](#deathmatch), and a level editor. It grew out of the [web version](../README.md), which stays separate as a prototype.
+[scores with your name](#names-and-scores), [waves of guards](#horde) to hold out against, up to four people on the same network,
+[together](#playing-together) or [against each other](#deathmatch), and a level editor. It grew out of the [web version](../README.md), which stays separate as a prototype.
 
 The game starts in English. For Spanish: "Options" → "Language".
 
@@ -160,6 +160,7 @@ In Calm it all counts half; in Stroll, a quarter; and in Nightmare, half as much
 - The stars, the best times and the levels that are open belong to everyone who plays here, not to each name.
 - There are tables for the mazes of the game, the maze of the day (only the last day played) and your own levels. Random mazes give points, but
   they have no table, because each one is different. With [cheats](#cheats) there are no points.
+- [Horde](#horde) has a table for each arena, and counts its points in its own way.
 
 They are in `scores.txt`, next to the progress, with one line for each score. How they are counted is in `src/core/score.cpp`, and the
 screens, in `src/app/score_screens.cpp`.
@@ -388,7 +389,7 @@ Up to four people, as in DOOM, can play the same maze, each on their own compute
 2. The others choose "Play together" → "Join a game", and then the game, which appears with the name of whoever created it and how many
    people there are. If it does not appear, "Type the address" asks for the one that the first computer shows.
 3. The person who created the game sees who has joined, and chooses the mazes, from the usual menu. All of them are open, and the random
-   ones and your own levels will do too. Or, with "Mode", they change to a [deathmatch](#deathmatch).
+   ones and your own levels will do too. Or, with "Mode", they change to a [deathmatch](#deathmatch) or to a [horde](#horde).
 
 While you wait, "Exchange levels" lets each person offer up to ten of [their own](#my-levels) and keep the ones they like from the others. Choosing
 one shows it before you save it. They are there until whoever offers them leaves.
@@ -488,6 +489,47 @@ have no weapons, some are put in. Everything else stays: water, fire, traps, tel
 None of the arenas in the table has a dead end: it would be a trap for whoever runs away. The best weapon is where you can be reached from
 every side, and you come back [apart from the others and out of their sight](https://developer.valvesoftware.com/wiki/Deathmatch_Map_Design_Theory).
 The points are [those of DOOM](https://doomwiki.org/wiki/Deathmatch). The rules are in `src/core/versus.h`, and the arenas in `src/core/arena.h`.
+
+### Horde
+
+Wave after wave of guards, and you hold out as long as you can, as in the Horde Mode that Quake got in 2021. It is played in
+[the same arenas](#deathmatch), your own levels included, alone or with up to three more people:
+
+- Alone: "Horde", in the main menu.
+- In company: whoever created the game changes "Mode" to "Horde" in the waiting room.
+
+Before you begin you choose the arena, the difficulty and how many waves you have to hold out: 3, 6, 9 or endless.
+
+- Each wave brings more guards, and up to the fifth, a new kind: the plain ones, [shooters, hunters](#shooters-and-hunters),
+  [flyers](#flyers) and [spiders](#spiders). Every third wave brings [a colossus](#the-colossus); from the twelfth, two. With more people,
+  more guards come. They appear one by one, far from you and where nobody sees them, and they know where you are.
+- You have five hearts and a pistol. Here a guard does not catch you: it takes one heart, or two if it is a colossus, and for a second
+  nothing else can touch you.
+- What you pick up comes back after a while, as in a deathmatch, and everything at the end of each wave. The plasma rifle and the
+  rocket launcher are not there at first: each colossus lets one out when it falls.
+- Guards drop ammunition. You can carry up to five times what each weapon comes with.
+- The map shows where they all are, so that you do not spend ages looking for the last one.
+- Between waves there are ten seconds to stock up.
+- Whoever falls in company waits for the next wave, seeing what somebody else sees, and comes back next to those who are still standing. It
+  is over when nobody is.
+
+| | Points |
+|---|---|
+| A plain guard | 10 |
+| A shooter or a hunter | 15 |
+| A flyer | 20 |
+| A spider | 25 |
+| A colossus | 100 |
+| Holding out a wave | 20 for the first one, 40 for the second, 60 for the third... |
+
+If you bring down another one within three seconds, it counts double; the next one, three times, and so on up to five. The points go to whoever hurt it last.
+
+Alone, the ten best of each arena are in "Best scores", and you can watch and save the run like [any other](#recordings). It cannot be
+[left half-way](#saved-games). In company the friendly fire is up to you. Stroll would leave the arena empty, so it is played as Calm; and in
+Nightmare the fallen do not get up.
+
+The nine waves take about five minutes. In Normal, a simulated player with an ordinary aim held them out in 15 of 60 tries in "The ring", 29 in
+"The rooftop", 23 in "The baths" and none in "The foundry", the hardest one. The rules are in `src/core/horde.h`.
 
 ### The level editor
 
@@ -1666,7 +1708,7 @@ to be installed. The version is in the first lines of `CMakeLists.txt`.
 2. `src/core/blueprint.h`: the plan of a level, everything that exists before you start playing.
 3. `src/core/session.cpp`: what happens during a run.
 4. `src/app/app.cpp`: how it all comes together in each frame.
-5. `src/net/lockstep.h`: how several computers play the same game. And `src/core/versus.h`: how they play against each other.
+5. `src/net/lockstep.h`: how several computers play the same game. And `src/core/versus.h` and `src/core/horde.h`: how they play in the arenas.
 6. `src/core/editor.cpp`: what each editor tool does.
 7. `src/render/shaders.h`: how the walls are painted. It is the most technical part.
 

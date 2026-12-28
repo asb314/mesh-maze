@@ -65,6 +65,8 @@ std::string describeEnd(Harm harm, const std::string& partner) {
 
 std::string describeHurt(Harm harm, int hearts, const std::string& partner) {
 	switch (harm) {
+	case Harm::Guard:
+		return trCount(hearts, "A guard has hit you! You have 1 heart left", "A guard has hit you! You have {} hearts left");
 	case Harm::Partner:
 		return tr("{} has hit you!", partner) + " " + trCount(hearts, "You have 1 heart left", "You have {} hearts left");
 	case Harm::Blast:
@@ -111,8 +113,8 @@ std::string describeWeapon(Weapon weapon) {
 	}
 }
 
-// Lo que en un todos contra todos se cuenta de otra manera: ni hay vigilantes, ni nada se acaba para siempre.
-std::string describeInVersus(ItemKind kind) {
+// Lo que en una arena se cuenta de otra manera: nada se acaba para siempre.
+std::string describeInArena(ItemKind kind) {
 	switch (kind) {
 	case ItemKind::Invisibility:
 		return tr("You are hard to see for a while");
@@ -422,6 +424,10 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("The alarm! Every guard is coming to where the camera sees you"), m_alarmLeft);
 	} else if (m_spottedLeft > 0) {
 		show(tr("A camera sees you! Get out of its way before it raises the alarm"), m_spottedLeft);
+	} else if (m_bossLeft > 0 && session.isHorde() && session.released()) {
+		show(session.released() == ItemKind::Plasma ? tr("The colossus has fallen! There is a plasma rifle in the arena now") : tr("The colossus has fallen! There is a rocket launcher in the arena now"), m_bossLeft);
+	} else if (m_bossLeft > 0 && session.isHorde()) {
+		show(tr("The colossus has fallen!"), m_bossLeft);
 	} else if (m_bossLeft > 0) {
 		show(session.isExitClosed() ? tr("The colossus has fallen!") : tr("The colossus has fallen! The exit is open"), m_bossLeft);
 	} else if (m_secretLeft > 0) {
@@ -431,7 +437,7 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 	} else if (m_itemLeft > 0 && m_item == ItemKind::Survivor && !session.needsRescue()) {
 		show(tr("Everybody is with you: the exit is open"), m_itemLeft);
 	} else if (m_itemLeft > 0) {
-		const std::string text = session.isVersus() ? describeInVersus(m_item) : "";
+		const std::string text = session.isArena() ? describeInArena(m_item) : "";
 		show(text.empty() ? describeItem(m_item) : text, m_itemLeft);
 	} else if (m_leftLeft > 0) {
 		show(tr("You don't need it now: it stays here for later"), m_leftLeft);

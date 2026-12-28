@@ -50,27 +50,33 @@ bool takeNames(ByteReader& bytes, std::vector<std::string>& names, int& place) {
 // Cómo se juega. La ronda no hace falta: ya va en el mensaje.
 constexpr std::uint8_t kFriendlyFireBit = 1;
 constexpr std::uint8_t kVersusBit = 2;
+constexpr std::uint8_t kHordeBit = 4;
 constexpr std::uint64_t kMostGoal = 99;
 constexpr std::uint64_t kMostMinutes = 60;
+constexpr std::uint64_t kMostWaves = 99;
 
 void addRules(ByteWriter& bytes, const PartyRules& rules) {
-	bytes.add(static_cast<std::uint8_t>((rules.hasFriendlyFire ? kFriendlyFireBit : 0) | (rules.isVersus ? kVersusBit : 0)));
+	const int mode = rules.mode == PartyMode::Versus ? kVersusBit : rules.mode == PartyMode::Horde ? kHordeBit : 0;
+	bytes.add(static_cast<std::uint8_t>((rules.hasFriendlyFire ? kFriendlyFireBit : 0) | mode));
 	bytes.addNumber(static_cast<std::uint64_t>(rules.goal));
 	bytes.addNumber(static_cast<std::uint64_t>(rules.minutes));
+	bytes.addNumber(static_cast<std::uint64_t>(rules.waves));
 }
 
 // Devuelve false si no puede ser.
 bool takeRules(ByteReader& bytes, PartyRules& rules) {
 	const std::uint8_t bits = bytes.take();
 	rules.hasFriendlyFire = (bits & kFriendlyFireBit) != 0;
-	rules.isVersus = (bits & kVersusBit) != 0;
+	rules.mode = (bits & kVersusBit) != 0 ? PartyMode::Versus : (bits & kHordeBit) != 0 ? PartyMode::Horde : PartyMode::Cooperative;
 	const std::uint64_t goal = bytes.takeNumber();
 	const std::uint64_t minutes = bytes.takeNumber();
-	if (goal < 1 || goal > kMostGoal || minutes > kMostMinutes) {
+	const std::uint64_t waves = bytes.takeNumber();
+	if (goal < 1 || goal > kMostGoal || minutes > kMostMinutes || waves > kMostWaves) {
 		return false;
 	}
 	rules.goal = static_cast<int>(goal);
 	rules.minutes = static_cast<int>(minutes);
+	rules.waves = static_cast<int>(waves);
 	return bytes.isFine();
 }
 

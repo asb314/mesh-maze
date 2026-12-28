@@ -38,7 +38,7 @@ public:
 	// Reparten las opciones por la pantalla, centradas en `centerX`. Las `loose` últimas se colocan aparte, con `place`.
 	void placeRows(float centerX, float top, float width, float bottom = Canvas::kHeight - 8, int loose = 0);
 	// Lo mismo, en dos columnas; se recorren enteras, primero una y luego la otra.
-	void placeTwoColumns(float centerX, float top, float width, float bottom = Canvas::kHeight - 8);
+	void placeTwoColumns(float centerX, float top, float width, float bottom = Canvas::kHeight - 8, int loose = 0);
 	void placeCards(float centerX, float top, float cardWidth, float cardHeight);
 	void place(int index, const Rect& rect) { m_items[index].rect = rect; } // una suelta
 	void drawRows(Canvas& canvas) const;

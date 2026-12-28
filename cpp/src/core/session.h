@@ -16,6 +16,7 @@
 #include "core/guard.h"
 #include "core/level.h"
 #include "core/hoist.h"
+#include "core/horde.h"
 #include "core/raft.h"
 #include "core/lift.h"
 #include "core/lock.h"
@@ -64,7 +65,8 @@ struct Item {
 	int cell = 0;
 	Vec3 position; // en medio de su celda o, si estaba dentro de una caja, donde ha caído
 	unsigned takenBy = 0; // quién lo ha cogido ya, un bit cada persona (ver Session::hasTaken)
-	bool isLoose = false; // estaba dentro de una caja, o la ha soltado alguien: en un todos contra todos, no vuelve a salir
+	bool isLoose = false; // estaba dentro de una caja, o la ha soltado alguien: en una arena, no vuelve a salir
+	bool isSealed = false; // la guarda un coloso: hasta que caiga, no está (horde.h)
 	bool isHalf = false;  // munición de un vigilante: media caja
 	double returnLeft = 0; // y lo demás, sí: los segundos que faltan
 };
@@ -85,7 +87,7 @@ inline constexpr double kDrawSeconds = 0.3;	 // lo que se tarda en sacar otra ar
 class Session {
 public:
 	// `players` es cuántas personas juegan a la vez. Lo normal es que jueguen juntas: la salida es para cuando han llegado todas. Todas contra
-	// todas no hay salida, y se gana por puntos (versus.h).
+	// todas no hay salida, y se gana por puntos (versus.h). Y aguantando oleadas (horde.h), tampoco.
 	explicit Session(const Blueprint& plan, int players = 1, const PartyRules& rules = {});
 	explicit Session(const Level& level) : Session(createBlueprint(level)) {}
 
@@ -106,7 +108,7 @@ public:
 	const PartyRules& rules() const { return m_rules; }
 
 	// Lo de un todos contra todos.
-	bool isVersus() const { return m_rules.isVersus; }
+	bool isVersus() const { return m_rules.mode == PartyMode::Versus; }
 	// Cuáles son las personas, de la que va primera a la última. Con los mismos puntos, antes la que menos ha caído; las que se han ido, al final.
 	std::vector<int> standings() const;
 	// ¿Van las dos primeras con los mismos puntos? Entonces, al acabarse el tiempo, se sigue.
@@ -114,6 +116,19 @@ public:
 	double secondsLeft() const { return std::max(0.0, 60.0 * m_rules.minutes - m_seconds); }
 	bool isSuddenDeath() const { return isVersus() && m_rules.minutes > 0 && secondsLeft() <= 0 && !m_finished; }
 	const std::vector<Fall>& falls() const { return m_falls; } // las últimas
+
+	// Lo de aguantar oleadas (horde.h).
+	bool isHorde() const { return m_rules.mode == PartyMode::Horde; }
+	int wave() const { return m_wave; }				// por cuál va; 0, antes de la primera
+	double breakLeft() const { return m_breakLeft; } // segundos hasta la próxima, si no hay ninguna en marcha
+	int enemiesLeft() const;						// de esta oleada: los que están y los que faltan por salir
+	bool hasHeldOut() const { return m_hasHeldOut; } // ha acabado, y ha aguantado todas
+	std::optional<ItemKind> released() const { return m_released; } // el arma que ha dejado libre el último coloso
+	bool isDown() const { return me().isDown; }
+	// ¿Se ve aún a ese vigilante? Los que caen desaparecen al cabo de un rato.
+	bool isInSight(const Guard& guard) const { return !isHorde() || guard.isAlive() || guard.secondsDead() < kHordeCorpseSeconds; }
+	// De una manera o de la otra: ni inicio, ni salida, ni camino que buscar. El laberinto se conoce desde el principio, y lo que se coge vuelve.
+	bool isArena() const { return isVersus() || isHorde(); }
 
 	// ¿Está en la salida, esperando a que lleguen los demás? Ahí no le pasa nada.
 	bool isWaiting() const { return playerCount() > 1 && me().isAtExit && !isExitClosed(); }
@@ -174,7 +189,7 @@ public:
 	int hearts() const { return me().hearts; }
 	bool hasHearts() const { return m_hasHearts || me().hearts > fullHearts(); }
 	// Con los que empieza, según la dificultad, y los que puede llegar a tener.
-	int fullHearts() const { return isVersus() ? kVersusHearts : m_traits.hearts; }
+	int fullHearts() const { return isArena() ? kArenaHearts : m_traits.hearts; }
 	int mostHearts() const { return fullHearts() + 1; }
 	// Lleva una armadura: el próximo golpe se lo lleva ella.
 	bool hasArmor() const { return me().hasArmor; }
@@ -267,7 +282,7 @@ public:
 	bool isInFog() const { return m_blueprint.isMisty(me().cell); }
 	const std::vector<Item>& items() const { return m_items; }
 	// ¿Lo ha cogido ya? Casi todo hay para cada persona: lo que coge una, las demás lo siguen teniendo en su sitio.
-	bool hasTaken(const Item& item) const { return (item.takenBy >> m_who & 1) != 0; }
+	bool hasTaken(const Item& item) const { return item.isSealed || (item.takenBy >> m_who & 1) != 0; }
 	const std::vector<Barrel>& barrels() const { return m_barrels; }
 	// Los jarrones, las cajas, los barriles de adorno y los espejos, que también se rompen.
 	const std::vector<FragileProp>& fragileProps() const { return m_fragileProps; }
@@ -375,10 +390,13 @@ private:
 	Player newcomer() const;
 	void standAt(int cell);
 	void standAtStart();
+	int chooseSpot(const Maze& maze, int placed, double leastPart, int except = -1);
 	void appear(int placed);
 	void fall(GameEvent reason);
 	void blame(int culprit, ItemKind weapon);
-	void stepVersus(double seconds);
+	void stepArena(double seconds);
+	int presentCount() const;
+	void stepVersus();
 	void leaveWalls();
 	void lookAtOpening();
 	void move(const PlayerInput& input, double seconds);
@@ -440,8 +458,24 @@ private:
 	void stepSpiderlings(double seconds);
 	void sendToStart(GameEvent reason);
 	void releaseHunters();
+	void releaseSpiderlings();
+	// Estas, en horde.cpp.
+	void startHorde();
+	void stepHorde(double seconds);
+	void startWave();
+	void endWave();
+	void sendEnemies(double seconds);
+	void bringIn(std::size_t number);
+	void seekPeople(double seconds);
+	void rewardFall(std::size_t number);
+	void noteWound(std::size_t guard, int shooter);
+	void addAmmo(Weapon weapon, int count);
+	void releaseWeapon();
+	void dropOut(GameEvent reason);
+	void appearBeside(int partner);
+	std::size_t firstDaughterOf(std::size_t spider) const;
 	bool isUntouchable() const { return m_cheats.has(Cheat::God) || m_cheats.has(Cheat::Flight); }
-	bool isSafe() const { return (!isVersus() && me().cell == m_maze.start) || me().shield > 0 || isUntouchable() || isWaiting(); }
+	bool isSafe() const { return (!isArena() && me().cell == m_maze.start) || me().shield > 0 || me().mercy > 0 || isUntouchable() || isWaiting(); }
 	void shoot();
 	void launch(Weapon weapon);
 	void smash(const Missile& bottle, int target);
@@ -474,7 +508,7 @@ private:
 	Light lightHere() const { return m_lights[me().cell]; }
 
 	PartyRules m_rules;
-	Random m_luck; // en un todos contra todos, para elegir dónde se aparece; en lo demás, nada depende de la suerte
+	Random m_luck; // en una arena, para elegir dónde se aparece; en lo demás, nada depende de la suerte
 	Blueprint m_blueprint;
 	SkillTraits m_traits;
 	Maze m_layout;
@@ -490,8 +524,17 @@ private:
 	double m_age = 0; // segundos desde que empezó, también antes de que eche a andar
 	std::vector<Player> m_players;
 	int m_who = 0; // a cuál se mira
-	std::vector<int> m_spots; // en qué celdas se puede aparecer, en un todos contra todos
+	std::vector<int> m_spots; // en qué celdas se puede aparecer, en una arena
 	std::vector<Fall> m_falls;
+	int m_wave = 0;
+	double m_breakLeft = 0;
+	std::vector<GuardKind> m_queue; // los que faltan por salir
+	double m_comeWait = 0;			// lo que falta para que salga el siguiente
+	double m_seekWait = 0;			// y para que vuelvan a fijarse en dónde está la gente
+	std::vector<int> m_wounders;	// quién ha sido la última persona que ha herido a cada uno, o -1
+	int m_kills = 0;
+	bool m_hasHeldOut = false;
+	std::optional<ItemKind> m_released;
 	std::vector<Lock> m_locks;
 	std::vector<Door> m_doors;
 	std::vector<Secret> m_secrets;

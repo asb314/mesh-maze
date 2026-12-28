@@ -58,7 +58,7 @@ bool showEveryCell(int) {
 
 // La salida. Mientras falta el ídolo, o queda en pie un jefe, está cerrada: apagada, quieta y sin la gema de dentro.
 void addExit(Scene& scene, const Session& session, double time) {
-	if (session.isVersus()) {
+	if (session.isArena()) {
 		return; // no hay
 	}
 	const Vec3 exit = centerOf(session.maze().cellOf(session.maze().exit));
@@ -521,6 +521,9 @@ void addMissiles(Scene& scene, const Session& session, double blend) {
 void addSpiderlings(Scene& scene, const Session& session, double blend, double time) {
 	for (std::size_t i = 0; i < session.spiderlings().size(); ++i) {
 		const Spiderling& spiderling = session.spiderlings()[i];
+		if (session.isHorde() && !spiderling.isAlive() && spiderling.secondsDead() > kHordeCorpseSeconds) {
+			continue;
+		}
 		const auto number = static_cast<double>(i);
 		Stance stance = spiderling.stanceAt(blend);
 		if (spiderling.isClinging()) {
@@ -603,6 +606,10 @@ void addFigures(Scene& scene, const Session& session, double blend, double time)
 	static_assert(std::size(kGuards) == kGuardKindCount);
 	for (std::size_t i = 0; i < session.guards().size(); ++i) {
 		const Guard& guard = session.guards()[i];
+		if (!session.isInSight(guard)) {
+			continue;
+		}
+		const double fading = session.isHorde() && !guard.isAlive() ? std::min(1.0, kHordeCorpseSeconds - guard.secondsDead()) : 1;
 		const Stance stance = guard.stanceAt(blend);
 		const bool isReflected = guard.isUnseen() && scene.hasReflections;
 		const bool isThrower = guard.kind() == GuardKind::Shooter || guard.kind() == GuardKind::Boss || guard.kind() == GuardKind::Flyer;
@@ -615,7 +622,7 @@ void addFigures(Scene& scene, const Session& session, double blend, double time)
 			.isGesturing = guard.isStriking() || (isThrower ? guard.isAiming() : guard.isChasing() && stance.stride < 0.5),
 			.isInPain = guard.isInPain(),
 			.light = roomLightAt(session, stance.position),
-			.opacity = guard.isUnseen() && !isReflected ? 0.25 : 1,
+			.opacity = guard.isUnseen() && !isReflected ? 0.25 : fading,
 			.age = guard.isAlive() ? -1 : guard.secondsDead(),
 		});
 		if (guard.isAlive() && (isReflected || !guard.isUnseen())) {
@@ -1662,7 +1669,7 @@ void addPlayers(Scene& scene, const Session& session, double blend) {
 		const bool isSelf = number == session.watched();
 		const bool isUnseen = isSelf ? session.isUnseen() : player.powerLeft[static_cast<int>(Power::Invisibility)] > 0;
 		const Vec3 position = session.bodyAt(number, blend);
-		if (player.isGone || (isSelf ? isUnseen : length(player.positionAt(blend) - scene.camera.eye) < kTooClose)) {
+		if (player.isAway() || (isSelf ? isUnseen : length(player.positionAt(blend) - scene.camera.eye) < kTooClose)) {
 			continue;
 		}
 		if (!isSelf && session.isVersus() && scene.walls == WallView::Mesh && !isPersonInSight(session.walls(), session.hasGravity(), scene.camera.eye, player.positionAt(blend))) {
@@ -1726,7 +1733,7 @@ Scene buildPlayScene(
 	scene.camera = {session.positionAt(blend), session.look()};
 	scene.walls = view;
 	scene.mazeSize = maze.size;
-	scene.exitCell = session.isVersus() ? Cell{-9, -9, -9} : maze.cellOf(maze.exit); // en un todos contra todos no hay salida
+	scene.exitCell = session.isArena() ? Cell{-9, -9, -9} : maze.cellOf(maze.exit); // en una arena no hay salida
 	scene.flashlight = session.isFlashlightOn() ? 1 : 0;
 	scene.nightVision = session.hasPower(Power::NightVision) ? 0.9 : 0;
 	scene.dizziness = session.dizziness();
@@ -1766,7 +1773,7 @@ Scene buildPlayScene(
 	if (!session.hasGravity()) {
 		addThreads(scene, session, blend);
 	}
-	for (std::size_t i = 0; i < session.guards().size(); ++i) {
+	for (std::size_t i = 0; i < session.guards().size() && !session.isHorde(); ++i) { // allí no tienen nido
 		if (session.isSpider(i)) {
 			addWebs(scene, session, session.blueprint().guards[i].cell);
 		}
@@ -1956,9 +1963,9 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 			}
 		}
 	}
-	// Los vigilantes solo salen en el mapa cuando pasan por lo ya explorado.
+	// Los vigilantes solo salen en el mapa cuando pasan por lo ya explorado o, aguantando oleadas, siempre.
 	for (const Guard& guard : session.guards()) {
-		if (guard.isAlive() && (showAll || (!guard.isUnseen() && session.hasVisited(maze.indexAt(guard.position()))))) {
+		if (guard.isAlive() && (showAll || session.isHorde() || (!guard.isUnseen() && session.hasVisited(maze.indexAt(guard.position()))))) {
 			addGuardMark(scene, guard, guard.position(), time);
 		}
 	}

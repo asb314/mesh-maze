@@ -30,6 +30,9 @@ bool isBefore(const Score& a, const Score& b) {
 } // namespace
 
 int pointsOf(const Session& session, unsigned medals) {
+	if (session.isHorde()) {
+		return session.player(session.watched()).points; // ya van contados
+	}
 	const auto crystals = static_cast<double>(session.crystals().size());
 	const double target = session.targetSeconds();
 	double points = kExitPoints + kMedalPoints * std::popcount(medals);
