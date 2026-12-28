@@ -23,7 +23,8 @@ std::string nameKey(const std::string& control) {
 		return "Num " + control.substr(7);
 	}
 	const std::string name = SDL_GetKeyName(SDL_GetKeyFromScancode(SDL_GetScancodeFromName(control.c_str()), SDL_KMOD_NONE, false));
-	return name.empty() ? control : name;
+	// Con un acento a medio escribir cuando SDL lee el teclado, a alguna tecla la llama �.
+	return name.empty() || name == "\uFFFD" ? control : name;
 }
 
 std::string ControlNames::of(Action action) const {
