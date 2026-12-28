@@ -19,7 +19,8 @@ enum class Space {
 std::vector<Space> spacesOf(const Maze& layout, const std::vector<Material>& materials);
 bool hasOutdoors(const std::vector<Material>& materials);
 
-// Los lados por los que se ve el aire libre, para Maze::airs: por ahí se ve y se dispara, pero no se pasa. Sin exterior, vacío.
+// Los lados por los que se ve el aire libre, o el hueco de una sala alta (hall.h), para Maze::airs: por ahí se ve y se dispara, pero no se
+// pasa. Vacío, si no hay ni una cosa ni otra.
 std::vector<std::uint8_t> listAirs(const Maze& layout, const std::vector<Material>& materials);
 
 bool isAirAt(const Maze& layout, const std::vector<Material>& materials, int cell, int direction); // uno solo: ahí no hay pared
@@ -27,7 +28,8 @@ bool isAirAt(const Maze& layout, const std::vector<Material>& materials, int cel
 // Las paredes que hay que dibujar: de `panels`, sin las que dan al aire, y además las fachadas y los tejados, que se ven desde fuera.
 std::vector<Panel> listOutdoorWalls(const Maze& layout, const std::vector<Panel>& panels, const std::vector<Material>& materials);
 
-// Donde se acaba una celda al aire libre en la que se puede estar: una valla en el campo y almenas en una azotea, también si al lado hay campo.
+// Donde se acaba una celda al aire libre en la que se puede estar: una valla en el campo y almenas en una azotea, también si al lado hay campo. Y
+// donde se acaba una galería, en una sala alta: esas son siempre como las de una azotea.
 struct Railing {
 	int cell = 0;
 	int direction = East;

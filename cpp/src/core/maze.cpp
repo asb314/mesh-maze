@@ -82,8 +82,10 @@ bool isAnySide(const Maze& maze, int axis, int plane, Cell cell, Condition condi
 	return false;
 }
 
-bool isInUse(const Maze& maze, int axis, int plane, const Cell& cell) {
-	return isAnySide(maze, axis, plane, cell, [&](int index, int) { return maze.isInUse(index); });
+// ¿Se llega a ver ese panel? Desde una celda en la que se puede estar, o desde lo alto de una sala; y no si es justo el hueco de la sala.
+bool isShown(const Maze& maze, int axis, int plane, const Cell& cell) {
+	return isAnySide(maze, axis, plane, cell, [&](int index, int) { return maze.isInUse(index) || maze.isHollow(index); }) &&
+		   !isAnySide(maze, axis, plane, cell, [&](int index, int direction) { return maze.opensHall(index, direction); });
 }
 
 bool hasWindow(const Maze& maze, int axis, int plane, const Cell& cell) {
@@ -127,6 +129,19 @@ bool Maze::isOverhead(int index, const Vec3& point) const {
 
 bool Maze::isInOpening(int index, int direction, const Vec3& point) const {
 	return hasShaft(direction == Up ? index : neighborOf(index, Down)) || isInHatch(point);
+}
+
+bool Maze::opensHall(int index, int direction) const {
+	const int beyond = halls.empty() || hasLink(index, direction) ? -1 : neighborOf(index, direction);
+	if (beyond < 0) {
+		return false;
+	}
+	if (axisOf(direction) == 1) { // en la de arriba, si se puede estar, hay suelo; y encima de la piedra también
+		const int upper = direction == Up ? beyond : index;
+		const int lower = direction == Up ? index : beyond;
+		return isHollow(upper) && (isInUse(lower) || isHollow(lower));
+	}
+	return isHall(index) && isHall(beyond) && (isHollow(index) || isHollow(beyond)); // entre dos galerías sin paso hay una pared
 }
 
 const Maze::Platform* Maze::platformBetween(int index, double low, double high) const {
@@ -369,7 +384,7 @@ std::vector<Panel> listWalls(const Maze& maze) {
 					Cell cell = {0, 0, 0};
 					cell[u] = i;
 					cell[v] = j;
-					if (hasWall(maze, axis, plane, cell) && isInUse(maze, axis, plane, cell)) {
+					if (hasWall(maze, axis, plane, cell) && isShown(maze, axis, plane, cell)) {
 						const bool isPierced = hasWindow(maze, axis, plane, cell);
 						cell[axis] = plane;
 						walls.push_back({axis, cell, {0, 0}, {1, 1}, isPierced});

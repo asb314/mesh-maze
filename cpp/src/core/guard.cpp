@@ -1,5 +1,7 @@
 #include "core/guard.h"
 
+#include "core/discovery.h"
+
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -55,6 +57,9 @@ bool canSee(const Maze& maze, bool gravity, int from, int to, int sight, bool is
 	}
 	const Cell a = maze.cellOf(from);
 	const Cell b = maze.cellOf(to);
+	if (gravity && a[1] != b[1] && maze.isHall(a[1] > b[1] ? from : to)) { // en una sala alta, de una galería a lo que hay más abajo, en cualquier dirección
+		return std::max({std::abs(a[0] - b[0]), std::abs(a[1] - b[1]), std::abs(a[2] - b[2])}) <= sight && isInSight(maze, gravity, centerOf(a), centerOf(b));
+	}
 	int direction = -1;
 	for (int axis = 0; axis < 3; ++axis) {
 		if (a[axis] == b[axis]) {

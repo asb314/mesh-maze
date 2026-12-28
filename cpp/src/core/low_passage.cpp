@@ -17,7 +17,7 @@ constexpr double kInset = 0.02; // lo que se mete hacia dentro la pared de la bo
 bool fitsLow(const Blueprint& blueprint, int cell) {
 	const Maze& maze = blueprint.layout;
 	const bool isOutdoors = blueprint.materials[cell] == Material::Field || blueprint.materials[cell] == Material::OpenAir;
-	if (!blueprint.gravity || isOutdoors || maze.linkCount(cell) == 0 || maze.hasLink(cell, Up) || maze.hasLink(cell, Down) || !isClear(blueprint, cell)) {
+	if (!blueprint.gravity || isOutdoors || maze.linkCount(cell) == 0 || maze.hasLink(cell, Up) || maze.hasLink(cell, Down) || maze.isHall(cell) || maze.opensHall(cell, Up) || !isClear(blueprint, cell)) {
 		return false;
 	}
 	for (const int direction : {East, West, South, North}) {

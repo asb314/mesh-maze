@@ -130,7 +130,7 @@ void Discovery::look(const Maze& walls, bool gravity, const Vec3& eye, const Loo
 			return distance < kReach[static_cast<int>(lights[cell])] || (isInBeam && distance < kBeamReach);
 		};
 
-		const auto isPlace = [&](int cell) { return walls.airs.empty() || walls.isInUse(cell); }; // por el aire pasa la mirada, pero no hay nada que apuntar
+		const auto isPlace = [&](int cell) { return walls.airs.empty() || walls.isInUse(cell) || plan.layout.isHollow(cell); }; // por el aire libre pasa la mirada, pero no hay nada que apuntar
 		double fog = 0; // la que lleva atravesada
 		double passed = 0;
 		followGlance(walls, gravity, eye, aim, [&](int cell, int direction, double distance, int beyond) {

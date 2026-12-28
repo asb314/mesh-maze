@@ -31,7 +31,7 @@ void Barrel::ignite(int who) {
 std::vector<int> listBlastCells(const Maze& maze, int cell) {
 	std::vector<int> cells = {cell};
 	for (int direction = 0; direction < kDirectionCount; ++direction) {
-		if (maze.hasLink(cell, direction)) {
+		if (maze.hasLink(cell, direction) || maze.hasAir(cell, direction)) {
 			cells.push_back(maze.neighborOf(cell, direction));
 		}
 	}

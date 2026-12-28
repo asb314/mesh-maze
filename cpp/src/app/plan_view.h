@@ -79,6 +79,7 @@ private:
 	void drawWindows(Canvas& canvas, const Blueprint& plan, int floor) const;
 	void drawCrusher(Canvas& canvas, const Rect& cell) const;
 	void drawLow(Canvas& canvas, const Rect& cell) const;
+	void drawHall(Canvas& canvas, const Rect& cell, bool isHollow) const;
 	void drawCurrent(Canvas& canvas, const Rect& cell, int direction) const;
 	void drawTraps(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
 	void drawRafts(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;

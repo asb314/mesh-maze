@@ -1972,6 +1972,19 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 			}
 		}
 	}
+	// Las salas altas, el borde de su hueco a la altura de cada planta.
+	const Maze& plan = session.blueprint().layout;
+	for (int cell = 0; cell < maze.cellCount() && !plan.halls.empty(); ++cell) {
+		for (const int direction : {East, West, South, North}) {
+			const int beyond = plan.neighborOf(cell, direction);
+			if (plan.isHollow(cell) && (beyond < 0 || !plan.isHollow(beyond)) && (showAll || discovery.knows(cell))) {
+				Vec3 middle = centerOf(maze.cellOf(cell)) - Vec3{0, 0.5, 0};
+				middle[axisOf(direction)] += 0.5 * signOf(direction);
+				const Vec3 along = axisOf(direction) == 0 ? Vec3{0, 0, 0.5} : Vec3{0.5, 0, 0};
+				scene.addLine(middle - along, middle + along, palette::kHall, 2.5);
+			}
+		}
+	}
 	// Los vigilantes solo salen en el mapa cuando pasan por lo ya explorado o, aguantando oleadas, siempre.
 	for (const Guard& guard : session.guards()) {
 		if (guard.isAlive() && (showAll || session.isHorde() || (!guard.isUnseen() && session.hasVisited(maze.indexAt(guard.position()))))) {
@@ -1982,7 +1995,7 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 	const int current = session.currentCell();
 	const bool hasZones = session.blueprint().hasZones();
 	for (int index = 0; index < maze.cellCount(); ++index) {
-		if (!showAll && !discovery.knows(index)) {
+		if ((!showAll && !discovery.knows(index)) || plan.isHollow(index)) {
 			continue;
 		}
 		const Vec3 from = centerOf(maze.cellOf(index));

@@ -7,6 +7,7 @@
 #include "core/gas.h"
 #include "core/language.h"
 #include "core/lock.h"
+#include "core/hall.h"
 #include "core/hoist.h"
 #include "core/low_passage.h"
 #include "core/outdoors.h"
@@ -163,6 +164,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	closeWater(roads, blueprint);
 	Maze skies = roads; // los voladores
 	closeLows(skies, blueprint);
+	openHalls(skies, blueprint);
 	closeShafts(roads, blueprint);
 	Maze tunnels = roads; // y las arañas
 	closeLows(roads, blueprint);

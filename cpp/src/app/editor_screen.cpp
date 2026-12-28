@@ -269,6 +269,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		addSample(tr("Crusher"), {palette::kCrusher[0], palette::kCrusher[1], palette::kCrusher[2]}, m_editor.way == kCrusherWay, [this] { m_editor.way = kCrusherWay; });
 		addSample(tr("Current"), {palette::kBubble[0], palette::kBubble[1], palette::kBubble[2]}, m_editor.way == kCurrentWay, [this] { m_editor.way = kCurrentWay; });
 		addSample(tr("Low passage"), {palette::kLow[0], palette::kLow[1], palette::kLow[2]}, m_editor.way == kLowWay, [this] { m_editor.way = kLowWay; });
+		addSample(tr("Tall room"), {palette::kHall[0], palette::kHall[1], palette::kHall[2]}, m_editor.way == kHallWay, [this] { m_editor.way = kHallWay; });
 	} else if (m_editor.tool == Tool::Exit) {
 		addSample(tr("The exit"), palette::kGold, !m_editor.putsSecretExit, [this] { m_editor.putsSecretExit = false; });
 		addSample(tr("Secret exit"), {palette::kSecret[0], palette::kSecret[1], palette::kSecret[2]}, m_editor.putsSecretExit, [this] { m_editor.putsSecretExit = true; });
@@ -1479,6 +1480,9 @@ std::string EditorScreen::helpText() const {
 	}
 	if (m_editor.tool == Tool::Hatch && m_editor.way == kLowWay) {
 		return tr("Click, or drag: the ceiling is so low that you have to crouch. Big guards don't fit; spiders do. It needs gravity · Right button: remove");
+	}
+	if (m_editor.tool == Tool::Hatch && m_editor.way == kHallWay) {
+		return tr("Drag over the floor above a room: the room goes on up there. A cell with no way in is just air; the others are a balcony. It needs gravity · Right button: remove");
 	}
 	if (m_editor.tool == Tool::Hatch && m_editor.way == kCurrentWay) {
 		return tr("Drag: water that flows that way, and carries the player along · Click: turns it, also up and down · Right button: stops it");

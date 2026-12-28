@@ -71,14 +71,14 @@ bool hasOutdoors(const std::vector<Material>& materials) {
 }
 
 std::vector<std::uint8_t> listAirs(const Maze& layout, const std::vector<Material>& materials) {
-	if (!hasOutdoors(materials)) {
+	if (!hasOutdoors(materials) && layout.halls.empty()) {
 		return {};
 	}
 	const std::vector<Space> spaces = spacesOf(layout, materials);
 	std::vector<std::uint8_t> airs(layout.links.size(), 0);
 	for (int cell = 0; cell < layout.cellCount(); ++cell) {
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
-			airs[cell] |= static_cast<std::uint8_t>(isAir(layout, spaces, materials, cell, direction) ? 1 << direction : 0);
+			airs[cell] |= static_cast<std::uint8_t>(isAir(layout, spaces, materials, cell, direction) || layout.opensHall(cell, direction) ? 1 << direction : 0);
 		}
 	}
 	return airs;
@@ -107,7 +107,7 @@ std::vector<Panel> listOutdoorWalls(const Maze& layout, const std::vector<Panel>
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
 			const int beyond = layout.neighborOf(cell, direction);
 			const bool isHedge = beyond >= 0 && spaces[cell] == Space::Open && spaces[beyond] == Space::Grove && axisOf(direction) != 1; // una arboleda no tiene tejado
-			if (beyond >= 0 && !layout.isInUse(beyond) && (spaces[beyond] == Space::Inside || isHedge)) {
+			if (beyond >= 0 && !layout.isInUse(beyond) && !layout.isHollow(beyond) && (spaces[beyond] == Space::Inside || isHedge)) { // las de una sala alta ya están
 				walls.push_back(panelAt(layout, cell, direction));
 			}
 		}
@@ -117,7 +117,7 @@ std::vector<Panel> listOutdoorWalls(const Maze& layout, const std::vector<Panel>
 
 std::vector<Railing> listRailings(const Maze& layout, const std::vector<Material>& materials) {
 	std::vector<Railing> railings;
-	if (!hasOutdoors(materials)) {
+	if (!hasOutdoors(materials) && layout.halls.empty()) {
 		return railings;
 	}
 	const std::vector<Space> spaces = spacesOf(layout, materials);
@@ -129,6 +129,8 @@ std::vector<Railing> listRailings(const Maze& layout, const std::vector<Material
 			const bool isTheirs = isField && beyond >= 0 && layout.isInUse(beyond);
 			if (layout.isInUse(cell) && !isTheirs && isAir(layout, spaces, materials, cell, direction)) {
 				railings.push_back({cell, direction, !isField, materialUnder(layout, materials, cell)});
+			} else if (layout.isInUse(cell) && layout.opensHall(cell, direction)) {
+				railings.push_back({cell, direction, true, materials[cell]});
 			}
 		}
 	}

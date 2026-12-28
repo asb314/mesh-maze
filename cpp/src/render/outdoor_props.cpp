@@ -273,15 +273,14 @@ void addRuinEdge(Shape& shape, const Color& stone, Random& random) {
 	}
 }
 
-// Lo mismo en una casa: una barandilla de madera.
-void addBalustrade(Shape& shape, Random& random) {
-	constexpr Color kWood = {0.45, 0.31, 0.18};
+// Lo mismo en una casa: una barandilla de madera. En una sala alta también las hay de piedra.
+void addBalustrade(Shape& shape, const Color& color, Random& random) {
 	constexpr double kTop = 0.47;
-	shape.box({0, kRailHeight + 0.01, 0}, {0.5, 0.012, 0.035}, 0, shade(kWood, 0.9));
-	shape.box({0, kTop, 0}, {0.5, 0.014, 0.03}, 0, shade(kWood, 1.15));
+	shape.box({0, kRailHeight + 0.01, 0}, {0.5, 0.012, 0.035}, 0, shade(color, 0.9));
+	shape.box({0, kTop, 0}, {0.5, 0.014, 0.03}, 0, shade(color, 1.15));
 	for (int post = 0; post < 8; ++post) {
 		const double along = (post + 0.5) / 8 - 0.5;
-		shape.box({along, (kRailHeight + kTop) / 2, 0}, {0.012, (kTop - kRailHeight) / 2, 0.012}, 0, shade(kWood, 0.85 + 0.25 * random.next()));
+		shape.box({along, (kRailHeight + kTop) / 2, 0}, {0.012, (kTop - kRailHeight) / 2, 0.012}, 0, shade(color, 0.85 + 0.25 * random.next()));
 	}
 }
 
@@ -422,7 +421,7 @@ struct RoofPlan {
 		const Material material = materials[cell];
 		const bool isHouse = material == Material::Brick || material == Material::Stone || material == Material::Wood || material == Material::Tile || material == Material::Plain;
 		const int above = maze.neighborOf(cell, Up);
-		return isHouse && spaces[cell] == Space::Inside && maze.isInUse(cell) && (above < 0 || (spaces[above] == Space::Open && !maze.isInUse(above)));
+		return isHouse && spaces[cell] == Space::Inside && (maze.isInUse(cell) || maze.isHollow(cell)) && (above < 0 || (spaces[above] == Space::Open && !maze.isInUse(above)));
 	}
 	// ¿Sigue por ese lado el mismo tejado?
 	bool goesOn(int cell, int direction) const {
@@ -666,7 +665,7 @@ void addStationGear(Shape& shape, const Blueprint& plan, const std::vector<Space
 	const auto isFree = [&](int cell) { return cell < 0 || (spaces[cell] == Space::Open && !maze.isInUse(cell)); };
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
 		const int above = maze.neighborOf(cell, Up);
-		if (spaces[cell] != Space::Inside || !maze.isInUse(cell) || !isFree(above)) {
+		if (spaces[cell] != Space::Inside || !(maze.isInUse(cell) || maze.isHollow(cell)) || !isFree(above)) {
 			continue;
 		}
 		const Vec3 foot = centerOf(maze.cellOf(cell)) + Vec3{0, 0.5, 0};
@@ -708,10 +707,12 @@ void addStationGear(Shape& shape, const Blueprint& plan, const std::vector<Space
 
 void addScenery(std::vector<float>& values, const Blueprint& plan) {
 	const Maze& maze = plan.layout;
-	if (!hasOutdoors(plan.materials)) {
+	const bool hasOutside = hasOutdoors(plan.materials);
+	if (!hasOutside && maze.halls.empty()) {
 		return;
 	}
 	const std::vector<Space> spaces = spacesOf(maze, plan.materials);
+	const std::vector<Light> lights = lightsOf(plan);
 	const std::vector<float> tail = {static_cast<float>(kDaylight)};
 	Random random("afueras:" + plan.seed);
 	// Unos ejes en ese lado de una celda, por dentro.
@@ -728,12 +729,13 @@ void addScenery(std::vector<float>& values, const Blueprint& plan) {
 		if (isDeep(plan.waters[railing.cell])) {
 			continue; // en el fondo del agua no hay vallas
 		}
-		Shape shape(values, frameAt(railing.cell, railing.direction), tail);
+		const bool isIndoors = spaces[railing.cell] == Space::Inside; // la galería de una sala alta
+		Shape shape(values, frameAt(railing.cell, railing.direction), isIndoors ? std::vector<float>{packLight(lights[railing.cell])} : tail);
 		const bool isHouse = railing.material == Material::Wood || railing.material == Material::Brick || railing.material == Material::Tile || railing.material == Material::Plain;
-		if (plan.land == Land::Space) {
+		if (plan.land == Land::Space || (isIndoors && railing.material == Material::Metal)) {
 			addHandrail(shape, railing.isBattlement ? kRailHeight : 0);
-		} else if (railing.isBattlement && isHouse) {
-			addBalustrade(shape, random);
+		} else if (railing.isBattlement && (isHouse || isIndoors)) {
+			addBalustrade(shape, isHouse ? Color{0.45, 0.31, 0.18} : stoneOf(railing.material), random);
 		} else if (railing.isBattlement && plan.land == Land::Coast) {
 			addQuayEdge(shape, stoneOf(railing.material));
 		} else if (railing.isBattlement && plan.land == Land::Jungle) {
@@ -743,6 +745,9 @@ void addScenery(std::vector<float>& values, const Blueprint& plan) {
 		} else {
 			addFence(shape, random);
 		}
+	}
+	if (!hasOutside) {
+		return;
 	}
 	Shape world(values, {}, tail);
 	const RoofPlan roofs = {maze, plan.materials, spaces};

@@ -153,6 +153,9 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 		if (plan.lows[cell] && maze.cellOf(cell)[1] == floor && knowsCell(marks, cell)) {
 			drawLow(canvas, rectOf(maze.cellOf(cell)));
 		}
+		if (maze.isHall(cell) && maze.cellOf(cell)[1] == floor && knowsCell(marks, cell)) {
+			drawHall(canvas, rectOf(maze.cellOf(cell)), maze.isHollow(cell));
+		}
 		if (plan.currents[cell] >= 0 && maze.cellOf(cell)[1] == floor && knowsCell(marks, cell)) {
 			drawCurrent(canvas, rectOf(maze.cellOf(cell)), plan.currents[cell]);
 		}
@@ -229,6 +232,26 @@ void PlanView::drawLow(Canvas& canvas, const Rect& cell) const {
 	}
 }
 
+// Lo alto de una sala: el hueco, con un aspa, como en los planos de los arquitectos, y las galerías, con un marco fino.
+void PlanView::drawHall(Canvas& canvas, const Rect& cell, bool isHollow) const {
+	constexpr int kDots = 9;
+	const Rgba color = {palette::kHall[0], palette::kHall[1], palette::kHall[2], 0.75f};
+	const float thickness = std::max(1.5f, 0.05f * m_side);
+	for (int dot = 0; dot < kDots && isHollow; ++dot) {
+		const float along = (static_cast<float>(dot) + 0.5f) / kDots * m_side - thickness / 2;
+		canvas.fillRect({cell.x + along, cell.y + along, thickness, thickness}, color);
+		canvas.fillRect({cell.x + m_side - along - thickness, cell.y + along, thickness, thickness}, color);
+	}
+	const float inset = 0.09f * m_side;
+	const float length = m_side - 2 * inset;
+	if (!isHollow) {
+		for (const float across : {inset, m_side - inset - thickness}) {
+			canvas.fillRect({cell.x + inset, cell.y + across, length, thickness}, color);
+			canvas.fillRect({cell.x + across, cell.y + inset, thickness, length}, color);
+		}
+	}
+}
+
 // Por dónde ha pasado el jugador, de una celda a otra.
 void PlanView::drawRoute(Canvas& canvas, const Maze& maze, int floor, const Session& session) const {
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
@@ -269,7 +292,8 @@ void PlanView::drawWalls(Canvas& canvas, const Maze& maze, int floor, const Mark
 					continue; // ya la dibuja la celda vecina
 				}
 				const bool isKnown = knowsSide(marks, maze, maze.indexOf(cell), direction);
-				if (!isKnown && !marks.isRestShown) {
+				const bool isAir = maze.opensHall(maze.indexOf(cell), direction) && maze.isHollow(maze.indexOf(cell)) && maze.isHollow(maze.neighborOf(maze.indexOf(cell), direction));
+				if ((!isKnown && !marks.isRestShown) || isAir) {
 					continue;
 				}
 				if (maze.hasLink(maze.indexOf(cell), direction)) {

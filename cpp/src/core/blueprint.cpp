@@ -13,6 +13,7 @@
 #include "core/fountain.h"
 #include "core/friend.h"
 #include "core/gas.h"
+#include "core/hall.h"
 #include "core/hoist.h"
 #include "core/security_camera.h"
 #include "core/survivor.h"
@@ -451,6 +452,7 @@ std::vector<Light> lightsOf(const Blueprint& blueprint) {
 	std::vector<Light> lights = blueprint.lights;
 	Maze open = maze; // con sus ventanas
 	openWindows(open, blueprint);
+	open.airs = listAirs(maze, blueprint.materials); // y con lo alto de las salas
 	const std::vector<Space> spaces = spacesOf(maze, blueprint.materials);
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
 		const bool isGlowing = blueprint.burning[cell] || isToxic(blueprint.waters[cell]) || spaces[cell] == Space::Open; // al aire libre, de noche hay luna
@@ -519,7 +521,9 @@ std::vector<bool> patrolZone(const Blueprint& blueprint, const GuardPlan& guard)
 	const Maze open = layoutWithoutSecrets(blueprint);
 	Maze maze = open;
 	closeWater(maze, blueprint);
-	if (guard.kind != GuardKind::Flyer) {
+	if (guard.kind == GuardKind::Flyer) {
+		openHalls(maze, blueprint);
+	} else {
 		closeShafts(maze, blueprint);
 	}
 	if (guard.kind != GuardKind::Spider) {

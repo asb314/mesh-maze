@@ -45,7 +45,7 @@ void Crusher::bounce() {
 bool fitsCrusher(const Blueprint& blueprint, int cell) {
 	const Maze& maze = blueprint.layout;
 	const bool isSpecial = cell == maze.start || cell == maze.exit || cell == blueprint.secretExit || blueprint.hasTeleport(cell);
-	if (isSpecial || maze.linkCount(cell) == 0 || maze.hasLink(cell, Up) || maze.hasLink(cell, Down) || blueprint.burning[cell] || blueprint.lows[cell] || blueprint.waters[cell] != Water::None) {
+	if (isSpecial || maze.linkCount(cell) == 0 || maze.hasLink(cell, Up) || maze.hasLink(cell, Down) || maze.isHall(cell) || maze.opensHall(cell, Up) || blueprint.burning[cell] || blueprint.lows[cell] || blueprint.waters[cell] != Water::None) {
 		return false;
 	}
 	for (const int direction : {East, West, South, North}) {

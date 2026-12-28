@@ -31,7 +31,7 @@ std::array<float, 4> lightCorners(const Maze& layout, const std::vector<Light>& 
 	const int across = (axis + 1) % 3;
 	const int up = (axis + 2) % 3;
 	// Con gravedad, entre dos plantas solo hay una trampilla: por ahí no pasa bastante luz.
-	const auto hasWay = [&](int from, int direction) { return layout.hasLink(from, direction) && !(gravity && axisOf(direction) == 1); };
+	const auto hasWay = [&](int from, int direction) { return (layout.hasLink(from, direction) && !(gravity && axisOf(direction) == 1)) || layout.opensHall(from, direction); };
 	for (int corner = 0; corner < 4; ++corner) {
 		const int side = across * 2 + (corner & 1 ? 0 : 1);
 		const int rise = up * 2 + (corner & 2 ? 0 : 1);

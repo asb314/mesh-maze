@@ -14,7 +14,7 @@ constexpr double kLowLevel = 0.1; // y a esta, los de quien va agachado
 
 bool canHold(const Blueprint& blueprint, const std::vector<Space>& spaces, int cell) {
 	const int below = blueprint.layout.neighborOf(cell, Down);
-	return spaces[cell] != Space::Open && !blueprint.hasLift(cell) && (below < 0 || !blueprint.hasLift(below)) && !blueprint.isInShaft(cell) && !findRaft(blueprint, cell);
+	return spaces[cell] != Space::Open && !blueprint.layout.isHall(cell) && !blueprint.layout.opensHall(cell, Up) && !blueprint.hasLift(cell) && (below < 0 || !blueprint.hasLift(below)) && !blueprint.isInShaft(cell) && !findRaft(blueprint, cell);
 }
 
 } // namespace

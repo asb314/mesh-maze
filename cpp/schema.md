@@ -47,6 +47,7 @@ cpp/
 | `trap.h` | `Trap` y `Volley`: un lanzaclavos durante la partida y una salva suya, por dónde pasa (`listTrapLine`), dónde caben y cómo se reparten solos (`placeTraps`). Los mueve `Session::stepTraps` |
 | `crusher.h` | `Crusher`: una prensa durante la partida (`height`, `secondsLeft`), dónde cabe y cómo se reparten solas (`placeCrushers`). Las mueve `Session::stepCrushers` |
 | `hoist.h` | `Hoist`: un montacargas durante la partida (`stepHoist` lo mueve, con quienes lleva encima), el hueco de cada uno en un plano (`listShafts`), dónde cabe (`fitsShaft`) y cómo se reparten solos (`placeHoists`) |
+| `hall.h` | Las salas altas, de varias plantas: qué celdas pueden ser su parte alta (`fitsHall`), cómo se marcan en `Maze::halls` (`setHall`) y por dónde las cruzan los voladores (`openHalls`) |
 | `raft.h` | `Raft`: una plataforma que va y viene sobre fuego o por un estanque (`centerAt` dice dónde está en cada momento), por qué celdas pasa la de un plano (`listRow`), dónde cabe (`fitsRaft`, `findRun`), cuánto hace esperar (`waitAlong`) y cómo se reparten solas (`placeRafts`) |
 | `low_passage.h` | Los pasadizos bajos: dónde caben (`fitsLow`), cómo se apuntan en un laberinto (`markLows`), qué se dibuja (`listLowPanels`) y cómo se reparten solos (`placeLows`) |
 | `cable.h` | `Cable`: un cable roto durante la partida: cuánto chisporrotea (`sparkAt`), cuándo da la descarga y a qué celdas llega; dónde cabe (`fitsCable`) y cómo se reparten solos (`placeCables`). Los mueve `Session::stepCables` |
@@ -246,6 +247,9 @@ cpp/
   calor y del agua. En `walls()` no hay nada: el suelo es el de siempre.
 - `Blueprint::hardFalls`: caer desde muy alto duele. `Player::peak` guarda lo más alto que han estado los pies desde que dejaron el
   suelo o la escalera, y `Session::land` mira cuánto ha caído al llegar abajo.
+- `Maze::halls` marca la parte alta de las salas de varias plantas. Una celda marcada sin pasos es solo aire (`isHollow`), y con ellos, una galería.
+  `opensHall` dice qué lados dan al hueco: `listWalls` no dibuja ahí nada, `listAirs` los añade a `Maze::airs`, y `listRailings` pone la barandilla. Lo
+  demás ya lo hace el aire: ver, disparar y no pasar. Hay que preguntárselo al plano y no a `walls()`, donde una puerta cerrada quita pasos.
 - `Blueprint::items` lleva las armas, las cajas de munición y los barriles que explotan. Como las luces, en el fichero solo
   se escriben si los hay. `Session` aparta los barriles en su propia lista, porque no se cogen.
 - Un tiro solo prende el barril (`Barrel::ignite`); a los dos décimos de segundo, `Session::explode` tira las paredes

@@ -114,6 +114,7 @@ and the white arrow is you.
 - Guards appear, in red, when they pass where you have already been.
 - `V` (`X` on the gamepad) changes to the whole maze in 3D, which you turn with the mouse; there you do not walk. A
   yellow square between two floors is a lift, an orange one, a [freight lift](#freight-lifts), and one the color of sand, a [moving platform](#moving-platforms). The choice is remembered.
+- The upper part of a [tall room](#tall-rooms) is marked in blue: a cross where there is only air, and a frame on the balconies.
 - To see everything, type `IDDT`, one of the [cheats](#cheats): what you have not discovered comes out in gray, with every
   guard.
 
@@ -226,7 +227,7 @@ one is built around one idea:
 | L2M10 · The shadows | in the dark the guards cannot see you, unless you turn on the flashlight |
 | L3M02 · The web | the maze is a spider web, with the spider in the middle; there is always another way around it |
 | L3M04 · The sewers | three manholes in a dark street lead to the sewers; behind each door, the guard loses sight of you |
-| L3M05 · The manor | the guard walks around the rooms, and you walk inside the walls |
+| L3M05 · The manor | the guard walks around the rooms, and you walk inside the walls. The [living room](#tall-rooms) is two floors high |
 | L3M07 · The lookout | from the start you see the exit through two windows, but the way in is on the other side; the guard sees you through them too |
 | L3M09 · The barracks | three guards sleep in the dark around the key: pass between them, or draw them out with a shot |
 | L3M10 · The powder keg | one shot from the start of a dark corridor kills the guard asleep at the end and opens the way to the exit |
@@ -286,12 +287,12 @@ one is built around one idea:
 | L9M09 · The silo | the galleries go around a rocket. You climb down through [gas](#toxic-gas) and ducts, and when you take the [idol](#the-idol-and-the-escape) at the bottom you have 100 seconds to get out, by the freight lift |
 | L9M10 · The volcano | the end of the level: the rocket launcher is in the caves, and [the colossus](#the-colossus), down in the crater, among pillars and burning ground |
 | L10M01 · The steelworks | two channels of molten metal that you cross on [platforms](#moving-platforms), while someone [flies](#flyers) over them. The [targets](#targets) that open the gates are seen through windows: one from a platform, and the other, over the yard |
-| L10M02 · The cathedral | the key is in the crypt: on foot, along the aisle of a spider, or across the lake on a silent [platform](#moving-platforms). From the top of the bell tower you shoot the [target](#targets) that opens the other one |
+| L10M02 · The cathedral | the key is in the crypt: on foot, along the aisle of a spider, or across the lake on a silent [platform](#moving-platforms). From the top of the bell tower you shoot the [target](#targets) that opens the other one. The nave is a [tall room](#tall-rooms), with a gallery around it |
 | L10M03 · The haunted house | the exit shines in the attic, and nothing goes up to it. The house [opens its walls](#triggers) as you walk around it, and whoever lives there comes out when you take something: a guard, a spider and a [wraith](#wraiths) |
 | L10M04 · The city museum | when you take the [idol](#the-idol-and-the-escape), the alarm goes off and [walls come down](#triggers) in the entrance and on the way to the stairs. There is another way out, over the roof, and you can get it ready before you touch anything |
 | L10M05 · The ocean liner | the sea comes in from the bottom of the ship and [rises](#triggers), 20 seconds for each deck. The watertight doors close in front of you, so you go around, wade, and in the end swim |
 | L10M06 · The flooded mine | the key is at the bottom of a mine full of water. Two pumps [make it go down](#triggers), each with its lever, and open the way to the next. When you take the key, they stop, and the water comes back |
-| L10M07 · The theater | the exit is on the other side of the stage. The [spotlights](#triggers) come on where you are and go off behind you, with a [shooter](#shooters-and-hunters) among the seats. The key is under the stage, and so is a [wraith](#wraiths) |
+| L10M07 · The theater | the exit is on the other side of the stage. The [spotlights](#triggers) come on where you are and go off behind you, with a [shooter](#shooters-and-hunters) among the seats. The key is under the stage, and so is a [wraith](#wraiths). From the [balcony](#tall-rooms) you see it all |
 | L10M08 · The hospital | closed for years, and at night. Each thing you take turns the lights off in a part of it, and there is somebody in there. The last lever, in the basement, starts the generator: the lights flicker, and the mortuary opens |
 | L10M09 · The space station | [outer space](#outdoors), without gravity. A shower of meteors closes the way to the engines, so you go around on the outside, along the hull. When the pod has power there is a short way back, and somebody comes through it |
 | L10M10 · The fortress | the end of the campaign, with a bit of everything: the gate closes behind you, a pump [empties](#triggers) the cistern where the key is, and [the colossus](#the-colossus) waits at the bottom of a pit. You leave through a [low passage](#crouching-and-low-passages) that it does not fit in, and from the other side you can flood the pit |
@@ -569,7 +570,7 @@ the maze is 2D.
 | Key | Tool | Left button | Right button |
 |---|---|---|---|
 | `1` | Passages | dragging opens a corridor; a click next to a wall removes it or puts it back | dragging closes it |
-| `2` | Ways up, floor | opens the way to the floor above, with a ladder, a lift or a [freight lift](#freight-lifts); or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers) or lowers it, for a [low passage](#crouching-and-low-passages); or puts a [moving platform](#moving-platforms) over the fire or the water. With "Current", dragging makes the water [flow](#currents) that way, and a click turns it | closes the way; removes the teleporter, the fire, the water, the crusher, the low passage or the platform, or stops the current |
+| `2` | Ways up, floor | opens the way to the floor above, with a ladder, a lift or a [freight lift](#freight-lifts); or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers) or lowers it, for a [low passage](#crouching-and-low-passages); or puts a [moving platform](#moving-platforms) over the fire or the water; or makes the room below a [tall one](#tall-rooms). With "Current", dragging makes the water [flow](#currents) that way, and a click turns it | closes the way; removes the teleporter, the fire, the water, the crusher, the low passage, the platform or the tall room, or stops the current |
 | `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
 | `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend), someone to [rescue](#people-to-rescue), a [security camera](#security-cameras), a [gas mask](#toxic-gas) or a [broken cable](#broken-cables): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss, wraith or flyer; explorers, robots and critters: adds or drags one | removes it |
@@ -825,8 +826,8 @@ floor 2
 - For the [toxic gas](#toxic-gas), a `gas 1` block per floor: `g` is green, `y` is yellow, `v` is violet and `.` is clean air.
 - For the [currents](#currents), a `current 1` block per floor: `>`, `<`, `^` and `v` are where the water flows as you look at the
   drawing, `u` is up, `d` is down and `.` is still.
-- For the [crushers](#crushers) and the [low passages](#crouching-and-low-passages), a `ceiling 1` block per floor: `v` is a crusher,
-  `n` is low and `.` is neither.
+- For the [crushers](#crushers), the [low passages](#crouching-and-low-passages) and the [tall rooms](#tall-rooms), a `ceiling 1` block per
+  floor: `v` is a crusher, `n` is low, `h` is the upper part of a tall room and `.` is none of them.
 - To place the objects yourself, an `objects` block with one per line: `picture 3,1,2 north 5` is the kind, the
   cell (column, floor and row), the wall and, if you want, the model. The kinds are `barrel`, `crate`, `plant`,
   `vine`, `vase`, `shelf`, `picture`, `mirror`, `tree`, `bush`, `banner`, `armor`, `hay`, `bed`, `statue`, `snowman`, `prow`, `sails`, `outlet` (a drainpipe) and `sconce`; and, with `down` and `up` instead of a
@@ -1106,6 +1107,7 @@ in L10M02, one more in L10M09 and some in random mazes, and you can put them in 
 - They go up and down the shafts of the [freight lifts](#freight-lifts), which stop everybody else: do not count on losing them on
   another floor. The hatches with a ladder and the [low passages](#crouching-and-low-passages) are too small for them, and the
   [water](#water) stops them as it stops the others.
+- They also cross the air of a [tall room](#tall-rooms), from one floor to another.
 - They also see you through the shaft, from any floor, and throw balls of fire like the [shooters](#shooters-and-hunters). You can shoot
   them there too, up or down.
 - The platform is in their way. While it is between you, they neither see you, nor shoot, nor pass: leave it there.
@@ -1495,6 +1497,25 @@ gravity (up to 3), and you can place them in the editor.
 
 In the editor, each click opens the shaft to the floor above, and several in a row make one long freight lift. The rules are in
 `src/core/hoist.cpp`.
+
+### Tall rooms
+
+A room can be two or more floors high, with no ceiling in between and, if you like, with balconies around it. There is one in L3M05, L10M02, L10M07 and L10M10, and
+you can make them in the editor.
+
+- **From a balcony you see and shoot down, over the railing**, and from below, up. Nobody jumps or falls over it: to come down, use the ladders.
+- The guards see you too, from any floor of the room, and [a shooter](#shooters-and-hunters) on a balcony throws its balls down. Right under the
+  balcony you are out of its sight.
+- [The flyers](#flyers) cross the room through the air. The other guards go around, by the balconies and the ladders.
+- An explosion reaches whoever is on the other side of the railing.
+
+In the editor, choose "Tall room" in the tool `2` and drag over the floor above the room. The cells with no passages are just air, and the ones with
+passages, a balcony. Mark the balconies too: if you do not, there is a wall between them and the room. For three floors, mark the two above. A cell
+with no passages that you do not mark is solid: that is how you make a pillar. It needs gravity, and it does not fit outdoors, where everything is open already, nor
+with a crusher, a low passage or water up to the ceiling. What hung from the ceiling that is no longer there goes away: hang it from the new one. Random
+mazes do not have them.
+
+They are in `src/core/hall.cpp`, and `Maze::opensHall` (`src/core/maze.cpp`) says what is open.
 
 ### Moving platforms
 

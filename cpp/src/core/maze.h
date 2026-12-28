@@ -52,6 +52,8 @@ struct Maze {
 	// En qué celdas la subida es el hueco de un montacargas: sin escalera y del tamaño de la celda, no de una trampilla (ver markShafts,
 	// en hoist.h). Vacío, si no hay ninguno.
 	std::vector<bool> shafts;
+	// Qué celdas son la parte alta de una sala de varias plantas (hall.h): una galería, si hay algún paso, y si no, solo aire. Vacío, si no hay ninguna.
+	std::vector<bool> halls;
 	// Las plataformas de los montacargas, que se mueven. Para quien anda son un suelo más, y tapan la vista y los disparos.
 	struct Platform {
 		int cell = 0;	   // una de las de su hueco
@@ -93,6 +95,12 @@ struct Maze {
 	bool hasShaft(int index) const { return !shafts.empty() && shafts[index]; }
 	// ¿Es parte del hueco de un montacargas? También la de arriba del todo, de la que ya no se sube.
 	bool isInShaft(int index) const { return hasShaft(index) || (!shafts.empty() && neighborOf(index, Down) >= 0 && hasShaft(neighborOf(index, Down))); }
+	bool isHall(int index) const { return !halls.empty() && halls[index]; }
+	// ¿Es solo aire, dentro de una sala alta? Hay que preguntárselo a un laberinto con todas las puertas abiertas: en uno con ellas cerradas, una
+	// galería puede haberse quedado sin pasos.
+	bool isHollow(int index) const { return isHall(index) && !isInUse(index); }
+	// ¿Da ese lado de la celda al aire de una sala alta, sin pared, techo ni suelo?
+	bool opensHall(int index, int direction) const;
 	// Con gravedad, ¿queda ese punto, a la altura del suelo o del techo de la celda, en el hueco por el que se baja o se sube?
 	bool isInOpening(int index, int direction, const Vec3& point) const;
 	// ¿Hay una plataforma en esa columna de celdas entre esas dos alturas?
@@ -192,7 +200,7 @@ std::vector<int> stepsFrom(const Maze& maze, int from);
 std::vector<int> findPath(const Maze& maze, int from, int to);
 
 // Todas las paredes, menos las que hay entre celdas sin ningún paso: ahí no se entra, y en la malla solo
-// estorbarían. Las del inicio están siempre.
+// estorbarían. Las del inicio están siempre, y las de lo alto de una sala, también.
 std::vector<Panel> listWalls(const Maze& maze);
 std::vector<Panel> listHatchPanels(const Maze& maze);
 

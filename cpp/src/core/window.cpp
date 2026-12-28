@@ -45,7 +45,7 @@ bool fitsWindow(const Blueprint& blueprint, int cell, int direction) {
 	const Maze& maze = blueprint.layout;
 	const WindowPlan place = windowAt(maze, cell, direction);
 	const bool isLadder = blueprint.gravity && place.direction == East && maze.hasLink(place.cell, Up) && !blueprint.hasHoist(place.cell);
-	if (axisOf(direction) == 1 || maze.hasLink(cell, direction) || isLadder) {
+	if (axisOf(direction) == 1 || maze.hasLink(cell, direction) || isLadder || maze.opensHall(cell, direction)) {
 		return false;
 	}
 	if (!hasOutdoors(blueprint.materials)) {
@@ -53,7 +53,7 @@ bool fitsWindow(const Blueprint& blueprint, int cell, int direction) {
 	}
 	// Con zonas al aire libre, donde solo hay aire no hay dónde ponerla, y si detrás hay piedra maciza no se vería nada.
 	const std::vector<Space> spaces = spacesOf(maze, blueprint.materials);
-	const auto isSolid = [&](int side) { return side >= 0 && spaces[side] == Space::Inside && !maze.isInUse(side); };
+	const auto isSolid = [&](int side) { return side >= 0 && spaces[side] == Space::Inside && !maze.isInUse(side) && !maze.isHollow(side); };
 	return !isAirAt(maze, blueprint.materials, cell, direction) && !isSolid(cell) && !isSolid(maze.neighborOf(cell, direction));
 }
 
@@ -61,7 +61,7 @@ void openWindows(Maze& maze, const Blueprint& blueprint) {
 	const Maze& layout = blueprint.layout;
 	maze.windows.assign(maze.links.size(), 0);
 	const std::vector<Space> spaces = spacesOf(layout, blueprint.materials);
-	const auto isPlace = [&](int cell) { return layout.isInUse(cell) || spaces[cell] == Space::Open; }; // por el aire libre se sigue viendo
+	const auto isPlace = [&](int cell) { return layout.isInUse(cell) || layout.isHollow(cell) || spaces[cell] == Space::Open; }; // por el aire se sigue viendo
 	for (const WindowPlan& window : blueprint.windows) {
 		const int beyond = layout.neighborOf(window.cell, window.direction);
 		const bool isInside = beyond >= 0 && isPlace(beyond);

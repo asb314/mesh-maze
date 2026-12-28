@@ -896,7 +896,7 @@ vine 8,1,2 north 1
 // La mansión. El vigilante da vueltas: por el pasillo hacia un lado y por las habitaciones, que se comunican, hacia el
 // otro. Se le puede seguir a distancia o ir por dentro de las paredes: la primera puerta secreta está enfrente del
 // inicio, y da a un pasadizo que lleva al otro lado y a un cuarto escondido de la planta de arriba. En la biblioteca hay
-// otra, que solo guarda un cristal.
+// otra, que solo guarda un cristal. El salón es de dos plantas, y el pasillo de arriba le da la vuelta.
 const char* const kManorDrawing = R"(mesh-maze 1
 gravity: yes
 guard 1: route 2,1,1 2,1,3 8,1,3 8,1,1
@@ -963,6 +963,14 @@ lights 2
 .........
 .........
 
+ceiling 2
+.........
+.........
+hhhhhhhhh
+hhhhhhhhh
+hhhhhhhhh
+hhhhhhhhh
+
 objects
 shelf 1,1,1 north 1
 shelf 2,1,1 north 3
@@ -998,7 +1006,6 @@ crate 6,1,4 south 6
 vine 7,1,4 north 3
 picture 4,1,5 north 6
 shelf 5,1,6 south 4
-lamp 5,1,5 up 1
 plant 3,1,5 west 5
 barrel 6,1,6 south 2
 barrel 7,1,6 south 5
@@ -1015,8 +1022,6 @@ lamp 7,2,2 up 3
 vase 6,2,1 west 5
 shelf 8,2,1 east 1
 sconce 1,2,3 west 1
-sconce 3,2,3 south 1
-sconce 7,2,3 south 1
 picture 2,2,3 north 7
 picture 5,2,3 north 2
 picture 8,2,3 north 11
@@ -1030,6 +1035,7 @@ picture 9,2,4 east 14
 barrel 9,2,6 south 3
 sconce 1,2,5 west 1
 vase 1,2,6 south 4
+lamp 5,2,5 up 1
 )";
 
 // La telaraña, que es lo que parece el plano: dos anillos y cuatro radios, con la araña en el centro. El anillo de fuera
@@ -12546,7 +12552,8 @@ critter 8,2,4
 )";
 
 // La catedral. La llave está en la cripta: a pie se va por el pasillo de la araña y, por el lago, en una balsa y sin hacer ruido. Abre el campanario,
-// con un montacargas hasta arriba; desde allí se le da a la diana que hay sobre el tejado, que abre la otra torre.
+// con un montacargas hasta arriba; desde allí se le da a la diana que hay sobre el tejado, que abre la otra torre. La nave es de dos plantas, con
+// el triforio alrededor: desde arriba se ve, y se le puede disparar, a quien hace la ronda.
 const char* const kCathedralDrawing = R"(mesh-maze 1
 # S start, E exit, * crystal, 1 2 3 guards. North is up.
 # a b c keys and A B C their doors: violet, orange and white.
@@ -12566,13 +12573,17 @@ const char* const kCathedralDrawing = R"(mesh-maze 1
 # clever: with 'yes', the guards call each other and look for you when they lose you.
 # K a medikit, H an extra heart, V an armor that takes one hit.
 # T two bottles to throw: the guards go to see what broke.
+# ceiling: h is the upper part of a tall room: just air where there is no way in, and a balcony where there is.
 # objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
 # also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not and 7 to 9 flicker.
 # also mirror, and puddle (its wall is down).
 # also tree, bush, banner, armor (a suit of armor), hay and, with down, tombstone.
-# also statue and snowman; mast (its wall is down, and it needs the sky above); and outside a wall, prow (of a ship) and sails (of a windmill).
+# also bed, statue and snowman; mast (its wall is down, and it needs the sky above); and outside a wall, prow (of a ship) and sails (of a windmill).
 # characters: explorer, robot or critter; and its cell (column, floor, row).
 # walls: also C castle, F field (outdoors, with hedges; where there is no way in, trees) and A open air (a roof to walk on, or just air).
+# sounds: wind, rain, thunder, waves, dripping, machine, clock, bell, birds or crickets; its cell (column, floor, row), from how many steps it is heard and, if it only sounds now and then, 'sometimes'.
+# signs: board, note or plaque; its cell (column, floor, row), its wall (north, south, east or west) and what it says.
+# triggers: step, take or fall, and in which cell (column, floor, row); then, once: 'open' a wall like & (its cell and its side), 'appear' the guard of a cell, 'sound' one of the sounds in a cell, or 'say' a message.
 name: The cathedral
 tip: The key is down in the crypt, across the lake. Then go up the bell tower: the target over the roof opens the other one.
 seed: h70
@@ -12820,6 +12831,66 @@ water 5
 ............
 ............
 
+ceiling 1
+............
+............
+............
+............
+............
+............
+............
+............
+............
+............
+
+ceiling 2
+............
+............
+............
+............
+............
+............
+............
+............
+............
+............
+
+ceiling 3
+............
+............
+....hhhhhhh.
+....h.hhh.h.
+....hhhhhhh.
+....hhhhhhh.
+....h.hhh.h.
+....hhhhhhh.
+............
+............
+
+ceiling 4
+............
+............
+............
+............
+............
+............
+............
+............
+............
+............
+
+ceiling 5
+............
+............
+............
+............
+............
+............
+............
+............
+............
+............
+
 sounds
 dripping 7,1,5 8
 birds 3,2,9 8
@@ -12891,7 +12962,6 @@ lamp 8,3,3 up 1
 drain 10,3,3 down 6
 lamp 11,3,3 up 3
 drain 7,2,4 down 4
-lamp 9,2,4 up 3
 sconce 11,2,4 east 8
 outlet 12,1,5 south 5
 lamp 8,2,5 up 2
@@ -12903,7 +12973,6 @@ lamp 11,3,6 up 1
 sconce 5,1,7 west 2
 sconce 11,2,7 east 9
 lamp 5,3,7 up 2
-sconce 8,3,7 west 8
 sconce 5,1,8 south 2
 drain 11,1,8 down 5
 lamp 5,2,8 up 8
@@ -12919,6 +12988,7 @@ puddle 11,2,6 down 6
 puddle 5,2,7 down 1
 puddle 5,4,7 down 3
 puddle 11,4,8 down 5
+lamp 9,3,4 up 3
 
 characters
 robot 9,3,8
@@ -14485,7 +14555,8 @@ robot 8,2,6
 )";
 
 // El teatro. La palanca de la cabina apaga la sala y abre el foso, donde está la llave. Con ella se levanta el telón: los focos se encienden en cada
-// trozo del escenario al pisarlo, y se apagan en el de antes. Los decorados tapan de los tiros que llegan de las butacas.
+// trozo del escenario al pisarlo, y se apagan en el de antes. Los decorados tapan de los tiros que llegan de las butacas. Desde
+// el gallinero y desde la pasarela se ve todo el escenario.
 const char* const kTheaterDrawing = R"(mesh-maze 1
 # S start, E exit, * crystal, 1 2 3 guards. North is up.
 # a b c keys and A B C their doors: violet, orange and white.
@@ -14504,6 +14575,7 @@ const char* const kTheaterDrawing = R"(mesh-maze 1
 # T two bottles to throw: the guards go to see what broke.
 # ceiling: v is a crusher, which comes down every few seconds; . is not.
 # ceiling: n is so low that you have to crouch to go under it, and big guards can't; . is not.
+# ceiling: h is the upper part of a tall room: just air where there is no way in, and a balcony where there is.
 # lights: . lit, - dim, x dark.
 # objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
 # also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not and 7 to 9 flicker.
@@ -14796,13 +14868,13 @@ ceiling 2
 ceiling 3
 ................
 ................
-................
-......nnn.......
-................
-................
-................
-................
-................
+.....hhhhhhhh...
+...hhhnnnhhhhh..
+...hhhhhhhhhhh..
+...hhhhhhhhhh...
+...hhhhhhhhhh...
+...hhh....hhh...
+...hhh....hhh...
 ................
 ................
 ................
@@ -14928,10 +15000,6 @@ lamp 8,2,4 up 4
 lamp 10,2,4 up 5
 lamp 12,2,4 up 4
 lamp 5,2,3 up 4
-lamp 7,2,5 up 5
-lamp 9,2,3 up 4
-lamp 11,2,5 up 5
-lamp 13,2,3 up 4
 crate 2,2,7 west 3
 banner 7,2,3 north 1
 banner 11,2,3 north 1
@@ -14988,7 +15056,6 @@ picture 15,2,6 south 12
 shelf 4,3,6 west 2
 shelf 8,3,6 east 2
 shelf 9,3,6 west 3
-shelf 10,3,6 north 6
 barrel 2,1,7 east 3
 crate 7,1,7 south 2
 barrel 10,1,7 south 5
@@ -15066,8 +15133,6 @@ drain 6,1,3 down 3
 lamp 7,1,3 up 6
 drain 10,1,3 down 5
 lamp 13,1,3 up 5
-lamp 6,2,3 up 5
-lamp 8,2,3 up 4
 lamp 14,2,3 up 6
 sconce 5,3,3 south 6
 drain 7,1,4 down 3
@@ -15075,16 +15140,11 @@ outlet 11,1,4 north 4
 sconce 12,1,4 east 6
 drain 3,3,4 down 5
 lamp 5,3,4 up 6
-sconce 6,3,4 north 5
 lamp 11,3,4 up 6
-sconce 12,3,4 south 4
 drain 2,1,5 down 2
 lamp 8,1,5 up 6
 sconce 14,1,5 east 6
 lamp 4,2,5 up 4
-lamp 12,2,5 up 4
-lamp 13,2,5 up 5
-sconce 14,3,5 west 4
 outlet 3,1,6 north 2
 sconce 5,1,6 south 6
 outlet 9,1,6 south 5
@@ -15092,7 +15152,6 @@ lamp 2,2,6 up 6
 lamp 9,2,6 up 2
 lamp 14,2,6 up 5
 lamp 15,2,6 up 6
-sconce 9,3,6 north 5
 drain 2,1,7 down 1
 sconce 6,1,7 south 4
 sconce 7,1,7 north 6
@@ -15119,11 +15178,9 @@ lamp 8,1,9 up 6
 sconce 10,1,9 north 4
 lamp 14,1,9 up 4
 outlet 2,2,9 south 5
-lamp 12,2,9 up 2
 sconce 13,2,9 south 3
 sconce 7,3,9 south 2
 lamp 9,3,9 up 3
-sconce 13,3,9 west 6
 lamp 9,1,10 up 5
 outlet 3,2,10 west 5
 drain 6,2,10 down 4
@@ -15156,6 +15213,15 @@ puddle 14,2,11 down 2
 puddle 6,2,12 down 6
 puddle 11,2,12 down 3
 puddle 12,2,13 down 5
+lamp 7,3,5 up 5
+lamp 9,3,3 up 4
+lamp 11,3,5 up 5
+lamp 13,3,3 up 4
+lamp 6,3,3 up 5
+lamp 8,3,3 up 4
+lamp 12,3,5 up 4
+lamp 13,3,5 up 5
+lamp 12,3,9 up 2
 
 characters
 critter 7,1,9
@@ -17281,6 +17347,7 @@ const char* const kFortressDrawing = R"(mesh-maze 1
 # T two bottles to throw: the guards go to see what broke.
 # ceiling: v is a crusher, which comes down every few seconds; . is not.
 # ceiling: n is so low that you have to crouch to go under it, and big guards can't; . is not.
+# ceiling: h is the upper part of a tall room: just air where there is no way in, and a balcony where there is.
 # lights: . lit, - dim, x dark.
 # objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
 # also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not and 7 to 9 flicker.
@@ -17665,8 +17732,8 @@ ceiling 3
 ...............
 ...............
 ...............
-...............
-...............
+...hhhhhhhhh...
+...hhhhhhhhh...
 ...............
 ...............
 ...............
@@ -17888,10 +17955,8 @@ sconce 12,2,4 east 5
 sconce 14,2,5 east 6
 drain 3,2,6 down 2
 sconce 6,2,6 north 2
-lamp 7,2,6 up 3
 sconce 10,2,6 north 5
 sconce 11,2,6 west 1
-lamp 12,2,6 up 7
 lamp 3,2,7 up 4
 outlet 9,2,7 north 2
 sconce 2,1,8 north 4
@@ -17921,6 +17986,8 @@ puddle 9,2,7 down 6
 puddle 13,3,8 down 4
 puddle 3,3,10 down 6
 puddle 8,2,12 down 2
+lamp 7,3,6 up 3
+lamp 12,3,6 up 7
 
 characters
 robot 6,2,10

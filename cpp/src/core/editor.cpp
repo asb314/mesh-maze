@@ -4,6 +4,7 @@
 #include "core/crusher.h"
 #include "core/fire.h"
 #include "core/fountain.h"
+#include "core/hall.h"
 #include "core/hoist.h"
 #include "core/language.h"
 #include "core/security_camera.h"
@@ -35,7 +36,7 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 		return -1;
 	}
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.gases[cell] != after.gases[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell] || before.lows[cell] != after.lows[cell] || before.tunes[cell] != after.tunes[cell] || before.ambiences[cell] != after.ambiences[cell]) {
+		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.gases[cell] != after.gases[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell] || before.lows[cell] != after.lows[cell] || before.layout.isHall(cell) != maze.isHall(cell) || before.tunes[cell] != after.tunes[cell] || before.ambiences[cell] != after.ambiences[cell]) {
 			return cell;
 		}
 	}
@@ -166,6 +167,11 @@ bool fitsHere(const Blueprint& plan, const Prop& other) {
 
 // Quita lo que ya no cabe donde está, después de cualquier cambio.
 void dropMisfits(Blueprint& plan) {
+	for (int cell = 0; cell < plan.layout.cellCount() && !plan.layout.halls.empty(); ++cell) { // lo primero: de esto depende lo que cabe alrededor
+		if (plan.layout.isHall(cell) && !fitsHall(plan, cell)) {
+			setHall(plan.layout, cell, false);
+		}
+	}
 	std::erase_if(plan.windows, [&](const WindowPlan& other) { return !fitsWindow(plan, other.cell, other.direction); });
 	std::erase_if(plan.traps, [&](const TrapPlan& other) { return !fitsTrap(plan, other.cell, other.direction); });
 	std::erase_if(plan.signs, [&](const SignPlan& other) { return !fitsSign(plan, other.cell, other.wall); });
@@ -567,6 +573,8 @@ void Editor::applyWay(int cell) {
 		plan.crushers[cell] = !m_isErasing && fitsCrusher(plan, cell);
 	} else if (way == kLowWay) {
 		plan.lows[cell] = !m_isErasing && fitsLow(plan, cell);
+	} else if (way == kHallWay) {
+		setHall(plan.layout, cell, !m_isErasing && fitsHall(plan, cell));
 	} else if (way == kHoistWay) {
 		applyHoist(cell);
 	} else if (way == kRaftWay) {
@@ -1317,6 +1325,7 @@ void Editor::resize(const Cell& size) {
 		plan.currents[index] = near == cell ? old.currents[from.indexOf(near)] : -1;
 		plan.crushers[index] = near == cell && old.crushers[from.indexOf(near)];
 		plan.lows[index] = near == cell && old.lows[from.indexOf(near)];
+		setHall(to, index, near == cell && from.isHall(from.indexOf(near)));
 	}
 	to.start = moveInside(from.start);
 	to.exit = moveInside(from.exit);

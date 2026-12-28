@@ -174,7 +174,7 @@ bool fitsProp(const Maze& layout, const Prop& prop, const std::vector<std::uint8
 	}
 	if (isOutward(prop.kind)) {
 		const int beyond = layout.neighborOf(prop.cell, prop.wall);
-		return axisOf(prop.wall) != 1 && !airs.empty() && (beyond < 0 || (!layout.isInUse(beyond) && airs[beyond] != 0));
+		return axisOf(prop.wall) != 1 && !airs.empty() && (beyond < 0 || (!layout.isInUse(beyond) && !layout.isHollow(beyond) && airs[beyond] != 0));
 	}
 	if (prop.kind == PropKind::Mast && (airs.empty() || (airs[prop.cell] >> Up & 1) == 0)) {
 		return false; // hace falta el cielo encima

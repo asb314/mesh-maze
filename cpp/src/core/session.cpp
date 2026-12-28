@@ -9,6 +9,7 @@
 #include "core/fog.h"
 #include "core/fountain.h"
 #include "core/gas.h"
+#include "core/hall.h"
 #include "core/low_passage.h"
 #include "core/power.h"
 #include "core/search.h"
@@ -154,6 +155,7 @@ Session::Session(const Blueprint& plan, int players, const PartyRules& rules)
 			markLows(*maze, blueprint);
 			markShafts(*maze, blueprint);
 		}
+		openHalls(m_skies, blueprint);
 		for (const HoistShaft& shaft : listShafts(blueprint)) {
 			m_hoists.push_back({shaft.cell, shaft.floors});
 			m_walls.platforms.push_back({shaft.cell, platformOf(m_walls, m_hoists.back())});

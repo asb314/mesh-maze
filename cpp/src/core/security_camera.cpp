@@ -81,7 +81,7 @@ Vec3 SecurityCamera::aim() const {
 bool fitsCamera(const Blueprint& blueprint, int cell) {
 	const Maze& maze = blueprint.layout;
 	const bool hasWay = std::any_of(std::begin(kTurnOrder), std::end(kTurnOrder), [&](int direction) { return maze.hasLink(cell, direction); });
-	return hasWay && cell != maze.start && !maze.hasLink(cell, Up) && !isDeep(blueprint.waters[cell]) && !blueprint.crushers[cell];
+	return hasWay && cell != maze.start && !maze.hasLink(cell, Up) && !maze.opensHall(cell, Up) && !isDeep(blueprint.waters[cell]) && !blueprint.crushers[cell];
 }
 
 void placeCameras(Blueprint& blueprint, int count) {

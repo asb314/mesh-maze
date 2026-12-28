@@ -1,5 +1,6 @@
 #include "core/block.h"
 
+#include "core/hall.h"
 #include "core/raft.h"
 
 #include <algorithm>
@@ -63,6 +64,7 @@ void emptyCell(Blueprint& plan, int cell) {
 	plan.currents[cell] = -1;
 	plan.crushers[cell] = false;
 	plan.lows[cell] = false;
+	setHall(plan.layout, cell, false);
 	plan.tunes[cell] = Tune::Usual;
 	plan.ambiences[cell] = Noise::None;
 	std::erase_if(plan.sounds, isHere);
@@ -112,6 +114,7 @@ void transfer(const Blueprint& from, Blueprint& to, const Placement& place) {
 		to.currents[there] = from.currents[cell] < 0 ? -1 : place.directions[from.currents[cell]];
 		to.crushers[there] = from.crushers[cell];
 		to.lows[there] = from.lows[cell];
+		setHall(to.layout, there, maze.isHall(cell));
 		to.tunes[there] = from.tunes[cell];
 		to.ambiences[there] = from.ambiences[cell];
 	}

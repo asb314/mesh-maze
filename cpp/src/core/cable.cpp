@@ -56,7 +56,7 @@ void Cable::step(double seconds) {
 bool fitsCable(const Blueprint& blueprint, int cell) {
 	const Maze& maze = blueprint.layout;
 	const bool isSpecial = cell == maze.start || cell == maze.exit || cell == blueprint.secretExit || blueprint.hasTeleport(cell);
-	return !isSpecial && maze.linkCount(cell) > 0 && !maze.hasLink(cell, Up) && !isDeep(blueprint.waters[cell]) && !blueprint.crushers[cell];
+	return !isSpecial && maze.linkCount(cell) > 0 && !maze.hasLink(cell, Up) && !maze.opensHall(cell, Up) && !isDeep(blueprint.waters[cell]) && !blueprint.crushers[cell];
 }
 
 Cable setCable(const Blueprint& blueprint, int cell) {

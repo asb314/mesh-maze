@@ -7,6 +7,7 @@
 #include "core/fire.h"
 #include "core/flood.h"
 #include "core/fountain.h"
+#include "core/hall.h"
 #include "core/hoist.h"
 #include "core/language.h"
 #include "core/letters.h"
@@ -72,6 +73,7 @@ constexpr const char* kPondLegend = "# water: also - a pond, up to the knees; x 
 constexpr const char* kCurrentLegend = "# current: where the water flows: > < ^ v as on the map, u up and d down; . still.\n";
 constexpr const char* kCeilingLegend = "# ceiling: v is a crusher, which comes down every few seconds; . is not.\n";
 constexpr const char* kLowLegend = "# ceiling: n is so low that you have to crouch to go under it, and big guards can't; . is not.\n";
+constexpr const char* kHallLegend = "# ceiling: h is the upper part of a tall room: just air where there is no way in, and a balcony where there is.\n";
 constexpr const char* kLightLegend = "# lights: . lit, - dim, x dark.\n";
 constexpr const char* kFlickerLegend = "# lights: also ~ flickering: the lamps go out every few seconds, all at once.\n";
 constexpr const char* kPropLegend =
@@ -125,7 +127,7 @@ constexpr char kWaterLetters[] = {'.', '~', '-', 'x', 'X'}; // en el orden de Wa
 static_assert(std::size(kWaterLetters) == kWaterCount);
 constexpr char kCurrentLetters[] = {'.', '>', '<', 'u', 'd', 'v', '^'}; // quieta y, después, en el orden de Direction
 static_assert(std::size(kCurrentLetters) == kDirectionCount + 1);
-constexpr char kCeilingLetters[] = {'.', 'v', 'n'}; // normal, una prensa o un pasadizo bajo
+constexpr char kCeilingLetters[] = {'.', 'v', 'n', 'h'}; // normal, una prensa, un pasadizo bajo o lo alto de una sala
 constexpr const char* kPropNames[] = {"barrel", "crate", "plant", "vine", "vase", "shelf", "picture", "mirror", "puddle", "drain", "outlet", "tree", "bush", "banner", "armor", "tombstone", "hay", "statue", "snowman", "mast", "prow", "sails", "bed", "lamp", "sconce"}; // en el de PropKind
 static_assert(std::size(kPropNames) == kPropKindCount);
 constexpr const char* kCharacterNames[] = {"explorer", "robot", "critter"}; // en el de CharacterKind
@@ -1119,6 +1121,9 @@ void Reader::checkPlaces() const {
 		if (blueprint.lows[cell] && !fitsLow(blueprint, cell)) {
 			fail(lineOf(ceilings, cell), tr("a low passage needs gravity, a whole floor and a ceiling, and can't be beside a window, on a guard's route, where nails fly or where something else is"));
 		}
+		if (blueprint.layout.isHall(cell) && !fitsHall(blueprint, cell)) {
+			fail(lineOf(ceilings, cell), tr("the upper part of a tall room needs gravity, can't be outdoors, and can't have a crusher, a low passage or water up to the ceiling in it or under it"));
+		}
 		if (blueprint.currents[cell] >= 0 && !isDeep(blueprint.waters[cell])) {
 			fail(lineOf(currents, cell), tr("a current needs water up to the ceiling"));
 		}
@@ -1277,7 +1282,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	text << (blueprint.hasItem(ItemKind::Friend) ? kFriendLegend : "") << (blueprint.hardFalls ? kFallsLegend : "") << (blueprint.cleverGuards ? kCleverLegend : "") << (blueprint.skill != Skill::Normal ? kSkillLegend : "") << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasAny({ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Plan}) ? kPowerLegend : "");
 	text << (hasAny({ItemKind::Medikit, ItemKind::Heart, ItemKind::Armor}) ? kMedicineLegend : "") << (hasAny({ItemKind::Suit, ItemKind::Strength}) ? kSuitLegend : "") << (blueprint.hasItem(ItemKind::Bottles) ? kBottleLegend : "") << (blueprint.hasItem(ItemKind::Fountain) ? kFountainLegend : "") << (blueprint.hasItem(ItemKind::Survivor) ? kSurvivorLegend : "") << (blueprint.hasItem(ItemKind::Camera) ? kCameraLegend : "") << (blueprint.hasItem(ItemKind::Mask) ? kMaskLegend : "") << (blueprint.hasItem(ItemKind::Cable) ? kCableLegend : "");
 	const bool hasFlicker = std::find(blueprint.lights.begin(), blueprint.lights.end(), Light::Flickering) != blueprint.lights.end();
-	text << (blueprint.hasCurrents() ? kCurrentLegend : "") << (blueprint.hasCrushers() ? kCeilingLegend : "") << (blueprint.hasLows() ? kLowLegend : "") << (isAllLit ? "" : kLightLegend) << (hasFlicker ? kFlickerLegend : "") << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (hasMirrors ? kMirrorLegend : "") << (hasNewProps ? kCastlePropLegend : "") << (hasLandProps ? kLandPropLegend : "") << (blueprint.characters ? kCharacterLegend : "");
+	text << (blueprint.hasCurrents() ? kCurrentLegend : "") << (blueprint.hasCrushers() ? kCeilingLegend : "") << (blueprint.hasLows() ? kLowLegend : "") << (maze.halls.empty() ? "" : kHallLegend) << (isAllLit ? "" : kLightLegend) << (hasFlicker ? kFlickerLegend : "") << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (hasMirrors ? kMirrorLegend : "") << (hasNewProps ? kCastlePropLegend : "") << (hasLandProps ? kLandPropLegend : "") << (blueprint.characters ? kCharacterLegend : "");
 	const bool hasNewWalls = std::any_of(blueprint.materials.begin(), blueprint.materials.end(), [](Material material) { return material > Material::Mixed; });
 	text << (hasNewWalls ? kCastleLegend : "") << (blueprint.land != Land::Meadow ? kLandLegend : "");
 	text << (blueprint.music != Tune::Usual ? kMusicLegend : "") << (blueprint.hasTunes() ? kTuneLegend : "") << (blueprint.sounds.empty() ? "" : kSoundLegend) << (blueprint.hasAmbiences() ? kAmbienceLegend : "") << (blueprint.signs.empty() ? "" : kSignLegend) << (blueprint.triggers.empty() ? "" : kTriggerLegend);
@@ -1367,9 +1372,9 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 		text << "\ncurrent " << floor + 1 << '\n';
 		writeLetters(text, maze, floor, [&](int cell) { return kCurrentLetters[blueprint.currents[cell] + 1]; });
 	}
-	for (int floor = 0; floor < maze.size[1] && (blueprint.hasCrushers() || blueprint.hasLows()); ++floor) {
+	for (int floor = 0; floor < maze.size[1] && (blueprint.hasCrushers() || blueprint.hasLows() || !maze.halls.empty()); ++floor) {
 		text << "\nceiling " << floor + 1 << '\n';
-		writeLetters(text, maze, floor, [&](int cell) { return kCeilingLetters[blueprint.crushers[cell] ? 1 : blueprint.lows[cell] ? 2 : 0]; });
+		writeLetters(text, maze, floor, [&](int cell) { return kCeilingLetters[blueprint.crushers[cell] ? 1 : blueprint.lows[cell] ? 2 : maze.isHall(cell) ? 3 : 0]; });
 	}
 	for (int floor = 0; floor < maze.size[1] && blueprint.hasTunes(); ++floor) {
 		text << "\nmusic " << floor + 1 << '\n';
@@ -1466,6 +1471,9 @@ std::optional<Blueprint> readBlueprint(const std::string& text, std::string& err
 			for (std::size_t cell = 0; cell < heights.size(); ++cell) {
 				reader.blueprint.crushers[cell] = reader.blueprint.crushers[cell] || heights[cell] == 1;
 				reader.blueprint.lows[cell] = reader.blueprint.lows[cell] || heights[cell] == 2;
+				if (heights[cell] == 3) {
+					setHall(reader.blueprint.layout, static_cast<int>(cell), true);
+				}
 			}
 		}
 		for (const auto& [number, block] : reader.tunes) {

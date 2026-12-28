@@ -83,6 +83,7 @@ inline constexpr Color3 kOpenWindow = {0.42f, 0.55f, 0.95f}; // y sin él
 inline constexpr Color3 kTrap = {1.0f, 0.95f, 0.62f}; // un lanzaclavos, en el mapa
 inline constexpr Color3 kCrusher = {1.0f, 0.76f, 0.08f}; // las franjas de una prensa, con las negras, y su hierro
 inline constexpr Color3 kLow = {0.55f, 0.75f, 0.45f}; // un pasadizo bajo, en los planos y en el mapa
+inline constexpr Color3 kHall = {0.55f, 0.6f, 1.0f}; // y lo alto de una sala
 inline constexpr Color3 kCrusherStripe = {0.05f, 0.05f, 0.06f};
 inline constexpr Color3 kCrusherIron = {0.36f, 0.35f, 0.38f};
 inline constexpr Color3 kCameraBody = {0.78f, 0.8f, 0.84f}; // una cámara de seguridad, y su luz: tranquila, cuando ve al jugador y en la alarma
