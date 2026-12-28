@@ -10,7 +10,7 @@ enum class GameEvent {
 	IdolTaken, ExitBlocked, EscapeTick, TimeOut, InvisibilityTaken, NightVisionTaken, PlanTaken, PowerEnded,
 	AmbushSprung, PropBroken, FireballThrown, FireballBurst, Scorched, ShotDown, FriendJoined, FriendFired,
 	MedikitTaken, HeartTaken, ArmorTaken, SuitTaken, StrengthTaken, ItemLeft, ArmorBroken,
-	GuardsFighting, GuardStruck, NailsStuck, Nailed, NailedDown, Mauled, BossFallen,
+	GuardsFighting, GuardStruck, NailsStuck, Nailed, NailedDown, FallHurt, FallEnded, Mauled, BossFallen,
 	AxeSwung, AxeStuck, PlasmaFired, RocketFired, Clawed,
 	Splashed, Surfaced, Drowning, Drowned, Waded, Poisoned, Dissolved,
 	BottlesTaken, BottleThrown, BottleBroken, Drank, DoorTick, LightsChanged, Crushed,

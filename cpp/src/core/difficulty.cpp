@@ -94,6 +94,7 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 	level.cables = random.below(recipe.hazards + 1);
 	level.lows = level.gravity ? random.below(recipe.hazards + 1) : 0;
 	level.hoists = level.gravity ? random.below(recipe.hazards + 1) : 0;
+	level.hardFalls = level.gravity && recipe.hazards > 1 && random.next() < 0.3;
 	return level;
 }
 

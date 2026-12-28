@@ -139,6 +139,7 @@ struct Blueprint {
 	std::vector<TrapPlan> traps;
 	std::array<TeleportPlan, kMaxTeleports> teleports; // uno por color, como las puertas (teleport.h)
 	std::vector<GuardPlan> guards;
+	bool hardFalls = false;		 // caer desde muy alto hace daño (ver Session::land)
 	bool cleverGuards = false;	 // se avisan unos a otros y buscan al jugador si lo pierden (search.h)
 	Skill skill = Skill::Normal; // la dificultad con la que se juega
 	std::vector<ItemPlan> items; // lo que hay por el suelo: armas, munición, barriles que explotan, poderes...

@@ -22,6 +22,7 @@ constexpr float kToolWidth = 172; // las herramientas
 constexpr float kToolRow = 27;
 constexpr float kToolGap = 3;
 constexpr float kSmallRow = 23; // en las listas más largas
+constexpr float kPropRow = 21; // y en la de los objetos, la más larga
 constexpr float kSmallGap = 2;
 constexpr float kTop = 54;		// donde acaba la barra de arriba
 constexpr float kBottom = 664; // y donde empieza la de abajo
@@ -257,7 +258,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		const float half = (width - kSmallGap) / 2; // de dos en dos, que son muchos
 		for (int i = 0; i < kPropKindCount - kLampKindCount; ++i) {
 			const auto kind = static_cast<PropKind>(i);
-			const Rect rect = {x + static_cast<float>(i % 2) * (half + kSmallGap), y + static_cast<float>(i / 2) * (kSmallRow + kSmallGap), half, kSmallRow};
+			const Rect rect = {x + static_cast<float>(i % 2) * (half + kSmallGap), y + static_cast<float>(i / 2) * (kPropRow + kSmallGap), half, kPropRow};
 			addButton(rect, nameProp(kind), [this, kind] { m_editor.prop = kind; }, m_editor.prop == kind);
 			m_buttons.back().color = palette::kProps[i];
 		}
@@ -438,6 +439,11 @@ void EditorScreen::placeSettings(float x, float y, float width) {
 	m_labels.push_back({{x, y, width - 124, kRow}, tr("Gravity")});
 	addButton({x + width - 120, y, 120, kRow}, plan.gravity ? tr("Yes") : tr("No"), [this] { m_editor.setGravity(!blueprint().gravity); }, plan.gravity);
 	y += kRow + kGap;
+	if (plan.gravity) {
+		m_labels.push_back({{x, y, width - 124, kRow}, tr("Dangerous falls")});
+		addButton({x + width - 120, y, 120, kRow}, plan.hardFalls ? tr("Yes") : tr("No"), [this] { m_editor.setHardFalls(!blueprint().hardFalls); }, plan.hardFalls);
+		y += kRow + kGap;
+	}
 	m_labels.push_back({{x, y, width - 124, kRow}, tr("Landscape")});
 	addButton({x + width - 120, y, 120, kRow}, nameLand(plan.land), [this] { m_editor.setLand(static_cast<Land>((static_cast<int>(blueprint().land) + 1) % kLandCount)); });
 	y += kRow + 12;
@@ -445,15 +451,15 @@ void EditorScreen::placeSettings(float x, float y, float width) {
 	const std::string way = hasWay ? trCount(static_cast<int>(m_wayOut.size()) - 1, "Way out · 1 step", "Way out · {} steps") : tr("Way out");
 	addButton({x, y, width, kRow}, way, [this] { m_isWayShown = !m_isWayShown; }, hasWay && m_isWayShown, hasWay);
 	y += kRow + kGap;
-	addButton({x, y, width, kRow}, tr("Random passages"), [this] {
+	const float narrow = 96; // el de vaciar
+	addButton({x, y, width - narrow - kGap, kRow}, tr("Random passages"), [this] {
 		std::string seed;
 		for (int i = 0; i < 5; ++i) {
 			seed += static_cast<char>('a' + SDL_rand(26));
 		}
 		m_editor.shufflePassages(seed);
 	});
-	y += kRow + kGap;
-	addButton({x, y, width, kRow}, tr("Clear"), [this] { m_editor.clear(); });
+	addButton({x + width - narrow, y, narrow, kRow}, tr("Clear"), [this] { m_editor.clear(); });
 	y += kRow + 12;
 	m_labels.push_back({{x, y, width, 22}, tr("Tip at the start")});
 	m_tipRect = {x, y + 28, width, kRow};

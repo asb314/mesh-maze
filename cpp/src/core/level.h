@@ -86,6 +86,7 @@ struct Level {
 	int shooters = 0;	  // cuántos de los `guards` disparan...
 	int hunters = 0;	  // ...y cuántos cortan el paso (guard.h)
 	int fogs = 0;		  // bancos de niebla (fog.h)
+	bool hardFalls = false;	   // caer desde muy alto hace daño
 	bool cleverGuards = false; // trabajan en equipo (search.h)
 	bool hasFriend = false;	   // alguien espera al jugador para acompañarlo (friend.h)
 	int supplies = 0;		   // botiquines, armadura... (power.h)

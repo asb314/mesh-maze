@@ -45,6 +45,7 @@ struct Player {
 	Walker walker;			 // solo se usa con gravedad
 	Vec3 glide = {0, 0, 0};	 // hacia dónde lo lleva el vuelo guiado, y con cuánta fuerza
 	bool isLost = false;	 // el vuelo guiado no encuentra por dónde ir
+	double peak = kNoPlatform; // lo más alto que han estado sus pies desde que cae o salta (ver Session::land)
 	double walked = 0;		 // celdas recorridas
 	double stepDistance = 0; // desde el último ruido de pasos
 	double sink = 0;		 // lo hundido que está en un estanque, de 0 a 1

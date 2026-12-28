@@ -62,7 +62,7 @@ Ceiling lamps and wall sconces come in three models each, lit or unlit: a few ar
 areas are off. In a [castle](#outdoors) they are chandeliers and torches. Others are [loose](#loose-lamps), and flicker. Sewer covers in the floor and drainpipes in the walls, dry or dripping, complete the set.
 
 In some levels you fly in all directions. In others there is gravity: you walk, the vertical passages are
-hatches with a ladder, and stepping on one makes you fall, without damage. And under some of them there is [water](#water).
+hatches with a ladder, and stepping on one makes you fall, without damage except [in some mazes](#dangerous-falls). And under some of them there is [water](#water).
 
 ### Levels and mazes
 
@@ -272,7 +272,7 @@ many pairs of [teleporters](#teleporters), how many cells with a [burning floor]
 [lifts](#lifts), [freight lifts](#freight-lifts), [low passages](#crouching-and-low-passages), banks of [fog](#fog), clouds of [toxic gas](#toxic-gas), [flooded corners](#water), with or without a [current](#currents), [ponds](#ponds), [toxic ponds](#toxic-water) and [fountains](#fountains) there are, whether there are [bottles](#bottles) to throw, how many of the guards are [shooters or
 hunters](#shooters-and-hunters), whether you have to escape with the [idol](#the-idol-and-the-escape) or find some
 [powers](#powers) or [medikits and the like](#medikits-armor-and-strength), and whether someone waits for you in an
-[ambush](#ambushes). In half of the hard and extreme ones, the guards are [clever](#clever-guards), and sometimes a
+[ambush](#ambushes). In half of the hard and extreme ones, the guards are [clever](#clever-guards), in some of them [falling hurts](#dangerous-falls), and sometimes a
 [friend](#a-friend) waits for you, or there are [people to rescue](#people-to-rescue). With "Custom" you choose everything by hand, from size 3 to 12.
 
 The difficulties are in `src/core/difficulty.cpp`.
@@ -622,6 +622,7 @@ floor 2
 - For the dark, a `lights 1` block per floor, also with one letter per cell: `.` lit, `-` dim, `x` dark and
   `~` where [the lamps fail](#failing-lamps). The floors without it are lit.
 - For the [burning floor](#burning-floor), a `ground 1` block per floor: `~` burns and `.` does not.
+- `falls: yes` makes [falling](#dangerous-falls) from three floors or more hurt.
 - `clever: yes` makes the guards [clever](#clever-guards), and `skill: calm` or `skill: nightmare` changes the
   [difficulty](#difficulty).
 - For the [fog](#fog), a `fog 1` block per floor: `~` is foggy and `.` is not. And for the [water](#water), a `water 1` block:
@@ -1211,6 +1212,23 @@ gravity (up to 3, or 5 with "Custom").
 
 How they move is in `src/core/lift.cpp`.
 
+### Dangerous falls
+
+In most mazes, falling does not hurt, no matter how far. Where it does, it says so under the name, next to "With gravity":
+
+| You fall | |
+|---|---|
+| One or two floors | nothing |
+| Three | one heart |
+| Four | two hearts |
+| Five or more | back to the start, with your crystals |
+
+- **What saves you**: grabbing a ladder on the way down, with `Space`, and falling into [water](#water), even into a [pond](#ponds).
+- The armor does not help.
+- They are in some of the hard and extreme random mazes, and you can turn them on in "Custom" and in the editor, under "Gravity".
+
+The rule is `Session::land`, in `src/core/session.cpp`.
+
 ### Freight lifts
 
 An open shaft that takes the whole cell and goes through several floors, with a platform and no doors. They are in random mazes with
@@ -1218,7 +1236,7 @@ gravity (up to 3), and you can place them in the editor.
 
 - **It does not come by itself.** The post next to the shaft has a light: green, the platform is here; red, it is on another floor.
   `E` calls it, and the light blinks while it comes.
-- **Where the platform is not, there is only the hole**: if you walk in, you fall.
+- **Where the platform is not, there is only the hole**: if you walk in, you fall. In some mazes, [it hurts](#dangerous-falls).
 - On it, `Space` and `Shift` send it one floor up or down. Hold the key to go on to the next one.
 - It never crushes anybody: if there is someone below, it waits above them until they step out.
 - Guards, spiders and critters do not go near the shaft. [A friend](#a-friend) climbs the rails.

@@ -223,6 +223,8 @@ cpp/
 - El hueco de un montacargas son subidas seguidas de `Maze::shafts`: ahí el paso es la celda entera, y no la trampilla (`isInOpening`). Su
   plataforma está en `Maze::platforms`, solo en `walls()`: para quien anda es un suelo más (`hitsWall`), y tapa la vista y los
   disparos. `Session::push` lo llama, si `hoistHere` dice que hay uno al lado, y `Session::stepHoists` lo mueve antes que a las personas.
+- `Blueprint::hardFalls`: caer desde muy alto duele. `Player::peak` guarda lo más alto que han estado los pies desde que dejaron el
+  suelo o la escalera, y `Session::land` mira cuánto ha caído al llegar abajo.
 - `Blueprint::items` lleva las armas, las cajas de munición y los barriles que explotan. Como las luces, en el fichero solo
   se escriben si los hay. `Session` aparta los barriles en su propia lista, porque no se cogen.
 - Un tiro solo prende el barril (`Barrel::ignite`); a los dos décimos de segundo, `Session::explode` tira las paredes

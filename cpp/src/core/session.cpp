@@ -288,6 +288,7 @@ void Session::leave() {
 void Session::standAt(int cell) {
 	me().cell = cell;
 	me().walker = {};
+	me().peak = kNoPlatform;
 	me().walker.position = standIn(m_maze, cell);
 	me().position = hasGravity() ? me().walker.position : centerOf(m_maze.cellOf(cell));
 	me().previous = me().position;
@@ -500,6 +501,9 @@ void Session::stepAll(std::span<const PlayerInput> inputs, double seconds) {
 void Session::move(const PlayerInput& input, double seconds) {
 	const bool isGliding = m_cheats.has(Cheat::Flight) && input.isIdle(); // con las teclas se lleva a mano
 	me().isLost = false;
+	if (!isWalking()) {
+		me().peak = kNoPlatform; // volando o nadando no cae
+	}
 	if (isGliding) {
 		glide(seconds);
 	} else if (m_cheats.has(Cheat::Walls) || m_cheats.has(Cheat::Flight)) {
@@ -1890,6 +1894,8 @@ void Session::walk(const PlayerInput& input, double seconds) {
 	const double speed = pace() * (1 - (1 - kWadePace) * me().sink); // el agua frena
 	me().walker = stepWalk(m_walls, before, speed * direction[0], speed * direction[2], input.up && !me().isCarried && !me().isOnHoist, input.down && !me().isOnHoist, seconds, platform);
 	me().position = me().walker.position;
+	const double feet = me().walker.feet();
+	me().peak = before.grounded || before.climbing ? before.feet() : std::max(me().peak, feet);
 
 	// Ruidos: un paso cada cierta distancia, tanto por el suelo como por la escalera.
 	if (me().walker.grounded && !before.grounded && before.fallSpeed < -1) {
@@ -1909,6 +1915,18 @@ void Session::walk(const PlayerInput& input, double seconds) {
 			makeNoise(me().cell, kWadeNoise);
 		}
 	}
+	if (me().walker.grounded && !before.grounded) {
+		land(me().peak - feet);
+	}
+}
+
+// Lo que duele una caída de tantas celdas, donde duelen: tres plantas, un corazón; cuatro, dos; y cinco, todos. El agua la amortigua.
+void Session::land(double drop) {
+	const int floors = static_cast<int>(drop + 0.1); // la plataforma de un montacargas puede estar algo más alta que el suelo
+	if (!m_blueprint.hardFalls || floors < 3 || isSafe() || isShallow(m_blueprint.waters[m_maze.indexAt(me().position)])) {
+		return;
+	}
+	loseHearts(floors < 5 ? floors - 2 : me().hearts, GameEvent::FallHurt, GameEvent::FallEnded);
 }
 
 // ¿Anda con gravedad? Volando o nadando, un ascensor es un paso como los demás.
@@ -2146,6 +2164,7 @@ void Session::touchTeleports() {
 	me().previous = me().position; // sin camino en medio
 	me().walker.position = me().position;
 	me().walker.climbing = false;
+	me().peak = kNoPlatform;
 	visit(beyond);
 	me().cell = beyond;
 	me().arrival = beyond;

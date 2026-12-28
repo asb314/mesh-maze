@@ -381,6 +381,9 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 	const Skill skill = session.blueprint().skill;
 	std::string rules = skill == Skill::Normal ? "" : std::string(nameSkill(skill)) + " · ";
 	rules += session.hasGravity() ? tr("With gravity") : tr("Flying");
+	if (session.hasGravity() && session.blueprint().hardFalls) {
+		rules += std::string(" · ") + tr("dangerous falls");
+	}
 	if (const std::string guards = describeGuards(session.blueprint()); !guards.empty()) {
 		rules += " · " + guards;
 	}

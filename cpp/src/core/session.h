@@ -372,6 +372,7 @@ private:
 	void move(const PlayerInput& input, double seconds);
 	bool isWalking() const;
 	void walk(const PlayerInput& input, double seconds);
+	void land(double drop);
 	void stepLifts(std::span<const PlayerInput> inputs, double seconds);
 	void stepHoists(std::span<const PlayerInput> inputs, double seconds);
 	void fly(const PlayerInput& input, double seconds);

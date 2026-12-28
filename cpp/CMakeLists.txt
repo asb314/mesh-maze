@@ -161,6 +161,7 @@ add_executable(mesh_maze_tests
 	tests/connection_tests.cpp
 	tests/network_tests.cpp
 	tests/security_camera_tests.cpp
+	tests/hard_fall_tests.cpp
 	tests/hoist_tests.cpp
 	tests/lift_tests.cpp
 	tests/power_tests.cpp

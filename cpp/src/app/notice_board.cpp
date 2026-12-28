@@ -49,6 +49,8 @@ std::string describeEnd(Harm harm, const std::string& partner) {
 		return tr("Flattened! Back to the start, with your crystals");
 	case Harm::Cable:
 		return tr("Electrocuted! Back to the start, with your crystals");
+	case Harm::Fall:
+		return tr("What a fall! Back to the start, with your crystals");
 	case Harm::Clock:
 		return tr("Time is up! The idol is back in its place, and you at the start");
 	default:
@@ -74,6 +76,8 @@ std::string describeHurt(Harm harm, int hearts, const std::string& partner) {
 		return trCount(hearts, "The nails got you! You have 1 heart left", "The nails got you! You have {} hearts left");
 	case Harm::Cable:
 		return trCount(hearts, "The cable gave you a shock! You have 1 heart left", "The cable gave you a shock! You have {} hearts left");
+	case Harm::Fall:
+		return trCount(hearts, "That was a long way down! You have 1 heart left", "That was a long way down! You have {} hearts left");
 	case Harm::Water:
 		return trCount(hearts, "You are drowning! You have 1 heart left", "You are drowning! You have {} hearts left");
 	case Harm::Boss:

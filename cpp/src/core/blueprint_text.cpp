@@ -92,6 +92,7 @@ constexpr const char* kCableLegend = "# k a broken cable on the ceiling: every f
 constexpr const char* kLandLegend = "# land: meadow, coast, farm, jungle or snow: what the fields and the landscape are like. Without it, meadow.\n";
 constexpr const char* kLandNames[] = {"meadow", "coast", "farm", "jungle", "snow"}; // en el orden de Land
 static_assert(std::size(kLandNames) == kLandCount);
+constexpr const char* kFallsLegend = "# falls: with 'yes', falling three floors or more hurts.\n";
 constexpr const char* kCleverLegend = "# clever: with 'yes', the guards call each other and look for you when they lose you.\n";
 constexpr char kItemLetters[] = {'P', 'G', '!', 'O', 'R', 'I', 'N', 'M', '@', 'K', 'H', 'V', 'U', 'Q', 'X', 'Z', 'J', 'T', 'W', 'Y', 'w', 'm', 'k'}; // en el orden de ItemKind
 static_assert(std::size(kItemLetters) == kItemKindCount);
@@ -414,6 +415,8 @@ void Reader::readValue(const std::string& name, const std::string& value, int li
 		blueprint.seed = value;
 	} else if (name == "gravity") {
 		blueprint.gravity = readYesOrNo(value, line, tr("gravity is 'yes' or 'no'"));
+	} else if (name == "falls") {
+		blueprint.hardFalls = readYesOrNo(value, line, tr("falls is 'yes' or 'no'"));
 	} else if (name == "land") {
 		blueprint.land = readLand(value, line);
 	} else if (name == "clever") {
@@ -1006,7 +1009,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	text << (levers.empty() ? "" : kLeverLegend) << (timedLevers.empty() ? "" : kTimedLegend) << (hasTeleports ? kTeleportLegend : "") << (blueprint.lifts.empty() ? "" : kLiftLegend) << (blueprint.hoists.empty() ? "" : kHoistLegend) << (blueprint.hasFires() ? kGroundLegend : "") << (blueprint.hasFog() ? kFogLegend : "") << (blueprint.hasGas() ? kGasLegend : "") << (blueprint.hasWater() ? kWaterLegend : "") << (blueprint.hasToxicWater() || std::any_of(blueprint.waters.begin(), blueprint.waters.end(), isShallow) ? kPondLegend : "");
 	const auto hasAny = [&](std::initializer_list<ItemKind> kinds) { return std::any_of(kinds.begin(), kinds.end(), [&](ItemKind kind) { return blueprint.hasItem(kind); }); };
 	text << (hasAny({ItemKind::Pistol, ItemKind::Shotgun, ItemKind::Ammo}) ? kItemLegend : "") << (hasAny({ItemKind::Axe, ItemKind::Plasma, ItemKind::Launcher}) ? kHeavyLegend : "") << (blueprint.hasItem(ItemKind::Barrel) ? kBarrelLegend : "");
-	text << (blueprint.hasItem(ItemKind::Friend) ? kFriendLegend : "") << (blueprint.cleverGuards ? kCleverLegend : "") << (blueprint.skill != Skill::Normal ? kSkillLegend : "") << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasAny({ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Plan}) ? kPowerLegend : "");
+	text << (blueprint.hasItem(ItemKind::Friend) ? kFriendLegend : "") << (blueprint.hardFalls ? kFallsLegend : "") << (blueprint.cleverGuards ? kCleverLegend : "") << (blueprint.skill != Skill::Normal ? kSkillLegend : "") << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasAny({ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Plan}) ? kPowerLegend : "");
 	text << (hasAny({ItemKind::Medikit, ItemKind::Heart, ItemKind::Armor}) ? kMedicineLegend : "") << (hasAny({ItemKind::Suit, ItemKind::Strength}) ? kSuitLegend : "") << (blueprint.hasItem(ItemKind::Bottles) ? kBottleLegend : "") << (blueprint.hasItem(ItemKind::Fountain) ? kFountainLegend : "") << (blueprint.hasItem(ItemKind::Survivor) ? kSurvivorLegend : "") << (blueprint.hasItem(ItemKind::Camera) ? kCameraLegend : "") << (blueprint.hasItem(ItemKind::Mask) ? kMaskLegend : "") << (blueprint.hasItem(ItemKind::Cable) ? kCableLegend : "");
 	const bool hasFlicker = std::find(blueprint.lights.begin(), blueprint.lights.end(), Light::Flickering) != blueprint.lights.end();
 	text << (blueprint.hasCurrents() ? kCurrentLegend : "") << (blueprint.hasCrushers() ? kCeilingLegend : "") << (blueprint.hasLows() ? kLowLegend : "") << (isAllLit ? "" : kLightLegend) << (hasFlicker ? kFlickerLegend : "") << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (hasMirrors ? kMirrorLegend : "") << (hasNewProps ? kCastlePropLegend : "") << (hasLandProps ? kLandPropLegend : "") << (blueprint.characters ? kCharacterLegend : "");
@@ -1020,6 +1023,9 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 		text << "seed: " << blueprint.seed << '\n';
 	}
 	text << "gravity: " << (blueprint.gravity ? "yes" : "no") << '\n';
+	if (blueprint.hardFalls) {
+		text << "falls: yes\n";
+	}
 	if (blueprint.land != Land::Meadow) {
 		text << "land: " << kLandNames[static_cast<int>(blueprint.land)] << '\n';
 	}

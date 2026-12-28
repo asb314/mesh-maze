@@ -926,6 +926,12 @@ void Editor::setGravity(bool gravity) {
 	commit();
 }
 
+void Editor::setHardFalls(bool hardFalls) {
+	begin();
+	m_blueprint.hardFalls = hardFalls;
+	commit();
+}
+
 void Editor::setLand(Land land) {
 	begin();
 	m_blueprint.land = land;

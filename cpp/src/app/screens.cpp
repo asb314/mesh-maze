@@ -474,9 +474,13 @@ void App::buildFreeMazeMenu() {
 		 })},
 		{tr("Gravity"), {}, yesOrNo(level.gravity), apply([](Level& l, int) {
 			 l.gravity = !l.gravity;
-			 if (!l.gravity) { // sin ella no hay ascensores, montacargas, estanques ni pasadizos bajos
+			 if (!l.gravity) { // sin ella no hay ascensores, montacargas, estanques ni pasadizos bajos, ni nadie se cae
 				 l.lifts = l.hoists = l.ponds = l.toxicPonds = l.lows = 0;
+				 l.hardFalls = false;
 			 }
+		 })},
+		{tr("Dangerous falls"), {}, yesOrNo(level.hardFalls), apply([](Level& l, int) {
+			 l.hardFalls = l.gravity && !l.hardFalls;
 		 })},
 		{tr("Lifts"), {}, std::to_string(level.lifts), apply([](Level& l, int step) {
 			 l.lifts = std::clamp(l.lifts + step, 0, kMaxLifts);
@@ -1101,7 +1105,7 @@ void App::drawHelp() {
 		y += 25;
 	}
 	m_canvas.drawText(tr("The keys below light up where there is a way: white if you have not crossed it, green if you have."), 18, middle, y + 6, palette::kTextDim, Align::Center);
-	m_canvas.drawText(tr("With gravity, stepping on a hatch drops you to the floor below. It doesn't hurt."), 18, middle, y + 33, palette::kTextDim, Align::Center);
+	m_canvas.drawText(tr("With gravity, stepping on a hatch drops you to the floor below. It only hurts in some mazes, from three floors up."), 18, middle, y + 33, palette::kTextDim, Align::Center);
 	m_canvas.drawText(tr("Guards follow you if they see you in a straight line. If they touch you, you go back to the start."), 18, middle, y + 60, palette::kTextDim, Align::Center);
 	m_canvas.drawText(tr("A big spider's bite takes one of your three hearts. The little ones slow you down, and fear the flashlight."), 18, middle, y + 87, palette::kTextDim, Align::Center);
 	m_canvas.drawText(tr("Each door opens with the key or the lever of its color, which is always before it."), 18, middle, y + 114, palette::kTextDim, Align::Center);

@@ -236,6 +236,7 @@ Blueprint arenaOf(Blueprint blueprint) {
 	blueprint.tip = kPlainArenaTip;
 	blueprint.guards.clear();
 	blueprint.cleverGuards = false;
+	blueprint.hardFalls = false;
 	blueprint.characters = std::vector<CharacterPlan>{}; // se los confundiría con alguien
 	blueprint.crystals.clear();
 	blueprint.locks = {};
