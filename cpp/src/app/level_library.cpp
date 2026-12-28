@@ -31,11 +31,7 @@ void LevelLibrary::refresh() {
 			file.isReadable = true;
 			file.blueprint = *blueprint;
 			file.id = levelIdOf(*blueprint);
-			for (const Problem& problem : checkBlueprint(*blueprint)) {
-				if (problem.isSerious && file.error.empty()) {
-					file.error = problem.text;
-				}
-			}
+			file.error = findProblem(*blueprint);
 		}
 		if (file.blueprint.name.empty()) {
 			file.blueprint.name = path.substr(m_folder.size(), path.size() - m_folder.size() - 4); // el del fichero, sin «.txt»
@@ -68,6 +64,12 @@ bool LevelLibrary::remove(const std::string& path) {
 
 const LevelFile* LevelLibrary::find(const std::string& path) const {
 	const auto found = std::find_if(m_files.begin(), m_files.end(), [&](const LevelFile& file) { return file.path == path; });
+	return found == m_files.end() ? nullptr : &*found;
+}
+
+const LevelFile* LevelLibrary::findSame(const Blueprint& blueprint) const {
+	const std::string id = levelIdOf(blueprint);
+	const auto found = std::find_if(m_files.begin(), m_files.end(), [&](const LevelFile& file) { return file.id == id; });
 	return found == m_files.end() ? nullptr : &*found;
 }
 

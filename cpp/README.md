@@ -385,6 +385,9 @@ Up to four people, as in DOOM, can play the same maze, each on their own compute
 3. The person who created the game sees who has joined, and chooses the mazes, from the usual menu. All of them are open, and the random
    ones and your own levels will do too. Or, with "Mode", they change to a [deathmatch](#deathmatch).
 
+While you wait, "Exchange levels" lets each person offer up to ten of [their own](#my-levels) and keep the ones they like from the others. Choosing
+one shows it before you save it. They are there until whoever offers them leaves.
+
 You can join at any time. If they are in the middle of a maze, you enter the next one. If someone leaves, the others carry on without them;
 if it is the person who created the game, it is over for everybody.
 
@@ -569,9 +572,27 @@ The ray that finds what you point at is `spotAhead` (`src/core/editor.cpp`); the
 
 ### My levels
 
-Each level of your own is a text file in `%APPDATA%\Mesh Maze\levels`. The first time, there is an example.
-To share a level, just send its file; to add one, copy it into that folder ("Open the folder" shows it). If
+Each level of your own is a text file in `%APPDATA%\Mesh Maze\levels`. The first time, there is an example. If
 you like a random maze, you can save it there from the pause menu or when you finish it.
+
+To share them there are four ways:
+
+- **As a message.** "Copy as text", or `Ctrl+C`, on the screen of the level, copies it as one line of letters and digits, from
+  `[MESH-MAZE:` to `]`, to paste in a chat or an e-mail. The longest of the campaign takes about 2,200 letters. The other person copies the
+  message, with whatever there is around it, and chooses "Paste a level" in "My levels", or `Ctrl+V` in any menu outside a maze.
+- **As a file.** Send the file of the level ("Open the folder" shows it). The other person drops it on the window of the game, also
+  in any menu outside a maze. Several can go at once.
+- **Playing together.** Whoever is a guest can save the maze that they are playing, from the pause menu or at the end.
+- **Exchanging them** with the people who are waiting to [play together](#playing-together).
+
+What arrives from outside is always shown first: its plan, who made it and whether it can be finished. Nothing is saved until you say so, and
+it never replaces a level of yours: if there is another with the same name, its file gets a number. A level is only text, with no programs or
+pictures inside, and the game rejects what it does not understand or what is too big.
+
+When you save a level in the editor, it keeps [your name](#names-and-scores) on the `author:` line. If someone else made it, theirs stays.
+
+The text of a message is that of the file without its comments, compressed and in base64. It is in `src/core/level_code.cpp`, and the screens,
+in `src/app/level_screens.cpp` and `src/app/exchange_screens.cpp`.
 
 The file is a drawing, floor by floor, and you can also change it with any text editor. It is always in
 English, whatever the language of the game, so that it can be shared:
@@ -579,6 +600,7 @@ English, whatever the language of the game, so that it can be shared:
 ```
 mesh-maze 1
 name: Two floors
+author: Ana
 gravity: yes
 guard 1: route 3,2,1 1,2,1
 
@@ -634,7 +656,7 @@ floor 2
   for one that [shoots or cuts you off](#shooters-and-hunters), `boss 1:` for [the colossus](#the-colossus), `wraith 1:` for
   one that [only the mirrors show](#wraiths), and `flyer 1:` for [one that flies](#flyers). Only this one can have stops in the shaft of
   a freight lift.
-- Optional lines: `tip:`, the tip shown at the start; `seed:`, which decides the cracks, the objects, the harmless
+- Optional lines: `author:`, who made it; `tip:`, the tip shown at the start; `seed:`, which decides the cracks, the objects, the harmless
   characters and the random walks; and one `walls 1` block per floor, with one letter per cell: `B` brick, `S`
   stone, `M` metal, `W` wood, `T` tile, `C` castle and `.` plain; and, [outdoors](#outdoors), `F` field and `A` open air.
 - `land: coast`, `farm`, `jungle` or `snow` changes the [landscape](#outdoors). Without it, it is a meadow.
@@ -665,7 +687,7 @@ If something is written wrong, the game says what and on which line. It also war
 finished.
 
 The record of a level of your own goes with its content: if you change the level, it starts from zero; if you
-only change its name, it does not.
+only change its name, its author or its tip, it does not.
 
 ### Darkness and the flashlight
 

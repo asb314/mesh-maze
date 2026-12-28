@@ -21,6 +21,10 @@ inline constexpr int kMinSide = 2;	 // a lo ancho y al fondo
 inline constexpr int kMaxSide = 24;
 inline constexpr int kMaxFloors = 12;
 inline constexpr int kMaxCells = 2000; // en total
+// Y sus textos, en letras: los de otra persona pueden traer cualquier cosa.
+inline constexpr int kLongestLevelName = 60;
+inline constexpr int kLongestTip = 200;
+inline constexpr int kLongestSeed = 100;
 
 // Qué hace un vigilante mientras no ve a nadie.
 enum class Patrol {
@@ -122,6 +126,7 @@ inline constexpr int kGasCount = 4;
 // (Session), venga de una receta (Level), de un fichero (blueprint_text.h) o del editor (editor.h).
 struct Blueprint {
 	std::string name;
+	std::string author; // quién lo ha hecho, o vacío si no se sabe
 	std::string tip;  // consejo que sale al empezar
 	std::string seed; // decide los detalles de las paredes y los paseos al azar
 	bool gravity = false;

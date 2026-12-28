@@ -48,6 +48,7 @@ enum class Screen {
 	Review, // el laberinto entero, después de ganar
 	OwnLevels, // la lista de «Mis niveles»
 	OwnLevel,  // uno de ellos: jugarlo, cambiarlo, copiarlo o borrarlo
+	Received,  // uno que llega de fuera, pegado o en un fichero: mirarlo antes de guardarlo
 	Editor,
 	EditorExit, // salir del editor con cambios sin guardar
 	Cheats,
@@ -62,6 +63,8 @@ enum class Screen {
 	Address,	  // escribir la dirección de una que no sale
 	NetworkTest,  // probar la red: qué ordenadores se ven, y cuánto tardan en contestar
 	Lobby,		  // esperar a que entren, o a que se elija laberinto; también, por qué se ha cortado
+	Exchange,	  // los niveles que ofrecen las demás
+	Offering,	  // y elegir cuáles ofrecer
 	Arenas,		  // elegir dónde jugar todos contra todos, y a cuántos puntos
 };
 
@@ -76,9 +79,9 @@ enum class Origin {
 };
 
 // Junta todas las piezas: recibe el teclado, el ratón y el mando, avanza la partida y manda dibujar.
-// Está en nueve ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), replay_screens.cpp (las
+// Está en once ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), level_screens.cpp («Mis niveles»), replay_screens.cpp (las
 // grabaciones), video_screens.cpp (pasarlas a vídeo), save_screens.cpp (las partidas guardadas), score_screens.cpp (los nombres y las puntuaciones) company_screens.cpp (jugar
-// con otras personas), versus_screens.cpp (jugar contra ellas) y graphics_screen.cpp (los ajustes de la pantalla). El editor de niveles va aparte, en EditorScreen.
+// con otras personas), exchange_screens.cpp (intercambiar niveles con ellas), versus_screens.cpp (jugar contra ellas) y graphics_screen.cpp (los ajustes de la pantalla). El editor de niveles va aparte, en EditorScreen.
 class App {
 public:
 	// `savePath` es el fichero del progreso; los niveles propios van en una carpeta a su lado. Vacío, no se
@@ -189,12 +192,6 @@ private:
 	MenuItem ownLevelsItem();
 	MenuItem nameItem();
 	MenuItem scoresItem();
-	void buildOwnLevelsMenu();
-	void buildOwnLevelMenu();
-	void openOwnLevel(const std::string& path);
-	void buildEditorExitMenu();
-	void createLevel();
-	void saveMaze();
 	void showBackdrop();
 	void drawScreen();
 	void drawTitle();
@@ -204,12 +201,32 @@ private:
 	void drawWon();
 	unsigned challengesHere() const;
 	void drawChallenges(float y);
-	void drawOwnLevels();
-	void drawOwnLevel();
 	bool showsMazeAside() const;
 	void addFileCards(std::vector<MenuItem>& items, const std::vector<std::string>& paths, const std::string& folder, const std::function<void(const std::string&)>& open);
 	void drawFileCards(const std::function<bool(const std::string&, const Rect&)>& drawFile);
 	MenuItem removeItem(const std::function<void()>& remove);
+
+	// level_screens.cpp
+	void buildOwnLevelsMenu();
+	void buildOwnLevelMenu();
+	void openOwnLevel(const std::string& path);
+	void buildEditorExitMenu();
+	void createLevel();
+	bool canKeepMaze() const;
+	MenuItem keepItem();
+	void keepMaze();
+	bool hasOwnClipboard() const;
+	void copyLevel();
+	void pasteLevel();
+	bool canReceiveLevels() const;
+	void receiveFile(const std::string& path);
+	void receiveLevel(const std::optional<std::string>& text, const std::string& file = "");
+	void buildReceivedMenu();
+	void keepReceived();
+	void leaveReceived(const std::string& savedPath);
+	void drawOwnLevels();
+	void drawOwnLevel();
+	void drawReceived();
 
 	// replay_screens.cpp
 	MenuItem recordingItem();
@@ -317,6 +334,20 @@ private:
 	void drawNetworkTest();
 	void drawLobby();
 
+	// exchange_screens.cpp
+	struct OfferedCard {
+		std::string key; // la de su casilla
+		const Company::Offer* offer;
+		const Company::OfferedLevel* level;
+	};
+	std::vector<OfferedCard> listOffered() const;
+	MenuItem exchangeItem();
+	void offerLevels();
+	void buildExchangeMenu();
+	void buildOfferingMenu();
+	void drawExchange();
+	void drawOffering();
+
 	// versus_screens.cpp
 	std::vector<std::string> listArenaIds() const;
 	Blueprint createChosenArena() const;
@@ -387,7 +418,20 @@ private:
 	int m_chapter = 0;					 // qué nivel, de diez laberintos, se ve en «Elegir nivel»
 	int m_page = 0;						 // las listas de ficheros van por páginas
 	bool m_isRemoving = false;			 // se ha pulsado «Borrar» una vez: falta confirmarlo
-	bool m_isMazeSaved = false;			 // el laberinto al azar ya está en «Mis niveles»
+	bool m_isCopied = false;			 // el nivel de la ficha se acaba de copiar como texto
+	std::string m_clipboard;			 // el portapapeles de los guiones (ver hasOwnClipboard)
+	// Un nivel que llega de fuera.
+	struct ReceivedLevel {
+		std::optional<Blueprint> blueprint;
+		std::string error; // por qué no se puede leer, jugar o guardar
+		std::string file;  // cómo se llama el fichero, si venía en uno
+		bool isSaved = false; // ya está en «Mis niveles»
+	};
+	std::vector<ReceivedLevel> m_received; // los que faltan por mirar; se enseña el primero
+	Screen m_receivedFrom = Screen::Title; // dónde se estaba
+	int m_receivedOption = 0;			   // y en qué opción
+	std::set<std::string> m_offered;	   // los ficheros de los niveles que se ofrecen en compañía
+	std::set<std::string> m_ownedCards;	   // de los que ofrecen las demás, los que ya se tienen
 	bool m_isRecord = false;
 	// Los trucos valen hasta que se quitan o se cierra el juego: no se guardan.
 	Cheats m_cheats;

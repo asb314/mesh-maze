@@ -331,6 +331,13 @@ std::string formatTime(double seconds, bool withTenths) {
 	return text;
 }
 
+std::string describeRecord(const LevelRecord& record) {
+	if (record.bestSeconds > 0) {
+		return formatTime(record.bestSeconds, true);
+	}
+	return record.stars != 0 ? tr("Finished with cheats") : tr("Not finished yet");
+}
+
 void drawStars(Canvas& canvas, unsigned stars, float size, float x, float y) {
 	const float step = size * 1.15f;
 	float left = x - step;

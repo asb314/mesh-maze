@@ -109,11 +109,13 @@ std::string App::listOthers() const {
 
 void App::hostCompany() {
 	m_ownAddresses = m_isLocal ? kThisComputer : describeAddresses();
+	m_offered.clear();
 	m_company = Company::host(namePerson(m_progress.player, 0), {.isLocal = m_isLocal});
 	openScreen(Screen::Lobby);
 }
 
 void App::joinCompany(const std::string& address, int port) {
+	m_offered.clear();
 	m_company = Company::join(m_progress.player, address, port);
 	openScreen(Screen::Lobby);
 }
@@ -154,12 +156,13 @@ void App::updateCompany(double seconds) {
 	} else if (m_company->takeStop()) {
 		openScreen(Screen::Lobby);
 	}
-	if (m_screen == Screen::Lobby && (now != before || newCount != count)) {
+	const bool hasOffers = m_company->takeOfferNews();
+	if ((m_screen == Screen::Lobby && (now != before || newCount != count || hasOffers)) || (m_screen == Screen::Exchange && hasOffers)) {
 		buildMenu(); // cambia lo que se puede elegir
 	}
-	// Se ha cortado, o ya no queda nadie más. Quien esté con un nivel suyo se entera al salir de él.
+	// Se ha cortado, o ya no queda nadie más. Quien esté con un nivel suyo, o mirando si se queda con uno, se entera al salir de él.
 	const bool isWithSomeone = now == Company::State::Together || now == Company::State::Joining;
-	if (!isWithSomeone && m_screen != Screen::Lobby && !m_editor) {
+	if (!isWithSomeone && m_screen != Screen::Lobby && m_screen != Screen::Received && !m_editor) {
 		openScreen(Screen::Lobby);
 	}
 }
@@ -171,7 +174,7 @@ void App::updateCompany(double seconds) {
 // Empieza en todos los ordenadores el mismo laberinto. No se graba, ni hay fantasma, ni valen los trucos.
 void App::beginTogether(const Company::SharedMaze& maze) {
 	if (!m_company->isHost()) {
-		m_origin = maze.rules.isVersus ? Origin::Arena : maze.level >= 0 ? Origin::Campaign : Origin::Own;
+		m_origin = maze.rules.isVersus ? Origin::Arena : maze.level >= 0 ? Origin::Campaign : maze.isRandom ? Origin::Random : Origin::Own;
 		m_levelIndex = maze.level;
 	}
 	m_ghost.reset();
@@ -293,6 +296,7 @@ void App::buildLobbyMenu() {
 				items.push_back({tr("Friendly fire"), {}, rules.hasFriendlyFire ? tr("Yes") : tr("No"), flip(&PartyRules::hasFriendlyFire)});
 			}
 		}
+		items.push_back(exchangeItem());
 		items.push_back({tr("Options"), [this] { openAside(Screen::Options); }});
 		items.push_back({tr("How to play"), [this] { openAside(Screen::Help); }});
 		items.push_back(partItem());
@@ -332,6 +336,9 @@ void App::buildTogetherPausedMenu() {
 		items.push_back({tr("Restart"), [this] { restartSession(); }});
 		items.push_back({tr("Choose another maze"), [this] { openScreen(Screen::Title); }});
 	}
+	if (canKeepMaze()) {
+		items.push_back(keepItem());
+	}
 	items.push_back({tr("Options"), [this] { openAside(Screen::Options); }});
 	items.push_back({tr("How to play"), [this] { openAside(Screen::Help); }});
 	items.push_back(partItem());
@@ -355,6 +362,9 @@ void App::buildTogetherWonMenu() {
 		items.push_back({tr("Choose another maze"), [this] { openScreen(Screen::Title); }});
 	}
 	items.push_back({tr("See your route"), [this] { openScreen(Screen::Review); }});
+	if (canKeepMaze()) {
+		items.push_back(keepItem());
+	}
 	items.push_back(partItem());
 	m_menu.setItems(items);
 }

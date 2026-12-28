@@ -33,6 +33,8 @@ public:
 	std::string save(const Blueprint& blueprint, const std::string& path = "");
 	bool remove(const std::string& path);
 	const LevelFile* find(const std::string& path) const;
+	// El que es igual que este, aunque se llame de otra manera; o nullptr.
+	const LevelFile* findSame(const Blueprint& blueprint) const;
 	const std::string& folder() const { return m_folder; }
 
 private:

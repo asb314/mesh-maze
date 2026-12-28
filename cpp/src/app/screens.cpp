@@ -18,7 +18,7 @@ namespace {
 constexpr const char* kLanguageNames[] = {"English", "Español"}; // cada uno en el suyo, para encontrarlo
 static_assert(std::size(kLanguageNames) == kLanguageCount);
 constexpr int kLevelColumns = 5;
-constexpr int kFilesPerPage = 17; // caben veinte casillas: las otras tres son botones
+constexpr int kFilesPerPage = 16; // caben veinte casillas: las otras cuatro son botones
 
 std::string yesOrNo(bool value) {
 	return value ? tr("Yes") : tr("No");
@@ -64,45 +64,10 @@ const char* describeSkill(Skill skill) {
 	return texts[static_cast<int>(skill)];
 }
 
-std::string describeRecord(const LevelRecord& record) {
-	if (record.bestSeconds > 0) {
-		return formatTime(record.bestSeconds, true);
-	}
-	return record.stars != 0 ? tr("Finished with cheats") : tr("Not finished yet");
-}
-
 // Pasa al valor siguiente o al anterior, y del último vuelve al primero.
 template <typename Enum>
 Enum cycle(Enum value, int step, int count) {
 	return static_cast<Enum>((static_cast<int>(value) + step + count) % count);
-}
-
-// Qué trae un nivel propio, en una línea.
-std::string describeLevel(const Blueprint& blueprint) {
-	const Cell& size = blueprint.layout.size;
-	std::string text = std::to_string(size[0]) + " × " + std::to_string(size[2]);
-	text += " · " + trCount(size[1], "1 floor", "{} floors");
-	text += std::string(" · ") + (blueprint.gravity ? tr("with gravity") : tr("flying"));
-	if (const std::string guards = describeGuards(blueprint); !guards.empty()) {
-		text += " · " + guards;
-	}
-	const auto doors = std::count_if(blueprint.locks.begin(), blueprint.locks.end(), [](const LockPlan& lock) { return lock.hasDoor(); });
-	if (doors > 0) {
-		text += " · " + trCount(doors, "1 door", "{} doors");
-	}
-	if (const std::size_t people = blueprint.survivorCells().size(); people > 0) {
-		text += " · " + trCount(static_cast<long long>(people), "1 person to rescue", "{} people to rescue");
-	}
-	if (const auto cameras = std::count_if(blueprint.items.begin(), blueprint.items.end(), [](const ItemPlan& item) { return item.kind == ItemKind::Camera; }); cameras > 0) {
-		text += " · " + trCount(cameras, "1 camera", "{} cameras");
-	}
-	if (blueprint.hasGas()) {
-		text += std::string(" · ") + tr("toxic gas");
-	}
-	if (blueprint.hasWeapons()) {
-		text += std::string(" · ") + tr("weapons");
-	}
-	return text;
 }
 
 std::string describeWeapons(int weapons) {
@@ -126,7 +91,7 @@ void App::openScreen(Screen screen) {
 	if (screen != Screen::Playing && screen != Screen::Map) {
 		m_replay.reset();
 	}
-	const Screen withoutSession[] = {Screen::Title, Screen::OwnLevels, Screen::OwnLevel, Screen::Recordings, Screen::OneRecording, Screen::Company, Screen::Join, Screen::Address, Screen::NetworkTest, Screen::Lobby, Screen::Arenas};
+	const Screen withoutSession[] = {Screen::Title, Screen::OwnLevels, Screen::OwnLevel, Screen::Received, Screen::Recordings, Screen::OneRecording, Screen::Company, Screen::Join, Screen::Address, Screen::NetworkTest, Screen::Lobby, Screen::Exchange, Screen::Offering, Screen::Arenas};
 	if (std::find(std::begin(withoutSession), std::end(withoutSession), screen) != std::end(withoutSession)) {
 		m_session.reset();
 		if (m_company) {
@@ -145,6 +110,7 @@ void App::openScreen(Screen screen) {
 		startNetworkTest();
 	}
 	m_isRemoving = false;
+	m_isCopied = false;
 	m_isFirePending = false; // un clic de antes no dispara al volver
 	m_removingPath.clear();
 	m_menu.select(0);
@@ -233,6 +199,9 @@ void App::buildMenu() {
 	case Screen::OwnLevel:
 		buildOwnLevelMenu();
 		break;
+	case Screen::Received:
+		buildReceivedMenu();
+		break;
 	case Screen::Recordings:
 		buildRecordingsMenu();
 		break;
@@ -259,6 +228,12 @@ void App::buildMenu() {
 		break;
 	case Screen::Lobby:
 		buildLobbyMenu();
+		break;
+	case Screen::Exchange:
+		buildExchangeMenu();
+		break;
+	case Screen::Offering:
+		buildOfferingMenu();
 		break;
 	case Screen::Arenas:
 		buildArenasMenu();
@@ -341,8 +316,8 @@ void App::buildPausedMenu() {
 	}
 	items.push_back(saveItem());
 	items.push_back(loadItem());
-	if (m_origin == Origin::Random || m_origin == Origin::Daily) {
-		items.push_back({m_isMazeSaved ? tr("Saved to My levels") : tr("Save to My levels"), [this] { saveMaze(); }});
+	if (canKeepMaze()) {
+		items.push_back(keepItem());
 	}
 	items.push_back(recordingItem());
 	items.push_back({tr("Options"), [this] { openAside(Screen::Options); }});
@@ -664,7 +639,7 @@ void App::buildWonMenu() {
 	}
 	items.push_back(recordingItem());
 	if (m_origin == Origin::Random || m_origin == Origin::Daily) {
-		items.push_back({m_isMazeSaved ? tr("Saved to My levels") : tr("Save to My levels"), [this] { saveMaze(); }});
+		items.push_back(keepItem());
 	} else if (m_origin == Origin::Own) {
 		items.push_back({tr("My levels"), [this] { openScreen(Screen::OwnLevels); }});
 	}
@@ -675,20 +650,10 @@ void App::buildWonMenu() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Mis niveles
+// Las listas de ficheros: los niveles y las grabaciones
 // ---------------------------------------------------------------------------------------------
 
-void App::buildOwnLevelsMenu() {
-	std::vector<std::string> paths;
-	for (const LevelFile& file : m_library.files()) {
-		paths.push_back(file.path);
-	}
-	std::vector<MenuItem> items = {{tr("New level"), [this] { createLevel(); }}};
-	addFileCards(items, paths, m_library.folder(), [this](const std::string& path) { openOwnLevel(path); });
-	m_menu.setItems(items, kFileColumns);
-}
-
-// Una casilla por cada fichero de esta página y, al final, los botones de abrir la carpeta y de pasar de página.
+// Una casilla por cada fichero de esta página y, al final, los botones de abrir la carpeta, si la hay, y de pasar de página.
 void App::addFileCards(
 	std::vector<MenuItem>& items, const std::vector<std::string>& paths, const std::string& folder, const std::function<void(const std::string&)>& open
 ) {
@@ -698,7 +663,9 @@ void App::addFileCards(
 	for (int i = m_page * kFilesPerPage; i < std::min(count, (m_page + 1) * kFilesPerPage); ++i) {
 		items.push_back({paths[i], [path = paths[i], open] { open(path); }});
 	}
-	items.push_back({tr("Open the folder"), [folder] { openFolder(folder); }});
+	if (!folder.empty()) {
+		items.push_back({tr("Open the folder"), [folder] { openFolder(folder); }});
+	}
 	if (pages > 1) {
 		items.push_back({tr("Next page"), [this] {
 							 ++m_page;
@@ -739,72 +706,13 @@ MenuItem App::removeItem(const std::function<void()>& remove) {
 			}};
 }
 
-void App::openOwnLevel(const std::string& path) {
-	m_ownPath = path;
-	openScreen(Screen::OwnLevel);
-}
-
-void App::buildOwnLevelMenu() {
-	const LevelFile* file = m_library.find(m_ownPath);
-	std::vector<MenuItem> items;
-	if (file && file->isPlayable()) {
-		items.push_back({tr("Play"), [this] { startOwnLevel(); }});
-	}
-	if (file && file->isReadable) {
-		items.push_back({tr("Edit"), [this] { openEditor(m_library.find(m_ownPath)->blueprint, m_ownPath); }});
-		items.push_back({tr("Duplicate"), [this] {
-							 Blueprint copy = m_library.find(m_ownPath)->blueprint;
-							 copy.name = tr("{} (copy)", copy.name);
-							 const std::string path = m_library.save(copy);
-							 openOwnLevel(path.empty() ? m_ownPath : path);
-						 }});
-	}
-	items.push_back(removeItem([this] {
-		m_library.remove(m_ownPath);
-		openScreen(Screen::OwnLevels);
-	}));
-	items.push_back({tr("Back"), [this] { goBack(); }});
-	m_menu.setItems(items);
-}
-
-void App::createLevel() {
-	Blueprint blueprint = createEmptyBlueprint({6, 3, 6});
-	blueprint.name = tr("New level");
-	blueprint.seed = std::to_string(SDL_rand(1'000'000)); // cada nivel, con sus grietas y lámparas
-	openEditor(blueprint, "");
-}
-
-void App::buildEditorExitMenu() {
-	m_menu.setItems({
-		{tr("Save and close"), [this] {
-			 if (saveEditor()) {
-				 closeEditor();
-			 } else {
-				 goBack();
-			 }
-		 }},
-		{tr("Close without saving"), [this] { closeEditor(); }},
-		{tr("Keep editing"), [this] { goBack(); }},
-	});
-}
-
-// Guarda como nivel propio el laberinto al azar que se está jugando.
-void App::saveMaze() {
-	if (m_isMazeSaved) {
-		return;
-	}
-	Blueprint blueprint = m_session->blueprint();
-	blueprint.name = tr("Maze {}", blueprint.seed);
-	m_isMazeSaved = !m_library.save(blueprint).empty();
-	buildMenu();
-}
-
 // ¿Se enseña el laberinto al lado del menú, y no detrás?
 bool App::showsMazeAside() const {
-	return m_screen == Screen::OwnLevel || m_screen == Screen::OneRecording || m_screen == Screen::Arenas;
+	const bool isReceived = m_screen == Screen::Received && m_received.front().blueprint; // si no se entiende, no hay nada que enseñar
+	return m_screen == Screen::OwnLevel || isReceived || m_screen == Screen::OneRecording || m_screen == Screen::Arenas;
 }
 
-// Detrás de los menús gira un laberinto: el del nivel propio, la grabación o la arena que se mira o, si no, uno cualquiera.
+// Detrás de los menús gira un laberinto: el del nivel propio, el que llega de fuera, la grabación o la arena que se mira o, si no, uno cualquiera.
 void App::showBackdrop() {
 	if (m_screen == Screen::Arenas) {
 		m_backdrop = std::make_unique<Session>(createChosenArena(), 1, PartyRules{.isVersus = true});
@@ -813,6 +721,10 @@ void App::showBackdrop() {
 	const LevelFile* file = m_screen == Screen::OwnLevel ? m_library.find(m_ownPath) : nullptr;
 	if (file && file->isReadable) {
 		m_backdrop = std::make_unique<Session>(file->blueprint);
+		return;
+	}
+	if (m_screen == Screen::Received && m_received.front().blueprint) {
+		m_backdrop = std::make_unique<Session>(*m_received.front().blueprint);
 		return;
 	}
 	if (m_screen == Screen::OneRecording && m_tape) {
@@ -854,6 +766,9 @@ void App::drawScreen() {
 	case Screen::OwnLevel:
 		drawOwnLevel();
 		break;
+	case Screen::Received:
+		drawReceived();
+		break;
 	case Screen::Recordings:
 		drawRecordings();
 		break;
@@ -883,6 +798,12 @@ void App::drawScreen() {
 		break;
 	case Screen::Lobby:
 		drawLobby();
+		break;
+	case Screen::Exchange:
+		drawExchange();
+		break;
+	case Screen::Offering:
+		drawOffering();
 		break;
 	case Screen::Arenas:
 		drawArenas();
@@ -1054,54 +975,6 @@ void App::drawLevels() {
 	m_canvas.drawText("★ " + std::to_string(stars) + " / " + std::to_string(3 * count), 24, middle, 590, palette::kGold, Align::Center);
 	const char* footer = m_usesGamepad ? tr("{select}: play · {map} {light}: another level · {back}: back") : tr("Arrows and Enter, or mouse · Page Up, Page Down: another level · {back}: back");
 	m_canvas.drawText(nameControls(footer), 17, middle, 662, palette::kTextDim, Align::Center);
-}
-
-void App::drawOwnLevels() {
-	const float middle = m_canvas.width() / 2;
-	m_canvas.drawText(tr("My levels"), 44, middle, 40, palette::kText, Align::Center);
-	drawFileCards([this](const std::string& path, const Rect& rect) {
-		const LevelFile* file = m_library.find(path);
-		if (!file) {
-			return false;
-		}
-		const float cardMiddle = rect.x + rect.w / 2;
-		const std::string name = m_canvas.shorten(file->blueprint.name, 18, rect.w - 20);
-		m_canvas.drawText(name, 18, cardMiddle, rect.y + 10, palette::kText, Align::Center);
-		if (!file->isPlayable()) {
-			m_canvas.drawText(file->isReadable ? tr("Incomplete") : tr("Can't be read"), 15, cardMiddle, rect.y + 56, palette::kRed, Align::Center);
-			return true;
-		}
-		const LevelRecord record = m_progress.recordOf(file->id);
-		drawStars(m_canvas, record.stars, 20, cardMiddle, rect.y + 44);
-		drawMedals(m_canvas, record.medals, 8, rect.x + rect.w - 14, rect.y + 44);
-		m_canvas.drawText(describeRecord(record), 14, cardMiddle, rect.y + 82, palette::kTextDim, Align::Center);
-		return true;
-	});
-	const char* text = tr("Each level is a text file: to share one, copy its file into this folder");
-	m_canvas.drawText(text, 17, middle, 630, palette::kTextDim, Align::Center);
-}
-
-void App::drawOwnLevel() {
-	const float middle = m_canvas.width() / 2;
-	const LevelFile* file = m_library.find(m_ownPath);
-	if (!file) {
-		return;
-	}
-	const float width = m_canvas.width() - 60;
-	m_canvas.drawText(m_canvas.shorten(file->blueprint.name, 44, width), 44, middle, 80, palette::kText, Align::Center);
-	if (file->isReadable) {
-		m_canvas.drawText(describeLevel(file->blueprint), 19, middle, 146, palette::kTextDim, Align::Center);
-	}
-	if (file->isPlayable()) {
-		const LevelRecord record = m_progress.recordOf(file->id);
-		drawStars(m_canvas, record.stars, 30, middle, 178);
-		const std::string best = record.bestSeconds > 0 ? tr("Best time: {}", describeRecord(record)) : describeRecord(record);
-		m_canvas.drawText(best, 17, middle, 226, palette::kTextDim, Align::Center);
-	} else {
-		m_canvas.drawText(m_canvas.shorten(file->error, 19, width), 19, middle, 192, palette::kRed, Align::Center);
-	}
-	m_menu.placeRows(m_canvas.width() * 0.27f, 290, 360);
-	m_menu.drawRows(m_canvas);
 }
 
 void App::drawHelp() {

@@ -140,7 +140,6 @@ void App::startFreeMaze() {
 	const Difficulty difficulty = m_progress.difficulty;
 	m_origin = Origin::Random;
 	m_levelIndex = -1;
-	m_isMazeSaved = false;
 	save();
 	startSession(createBlueprint(difficulty == Difficulty::Custom ? custom : createRandomLevel(difficulty, seed)));
 }
@@ -163,7 +162,6 @@ void App::startDailyMaze() {
 	m_day = today();
 	m_origin = Origin::Daily;
 	m_levelIndex = -1;
-	m_isMazeSaved = false;
 	startSession(createBlueprint(createDailyLevel(m_day)));
 }
 
@@ -183,7 +181,11 @@ void App::openEditor(const Blueprint& blueprint, const std::string& path) {
 }
 
 bool App::saveEditor() {
-	const std::string path = m_library.save(m_editor->blueprint(), m_editor->path());
+	Blueprint blueprint = m_editor->blueprint();
+	if (blueprint.author.empty()) { // el de otra persona sigue siendo suyo, aunque se cambie
+		blueprint.author = m_progress.player;
+	}
+	const std::string path = m_library.save(blueprint, m_editor->path());
 	m_editor->finishSave(path);
 	return !path.empty();
 }
@@ -241,7 +243,8 @@ void App::startSession(const Blueprint& blueprint) {
 	if (isTogether() && m_origin != Origin::Test) { // en compañía, los empieza quien ha creado la partida, y para todas
 		PartyRules rules = m_progress.party;
 		rules.isVersus = m_origin == Origin::Arena;
-		if (const auto maze = m_company->start({m_origin == Origin::Campaign ? m_levelIndex : -1, blueprint, rules})) {
+		const bool isRandom = m_origin == Origin::Random || m_origin == Origin::Daily;
+		if (const auto maze = m_company->start({m_origin == Origin::Campaign ? m_levelIndex : -1, blueprint, rules, isRandom})) {
 			beginTogether(*maze);
 		}
 		return;
@@ -1019,6 +1022,9 @@ void App::handleEvent(const SDL_Event& event) {
 			openScreen(m_screen);
 		}
 		break;
+	case SDL_EVENT_DROP_FILE: // han soltado un fichero encima de la ventana; si son varios, llegan uno por uno
+		receiveFile(event.drop.data);
+		break;
 	case SDL_EVENT_GAMEPAD_ADDED:
 	case SDL_EVENT_GAMEPAD_REMOVED:
 		if (m_gamepad.handleConnection(event)) {
@@ -1140,6 +1146,17 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 	if (key == SDL_SCANCODE_ESCAPE) {
 		goBack();
 		return;
+	}
+	// Copiar y pegar niveles, con las de siempre.
+	if (!isRepeat && (m_heldKeys.contains(SDL_SCANCODE_LCTRL) || m_heldKeys.contains(SDL_SCANCODE_RCTRL))) {
+		if (key == SDL_SCANCODE_C && m_screen == Screen::OwnLevel) {
+			copyLevel();
+			return;
+		}
+		if (key == SDL_SCANCODE_V && canReceiveLevels()) {
+			pasteLevel();
+			return;
+		}
 	}
 	// Guardar y cargar, con las teclas de DOOM.
 	const bool isInGame = m_screen == Screen::Playing || m_screen == Screen::Map || m_screen == Screen::Paused;
@@ -1351,6 +1368,9 @@ void App::goBack() {
 	case Screen::OwnLevel:
 		openScreen(Screen::OwnLevels);
 		break;
+	case Screen::Received:
+		leaveReceived("");
+		break;
 	case Screen::Editor:
 		break; // lo lleva EditorScreen
 	case Screen::EditorExit:
@@ -1379,6 +1399,13 @@ void App::goBack() {
 		break;
 	case Screen::Address:
 		openScreen(Screen::Join);
+		break;
+	case Screen::Exchange:
+		openScreen(Screen::Lobby);
+		break;
+	case Screen::Offering:
+		m_page = 0;
+		openScreen(Screen::Exchange);
 		break;
 	case Screen::Lobby:
 		if (!isTogether()) { // si hay alguien más, para irse hay que elegirlo

@@ -12,6 +12,7 @@ namespace meshmaze {
 //
 //     mesh-maze 1
 //     name: Two floors
+//     author: Ana
 //     gravity: yes
 //     guard 1: route 3,1,2 1,1,2
 //
@@ -39,13 +40,15 @@ namespace meshmaze {
 // sea el idioma del juego, para poder compartirlos.
 std::string writeBlueprint(const Blueprint& blueprint);
 
+inline constexpr const char* kLevelHeader = "mesh-maze 1"; // cómo empieza
+
 // Lo contrario. Si el texto está mal, no devuelve nada y en `error` queda qué pasa y en qué línea.
 std::optional<Blueprint> readBlueprint(const std::string& text, std::string& error);
 
 // Un nombre de fichero para un nivel: letras sin acentos, números y guiones.
 std::string makeFileName(const std::string& levelName);
 
-// Identifica un nivel por lo que tiene dentro, sin contar el nombre ni el consejo: si se cambia algo, es
+// Identifica un nivel por lo que tiene dentro, sin contar el nombre, ni quién lo ha hecho, ni el consejo: si se cambia algo, es
 // otro nivel y su récord empieza de cero.
 std::string levelIdOf(const Blueprint& blueprint);
 

@@ -17,6 +17,9 @@ namespace meshmaze {
 // «1:05», o «1:05.3» con décimas.
 std::string formatTime(double seconds, bool withTenths = false);
 
+// El mejor tiempo de un laberinto o, si no lo hay, por qué.
+std::string describeRecord(const LevelRecord& record);
+
 // Tres estrellas seguidas, encendidas las que se hayan ganado. `x` es su centro.
 void drawStars(Canvas& canvas, unsigned stars, float size, float x, float y);
 // Las medallas ganadas, una debajo de otra, cada una siempre en su sitio.

@@ -8,6 +8,7 @@
 #include "core/fountain.h"
 #include "core/hoist.h"
 #include "core/language.h"
+#include "core/letters.h"
 #include "core/lift.h"
 #include "core/low_passage.h"
 #include "core/raft.h"
@@ -29,7 +30,6 @@ namespace meshmaze {
 
 namespace {
 
-constexpr const char* kHeader = "mesh-maze 1";
 constexpr const char* kLegend =
 	"# S start, E exit, * crystal, 1 2 3 guards. North is up.\n"
 	"# a b c keys and A B C their doors: violet, orange and white.\n"
@@ -374,8 +374,8 @@ void Reader::readLines(const std::string& text) {
 			continue;
 		}
 		if (!hasHeader) {
-			if (line != kHeader) {
-				fail(number, tr("the file has to begin with '{}'", kHeader));
+			if (line != kLevelHeader) {
+				fail(number, tr("the file has to begin with '{}'", kLevelHeader));
 			}
 			hasHeader = true;
 			continue;
@@ -415,11 +415,13 @@ void Reader::readLines(const std::string& text) {
 
 void Reader::readValue(const std::string& name, const std::string& value, int line) {
 	if (name == "name") {
-		blueprint.name = value;
+		blueprint.name = cleanName(value, kLongestLevelName);
+	} else if (name == "author") {
+		blueprint.author = cleanName(value);
 	} else if (name == "tip") {
-		blueprint.tip = value;
+		blueprint.tip = cleanName(value, kLongestTip);
 	} else if (name == "seed") {
-		blueprint.seed = value;
+		blueprint.seed = value.substr(0, kLongestSeed);
 	} else if (name == "gravity") {
 		blueprint.gravity = readYesOrNo(value, line, tr("gravity is 'yes' or 'no'"));
 	} else if (name == "falls") {
@@ -1008,6 +1010,7 @@ std::string makeFileName(const std::string& levelName) {
 std::string levelIdOf(const Blueprint& blueprint) {
 	Blueprint content = blueprint;
 	content.name.clear();
+	content.author.clear();
 	content.tip.clear();
 	std::uint64_t hash = 14695981039346656037u; // FNV-1a
 	for (const char letter : writeBlueprint(content)) {
@@ -1021,7 +1024,7 @@ std::string levelIdOf(const Blueprint& blueprint) {
 std::string writeBlueprint(const Blueprint& blueprint) {
 	const Maze& maze = blueprint.layout;
 	std::ostringstream text;
-	text << kHeader << '\n' << kLegend;
+	text << kLevelHeader << '\n' << kLegend;
 	const bool isAllLit = std::all_of(blueprint.lights.begin(), blueprint.lights.end(), [](Light light) { return light == Light::Lit; });
 	const bool hasFixtures = blueprint.props && std::any_of(blueprint.props->begin(), blueprint.props->end(), [](const Prop& prop) { return prop.kind == PropKind::Drain || prop.kind == PropKind::Outlet || isLamp(prop.kind); });
 	const bool hasNewProps = blueprint.props && std::any_of(blueprint.props->begin(), blueprint.props->end(), [](const Prop& prop) { return prop.kind >= PropKind::Tree && prop.kind <= PropKind::Hay; });
@@ -1054,6 +1057,9 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	const bool hasNewWalls = std::any_of(blueprint.materials.begin(), blueprint.materials.end(), [](Material material) { return material > Material::Mixed; });
 	text << (hasNewWalls ? kCastleLegend : "") << (blueprint.land != Land::Meadow ? kLandLegend : "");
 	text << "name: " << blueprint.name << '\n';
+	if (!blueprint.author.empty()) {
+		text << "author: " << blueprint.author << '\n';
+	}
 	if (!blueprint.tip.empty()) {
 		text << "tip: " << blueprint.tip << '\n';
 	}

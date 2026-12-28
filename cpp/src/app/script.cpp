@@ -147,6 +147,12 @@ bool Script::advance(const Actions& actions, double frameSeconds) {
 		event.type = SDL_EVENT_TEXT_INPUT;
 		event.text.text = m_typed.c_str();
 		SDL_PushEvent(&event);
+	} else if (name == "drop") {
+		m_typed = command[1];
+		SDL_Event event{};
+		event.type = SDL_EVENT_DROP_FILE;
+		event.drop.data = m_typed.c_str();
+		SDL_PushEvent(&event);
 	} else if (name == "close") {
 		SDL_Event event{};
 		event.type = SDL_EVENT_QUIT;

@@ -421,8 +421,12 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 }
 
 bool isPlayable(const Blueprint& blueprint) {
+	return findProblem(blueprint).empty();
+}
+
+std::string findProblem(const Blueprint& blueprint) {
 	const std::vector<Problem> problems = checkBlueprint(blueprint);
-	return problems.empty() || !problems[0].isSerious;
+	return problems.empty() || !problems[0].isSerious ? "" : problems[0].text;
 }
 
 } // namespace meshmaze

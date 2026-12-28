@@ -62,6 +62,7 @@ public:
 		int level = -1; // cuál es de la campaña, o -1: así cada una ve el título en su idioma
 		Blueprint blueprint;
 		PartyRules rules = {};
+		bool isRandom = false; // ha salido al azar: no lo ha hecho nadie
 	};
 	// Solo quien ha creado la partida. Empieza de cero, aunque estuvieran con otro, y juegan las que estén en este momento.
 	std::optional<SharedMaze> start(const SharedMaze& maze);
@@ -70,6 +71,27 @@ public:
 	// Lo que ha hecho mientras tanto quien ha creado la partida. Cada cosa se devuelve una sola vez.
 	std::optional<SharedMaze> takeMaze();
 	bool takeStop();
+
+	// Los niveles que cada persona deja a las demás, para que se los queden las que quieran. Valen hasta que se va, también mientras se
+	// juega. Los manda todos a la vez, sin que se los pidan: son unos pocos miles de letras.
+	static constexpr std::size_t kMostOffered = 10; // cada una
+	struct OfferedLevel {
+		std::string name;
+		std::string author;
+		std::string code; // ver level_code.h. No se comprueba hasta que alguien lo abre
+
+		bool operator==(const OfferedLevel&) const = default;
+	};
+	struct Offer {
+		int from = 0; // de quién es: un número que no cambia aunque se vayan otras. Quien ha creado la partida es el 0
+		std::string person; // y cómo se llama
+		std::vector<OfferedLevel> levels;
+	};
+	// Lo que ofrece la de aquí, en lugar de lo que ofreciera antes.
+	void offer(const std::vector<OfferedLevel>& levels);
+	// Y las demás.
+	const std::vector<Offer>& offers() const { return m_offers; }
+	bool takeOfferNews(); // ¿ha cambiado? Se dice una sola vez
 
 	// La partida que se está jugando, o nullptr. Sus personas son las que había al empezar, por el mismo orden.
 	Lockstep* game() { return m_game ? &*m_game : nullptr; }
@@ -97,6 +119,9 @@ private:
 	bool hearHost(const Bytes& bytes);
 	bool takePeople(ByteReader& reader);
 	bool readMaze(ByteReader& reader);
+	bool takeOffer(ByteReader& reader, int from, const std::string& person);
+	void sendOffer(const Offer& offer, int peer);
+	void spreadOffer(const Offer& offer);
 	Guest* findGuest(int peer);
 
 	std::string m_name;
@@ -117,6 +142,10 @@ private:
 	std::vector<std::string> m_playing; // las de m_game
 	std::optional<SharedMaze> m_news;
 	bool m_hasStopped = false;
+
+	std::vector<OfferedLevel> m_ownLevels; // los que ofrece la de aquí
+	std::vector<Offer> m_offers;
+	bool m_hasOfferNews = false;
 };
 
 } // namespace meshmaze

@@ -25,6 +25,7 @@ namespace meshmaze {
 //     stick left 0 -1   pone así una palanca (left o right), hasta nueva orden
 //     trigger right 1   aprieta así un gatillo (left o right), de 0 a 1, hasta nueva orden
 //     unplug            desenchufa el mando
+//     drop nivel.txt    suelta ese fichero encima de la ventana
 //     wait 0.5          espera
 //     shot foto.bmp     guarda lo que se ve
 //     print             escribe el estado de la partida
@@ -53,7 +54,7 @@ private:
 	SDL_Scancode m_held = SDL_SCANCODE_UNKNOWN;
 	float m_mouseX = 0;
 	float m_mouseY = 0;
-	std::string m_typed; // SDL no copia el texto que se le manda: hay que conservarlo
+	std::string m_typed; // SDL no copia el texto que se le manda, ni el nombre del fichero: hay que conservarlo
 	SDL_Joystick* m_joystick = nullptr; // el mando simulado; se enchufa la primera vez que hace falta
 	int m_heldButton = SDL_GAMEPAD_BUTTON_INVALID;
 };

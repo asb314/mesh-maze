@@ -71,6 +71,7 @@ add_library(mesh_maze_core STATIC
 	src/core/prop.cpp
 	src/core/language.cpp
 	src/core/level.cpp
+	src/core/level_code.cpp
 	src/core/discovery.cpp
 	src/core/light.cpp
 	src/core/handmade_levels.cpp
@@ -81,6 +82,9 @@ add_library(mesh_maze_core STATIC
 	src/core/letters.cpp
 )
 target_include_directories(mesh_maze_core PUBLIC src)
+# Para comprimir los niveles que se mandan por mensaje. Ya hacía falta para los PNG.
+find_package(ZLIB REQUIRED)
+target_link_libraries(mesh_maze_core PUBLIC $<IF:$<BOOL:${MINGW}>,z,ZLIB::ZLIB>)
 target_compile_options(mesh_maze_core PRIVATE ${MESH_MAZE_WARNINGS})
 if(NOT MSVC)
 	# Que una suma y una multiplicación no se junten en una sola cuenta: en red, dos ordenadores tienen que dar lo mismo (core/trig.h).
@@ -185,6 +189,7 @@ add_executable(mesh_maze_tests
 	tests/progress_tests.cpp
 	tests/score_tests.cpp
 	tests/language_tests.cpp
+	tests/level_code_tests.cpp
 	tests/discovery_tests.cpp
 	tests/light_tests.cpp
 	tests/hearing_tests.cpp
@@ -260,6 +265,7 @@ if(MESH_MAZE_BUILD_APP)
 		src/app/gamepad.cpp
 		src/app/hud.cpp
 		src/app/level_library.cpp
+		src/app/level_screens.cpp
 		src/app/menu.cpp
 		src/app/notice_board.cpp
 		src/app/marks.cpp
@@ -271,6 +277,7 @@ if(MESH_MAZE_BUILD_APP)
 		src/app/save_screens.cpp
 		src/app/score_screens.cpp
 		src/app/company_screens.cpp
+		src/app/exchange_screens.cpp
 		src/app/versus_screens.cpp
 		src/app/versus_hud.cpp
 		src/app/graphics_screen.cpp

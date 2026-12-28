@@ -18,5 +18,7 @@ struct Problem {
 std::vector<Problem> checkBlueprint(const Blueprint& blueprint);
 
 bool isPlayable(const Blueprint& blueprint);
+// Por qué no se puede jugar, o vacío si se puede.
+std::string findProblem(const Blueprint& blueprint);
 
 } // namespace meshmaze

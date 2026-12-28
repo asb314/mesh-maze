@@ -1,6 +1,8 @@
 // La conexión de verdad, entre varias partes de este mismo programa. Todo por 127.0.0.1, que no sale del ordenador.
 #include "core/arena.h"
+#include "core/blueprint_text.h"
 #include "core/level.h"
+#include "core/level_code.h"
 #include "net/company.h"
 
 #include <doctest/doctest.h>
@@ -147,11 +149,12 @@ TEST_CASE("Con el laberinto va cómo se juega, y repetirlo es otra ronda") {
 	const Blueprint arena = createArena(listArenas()[0]);
 	int lastRound = 0;
 	for (const PartyRules& rules : {PartyRules{.isVersus = true, .goal = 5, .minutes = 0}, PartyRules{.isVersus = true, .goal = 30, .minutes = 20}, PartyRules{.hasFriendlyFire = false}}) {
-		const auto here = pair.host->start({-1, arena, rules});
+		const auto here = pair.host->start({-1, arena, rules, rules.hasFriendlyFire});
 		REQUIRE(here);
 		std::optional<Company::SharedMaze> there;
 		REQUIRE(waitFor({pair.host.get(), pair.guest.get()}, [&] { return (there = pair.guest->takeMaze()).has_value(); }));
 		CHECK(there->rules == here->rules);
+		CHECK(there->isRandom == rules.hasFriendlyFire);
 		CHECK(there->blueprint == here->blueprint);
 		CHECK(there->rules.isVersus == rules.isVersus);
 		CHECK(there->rules.hasFriendlyFire == rules.hasFriendlyFire);
@@ -268,6 +271,67 @@ TEST_CASE("Quien no habla el mismo idioma no entra, y la partida sigue esperando
 	CHECK(host->state() == Company::State::Waiting);
 	const auto guest = Company::join("Leo", "127.0.0.1", host->port());
 	CHECK(waitFor({host.get(), guest.get()}, [&] { return host->state() == Company::State::Together; }));
+}
+
+TEST_CASE("Cada persona ofrece niveles, y las demás los tienen aunque entren después") {
+	Group group({"Ana", "Leo", "Eva"});
+	Company& ana = *group.members[0];
+	Company& leo = *group.members[1];
+	Company& eva = *group.members[2];
+	const auto wait = [&](const std::function<bool()>& isDone) { return waitFor(group.all(), isDone); };
+	CHECK(ana.offers().empty());
+
+	Blueprint level = createBlueprint(campaignLevels()[3]);
+	level.author = "Leo";
+	leo.offer({{"Uno", "Leo", writeLevelCode(level)}, {"Dos", "", "cualquier cosa"}});
+	REQUIRE(wait([&] { return ana.offers().size() == 1 && eva.offers().size() == 1; }));
+	CHECK(leo.offers().empty()); // las suyas no
+	CHECK(ana.takeOfferNews());
+	CHECK_FALSE(ana.takeOfferNews());
+	for (const Company* company : {&ana, &eva}) {
+		const Company::Offer& offer = company->offers()[0];
+		CHECK(offer.person == "Leo");
+		REQUIRE(offer.levels.size() == 2);
+		CHECK(offer.levels[0].name == "Uno");
+		std::string error;
+		const auto read = readLevelCode(offer.levels[0].code, error);
+		REQUIRE(read);
+		CHECK(read->author == "Leo");
+		CHECK(levelIdOf(*read) == levelIdOf(level));
+		CHECK_FALSE(readLevelCode(offer.levels[1].code, error)); // se comprueba al abrirlo
+	}
+
+	ana.offer({{"Tres", "Ana", "x"}});
+	REQUIRE(wait([&] { return leo.offers().size() == 1 && eva.offers().size() == 2; }));
+	CHECK(leo.offers()[0].from == 0);
+
+	// Quien entra después ve lo que ya había.
+	REQUIRE(group.join("Ivo"));
+	Company& ivo = *group.members[3];
+	REQUIRE(wait([&] { return ivo.offers().size() == 2; }));
+
+	// Siguen mientras se juega. Si alguien cambia los suyos, sustituyen a los de antes; y si se va, se van con él.
+	REQUIRE(group.start(0));
+	leo.offer({{"Cuatro", "Leo", "x"}});
+	REQUIRE(wait([&] { return eva.offers().size() == 2 && eva.offers()[1].levels.size() == 1; }));
+	CHECK(eva.offers()[1].levels[0].name == "Cuatro");
+	group.members.erase(group.members.begin() + 1);
+	REQUIRE(wait([&] { return ana.offers().empty() && eva.offers().size() == 1 && ivo.offers().size() == 1; }));
+	CHECK(eva.offers()[0].person == "Ana");
+	CHECK(ana.state() == Company::State::Together);
+}
+
+TEST_CASE("Los niveles que se ofrecen tienen un límite") {
+	Pair pair;
+	REQUIRE(pair.meet());
+	std::vector<Company::OfferedLevel> many(30, {"Nivel", "Leo", std::string(90'000, 'x')});
+	many[0].code += "x"; // este no cabe
+	pair.guest->offer(many);
+	REQUIRE(waitFor({pair.host.get(), pair.guest.get()}, [&] { return pair.host->offers().size() == 1; }));
+	CHECK(pair.host->offers()[0].levels.size() == Company::kMostOffered);
+	CHECK(pair.guest->state() == Company::State::Together);
+	pair.guest->offer({});
+	REQUIRE(waitFor({pair.host.get(), pair.guest.get()}, [&] { return pair.host->offers().empty(); }));
 }
 
 TEST_CASE("Una dirección donde no hay nadie, o que no lo es") {

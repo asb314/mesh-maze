@@ -75,6 +75,7 @@ cpp/
 | `blueprint_text.h` | el plano como texto dibujado: escribirlo y leerlo |
 | `editor.h` | `Editor`: lo que hace cada herramienta del editor de niveles, deshacer y rehacer |
 | `block.h` | Un trozo de una planta: copiarlo, girarlo, reflejarlo, pegarlo y vaciarlo. Es un `Blueprint` pequeño, sin inicio ni salida |
+| `level_code.h` | un nivel en una línea de letras, para mandarlo en un mensaje: el texto del plano, comprimido. Lee también el de un fichero, y dice por qué no se entiende lo que llega |
 | `blueprint_check.h` | revisa un plano: si se puede terminar y qué sobra o falta |
 | `difficulty.h` | `Difficulty` y `createRandomLevel`: inventa un laberinto al azar de una dificultad |
 | `skill.h` | `Skill`: las tres dificultades de la campaña, y qué cambia en cada una (`traitsOf`). La lleva el plano (`Blueprint::skill`) |
@@ -104,7 +105,7 @@ cpp/
 | Fichero | Qué hay |
 |---|---|
 | `lockstep.h` | `Lockstep`: juega la misma partida en todos los ordenadores mandando solo lo que hace cada persona. La 0, que ha creado la partida, habla con todas, les pasa lo de las demás, decide el margen (`tune`) y dice quién se ha ido (`drop`); las otras solo hablan con ella. También lleva el ritmo y el resumen con el que se comparan. No sabe de conexiones: da y toma bytes |
-| `company.h` | `Company`: hasta cuatro personas juntas (`kMostPlayers`), desde que una crea la partida hasta que se va; saluda a las que se unen, les dice quiénes están, reparte los laberintos y lleva su `Lockstep`. Quien entra a mitad de un laberinto espera al siguiente |
+| `company.h` | `Company`: hasta cuatro personas juntas (`kMostPlayers`), desde que una crea la partida hasta que se va; saluda a las que se unen, les dice quiénes están, reparte los laberintos y lleva su `Lockstep`. Quien entra a mitad de un laberinto espera al siguiente. También lleva los niveles que ofrece cada persona (`offer`, `offers`) |
 | `connection.h` | `Connection`: la conexión con uno o con varios ordenadores, con ENet: lo que tiene que llegar seguro y lo que va sin garantía, y por qué se corta (`Farewell`) |
 | `finder.h` | encontrar partidas en la red: `Finder` pregunta a todos los ordenadores y `Beacon` contesta |
 | `network_test.h` | `NetworkTest`: probar la red antes de jugar. Los ordenadores que lo abren se buscan y miden cuánto tardan sus mensajes, en un hilo aparte; `rateNetwork` dice qué tal irá |
@@ -143,11 +144,13 @@ cpp/
 | `app/gamepad.h` | `Gamepad`: el mando, y el nombre de cada tecla o botón para los textos |
 | `app/screens.cpp` | los menús de `App` |
 | `app/graphics_screen.cpp` | Opciones, Gráficos, en `App`: la calidad, la ventana, la resolución, los fotogramas por segundo... |
+| `app/level_screens.cpp` | «Mis niveles», en `App`: la lista, la ficha de cada uno, copiarlo y pegarlo como texto, y mirar los que llegan de fuera antes de guardarlos (`receiveLevel`) |
 | `app/replay_screens.cpp` | las grabaciones, en `App`: guardarlas, la lista y verlas |
 | `app/video_screens.cpp` | hacer un vídeo de una grabación, en `App`: jugarla otra vez sin mirar el reloj y enseñar por dónde va. Lo que hace falta mientras tanto está en `VideoMaking` (`app/video_making.h`) |
 | `app/score_screens.cpp` | los nombres y las puntuaciones, en `App`: pedir el nombre al acabar (`openResult`, `acceptName`) y ver las tablas |
 | `app/save_screens.cpp` | las partidas guardadas, en `App`: guardar (`saveGame`), la lista de diez y cargar; y la que se queda a medias al salir (`keepSession`, `resumeGame`) |
 | `app/company_screens.cpp` | jugar con otras personas, en `App`: crear una partida, unirse, probar la red (`drawNetworkTest`), esperar, y lo que cambia en la partida y en los menús (`updateCompany`, `playTogether`) |
+| `app/exchange_screens.cpp` | intercambiar niveles con quienes están en la partida, en `App`: elegir cuáles se ofrecen y ver los de las demás |
 | `app/versus_screens.cpp` | jugar todos contra todos, en `App`: elegir la arena, los puntos y el tiempo, y cómo ha quedado |
 | `app/menu.h` | `Menu`: lista de opciones con teclado y ratón |
 | `app/editor_screen.h` | `EditorScreen`: la pantalla del editor, con sus botones (las cosas del suelo, en una rejilla de dibujos), el ratón y el teclado |
@@ -383,6 +386,7 @@ cpp/
 - **SDL3**: ventana, teclado, ratón, mando y sonido.
 - **SDL3_ttf**: convertir texto en imágenes.
 - **libpng**: leer los dibujos de las figuras; SDL3_ttf ya la necesitaba.
+- **zlib**: comprimir los niveles que se mandan en un mensaje; ya la necesitaba libpng.
 - **Freedoom**: esos dibujos, libres (licencia BSD). El corazón, el hacha, las botellas y la careta son nuestros: los dibuja `make_sprites.py`.
 - **ENet** (MIT): mandar y recibir por UDP. Hace lo que le falta a UDP y siempre hay que escribir: saber si la otra persona sigue ahí, y que lo
   que tiene que llegar (el saludo, el laberinto) llegue, aunque sea grande. Va dentro del exe. SDL no trae red.

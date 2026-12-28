@@ -16,7 +16,7 @@ void removeLastLetter(std::string& text) {
 	}
 }
 
-std::string cleanName(const std::string& name) {
+std::string cleanName(const std::string& name, int longest) {
 	std::string clean;
 	int letters = 0;
 	for (const char byte : name) {
@@ -25,7 +25,7 @@ std::string cleanName(const std::string& name) {
 		if (isExtraSpace || isControl) {
 			continue;
 		}
-		if (startsLetter(byte) && ++letters > kLongestName) {
+		if (startsLetter(byte) && ++letters > longest) {
 			break;
 		}
 		clean += byte;

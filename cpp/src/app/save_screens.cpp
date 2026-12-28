@@ -199,7 +199,6 @@ bool App::resumeFrom(const std::optional<Recording>& saved) {
 		m_progress.player = saved->player;
 		save();
 	}
-	m_isMazeSaved = false;
 	m_library.refresh(); // al acabar uno propio se vuelve a la lista
 	startSession(saved->blueprint);
 	m_session = std::make_unique<Session>(saved->blueprint); // sin los trucos de ahora, que startSession ya ha puesto

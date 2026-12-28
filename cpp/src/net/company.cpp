@@ -15,7 +15,7 @@ namespace {
 constexpr double kJoinSeconds = 6; // sin respuesta en este tiempo, ahí no hay nadie
 constexpr int kHostPeer = 0;	   // quien se une solo tiene una conexión
 
-enum class Message { Hello = 1, People, Maze, Stop, Steps };
+enum class Message { Hello = 1, People, Maze, Stop, Steps, Offer };
 
 ByteWriter startMessage(Message message) {
 	ByteWriter bytes;
@@ -74,6 +74,36 @@ bool takeRules(ByteReader& bytes, PartyRules& rules) {
 	return bytes.isFine();
 }
 
+constexpr std::size_t kLongestCode = 90'000; // el laberinto más grande ocupa menos, y con diez de estos no se pasa de lo que cabe en un mensaje
+
+void addLevels(ByteWriter& bytes, const std::vector<Company::OfferedLevel>& levels) {
+	bytes.addNumber(levels.size());
+	for (const Company::OfferedLevel& level : levels) {
+		bytes.addText(level.name);
+		bytes.addText(level.author);
+		bytes.addText(level.code);
+	}
+}
+
+// Devuelve false si no puede ser.
+bool takeLevels(ByteReader& bytes, std::vector<Company::OfferedLevel>& levels) {
+	const std::uint64_t count = bytes.takeNumber();
+	if (count > Company::kMostOffered) {
+		return false;
+	}
+	for (std::uint64_t i = 0; i < count; ++i) {
+		Company::OfferedLevel level;
+		level.name = cleanName(bytes.takeText(), kLongestLevelName);
+		level.author = cleanName(bytes.takeText());
+		level.code = bytes.takeText();
+		if (level.code.size() > kLongestCode) {
+			return false;
+		}
+		levels.push_back(level);
+	}
+	return bytes.isFine() && bytes.isOver();
+}
+
 } // namespace
 
 Company::Company(const std::string& name, bool isHost) : m_name(name), m_isHost(isHost), m_rules(digestOfRules()) {}
@@ -107,6 +137,8 @@ void Company::finish(End end) {
 	m_connection.reset();
 	m_game.reset();
 	m_news.reset();
+	m_offers.clear();
+	m_hasOfferNews = true;
 }
 
 int Company::ping() const {
@@ -246,6 +278,15 @@ bool Company::hearGuest(Guest& guest, const Bytes& bytes) {
 		welcome(guest, reader);
 		return true;
 	}
+	if (message == Message::Offer && guest.isIn) {
+		const int from = guest.peer + 1;
+		if (!takeOffer(reader, from, guest.name)) {
+			return false;
+		}
+		const auto found = std::find_if(m_offers.begin(), m_offers.end(), [&](const Offer& offer) { return offer.from == from; });
+		spreadOffer(found == m_offers.end() ? Offer{from, guest.name, {}} : *found);
+		return true;
+	}
 	if (message != Message::Steps || !guest.isIn) {
 		return false;
 	}
@@ -266,6 +307,12 @@ void Company::welcome(Guest& guest, ByteReader& reader) {
 	guest.name = name;
 	guest.isIn = true;
 	tellPeople();
+	if (!m_ownLevels.empty()) {
+		sendOffer({0, m_name, m_ownLevels}, guest.peer);
+	}
+	for (const Offer& offer : m_offers) {
+		sendOffer(offer, guest.peer);
+	}
 }
 
 // Corta con alguien.
@@ -281,12 +328,17 @@ void Company::lose(int peer) {
 		return;
 	}
 	const bool wasIn = guest->isIn;
+	const Offer nothing = {peer + 1, guest->name, {}};
 	if (m_game && guest->number > 0) {
 		m_game->drop(guest->number);
 	}
 	std::erase_if(m_guests, [&](const Guest& other) { return other.peer == peer; });
 	if (wasIn) {
 		tellPeople();
+	}
+	if (std::erase_if(m_offers, [&](const Offer& offer) { return offer.from == nothing.from; }) > 0) { // lo suyo se va con quien se va
+		m_hasOfferNews = true;
+		spreadOffer(nothing);
 	}
 }
 
@@ -330,12 +382,13 @@ std::optional<Company::SharedMaze> Company::start(const SharedMaze& maze) {
 			addNames(bytes, m_playing, number);
 			bytes.addSigned(maze.level);
 			addRules(bytes, maze.rules);
+			bytes.add(maze.isRandom ? 1 : 0);
 			bytes.addText(text);
 			m_connection->send(guest.peer, bytes.bytes(), Connection::Channel::Sure);
 		}
 	}
 	tellPeople();
-	SharedMaze shared = {maze.level, *blueprint, maze.rules};
+	SharedMaze shared = {maze.level, *blueprint, maze.rules, maze.isRandom};
 	shared.rules.round = m_round;
 	return shared;
 }
@@ -372,6 +425,11 @@ bool Company::hearHost(const Bytes& bytes) {
 	if (m_state != State::Together) {
 		return false;
 	}
+	if (message == Message::Offer) {
+		const std::uint64_t from = reader.takeNumber();
+		const std::string person = cleanName(reader.takeText());
+		return from < 256 && takeOffer(reader, static_cast<int>(from), person);
+	}
 	if (message == Message::Stop) {
 		m_game.reset();
 		m_news.reset();
@@ -403,6 +461,7 @@ bool Company::readMaze(ByteReader& reader) {
 	maze.level = level >= 0 && level < static_cast<std::int64_t>(campaignLevels().size()) ? static_cast<int>(level) : -1;
 	const bool hasRules = takeRules(reader, maze.rules);
 	maze.rules.round = round;
+	maze.isRandom = reader.take() != 0;
 	std::string error;
 	const std::optional<Blueprint> blueprint = readBlueprint(reader.takeText(), error);
 	if (!hasRules || !reader.isFine() || !reader.isOver() || !blueprint || !isPlayable(*blueprint)) {
@@ -423,6 +482,65 @@ std::optional<Company::SharedMaze> Company::takeMaze() {
 
 bool Company::takeStop() {
 	return std::exchange(m_hasStopped, false);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Los niveles que se ofrecen
+// ---------------------------------------------------------------------------------------------
+
+void Company::offer(const std::vector<OfferedLevel>& levels) {
+	std::vector<OfferedLevel> fine;
+	for (const OfferedLevel& level : levels) {
+		if (level.code.size() <= kLongestCode && fine.size() < kMostOffered) {
+			fine.push_back(level);
+		}
+	}
+	if (!m_connection || m_state == State::Joining || fine == m_ownLevels) {
+		return;
+	}
+	m_ownLevels = fine;
+	if (m_isHost) {
+		spreadOffer({0, m_name, m_ownLevels});
+		return;
+	}
+	ByteWriter bytes = startMessage(Message::Offer);
+	addLevels(bytes, m_ownLevels);
+	m_connection->send(kHostPeer, bytes.bytes(), Connection::Channel::Sure);
+}
+
+// Apunta lo que ofrece alguien, en lugar de lo de antes. Devuelve false si no se entiende.
+bool Company::takeOffer(ByteReader& reader, int from, const std::string& person) {
+	Offer offer = {from, person, {}};
+	if (!takeLevels(reader, offer.levels)) {
+		return false;
+	}
+	std::erase_if(m_offers, [&](const Offer& other) { return other.from == from; });
+	if (!offer.levels.empty()) {
+		m_offers.push_back(offer);
+	}
+	m_hasOfferNews = true;
+	return true;
+}
+
+void Company::sendOffer(const Offer& offer, int peer) {
+	ByteWriter bytes = startMessage(Message::Offer);
+	bytes.addNumber(static_cast<std::uint64_t>(offer.from));
+	bytes.addText(offer.person);
+	addLevels(bytes, offer.levels);
+	m_connection->send(peer, bytes.bytes(), Connection::Channel::Sure);
+}
+
+// Se lo dice a todas, menos a quien los ofrece.
+void Company::spreadOffer(const Offer& offer) {
+	for (const Guest& guest : m_guests) {
+		if (guest.isIn && guest.peer + 1 != offer.from) {
+			sendOffer(offer, guest.peer);
+		}
+	}
+}
+
+bool Company::takeOfferNews() {
+	return std::exchange(m_hasOfferNews, false);
 }
 
 } // namespace meshmaze
