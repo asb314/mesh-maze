@@ -171,6 +171,7 @@ void NoticeBoard::start() {
 	m_crusherLeft = kTipSeconds;
 	m_lowLeft = kTipSeconds;
 	m_hoistLeft = kTipSeconds;
+	m_raftLeft = kTipSeconds;
 	m_cameraLeft = kTipSeconds;
 	m_cableLeft = kTipSeconds;
 	m_broodLeft = kTipSeconds;
@@ -304,6 +305,9 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	}
 	if (m_tipLeft <= 0 && session.isOnHoist()) {
 		m_hoistLeft -= seconds;
+	}
+	if (m_tipLeft <= 0 && session.isByRaft()) {
+		m_raftLeft -= seconds;
 	}
 	if (m_tipLeft <= 0 && session.isByCamera()) {
 		m_cameraLeft -= seconds;
@@ -480,6 +484,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("The little spiders slow you down. Light scares them: {light}"), m_broodLeft);
 	} else if (m_crusherLeft > 0 && session.isByCrusher()) {
 		show(tr("A crusher: it shakes before it comes down. Cross as soon as it goes up"), m_crusherLeft);
+	} else if (m_raftLeft > 0 && session.isByRaft()) {
+		show(tr("A platform that comes and goes · Wait for it here, and get on when it stops"), m_raftLeft);
 	} else if (m_lowLeft > 0 && session.isByLow()) {
 		show(tr("A low passage · Hold {down} to crouch and go in"), m_lowLeft);
 	} else if (m_cameraLeft > 0 && session.isByCamera()) {

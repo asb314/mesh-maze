@@ -1059,6 +1059,57 @@ void addHoists(Scene& scene, const Session& session, double range, double time) 
 	}
 }
 
+// Las plataformas que van y vienen: sobre el fuego, de hierro, con rayas de aviso; en el agua, de tablas. Y por dónde van, un carril en el suelo.
+void addRafts(Scene& scene, const Session& session, double range) {
+	constexpr double kHalf = 0.46;
+	constexpr double kThick = 0.018;
+	const Vec3& eye = scene.camera.eye;
+	for (const Raft& raft : session.rafts()) {
+		const bool isIron = session.blueprint().burning[raft.row[0]];
+		const Vec3 aside = {std::abs(raft.way[2]), 0, std::abs(raft.way[0])};
+		for (const int cell : raft.row) {
+			const Vec3 floor = centerOf(session.layout().cellOf(cell)) - Vec3{0, 0.494, 0};
+			if (length(floor - eye) > range) {
+				continue;
+			}
+			const double shine = std::max(0.25, std::min(1.0, lightAt(scene, session, cell, floor + Vec3{0, 0.1, 0})));
+			const Vec3 before = cell == raft.row.front() ? Vec3{0, 0, 0} : raft.way * -0.5;
+			const Vec3 after = cell == raft.row.back() ? Vec3{0, 0, 0} : raft.way * 0.5;
+			const double half = length(after - before) / 2;
+			for (const double side : {-0.3, 0.3}) {
+				scene.addBlock(floor + (before + after) * 0.5 + aside * side, {std::abs(raft.way[0]) * half + aside[0] * 0.018, 0.012, std::abs(raft.way[2]) * half + aside[2] * 0.018}, scale(isIron ? palette::kLift : palette::kRaftWood, 0.45 * shine));
+			}
+		}
+		if (length(raft.center - eye) > range) {
+			continue;
+		}
+		const int here = session.layout().indexAt(raft.center + Vec3{0, 0.5, 0});
+		const double light = std::max(isIron ? 0.45 : 0.3, std::min(1.0, lightAt(scene, session, here, raft.center + Vec3{0, 0.1, 0}))); // el fuego también la alumbra
+		const Vec3 middle = raft.center + Vec3{0, 0.014, 0};
+		if (isIron) {
+			scene.addBlock(middle, {kHalf, kThick, kHalf}, scale(palette::kLift, 0.75 * light));
+		}
+		for (int plank = -2; plank <= 2; ++plank) {
+			const Vec3 place = middle + aside * (plank * 0.186);
+			if (isIron) { // las juntas de las planchas
+				scene.addLine(place - raft.way * 0.4 + Vec3{0, kThick + 0.003, 0}, place + raft.way * 0.4 + Vec3{0, kThick + 0.003, 0}, scale(palette::kLift, 0.45 * light), 2);
+			} else { // y las tablas, cada una de un tono
+				const Vec3 half = {std::abs(raft.way[0]) * kHalf + aside[0] * 0.085, kThick, std::abs(raft.way[2]) * kHalf + aside[2] * 0.085};
+				scene.addBlock(place, half, scale(palette::kRaftWood, (plank % 2 == 0 ? 1.0 : 0.82) * light));
+			}
+		}
+		for (const double end : {-1.0, 1.0}) { // los bordes por los que se sube y se baja
+			const Vec3 edge = raft.center + raft.way * (end * (kHalf - 0.03)) + Vec3{0, 0.036, 0};
+			constexpr int kDashes = 8;
+			for (int dash = 0; dash < kDashes; ++dash) {
+				const Vec3 start = edge + aside * (kHalf * (2.0 * dash / kDashes - 1));
+				const Color3 color = !isIron ? scale(palette::kRaftWood, 0.55) : dash % 2 == 0 ? palette::kCrusher : palette::kCrusherStripe;
+				scene.addLine(start, start + aside * (2 * kHalf / kDashes), scale(color, light), 6);
+			}
+		}
+	}
+}
+
 // Chispas que suben de donde quema el suelo.
 void addSparks(Scene& scene, const Session& session, double time) {
 	for (int cell = 0; cell < session.layout().cellCount(); ++cell) {
@@ -1725,6 +1776,7 @@ Scene buildPlayScene(
 		addLadders(scene, session, range);
 		addLifts(scene, session, range);
 		addHoists(scene, session, range, time);
+		addRafts(scene, session, kLadderRange); // a través de la malla también: solo está en el suelo
 	}
 	lightOutdoors(scene, session);
 	return scene;
@@ -1828,6 +1880,19 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 				addFrame(scene, session, cell, Up, 0.5, palette::kHoist, 4);
 			}
 			cell = maze.neighborOf(cell, Up);
+		}
+	}
+	// Las plataformas que van y vienen: por dónde pasan, y un cuadrado donde están.
+	for (const Raft& raft : session.rafts()) {
+		if (showAll || std::any_of(raft.row.begin(), raft.row.end(), [&](int cell) { return session.discovery().knows(cell); })) {
+			const Vec3 down = {0, -0.3, 0};
+			const Vec3 up = Vec3{0, 0.5, 0} + down;
+			scene.addLine(centerOf(maze.cellOf(raft.row.front())) + down, centerOf(maze.cellOf(raft.row.back())) + down, palette::kRaft, 3);
+			const Vec3 aside = {raft.way[2], 0, raft.way[0]};
+			const Vec3 corners[] = {raft.way + aside, raft.way - aside, raft.way * -1 - aside, aside - raft.way};
+			for (int corner = 0; corner < 4; ++corner) {
+				scene.addLine(raft.center + up + corners[corner] * 0.3, raft.center + up + corners[(corner + 1) % 4] * 0.3, palette::kRaft, 4);
+			}
 		}
 	}
 	// Las ventanas, pequeñas y de su color: con vidrio y sin él.

@@ -1,5 +1,7 @@
 #include "core/block.h"
 
+#include "core/raft.h"
+
 #include <algorithm>
 #include <array>
 #include <functional>
@@ -50,6 +52,10 @@ void emptyCell(Blueprint& plan, int cell) {
 	plan.currents[cell] = -1;
 	plan.crushers[cell] = false;
 	plan.lows[cell] = false;
+	std::erase_if(plan.rafts, [&](const RaftPlan& raft) {
+		const std::vector<int> row = listRow(plan.layout, raft);
+		return std::find(row.begin(), row.end(), cell) != row.end();
+	});
 	std::erase(plan.crystals, cell);
 	std::erase_if(plan.items, [&](const ItemPlan& item) { return item.cell == cell && !isUnique(item.kind); });
 	std::erase_if(plan.traps, isHere);
@@ -117,6 +123,11 @@ void transfer(const Blueprint& from, Blueprint& to, const Placement& place) {
 		}
 	}
 	// En una celda cabe una sola cosa: donde sigue habiendo algo, no se pone otra.
+	for (const RaftPlan& raft : from.rafts) {
+		if (placeOf(raft.cell) >= 0 && placeOf(raft.end) >= 0) {
+			to.rafts.push_back({cells[raft.cell], cells[raft.end]});
+		}
+	}
 	for (const int cell : from.crystals) {
 		if (placeOf(cell) >= 0 && !to.isTaken(cells[cell])) {
 			to.crystals.push_back(cells[cell]);

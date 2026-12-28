@@ -475,8 +475,8 @@ void App::buildFreeMazeMenu() {
 		 })},
 		{tr("Gravity"), {}, yesOrNo(level.gravity), apply([](Level& l, int) {
 			 l.gravity = !l.gravity;
-			 if (!l.gravity) { // sin ella no hay ascensores, montacargas, estanques ni pasadizos bajos, ni nadie se cae
-				 l.lifts = l.hoists = l.ponds = l.toxicPonds = l.lows = 0;
+			 if (!l.gravity) { // sin ella no hay ascensores, montacargas, plataformas, estanques ni pasadizos bajos, ni nadie se cae
+				 l.lifts = l.hoists = l.rafts = l.ponds = l.toxicPonds = l.lows = 0;
 				 l.hardFalls = false;
 			 }
 		 })},
@@ -490,6 +490,10 @@ void App::buildFreeMazeMenu() {
 		{tr("Freight lifts"), {}, std::to_string(level.hoists), apply([](Level& l, int step) {
 			 l.hoists = std::clamp(l.hoists + step, 0, kMaxHoists);
 			 l.gravity = l.gravity || l.hoists > 0;
+		 })},
+		{tr("Moving platforms"), {}, std::to_string(level.rafts), apply([](Level& l, int step) {
+			 l.rafts = std::clamp(l.rafts + step, 0, kMaxRafts);
+			 l.gravity = l.gravity || l.rafts > 0;
 		 })},
 		{tr("Low passages"), {}, std::to_string(level.lows), apply([](Level& l, int step) {
 			 l.lows = std::clamp(l.lows + step, 0, kMaxLows);

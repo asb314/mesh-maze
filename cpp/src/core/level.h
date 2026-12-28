@@ -38,6 +38,7 @@ inline constexpr int kMaxTeleports = 3; // parejas, una por color (palette.h)
 inline constexpr int kMaxFires = 9;
 inline constexpr int kMaxLifts = 5;
 inline constexpr int kMaxHoists = 3;
+inline constexpr int kMaxRafts = 3;
 inline constexpr int kMaxPowers = 3;
 inline constexpr int kMaxSupplies = 6;
 inline constexpr int kMaxPools = 4;
@@ -105,6 +106,7 @@ struct Level {
 	int cables = 0;			   // cables rotos (cable.h)
 	int lows = 0;			   // pasadizos bajos; solo con gravedad (low_passage.h)
 	int hoists = 0;			   // y montacargas (hoist.h)
+	int rafts = 0;			   // y plataformas que van y vienen, sobre fuego o agua tóxica (raft.h)
 	int flyers = 0;			   // cuántos de los `guards` vuelan (guard.h)
 	int targets = 0;		   // cuántas puertas se abren disparando a una diana, además de las que llevan palanca (lock.h)
 	// Si está hecho a mano, su dibujo (handmade_levels.h). Entonces solo cuentan el nombre y el consejo.

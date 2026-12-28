@@ -22,6 +22,7 @@ constexpr double kHeightMargin = 0.25; // y a qué distancia de media altura, pa
 constexpr double kUnderHatch = 0.28;
 constexpr double kOffLane = 0.25;
 constexpr double kOffLaneByHole = 0.12;
+constexpr double kRaftMargin = 0.3; // y lo cerca que tiene que estar una plataforma para subir a ella o bajar
 
 // ¿Hay ahí una puerta que aún no deja pasar?
 template <typename Doors>
@@ -41,6 +42,19 @@ bool lacksPlatform(const Session& session, int cell) {
 	const Maze& walls = session.walls();
 	const double floor = walls.cellOf(cell)[1];
 	return walls.isInShaft(cell) && !walls.platformBetween(cell, floor - 0.001, floor + 0.001);
+}
+
+// ¿Tiene que esperar a una plataforma de las que van y vienen, o ir quieto en ella? Quien se ha caído de una, no: que salga de ahí.
+bool waitsForRaft(const Session& session, int current, int next) {
+	return std::any_of(session.rafts().begin(), session.rafts().end(), [&](const Raft& raft) {
+		const bool isIn = raft.passes(current);
+		const bool goesIn = raft.passes(next);
+		if ((!isIn && !goesIn) || (isIn && !isAboard(raft, session.walker()))) {
+			return false;
+		}
+		const Vec3 place = centerOf(session.maze().cellOf(isIn ? current : next));
+		return (isIn && goesIn) || lengthOf(raft.center[0] - place[0], raft.center[2] - place[2]) > kRaftMargin;
+	});
 }
 
 Vec3 unit(const Vec3& arrow) {
@@ -106,6 +120,9 @@ Vec3 pointAlong(const Session& session, const std::vector<int>& path) {
 	}
 	if (isWalking && !isArriving && !maze.isInShaft(current) && lacksPlatform(session, path[1])) {
 		return {0, 0, 0}; // antes hay que llamarlo, y esperar
+	}
+	if (isWalking && !isArriving && waitsForRaft(session, current, path[1])) {
+		return {0, 0, 0};
 	}
 	if (isWalking && way[1] != 0) {
 		const Vec3 side = towards(hatchOf(center));

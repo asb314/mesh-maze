@@ -70,6 +70,7 @@ private:
 	void drawLow(Canvas& canvas, const Rect& cell) const;
 	void drawCurrent(Canvas& canvas, const Rect& cell, int direction) const;
 	void drawTraps(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
+	void drawRafts(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
 	void drawThings(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
 	void drawSelection(Canvas& canvas, const Maze& maze, int floor, const BlockArea& area) const;
 	void drawHover(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;

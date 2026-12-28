@@ -757,9 +757,9 @@ private:
 	// Repite `play` hasta que `isDone` se cumpla, o hasta que se lo lleve un teletransporte. Diez segundos sin lograrlo es un
 	// atasco.
 	template <typename Play, typename Done>
-	bool repeat(Play play, Done isDone) {
+	bool repeat(Play play, Done isDone, int frames = 1200) {
 		const int caught = m_session.timesCaught();
-		for (int frame = 0; frame < 1200; ++frame) {
+		for (int frame = 0; frame < frames; ++frame) {
 			if (m_session.timesCaught() != caught) {
 				return false;
 			}
@@ -841,6 +841,12 @@ private:
 		if (m_session.walls().isInShaft(from) || m_session.walls().isInShaft(to)) {
 			return rideTo(from, to);
 		}
+		if (!catchRaft(from, to)) {
+			return false;
+		}
+		if (m_session.currentCell() == to) {
+			return true;
+		}
 		if (cell[1] > before[1]) {
 			const bool ok = walkToPoint(cell[0] + kHatchCenter, cell[2] + kHatchCenter, true) &&
 							repeat([] { return PlayerInput{0, 0, true, false}; }, [&] { return feet() >= cell[1]; });
@@ -868,6 +874,33 @@ private:
 		// La esquina donde siempre hay suelo. Primero un eje y luego el otro, para rodear la trampilla.
 		const double x = cell[0] + 0.2;
 		return walkToPoint(x, m_session.position()[2]) && walkToPoint(x, cell[2] + 0.2);
+	}
+
+	// Con las plataformas que van y vienen: para subir espera a que llegue y se pone en medio, encima va quieto, y para bajar
+	// espera a tener delante la celda a la que va. False si se atasca o lo atrapan.
+	bool catchRaft(int from, int to) {
+		const auto wait = [] { return PlayerInput{0.001, 0, false, false}; };
+		for (const Raft& raft : m_session.rafts()) {
+			const bool isRiding = raft.passes(from) && isAboard(raft, m_session.walker());
+			const int frames = static_cast<int>(2 * raft.secondsPerTurn() / kFrame);
+			const auto isAt = [&](int cell) { // y le da tiempo a dar el paso
+				const Vec3 place = centerOf(m_session.maze().cellOf(cell));
+				const auto gapOf = [&](const Vec3& center) { return std::hypot(center[0] - place[0], center[2] - place[2]); };
+				const bool isEnd = cell == raft.row.front() || cell == raft.row.back();
+				return gapOf(raft.center) < 0.15 && (!isEnd || gapOf(raft.centerAt(m_session.age() + 0.8)) < 0.15);
+			};
+			if (isRiding && raft.passes(to)) {
+				return repeat(wait, [&] { return m_session.currentCell() == to; }, frames);
+			}
+			if (isRiding && !repeat(wait, [&] { return isAt(from); }, frames)) {
+				return false;
+			}
+			if (raft.passes(to) && !raft.passes(from)) {
+				const auto board = [&] { return PlayerInput{std::min(1.0, face(raft.center[0], raft.center[2]) / 0.03), 0, false, false}; };
+				return repeat(wait, [&] { return isAt(to); }, frames) && repeat(board, [&] { return face(raft.center[0], raft.center[2]) < 0.05; });
+			}
+		}
+		return true;
 	}
 
 	// Por el hueco de un montacargas: lo llama, espera a que llegue, se pone en medio y lo manda.

@@ -47,6 +47,7 @@ cpp/
 | `trap.h` | `Trap` y `Volley`: un lanzaclavos durante la partida y una salva suya, por dónde pasa (`listTrapLine`), dónde caben y cómo se reparten solos (`placeTraps`). Los mueve `Session::stepTraps` |
 | `crusher.h` | `Crusher`: una prensa durante la partida (`height`, `secondsLeft`), dónde cabe y cómo se reparten solas (`placeCrushers`). Las mueve `Session::stepCrushers` |
 | `hoist.h` | `Hoist`: un montacargas durante la partida (`stepHoist` lo mueve, con quienes lleva encima), el hueco de cada uno en un plano (`listShafts`), dónde cabe (`fitsShaft`) y cómo se reparten solos (`placeHoists`) |
+| `raft.h` | `Raft`: una plataforma que va y viene sobre fuego o por un estanque (`centerAt` dice dónde está en cada momento), por qué celdas pasa la de un plano (`listRow`), dónde cabe (`fitsRaft`, `findRun`), cuánto hace esperar (`waitAlong`) y cómo se reparten solas (`placeRafts`) |
 | `low_passage.h` | Los pasadizos bajos: dónde caben (`fitsLow`), cómo se apuntan en un laberinto (`markLows`), qué se dibuja (`listLowPanels`) y cómo se reparten solos (`placeLows`) |
 | `cable.h` | `Cable`: un cable roto durante la partida: cuánto chisporrotea (`sparkAt`), cuándo da la descarga y a qué celdas llega; dónde cabe (`fitsCable`) y cómo se reparten solos (`placeCables`). Los mueve `Session::stepCables` |
 | `security_camera.h` | `SecurityCamera`: una cámara de seguridad durante la partida: a qué pasillo mira, cuándo avisa y cuándo da la alarma; dónde cabe (`fitsCamera`) y cómo se reparten solas (`placeCameras`). `Session::stepCameras` le dice si ve al jugador |
@@ -224,6 +225,9 @@ cpp/
 - El hueco de un montacargas son subidas seguidas de `Maze::shafts`: ahí el paso es la celda entera, y no la trampilla (`isInOpening`). Su
   plataforma está en `Maze::platforms`, solo en `walls()`: para quien anda es un suelo más (`hitsWall`), y tapa la vista y los
   disparos. `Session::push` lo llama, si `hoistHere` dice que hay uno al lado, y `Session::stepHoists` lo mueve antes que a las personas.
+- `Blueprint::rafts` son las plataformas que van y vienen: solo las dos puntas. No se guarda por dónde van, porque depende nada más que del
+  tiempo (`Session::age`). `Session::stepRafts` las mueve antes que a las personas, y arrastra a las que estén encima; `isOnRaft` libra del
+  calor y del agua. En `walls()` no hay nada: el suelo es el de siempre.
 - `Blueprint::hardFalls`: caer desde muy alto duele. `Player::peak` guarda lo más alto que han estado los pies desde que dejaron el
   suelo o la escalera, y `Session::land` mira cuánto ha caído al llegar abajo.
 - `Blueprint::items` lleva las armas, las cajas de munición y los barriles que explotan. Como las luces, en el fichero solo

@@ -52,6 +52,7 @@ ThingListener::Known ThingListener::look(const Session& session) {
 		.openLocks = check(session.locks(), [](const Lock& lock) { return lock.isOpen; }),
 		.movingLifts = check(session.lifts(), [](const Lift& lift) { return lift.isMoving(); }),
 		.movingHoists = check(session.hoists(), [](const Hoist& hoist) { return hoist.isMoving(); }),
+		.movingRafts = check(session.rafts(), [](const Raft& raft) { return raft.isMoving; }),
 		.openSecrets = check(session.secrets(), [](const Secret& secret) { return secret.openness > 0; }),
 		.brokenProps = check(session.fragileProps(), [](const FragileProp& prop) { return prop.isBroken; }),
 		.brokenWindows = check(session.windows(), [](const Window& window) { return window.glass == Window::Glass::Broken; }),
@@ -99,6 +100,12 @@ std::vector<HeardThing> ThingListener::listen(const Session& session, const std:
 		if (before.movingHoists[i] != m_known.movingHoists[i]) {
 			const Hoist& hoist = session.hoists()[i];
 			addNear(hoist.isMoving() ? ThingSound::LiftStart : ThingSound::LiftStop, centerOf(session.layout().cellOf(hoist.cell)) + Vec3{0, hoist.height, 0});
+		}
+	}
+	for (std::size_t i = 0; i < before.movingRafts.size(); ++i) {
+		const Raft& raft = session.rafts()[i];
+		if (before.movingRafts[i] != m_known.movingRafts[i] && session.blueprint().burning[raft.row[0]]) { // las del agua son de madera, y no suenan
+			addNear(raft.isMoving ? ThingSound::LiftStart : ThingSound::LiftStop, raft.center + Vec3{0, 0.5, 0});
 		}
 	}
 	for (std::size_t i = 0; i < before.openSecrets.size(); ++i) {

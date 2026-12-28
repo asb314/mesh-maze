@@ -10,6 +10,7 @@
 #include "core/language.h"
 #include "core/lift.h"
 #include "core/low_passage.h"
+#include "core/raft.h"
 #include "core/teleport.h"
 #include "core/trap.h"
 #include "core/water.h"
@@ -50,6 +51,7 @@ constexpr const char* kTimedLegend = "# timed: the levers whose door closes agai
 constexpr const char* kTargetLegend = "# targets: the levers that are targets: a shot from afar works too.\n";
 constexpr const char* kTeleportLegend = "# x y z teleporters, in pairs: you go into one and come out of the other.\n";
 constexpr const char* kHoistLegend = "# h like ^, but the shaft of a freight lift: it takes the whole cell, and its platform goes through all the floors in a row.\n";
+constexpr const char* kRaftLegend = "# platform: a platform that comes and goes between those two cells (column, floor, row), over burning ground or a pond.\n";
 constexpr const char* kLiftLegend = "# L like ^, but with a lift instead of a ladder. It needs floor under it.\n";
 constexpr const char* kGroundLegend = "# ground: . cool, ~ red hot: standing on it burns.\n";
 constexpr const char* kItemLegend = "# P a pistol, G a shotgun, ! a box of ammunition for both.\n";
@@ -327,6 +329,7 @@ struct Reader {
 	Line levers;					// las llaves que son palancas, sin interpretar aún
 	Line timedLevers;				// y las que abren su puerta solo un rato
 	Line targets;					// y las que son dianas
+	std::vector<Line> rafts;		// las plataformas que van y vienen, también sin interpretar
 	std::map<int, int> guardCells;	// en qué celda está dibujado cada uno
 	int starts = 0;
 	int exits = 0;
@@ -342,6 +345,7 @@ struct Reader {
 	void readCharacters(const Block& block);
 	void readGuards();
 	void readLevers(const Line& line, bool LockPlan::*mark);
+	void readRafts();
 	void checkPlaces() const;
 	void putDoor(char letter, int cell, int direction, int line);
 	void readSide(char letter, int cell, int direction, int line);
@@ -436,6 +440,8 @@ void Reader::readValue(const std::string& name, const std::string& value, int li
 		timedLevers = {line, value};
 	} else if (name == "targets") {
 		targets = {line, value};
+	} else if (name == "platform") {
+		rafts.push_back({line, value});
 	} else if (name == "escape") {
 		blueprint.escapeSeconds = readNumber(value, line);
 		if (blueprint.escapeSeconds < kMinEscape || blueprint.escapeSeconds > kMaxEscape) {
@@ -830,6 +836,29 @@ void Reader::readLevers(const Line& line, bool LockPlan::*mark) {
 	}
 }
 
+// Cuando ya se sabe dónde quema y dónde hay agua.
+void Reader::readRafts() {
+	for (const auto& [number, text] : rafts) {
+		std::istringstream words(text);
+		std::string from;
+		std::string to;
+		std::string rest;
+		if (!(words >> from >> to) || words >> rest) {
+			fail(number, tr("a platform goes from one cell to another, like '2,1,3 5,1,3'"));
+		}
+		const char* outside = tr("the platform goes out of the maze");
+		const RaftPlan plan = {blueprint.layout.indexOf(readCell(from, number, outside)), blueprint.layout.indexOf(readCell(to, number, outside))};
+		if (!fitsRaft(blueprint, plan)) {
+			fail(number, tr("a platform goes in a straight line, over burning ground or a pond. It needs gravity, and nothing in its way: doors, crushers, low ceilings, teleporters, ways up or down, barrels or people"));
+		}
+		const std::vector<int> row = listRow(blueprint.layout, plan);
+		if (std::any_of(row.begin(), row.end(), [&](int cell) { return findRaft(blueprint, cell); })) {
+			fail(number, tr("two platforms can't go through the same cell"));
+		}
+		blueprint.rafts.push_back(plan);
+	}
+}
+
 // Lo que no cabe donde está. Hasta que no está el dibujo entero no se sabe, por ejemplo, si una celda tiene suelo.
 void Reader::checkPlaces() const {
 	const auto lineOf = [&](const std::map<int, Block>& blocks, int cell) { return blocks.at(blueprint.layout.cellOf(cell)[1] + 1).number; };
@@ -1015,7 +1044,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	const std::string timedLevers = listLevers(&LockPlan::isTimed);
 	const std::string targets = listLevers(&LockPlan::isTarget);
 	const bool hasTeleports = std::any_of(blueprint.teleports.begin(), blueprint.teleports.end(), [](const TeleportPlan& pair) { return pair != TeleportPlan{}; });
-	text << (levers.empty() ? "" : kLeverLegend) << (timedLevers.empty() ? "" : kTimedLegend) << (targets.empty() ? "" : kTargetLegend) << (hasTeleports ? kTeleportLegend : "") << (blueprint.lifts.empty() ? "" : kLiftLegend) << (blueprint.hoists.empty() ? "" : kHoistLegend) << (blueprint.hasFires() ? kGroundLegend : "") << (blueprint.hasFog() ? kFogLegend : "") << (blueprint.hasGas() ? kGasLegend : "") << (blueprint.hasWater() ? kWaterLegend : "") << (blueprint.hasToxicWater() || std::any_of(blueprint.waters.begin(), blueprint.waters.end(), isShallow) ? kPondLegend : "");
+	text << (levers.empty() ? "" : kLeverLegend) << (timedLevers.empty() ? "" : kTimedLegend) << (targets.empty() ? "" : kTargetLegend) << (hasTeleports ? kTeleportLegend : "") << (blueprint.lifts.empty() ? "" : kLiftLegend) << (blueprint.hoists.empty() ? "" : kHoistLegend) << (blueprint.rafts.empty() ? "" : kRaftLegend) << (blueprint.hasFires() ? kGroundLegend : "") << (blueprint.hasFog() ? kFogLegend : "") << (blueprint.hasGas() ? kGasLegend : "") << (blueprint.hasWater() ? kWaterLegend : "") << (blueprint.hasToxicWater() || std::any_of(blueprint.waters.begin(), blueprint.waters.end(), isShallow) ? kPondLegend : "");
 	const auto hasAny = [&](std::initializer_list<ItemKind> kinds) { return std::any_of(kinds.begin(), kinds.end(), [&](ItemKind kind) { return blueprint.hasItem(kind); }); };
 	text << (hasAny({ItemKind::Pistol, ItemKind::Shotgun, ItemKind::Ammo}) ? kItemLegend : "") << (hasAny({ItemKind::Axe, ItemKind::Plasma, ItemKind::Launcher}) ? kHeavyLegend : "") << (blueprint.hasItem(ItemKind::Barrel) ? kBarrelLegend : "");
 	text << (blueprint.hasItem(ItemKind::Friend) ? kFriendLegend : "") << (blueprint.hardFalls ? kFallsLegend : "") << (blueprint.cleverGuards ? kCleverLegend : "") << (blueprint.skill != Skill::Normal ? kSkillLegend : "") << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasAny({ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Plan}) ? kPowerLegend : "");
@@ -1066,6 +1095,9 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 			}
 		}
 		text << '\n';
+	}
+	for (const RaftPlan& raft : blueprint.rafts) {
+		text << "platform: " << nameCell(maze, raft.cell) << ' ' << nameCell(maze, raft.end) << '\n';
 	}
 	for (int floor = 0; floor < maze.size[1]; ++floor) {
 		text << "\nfloor " << floor + 1 << '\n';
@@ -1174,6 +1206,7 @@ std::optional<Blueprint> readBlueprint(const std::string& text, std::string& err
 		reader.readLevers(reader.timedLevers, &LockPlan::isTimed);
 		reader.readLevers(reader.targets, &LockPlan::isTarget);
 		reader.checkPlaces();
+		reader.readRafts();
 		const int drawing = reader.floors.begin()->second.number;
 		if (reader.starts != 1) {
 			fail(drawing, tr("there has to be one start (S), and only one"));

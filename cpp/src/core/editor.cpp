@@ -9,6 +9,7 @@
 #include "core/lift.h"
 #include "core/low_passage.h"
 #include "core/outdoors.h"
+#include "core/raft.h"
 #include "core/teleport.h"
 #include "core/trap.h"
 #include "core/water.h"
@@ -57,6 +58,13 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 		for (const ItemPlan& item : *one) {
 			if (std::find(other->begin(), other->end(), item) == other->end()) {
 				return item.cell;
+			}
+		}
+	}
+	for (const auto& [one, other] : {std::pair{&after.rafts, &before.rafts}, {&before.rafts, &after.rafts}}) {
+		for (const RaftPlan& raft : *one) {
+			if (std::find(other->begin(), other->end(), raft) == other->end()) {
+				return raft.cell;
 			}
 		}
 	}
@@ -163,6 +171,7 @@ void dropMisfits(Blueprint& plan) {
 		plan.crushers[cell] = plan.crushers[cell] && fitsCrusher(plan, cell);
 		plan.lows[cell] = plan.lows[cell] && fitsLow(plan, cell);
 	}
+	std::erase_if(plan.rafts, [&](const RaftPlan& other) { return !fitsRaft(plan, other); });
 	std::erase_if(plan.items, [&](const ItemPlan& other) {
 		return (other.kind == ItemKind::Fountain && wallOfFountain(plan, other.cell) < 0) || (other.kind == ItemKind::Camera && !fitsCamera(plan, other.cell)) || (other.kind == ItemKind::Cable && !fitsCable(plan, other.cell));
 	});
@@ -477,6 +486,30 @@ void Editor::applyHoist(int cell) {
 	std::sort(plan.hoists.begin(), plan.hoists.end());
 }
 
+// Una plataforma recorre todo lo que queme o tenga agua en línea recta. Si ya había una, otro clic la cruza, si cabe.
+void Editor::applyRaft(int cell) {
+	Blueprint& plan = m_blueprint;
+	const RaftPlan* const found = findRaft(plan, cell);
+	const std::optional<RaftPlan> old = found ? std::optional(*found) : std::nullopt;
+	if (m_isErasing) {
+		std::erase(plan.rafts, old.value_or(RaftPlan{}));
+		return;
+	}
+	const auto lengthOf = [&](const std::optional<RaftPlan>& run) { return run && run != old ? listRow(plan.layout, *run).size() : 0; };
+	const std::optional<RaftPlan> along = findRun(plan, cell, East);
+	const std::optional<RaftPlan> across = findRun(plan, cell, South);
+	const std::optional<RaftPlan>& chosen = lengthOf(across) > lengthOf(along) ? across : along;
+	if (lengthOf(chosen) == 0) {
+		return;
+	}
+	const std::vector<int> row = listRow(plan.layout, *chosen);
+	std::erase_if(plan.rafts, [&](const RaftPlan& other) { // dos no pueden pasar por el mismo sitio
+		const std::vector<int> cells = listRow(plan.layout, other);
+		return std::any_of(cells.begin(), cells.end(), [&](int place) { return std::find(row.begin(), row.end(), place) != row.end(); });
+	});
+	plan.rafts.push_back(*chosen);
+}
+
 void Editor::applyWay(int cell) {
 	Blueprint& plan = m_blueprint;
 	if (m_isErasing && plan.hasTeleport(cell)) {
@@ -493,6 +526,8 @@ void Editor::applyWay(int cell) {
 		plan.lows[cell] = !m_isErasing && fitsLow(plan, cell);
 	} else if (way == kHoistWay) {
 		applyHoist(cell);
+	} else if (way == kRaftWay) {
+		applyRaft(cell);
 	} else if (way >= kWaterWay) {
 		plan.burning[cell] = plan.burning[cell] && m_isErasing; // una cosa o la otra: al revés lo hace fitsWater
 		if (m_isErasing || fitsWater(plan, cell, water())) {
@@ -1086,6 +1121,10 @@ void Editor::resize(const Cell& size) {
 	moveAll(plan.crystals);
 	moveAll(plan.lifts);
 	moveAll(plan.hoists);
+	for (RaftPlan& other : plan.rafts) {
+		other = {move(other.cell), move(other.end)};
+	}
+	std::erase_if(plan.rafts, [](const RaftPlan& other) { return other.cell < 0 || other.end < 0; });
 	for (ItemPlan& other : plan.items) {
 		other.cell = move(other.cell);
 	}

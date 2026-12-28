@@ -209,7 +209,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 	const Blueprint& plan = blueprint();
 	// Las listas largas van más apretadas, para que quepan.
 	const bool isLong = m_editor.tool == Tool::Lock || m_editor.tool == Tool::Hatch || m_editor.tool == Tool::Material;
-	const float height = m_editor.tool == Tool::Hatch ? kSmallRow - 3 : isLong ? kSmallRow : kRow;
+	const float height = m_editor.tool == Tool::Hatch ? kSmallRow - 5 : isLong ? kSmallRow : kRow;
 	const auto addSample = [&](const std::string& label, const Rgba& color, bool isOn, std::function<void()> press) {
 		addButton({x, y, width, height}, label, std::move(press), isOn);
 		m_buttons.back().color = color;
@@ -219,6 +219,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		addSample(tr("Way up"), palette::kPlanHatch, m_editor.way == kLadderWay, [this] { m_editor.way = kLadderWay; });
 		addSample(tr("Lift"), {palette::kLiftEdge[0], palette::kLiftEdge[1], palette::kLiftEdge[2]}, m_editor.way == kLiftWay, [this] { m_editor.way = kLiftWay; });
 		addSample(tr("Freight lift"), {palette::kHoist[0], palette::kHoist[1], palette::kHoist[2]}, m_editor.way == kHoistWay, [this] { m_editor.way = kHoistWay; });
+		addSample(tr("Moving platform"), {palette::kRaft[0], palette::kRaft[1], palette::kRaft[2]}, m_editor.way == kRaftWay, [this] { m_editor.way = kRaftWay; });
 		// Los teletransportes, en una fila: el nombre y un botón de cada color.
 		constexpr float kName = 112;
 		const float size = (width - kName - (kMaxTeleports - 1) * kSmallGap) / kMaxTeleports;
@@ -1068,6 +1069,9 @@ std::string EditorScreen::helpText() const {
 	}
 	if (m_editor.tool == Tool::Hatch && m_editor.way == kHoistWay) {
 		return tr("Click: the shaft of a freight lift to the floor above. One on top of another make a longer one. It needs gravity, and a way out at the bottom · Right button: close the way");
+	}
+	if (m_editor.tool == Tool::Hatch && m_editor.way == kRaftWay) {
+		return tr("Click on burning floor or a pond: a platform comes and goes over it, in a straight line. Another click turns it · Right button: remove");
 	}
 	if (m_editor.tool == Tool::Hatch && m_editor.way == kFireWay) {
 		return tr("Click, or drag: the floor burns. One cell can be crossed; two in a row cost a heart · Right button: remove");

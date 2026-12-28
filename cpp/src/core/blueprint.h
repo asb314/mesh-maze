@@ -99,6 +99,14 @@ struct TeleportPlan {
 	bool operator==(const TeleportPlan&) const = default;
 };
 
+// Una plataforma que va y viene entre dos celdas (raft.h).
+struct RaftPlan {
+	int cell = 0;
+	int end = 0;
+
+	bool operator==(const RaftPlan&) const = default;
+};
+
 // El agua de una celda (water.h): hasta el techo o, en un estanque, hasta la rodilla. Y puede ser tóxica.
 enum class Water : std::uint8_t { None, Deep, Pond, ToxicPond, ToxicDeep }; // en el orden de sus letras, en blueprint_text.cpp
 inline constexpr int kWaterCount = 5;
@@ -130,6 +138,7 @@ struct Blueprint {
 	std::vector<bool> lows;			 // o tan bajo que hay que ir agachado (low_passage.h)
 	std::vector<int> lifts;			 // de cuáles se sube en ascensor, y no por una escalera (lift.h)
 	std::vector<int> hoists;		 // y en montacargas, por el hueco de la celda entera (hoist.h)
+	std::vector<RaftPlan> rafts;	 // las plataformas que van y vienen (raft.h)
 	int secretExit = -1;			 // la otra salida, escondida, o -1 si no la hay; en la campaña lleva a un nivel oculto (level.h)
 	int flashlight = -1;			 // dónde está la linterna, o -1 si se lleva desde el principio
 	std::optional<std::vector<Prop>> props; // los objetos, si se han puesto a mano (ver propsOf)

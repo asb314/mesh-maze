@@ -21,6 +21,7 @@
 #include "core/lock.h"
 #include "core/outdoors.h"
 #include "core/power.h"
+#include "core/raft.h"
 #include "core/random.h"
 #include "core/secret.h"
 #include "core/teleport.h"
@@ -365,14 +366,14 @@ std::vector<Prop> propsOf(const Blueprint& blueprint) {
 	placeReflections(props, blueprint.layout, blueprint.materials, blueprint.gravity, blueprint.seed);
 	loosenLamps(props, blueprint.lights, blueprint.seed);
 	// Ni en la salida secreta, ni en una ventana, un lanzaclavos o una fuente, ni una alcantarilla o un charco debajo de un teletransporte o de un ascensor. Donde
-	// quema el suelo o el agua es tóxica, solo lo que cuelga; en un estanque, también las plantas; y bajo el agua, las lámparas y las enredaderas.
+	// quema el suelo, el agua es tóxica o pasa una plataforma, solo lo que cuelga; en un estanque, también las plantas; y bajo el agua, las lámparas y las enredaderas.
 	std::erase_if(props, [&](const Prop& prop) {
 		const bool isHanging = prop.kind == PropKind::Picture || prop.kind == PropKind::Mirror || isLamp(prop.kind);
 		const bool isUnder = prop.wall == Down && (blueprint.hasTeleport(prop.cell) || (prop.kind == PropKind::Puddle && blueprint.hasLift(prop.cell)));
 		const Water water = blueprint.waters[prop.cell];
 		const bool isDrowned = isDeep(water) && !isLamp(prop.kind) && prop.kind != PropKind::Vine;
 		const bool isWet = water == Water::Pond && !isHanging && prop.kind != PropKind::Vine && prop.kind != PropKind::Plant;
-		const bool isRuined = (blueprint.burning[prop.cell] || water == Water::ToxicPond) && !isHanging;
+		const bool isRuined = (blueprint.burning[prop.cell] || water == Water::ToxicPond || findRaft(blueprint, prop.cell)) && !isHanging;
 		const bool isBehind = std::any_of(blueprint.items.begin(), blueprint.items.end(), [&](const ItemPlan& item) {
 			return item.kind == ItemKind::Fountain && item.cell == prop.cell && wallOfFountain(blueprint, item.cell) == prop.wall;
 		});
@@ -587,6 +588,7 @@ Blueprint createBlueprint(const Level& level) {
 	placeCables(blueprint, level.cables);
 	placeLows(blueprint, level.lows);
 	placeHoists(blueprint, level.hoists);
+	placeRafts(blueprint, level.rafts);
 	return blueprint;
 }
 

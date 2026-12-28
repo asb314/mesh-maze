@@ -443,6 +443,41 @@ void PlanView::drawTraps(Canvas& canvas, const Blueprint& plan, int floor, const
 	}
 }
 
+// Una línea por donde pasa cada plataforma y un cuadrado donde está. En el editor, en su primera celda.
+void PlanView::drawRafts(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const {
+	const Rgba color = toRgba(palette::kRaft, 1);
+	const float thick = std::max(1.0f, 0.06f * m_side);
+	for (const Raft& raft : marks.session ? marks.session->rafts() : listRafts(plan)) {
+		if (plan.layout.cellOf(raft.row[0])[1] != floor) {
+			continue;
+		}
+		for (const int cell : raft.row) {
+			if (!knowsCell(marks, cell)) {
+				continue;
+			}
+			const Rect rect = rectOf(plan.layout.cellOf(cell));
+			// Hacia los lados por los que sigue: en las puntas, media línea.
+			const double before = cell != raft.row.front() ? 0.5 : 0;
+			const double after = cell != raft.row.back() ? 0.5 : 0;
+			const bool isForward = raft.way[0] + raft.way[2] > 0;
+			const double low = -(isForward ? before : after);
+			const double high = isForward ? after : before;
+			const float from = static_cast<float>(0.5 + low) * m_side;
+			const float length = static_cast<float>(high - low) * m_side;
+			canvas.fillRect(raft.way[0] != 0 ? Rect{rect.x + from, rect.y + (m_side - thick) / 2, length, thick} : Rect{rect.x + (m_side - thick) / 2, rect.y + from, thick, length}, color);
+		}
+		const int here = plan.layout.indexAt(raft.center + Vec3{0, 0.5, 0});
+		if (knowsCell(marks, here)) {
+			const Rect rect = rectOf(plan.layout.cellOf(here));
+			const float half = 0.3f * m_side;
+			const float x = rect.x + static_cast<float>(raft.center[0] - std::floor(raft.center[0])) * m_side;
+			const float y = rect.y + static_cast<float>(raft.center[2] - std::floor(raft.center[2])) * m_side;
+			canvas.fillRect({x - half, y - half, 2 * half, 2 * half}, color, 2);
+			canvas.fillRect({x - half + thick, y - half + thick, 2 * (half - thick), 2 * (half - thick)}, toRgba(palette::kRaftWood, 1), 1);
+		}
+	}
+}
+
 void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const {
 	const Maze& maze = plan.layout;
 	const auto isHere = [&](int cell) { return cell >= 0 && maze.cellOf(cell)[1] == floor; };
@@ -453,6 +488,7 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor, cons
 		return Rect{rect.x + m_side * ((1 - size) / 2 - aside), rect.y + m_side * (1 - size) / 2, m_side * size, m_side * size};
 	};
 
+	drawRafts(canvas, plan, floor, marks);
 	for (int z = 0; z < maze.size[2]; ++z) {
 		for (int x = 0; x < maze.size[0]; ++x) {
 			const int cell = maze.indexOf({x, floor, z});

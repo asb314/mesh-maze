@@ -2,6 +2,7 @@
 
 #include "core/language.h"
 #include "core/low_passage.h"
+#include "core/raft.h"
 #include "core/random.h"
 #include "core/weapon.h"
 
@@ -46,7 +47,7 @@ void setTimer(Lock& lock, const Maze& layout, const Blueprint& blueprint) {
 		const bool isLadder = blueprint.gravity && layout.cellOf(path[i])[1] != layout.cellOf(path[i - 1])[1];
 		lock.openSeconds += (isLadder ? kLadderSeconds : kStepSeconds) + (blueprint.crushers[path[i]] ? kCrusherSeconds : 0) + (blueprint.lows[path[i]] ? kCrouchSeconds : 0) + (blueprint.isInShaft(path[i]) && !blueprint.isInShaft(path[i - 1]) ? kHoistSeconds : 0);
 	}
-	lock.openSeconds = std::ceil(lock.openSeconds);
+	lock.openSeconds = std::ceil(lock.openSeconds + waitAlong(listRafts(blueprint), path));
 }
 
 std::vector<LockPlan> placeLocks(Maze& maze, int count, const std::string& seed) {

@@ -91,7 +91,7 @@ and the white arrow is you.
   the golden one, the floor of the exit.
 - Guards appear, in red, when they pass where you have already been.
 - `V` (`X` on the gamepad) changes to the whole maze in 3D, which you turn with the mouse; there you do not walk. A
-  yellow square between two floors is a lift, and an orange one, a [freight lift](#freight-lifts). The choice is remembered.
+  yellow square between two floors is a lift, an orange one, a [freight lift](#freight-lifts), and one the color of sand, a [moving platform](#moving-platforms). The choice is remembered.
 - To see everything, type `IDDT`, one of the [cheats](#cheats): what you have not discovered comes out in gray, with every
   guard.
 
@@ -279,7 +279,7 @@ explode](#barrels-and-cracked-walls), and one of the secret doors is a cracked w
 simulated player who does not know the maze: the shortest and the longest runs are quite far from it. Chance also
 decides how many of the locked doors open with a [lever](#levers) instead of a key, how many of the levers are [timed](#timed-doors), how many doors open when you shoot a [target](#targets), whether the [lamps fail](#failing-lamps) and, except in the easy ones, how
 many pairs of [teleporters](#teleporters), how many cells with a [burning floor](#burning-floor), how many [nail traps](#nail-traps) and [crushers](#crushers), whether there are [security cameras](#security-cameras) and [broken cables](#broken-cables), how many
-[lifts](#lifts), [freight lifts](#freight-lifts), [low passages](#crouching-and-low-passages), banks of [fog](#fog), clouds of [toxic gas](#toxic-gas), [flooded corners](#water), with or without a [current](#currents), [ponds](#ponds), [toxic ponds](#toxic-water) and [fountains](#fountains) there are, whether there are [bottles](#bottles) to throw, how many of the guards are [shooters or
+[lifts](#lifts), [freight lifts](#freight-lifts), [moving platforms](#moving-platforms), [low passages](#crouching-and-low-passages), banks of [fog](#fog), clouds of [toxic gas](#toxic-gas), [flooded corners](#water), with or without a [current](#currents), [ponds](#ponds), [toxic ponds](#toxic-water) and [fountains](#fountains) there are, whether there are [bottles](#bottles) to throw, how many of the guards are [shooters or
 hunters](#shooters-and-hunters) or [fly](#flyers), whether you have to escape with the [idol](#the-idol-and-the-escape) or find some
 [powers](#powers) or [medikits and the like](#medikits-armor-and-strength), and whether someone waits for you in an
 [ambush](#ambushes). In half of the hard and extreme ones, the guards are [clever](#clever-guards), in some of them [falling hurts](#dangerous-falls), and sometimes a
@@ -487,7 +487,7 @@ the maze is 2D.
 | Key | Tool | Left button | Right button |
 |---|---|---|---|
 | `1` | Passages | dragging opens a corridor; a click next to a wall removes it or puts it back | dragging closes it |
-| `2` | Ways up, floor | opens the way to the floor above, with a ladder, a lift or a [freight lift](#freight-lifts); or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers) or lowers it, for a [low passage](#crouching-and-low-passages). With "Current", dragging makes the water [flow](#currents) that way, and a click turns it | closes the way; removes the teleporter, the fire, the water, the crusher or the low passage, or stops the current |
+| `2` | Ways up, floor | opens the way to the floor above, with a ladder, a lift or a [freight lift](#freight-lifts); or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers) or lowers it, for a [low passage](#crouching-and-low-passages); or puts a [moving platform](#moving-platforms) over the fire or the water. With "Current", dragging makes the water [flow](#currents) that way, and a click turns it | closes the way; removes the teleporter, the fire, the water, the crusher, the low passage or the platform, or stops the current |
 | `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
 | `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend), someone to [rescue](#people-to-rescue), a [security camera](#security-cameras), a [gas mask](#toxic-gas) or a [broken cable](#broken-cables): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss, wraith or flyer; explorers, robots and critters: adds or drags one | removes it |
@@ -609,6 +609,8 @@ floor 2
   a wall, or in place of `^` if it is in a hatch.
 - `levers: a c`, a line above the drawing: those keys are [levers](#levers). `timed: c`: and that one is [timed](#timed-doors).
   `targets: a`: and that one is a [target](#targets).
+- `platform: 3,1,2 6,1,2`, one line for each [moving platform](#moving-platforms): the two ends of its way (column, floor and row,
+  counting from 1), in a straight line and all of it over burning floor or a pond.
 - `x` `y` `z`: [teleporters](#teleporters), each one drawn twice. With gravity, they need a floor under them.
 - `D`: a door without a key, in the same places as the others.
 - `?`: a secret door, in the gap of a wall. The exit and the keys must be reachable without it.
@@ -789,7 +791,8 @@ floor](#burning-floor), but more slowly.
 - It may be a pond, which you can also jump over, or reach the ceiling. Then you have to dive in it, and your air runs out too.
 - With a [protective suit](#medikits-armor-and-strength) it does nothing to you, and you can breathe in it.
 - Guards do not mind it, so it is no place to hide.
-- The random mazes with gravity have ponds of up to two cells (up to 3 ponds, or 4 with "Custom"). In your own levels, the editor warns
+- The random mazes with gravity have ponds of up to two cells (up to 3 ponds, or 4 with "Custom"), and longer ones with a
+  [platform](#moving-platforms) to cross them. In your own levels, the editor warns
   you if there is too much of it in a row and no suit.
 
 The rules of ponds and toxic water are with those of the rest of the water; `wade` and `touchFire` (`src/core/session.cpp`) apply them. They are drawn by
@@ -1242,7 +1245,8 @@ or 9 with "Custom").
 - One cell can be crossed without stopping. Two in a row cost a heart, unless you jump: only your feet burn. When you fly,
   the heat fills the whole cell and jumping does not help.
 - With no hearts left, you go back to the start. They come back when you step on the starting cell.
-- In random mazes they are always single cells, so you never have to lose a heart.
+- In random mazes they are always single cells, or there is a [platform](#moving-platforms) to cross them, so you never have to lose a
+  heart.
 - With a [protective suit](#medikits-armor-and-strength) it does nothing to you.
 - Guards do not mind it. Explorers, robots and critters do not step on it.
 
@@ -1293,6 +1297,24 @@ gravity (up to 3), and you can place them in the editor.
 
 In the editor, each click opens the shaft to the floor above, and several in a row make one long freight lift. The rules are in
 `src/core/hoist.cpp`.
+
+### Moving platforms
+
+A platform that comes and goes in a straight line, level with the floor, over a [burning floor](#burning-floor) or a
+[pond](#ponds). Over fire it is made of iron and runs on two rails; on water, of planks. There are some in random mazes with
+gravity (up to 3), over three to five cells of fire or [toxic water](#toxic-water), and you can put them in your own levels.
+
+- It stops for a second and a half at each end. Nobody calls it: wait for it and step on.
+- On it you do not get hot, nor wet, nor poisoned, and you make no noise. You can walk and jump, and it carries you along. If
+  you fall off, run.
+- The guiding arrow goes out while you have to wait, and while it carries you.
+- Guards take no notice of it, and walk through the fire as always: look behind you while you wait.
+- On the map it is a sand-colored square, with a line where it goes.
+- With several people, everybody who fits can ride it.
+
+In the editor, click on burning floor or on a pond: the platform covers all there is in a straight line, and another click
+turns it. Where it is depends only on the time, so it is always in the same place for everybody (`Raft::centerAt`, in
+`src/core/raft.cpp`).
 
 ### The idol and the escape
 

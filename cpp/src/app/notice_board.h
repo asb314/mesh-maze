@@ -69,6 +69,7 @@ private:
 	double m_crusherLeft = 0;
 	double m_lowLeft = 0;
 	double m_hoistLeft = 0;
+	double m_raftLeft = 0;
 	double m_cameraLeft = 0;
 	double m_cableLeft = 0;
 	double m_spottedLeft = 0;

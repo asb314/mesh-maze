@@ -91,9 +91,9 @@ constexpr double kSecretSeconds = 1.3;
 constexpr double kSecretGap = 0.75;
 
 // Diez segundos de margen, dos por celda del camino, quince por vigilante, que obliga a esperar o a dar
-// un rodeo, sesenta por un jefe, que hay que derribarlo, ocho por montacargas, que hay que esperarlo, y diez por llave, persona o ídolo, que hay que encontrar. Redondeado
+// un rodeo, sesenta por un jefe, que hay que derribarlo, ocho por montacargas y una vuelta por plataforma, que hay que esperarlos, y diez por llave, persona o ídolo, que hay que encontrar. Redondeado
 // hacia arriba a múltiplos de cinco.
-double targetFor(const Maze& maze, const std::vector<Lock>& locks, const std::vector<GuardPlan>& guards, int idol, const std::vector<int>& people, const Arms& arms) {
+double targetFor(const Maze& maze, const std::vector<Lock>& locks, const std::vector<GuardPlan>& guards, int idol, const std::vector<int>& people, const Arms& arms, const std::vector<Raft>& rafts) {
 	const std::vector<int> way = findWayOut(maze, locks, idol, people, arms);
 	const std::size_t steps = way.empty() ? 0 : way.size() - 1;
 	std::size_t hoists = 0;
@@ -101,7 +101,8 @@ double targetFor(const Maze& maze, const std::vector<Lock>& locks, const std::ve
 		hoists += !maze.isInShaft(way[i]) && maze.isInShaft(way[i + 1]);
 	}
 	const auto bosses = static_cast<std::size_t>(std::count_if(guards.begin(), guards.end(), [](const GuardPlan& guard) { return guard.kind == GuardKind::Boss; }));
-	const std::size_t total = 10 + 2 * steps + 15 * guards.size() + 45 * bosses + 8 * hoists + 10 * (locks.size() + people.size()) + (idol >= 0 ? 10 : 0);
+	const auto wait = static_cast<std::size_t>(waitAlong(rafts, way));
+	const std::size_t total = 10 + wait + 2 * steps + 15 * guards.size() + 45 * bosses + 8 * hoists + 10 * (locks.size() + people.size()) + (idol >= 0 ? 10 : 0);
 	return std::ceil(static_cast<double>(total) / 5) * 5;
 }
 
@@ -155,6 +156,7 @@ Session::Session(const Blueprint& blueprint, int players, const PartyRules& rule
 		for (const int cell : blueprint.lifts) {
 			m_lifts.push_back({cell});
 		}
+		m_rafts = listRafts(blueprint);
 	}
 	openWindows(m_walls, blueprint);
 	m_walls.airs = listAirs(blueprint.layout, blueprint.materials); // con las puertas secretas: detrás también hay sitio
@@ -187,7 +189,7 @@ Session::Session(const Blueprint& blueprint, int players, const PartyRules& rule
 	for (Lock& lock : m_locks) {
 		lock.aims = lock.isTarget ? listAims(m_walls, hasGravity(), lock.keyCell) : std::vector<int>{};
 	}
-	m_targetSeconds = targetFor(m_maze, m_locks, blueprint.guards, m_idol, blueprint.survivorCells(), armsOf(blueprint));
+	m_targetSeconds = targetFor(m_maze, m_locks, blueprint.guards, m_idol, blueprint.survivorCells(), armsOf(blueprint), m_rafts);
 	m_visited.assign(m_maze.links.size(), false);
 	m_crossed.assign(m_maze.links.size(), 0);
 	if (isVersus()) { // el laberinto se conoce desde el principio, y la partida ya ha empezado
@@ -447,6 +449,7 @@ void Session::stepAll(std::span<const PlayerInput> inputs, double seconds) {
 	stepLights(seconds);
 	stepLifts(inputs, seconds);
 	stepHoists(inputs, seconds);
+	stepRafts();
 	forEach([&] { move(inputs[m_who], seconds); });
 	// El reloj arranca con el primer movimiento, no mientras se lee el consejo.
 	m_started = m_started || m_cheats.has(Cheat::Flight) || std::any_of(inputs.begin(), inputs.end(), [](const PlayerInput& input) { return !input.isIdle(); });
@@ -1946,7 +1949,7 @@ void Session::walk(const PlayerInput& input, double seconds) {
 
 	// Ruidos: un paso cada cierta distancia, tanto por el suelo como por la escalera.
 	if (me().walker.grounded && !before.grounded && before.fallSpeed < -1) {
-		const bool isWet = isShallow(m_blueprint.waters[m_maze.indexAt(me().position)]);
+		const bool isWet = isShallow(m_blueprint.waters[m_maze.indexAt(me().position)]) && !isOnRaft();
 		tell(isWet ? GameEvent::Splashed : GameEvent::Landed);
 		if (isWet) {
 			makeNoise(m_maze.indexAt(me().position), kPlungeNoise);
@@ -2054,6 +2057,31 @@ void Session::blockShaft(const Hoist& hoist) {
 		setLink(m_skies, cell, Up, std::abs(hoist.height - floor) >= 0.5);
 		cell = m_skies.neighborOf(cell, Up);
 	}
+}
+
+// Mueve las plataformas que van y vienen, con quienes lleven encima.
+void Session::stepRafts() {
+	for (Raft& raft : m_rafts) {
+		const Vec3 next = raft.centerAt(m_age);
+		raft.isMoving = next != raft.center;
+		forEach([&] {
+			if (raft.isMoving && isWalking() && isAboard(raft, me().walker)) {
+				me().walker.position = moveBody(m_walls, me().walker.position, next - raft.center, me().walker.body());
+			}
+		});
+		raft.center = next;
+	}
+}
+
+bool Session::isOnRaft() const {
+	return isWalking() && std::any_of(m_rafts.begin(), m_rafts.end(), [&](const Raft& raft) { return isAboard(raft, me().walker); });
+}
+
+bool Session::isByRaft() const {
+	return isWalking() && std::any_of(m_rafts.begin(), m_rafts.end(), [&](const Raft& raft) {
+		const auto leadsToRaft = [&](int direction) { return m_walls.hasLink(me().cell, direction) && raft.passes(m_walls.neighborOf(me().cell, direction)); };
+		return !raft.passes(me().cell) && (leadsToRaft(East) || leadsToRaft(West) || leadsToRaft(South) || leadsToRaft(North));
+	});
 }
 
 bool Session::isUnderHoist() const {
@@ -2262,7 +2290,7 @@ void Session::wade(double seconds) {
 // Se calienta donde quema el suelo, si lo pisa, y se envenena en el agua tóxica y, sin careta, en el gas. En lo demás se enfría.
 void Session::touchFire(double seconds) {
 	const auto isCarried = [&](const Lift& lift) { return isAboard(m_walls, lift, me().walker); };
-	const bool isTouching = !hasGravity() || m_cheats.has(Cheat::Walls) || (me().walker.grounded && std::none_of(m_lifts.begin(), m_lifts.end(), isCarried));
+	const bool isTouching = !hasGravity() || m_cheats.has(Cheat::Walls) || (me().walker.grounded && std::none_of(m_lifts.begin(), m_lifts.end(), isCarried) && !isOnRaft());
 	const bool isInPoison = isToxic(m_blueprint.waters[me().cell]) && (isInWater() || isWading());
 	const bool isOnFire = m_blueprint.burning[me().cell] && isTouching;
 	const bool isInBadAir = isInGas() && !me().isMaskOn;
@@ -2472,7 +2500,7 @@ void Session::takeIdol() {
 	fromHere.start = m_idol;
 	const std::vector<int> path = findWayOut(fromHere, m_locks, -1, listMissing(), listArms());
 	const auto slowCells = std::count_if(path.begin(), path.end(), [&](int cell) { return m_blueprint.crushers[cell] || m_blueprint.lows[cell] || m_layout.isInShaft(cell); });
-	m_escapeLeft = m_blueprint.escapeSeconds > 0 ? m_blueprint.escapeSeconds : secondsToEscape(static_cast<int>(path.size())) + 2.0 * static_cast<double>(slowCells); // a una prensa o a un montacargas puede que haya que esperarlos, y agachado se va despacio
+	m_escapeLeft = m_blueprint.escapeSeconds > 0 ? m_blueprint.escapeSeconds : secondsToEscape(static_cast<int>(path.size())) + 2.0 * static_cast<double>(slowCells) + std::ceil(waitAlong(m_rafts, path)); // a una prensa o a un montacargas puede que haya que esperarlos, y agachado se va despacio
 	tellAll(GameEvent::IdolTaken);
 }
 

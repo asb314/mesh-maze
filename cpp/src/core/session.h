@@ -16,6 +16,7 @@
 #include "core/guard.h"
 #include "core/level.h"
 #include "core/hoist.h"
+#include "core/raft.h"
 #include "core/lift.h"
 #include "core/lock.h"
 #include "core/look.h"
@@ -195,13 +196,16 @@ public:
 	bool isInCurrent() const { return m_blueprint.currents[me().cell] >= 0; }
 	double air() const { return me().air; }
 	// ¿Anda por un estanque, con los pies en el suelo?
-	bool isWading() const { return hasGravity() && me().walker.grounded && isShallow(m_blueprint.waters[me().cell]) && !m_cheats.has(Cheat::Walls) && !m_cheats.has(Cheat::Flight); }
+	bool isWading() const { return hasGravity() && me().walker.grounded && isShallow(m_blueprint.waters[me().cell]) && !m_cheats.has(Cheat::Walls) && !m_cheats.has(Cheat::Flight) && !isOnRaft(); }
 	const std::vector<Lift>& lifts() const { return m_lifts; }
 	const std::vector<Hoist>& hoists() const { return m_hoists; }
 	// El montacargas que puede llamar desde donde está: junto a su hueco, si está en otra planta y sin nadie. O -1.
 	int hoistHere() const;
 	bool isOnHoist() const { return me().isOnHoist; }
 	bool isUnderHoist() const; // está debajo de uno que espera para bajar
+	const std::vector<Raft>& rafts() const { return m_rafts; }
+	bool isOnRaft() const; // va en una plataforma de las que van y vienen, o ha saltado encima de ella
+	bool isByRaft() const; // o tiene al lado una celda por la que pasa
 	// ¿Falta por coger el ídolo? Mientras, la salida está cerrada.
 	bool needsIdol() const { return m_idol >= 0 && !m_hasIdol; }
 	// Lo lleva: corre la cuenta atrás.
@@ -382,6 +386,7 @@ private:
 	void stepLifts(std::span<const PlayerInput> inputs, double seconds);
 	void stepHoists(std::span<const PlayerInput> inputs, double seconds);
 	void blockShaft(const Hoist& hoist);
+	void stepRafts();
 	void fly(const PlayerInput& input, double seconds);
 	void swim(const PlayerInput& input, double seconds);
 	void crossSurface();
@@ -496,6 +501,7 @@ private:
 	double m_guideWait = 0; // lo que falta para que los exploradores vuelvan a mirar el camino
 	std::vector<Lift> m_lifts;
 	std::vector<Hoist> m_hoists; // sus plataformas, en el mismo orden, en m_walls.platforms
+	std::vector<Raft> m_rafts;
 	bool m_hasHearts = false; // hay algo que quita corazones
 	double m_callWait = 0;	  // lo que falta para volver a avisar a los cazadores
 	int m_idol = -1; // la celda en la que está, o -1 si no lo hay

@@ -8,6 +8,7 @@
 #include "core/lock.h"
 #include "core/hoist.h"
 #include "core/low_passage.h"
+#include "core/raft.h"
 #include "core/teleport.h"
 #include "core/water.h"
 #include "core/window.h"
@@ -231,6 +232,11 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	const auto canWade = [&](bool (*isHarmful)(Water), int most) {
 		std::vector<bool> cells;
 		std::transform(blueprint.waters.begin(), blueprint.waters.end(), std::back_inserter(cells), isHarmful);
+		for (const Raft& raft : listRafts(blueprint)) { // por ahí se pasa sin mojarse
+			for (const int cell : raft.row) {
+				cells[cell] = false;
+			}
+		}
 		return blueprint.hasItem(ItemKind::Suit) || reachable[layout.exit] == kUnreachable || canCross(withKeys, cells, most, layout.exit);
 	};
 	if (!canWade(isDeep, kMostSwum)) {
