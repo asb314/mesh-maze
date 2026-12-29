@@ -203,6 +203,7 @@ private:
 	void buildWonMenu();
 	void buildPausedMenu();
 	MenuItem skillItem();
+	MenuItem returnItem();
 	MenuItem viewItem();
 	MenuItem ownLevelsItem();
 	MenuItem nameItem();

@@ -4,6 +4,7 @@ add_executable(mesh_maze_tests
 	movement_tests.cpp
 	session_tests.cpp
 	medal_tests.cpp
+	return_tests.cpp
 	ghost_tests.cpp
 	replay_tests.cpp
 	pilot_tests.cpp

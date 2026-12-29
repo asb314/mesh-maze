@@ -40,6 +40,8 @@ constexpr double kClingDrag = 0.08;
 constexpr int kBeamCells = 4;
 constexpr double kBeamCosine = 0.88;
 constexpr double kHintPenalty = 15;
+// Lo que se suma al reloj por cada celda que haya hasta el inicio, al volver sin andar: lo mismo que cuenta la estrella del reloj (targetFor).
+constexpr double kReturnSeconds = 2;
 // Lo que abultan los que se pueden matar.
 constexpr double kGuardRadius = 0.3;
 constexpr double kSpiderRadius = 0.42; // y un jefe
@@ -1235,8 +1237,25 @@ bool Session::isByPlatform() const {
 	return isWalking() && (leadsUp(East) || leadsUp(West) || leadsUp(South) || leadsUp(North));
 }
 
+bool Session::canReturn() const {
+	return playerCount() == 1 && !isArena() && !m_finished && me().cell != m_maze.start;
+}
+
+double Session::returnPenalty() const {
+	const int steps = stepsFrom(m_layout, me().cell)[m_maze.start];
+	return std::max(kHintPenalty, steps < kUnreachable ? steps * kReturnSeconds : 0);
+}
+
+void Session::returnToStart() {
+	if (canReturn()) {
+		m_seconds += returnPenalty();
+		sendToStart(GameEvent::Returned);
+	}
+}
+
 void Session::sendToStart(GameEvent reason) {
-	if (reason != GameEvent::TimeOut) { // al acabarse el tiempo vuelven todos, pero nadie cae
+	const bool isFall = reason != GameEvent::TimeOut && reason != GameEvent::Returned; // al acabarse el tiempo vuelven todos, pero nadie cae
+	if (isFall) {
 		me().downfall = {bodyAt(1), me().look.yaw, 0, !hasGravity() || isInWater(), reason == GameEvent::BlownUp || reason == GameEvent::Crushed};
 	}
 	me().hurtAge = 1e6;
@@ -1245,10 +1264,10 @@ void Session::sendToStart(GameEvent reason) {
 		isHorde() ? dropOut(reason) : fall(reason);
 		return;
 	}
-	++m_timesCaught;
+	m_timesCaught += reason != GameEvent::Returned;
 	m_wasHurt = true;
 	tell(reason);
-	if (reason != GameEvent::TimeOut) { // en ese caso vuelven todos
+	if (isFall) {
 		tellOthers(GameEvent::PartnerCaught);
 	}
 	me().hearts = std::max(me().hearts, fullHearts());

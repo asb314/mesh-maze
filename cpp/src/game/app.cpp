@@ -697,6 +697,11 @@ void App::playEvents(double seconds) {
 			m_notices.showCaught(Harm::Clock);
 			closeMap();
 			break;
+		case GameEvent::Returned:
+			m_sounds.play(Sound::Teleport);
+			m_notices.showNews(tr("You are back at the start. The clock has moved forward"));
+			closeMap();
+			break;
 		case GameEvent::InvisibilityTaken:
 			m_sounds.play(Sound::Power);
 			m_notices.showItem(ItemKind::Invisibility);

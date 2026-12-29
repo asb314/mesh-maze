@@ -21,6 +21,7 @@ enum class GameEvent {
 	HurtByPartner, DownedByPartner, PartnerHurt, PartnerDowned, // otra persona le ha dado, o la ha derribado; y al revés
 	MatchOver, // ha terminado lo que se jugaba en una arena
 	Struck, WaveStarted, WaveCleared, // aguantando oleadas: un vigilante le ha pegado, empieza una y no queda nadie de ella
+	Returned, // ha vuelto al inicio porque ha querido (Session::returnToStart)
 };
 
 } // namespace meshmaze

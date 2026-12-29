@@ -294,6 +294,14 @@ MenuItem App::scoresItem() {
 	return {tr("Best scores"), [this] { openScores(""); }};
 }
 
+// Dice lo que cuesta, antes de elegirlo.
+MenuItem App::returnItem() {
+	return {tr("Back to the start · +{} s", static_cast<int>(m_session->returnPenalty())), [this] {
+				openScreen(Screen::Playing);
+				command({Order::Kind::Return});
+			}};
+}
+
 void App::openAside(Screen screen) {
 	m_optionsFrom = m_screen;
 	openScreen(screen);
@@ -317,9 +325,15 @@ void App::buildPausedMenu() {
 			items.back().label += std::string(" · ") + nameSkill(m_progress.skill);
 		}
 		items.push_back(skillItem());
+		if (m_session->canReturn()) {
+			items.push_back(returnItem());
+		}
 		items.push_back({tr("Back to the editor"), [this] { m_isRunning = false; }});
 		m_menu.setItems(items);
 		return;
+	}
+	if (m_session->canReturn()) {
+		items.push_back(returnItem());
 	}
 	items.push_back(saveItem());
 	items.push_back(loadItem());

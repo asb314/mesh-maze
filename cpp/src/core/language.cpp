@@ -826,6 +826,8 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"Paused", "Pausa"},
 	{"Continue", "Seguir"},
 	{"Restart", "Empezar de nuevo"},
+	{"Back to the start · +{} s", "Volver al inicio · +{} s"},
+	{"You are back at the start. The clock has moved forward", "Has vuelto al inicio. El reloj se ha adelantado"},
 	{"Main menu", "Menú principal"},
 	{"Save and exit", "Guardar y salir"},
 	{"The game has changed since you left this maze: it starts again", "El juego ha cambiado desde que dejaste este laberinto: empieza de nuevo"},

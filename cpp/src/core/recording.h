@@ -30,6 +30,7 @@ struct Order {
 		Mask,		// ponerse o quitarse la careta
 		Goggles,	// y las gafas de visión nocturna
 		Pick,		// elegir lo que se lanza: `a`, 1, lo siguiente, o -1, lo anterior
+		Return,		// volver al inicio
 	};
 	Kind kind = Kind::Step;
 	int a = 0;
@@ -39,7 +40,7 @@ struct Order {
 
 	bool operator==(const Order&) const = default;
 };
-inline constexpr int kOrderKindCount = 13;
+inline constexpr int kOrderKindCount = 14;
 
 Order stepOrder(const PlayerInput& input);
 PlayerInput inputOf(const Order& step); // y al revés

@@ -373,6 +373,12 @@ public:
 	// Lo que hay que abrir para pasar: las puertas de color y las paredes de los disparadores, que son como puertas con palanca.
 	std::vector<Lock> barriers() const;
 
+	// Volver al inicio por gusto, si se ha quedado atascado. Es como caer, pero sin caída; y el reloj se adelanta, para que no sirva de atajo.
+	// Solo para quien juega sin compañía: ahí serviría para escapar de los disparos de los demás, porque en el inicio nadie puede herirlo.
+	bool canReturn() const;
+	double returnPenalty() const; // segundos
+	void returnToStart();
+
 	// ¿Lo persigue algún vigilante?
 	bool isChased() const;
 	int timesCaught() const { return m_timesCaught; }

@@ -31,7 +31,7 @@ crystals and beating the target time. They can be won in different runs.
 | `V` or `4` | `X` | change how you see the walls: as a mesh, solid or DOOM style |
 | `X` | D-pad down | [gas mask](#toxic-gas), on and off, once you have one |
 | `N` | `Back` | [night vision goggles](#powers), on and off, once you have them |
-| `Esc` | `Start` | pause |
+| `Esc` | `Start` | pause (and [back to the start](#back-to-the-start), if you are stuck) |
 | `F2` | | save the game (also in the pause menu) |
 | `F3` | | load a [saved game](#saved-games) |
 | `F11` | | full screen (also in [Graphics](#graphics)) |
@@ -150,8 +150,8 @@ Besides the stars, each level has up to three challenges, and each one you keep 
 for anything.
 
 - **Nobody saw you**: no guard has gone after you, and no [camera](#security-cameras) has raised the alarm. Being heard does not count.
-- **Not a scratch**: nothing has taken a heart from you or sent you back to the start. What the [armor](#medikits-armor-and-strength)
-  stops does not count.
+- **Not a scratch**: nothing has taken a heart from you or sent you back to the start, and you have not [gone back](#back-to-the-start) yourself.
+  What the [armor](#medikits-armor-and-strength) stops does not count.
 - **No map or hints**: you have not opened the map or asked for a hint.
 
 The pause menu says which ones you still have, and the end of the level, which ones you have won. In the list of levels they are the
@@ -346,6 +346,19 @@ The difficulties are in `src/core/difficulty.cpp`.
 One random maze for each date, the same for everybody: easy on Mondays, medium until Thursday, hard on Fridays and
 Saturdays, and extreme on Sundays. You can play it as many times as you like. The game keeps your best time and counts
 the days in a row you have finished it. The date is the one on your computer. It is in `src/core/daily.cpp`.
+
+### Back to the start
+
+If you are stuck, or you just want to go back without walking, the pause menu has "Back to the start". You keep the keys, the weapons,
+the crystals and what you have explored, and the people you have rescued and your friend come with you.
+
+- It is not a shortcut: the clock moves forward two seconds for each cell to the start, which is more than walking takes, and 15 at least. The menu
+  says how many.
+- As when you are caught, you lose the medal for not getting a scratch, the idol goes back to its place, and so do bottles and grenades.
+- Only when you play alone. [In company](#playing-together) it would be a way out of a fight, because nobody can be hurt at the start; if somebody
+  is stuck there, whoever created the game can restart the maze. In the arenas there is no start to go back to.
+
+It is `Session::returnToStart` (`src/core/session.cpp`).
 
 ### The ghost
 
