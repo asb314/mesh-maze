@@ -1245,7 +1245,7 @@ void addSuitOfArmor(Shape& shape, int variant) {
 }
 
 // En un castillo, los apliques son antorchas, y las lámparas, una rueda de hierro con velas. Las llamas brillan solas; las chispas que suben
-// son cosa de cada instante (addTorches, en app/scene_builder.cpp).
+// son cosa de cada instante (addTorches, en view/scene_builder.cpp).
 void addTorch(Shape& body, Shape& flame, bool isOn) {
 	constexpr Color kIron = {0.16, 0.16, 0.18};
 	constexpr double kFoot = kSconceHeight - 0.13;

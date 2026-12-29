@@ -3,10 +3,10 @@
 #include "core/blueprint_check.h"
 #include "core/blueprint_text.h"
 #include "core/difficulty.h"
-#include "core/editor.h"
 #include "core/hearing.h"
 #include "core/light.h"
 #include "core/progress.h"
+#include "editor/editor.h"
 
 #include <doctest/doctest.h>
 

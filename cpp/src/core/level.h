@@ -65,7 +65,7 @@ inline constexpr int kSafeSteps = 4;
 struct Level {
 	std::string id;	  // nombre interno con el que se guarda el progreso: no cambiarlo
 	std::string name; // el que ve el jugador; está en inglés y al enseñarlo pasa por tr (language.h)
-	std::string tip;  // consejo que sale al empezar, igual; {up}, {map}... son teclas (ver app/gamepad.cpp)
+	std::string tip;  // consejo que sale al empezar, igual; {up}, {map}... son teclas (ver game/gamepad.cpp)
 	int size = 5;
 	std::string seed = "";
 	bool gravity = false;

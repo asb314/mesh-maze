@@ -85,7 +85,7 @@ one: any key, a mouse button or, in the gamepad column, any button or trigger.
 - "Usual controls" puts them all back.
 
 They are saved in `progress.txt`, only the ones you have changed: `key light G`, `button fire Pad a`. The rules are in
-`src/core/controls.cpp`; the screen, in `src/app/controls_screen.cpp`.
+`src/core/controls.cpp`; the screen, in `src/game/controls_screen.cpp`.
 
 ### Levels and mazes
 
@@ -121,7 +121,7 @@ and the white arrow is you.
 - To see everything, type `IDDT`, one of the [cheats](#cheats): what you have not discovered comes out in gray, with every
   guard.
 
-What you have seen is worked out in `src/core/discovery.cpp`, and the floors are drawn in `src/app/floor_map.cpp`.
+What you have seen is worked out in `src/core/discovery.cpp`, and the floors are drawn in `src/game/floor_map.cpp`.
 
 ### Labels
 
@@ -140,7 +140,7 @@ When you [play together](#playing-together), the other players always have their
 - If it is out of view, the label goes to the edge of the screen, on the side you have to turn to: at the bottom, if it is behind you.
 - Labels move apart so that they do not cover each other. With a weapon, those next to the crosshair fade, except the guards'.
 
-Where they go is worked out in `src/app/marks.cpp`, and what is pointed at, in `addGoal`, `addPartners` and `addGuards` (`src/app/hud.cpp`).
+Where they go is worked out in `src/game/marks.cpp`, and what is pointed at, in `addGoal`, `addPartners` and `addGuards` (`src/game/hud.cpp`).
 
 ### Medals
 
@@ -186,7 +186,7 @@ In Calm it all counts half; in Stroll, a quarter; and in Nightmare, half as much
 - [Horde](#horde) has a table for each arena, and counts its points in its own way.
 
 They are in `scores.txt`, next to the progress, with one line for each score. How they are counted is in `src/core/score.cpp`, and the
-screens, in `src/app/score_screens.cpp`.
+screens, in `src/game/score_screens.cpp`.
 
 ### Difficulty
 
@@ -366,7 +366,7 @@ While you watch one:
   computer. It has only been tested on one.
 - Runs over an hour are not saved.
 
-What is recorded and how it is repeated is in `src/core/recording.cpp`; the screens, in `src/app/replay_screens.cpp`.
+What is recorded and how it is repeated is in `src/core/recording.cpp`; the screens, in `src/game/replay_screens.cpp`.
 
 ### Videos
 
@@ -385,7 +385,7 @@ and 60 frames per second, with the music, the voices and the noises.
 - Only on Windows, which has the encoders. The "N" editions of Windows need Microsoft's Media Feature Pack; without it, the option does not appear.
 - Games played with other people are not recorded, so there is no video of them. For those, Windows can record the screen: `Win + Alt + R`.
 
-The file is written by `src/video/video_file.cpp`, with Media Foundation (H.264 and AAC); the screen is in `src/app/video_screens.cpp`.
+The file is written by `src/video/video_file.cpp`, with Media Foundation (H.264 and AAC); the screen is in `src/game/video_screens.cpp`.
 
 ### Saved games
 
@@ -410,7 +410,7 @@ middle of it, or when you load another game. "Resume your game", in the main men
 
 A saved game is a [recording](#recordings) that has not finished. To go on, the game plays it again in an instant, up to where you
 left it, and stays paused. If the rules have changed in a new version, the maze starts again from the beginning. Runs over an hour
-cannot be saved, and neither can the tests of the editor. It is in `src/app/save_screens.cpp`.
+cannot be saved, and neither can the tests of the editor. It is in `src/game/save_screens.cpp`.
 
 ### Playing together
 
@@ -485,7 +485,7 @@ How it works. It is what the original DOOM did, and strategy games like Age of E
   carries everything that the other computer has not yet said it has.
 - Every half a second they compare a summary of their games. If one were not the same as the others, it would leave the game and say so.
 
-It is in `src/net`, which knows nothing about windows or menus, and the screens are in `src/app/company_screens.cpp`.
+It is in `src/net`, which knows nothing about windows or menus, and the screens are in `src/game/company_screens.cpp`.
 
 ### Deathmatch
 
@@ -642,7 +642,7 @@ and `M` mirrors it. The right button or `Esc` stop pasting.
 - Emptying a room also puts its [crooked corners](#crooked-walls) back in their place, unless another wall uses them.
 - You can paste in another level: open it after copying, without closing the game.
 
-It is in `src/core/block.cpp`.
+It is in `src/editor/block.cpp`.
 
 #### Editing from inside
 
@@ -658,7 +658,7 @@ the game, twice as fast, and nobody moves.
   to the same place.
 - Copying and pasting, and doors on a way up, are only on the plan.
 
-The ray that finds what you point at is `spotAhead` (`src/core/editor.cpp`); the rest is in `src/app/editor_screen.cpp`.
+The ray that finds what you point at is `spotAhead` (`src/editor/editor.cpp`); the rest is in `src/editor/editor_screen.cpp`.
 
 #### Sounds and music
 
@@ -765,7 +765,7 @@ A pack is several mazes in a single file, in order, with a title and the name of
 
 The file is a normal ZIP, with a text file for each maze, played in order of name (`2 patio` goes before `10 tower`), and `pack.txt`, with the `title:` and the `author:`. You can open it, or make one, with the
 file explorer: a ZIP with nothing but levels is good too. If one of its mazes can't be read or finished, the game says which and why, and doesn't keep the pack. Nothing is taken
-out of it to the disk. It is in `src/core/level_pack.cpp` and `src/core/zip_file.cpp`, and the screens, in `src/app/pack_screens.cpp`.
+out of it to the disk. It is in `src/core/level_pack.cpp` and `src/core/zip_file.cpp`, and the screens, in `src/game/pack_screens.cpp`.
 
 #### Later on
 
@@ -778,7 +778,7 @@ in a public repository, with no server or accounts of our own; new ones would be
 When you save a level in the editor, it keeps [your name](#names-and-scores) on the `author:` line. If someone else made it, theirs stays.
 
 The text of a message is that of the file without its comments, compressed and in base64. It is in `src/core/level_code.cpp`, and the screens,
-in `src/app/level_screens.cpp` and `src/app/exchange_screens.cpp`.
+in `src/game/level_screens.cpp` and `src/game/exchange_screens.cpp`.
 
 The file is a drawing, floor by floor, and you can also change it with any text editor. It is always in
 English, whatever the language of the game, so that it can be shared:
@@ -970,7 +970,7 @@ clouds of a few cells. The three colors do the same.
 - In your own levels, the editor warns you if there is too much of it in a row and no mask before it.
 
 How much you can take, and where it goes in random mazes, is in `src/core/gas.h` and `gas.cpp`; it is drawn by `getFog`, what you see from
-inside the mask, by `kMaskFragment`, and the dizziness, by `kScreenFragment` (all in `src/render/shaders.h`).
+inside the mask, in `src/game/mask_view.cpp`, and the dizziness, by `kScreenFragment` (`src/render/shaders.h`).
 
 ### Water
 
@@ -1400,7 +1400,7 @@ and in random mazes (up to 3, or 5 with "Custom").
 - On the map they are a small yellow cable, once you have seen them.
 
 Their times are at the top of `src/core/cable.h`; what the shock does, in `stepCables` (`src/core/session.cpp`); and the sparks, in `addCables`
-(`src/app/scene_builder.cpp`).
+(`src/view/scene_builder.cpp`).
 
 ### Security cameras
 
@@ -1956,14 +1956,14 @@ change a phrase in `src/core/talk.cpp` or its translation. All the other sounds 
 If the game does not run smoothly, lower the quality. On the laptop where it was measured, each frame takes in Low about a third of the
 time it takes in High. What weighs most is the smooth edges and the resolution.
 
-On a laptop with two graphics cards, the game asks for the powerful one, which draws the big mazes several times faster (the variables at the top of `src/main.cpp`).
+On a laptop with two graphics cards, the game asks for the powerful one, which draws the big mazes several times faster (the variables at the top of `src/base/program.cpp`).
 It also uses more battery. You can choose the other one in Windows: "Settings" → "System" → "Display" → "Graphics", and add `mesh_maze.exe`.
 
 These only change what you see: guards, distances and times are the same. In a game [with other people](#playing-together), each
 computer has its own.
 
 The maze is drawn on an image apart, with the chosen pixels, and then stretched over the window (`Renderer::draw`). The glow comes from that
-image: its brightest parts are blurred and added on top (`src/render/bloom.cpp`). The menu is in `src/app/graphics_screen.cpp`, and what
+image: its brightest parts are blurred and added on top (`src/render/bloom.cpp`). The menu is in `src/game/graphics_screen.cpp`, and what
 each quality sets, in `kQualities` (`src/core/progress.cpp`).
 
 ## Build
@@ -2002,9 +2002,9 @@ person unzips it and opens `mesh_maze.exe`; nothing has to be installed. The ver
    copy one into a file, change it with the editor and bring it back.
 2. `src/core/blueprint.h`: the plan of a level, everything that exists before you start playing.
 3. `src/core/session.cpp`: what happens during a run.
-4. `src/app/app.cpp`: how it all comes together in each frame.
+4. `src/game/app.cpp`: how it all comes together in each frame.
 5. `src/net/lockstep.h`: how several computers play the same game. And `src/core/versus.h` and `src/core/horde.h`: how they play in the arenas.
-6. `src/core/editor.cpp`: what each editor tool does.
+6. `src/editor/editor.cpp`: what each editor tool does.
 7. `src/render/shaders.h`: how the walls are painted. It is the most technical part.
 
 [schema.md](schema.md) says what is in each file. It is in Spanish, like the code comments.
@@ -2013,12 +2013,12 @@ person unzips it and opens `mesh_maze.exe`; nothing has to be installed. The ver
 
 In the code, the texts the player sees are written in English and inside `tr`: `tr("Play")`. The translation
 goes in `src/core/language.cpp`. A test searches the code for untranslated texts and fails if any is missing.
-Another language needs its own table in that file and its name in `kLanguageNames` (`src/app/screens.cpp`).
+Another language needs its own table in that file and its name in `kLanguageNames` (`src/game/screens.cpp`).
 
 ## Test the game without touching it
 
 `mesh_maze.exe --script script.txt` plays by itself, without showing the window, and saves screenshots. The
-commands are in `src/app/script.h`. A script makes no noise and does not touch the saved progress.
+commands are in `src/base/script.h`. A script makes no noise and does not touch the saved progress.
 
 ## Things you might not expect
 

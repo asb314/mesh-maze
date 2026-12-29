@@ -2,26 +2,43 @@
 
 ```
 cpp/
-├── CMakeLists.txt      qué se compila: reglas, pruebas y juego
+├── CMakeLists.txt      las partes, en orden: cada carpeta de `src/` tiene el suyo, con una biblioteca o un programa
 ├── CMakePresets.json   configuraciones `debug` y `release`
 ├── assets/             icono del ejecutable y, en `sprites/`, los dibujos de las criaturas, las armas y los barriles (de Freedoom) y, en `sounds/`, las grabaciones: las voces (sintéticas), los gritos, los disparos, las puertas y los ascensores (de Freedoom) y lo que se rompe (de rubberduck)
-├── cmake/              copia las DLL junto al exe y mete los dibujos dentro del programa
+├── cmake/              cómo se hace una biblioteca o un programa (`parts.cmake`) y el ZIP para compartir el juego (`package.cmake`); copia las DLL junto al exe y mete los dibujos dentro
 ├── tools/              `make_sprites.py` y `make_sounds.py`: preparan `assets/sprites` y `assets/sounds` a partir de Freedoom y de las voces de Piper
 ├── package/            lo que va en el ZIP para compartir el juego: su README.txt y el que abre directamente el editor
 ├── src/
-│   ├── main.cpp        abre la ventana y lleva el bucle principal
-│   ├── core/           las reglas del juego; sin ventana, gráficos ni sonido
+│   ├── core/           las reglas del juego, los niveles y sus ficheros; sin ventana, gráficos ni sonido
 │   ├── net/            jugar hasta cuatro personas en red; sin ventana ni menús
-│   ├── render/         dibujo con OpenGL
-│   ├── audio/          sonidos
+│   ├── base/           lo de cualquier programa con ventana: abrirla, el bucle principal, dibujar en 2D, menús, guiones y ficheros. No sabe de laberintos
+│   ├── render/         el laberinto en 3D: las formas y los dibujos, y pintarlo con OpenGL
+│   ├── audio/          calcular los sonidos y la música, y tocarlos
 │   ├── video/          escribir un vídeo MP4
-│   ├── windows/        lo que solo hay en Windows: usar sus servicios por COM (`com.h`)
-│   └── app/            menús, marcador, teclado, ratón y mando
+│   ├── view/           cómo se ve un laberinto, por dentro, desde fuera y en un plano; lo comparten el juego y el editor
+│   ├── editor/         el editor de niveles
+│   ├── game/           el juego: menús, partida, marcador y mando
+│   └── windows/        lo que solo hay en Windows: usar sus servicios por COM (`com.h`)
 ├── tests/              pruebas de core/, de la red (con una de mentira y con la de verdad, sin salir del ordenador), de los objetos y de las figuras, con un jugador automático (`bot.h`)
 └── third_party/        doctest (pruebas) y la licencia de ENet
 ```
 
-`core` no conoce a nadie. `net`, `render` y `audio` conocen a `core`, y `video`, a `render`. `app` los junta a todos.
+Cada carpeta de `src/` es una biblioteca, o dos: lo que se puede probar sin ventana va aparte de lo que la necesita.
+
+| Carpeta | Bibliotecas | Conoce a |
+|---|---|---|
+| `core` | `mesh_maze_core` | nadie |
+| `net` | `mesh_maze_net` | `core` |
+| `base` | `mesh_maze_base` | nadie: vale tal cual para otro juego |
+| `render` | `mesh_maze_shapes`, sin ventana, y `mesh_maze_render` | `core`; la segunda, también a `base` |
+| `audio` | `mesh_maze_synth`, sin altavoces, y `mesh_maze_audio` | `core` |
+| `video` | `mesh_maze_video_file`, sin ventana, y `mesh_maze_video` | nadie; la segunda, a `render` |
+| `view` | `mesh_maze_view` | `core`, `base` y `render` |
+| `editor` | `mesh_maze_editing`, sin ventana | `core` |
+| `game` | el programa `mesh_maze` | todas |
+
+Un `#include` se escribe siempre desde `src/` (`"core/maze.h"`), y así se ve de qué parte es cada cosa. Con `-DMESH_MAZE_BUILD_APP=OFF` se compila
+solo lo que no necesita ventana, y las pruebas, sin SDL.
 
 ## core: las reglas
 
@@ -57,6 +74,7 @@ cpp/
 | `low_passage.h` | Los pasadizos bajos: dónde caben (`fitsLow`), cómo se apuntan en un laberinto (`markLows`), qué se dibuja (`listLowPanels`) y cómo se reparten solos (`placeLows`) |
 | `cable.h` | `Cable`: un cable roto durante la partida: cuánto chisporrotea (`sparkAt`), cuándo da la descarga y a qué celdas llega; dónde cabe (`fitsCable`) y cómo se reparten solos (`placeCables`). Los mueve `Session::stepCables` |
 | `security_camera.h` | `SecurityCamera`: una cámara de seguridad durante la partida: a qué pasillo mira, cuándo avisa y cuándo da la alarma; dónde cabe (`fitsCamera`) y cómo se reparten solas (`placeCameras`). `Session::stepCameras` le dice si ve al jugador |
+| `spot.h` | `Spot`: lo que se señala en un plano, una celda o uno de sus lados, y `BlockArea`, un rectángulo de una planta. Los usan el editor y quien dibuja el plano |
 | `teleport.h` | los teletransportes: cómo unen dos celdas de un laberinto (`openTeleports`), dónde caben y cómo se reparten solos (`placeTeleports`) |
 | `fog.h` | la niebla: si la hay entre dos celdas (`isFogBetween`), lo espesa que es en cada una para dibujarla y cómo se reparte sola (`placeFog`) |
 | `gas.h` | el gas tóxico: cuánto se aguanta, lo que se tarda en ponerse la careta, si se lleva desde el principio (`startsWithMask`) y cómo se reparten solas las nubes y la careta (`placeGas`) |
@@ -80,8 +98,6 @@ cpp/
 | `blueprint.h` | `Blueprint`: el plano de un nivel, con todo en su sitio. Sale de una receta, de un fichero o del editor. `planToPlay` le quita los vigilantes si se juega de paseo |
 | `cell_layers.h` | lo que un plano guarda para cada celda (paredes, luz, agua, música...), en una tabla: vaciarlo, copiarlo y compararlo |
 | `blueprint_text.h` | el plano como texto dibujado: escribirlo y leerlo. Los dibujos de una letra por celda salen de otra tabla, `kLetterGrids` |
-| `editor.h` | `Editor`: lo que hace cada herramienta del editor de niveles, deshacer y rehacer |
-| `block.h` | Un trozo de una planta: copiarlo, girarlo, reflejarlo, pegarlo y vaciarlo. Es un `Blueprint` pequeño, sin inicio ni salida |
 | `level_code.h` | un nivel en una línea de letras, para mandarlo en un mensaje: el texto del plano, comprimido. Lee también el de un fichero, y dice por qué no se entiende lo que llega |
 | `level_pack.h` | `LevelPack`, un paquete: título, quién lo ha hecho y varios laberintos en orden. Se guarda como un ZIP normal, con un fichero de texto por laberinto; al leerlo se comprueban todos (`readPack`). Hasta cuál se puede jugar lo dice `Progress::lastOpenOf` |
 | `zip_file.h` | leer y escribir un ZIP en memoria (`readZip`, `writeZip`), con límites, porque lo que se lee puede venir de cualquiera |
@@ -130,71 +146,115 @@ cpp/
 | `bytes.h` | escribir y leer los paquetes, con los números en los menos bytes posibles; lo que llega mal no se lee nunca de más |
 | `enet_library.h` | enciende y apaga ENet; solo para los `.cpp` de esta carpeta |
 
-## render, audio y app
+## base: lo de cualquier programa
 
 | Fichero | Qué hay |
 |---|---|
-| `render/gl.h` | carga de OpenGL, `ShaderProgram`, `VertexList` y `OffscreenCanvas`, para dibujar fuera de la ventana |
-| `render/camera.h` | `Camera`: desde dónde se mira, y en qué punto de la pantalla cae cada cosa (`viewProjectionOf`) |
-| `render/reflection.h` | los reflejos: dónde está cada espejo y cada charco (`Mirror`), la cámara al otro lado (`reflectedViewProjection`) y cuáles se dibujan (`listReflections`) |
-| `render/shaders.h` | los programas de la tarjeta gráfica (GLSL) |
-| `render/renderer.h` | `Scene`, lo que hay que dibujar, y `Renderer`, que lo dibuja en 3D: primero en una imagen aparte, según `DrawQuality`, y luego en la ventana |
-| `render/bloom.h` | `Bloom`, el resplandor de lo que más brilla: lo muy claro de la vista, emborronado, para sumarlo encima |
-| `render/texture_maker.h` | ladrillo, piedra, metal, madera, azulejo, sillares de castillo, hierba, seto, maíz, hojas de selva, hielo y el casco de una nave, pintados con código. Cada dibujo es un `Pattern`, y `patternOf` dice cuál lleva cada pared, suelo o techo, según el paisaje |
-| `render/prop_maker.h` | la forma de cada objeto, de cada fuente y del marco de cada ventana (en el espacio, `addPorthole`), con triángulos (`buildProps`) |
-| `render/ceiling_maker.h` | los triángulos de los techos con forma: vigas, arcos y nervios, con los objetos (`addCeilings`), y las bóvedas, aparte (`buildVaults`) |
-| `render/outdoor_props.h` | lo mismo para el campo, las casas y los castillos: vallas, almenas, barandillas, tejados, setos, hierba, árboles, arbustos, lápidas, paja, estandartes, armaduras, antorchas y lámparas de velas; muelles, murallas en ruinas, maíz, palmeras, nieve, estatuas, muñecos de nieve, mástiles, proas y el eje del molino; en el espacio, peñas, pasamanos, y las antenas y los paneles solares de una estación (`addStationGear`); y los árboles y rocas de más allá de la valla (`addScenery`) |
-| `render/figure.h` | los vigilantes, las arañas, los personajes, las armas, los barriles y las chispas: qué hoja de dibujos usa cada uno, y qué dibujo toca y dónde se pone (`placeBoard`) |
-| `render/picture.h` | `Picture`: leer un PNG y agrandarlo sin que se noten los píxeles |
-| `render/sprite_files.h` | los PNG de `assets/sprites`, que van dentro del programa |
-| `render/shape.h` | `Shape`: cajas, bolas y figuras de torno con triángulos, para los objetos |
-| `render/sign_maker.h` | `addSign`: un cartel de madera, una nota o una placa, con una raya por palabra |
-| `render/canvas.h` | `Canvas`: rectángulos, puntas de flecha y texto en 2D, para menús y marcador; y lo que tapa la careta antigás (`drawMask`) |
-| `audio/sound_player.h` | `SoundPlayer`: calcula los sonidos y los toca, con su eco, y el ambiente en estéreo; también toca las grabaciones. Para un vídeo, en vez de ir a los altavoces, lo que suena se le pide (`detach`, `render`) |
-| `audio/sound_files.h` | los WAV de `assets/sounds`, que van dentro del programa, como los PNG (`cmake/embed_files.cmake`) |
-| `audio/music.h` | `Music`: la música de fondo del estilo elegido, su volumen y el paso de una canción a otra |
-| `audio/noise_maker.h` | `makeNoise`: calcula los sonidos que se ponen en los niveles (viento, campana, grillos...), unos segundos que se repiten sin que se note |
-| `audio/metal_tune.h` | `MetalTune`: una canción cañera, con sus guitarras, bajo y batería; los riffs están escritos en el `.cpp` |
-| `audio/calm_tune.h` | `CalmTune`: la música tranquila, de acordes largos |
-| `audio/synth.h` | lo que usan las dos: notas, cuerdas pulsadas (`PluckedString`) y filtros |
-| `video/video_file.h` | `VideoFile`: un MP4 que se va escribiendo, fotograma a fotograma, con su sonido |
-| `video/video_picture.h` | `VideoPicture`: la imagen donde se dibuja cada fotograma, en vez de en la ventana (`setScreen`), y su paso a los colores de los vídeos |
-| `app/app.h` | `App`: pantalla actual, entrada, partida y ajustes |
-| `app/gamepad.h` | `Gamepad`: el mando, con qué palanca se anda y cómo se llama cada botón según la marca |
-| `app/control_names.h` | `ControlNames`: cómo se llama en los textos la tecla o el botón de cada cosa (`{light}`, `{map}`), según lo que se esté usando |
-| `app/screens.cpp` | los menús de `App` |
-| `app/controls_screen.cpp` | Opciones, Controles, en `App`: elegir con qué se hace cada cosa |
-| `app/graphics_screen.cpp` | Opciones, Gráficos, en `App`: la calidad, la ventana, la resolución, los fotogramas por segundo... |
-| `app/level_screens.cpp` | «Mis niveles», en `App`: la lista, la ficha de cada uno, copiarlo y pegarlo como texto, y mirar los que llegan de fuera antes de guardarlos (`receiveLevel`) |
-| `app/replay_screens.cpp` | las grabaciones, en `App`: guardarlas, la lista y verlas |
-| `app/video_screens.cpp` | hacer un vídeo de una grabación, en `App`: jugarla otra vez sin mirar el reloj y enseñar por dónde va. Lo que hace falta mientras tanto está en `VideoMaking` (`app/video_making.h`) |
-| `app/pack_screens.cpp` | los paquetes, en `App`: sus laberintos (`openPack`), jugarlos en orden (`startPackMaze`, `addNextInPack`) y hacerlos o cambiarlos (`openPackMaking`, `savePack`) |
-| `app/score_screens.cpp` | los nombres y las puntuaciones, en `App`: pedir el nombre al acabar (`openResult`, `acceptName`) y ver las tablas |
-| `app/save_screens.cpp` | las partidas guardadas, en `App`: guardar (`saveGame`), la lista de diez y cargar; y la que se queda a medias al salir (`keepSession`, `resumeGame`) |
-| `app/company_screens.cpp` | jugar con otras personas, en `App`: crear una partida, unirse, probar la red (`drawNetworkTest`), esperar, y lo que cambia en la partida y en los menús (`updateCompany`, `playTogether`) |
-| `app/exchange_screens.cpp` | intercambiar niveles con quienes están en la partida, en `App`: elegir cuáles se ofrecen y ver los de las demás |
-| `app/versus_screens.cpp` | jugar todos contra todos, en `App`: elegir la arena (también para las oleadas), los puntos y el tiempo, y cómo ha quedado |
-| `app/horde_screens.cpp` | aguantar oleadas, en `App`: la pausa, el final, en qué tabla van los puntos (`hordeTable`) y lo que ve quien ha caído (`watchPartner`) |
-| `app/menu.h` | `Menu`: lista de opciones con teclado y ratón |
-| `app/editor_screen.h` | `EditorScreen`: la pantalla del editor, con sus botones (las cosas del suelo, en una rejilla de dibujos), el ratón y el teclado |
-| `app/tool_options.h` | lo que se puede elegir en cada herramienta del editor, en tablas: el nombre, el color y la ayuda de cada opción. De ahí salen sus botones |
-| `app/plan_view.h` | `PlanView`: el plano de una planta, y qué celda hay bajo el ratón; lo usan el editor y el mapa |
-| `app/floor_map.h` | `FloorMap`: el mapa por plantas de la partida, con lo que el jugador ha descubierto |
-| `app/level_library.h` | `LevelLibrary`: la carpeta de «Mis niveles», con sus paquetes |
-| `app/pack_library.h` | `PackLibrary`: los paquetes de esa misma carpeta, que son sus «.zip». Al mirar otra vez, los que no han cambiado no se vuelven a leer |
-| `app/recording_library.h` | `RecordingLibrary`: una carpeta de partidas, la de «Grabaciones» o la de las guardadas |
-| `app/text_file.h` | leer y guardar ficheros de texto, y lo que comparten esas dos carpetas |
-| `app/scene_builder.h` | convierte la partida en una `Scene`, desde dentro o como mapa |
-| `app/hud.h` | marcador, teclas encendidas, barra de herramientas, armas y mira, y las etiquetas que señalan (`drawLabels`): la salida y los vigilantes, solo si se piden en las opciones, y las demás personas |
-| `app/marks.h` | dónde va cada etiqueta (la salida, los vigilantes y las personas con las que se juega) y hacia dónde señala su flecha, sin que se tapen (`placeMark`, `spreadMarks`) |
-| `app/versus_hud.h` | lo de jugar varias personas en una arena: los puntos, quién acaba de caer y la tabla del final |
-| `app/notice_board.h` | `NoticeBoard`: los avisos de la partida (consejo, puerta cerrada, linterna, armas, barriles, trucos), cuánto duran y cuál va primero |
-| `app/palette.h` | los colores |
-| `app/script.h` | `Script`: jugar con un guion, para probar |
+| `program.h` | `Program`: un programa con ventana, lo que hace con lo que se pulsa y lo que dibuja; y `runProgram`, que abre la ventana y lleva el bucle principal o, para probar, un guion |
+| `canvas.h` | `Canvas`: rectángulos, puntas de flecha y texto en 2D, para menús y marcador |
+| `canvas_shaders.h` | sus programas de la tarjeta gráfica |
+| `menu.h` | `Menu`: lista de opciones con teclado y ratón |
+| `theme.h` | los colores de los menús |
+| `gl.h` | carga de OpenGL, `ShaderProgram`, `VertexList` y `OffscreenCanvas`, para dibujar fuera de la ventana |
+| `window_frame.h` | `WindowFrame`: el trozo de la ventana en el que se dibuja, y pasar de un punto suyo a las unidades de `Canvas` |
+| `window_size.h` | cuánto mide la ventana, cuánto puede medir y cambiarlo |
+| `child_program.h` | `ChildProgram`: abrir otro programa de la misma carpeta |
+| `text_file.h` | leer y guardar ficheros de texto, y lo que comparten esas dos carpetas |
+| `script.h` | `Script`: manejar un programa con un guion, para probarlo |
+
+## render: el laberinto en 3D
+
+| Fichero | Qué hay |
+|---|---|
+| `camera.h` | `Camera`: desde dónde se mira, y en qué punto de la pantalla cae cada cosa (`viewProjectionOf`) |
+| `reflection.h` | los reflejos: dónde está cada espejo y cada charco (`Mirror`), la cámara al otro lado (`reflectedViewProjection`) y cuáles se dibujan (`listReflections`) |
+| `shaders.h` | los programas de la tarjeta gráfica (GLSL) |
+| `renderer.h` | `Scene`, lo que hay que dibujar, y `Renderer`, que lo dibuja en 3D: primero en una imagen aparte, según `DrawQuality`, y luego en la ventana |
+| `bloom.h` | `Bloom`, el resplandor de lo que más brilla: lo muy claro de la vista, emborronado, para sumarlo encima |
+| `texture_maker.h` | ladrillo, piedra, metal, madera, azulejo, sillares de castillo, hierba, seto, maíz, hojas de selva, hielo y el casco de una nave, pintados con código. Cada dibujo es un `Pattern`, y `patternOf` dice cuál lleva cada pared, suelo o techo, según el paisaje |
+| `prop_maker.h` | la forma de cada objeto, de cada fuente y del marco de cada ventana (en el espacio, `addPorthole`), con triángulos (`buildProps`) |
+| `ceiling_maker.h` | los triángulos de los techos con forma: vigas, arcos y nervios, con los objetos (`addCeilings`), y las bóvedas, aparte (`buildVaults`) |
+| `outdoor_props.h` | lo mismo para el campo, las casas y los castillos: vallas, almenas, barandillas, tejados, setos, hierba, árboles, arbustos, lápidas, paja, estandartes, armaduras, antorchas y lámparas de velas; muelles, murallas en ruinas, maíz, palmeras, nieve, estatuas, muñecos de nieve, mástiles, proas y el eje del molino; en el espacio, peñas, pasamanos, y las antenas y los paneles solares de una estación (`addStationGear`); y los árboles y rocas de más allá de la valla (`addScenery`) |
+| `figure.h` | los vigilantes, las arañas, los personajes, las armas, los barriles y las chispas: qué hoja de dibujos usa cada uno, y qué dibujo toca y dónde se pone (`placeBoard`) |
+| `picture.h` | `Picture`: leer un PNG y agrandarlo sin que se noten los píxeles |
+| `sprite_files.h` | los PNG de `assets/sprites`, que van dentro del programa |
+| `shape.h` | `Shape`: cajas, bolas y figuras de torno con triángulos, para los objetos |
+| `sign_maker.h` | `addSign`: un cartel de madera, una nota o una placa, con una raya por palabra |
+
+## audio: sonidos y música
+
+| Fichero | Qué hay |
+|---|---|
+| `sound_player.h` | `SoundPlayer`: calcula los sonidos y los toca, con su eco, y el ambiente en estéreo; también toca las grabaciones. Para un vídeo, en vez de ir a los altavoces, lo que suena se le pide (`detach`, `render`) |
+| `sound_files.h` | los WAV de `assets/sounds`, que van dentro del programa, como los PNG (`cmake/embed_files.cmake`) |
+| `music.h` | `Music`: la música de fondo del estilo elegido, su volumen y el paso de una canción a otra |
+| `noise_maker.h` | `makeNoise`: calcula los sonidos que se ponen en los niveles (viento, campana, grillos...), unos segundos que se repiten sin que se note |
+| `metal_tune.h` | `MetalTune`: una canción cañera, con sus guitarras, bajo y batería; los riffs están escritos en el `.cpp` |
+| `calm_tune.h` | `CalmTune`: la música tranquila, de acordes largos |
+| `synth.h` | lo que usan las dos: notas, cuerdas pulsadas (`PluckedString`) y filtros |
+
+## video: hacer un vídeo
+
+| Fichero | Qué hay |
+|---|---|
+| `video_file.h` | `VideoFile`: un MP4 que se va escribiendo, fotograma a fotograma, con su sonido |
+| `video_picture.h` | `VideoPicture`: la imagen donde se dibuja cada fotograma, en vez de en la ventana (`setScreen`), y su paso a los colores de los vídeos |
+
+## view: cómo se ve un laberinto
+
+| Fichero | Qué hay |
+|---|---|
+| `scene_builder.h` | convierte la partida en una `Scene`, desde dentro o como mapa |
+| `world_setup.h` | lo que se le da a `Renderer` antes de dibujar: la calidad de los ajustes (`drawQualityOf`), las paredes (`raiseWalls`) y los objetos (`showProps`) |
+| `plan_view.h` | `PlanView`: el plano de una planta, y qué celda hay bajo el ratón; lo usan el editor y el mapa |
+| `icons.h` | los dibujos pequeños de las llaves y de lo que se recoge, para el marcador, el plano y el editor |
+| `sign_board.h` | un cartel o un mensaje, abierto para leerlo |
+| `palette.h` | los colores del laberinto y de lo que hay en él |
+| `steering.h` | moverse por un laberinto con el teclado y el ratón: la partida y el editor por dentro |
+| `player_files.h` | los ficheros de quien juega que usan el juego y el editor: dónde está el progreso, y leer y guardar un nivel |
+
+## editor: el editor de niveles
+
+| Fichero | Qué hay |
+|---|---|
+| `editor.h` | `Editor`: lo que hace cada herramienta del editor de niveles, deshacer y rehacer |
+| `block.h` | Un trozo de una planta: copiarlo, girarlo, reflejarlo, pegarlo y vaciarlo. Es un `Blueprint` pequeño, sin inicio ni salida |
+| `editor_screen.h` | `EditorScreen`: la pantalla del editor, con sus botones (las cosas del suelo, en una rejilla de dibujos), el ratón y el teclado |
+| `tool_options.h` | lo que se puede elegir en cada herramienta del editor, en tablas: el nombre, el color y la ayuda de cada opción. De ahí salen sus botones |
+
+## game: el juego
+
+| Fichero | Qué hay |
+|---|---|
+| `app.h` | `App`: pantalla actual, entrada, partida y ajustes |
+| `gamepad.h` | `Gamepad`: el mando, con qué palanca se anda y cómo se llama cada botón según la marca |
+| `control_names.h` | `ControlNames`: cómo se llama en los textos la tecla o el botón de cada cosa (`{light}`, `{map}`), según lo que se esté usando |
+| `screens.cpp` | los menús de `App` |
+| `controls_screen.cpp` | Opciones, Controles, en `App`: elegir con qué se hace cada cosa |
+| `graphics_screen.cpp` | Opciones, Gráficos, en `App`: la calidad, la ventana, la resolución, los fotogramas por segundo... |
+| `level_screens.cpp` | «Mis niveles», en `App`: la lista, la ficha de cada uno, copiarlo y pegarlo como texto, y mirar los que llegan de fuera antes de guardarlos (`receiveLevel`) |
+| `replay_screens.cpp` | las grabaciones, en `App`: guardarlas, la lista y verlas |
+| `video_screens.cpp` | hacer un vídeo de una grabación, en `App`: jugarla otra vez sin mirar el reloj y enseñar por dónde va. Lo que hace falta mientras tanto está en `VideoMaking` (`game/video_making.h`) |
+| `pack_screens.cpp` | los paquetes, en `App`: sus laberintos (`openPack`), jugarlos en orden (`startPackMaze`, `addNextInPack`) y hacerlos o cambiarlos (`openPackMaking`, `savePack`) |
+| `score_screens.cpp` | los nombres y las puntuaciones, en `App`: pedir el nombre al acabar (`openResult`, `acceptName`) y ver las tablas |
+| `save_screens.cpp` | las partidas guardadas, en `App`: guardar (`saveGame`), la lista de diez y cargar; y la que se queda a medias al salir (`keepSession`, `resumeGame`) |
+| `company_screens.cpp` | jugar con otras personas, en `App`: crear una partida, unirse, probar la red (`drawNetworkTest`), esperar, y lo que cambia en la partida y en los menús (`updateCompany`, `playTogether`) |
+| `exchange_screens.cpp` | intercambiar niveles con quienes están en la partida, en `App`: elegir cuáles se ofrecen y ver los de las demás |
+| `versus_screens.cpp` | jugar todos contra todos, en `App`: elegir la arena (también para las oleadas), los puntos y el tiempo, y cómo ha quedado |
+| `horde_screens.cpp` | aguantar oleadas, en `App`: la pausa, el final, en qué tabla van los puntos (`hordeTable`) y lo que ve quien ha caído (`watchPartner`) |
+| `floor_map.h` | `FloorMap`: el mapa por plantas de la partida, con lo que el jugador ha descubierto |
+| `level_library.h` | `LevelLibrary`: la carpeta de «Mis niveles», con sus paquetes |
+| `pack_library.h` | `PackLibrary`: los paquetes de esa misma carpeta, que son sus «.zip». Al mirar otra vez, los que no han cambiado no se vuelven a leer |
+| `recording_library.h` | `RecordingLibrary`: una carpeta de partidas, la de «Grabaciones» o la de las guardadas |
+| `hud.h` | marcador, teclas encendidas, barra de herramientas, armas y mira, y las etiquetas que señalan (`drawLabels`): la salida y los vigilantes, solo si se piden en las opciones, y las demás personas |
+| `mask_view.h` | `MaskView`: lo que tapa la careta antigás, vista desde dentro |
+| `marks.h` | dónde va cada etiqueta (la salida, los vigilantes y las personas con las que se juega) y hacia dónde señala su flecha, sin que se tapen (`placeMark`, `spreadMarks`) |
+| `versus_hud.h` | lo de jugar varias personas en una arena: los puntos, quién acaba de caer y la tabla del final |
+| `notice_board.h` | `NoticeBoard`: los avisos de la partida (consejo, puerta cerrada, linterna, armas, barriles, trucos), cuánto duran y cuál va primero |
 
 ## Un fotograma
 
-1. `main.cpp` pasa los eventos a `App::handleEvent`.
+1. `runProgram` (`base/program.h`) pasa los eventos a `App::handleEvent`.
 2. `App::update` da a `Session::step` los pasos de 1/120 s que toquen, y convierte sus avisos en sonidos.
    En compañía, en cambio, los da `Lockstep`: `App::command` no cumple las órdenes, sino que se las pasa a `Lockstep::command`, y se
    cumplen unos pasos después, a la vez en todos los ordenadores. `Company::update` recibe lo que haya llegado antes de avanzar, y
@@ -210,10 +270,10 @@ cpp/
   a `Editor` como un trazo: `press`, `drag` y `release`. `Editor` no sabe de ventanas; por eso se prueba solo.
 - Para deshacer se guarda el plano entero antes de cada trazo. Ocupa unos pocos kilobytes.
 - La revisión, la vista 3D, el camino a la salida y la ronda de los vigilantes se calculan del plano cada vez que cambia.
-- Por dentro (F8), `spotAhead` (`core/editor.h`) da el `Spot` que hay bajo la cruz, y las herramientas no cambian. Se dibuja con
-  `buildPlayScene`, como una partida, a partir de una `Session` que no avanza (`Session::placeAt`); `App::raiseWalls` vuelve a subir las
+- Por dentro (F8), `spotAhead` (`editor/editor.h`) da el `Spot` que hay bajo la cruz, y las herramientas no cambian. Se dibuja con
+  `buildPlayScene`, como una partida, a partir de una `Session` que no avanza (`Session::placeAt`); `raiseWalls` vuelve a subir las
   paredes con cada cambio.
-- Copiar, pegar, girar y reflejar son la misma función, `transfer` (`core/block.cpp`): solo cambia a qué celda va cada una y hacia
+- Copiar, pegar, girar y reflejar son la misma función, `transfer` (`editor/block.cpp`): solo cambia a qué celda va cada una y hacia
   dónde queda cada dirección. Lo que lleve un plano nuevo y se pueda copiar, hay que ponerlo ahí y en `emptyCell`.
 - Lo que no puede hacer solo (guardar, probar, salir) se lo pide a `App` con un `Request`.
 
@@ -398,7 +458,7 @@ cpp/
   dice en qué caras).
 - Los materiales van en dos pilas de imágenes (`sampler2DArray`): color y brillo, y relieve y distancia a la
   junta. Cada panel dice qué capa toca en cada cara. Las grietas y tuberías las dibuja el sombreador.
-  Con las paredes de color sólido (`Settings::wallTextures`), `App::applyGraphics` pasa los colores del mapa en `DrawQuality::wallColors`
+  Con las paredes de color sólido (`Settings::wallTextures`), `drawQualityOf` pasa los colores del mapa en `DrawQuality::wallColors`
   y `getSolidSkin` los pone en lugar de la textura; ni la geometría ni las reglas cambian.
 - El borde oscuro de cada celda lo pinta `getBeam`. Sin la cuadrícula (`Settings::cellGrid`, `DrawQuality::hasGrid`) se queda solo donde la pared no
   sigue: `dressPanels` apunta en `PanelLook::lowJoins` y `highJoins` por qué lados continúa cada cara en el panel de al lado.

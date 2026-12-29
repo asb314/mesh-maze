@@ -1,6 +1,6 @@
 #pragma once
 
-#include "render/gl.h"
+#include "base/gl.h"
 
 #include <array>
 

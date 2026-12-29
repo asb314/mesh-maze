@@ -1,11 +1,9 @@
 // La altura de cada celda: suelos a uno, dos o tres escalones, y techos que bajan otros tantos. Con tres entre los dos, hay que agacharse.
-#include "core/block.h"
 #include "core/blueprint_check.h"
 #include "core/blueprint_text.h"
 #include "core/ceiling_shape.h"
 #include "core/cell_height.h"
 #include "core/discovery.h"
-#include "core/editor.h"
 #include "core/hall.h"
 #include "core/low_passage.h"
 #include "core/outdoors.h"
@@ -13,6 +11,8 @@
 #include "core/raised_floor.h"
 #include "core/session.h"
 #include "core/weapon.h"
+#include "editor/block.h"
+#include "editor/editor.h"
 
 #include <doctest/doctest.h>
 

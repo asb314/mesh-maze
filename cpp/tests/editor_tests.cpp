@@ -1,12 +1,12 @@
 #include "core/blueprint_check.h"
 #include "core/blueprint_text.h"
-#include "core/editor.h"
-#include "core/outdoors.h"
 #include "core/fire.h"
 #include "core/lift.h"
-#include "core/teleport.h"
+#include "core/outdoors.h"
 #include "core/random.h"
 #include "core/session.h"
+#include "core/teleport.h"
+#include "editor/editor.h"
 
 #include "doctest/doctest.h"
 

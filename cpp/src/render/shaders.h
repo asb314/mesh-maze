@@ -1,14 +1,11 @@
 #pragma once
 
 // Los sombreadores: programas que se ejecutan en la tarjeta gráfica. Están en GLSL, un lenguaje
-// parecido a C con vectores (vec2, vec3, vec4) y matrices (mat4). gl.h explica qué hace cada tipo.
+// parecido a C con vectores (vec2, vec3, vec4) y matrices (mat4). base/gl.h explica qué hace cada tipo.
 namespace meshmaze::shaders {
 
 // En los de 3D, multiplicar un punto por `viewProjection` lo lleva del laberinto a la pantalla: esa
 // matriz lleva dentro la posición de la cámara y la perspectiva (lo lejano, más pequeño).
-
-// Primera línea de todos: la versión de GLSL.
-inline constexpr const char* kVersion = "#version 330 core\n";
 
 // Deshace packLight (light.h): la luz que hay siempre y, según cómo estén las lámparas que fallan, la que dan ellas. Va delante de
 // los sombreadores de vértices de paredes y objetos.
@@ -676,7 +673,7 @@ vec4 getOutdoors(float range, float cracks, float hole) {
 }
 
 // El borde de la cerradura: 0 en él, y más hacia fuera. Cada color tiene su forma, para quien no los distinga: un círculo, un triángulo o un cuadrado.
-// Las mismas están en addLockShape (scene_builder.cpp) y en drawLockShape (hud.cpp).
+// Las mismas están en addLockShape (scene_builder.cpp) y en drawLockShape (view/icons.cpp).
 float getLockEdge(vec2 point) {
 	vec2 side = abs(point);
 	return doorShape == 1 ? max(0.866 * side.x + 0.5 * point.y, -point.y) - 0.115 : doorShape == 2 ? max(side.x, side.y) - 0.135 : length(point) - 0.15;
@@ -1627,76 +1624,6 @@ void main() {
 }
 )";
 
-// ---------------------------------------------------------------------------------------------
-// Interfaz en 2D (menús, marcador y texto)
-// ---------------------------------------------------------------------------------------------
-
-// Un rectángulo en píxeles. No necesita datos de vértices: las cuatro esquinas salen de gl_VertexID.
-inline constexpr const char* kCanvasVertex = R"(
-uniform vec4 box;       // x, y, ancho y alto
-uniform vec2 viewport;
-out vec2 vPoint;        // punto del rectángulo, de 0 a 1
-
-void main() {
-	vPoint = vec2(gl_VertexID / 2, gl_VertexID % 2);
-	vec2 pixel = box.xy + vPoint * box.zw;
-	// En OpenGL la pantalla va de -1 a 1 y la y crece hacia arriba.
-	gl_Position = vec4(pixel.x / viewport.x * 2.0 - 1.0, 1.0 - pixel.y / viewport.y * 2.0, 0.0, 1.0);
-}
-)";
-
-inline constexpr const char* kCanvasFragment = R"(
-in vec2 vPoint;
-uniform vec4 box;
-uniform vec4 color;
-uniform float radius;   // esquinas redondeadas
-uniform int shape;      // 0, un rectángulo; 1, un texto; 2, una punta de flecha; 3, un triángulo; 4, cuatro lados cualesquiera
-uniform vec4 ends[2];   // sus puntos, dos en cada uno
-uniform vec2 aim;       // hacia dónde señala
-uniform sampler2D letters;
-out vec4 fragment;
-
-void main() {
-	if (shape == 1) {
-		fragment = vec4(color.rgb, color.a * texture(letters, vPoint).a);
-		return;
-	}
-	if (shape == 2) {
-		// Alargada y con una muesca detrás: un triángulo de lados iguales parece señalar a tres sitios. La distancia a los lados y a la muesca.
-		vec2 place = (vPoint - 0.5) * box.zw;
-		float size = 0.5 * box.z - 1.0;
-		float along = dot(place, aim);
-		float across = abs(dot(place, vec2(-aim.y, aim.x)));
-		float outside = max((-along - 0.34 * size - 0.5 * across) / 1.12, dot(vec2(along - size, across), vec2(0.404, 0.915)));
-		fragment = vec4(color.rgb, color.a * clamp(0.5 - outside, 0.0, 1.0));
-		return;
-	}
-	if (shape == 3) {
-		vec2 place = (vPoint - 0.5) * box.zw;
-		float outside = max(0.866 * abs(place.x) - 0.5 * place.y, place.y) - 0.5 * (0.5 * box.z - 1.0);
-		fragment = vec4(color.rgb, color.a * clamp(0.5 - outside, 0.0, 1.0));
-		return;
-	}
-	if (shape == 4) {
-		vec2 place = box.xy + vPoint * box.zw;
-		vec2 points[4] = vec2[4](ends[0].xy, ends[0].zw, ends[1].xy, ends[1].zw);
-		float outside = -1e6; // lo que se sale del lado del que más
-		for (int i = 0; i < 4; ++i) {
-			vec2 way = points[(i + 1) % 4] - points[i];
-			vec2 away = place - points[i];
-			outside = max(outside, (way.y * away.x - way.x * away.y) / max(length(way), 1e-3));
-		}
-		fragment = vec4(color.rgb, color.a * clamp(0.5 - outside, 0.0, 1.0));
-		return;
-	}
-	// Distancia al borde redondeado: negativa dentro y positiva fuera.
-	vec2 fromCenter = abs(vPoint - 0.5) * box.zw;
-	vec2 beyond = fromCenter - box.zw * 0.5 + radius;
-	float distance = length(max(beyond, 0.0)) + min(max(beyond.x, beyond.y), 0.0) - radius;
-	fragment = vec4(color.rgb, color.a * clamp(0.5 - distance, 0.0, 1.0));
-}
-)";
-
 // La vista ya dibujada, de su imagen a la ventana (ver Renderer::draw).
 inline constexpr const char* kScreenVertex = R"(
 out vec2 vPoint; // de 0 a 1
@@ -1822,43 +1749,6 @@ void main() {
 		total += (2.0 - abs(step.x)) * (2.0 - abs(step.y)) * texture(picture, vPoint + 2.0 * step * pixel).rgb;
 	}
 	fragment = vec4(total / 16.0, 1.0);
-}
-)";
-
-// La careta antigás, vista desde dentro: la goma, los dos cristales redondos con su aro, y el vaho, que va y viene al respirar.
-// Usa kCanvasVertex, con la ventana entera en `box`.
-inline constexpr const char* kMaskFragment = R"(
-in vec2 vPoint;
-uniform vec4 box;
-uniform float share;    // 0, quitada, y 1, puesta: al ponérsela, los cristales se acercan a los ojos
-uniform float time;
-out vec4 fragment;
-
-const float LENS = 0.55; // el radio de un cristal: todo va en alturas de ventana
-
-void main() {
-	float aspect = box.z / box.w;
-	vec2 at = (vPoint - 0.5) * vec2(aspect, 1.0) / mix(2.6, 1.0, share); // hacia abajo, positivo
-	vec2 fromLens = vec2(abs(at.x) - 0.2 * aspect, at.y);
-	float beyond = length(fromLens) - LENS; // negativo dentro del cristal
-
-	// El vaho, por abajo y a manchas, y unos arañazos.
-	float breath = 0.5 + 0.5 * sin(1.9 * time);
-	float patches = 0.5 + 0.25 * sin(7.0 * at.x + 3.0 * at.y) * sin(9.0 * at.y - 2.0 * at.x) + 0.25 * sin(17.0 * at.x - 11.0 * at.y);
-	float haze = 0.06 + (0.12 + 0.3 * breath) * smoothstep(-0.05, 0.6, at.y + 0.12 * patches);
-	float scratch = smoothstep(0.995, 1.0, sin(dot(at, vec2(23.0, 14.0)) + 1.5 * sin(4.0 * at.y))) * smoothstep(0.5, 1.0, sin(dot(at, vec2(-6.0, 9.0)) + 2.0));
-	haze += 0.12 * scratch;
-	vec4 paint = vec4(0.5, 0.56, 0.5, 1.0) * haze; // ya multiplicado por su opacidad
-
-	float shade = 0.85 * smoothstep(-0.2, 0.0, beyond); // cerca del borde, la sombra de la goma
-	paint = vec4(paint.rgb * (1.0 - shade), paint.a * (1.0 - shade) + shade);
-
-	float pixel = 1.5 / box.w;
-	vec2 way = fromLens / max(length(fromLens), 1e-4);
-	float ring = smoothstep(0.0, 0.006, beyond) * smoothstep(0.03, 0.02, beyond);
-	vec3 rubber = vec3(0.022, 0.025, 0.022) + ring * (vec3(0.1, 0.105, 0.09) + 0.09 * dot(way, vec2(-0.6, -0.8)));
-	paint = mix(paint, vec4(rubber, 1.0), smoothstep(-pixel, pixel, beyond));
-	fragment = vec4(paint.rgb / max(paint.a, 1e-4), paint.a * min(1.0, 4.0 * share));
 }
 )";
 

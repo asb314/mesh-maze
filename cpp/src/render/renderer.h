@@ -1,15 +1,15 @@
 #pragma once
 
+#include "base/gl.h"
 #include "core/blueprint.h"
 #include "core/decor.h"
 #include "core/light.h"
 #include "core/maze.h"
 #include "core/progress.h"
 #include "core/window.h"
+#include "render/bloom.h"
 #include "render/camera.h"
 #include "render/figure.h"
-#include "render/gl.h"
-#include "render/bloom.h"
 #include "render/reflection.h"
 #include "render/texture_maker.h"
 

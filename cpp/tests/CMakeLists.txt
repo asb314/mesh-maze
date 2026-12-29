@@ -1,0 +1,111 @@
+add_executable(mesh_maze_tests
+	test_main.cpp
+	maze_tests.cpp
+	movement_tests.cpp
+	session_tests.cpp
+	medal_tests.cpp
+	ghost_tests.cpp
+	replay_tests.cpp
+	pilot_tests.cpp
+	guard_tests.cpp
+	guard_kind_tests.cpp
+	spider_tests.cpp
+	weapon_tests.cpp
+	character_tests.cpp
+	difficulty_tests.cpp
+	skill_tests.cpp
+	cheats_tests.cpp
+	controls_tests.cpp
+	lock_tests.cpp
+	door_tests.cpp
+	search_tests.cpp
+	secret_tests.cpp
+	window_tests.cpp
+	outdoors_tests.cpp
+	fight_tests.cpp
+	trap_tests.cpp
+	boss_tests.cpp
+	wraith_tests.cpp
+	flyer_tests.cpp
+	target_tests.cpp
+	escape_tests.cpp
+	crusher_tests.cpp
+	low_passage_tests.cpp
+	low_wall_tests.cpp
+	raised_floor_tests.cpp
+	bent_wall_tests.cpp
+	cell_height_tests.cpp
+	ceiling_shape_tests.cpp
+	cable_tests.cpp
+	current_tests.cpp
+	fire_tests.cpp
+	fog_tests.cpp
+	gas_tests.cpp
+	bottle_tests.cpp
+	secret_exit_tests.cpp
+	pond_tests.cpp
+	fountain_tests.cpp
+	timed_door_tests.cpp
+	water_tests.cpp
+	friend_tests.cpp
+	survivor_tests.cpp
+	company_tests.cpp
+	versus_tests.cpp
+	horde_tests.cpp
+	arena_tests.cpp
+	lockstep_tests.cpp
+	connection_tests.cpp
+	network_tests.cpp
+	security_camera_tests.cpp
+	hard_fall_tests.cpp
+	hoist_tests.cpp
+	hall_tests.cpp
+	stair_tests.cpp
+	raft_tests.cpp
+	lift_tests.cpp
+	power_tests.cpp
+	supply_tests.cpp
+	teleport_tests.cpp
+	ambush_tests.cpp
+	arsenal_tests.cpp
+	barrel_tests.cpp
+	block_tests.cpp
+	blueprint_tests.cpp
+	editor_tests.cpp
+	daily_tests.cpp
+	decor_tests.cpp
+	prop_tests.cpp
+	reflection_tests.cpp
+	mark_tests.cpp
+	progress_tests.cpp
+	score_tests.cpp
+	language_tests.cpp
+	level_code_tests.cpp
+	level_pack_tests.cpp
+	discovery_tests.cpp
+	light_tests.cpp
+	hearing_tests.cpp
+	talk_tests.cpp
+	cry_tests.cpp
+	thing_sound_tests.cpp
+	fragile_tests.cpp
+	music_tests.cpp
+	sign_tests.cpp
+	flood_tests.cpp
+	trigger_tests.cpp
+	soundscape_tests.cpp
+	video_tests.cpp
+	figure_tests.cpp
+	recording_tests.cpp
+	"${CMAKE_SOURCE_DIR}/src/game/marks.cpp" # solo hace cuentas
+)
+target_link_libraries(mesh_maze_tests PRIVATE mesh_maze_editing mesh_maze_net mesh_maze_shapes mesh_maze_synth mesh_maze_video_file)
+target_include_directories(mesh_maze_tests PRIVATE "${CMAKE_SOURCE_DIR}/third_party" "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_options(mesh_maze_tests PRIVATE ${MESH_MAZE_WARNINGS})
+# Una prueba busca en el código los textos sin traducir.
+target_compile_definitions(mesh_maze_tests PRIVATE MESH_MAZE_SOURCES="${CMAKE_SOURCE_DIR}/src")
+if(MINGW)
+	# Sin DLL de MinGW: se ejecuta igual desde cualquier consola.
+	target_link_options(mesh_maze_tests PRIVATE -static)
+endif()
+add_test(NAME mesh_maze_tests COMMAND mesh_maze_tests)

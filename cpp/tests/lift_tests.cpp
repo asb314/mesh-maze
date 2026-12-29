@@ -1,7 +1,7 @@
 #include "bot.h"
 #include "core/blueprint_text.h"
-#include "core/editor.h"
 #include "core/lift.h"
+#include "editor/editor.h"
 
 #include <doctest/doctest.h>
 

@@ -3,9 +3,9 @@
 #include "core/blueprint_check.h"
 #include "core/blueprint_text.h"
 #include "core/difficulty.h"
-#include "core/editor.h"
 #include "core/progress.h"
 #include "core/thing_sound.h"
+#include "editor/editor.h"
 
 #include <doctest/doctest.h>
 

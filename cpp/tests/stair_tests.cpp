@@ -3,7 +3,6 @@
 
 #include "core/blueprint_text.h"
 #include "core/discovery.h"
-#include "core/editor.h"
 #include "core/guard.h"
 #include "core/hall.h"
 #include "core/movement.h"
@@ -11,6 +10,7 @@
 #include "core/stair.h"
 #include "core/traveler.h"
 #include "core/weapon.h"
+#include "editor/editor.h"
 
 #include <doctest/doctest.h>
 

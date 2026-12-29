@@ -1,8 +1,8 @@
 #include "core/blueprint_text.h"
-#include "core/editor.h"
 #include "core/progress.h"
 #include "core/session.h"
 #include "core/window.h"
+#include "editor/editor.h"
 #include "render/prop_maker.h"
 
 #include <doctest/doctest.h>

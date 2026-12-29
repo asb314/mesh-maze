@@ -10,7 +10,7 @@ namespace {
 Language currentLanguage = Language::English;
 
 // En inglés y en español. Las palabras entre llaves no se traducen: {} es un hueco, y {up}, {map}... son
-// teclas (ver app/gamepad.cpp).
+// teclas (ver game/gamepad.cpp).
 const std::unordered_map<std::string_view, const char*> kSpanish = {
 	// Sueltas
 	{"Yes", "Sí"},

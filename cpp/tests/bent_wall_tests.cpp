@@ -1,11 +1,9 @@
 // Las paredes torcidas: las esquinas de la cuadrícula se apartan de su sitio, y el laberinto sigue siendo el mismo.
 #include "bot.h"
 #include "core/bent_wall.h"
-#include "core/block.h"
 #include "core/blueprint_check.h"
 #include "core/blueprint_text.h"
 #include "core/difficulty.h"
-#include "core/editor.h"
 #include "core/movement.h"
 #include "core/pilot.h"
 #include "core/progress.h"
@@ -13,6 +11,8 @@
 #include "core/recording.h"
 #include "core/stair.h"
 #include "core/weapon.h"
+#include "editor/block.h"
+#include "editor/editor.h"
 
 #include <doctest/doctest.h>
 

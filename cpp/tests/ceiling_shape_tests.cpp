@@ -1,11 +1,11 @@
 // Los techos con forma: vigas, arcos y bóvedas. Solo adornan, y no llegan adonde estén los ojos del jugador.
-#include "core/block.h"
 #include "core/blueprint_text.h"
 #include "core/ceiling_shape.h"
-#include "core/editor.h"
 #include "core/hall.h"
 #include "core/movement.h"
 #include "core/raised_floor.h"
+#include "editor/block.h"
+#include "editor/editor.h"
 #include "render/ceiling_maker.h"
 #include "render/prop_maker.h"
 

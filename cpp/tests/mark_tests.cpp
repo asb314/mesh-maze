@@ -1,5 +1,5 @@
 // Las etiquetas que señalan la salida, a los vigilantes y a las personas con las que se juega.
-#include "app/marks.h"
+#include "game/marks.h"
 
 #include <doctest/doctest.h>
 

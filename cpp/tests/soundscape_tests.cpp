@@ -4,10 +4,10 @@
 #include "audio/noise_maker.h"
 #include "audio/synth.h"
 #include "core/blueprint_text.h"
-#include "core/editor.h"
 #include "core/hearing.h"
 #include "core/progress.h"
 #include "core/session.h"
+#include "editor/editor.h"
 
 #include "doctest/doctest.h"
 

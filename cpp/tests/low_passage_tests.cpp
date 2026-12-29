@@ -4,9 +4,9 @@
 #include "core/blueprint_text.h"
 #include "core/difficulty.h"
 #include "core/discovery.h"
-#include "core/editor.h"
 #include "core/low_passage.h"
 #include "core/pilot.h"
+#include "editor/editor.h"
 
 #include <doctest/doctest.h>
 

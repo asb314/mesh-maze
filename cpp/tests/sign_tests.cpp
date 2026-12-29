@@ -1,9 +1,9 @@
 #include "core/sign.h"
 
-#include "core/block.h"
 #include "core/blueprint_text.h"
-#include "core/editor.h"
 #include "core/session.h"
+#include "editor/block.h"
+#include "editor/editor.h"
 
 #include "doctest/doctest.h"
 

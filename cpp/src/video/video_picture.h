@@ -1,7 +1,7 @@
 #pragma once
 
+#include "base/gl.h"
 #include "render/camera.h"
-#include "render/gl.h"
 
 #include <vector>
 

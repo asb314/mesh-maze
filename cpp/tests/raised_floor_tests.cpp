@@ -1,9 +1,7 @@
 // Los suelos elevados: a un escalón se sube andando y a una tarima, de un salto. Los vigilantes suben a los dos.
-#include "core/block.h"
 #include "core/blueprint_check.h"
 #include "core/blueprint_text.h"
 #include "core/discovery.h"
-#include "core/editor.h"
 #include "core/flood.h"
 #include "core/hall.h"
 #include "core/low_passage.h"
@@ -15,6 +13,8 @@
 #include "core/stair.h"
 #include "core/traveler.h"
 #include "core/weapon.h"
+#include "editor/block.h"
+#include "editor/editor.h"
 
 #include <doctest/doctest.h>
 

@@ -1,10 +1,10 @@
 #include "bot.h"
 #include "core/ambush.h"
-#include "core/trigger.h"
 #include "core/blueprint_check.h"
 #include "core/blueprint_text.h"
 #include "core/difficulty.h"
-#include "core/editor.h"
+#include "core/trigger.h"
+#include "editor/editor.h"
 
 #include <doctest/doctest.h>
 

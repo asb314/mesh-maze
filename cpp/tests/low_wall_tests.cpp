@@ -1,9 +1,7 @@
 // Los muros bajos: se ve y se dispara por encima, nadie los salta y tapan a quien se agacha detrás.
-#include "core/block.h"
 #include "core/blueprint_check.h"
 #include "core/blueprint_text.h"
 #include "core/discovery.h"
-#include "core/editor.h"
 #include "core/flood.h"
 #include "core/guard.h"
 #include "core/hall.h"
@@ -13,6 +11,8 @@
 #include "core/session.h"
 #include "core/weapon.h"
 #include "core/window.h"
+#include "editor/block.h"
+#include "editor/editor.h"
 
 #include <doctest/doctest.h>
 

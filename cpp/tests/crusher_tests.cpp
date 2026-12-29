@@ -1,8 +1,8 @@
 // Las prensas.
 #include "bot.h"
 #include "core/blueprint_text.h"
-#include "core/editor.h"
 #include "core/thing_sound.h"
+#include "editor/editor.h"
 
 #include <doctest/doctest.h>
 

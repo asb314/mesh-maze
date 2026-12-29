@@ -4,8 +4,8 @@
 #include "core/blueprint_text.h"
 #include "core/difficulty.h"
 #include "core/discovery.h"
-#include "core/editor.h"
 #include "core/hoist.h"
+#include "editor/editor.h"
 
 #include <doctest/doctest.h>
 

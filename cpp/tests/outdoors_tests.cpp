@@ -1,8 +1,8 @@
 #include "core/blueprint_text.h"
-#include "core/editor.h"
 #include "core/guard.h"
 #include "core/outdoors.h"
 #include "core/session.h"
+#include "editor/editor.h"
 
 #include <doctest/doctest.h>
 

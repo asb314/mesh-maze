@@ -2,11 +2,11 @@
 #include "core/blueprint_check.h"
 #include "core/blueprint_text.h"
 #include "core/difficulty.h"
-#include "core/editor.h"
 #include "core/fog.h"
 #include "core/gas.h"
 #include "core/hearing.h"
 #include "core/recording.h"
+#include "editor/editor.h"
 
 #include <doctest/doctest.h>
 

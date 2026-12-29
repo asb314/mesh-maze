@@ -1,12 +1,12 @@
 // Las plataformas que van y vienen.
 #include "bot.h"
-#include "core/block.h"
 #include "core/blueprint_check.h"
 #include "core/blueprint_text.h"
 #include "core/difficulty.h"
-#include "core/editor.h"
 #include "core/pilot.h"
 #include "core/raft.h"
+#include "editor/block.h"
+#include "editor/editor.h"
 
 #include <doctest/doctest.h>
 

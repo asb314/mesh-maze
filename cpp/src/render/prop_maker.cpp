@@ -620,7 +620,7 @@ void addFountain(Shape& shape, int variant) {
 	turn(0.167, kBrim, 0.145, kBrim, shade(stone, 1.15));
 	turn(0.145, kBrim, 0.145, kFountainWater[1], shade(stone, 0.6));
 	turn(0.145, kFountainWater[1], 0, kFountainWater[1], kWater);
-	// El chorro. Las gotas que caen por él son cosa de cada instante (app/scene_builder.cpp).
+	// El chorro. Las gotas que caen por él son cosa de cada instante (view/scene_builder.cpp).
 	constexpr int kParts = 5;
 	const auto fall = [&](int part, int side) {
 		const double t = static_cast<double>(part) / kParts;

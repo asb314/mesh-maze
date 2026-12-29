@@ -3,12 +3,12 @@
 #include "core/blueprint_check.h"
 #include "core/blueprint_text.h"
 #include "core/discovery.h"
-#include "core/editor.h"
 #include "core/hall.h"
 #include "core/light.h"
 #include "core/outdoors.h"
 #include "core/session.h"
 #include "core/weapon.h"
+#include "editor/editor.h"
 
 #include <doctest/doctest.h>
 

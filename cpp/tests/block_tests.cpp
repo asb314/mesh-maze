@@ -1,8 +1,8 @@
 #include "core/bent_wall.h"
-#include "core/block.h"
-#include "core/editor.h"
 #include "core/level.h"
 #include "core/random.h"
+#include "editor/block.h"
+#include "editor/editor.h"
 
 #include "doctest/doctest.h"
 

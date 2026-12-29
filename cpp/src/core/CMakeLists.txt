@@ -1,0 +1,89 @@
+# Las reglas del juego, los niveles y sus ficheros. Sin ventana, dibujos ni sonido.
+add_part(mesh_maze_core
+	ambush.cpp
+	arena.cpp
+	arena_drawings.cpp
+	barrel.cpp
+	bent_wall.cpp
+	blueprint.cpp
+	blueprint_check.cpp
+	blueprint_text.cpp
+	cable.cpp
+	ceiling_shape.cpp
+	cell_height.cpp
+	cell_layers.cpp
+	character.cpp
+	cheats.cpp
+	controls.cpp
+	crusher.cpp
+	cry.cpp
+	daily.cpp
+	decor.cpp
+	difficulty.cpp
+	discovery.cpp
+	door.cpp
+	escape.cpp
+	fire.cpp
+	flood.cpp
+	fog.cpp
+	follower.cpp
+	fountain.cpp
+	friend.cpp
+	gas.cpp
+	ghost.cpp
+	guard.cpp
+	hall.cpp
+	handmade_levels.cpp
+	hearing.cpp
+	hoist.cpp
+	horde.cpp
+	language.cpp
+	letters.cpp
+	level.cpp
+	level_code.cpp
+	level_pack.cpp
+	lift.cpp
+	light.cpp
+	lock.cpp
+	low_passage.cpp
+	low_wall.cpp
+	maze.cpp
+	movement.cpp
+	outdoors.cpp
+	pilot.cpp
+	power.cpp
+	progress.cpp
+	prop.cpp
+	raft.cpp
+	raised_floor.cpp
+	random.cpp
+	recording.cpp
+	score.cpp
+	search.cpp
+	secret.cpp
+	security_camera.cpp
+	session.cpp
+	sign.cpp
+	skill.cpp
+	soundscape.cpp
+	spiderling.cpp
+	spot.cpp
+	stair.cpp
+	survivor.cpp
+	talk.cpp
+	teleport.cpp
+	thing_sound.cpp
+	trap.cpp
+	traveler.cpp
+	trigger.cpp
+	water.cpp
+	weapon.cpp
+	window.cpp
+	zip_file.cpp
+)
+find_package(ZLIB REQUIRED) # para comprimir los niveles que se mandan por mensaje
+target_link_libraries(mesh_maze_core PUBLIC $<IF:$<BOOL:${MINGW}>,z,ZLIB::ZLIB>)
+if(NOT MSVC)
+	# Que una suma y una multiplicación no se junten en una sola cuenta: en red, dos ordenadores tienen que dar lo mismo (trig.h).
+	target_compile_options(mesh_maze_core PUBLIC -ffp-contract=off)
+endif()

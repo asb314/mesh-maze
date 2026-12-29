@@ -1,8 +1,8 @@
 #include "render/renderer.h"
 
 #include "core/fog.h"
-#include "render/picture.h"
 #include "render/ceiling_maker.h"
+#include "render/picture.h"
 #include "render/prop_maker.h"
 #include "render/shaders.h"
 #include "render/sprite_files.h"

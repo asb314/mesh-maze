@@ -26,6 +26,9 @@ inline constexpr int kNoiseCount = 11;
 
 const char* nameNoise(Noise noise);
 
+// Lo que se puede poner: un sonido en una celda, el ambiente de una zona u otra música en ella.
+enum class SoundOption { Source, Ambience, Music };
+
 // Un sonido puesto en una celda. No ocupa sitio: puede haber otra cosa en ella.
 struct SoundPlan {
 	Noise noise = Noise::Wind;

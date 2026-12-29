@@ -1,13 +1,13 @@
 #include "bot.h"
 #include "core/arena.h"
-#include "core/block.h"
 #include "core/blueprint_check.h"
 #include "core/blueprint_text.h"
-#include "core/editor.h"
 #include "core/hearing.h"
 #include "core/level.h"
 #include "core/session.h"
 #include "core/trigger.h"
+#include "editor/block.h"
+#include "editor/editor.h"
 
 #include "doctest/doctest.h"
 
