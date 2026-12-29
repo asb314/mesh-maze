@@ -31,6 +31,7 @@ struct Downfall {
 	double yaw = 0;
 	double age = 1e6; // segundos desde entonces
 	bool isAdrift = false; // sin gravedad o bajo el agua: no llega al suelo
+	bool isBurst = false;  // ha reventado: con un cohete, un barril o una prensa
 };
 
 // Lo que es de cada persona que juega: dónde está, cómo se encuentra y lo que lleva encima. Lo demás de Session es del laberinto, y
@@ -74,6 +75,7 @@ struct Player {
 	double choke = 0; // segundos que lleva sin aire desde el último corazón perdido
 	std::array<double, kPowerCount> powerLeft = {};
 	double truce = 0; // segundos que faltan para que otra persona pueda volver a herirla
+	double hurtAge = 1e6; // segundos desde que perdió un corazón; solo para verlo
 	Downfall downfall;
 
 	// En una arena (versus.h y horde.h).

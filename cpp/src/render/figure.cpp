@@ -28,9 +28,6 @@ constexpr double kPowerSize = 0.65;	  // los poderes y las provisiones, respecto
 constexpr double kFaceDistance = 0.25;
 constexpr double kFaceHalf = 0.19;
 constexpr double kFaceHeight = 0.09;
-constexpr double kToppleSeconds = 0.35; // lo que tarda en tumbarse una persona
-constexpr double kToppleAngle = 1.45;	 // y cuánto, en radianes
-constexpr double kBodyShare = 0.6;		 // qué parte del ancho de su dibujo ocupa el cuerpo: tumbada, eso es lo que apoya
 constexpr double kDeathFrame = 0.12; // segundos que dura cada dibujo al caer
 constexpr double kPuffFrame = 0.07;	 // y los de una chispa
 constexpr int kPuffFrames = 4;		 // los de la sangre van detrás, en la misma hoja
@@ -102,7 +99,7 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"monster_brute", 5, 6, 4, 0.88},
 		{"monster_trilobite", 5, 3, 1, 0.8},
 		{"monster_soldier", 5, 8, 6, 0.82},
-		{"character_explorer", 5, 5, 4, 0.7},
+		{"character_explorer", 5, 6, 4, 0.7},
 		{"character_robot", 5, 7, 6, 0.34},
 		{"character_critter", 5, 3, 2, 0.32},
 		{"monster_spider", 5, 8, 6, 0.57},
@@ -132,6 +129,8 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"character_survivor", 5, 5, 4, 0.7},
 		{"monster_flyer", 5, 6, 4, 0.56},
 		{"monster_flyer_death", 6, 1, 0, 0.62},
+		{"character_explorer_death", 7, 1, 0, 0.7},
+		{"character_explorer_burst", 9, 1, 0, 0.7},
 	};
 	static_assert(std::size(kPlans) == kSheetCount);
 	return kPlans[static_cast<int>(sheet)];
@@ -163,8 +162,9 @@ Sheet sheetOf(const Figure& figure) {
 		static_assert(std::size(kMissiles) == kMissileKindCount);
 		return kMissiles[figure.variant];
 	}
-	case FigureKind::Explorer:
 	case FigureKind::Player:
+		return !isDead(figure) ? Sheet::Explorer : figure.isBurst ? Sheet::ExplorerBurst : Sheet::ExplorerDeath;
+	case FigureKind::Explorer:
 	case FigureKind::Ghost:
 		return Sheet::Explorer;
 	case FigureKind::Friend:
@@ -275,22 +275,11 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 	// Un barril entero y una bola ocupan solo la parte de abajo de su dibujo: al flotar, lo que va en medio son ellos.
 	const double middle = isDead(figure) ? height / 2 : figure.kind == FigureKind::Barrel ? kBarrelHeight / 2 : sheet == Sheet::Fireball || sheet == Sheet::PlasmaBolt ? kBallHeight / 2 : figure.kind == FigureKind::Item ? kItemMiddle : height / 2;
 	const Vec3 base = stance.position + Vec3{0, lift, 0} - up * (figure.isFloating ? middle : 0);
-	const bool isToppling = figure.kind == FigureKind::Player && isDead(figure);
-	if (isToppling) {
-		// Gira sobre sus pies, cada vez más deprisa, y acaba tumbada con el medio donde estaba.
-		const double share = std::min(1.0, figure.age / kToppleSeconds);
-		const double angle = (figure.isFloating ? 0.5 : 1) * kToppleAngle * share * share;
-		const Vec3 side = right * std::cos(angle) - up * std::sin(angle);
-		const Vec3 top = up * std::cos(angle) + right * std::sin(angle);
-		const Vec3 foot = base + (Vec3{0, kBodyShare / 2 * height * aspect, 0} - right * (height / 2)) * std::sin(angle);
-		board.corners = cornersOf(foot, side, top, height * aspect, height);
-	} else {
-		board.corners = cornersOf(base, right, up, height * aspect, std::min(height, figure.headroom));
-	}
+	board.corners = cornersOf(base, right, up, height * aspect, std::min(height, figure.headroom));
 	for (Vec3& corner : board.corners) {
 		const Vec3 line = corner - eye;
 		corner = corner - line * std::min(kPull / std::max(length(line), 1e-6), 0.5);
-		if (!figure.isFloating && !isToppling) {
+		if (!figure.isFloating) {
 			corner[1] = std::max(corner[1], base[1]); // desde la planta de abajo, sus pies asomarían por el techo
 		}
 	}

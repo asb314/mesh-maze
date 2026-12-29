@@ -1730,6 +1730,7 @@ void lightOutdoors(Scene& scene, const Session& session) {
 void addPlayers(Scene& scene, const Session& session, double blend) {
 	constexpr double kStrideSpeed = 1.2; // celdas por segundo a las que ya da pasos enteros
 	constexpr double kTooClose = 0.3;	 // al empezar están casi en el mismo sitio, y taparía toda la vista
+	constexpr double kPainSeconds = 0.3;
 	for (int number = 0; number < session.playerCount(); ++number) {
 		const Player& player = session.player(number);
 		const bool isSelf = number == session.watched();
@@ -1750,6 +1751,7 @@ void addPlayers(Scene& scene, const Session& session, double blend) {
 			.isFloating = !session.hasGravity(),
 			.stance = {.position = position, .yaw = player.look.yaw, .walked = player.walked, .stride = std::min(1.0, speed / kStrideSpeed)},
 			.isGesturing = isShooting,
+			.isInPain = player.hurtAge < kPainSeconds,
 			.light = isShooting ? 1 : std::max(roomLightAt(session, player.position), glow),
 			.opacity = isUnseen ? 0.35 : player.shield > 0 ? 0.6 : 1,
 			.headroom = 1 - 0.55 * player.walker.crouch,
@@ -1757,10 +1759,23 @@ void addPlayers(Scene& scene, const Session& session, double blend) {
 	}
 }
 
+// Ese sitio, pero sin acercarse tanto a las paredes de su celda.
+Vec3 clearOfWalls(const Maze& walls, const Vec3& position, double margin) {
+	const int cell = walls.indexAt(position);
+	const Cell corner = walls.cellOf(cell);
+	const auto place = [&](int axis, int before, int after) {
+		const double least = corner[axis] + (walls.hasLink(cell, before) ? 0 : margin);
+		const double most = corner[axis] + 1 - (walls.hasLink(cell, after) ? 0 : margin);
+		return std::clamp(position[axis], least, most);
+	};
+	return {place(0, West, East), position[1], place(2, North, South)};
+}
+
 // Las demás personas, donde acaban de caer: se quedan un momento en el suelo y se borran. Ellas ya están en otro sitio.
 void addDownfalls(Scene& scene, const Session& session) {
-	constexpr double kSeconds = 2.5;
-	constexpr double kFadeSeconds = 0.6;
+	constexpr double kSeconds = 4;
+	constexpr double kFadeSeconds = 0.8;
+	constexpr double kSlideSeconds = 0.4; // quien estaba pegado a una pared cae algo hacia dentro: ocupa más que de pie
 	for (int number = 0; number < session.playerCount(); ++number) {
 		const Downfall& downfall = session.player(number).downfall;
 		if (number == session.watched() || downfall.age > kSeconds) {
@@ -1769,16 +1784,19 @@ void addDownfalls(Scene& scene, const Session& session) {
 		if (session.isVersus() && scene.walls == WallView::Mesh && !isPersonInSight(session.walls(), session.hasGravity(), scene.camera.eye, downfall.body)) {
 			continue; // como de pie (ver addPlayers)
 		}
+		const Vec3 clear = clearOfWalls(session.walls(), downfall.body, downfall.isBurst ? 0.36 : 0.26);
+		const Vec3 body = downfall.body + (clear - downfall.body) * std::min(1.0, downfall.age / kSlideSeconds);
 		scene.figures.push_back({
 			.kind = FigureKind::Player,
 			.variant = number + 1,
 			.isFloating = downfall.isAdrift,
-			.stance = {.position = downfall.body, .yaw = downfall.yaw},
+			.stance = {.position = body, .yaw = downfall.yaw},
+			.isBurst = downfall.isBurst,
 			.light = std::max(roomLightAt(session, downfall.body), 0.12),
 			.opacity = std::min(1.0, (kSeconds - downfall.age) / kFadeSeconds),
 			.age = downfall.age,
 		});
-		if (downfall.age < kImpactSeconds) {
+		if (!downfall.isBurst && downfall.age < kImpactSeconds) { // el dibujo de reventar ya lleva la suya
 			scene.figures.push_back({
 				.kind = FigureKind::Impact,
 				.variant = 1,

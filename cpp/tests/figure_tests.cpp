@@ -154,8 +154,8 @@ TEST_CASE("Una figura a la que dan enseña el dolor, y muerta cae y se queda en 
 		}
 	}
 	// Los inofensivos no se quejan: no tienen ese dibujo.
-	Figure explorer{.kind = FigureKind::Explorer, .isInPain = true};
-	CHECK(placeBoard(explorer, 1, {0, 0, 3}, {}, 0).row == 0);
+	Figure robot{.kind = FigureKind::Robot, .isInPain = true};
+	CHECK(placeBoard(robot, 1, {0, 0, 3}, {}, 0).row == 0);
 }
 
 TEST_CASE("El arma en la mano sale del borde de abajo, y al disparar pasa sus dibujos y vuelve al primero") {

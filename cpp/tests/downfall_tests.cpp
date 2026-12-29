@@ -4,6 +4,8 @@
 #include "core/session.h"
 #include "game/wound_pulse.h"
 #include "render/figure.h"
+#include "render/picture.h"
+#include "render/sprite_files.h"
 
 #include <doctest/doctest.h>
 
@@ -97,31 +99,76 @@ TEST_CASE("Solo está malherido quien pierde corazones y no le queda más que un
 	CHECK_FALSE(session.isBadlyWounded()); // vuelve con todos
 }
 
-TEST_CASE("Una persona que cae se tumba de lado sobre sus pies, sin hundirse ni salirse de su celda") {
-	constexpr double kAspect = 60.0 / 57;
+TEST_CASE("Con un barril o una prensa se revienta; con lo demás, no") {
+	Blueprint plan = createCorridor();
+	plan.crushers[5] = true;
+	Session session(plan, 2);
+	session.watch(0);
+	REQUIRE(Bot(session).goTo(5));
+	for (int frame = 0; frame < 1200 && session.timesCaught() == 0; ++frame) {
+		session.step({0.001, 0, false, false}, kFrame);
+	}
+	REQUIRE(session.timesCaught() == 1);
+	CHECK(session.player(0).downfall.isBurst);
+
+	plan.crushers[5] = false;
+	plan.guards = {{8, Patrol::Still}};
+	Session other(plan);
+	walkUntilCaught(other);
+	CHECK_FALSE(other.player(0).downfall.isBurst);
+}
+
+TEST_CASE("Quien pierde un corazón se duele un momento, y quien muere no vuelve doliéndose") {
+	Blueprint plan = createCorridor();
+	plan.guards = {{8, Patrol::Still, {}, GuardKind::Spider}};
+	Session session(plan);
+	REQUIRE(Bot(session).goTo(5));
+	CHECK(session.player(0).hurtAge > 1000);
+	int hearts = session.hearts();
+	for (int frame = 0; frame < 3600 && session.timesCaught() == 0; ++frame) {
+		session.step({0.001, 0, false, false}, kFrame);
+		if (session.hearts() < hearts) {
+			CHECK(session.player(0).hurtAge < 2 * kFrame);
+		}
+		hearts = session.hearts();
+	}
+	REQUIRE(session.timesCaught() == 1);
+	CHECK(session.player(0).hurtAge > 1000);
+}
+
+TEST_CASE("Una persona que muere pasa por todos sus dibujos, acaba en el suelo y ocupa poco más que de pie") {
 	Figure figure{.kind = FigureKind::Player, .variant = 1};
 	figure.stance.position = {0.5, 0.5, 0.5};
-	// El medio de su cuerpo, a esa altura. Lo que asoma por los lados del dibujo es transparente.
-	const auto middleOf = [&](double age, const Vec3& eye) {
-		figure.age = age;
-		Vec3 middle = {0, 0, 0};
-		for (const Vec3& corner : placeBoard(figure, kAspect, eye, {}, 0).corners) {
-			CHECK(corner[1] < 0.98);
-			CHECK(std::hypot(corner[0] - 0.5, corner[2] - 0.5) < 0.72);
-			middle = middle + corner * 0.25;
+	const Vec3 eye = {0.5, 0.55, 2.5};
+	CHECK(sheetOf(figure) == Sheet::Explorer);
+	figure.isInPain = true;
+	CHECK(placeBoard(figure, 1, eye, {}, 0).row == planOf(Sheet::Explorer).steps + 1);
+	for (const bool isBurst : {false, true}) {
+		CAPTURE(isBurst);
+		figure.isBurst = isBurst;
+		figure.age = 0;
+		const Sheet sheet = sheetOf(figure);
+		CHECK(sheet == (isBurst ? Sheet::ExplorerBurst : Sheet::ExplorerDeath));
+		const SheetPlan& plan = planOf(sheet);
+		const Picture picture = readPng(findSpriteFile(plan.file));
+		const double aspect = static_cast<double>(picture.width) / plan.columns / (static_cast<double>(picture.height) / plan.rows);
+		CHECK(plan.height * aspect / 2 < (isBurst ? 0.36 : 0.26)); // lo que se aparta de las paredes (ver addDownfalls)
+		int previous = 0;
+		for (; figure.age < 4; figure.age += 0.05) {
+			const Board board = placeBoard(figure, aspect, eye, {}, 0);
+			CHECK((board.column == previous || board.column == previous + 1));
+			CHECK(board.row == 0);
+			previous = board.column;
 		}
-		return middle;
-	};
-	for (int step = 0; step < 16; ++step) {
-		const double angle = step * std::numbers::pi / 8;
-		const Vec3 eye = Vec3{0.5, 0.55, 0.5} + Vec3{std::sin(angle), 0, std::cos(angle)} * 2;
-		const Vec3 standing = middleOf(-1, eye);
-		CHECK(length(middleOf(0, eye) - standing) < 0.01);
-		const Vec3 lying = middleOf(2, eye);
-		CHECK(lying[1] < standing[1] - 0.05);
-		CHECK(lying[1] > 0.2); // lo que mide su cuerpo hacia cada lado
-		CHECK(middleOf(0.2, eye)[1] > lying[1]);
-		CHECK(std::hypot(lying[0] - 0.5, lying[2] - 0.5) < 0.15);
+		CHECK(previous == plan.columns - 1);
+		// En el último dibujo ya no hay nada de la mitad para arriba: está en el suelo.
+		int highest = picture.height;
+		for (int y = picture.height - 1; y >= 0; --y) {
+			for (int x = picture.width / plan.columns * previous; x < picture.width; ++x) {
+				highest = picture.at(x, y)[3] > 127 ? y : highest;
+			}
+		}
+		CHECK(highest > picture.height / 2);
 	}
 }
 

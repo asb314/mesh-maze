@@ -174,6 +174,7 @@ TEST_CASE("Al jugador le quita dos corazones de cerca y uno de lejos; sin ningun
 	wait(session, kFuseSeconds + 0.02); // y ahora, el segundo
 	CHECK(countEvents(session.takeEvents(), GameEvent::BlownUp) == 1);
 	CHECK(session.timesCaught() == 1);
+	CHECK(session.player(0).downfall.isBurst);
 	CHECK(session.currentCell() == session.maze().start);
 	CHECK(session.hearts() == kHearts);
 	CHECK(session.weapon()); // el arma la conserva

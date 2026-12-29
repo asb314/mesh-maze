@@ -6,7 +6,7 @@ Necesita Pillow. Solo hace falta para cambiar de criaturas o de armas: las lámi
 Cada lámina es una rejilla de celdas iguales.
 - Las de las criaturas: a lo ancho, vistas desde cinco lados: de frente, giradas 45°, de lado (mirando a la izquierda),
   casi de espaldas y de espaldas; los otros tres lados son los mismos, en espejo. De arriba abajo, los pasos al andar, el
-  gesto y, en las que se pueden matar, el dolor. Sus pies están en medio del borde de abajo.
+  gesto y, en las que se pueden herir, el dolor. Sus pies están en medio del borde de abajo.
 - Las demás son una sola fila: cómo cae una criatura, lo que hay por el suelo, las chispas o un arma en la mano.
 """
 
@@ -26,7 +26,7 @@ CAST = {
 	"monster_brute": ("boss", "abcd" "e" "h"),
 	"monster_trilobite": ("head", "a" "d" "e"),
 	"monster_soldier": ("skel", "abcdef" "h" "l"),
-	"character_explorer": ("play", "abcd" "e"),
+	"character_explorer": ("play", "abcd" "e" "g"),
 	"character_robot": ("bspi", "abcdef" "a"),
 	"character_critter": ("skul", "ab" "c"),
 	"monster_spider": ("spid", "abcdef" "h" "i"),
@@ -40,7 +40,7 @@ CAST = {
 DRESSED = {"character_survivor"}
 STANDING = 56  # lo que mide de alto quien está de pie
 SIDES = "12345"
-# Cómo caen las que se pueden matar: los fotogramas y lo más ancho que puede ser uno, para que quepa en el pasillo.
+# Cómo caen las que pueden morir: los fotogramas y lo más ancho que puede ser uno, para que quepa en el pasillo.
 DEATHS = {
 	"monster_serpent_death": ("troo", "ijklm", 80),
 	"monster_worm_death": ("sarg", "ijklmn", 80),
@@ -51,6 +51,8 @@ DEATHS = {
 	"monster_colossus_death": ("cybr", "hijklmnop", 112),
 	"monster_wraith_death": ("vile", "rstuvwxyz", 86),
 	"monster_flyer_death": ("pain", "hijklm", 91),
+	"character_explorer_death": ("play", "hijklmn", 80),
+	"character_explorer_burst": ("play", "opqrstuvw", 80),  # con un cohete, un barril o una prensa
 }
 # Dibujos sueltos: lo que se coge, en el orden de ItemKind (core/weapon.h) y sin lo que se dibuja aparte; los de una chispa y los de la sangre; un
 # barril, con sus luces encendidas y apagadas, y cómo explota; y una bola de fuego, volando y al reventar.

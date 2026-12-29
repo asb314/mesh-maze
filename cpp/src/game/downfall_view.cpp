@@ -25,6 +25,7 @@ void DownfallView::start(const Scene& scene, const Downfall& downfall, double se
 	m_from = scene.camera;
 	m_floor = downfall.body[1] - 0.5;
 	m_isAdrift = downfall.isAdrift;
+	m_isBurst = downfall.isBurst;
 	m_age = 0;
 	m_length = seconds;
 	m_scene.flash = 0;
@@ -75,6 +76,7 @@ void DownfallView::place() {
 	for (Figure& figure : m_scene.reflectedFigures) {
 		if (figure.kind == FigureKind::Player) {
 			figure.age = m_age; // en un espejo también cae
+			figure.isBurst = m_isBurst;
 		}
 	}
 }

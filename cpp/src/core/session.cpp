@@ -500,6 +500,7 @@ void Session::stepAll(std::span<const PlayerInput> inputs, double seconds) {
 		player.drawAge += seconds;
 		player.reload = std::max(0.0, player.reload - seconds);
 		player.truce = std::max(0.0, player.truce - seconds);
+		player.hurtAge += seconds;
 		player.downfall.age += seconds;
 	}
 	for (Impact& impact : m_impacts) {
@@ -611,6 +612,7 @@ void Session::stepGuards(double seconds) {
 			if (me().hearts > bite) {
 				// Pica y se queda un momento quieta: da tiempo a escapar.
 				me().hearts -= bite;
+				me().hurtAge = 0;
 				me().mercy = isHorde() ? kMercySeconds : 0;
 				m_wasHurt = true;
 				tell(kind == GuardKind::Spider ? GameEvent::Bitten : kind == GuardKind::Wraith ? GameEvent::Clawed : kind == GuardKind::Flyer ? GameEvent::Gnawed : kind == GuardKind::Boss ? GameEvent::Mauled : GameEvent::Struck);
@@ -1116,8 +1118,9 @@ bool Session::isByPlatform() const {
 
 void Session::sendToStart(GameEvent reason) {
 	if (reason != GameEvent::TimeOut) { // al acabarse el tiempo vuelven todos, pero nadie cae
-		me().downfall = {bodyAt(1), me().look.yaw, 0, !hasGravity() || isInWater()};
+		me().downfall = {bodyAt(1), me().look.yaw, 0, !hasGravity() || isInWater(), reason == GameEvent::BlownUp || reason == GameEvent::Crushed};
 	}
+	me().hurtAge = 1e6;
 	// De vuelta al principio, sin mover a los demás. Los cristales, lo explorado y el reloj se quedan como estaban.
 	if (isArena()) {
 		isHorde() ? dropOut(reason) : fall(reason);
@@ -1732,6 +1735,7 @@ void Session::explode(const Vec3& position, int culprit, ItemKind weapon) {
 // Con el último, vuelve al principio.
 void Session::loseHearts(int count, GameEvent reason, GameEvent lastReason) {
 	me().hearts -= count;
+	me().hurtAge = 0;
 	m_wasHurt = true;
 	if (me().hearts > 0) {
 		tell(reason);

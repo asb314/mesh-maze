@@ -31,6 +31,7 @@ struct Figure {
 	Stance stance = {};
 	bool isGesturing = false; // un vigilante que acaba de ver al jugador, un explorador que señala...
 	bool isInPain = false;	  // le acaban de dar
+	bool isBurst = false;	  // una persona que ha muerto reventada
 	double light = 1;		  // la que hay donde está
 	double opacity = 1;		  // menos de 1, se ve a través
 	double headroom = 1;	  // el hueco que tiene, desde el suelo: en un pasadizo bajo va encogida
@@ -38,7 +39,7 @@ struct Figure {
 	// (arriba), y `yaw`, lo inclinada que va.
 	bool isOnFace = false;
 	// Segundos que lleva muerta, desde que saltó la chispa, desde la explosión o desde el último disparo. Una criatura viva,
-	// un barril entero y una bola de fuego que vuela, menos de 0. Una persona que ha caído no tiene dibujos de caer: se tumba de lado.
+	// un barril entero y una bola de fuego que vuela, menos de 0.
 	double age = -1;
 };
 
@@ -55,9 +56,9 @@ enum class Sheet {
 	Serpent, Worm, Brute, Trilobite, Soldier, Explorer, Robot, Critter, Spider, Friend,
 	SerpentDeath, WormDeath, BruteDeath, TrilobiteDeath, SoldierDeath, SpiderDeath,
 	Items, Impacts, Barrel, Fireball, Pistol, Shotgun, Colossus, ColossusDeath, Axe, Plasma, Launcher, PlasmaBolt, Rocket,
-	Wraith, WraithDeath, Bottle, Survivor, Flyer, FlyerDeath,
+	Wraith, WraithDeath, Bottle, Survivor, Flyer, FlyerDeath, ExplorerDeath, ExplorerBurst,
 };
-inline constexpr int kSheetCount = 35;
+inline constexpr int kSheetCount = 37;
 struct SheetPlan {
 	const char* file;
 	int columns;

@@ -1190,7 +1190,9 @@ The bites are in `src/core/session.cpp`, and how the little ones move, in `src/c
   were floating or under water, you only drift. It takes one second, and any key skips it.
 - When you play alone the maze waits meanwhile, clock included. It changes nothing in the rules, so the [recordings](#recordings) you had are still good,
   and they show it too.
-- [In company](#playing-together) the others see you fall where you were, and you lie there for a moment. The game does not wait for you.
+- [In company](#playing-together) the others see you wince when something takes a heart from you. If you die, they see you drop to your knees and
+  collapse where you were, and you lie there for a few seconds. A rocket, a barrel or a [crusher](#crushers) blows you to pieces, as in DOOM. The
+  game does not wait for you.
 
 ### Weapons
 
@@ -1327,7 +1329,8 @@ creature drawn from eight sides. The drawings are not the ones from DOOM, which 
 They are in `assets/sprites`, and go inside the program when you build it. The name of each file starts with what it is:
 
 - `monster_`: a guard or a spider, like `monster_soldier.png`; with `_death` at the end, how it falls.
-- `character_`: the explorer, the robot, the critter, the friend and the people to rescue.
+- `character_`: the explorer, the robot, the critter, the friend and the people to rescue. The explorer is also the one that
+  [plays with you](#playing-together), and that is why it has a `_death`, and a `_burst` for when something blows it up.
 - `weapon_`: a weapon in your hand.
 - `shot_`: what flies: a fireball, plasma, a rocket or a bottle.
 - `barrel.png` is the barrel and its explosion; `items.png`, everything you pick up; and `impacts.png`, sparks and blood.

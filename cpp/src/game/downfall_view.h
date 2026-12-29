@@ -26,6 +26,7 @@ private:
 	Camera m_from;
 	double m_floor = 0;
 	bool m_isAdrift = false; // flotando, o bajo el agua: se inclina sin llegar al suelo
+	bool m_isBurst = false;
 	double m_age = 0;
 	double m_length = 0;
 
