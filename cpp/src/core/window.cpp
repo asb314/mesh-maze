@@ -45,7 +45,7 @@ bool fitsWindow(const Blueprint& blueprint, int cell, int direction) {
 	const Maze& maze = blueprint.layout;
 	const WindowPlan place = windowAt(maze, cell, direction);
 	const bool isLadder = blueprint.gravity && place.direction == East && maze.hasLink(place.cell, Up) && !blueprint.hasHoist(place.cell);
-	if (axisOf(direction) == 1 || maze.hasLink(cell, direction) || isLadder || maze.opensHall(cell, direction)) {
+	if (axisOf(direction) == 1 || maze.hasLink(cell, direction) || isLadder || maze.opensHall(cell, direction) || maze.hasLowWall(cell, direction)) {
 		return false;
 	}
 	const int beyond = maze.neighborOf(cell, direction);

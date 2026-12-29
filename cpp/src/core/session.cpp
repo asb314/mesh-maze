@@ -11,6 +11,7 @@
 #include "core/gas.h"
 #include "core/hall.h"
 #include "core/low_passage.h"
+#include "core/low_wall.h"
 #include "core/power.h"
 #include "core/search.h"
 #include "core/trig.h"
@@ -1349,8 +1350,12 @@ int Session::sightHere() const {
 	return isCrouched() ? (sight + 1) / 2 : sight; // agachado, desde la mitad de lejos
 }
 
-// Y a cuántas lo ve quien está en ese punto: con niebla en medio, menos.
+// Y a cuántas lo ve quien está en ese punto: con niebla en medio, menos; y agachado detrás de un muro bajo, a ninguna.
 int Session::sightFrom(const Vec3& position) const {
+	constexpr double kOverhead = 0.7; // una cámara, desde el techo, sí mira por encima
+	if (isCrouched() && position[1] - std::floor(position[1]) < kOverhead && isBehindLowWall(m_layout, m_layout.indexAt(position), me().cell)) {
+		return -1;
+	}
 	const int sight = sightHere();
 	return isFogBetween(m_now, m_maze.indexAt(position), me().cell) ? std::min(sight, kFogSight) : sight;
 }

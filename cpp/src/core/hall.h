@@ -14,7 +14,7 @@ bool fitsHall(const Blueprint& blueprint, int cell);
 
 void setHall(Maze& maze, int cell, bool isHall);
 
-// Abre el hueco de en medio a los voladores. `skies` es por donde van.
+// Abre a los voladores el hueco de en medio, y lo de encima de los muros bajos. `skies` es por donde van.
 void openHalls(Maze& skies, const Blueprint& blueprint);
 
 } // namespace meshmaze

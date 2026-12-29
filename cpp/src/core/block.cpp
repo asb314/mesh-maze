@@ -124,6 +124,9 @@ void transfer(const Blueprint& from, Blueprint& to, const Placement& place) {
 				continue; // da a una celda que no va: ese paso se queda como esté
 			}
 			resetPassage(to, cells[cell], place.directions[direction], maze.hasLink(cell, direction));
+			if (maze.hasLowWall(cell, direction) && !to.layout.hasLink(cells[cell], place.directions[direction])) {
+				setLowWall(to.layout, cells[cell], place.directions[direction], true);
+			}
 		}
 	}
 	for (const DoorPlan& door : from.doors) {

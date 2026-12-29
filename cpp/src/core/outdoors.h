@@ -19,8 +19,8 @@ enum class Space {
 std::vector<Space> spacesOf(const Maze& layout, const std::vector<Material>& materials);
 bool hasOutdoors(const std::vector<Material>& materials);
 
-// Los lados por los que se ve el aire libre, o el hueco de una sala alta (hall.h), para Maze::airs: por ahí se ve y se dispara, pero no se
-// pasa. Vacío, si no hay ni una cosa ni otra.
+// Los lados por los que se ve el aire libre, el hueco de una sala alta (hall.h) o lo que hay tras un muro bajo (low_wall.h), para Maze::airs: por ahí
+// se ve y se dispara, pero no se pasa. Vacío, si no hay nada de eso.
 std::vector<std::uint8_t> listAirs(const Maze& layout, const std::vector<Material>& materials);
 
 bool isAirAt(const Maze& layout, const std::vector<Material>& materials, int cell, int direction); // uno solo: ahí no hay pared
@@ -29,12 +29,13 @@ bool isAirAt(const Maze& layout, const std::vector<Material>& materials, int cel
 std::vector<Panel> listOutdoorWalls(const Maze& layout, const std::vector<Panel>& panels, const std::vector<Material>& materials);
 
 // Donde se acaba una celda al aire libre en la que se puede estar: una valla en el campo y almenas en una azotea, también si al lado hay campo. Y
-// donde se acaba una galería, en una sala alta: esas son siempre como las de una azotea.
+// donde se acaba una galería, en una sala alta: esas son siempre como las de una azotea. Y los muros bajos, cada uno una sola vez.
 struct Railing {
 	int cell = 0;
 	int direction = East;
 	bool isBattlement = false; // o barandilla, según de qué sea
 	Material material = Material::Castle; // el de las almenas
+	bool isLowWall = false; // si es de Field, un seto bajo
 };
 std::vector<Railing> listRailings(const Maze& layout, const std::vector<Material>& materials);
 Panel lowWallAt(const Maze& layout, const Railing& railing); // el murete de unas almenas: una pared cortada a la altura de kRailHeight

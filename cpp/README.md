@@ -294,7 +294,7 @@ one is built around one idea:
 | L10M04 · The city museum | when you take the [idol](#the-idol-and-the-escape), the alarm goes off and [walls come down](#triggers) in the entrance and on the way to the stairs. There is another way out, over the roof, and you can get it ready before you touch anything |
 | L10M05 · The ocean liner | the sea comes in from the bottom of the ship and [rises](#triggers), 20 seconds for each deck. The watertight doors close in front of you, so you go around, wade, and in the end swim |
 | L10M06 · The flooded mine | the key is at the bottom of a mine full of water. Two pumps [make it go down](#triggers), each with its lever, and open the way to the next. When you take the key, they stop, and the water comes back |
-| L10M07 · The theater | the exit is on the other side of the stage. The [spotlights](#triggers) come on where you are and go off behind you, with a [shooter](#shooters-and-hunters) among the seats. The key is under the stage, and so is a [wraith](#wraiths). From the [balcony](#tall-rooms) you see it all |
+| L10M07 · The theater | the exit is on the other side of the stage. The [spotlights](#triggers) come on where you are and go off behind you, with a [shooter](#shooters-and-hunters) among the seats: [crouch behind them](#low-walls). The key is under the stage, and so is a [wraith](#wraiths). From the [balcony](#tall-rooms) you see it all |
 | L10M08 · The hospital | closed for years, and at night. Each thing you take turns the lights off in a part of it, and there is somebody in there. The last lever, in the basement, starts the generator: the lights flicker, and the mortuary opens |
 | L10M09 · The space station | [outer space](#outdoors), without gravity. A shower of meteors closes the way to the engines, so you go around on the outside, along the hull. When the pod has power there is a short way back, and somebody comes through it |
 | L10M10 · The fortress | the end of the campaign, with a bit of everything: the gate closes behind you, a pump [empties](#triggers) the cistern where the key is, and [the colossus](#the-colossus) waits at the bottom of a pit. You leave through a [low passage](#crouching-and-low-passages) that it does not fit in, and from the other side you can flood the pit |
@@ -576,7 +576,7 @@ the maze is 2D.
 | `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
 | `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend), someone to [rescue](#people-to-rescue), a [security camera](#security-cameras), a [gas mask](#toxic-gas) or a [broken cable](#broken-cables): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss, wraith or flyer; explorers, robots and critters: adds or drags one | removes it |
-| `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, another one for a [timed](#timed-doors) lever, another one for a [target](#targets), and another one back. With "no key", "secret", "cracked" and "ambush", as many as you like. "Window" and "no glass" put a window, also in the outer walls, and "nail trap", a [nail trap](#nail-traps), which shoots from that wall towards the cell you click; the dashed line shows where the nails go | removes it; where there was a secret, a cracked one or an ambush, it leaves the wall |
+| `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, another one for a [timed](#timed-doors) lever, another one for a [target](#targets), and another one back. With "no key", "secret", "cracked" and "ambush", as many as you like. "Window" and "no glass" put a window, also in the outer walls; "low wall", a [low wall](#low-walls); and "nail trap", a [nail trap](#nail-traps), which shoots from that wall towards the cell you click; the dashed line shows where the nails go | removes it; where there was a secret, a cracked one or an ambush, it leaves the wall |
 | `8` | Walls, outdoors | what the walls of that cell are made of, or "Field" and "Open air", to take it [outdoors](#outdoors); also by dragging | makes them plain |
 | `9` | Objects | puts one against the wall you click next to; on one already there, changes the model | removes it |
 | `0` | Light | lit, dim, dark, [flickering](#failing-lamps), [fog](#fog) or [toxic gas](#toxic-gas) of one of three colors; also by dragging. With "Flashlight", the cell where the player finds it. Lamps and sconces, as the objects: on, off or [loose](#loose-lamps) | lit; removes the fog, the gas, the flashlight or the lamp |
@@ -801,6 +801,7 @@ floor 2
 - `%`: a cracked wall. The same goes for it, and it needs a rocket launcher in the level, or a barrel in
   one of the two cells it separates or in the next one.
 - `&`: an [ambush](#ambushes), also in the gap of a wall. The nearest thing to take opens it, or its [trigger](#triggers) if it has one; put a guard behind.
+- `_`: a [low wall](#low-walls), in place of a wall: `+-_-+`, or `_` instead of `|`.
 - `=`: a window, and `:`, one without glass, in place of a wall: `+-=-+`, or `=` instead of `|`. In the outer walls they show
   the landscape.
 - `<` `>` `v`, and `^` in the gap of a wall: a [nail trap](#nail-traps), and the way it shoots. In the outer walls, inwards.
@@ -1671,6 +1672,23 @@ made by the generator, in L3M07, from L4M05 to L5M09, in L6M01, from L6M06 to L6
   lights a little the cells with a window to the outside: there the guards see you from further away.
 
 Where they go in random mazes is in `src/core/window.cpp`; the landscape, in `kLandscape` (`src/render/shaders.h`).
+
+### Low walls
+
+Some walls are cut at the height of your waist: you see and shoot over them. The rows of seats in L10M07 are like that, and you can put them in the
+editor.
+
+- **The guards see you over them too, unless you crouch**: whoever crouches behind a low wall is out of sight for anyone on the other side, on the same floor.
+  A camera on the ceiling still sees you.
+- Shots and balls of fire go over them, and an explosion reaches the other side.
+- Nobody jumps over them. Only [the flyers](#flyers) go past, through the air.
+- In a field, they are low hedges. When the [water rises](#triggers), it goes over them.
+- On the map they are thin, sand-colored lines.
+
+In the editor, choose "low wall" in the tool `7` and click near a side of the cell. It needs gravity and two cells you can stand in, and it does not fit beside
+stairs, the shaft of a freight lift, a crusher, a low passage or water up to the ceiling, nor in the outer walls. Removing it leaves a whole wall.
+
+Where they fit, and who they hide, is in `src/core/low_wall.cpp`. Random mazes do not have them.
 
 ### Outdoors
 

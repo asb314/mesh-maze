@@ -325,6 +325,9 @@ void PlanView::drawWalls(Canvas& canvas, const Maze& maze, int floor, const Mark
 				}
 				if (maze.hasLink(maze.indexOf(cell), direction)) {
 					canvas.fillRect(sideOf(cell, direction, 1, 1), palette::kPlanOpen);
+				} else if (isKnown && maze.hasLowWall(maze.indexOf(cell), direction)) {
+					canvas.fillRect(sideOf(cell, direction, 1, 1), palette::kPlanOpen);
+					canvas.fillRect(sideOf(cell, direction, 0.86f, thickness), toRgba(palette::kLowWall, 1));
 				} else {
 					canvas.fillRect(sideOf(cell, direction, length, thickness), isKnown ? palette::kPlanWall : toRgba(palette::kUnseen, 1.5f));
 				}

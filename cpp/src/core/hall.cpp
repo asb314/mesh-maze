@@ -28,6 +28,13 @@ void setHall(Maze& maze, int cell, bool isHall) {
 
 void openHalls(Maze& skies, const Blueprint& blueprint) {
 	const Maze& layout = blueprint.layout;
+	for (int cell = 0; cell < layout.cellCount() && !layout.lowWalls.empty(); ++cell) {
+		for (const int direction : {East, South}) {
+			if (layout.hasLowWall(cell, direction)) {
+				setLink(skies, cell, direction, true);
+			}
+		}
+	}
 	for (int cell = 0; cell < layout.cellCount() && !layout.halls.empty(); ++cell) {
 		for (const int direction : {East, Up, South}) {
 			// Por encima de la barandilla de una escalera, no: van a la altura de sus peldaños.

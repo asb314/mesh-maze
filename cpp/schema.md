@@ -43,6 +43,7 @@ cpp/
 | `secret.h` | `Secret`: una puerta secreta durante la partida, y cómo se reparten solas (`placeSecrets`) |
 | `ambush.h` | Las emboscadas: qué abre cada una (`triggerOf`) y cómo se reparten solas, con su vigilante (`placeAmbushes`) |
 | `barrel.h` | `Barrel`: un barril que explota durante la partida, a qué celdas llega (`listBlastCells`), en qué esquina se pone (`standInCorner`, que también usan las palancas), y cómo se reparten solos, con la pared agrietada que tiran (`placeBarrels`) |
+| `low_wall.h` | los muros bajos: dónde caben (`fitsLowWall`) y si tapan a quien se agacha detrás (`isBehindLowWall`) |
 | `window.h` | `Window`: una ventana durante la partida, qué cielo se ve por ella (`skyOf`), dónde caben y cómo se reparten solas (`placeWindows`) |
 | `trap.h` | `Trap` y `Volley`: un lanzaclavos durante la partida y una salva suya, por dónde pasa (`listTrapLine`), dónde caben y cómo se reparten solos (`placeTraps`). Los mueve `Session::stepTraps` |
 | `crusher.h` | `Crusher`: una prensa durante la partida (`height`, `secondsLeft`), dónde cabe y cómo se reparten solas (`placeCrushers`). Las mueve `Session::stepCrushers` |
@@ -343,6 +344,8 @@ cpp/
   ha bebido de ella. La piedra se dibuja con los objetos (`buildProps`), y el agua que cae, en cada instante (`addFountains`).
 - `Blueprint::burning` dice en qué celdas quema el suelo. El calor lo lleva `Session::touchFire`, y el dibujo del suelo
   sale del mismo sitio que el resplandor de las lámparas (`findGlows`).
+- Los muros bajos van en `Maze::lowWalls`, un bit por lado, como los pasos: `setLowWall` los pone y `setLink` los quita. Lo demás lo hace el aire, como en
+  una sala alta: `listAirs` los añade a `Maze::airs` y `listRailings` da su murete. `Session::sightFrom` es quien esconde al que se agacha detrás.
 - Las ventanas van en `Blueprint::windows`, dichas siempre desde el mismo lado (`windowAt`), como las puertas. `openWindows`
   las apunta en `Maze::windows`, que solo se rellena en `walls()` y al dibujar: así, quien busca caminos no se entera de
   que existen, y la vista (`canSee`, `Discovery::look`) y las balas (`traceShot`) sí. Si al otro lado no se puede estar,

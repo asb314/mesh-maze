@@ -54,6 +54,7 @@ add_library(mesh_maze_core STATIC
 	src/core/escape.cpp
 	src/core/crusher.cpp
 	src/core/low_passage.cpp
+	src/core/low_wall.cpp
 	src/core/cable.cpp
 	src/core/fire.cpp
 	src/core/flood.cpp
@@ -157,6 +158,7 @@ add_executable(mesh_maze_tests
 	tests/escape_tests.cpp
 	tests/crusher_tests.cpp
 	tests/low_passage_tests.cpp
+	tests/low_wall_tests.cpp
 	tests/cable_tests.cpp
 	tests/current_tests.cpp
 	tests/fire_tests.cpp

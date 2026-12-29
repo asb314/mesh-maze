@@ -342,6 +342,10 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"An ambush! A wall is opening", "¡Una emboscada! Se abre una pared"},
 	{"window", "ventana"},
 	{"no glass", "sin vidrio"},
+	{"low wall", "muro bajo"},
+	{"Click near a side of the cell: a low wall, to see and shoot over it and to crouch behind it. It needs gravity · Right button: a whole wall", "Clic junto a un lado de la celda: un muro bajo, para ver y disparar por encima y agacharse detrás. Necesita gravedad · Botón derecho: pared entera"},
+	{"a low wall can't be an outer wall", "un muro bajo no puede ser una pared de fuera"},
+	{"a low wall needs gravity, and two cells you can stand in, with no stairs, lift shaft, crusher, low ceiling or deep water", "un muro bajo necesita gravedad y dos celdas en las que se pueda estar, sin escaleras, hueco de montacargas, prensa, techo bajo ni agua hasta arriba"},
 
 	// De qué son las paredes
 	{"Plain", "Lisa"},

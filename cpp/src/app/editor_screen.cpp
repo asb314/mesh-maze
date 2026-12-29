@@ -378,7 +378,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		}
 	} else if (m_editor.tool == Tool::Lock) {
 		for (int color = 0; color < kLockOptionCount; ++color) {
-			const char* others[] = {tr("no key"), tr("secret"), tr("cracked"), tr("ambush"), tr("window"), tr("no glass"), tr("nail trap")};
+			const char* others[] = {tr("no key"), tr("secret"), tr("cracked"), tr("ambush"), tr("window"), tr("no glass"), tr("low wall"), tr("nail trap")};
 			static_assert(kMaxDoors + std::size(others) == kLockOptionCount);
 			const char* name = color < kMaxDoors ? nameLock(color) : others[color - kMaxDoors];
 			addSample(name, palette::lockRgba(color), m_editor.lock == color, [this, color] { m_editor.lock = color; });
@@ -1581,6 +1581,9 @@ std::string EditorScreen::helpText() const {
 	}
 	if (m_editor.tool == Tool::Lock && m_editor.lock == kAmbushColor) {
 		return tr("Click near a side of the cell: a wall that opens when the player takes the nearest thing · Right button: remove");
+	}
+	if (m_editor.tool == Tool::Lock && m_editor.lock == kLowWallColor) {
+		return tr("Click near a side of the cell: a low wall, to see and shoot over it and to crouch behind it. It needs gravity · Right button: a whole wall");
 	}
 	if (m_editor.tool == Tool::Lock && m_editor.lock == kTrapColor) {
 		return tr("Click near a side of the cell: from that wall, nails sweep the whole corridor every so often · Right button: remove");

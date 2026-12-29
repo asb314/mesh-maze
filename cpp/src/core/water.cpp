@@ -73,7 +73,7 @@ int findSpill(const Blueprint& blueprint) {
 	const Maze& maze = blueprint.layout;
 	for (int cell = 0; cell < maze.cellCount() && blueprint.gravity; ++cell) {
 		for (const int direction : {East, West, Down, South, North}) {
-			if (isDeep(blueprint.waters[cell]) && maze.hasLink(cell, direction) && !isDeep(blueprint.waters[maze.neighborOf(cell, direction)])) {
+			if (isDeep(blueprint.waters[cell]) && (maze.hasLink(cell, direction) || maze.hasLowWall(cell, direction)) && !isDeep(blueprint.waters[maze.neighborOf(cell, direction)])) {
 				return cell;
 			}
 		}

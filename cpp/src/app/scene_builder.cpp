@@ -806,7 +806,7 @@ void addLooseLamps(Scene& scene, const Session& session) {
 		}
 		int ways = 0;
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
-			const bool isWay = walls.hasLink(cell, direction) && (!(session.hasGravity() && axisOf(direction) == 1) || walls.isStairWay(cell, direction));
+			const bool isWay = (walls.hasLink(cell, direction) && (!(session.hasGravity() && axisOf(direction) == 1) || walls.isStairWay(cell, direction))) || walls.hasLowWall(cell, direction);
 			ways |= isWay ? 1 << direction : 0;
 		}
 		scene.looseLamps.push_back({cell, center, loosePowerAt(session.age(), cell), ways});

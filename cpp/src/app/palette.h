@@ -82,6 +82,7 @@ inline constexpr Color3 kOpenWindow = {0.42f, 0.55f, 0.95f}; // y sin él
 
 inline constexpr Color3 kTrap = {1.0f, 0.95f, 0.62f}; // un lanzaclavos, en el mapa
 inline constexpr Color3 kCrusher = {1.0f, 0.76f, 0.08f}; // las franjas de una prensa, con las negras, y su hierro
+inline constexpr Color3 kLowWall = {0.7f, 0.66f, 0.52f}; // y un muro bajo
 inline constexpr Color3 kLow = {0.55f, 0.75f, 0.45f}; // un pasadizo bajo, en los planos y en el mapa
 inline constexpr Color3 kHall = {0.55f, 0.6f, 1.0f}; // y lo alto de una sala
 inline constexpr Color3 kStair = {0.95f, 0.72f, 0.45f}; // y una escalera de peldaños
@@ -102,7 +103,7 @@ inline constexpr Color3 kTrapGlow = {1.0f, 0.42f, 0.1f};
 inline constexpr Color3 kNail = {0.86f, 0.88f, 0.92f};
 
 inline constexpr Rgba lockRgba(int lock) { // también vale con kNoColor y los que siguen (editor.h)
-	const Color3 others[] = {kPlainDoor, kSecret, kCrack, kAmbush, kGlass, kOpenWindow, kTrap};
+	const Color3 others[] = {kPlainDoor, kSecret, kCrack, kAmbush, kGlass, kOpenWindow, kLowWall, kTrap};
 	const Color3& color = lock < kMaxDoors ? kLocks[lock] : others[lock - kMaxDoors];
 	return {color[0], color[1], color[2]};
 }

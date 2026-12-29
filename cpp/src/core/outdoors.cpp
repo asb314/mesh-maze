@@ -75,14 +75,14 @@ bool hasOutdoors(const std::vector<Material>& materials) {
 }
 
 std::vector<std::uint8_t> listAirs(const Maze& layout, const std::vector<Material>& materials) {
-	if (!hasOutdoors(materials) && layout.halls.empty()) {
+	if (!hasOutdoors(materials) && layout.halls.empty() && layout.lowWalls.empty()) {
 		return {};
 	}
 	const std::vector<Space> spaces = spacesOf(layout, materials);
 	std::vector<std::uint8_t> airs(layout.links.size(), 0);
 	for (int cell = 0; cell < layout.cellCount(); ++cell) {
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
-			airs[cell] |= static_cast<std::uint8_t>(isAir(layout, spaces, materials, cell, direction) || layout.opensHall(cell, direction) ? 1 << direction : 0);
+			airs[cell] |= static_cast<std::uint8_t>(isAir(layout, spaces, materials, cell, direction) || layout.opensHall(cell, direction) || layout.hasLowWall(cell, direction) ? 1 << direction : 0);
 		}
 	}
 	return airs;
@@ -121,7 +121,7 @@ std::vector<Panel> listOutdoorWalls(const Maze& layout, const std::vector<Panel>
 
 std::vector<Railing> listRailings(const Maze& layout, const std::vector<Material>& materials) {
 	std::vector<Railing> railings;
-	if (!hasOutdoors(materials) && layout.halls.empty()) {
+	if (!hasOutdoors(materials) && layout.halls.empty() && layout.lowWalls.empty()) {
 		return railings;
 	}
 	const std::vector<Space> spaces = spacesOf(layout, materials);
@@ -138,6 +138,10 @@ std::vector<Railing> listRailings(const Maze& layout, const std::vector<Material
 				railings.push_back({cell, direction, !isField, materialUnder(layout, materials, cell)});
 			} else if (layout.isInUse(cell) && layout.opensHall(cell, direction)) {
 				railings.push_back({cell, direction, true, materials[cell]});
+			} else if (signOf(direction) > 0 && layout.hasLowWall(cell, direction)) {
+				const bool isHedge = isField && materials[beyond] == Material::Field;
+				const int owner = spaces[cell] != Space::Inside && spaces[beyond] == Space::Inside ? beyond : cell; // el de una fachada es del edificio
+				railings.push_back({cell, direction, true, isHedge ? Material::Field : spaces[owner] == Space::Inside ? materials[owner] : materialUnder(layout, materials, owner), true});
 			}
 		}
 	}

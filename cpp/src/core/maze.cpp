@@ -82,10 +82,11 @@ bool isAnySide(const Maze& maze, int axis, int plane, Cell cell, Condition condi
 	return false;
 }
 
-// ¿Se llega a ver ese panel? Desde una celda en la que se puede estar, o desde lo alto de una sala; y no si es justo el hueco de la sala.
+// ¿Se llega a ver ese panel? Desde una celda en la que se puede estar, o desde lo alto de una sala; y no si es justo el hueco de la sala, ni si es un
+// muro bajo, que se dibuja aparte.
 bool isShown(const Maze& maze, int axis, int plane, const Cell& cell) {
 	return isAnySide(maze, axis, plane, cell, [&](int index, int) { return maze.isInUse(index) || maze.isHollow(index); }) &&
-		   !isAnySide(maze, axis, plane, cell, [&](int index, int direction) { return maze.opensHall(index, direction); });
+		   !isAnySide(maze, axis, plane, cell, [&](int index, int direction) { return maze.opensHall(index, direction) || maze.hasLowWall(index, direction); });
 }
 
 bool hasWindow(const Maze& maze, int axis, int plane, const Cell& cell) {
@@ -279,6 +280,24 @@ void setLink(Maze& maze, int cell, int direction, bool isOpen) {
 	} else {
 		maze.links[cell] &= static_cast<std::uint8_t>(~here);
 		maze.links[neighbor] &= static_cast<std::uint8_t>(~there);
+	}
+	if (!maze.lowWalls.empty()) {
+		setLowWall(maze, cell, direction, false);
+	}
+}
+
+void setLowWall(Maze& maze, int cell, int direction, bool isLowWall) {
+	if (isLowWall) {
+		maze.lowWalls.resize(maze.links.size(), 0);
+	} else if (maze.lowWalls.empty()) {
+		return;
+	}
+	for (const auto& [side, way] : {std::pair{cell, direction}, {maze.neighborOf(cell, direction), oppositeOf(direction)}}) {
+		const auto bit = static_cast<std::uint8_t>(1 << way);
+		maze.lowWalls[side] = static_cast<std::uint8_t>(isLowWall ? maze.lowWalls[side] | bit : maze.lowWalls[side] & ~bit);
+	}
+	if (std::all_of(maze.lowWalls.begin(), maze.lowWalls.end(), [](std::uint8_t sides) { return sides == 0; })) {
+		maze.lowWalls.clear(); // así dos laberintos sin ninguno son iguales
 	}
 }
 

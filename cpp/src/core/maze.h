@@ -43,6 +43,8 @@ struct Maze {
 	std::vector<std::uint8_t> windows;
 	// Y con los lados que dan al aire libre, sin nada que tape la vista. Casi siempre está vacío (ver listAirs, en outdoors.h).
 	std::vector<std::uint8_t> airs;
+	// Y con los lados que son un muro bajo (low_wall.h). Vacío, si no hay ninguno.
+	std::vector<std::uint8_t> lowWalls;
 	// Y con los teletransportes: a qué celda lleva cada una, o -1. Casi siempre está vacío: solo lo llevan los laberintos con
 	// los que se buscan caminos para el jugador (ver openTeleports, en teleport.h).
 	std::vector<int> jumps;
@@ -85,6 +87,7 @@ struct Maze {
 	int neighborOf(int index, int direction) const;
 	bool hasWindow(int index, int direction) const { return !windows.empty() && (windows[index] >> direction & 1) != 0; }
 	bool hasAir(int index, int direction) const { return !airs.empty() && (airs[index] >> direction & 1) != 0; }
+	bool hasLowWall(int index, int direction) const { return !lowWalls.empty() && (lowWalls[index] >> direction & 1) != 0; }
 	// ¿Se ve y se dispara por ese punto de ese lado, aunque no se pase? Por una ventana, o al aire libre, por encima de la valla.
 	bool isOpenAt(int index, int direction, const Vec3& point) const;
 	// La celda que se ve por la ventana de ese lado o al aire libre, o -1 si no se ve ninguna o da afuera.
@@ -159,7 +162,7 @@ inline constexpr double kWindowFrom = 0.24;
 inline constexpr double kWindowTo = 0.76;
 inline constexpr double kWindowLow = 0.36;
 inline constexpr double kWindowHigh = 0.84;
-// Lo que miden la valla del campo y el murete de las almenas: por encima se ve y se dispara.
+// Lo que miden la valla del campo, el murete de las almenas y un muro bajo: por encima se ve y se dispara.
 inline constexpr double kRailHeight = 0.3;
 // ¿Está ese punto de una pared, que mira al eje `axis`, en el hueco?
 inline bool isInWindow(const Vec3& point, int axis) {
@@ -210,6 +213,9 @@ void openLoops(Maze& maze, int count, const std::string& seed);
 
 // Abre o cierra un paso, por sus dos lados.
 void setLink(Maze& maze, int cell, int direction, bool isOpen);
+
+// Pone un muro bajo donde hay pared, o la deja entera otra vez, por sus dos lados. setLink también lo quita: deja un paso o una pared entera.
+void setLowWall(Maze& maze, int cell, int direction, bool isLowWall);
 
 // Cierra todos los pasos de una celda.
 void sealCell(Maze& maze, int cell);

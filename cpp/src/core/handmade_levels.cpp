@@ -14554,6 +14554,7 @@ const char* const kTheaterDrawing = R"(mesh-maze 1
 # ? a secret door: it looks like a wall until someone pushes it.
 # & an ambush: a wall that opens by itself when the player takes the nearest thing. Put a guard behind it.
 # = a window, : a window without glass. They also go in the outer walls, to look at the landscape.
+# _ a low wall: you see and shoot over it, and whoever crouches behind it is covered.
 # shooter 1: like guard 1, but it throws balls of fire from afar.
 # wraith 1: like guard 1, but it can only be seen in the mirrors and the puddles.
 # levers: the keys that are levers: pulling one opens its door from afar.
@@ -14627,13 +14628,13 @@ floor 2
 |   |       &       |       |       |       |       &       C   |
 +   +---+   +   +   +   +   +   +   +   +   +   +   +   +   +   +
 |   |       |               |               |       |   |   |   |
-+   +   +   +---+-:-+-:-+-:-+-:-+-:-+-:-+-:-+-:-+---+   +   +   +
++   +   +   +---+-_-+-_-+-_-+-_-+-_-+-_-+-_-+-_-+---+   +   +   +
 |   |   |   |                     2                 |       |   |
-+   +   +---+   +-:-+-:-+-:-+   +-:-+-:-+-:-+-:-+---+   +---+   +
++   +   +---+   +-_-+-_-+-_-+   +-_-+-_-+-_-+-_-+---+   +---+   +
 |   |       |           |                           |   |   |   |
-+   +   +   +---+-:-+-:-+-:-+   +-:-+-:-+-:-+-:-+   +   +   +   +
++   +   +   +---+-_-+-_-+-_-+   +-_-+-_-+-_-+-_-+   +   +   +   +
 |   =       D                           |     1     |  ^    =   |
-+   +   +   +   +-:-+-:-+-:-+   +-:-+-:-+-:-+-:-+   +   +   +---+
++   +   +   +   +-_-+-_-+-_-+   +-_-+-_-+-_-+-_-+   +   +   +---+
 |   |       |                       |               |       |   |
 +   +---+---+---+---+-D-+---+---+---+---+-D-+---+---+---+---+---+
 |   |   |       D       |   |       |   |       D    P  =   |   |

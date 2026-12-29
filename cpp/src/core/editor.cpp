@@ -11,6 +11,7 @@
 #include "core/security_camera.h"
 #include "core/lift.h"
 #include "core/low_passage.h"
+#include "core/low_wall.h"
 #include "core/outdoors.h"
 #include "core/raft.h"
 #include "core/teleport.h"
@@ -37,7 +38,7 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 		return -1;
 	}
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.gases[cell] != after.gases[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell] || before.lows[cell] != after.lows[cell] || before.layout.isHall(cell) != maze.isHall(cell) || before.layout.stairAt(cell) != maze.stairAt(cell) || before.layout.isRamp(cell) != maze.isRamp(cell) || before.tunes[cell] != after.tunes[cell] || before.ambiences[cell] != after.ambiences[cell]) {
+		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.gases[cell] != after.gases[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell] || before.lows[cell] != after.lows[cell] || before.layout.isHall(cell) != maze.isHall(cell) || before.layout.stairAt(cell) != maze.stairAt(cell) || before.layout.isRamp(cell) != maze.isRamp(cell) || (before.layout.hasLowWall(cell, East) != maze.hasLowWall(cell, East)) || (before.layout.hasLowWall(cell, South) != maze.hasLowWall(cell, South)) || before.tunes[cell] != after.tunes[cell] || before.ambiences[cell] != after.ambiences[cell]) {
 			return cell;
 		}
 	}
@@ -166,6 +167,15 @@ bool fitsHere(const Blueprint& plan, const Prop& other) {
 	return !findSign(plan, other.cell, other.wall) && fitsProp(plan.layout, other, listAirs(plan.layout, plan.materials)) && !plan.findWindow(other.cell, other.wall) && !plan.findTrap(other.cell, other.wall);
 }
 
+// El plano con una pared entera en ese lado, para saber qué cabría en ella.
+Blueprint wallUp(const Blueprint& plan, const Spot& spot) {
+	Blueprint walled = plan;
+	if (plan.layout.neighborOf(spot.cell, spot.direction) >= 0) {
+		setLink(walled.layout, spot.cell, spot.direction, false);
+	}
+	return walled;
+}
+
 // Quita lo que ya no cabe donde está, después de cualquier cambio.
 void dropMisfits(Blueprint& plan) {
 	// Lo primero: de las escaleras y las salas altas depende lo que cabe alrededor. Al quitar una escalera puede sobrar la que iba a su lado.
@@ -178,6 +188,13 @@ void dropMisfits(Blueprint& plan) {
 	for (int cell = 0; cell < plan.layout.cellCount() && !plan.layout.halls.empty(); ++cell) {
 		if (plan.layout.isHall(cell) && !fitsHall(plan, cell)) {
 			setHall(plan.layout, cell, false);
+		}
+	}
+	for (int cell = 0; cell < plan.layout.cellCount() && !plan.layout.lowWalls.empty(); ++cell) {
+		for (const int direction : {East, South}) {
+			if (plan.layout.hasLowWall(cell, direction) && !fitsLowWall(plan, cell, direction)) {
+				setLowWall(plan.layout, cell, direction, false);
+			}
 		}
 	}
 	std::erase_if(plan.windows, [&](const WindowPlan& other) { return !fitsWindow(plan, other.cell, other.direction); });
@@ -844,6 +861,10 @@ void Editor::applyLock(const Spot& spot) {
 		applyTrap(spot);
 		return;
 	}
+	if (m_isErasing ? plan.layout.hasLowWall(spot.cell, spot.direction) : lock == kLowWallColor) {
+		applyLowWall(spot);
+		return;
+	}
 	if (m_isErasing ? plan.findWindow(spot.cell, spot.direction) != nullptr : lock >= kGlassColor) {
 		applyWindow(spot);
 		return;
@@ -880,14 +901,31 @@ void Editor::applyWindow(const Spot& spot) {
 		std::erase_if(plan.windows, isHere);
 		return;
 	}
-	Blueprint walled = plan; // para saber si cabe cuando ya no haya paso
-	if (plan.layout.hasLink(spot.cell, spot.direction)) {
-		setLink(walled.layout, spot.cell, spot.direction, false);
-	}
-	if (fitsWindow(walled, spot.cell, spot.direction)) {
+	if (fitsWindow(wallUp(plan, spot), spot.cell, spot.direction)) {
 		std::erase_if(plan.windows, isHere);
 		setPassage(spot.cell, spot.direction, false);
 		plan.windows.push_back(window);
+	}
+}
+
+// Un muro bajo, en una pared o donde había un paso, una puerta, una ventana o un lanzaclavos. Al quitarlo queda la pared entera.
+void Editor::applyLowWall(const Spot& spot) {
+	Blueprint& plan = m_blueprint;
+	if (m_isErasing) {
+		setLowWall(plan.layout, spot.cell, spot.direction, false);
+		return;
+	}
+	Blueprint walled = wallUp(plan, spot);
+	const WindowPlan window = windowAt(plan.layout, spot.cell, spot.direction);
+	std::erase_if(walled.windows, [&](const WindowPlan& other) { return other.cell == window.cell && other.direction == window.direction; });
+	if (const TrapPlan* trap = walled.findTrap(spot.cell, spot.direction)) {
+		walled.traps.erase(walled.traps.begin() + (trap - walled.traps.data()));
+	}
+	if (fitsLowWall(walled, spot.cell, spot.direction)) {
+		setPassage(spot.cell, spot.direction, false);
+		plan.windows = walled.windows;
+		plan.traps = walled.traps;
+		setLowWall(plan.layout, spot.cell, spot.direction, true);
 	}
 }
 
@@ -903,11 +941,8 @@ void Editor::applyTrap(const Spot& spot) {
 		removeOld();
 		return;
 	}
-	Blueprint walled = plan; // para saber si cabe cuando ya no haya paso
+	Blueprint walled = wallUp(plan, spot);
 	walled.windows.clear();
-	if (plan.layout.hasLink(spot.cell, spot.direction)) {
-		setLink(walled.layout, spot.cell, spot.direction, false);
-	}
 	if (fitsTrap(walled, spot.cell, oppositeOf(spot.direction))) {
 		removeOld();
 		const WindowPlan window = windowAt(plan.layout, spot.cell, spot.direction);
@@ -1405,6 +1440,12 @@ void Editor::resize(const Cell& size) {
 			const bool isOpen = near == cell && from.hasLink(from.indexOf(cell), direction);
 			if (isOpen && to.neighborOf(index, direction) >= 0) {
 				setLink(to, index, direction, true);
+			}
+		}
+		for (const int direction : {East, South}) {
+			const bool isLowWall = near == cell && from.hasLowWall(from.indexOf(cell), direction);
+			if (isLowWall && to.neighborOf(index, direction) >= 0) {
+				setLowWall(to, index, direction, true);
 			}
 		}
 		plan.burning[index] = near == cell && old.burning[from.indexOf(near)];

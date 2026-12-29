@@ -14,6 +14,7 @@
 #include "core/letters.h"
 #include "core/lift.h"
 #include "core/low_passage.h"
+#include "core/low_wall.h"
 #include "core/raft.h"
 #include "core/teleport.h"
 #include "core/trap.h"
@@ -45,6 +46,7 @@ constexpr const char* kSecretLegend = "# ? a secret door: it looks like a wall u
 constexpr const char* kCrackLegend = "# % a cracked wall: a barrel exploding next to it brings it down.\n";
 constexpr const char* kAmbushLegend = "# & an ambush: a wall that opens by itself when the player takes the nearest thing. Put a guard behind it.\n";
 constexpr const char* kWindowLegend = "# = a window, : a window without glass. They also go in the outer walls, to look at the landscape.\n";
+constexpr const char* kLowWallLegend = "# _ a low wall: you see and shoot over it, and whoever crouches behind it is covered.\n";
 constexpr const char* kCastleLegend = "# walls: also C castle, F field (outdoors, with hedges; where there is no way in, trees) and A open air (a roof to walk on, or just air).\n";
 constexpr const char* kTrapLegend = "# < > ^ v in a wall: a nail trap, and where it shoots.\n";
 constexpr const char* kSecretExitLegend = "# e another exit, a secret one: hide it well.\n";
@@ -167,6 +169,7 @@ constexpr char kLift = 'L'; // en el sitio de la subida
 constexpr char kHoist = 'h'; // también
 constexpr char kGlassWindow = '=';
 constexpr char kOpenWindow = ':';
+constexpr char kLowWall = '_';
 constexpr char kTrapLetters[] = {'>', '<', '\0', '\0', 'v', '^'}; // hacia dónde dispara, en el orden de Direction
 
 constexpr char kMaterialLetters[] = {'.', 'B', 'S', 'M', 'W', 'T', '\n', 'C', 'F', 'A'}; // en el orden de Material; Mixed no sale en los dibujos, y ahí va algo que no se puede escribir
@@ -192,6 +195,9 @@ char doorLetter(const Blueprint& blueprint, int cell, int direction) {
 char sideLetter(const Blueprint& blueprint, int cell, int direction) {
 	if (const TrapPlan* trap = blueprint.findTrap(cell, direction)) {
 		return kTrapLetters[trap->direction];
+	}
+	if (blueprint.layout.hasLowWall(cell, direction)) {
+		return kLowWall;
 	}
 	const WindowPlan* window = blueprint.findWindow(cell, direction);
 	return window ? window->hasGlass ? kGlassWindow : kOpenWindow : doorLetter(blueprint, cell, direction);
@@ -586,6 +592,10 @@ void Reader::readSide(char letter, int cell, int direction, int line) {
 			fail(line, tr("a window doesn't fit there: the ladder is against that wall"));
 		}
 		blueprint.windows.push_back(windowAt(blueprint.layout, cell, direction, letter == kGlassWindow));
+	} else if (letter == kLowWall && !isBorder) {
+		setLowWall(blueprint.layout, cell, direction, true); // si cabe, se mira al final
+	} else if (letter == kLowWall) {
+		fail(line, tr("a low wall can't be an outer wall"));
 	} else if (const int shot = trapDirection(letter); shot >= 0) {
 		// Dispara hacia dentro, o hacia la celda de detrás de esa pared.
 		const int owner = shot == oppositeOf(direction) ? cell : shot == direction ? blueprint.layout.neighborOf(cell, direction) : -1;
@@ -611,7 +621,7 @@ void Reader::readSide(char letter, int cell, int direction, int line) {
 void Reader::checkWalls(const Line& walls) const {
 	for (std::size_t i = 0; i < walls.text.size(); ++i) {
 		const char letter = walls.text[i];
-		const bool isMark = isDoor(letter) || letter == kGlassWindow || letter == kOpenWindow || trapDirection(letter) >= 0 || letter == '*' || letter == '!' || std::isalnum(static_cast<unsigned char>(letter));
+		const bool isMark = isDoor(letter) || letter == kGlassWindow || letter == kOpenWindow || letter == kLowWall || trapDirection(letter) >= 0 || letter == '*' || letter == '!' || std::isalnum(static_cast<unsigned char>(letter));
 		if (isMark && i % kCellWidth != kCellWidth / 2) {
 			fail(walls.number, tr("'{}' is out of place: it goes in the middle of the wall", letter));
 		}
@@ -1131,6 +1141,13 @@ void Reader::checkPlaces() const {
 			fail(lineOf(blueprint.layout.isRamp(cell) ? ramps : stairs, cell), tr("stairs and ramps need gravity, a way in at the bottom, a way up and a way out at the top, and no other. Nothing else can be in their two cells, nor guards or nails cross them"));
 		}
 	}
+	for (int cell = 0; cell < blueprint.layout.cellCount(); ++cell) {
+		for (const int direction : {East, South}) {
+			if (blueprint.layout.hasLowWall(cell, direction) && !fitsLowWall(blueprint, cell, direction)) {
+				fail(lineOf(floors, cell), tr("a low wall needs gravity, and two cells you can stand in, with no stairs, lift shaft, crusher, low ceiling or deep water"));
+			}
+		}
+	}
 	for (const ItemPlan& item : blueprint.items) {
 		if (item.kind == ItemKind::Fountain && wallOfFountain(blueprint, item.cell) < 0) {
 			fail(lineOf(floors, item.cell), tr("a fountain needs a wall to hang on, and can't be under water"));
@@ -1295,7 +1312,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 		return std::any_of(blueprint.doors.begin(), blueprint.doors.end(), [&](const DoorPlan& door) { return door.isSecret && door.isCracked == isCracked && door.isAmbush == isAmbush; });
 	};
 	text << (hasPlainDoors ? kDoorLegend : "") << (hasWall(false, false) ? kSecretLegend : "") << (hasWall(true, false) ? kCrackLegend : "") << (hasWall(false, true) ? kAmbushLegend : "");
-	text << (blueprint.windows.empty() ? "" : kWindowLegend) << (blueprint.traps.empty() ? "" : kTrapLegend) << (blueprint.hasGuard(GuardKind::Spider) ? kSpiderLegend : "") << (blueprint.hasGuard(GuardKind::Shooter) ? kShooterLegend : "") << (blueprint.hasGuard(GuardKind::Hunter) ? kHunterLegend : "") << (blueprint.hasGuard(GuardKind::Boss) ? kBossLegend : "") << (blueprint.hasGuard(GuardKind::Wraith) ? kWraithLegend : "") << (blueprint.hasGuard(GuardKind::Flyer) ? kFlyerLegend : "") << (blueprint.flashlight >= 0 ? kFlashlightLegend : "") << (blueprint.secretExit >= 0 ? kSecretExitLegend : "");
+	text << (blueprint.windows.empty() ? "" : kWindowLegend) << (blueprint.layout.lowWalls.empty() ? "" : kLowWallLegend) << (blueprint.traps.empty() ? "" : kTrapLegend) << (blueprint.hasGuard(GuardKind::Spider) ? kSpiderLegend : "") << (blueprint.hasGuard(GuardKind::Shooter) ? kShooterLegend : "") << (blueprint.hasGuard(GuardKind::Hunter) ? kHunterLegend : "") << (blueprint.hasGuard(GuardKind::Boss) ? kBossLegend : "") << (blueprint.hasGuard(GuardKind::Wraith) ? kWraithLegend : "") << (blueprint.hasGuard(GuardKind::Flyer) ? kFlyerLegend : "") << (blueprint.flashlight >= 0 ? kFlashlightLegend : "") << (blueprint.secretExit >= 0 ? kSecretExitLegend : "");
 	const auto listLevers = [&](bool LockPlan::*mark) {
 		std::string levers;
 		for (int color = 0; color < kMaxDoors; ++color) {

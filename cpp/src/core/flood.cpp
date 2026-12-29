@@ -40,7 +40,7 @@ std::vector<std::vector<int>> listFlood(const Blueprint& blueprint, int cell) {
 	soak(cell);
 	for (std::size_t i = 0; i < pool.size(); ++i) {
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
-			soak(maze.hasLink(pool[i], direction) ? maze.neighborOf(pool[i], direction) : -1);
+			soak(maze.hasLink(pool[i], direction) || maze.hasLowWall(pool[i], direction) ? maze.neighborOf(pool[i], direction) : -1);
 		}
 	}
 	std::erase_if(floors, [](const std::vector<int>& floor) { return floor.empty(); });
