@@ -37,7 +37,7 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 		return -1;
 	}
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.gases[cell] != after.gases[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell] || before.lows[cell] != after.lows[cell] || before.layout.isHall(cell) != maze.isHall(cell) || before.layout.stairAt(cell) != maze.stairAt(cell) || before.tunes[cell] != after.tunes[cell] || before.ambiences[cell] != after.ambiences[cell]) {
+		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.gases[cell] != after.gases[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell] || before.lows[cell] != after.lows[cell] || before.layout.isHall(cell) != maze.isHall(cell) || before.layout.stairAt(cell) != maze.stairAt(cell) || before.layout.isRamp(cell) != maze.isRamp(cell) || before.tunes[cell] != after.tunes[cell] || before.ambiences[cell] != after.ambiences[cell]) {
 			return cell;
 		}
 	}
@@ -571,8 +571,8 @@ void Editor::applyRaft(int cell) {
 	plan.rafts.push_back(*chosen);
 }
 
-// Una escalera de peldaños, hacia el primer lado en el que quepa: mejor, si sigue a otra que tenga al lado, si ya se llega a su entrada y si arriba
-// hay algo. Otro clic la gira.
+// Una escalera de peldaños, o una rampa, hacia el primer lado en el que quepa: mejor, si sigue a otra que tenga al lado, si ya se llega a su entrada y si arriba
+// hay algo. Otro clic la gira; y si era de las otras, la cambia por una de estas.
 void Editor::applyStair(int cell) {
 	Blueprint& plan = m_blueprint;
 	const int foot = plan.layout.isStairwell(cell) ? plan.layout.neighborOf(cell, Down) : cell; // también vale señalar su hueco
@@ -588,6 +588,11 @@ void Editor::applyStair(int cell) {
 	if (above < 0 || (old >= 0 && m_hasMoved)) {
 		return; // al arrastrar por encima se queda como está
 	}
+	const bool isRamp = way == kRampWay;
+	if (old >= 0 && plan.layout.isRamp(foot) != isRamp) {
+		remakeStair(plan.layout, foot, isRamp);
+		return;
+	}
 	constexpr int kTurns[] = {North, East, South, West};
 	const auto worth = [&](int way) {
 		if (old >= 0) { // las siguientes, por orden
@@ -599,7 +604,7 @@ void Editor::applyStair(int cell) {
 		const int landing = maze.neighborOf(above, way);
 		const bool isBeside = std::any_of(std::begin(kTurns), std::end(kTurns), [&](int side) {
 			const int beside = axisOf(side) != axisOf(way) ? maze.neighborOf(foot, side) : -1;
-			return beside >= 0 && maze.stairAt(beside) == way;
+			return beside >= 0 && maze.stairAt(beside) == way && maze.isRamp(beside) == isRamp;
 		});
 		return 8 * isBeside + 4 * maze.hasLink(foot, oppositeOf(way)) + 2 * (landing >= 0 && maze.isInUse(landing)) + (entry >= 0 && maze.isInUse(entry));
 	};
@@ -607,7 +612,7 @@ void Editor::applyStair(int cell) {
 	std::stable_sort(ways.begin(), ways.end(), [&](int one, int other) { return worth(one) > worth(other); });
 	const Blueprint before = plan;
 	for (const int way : ways) {
-		if (way == old || !buildStair(plan.layout, foot, way)) {
+		if (way == old || !buildStair(plan.layout, foot, way, isRamp)) {
 			continue;
 		}
 		std::erase(plan.lifts, foot);
@@ -654,7 +659,7 @@ void Editor::applyWay(int cell) {
 		plan.lows[cell] = !m_isErasing && fitsLow(plan, cell);
 	} else if (way == kHallWay) {
 		setHall(plan.layout, cell, !m_isErasing && fitsHall(plan, cell));
-	} else if (way == kStairWay) {
+	} else if (way == kStairWay || way == kRampWay) {
 		applyStair(cell);
 	} else if (way == kHoistWay) {
 		applyHoist(cell);
@@ -1408,7 +1413,7 @@ void Editor::resize(const Cell& size) {
 		plan.crushers[index] = near == cell && old.crushers[from.indexOf(near)];
 		plan.lows[index] = near == cell && old.lows[from.indexOf(near)];
 		setHall(to, index, near == cell && from.isHall(from.indexOf(near)));
-		setStair(to, index, near == cell ? from.stairAt(from.indexOf(near)) : -1);
+		setStair(to, index, near == cell ? from.stairAt(from.indexOf(near)) : -1, from.isRamp(from.indexOf(near)));
 	}
 	to.start = moveInside(from.start);
 	to.exit = moveInside(from.exit);

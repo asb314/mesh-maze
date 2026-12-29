@@ -92,7 +92,7 @@ cpp/
 | `player.h` | `Player`: lo que es de quien juega: dónde está, cómo se mueve, cómo se encuentra (corazones, calor, aire, poderes) y lo que lleva |
 | `trig.h` | seno, coseno y arco tangente propios: dan lo mismo en cualquier ordenador, y por eso las reglas del juego no usan los de `<cmath>` |
 | `game_event.h` | `GameEvent`: lo que acaba de pasar, para que la app lo haga sonar o lo cuente |
-| `stair.h` | Las escaleras de peldaños: dónde caben (`fitsStair`), cómo se marcan en `Maze::stairs` con sus pasos (`buildStair`) y los paneles con los que se dibujan (`listStairPanels`) |
+| `stair.h` | Las escaleras de peldaños y las rampas: dónde caben (`fitsStair`), cómo se marcan en `Maze::stairs` con sus pasos (`buildStair`), cómo se cambia una por otra (`remakeStair`) y los paneles con los que se dibujan (`listStairPanels`) |
 | `session.h` | `Session`: una partida, con un `Player` por persona y lo que es del laberinto: cristales, llaves, puertas, secretos, ventanas, vigilantes, arañas, personajes, barriles, reloj, pista, estrellas y medallas (`challenges`, los retos que hay; `medals`, los que no ha perdido) |
 | `versus.h` | cómo juegan varias personas (`PartyMode`), las reglas que elige quien crea la partida (`PartyRules`, que también lleva el fuego amigo y las oleadas), las caídas (`Fall`) y lo que tarda en volver cada cosa (`secondsToReturn`) |
 | `horde.h` | aguantar oleadas: quiénes vienen en cada una (`listWave`), cuántos a la vez, qué puntos dan y cómo se prepara la arena (`planOfHorde`). En `horde.cpp` está también lo que hace la `Session` |
@@ -249,7 +249,8 @@ cpp/
 - `Blueprint::hardFalls`: caer desde muy alto duele. `Player::peak` guarda lo más alto que han estado los pies desde que dejaron el
   suelo o la escalera, y `Session::land` mira cuánto ha caído al llegar abajo.
 - `Maze::stairs` dice en qué celdas hay una escalera de peldaños y hacia dónde sube. Ocupa esa celda y la de encima, que es su hueco, sin suelo. Para
-	andar no son peldaños, sino una rampa (`slopeAt`), y lo que va de celda en celda pasa por el centro de esa rampa (`middleOf`).
+	andar no son peldaños, sino una cuesta (`slopeAt`), y lo que va de celda en celda pasa por el centro de esa cuesta (`middleOf`). Por eso una rampa es una
+	escalera más, que `Maze::ramps` dice que es lisa: solo cambia cómo se dibuja (`Panel::slope`).
 - `Maze::halls` marca la parte alta de las salas de varias plantas. Una celda marcada sin pasos es solo aire (`isHollow`), y con ellos, una galería.
   `opensHall` dice qué lados dan al hueco: `listWalls` no dibuja ahí nada, `listAirs` los añade a `Maze::airs`, y `listRailings` pone la barandilla. Lo
   demás ya lo hace el aire: ver, disparar y no pasar. Hay que preguntárselo al plano y no a `walls()`, donde una puerta cerrada quita pasos.

@@ -76,6 +76,7 @@ constexpr const char* kCeilingLegend = "# ceiling: v is a crusher, which comes d
 constexpr const char* kLowLegend = "# ceiling: n is so low that you have to crouch to go under it, and big guards can't; . is not.\n";
 constexpr const char* kHallLegend = "# ceiling: h is the upper part of a tall room: just air where there is no way in, and a balcony where there is.\n";
 constexpr const char* kStairLegend = "# stairs: which way they go up from that cell: > < ^ v as on the map. The cell above has no floor, and they come out beyond it.\n";
+constexpr const char* kRampLegend = "# ramps: the same as the stairs, but smooth: which way they go up from that cell, and the cell above has no floor.\n";
 constexpr const char* kLightLegend = "# lights: . lit, - dim, x dark.\n";
 constexpr const char* kFlickerLegend = "# lights: also ~ flickering: the lamps go out every few seconds, all at once.\n";
 constexpr const char* kPropLegend =
@@ -360,6 +361,7 @@ struct Reader {
 	std::map<int, Block> waters;	// y las del agua
 	std::map<int, Block> currents;	// y las de sus corrientes
 	std::map<int, Block> stairs;	// y las de las escaleras de peldaños
+	std::map<int, Block> ramps;		// y las de las rampas
 	std::map<int, Block> tunes;		// y las de la música
 	std::map<int, Block> ambiences; // y las de lo que se oye
 	std::optional<Block> sounds;
@@ -394,7 +396,7 @@ struct Reader {
 	void readGuards();
 	void readLevers(const Line& line, bool LockPlan::*mark);
 	void readRafts();
-	void readStairs(int floor, const Block& block);
+	void readStairs(int floor, const Block& block, bool isRamp);
 	void checkPlaces() const;
 	void putDoor(char letter, int cell, int direction, int line);
 	void readSide(char letter, int cell, int direction, int line);
@@ -447,7 +449,7 @@ void Reader::readLines(const std::string& text) {
 			block = &*list;
 			continue;
 		}
-		std::map<int, Block>* const blocks = name == "floor" ? &floors : name == "walls" ? &materials : name == "lights" ? &lights : name == "ground" ? &grounds : name == "fog" ? &fogs : name == "gas" ? &gases : name == "water" ? &waters : name == "current" ? &currents : name == "ceiling" ? &ceilings : name == "stairs" ? &stairs : name == "music" ? &tunes : name == "ambience" ? &ambiences : nullptr;
+		std::map<int, Block>* const blocks = name == "floor" ? &floors : name == "walls" ? &materials : name == "lights" ? &lights : name == "ground" ? &grounds : name == "fog" ? &fogs : name == "gas" ? &gases : name == "water" ? &waters : name == "current" ? &currents : name == "ceiling" ? &ceilings : name == "stairs" ? &stairs : name == "ramps" ? &ramps : name == "music" ? &tunes : name == "ambience" ? &ambiences : nullptr;
 		if (!blocks) {
 			fail(number, tr("'{}' is not understood", line));
 		}
@@ -1087,8 +1089,8 @@ void Reader::readRafts() {
 	}
 }
 
-// Los pasos ya están en el dibujo: aquí solo se dice que ese es una escalera de peldaños, y hacia dónde sube.
-void Reader::readStairs(int floor, const Block& block) {
+// Los pasos ya están en el dibujo: aquí solo se dice que ese es una escalera de peldaños, o una rampa, y hacia dónde sube.
+void Reader::readStairs(int floor, const Block& block, bool isRamp) {
 	Maze& maze = blueprint.layout;
 	std::vector<int> letters(maze.links.size(), 0);
 	readLetters(floor, block, kStairLetters, letters);
@@ -1098,9 +1100,9 @@ void Reader::readStairs(int floor, const Block& block) {
 		}
 		const int way = kStairWays[letters[cell]];
 		if (maze.neighborOf(cell, Up) < 0 || maze.neighborOf(cell, way) < 0 || maze.neighborOf(cell, oppositeOf(way)) < 0) {
-			fail(block.number, tr("the stairs go out of the maze"));
+			fail(block.number, tr("the stairs or the ramp go out of the maze"));
 		}
-		setStair(maze, cell, way);
+		setStair(maze, cell, way, isRamp);
 	}
 }
 
@@ -1126,7 +1128,7 @@ void Reader::checkPlaces() const {
 	}
 	for (int cell = 0; cell < blueprint.layout.cellCount(); ++cell) {
 		if (blueprint.layout.hasStair(cell) && !fitsStair(blueprint, cell)) {
-			fail(lineOf(stairs, cell), tr("stairs need gravity, a way in at the bottom, a way up and a way out at the top, and no other. Nothing else can be in their two cells, nor guards or nails cross them"));
+			fail(lineOf(blueprint.layout.isRamp(cell) ? ramps : stairs, cell), tr("stairs and ramps need gravity, a way in at the bottom, a way up and a way out at the top, and no other. Nothing else can be in their two cells, nor guards or nails cross them"));
 		}
 	}
 	for (const ItemPlan& item : blueprint.items) {
@@ -1310,8 +1312,9 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	text << (hasAny({ItemKind::Pistol, ItemKind::Shotgun, ItemKind::Ammo}) ? kItemLegend : "") << (hasAny({ItemKind::Axe, ItemKind::Plasma, ItemKind::Launcher}) ? kHeavyLegend : "") << (blueprint.hasItem(ItemKind::Barrel) ? kBarrelLegend : "");
 	text << (blueprint.hasItem(ItemKind::Friend) ? kFriendLegend : "") << (blueprint.hardFalls ? kFallsLegend : "") << (blueprint.cleverGuards ? kCleverLegend : "") << (blueprint.skill != Skill::Normal ? kSkillLegend : "") << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasAny({ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Plan}) ? kPowerLegend : "");
 	text << (hasAny({ItemKind::Medikit, ItemKind::Heart, ItemKind::Armor}) ? kMedicineLegend : "") << (hasAny({ItemKind::Suit, ItemKind::Strength}) ? kSuitLegend : "") << (blueprint.hasItem(ItemKind::Bottles) ? kBottleLegend : "") << (blueprint.hasItem(ItemKind::Fountain) ? kFountainLegend : "") << (blueprint.hasItem(ItemKind::Survivor) ? kSurvivorLegend : "") << (blueprint.hasItem(ItemKind::Camera) ? kCameraLegend : "") << (blueprint.hasItem(ItemKind::Mask) ? kMaskLegend : "") << (blueprint.hasItem(ItemKind::Cable) ? kCableLegend : "");
+	const bool hasSteps = std::count_if(maze.stairs.begin(), maze.stairs.end(), [](int way) { return way >= 0; }) > std::count(maze.ramps.begin(), maze.ramps.end(), true);
 	const bool hasFlicker = std::find(blueprint.lights.begin(), blueprint.lights.end(), Light::Flickering) != blueprint.lights.end();
-	text << (blueprint.hasCurrents() ? kCurrentLegend : "") << (blueprint.hasCrushers() ? kCeilingLegend : "") << (blueprint.hasLows() ? kLowLegend : "") << (maze.halls.empty() ? "" : kHallLegend) << (maze.stairs.empty() ? "" : kStairLegend) << (isAllLit ? "" : kLightLegend) << (hasFlicker ? kFlickerLegend : "") << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (hasMirrors ? kMirrorLegend : "") << (hasNewProps ? kCastlePropLegend : "") << (hasLandProps ? kLandPropLegend : "") << (blueprint.characters ? kCharacterLegend : "");
+	text << (blueprint.hasCurrents() ? kCurrentLegend : "") << (blueprint.hasCrushers() ? kCeilingLegend : "") << (blueprint.hasLows() ? kLowLegend : "") << (maze.halls.empty() ? "" : kHallLegend) << (hasSteps ? kStairLegend : "") << (maze.ramps.empty() ? "" : kRampLegend) << (isAllLit ? "" : kLightLegend) << (hasFlicker ? kFlickerLegend : "") << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (hasMirrors ? kMirrorLegend : "") << (hasNewProps ? kCastlePropLegend : "") << (hasLandProps ? kLandPropLegend : "") << (blueprint.characters ? kCharacterLegend : "");
 	const bool hasNewWalls = std::any_of(blueprint.materials.begin(), blueprint.materials.end(), [](Material material) { return material > Material::Mixed; });
 	text << (hasNewWalls ? kCastleLegend : "") << (blueprint.land != Land::Meadow ? kLandLegend : "");
 	text << (blueprint.music != Tune::Usual ? kMusicLegend : "") << (blueprint.hasTunes() ? kTuneLegend : "") << (blueprint.sounds.empty() ? "" : kSoundLegend) << (blueprint.hasAmbiences() ? kAmbienceLegend : "") << (blueprint.signs.empty() ? "" : kSignLegend) << (blueprint.triggers.empty() ? "" : kTriggerLegend);
@@ -1405,9 +1408,20 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 		text << "\nceiling " << floor + 1 << '\n';
 		writeLetters(text, maze, floor, [&](int cell) { return kCeilingLetters[blueprint.crushers[cell] ? 1 : blueprint.lows[cell] ? 2 : maze.isHall(cell) ? 3 : 0]; });
 	}
-	for (int floor = 0; floor < maze.size[1] && !maze.stairs.empty(); ++floor) {
-		text << "\nstairs " << floor + 1 << '\n';
-		writeLetters(text, maze, floor, [&](int cell) { return kStairLetters[std::find(std::begin(kStairWays), std::end(kStairWays), maze.stairAt(cell)) - std::begin(kStairWays)]; });
+	const auto writeStairs = [&](bool isRamp) {
+		for (int floor = 0; floor < maze.size[1]; ++floor) {
+			text << (isRamp ? "\nramps " : "\nstairs ") << floor + 1 << '\n';
+			writeLetters(text, maze, floor, [&](int cell) {
+				const int way = maze.isRamp(cell) == isRamp ? maze.stairAt(cell) : -1;
+				return kStairLetters[std::find(std::begin(kStairWays), std::end(kStairWays), way) - std::begin(kStairWays)];
+			});
+		}
+	};
+	if (hasSteps) {
+		writeStairs(false);
+	}
+	if (!maze.ramps.empty()) {
+		writeStairs(true);
 	}
 	for (int floor = 0; floor < maze.size[1] && blueprint.hasTunes(); ++floor) {
 		text << "\nmusic " << floor + 1 << '\n';
@@ -1473,7 +1487,10 @@ std::optional<Blueprint> readBlueprint(const std::string& text, std::string& err
 			reader.readLetters(number - 1, block, kMaterialLetters, reader.blueprint.materials);
 		}
 		for (const auto& [number, block] : reader.stairs) {
-			reader.readStairs(number - 1, block);
+			reader.readStairs(number - 1, block, false);
+		}
+		for (const auto& [number, block] : reader.ramps) {
+			reader.readStairs(number - 1, block, true);
 		}
 		// Al leer las paredes aún no se sabía cuáles dan al aire libre: ahí no siempre hay dónde poner una ventana o un lanzaclavos.
 		std::erase_if(reader.blueprint.windows, [&](const WindowPlan& window) { return !fitsWindow(reader.blueprint, window.cell, window.direction); });

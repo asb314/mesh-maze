@@ -726,7 +726,7 @@ void addLadders(Scene& scene, const Session& session, double range) {
 	}
 }
 
-// El canto de cada peldaño, para que se distingan unos de otros.
+// El canto de cada peldaño, para que se distingan unos de otros. De una rampa, solo dónde empieza y dónde acaba.
 void addStairEdges(Scene& scene, const Session& session, double range) {
 	const Maze& maze = session.layout();
 	for (int index = 0; index < maze.cellCount() && !maze.stairs.empty(); ++index) {
@@ -738,7 +738,13 @@ void addStairEdges(Scene& scene, const Session& session, double range) {
 		ahead[axisOf(way)] = signOf(way);
 		const Vec3 aside = Vec3{ahead[2], 0, ahead[0]} * 0.5;
 		const Vec3 foot = centerOf(maze.cellOf(index)) - Vec3{0, 0.5, 0} - ahead * 0.5;
-		for (int step = 0; step < kStairSteps; ++step) {
+		for (const double along : {0.0, 1.0}) {
+			if (maze.isRamp(index)) {
+				const Vec3 middle = foot + ahead * along + Vec3{0, along + 0.004, 0};
+				scene.addLine(middle - aside, middle + aside, scale(palette::kStair, 0.8 * lightAt(scene, session, index, middle)), 1.5);
+			}
+		}
+		for (int step = 0; step < kStairSteps && !maze.isRamp(index); ++step) {
 			const double high = (step + 1.0) / kStairSteps;
 			const Vec3 middle = foot + ahead * ((step + 0.5) / kStairSteps - 0.004) + Vec3{0, high + 0.002, 0};
 			scene.addLine(middle - aside, middle + aside, scale(palette::kStair, 0.8 * lightAt(scene, session, index, middle)), 1.5);

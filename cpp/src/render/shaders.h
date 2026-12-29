@@ -302,7 +302,7 @@ vec4 addFog(vec4 color, vec3 offset, bool isAlone) {
 inline constexpr const char* kWallVertex = R"(
 in vec3 position;
 in vec2 uv;      // punto del panel, de 0 a 1
-in float axis;   // eje al que mira el panel: 0 = x, 1 = y (suelos y techos), 2 = z
+in float axis;   // eje al que mira el panel: 0 = x, 1 = y (suelos y techos), 2 = z; en una rampa, 3 más la dirección en la que sube
 in vec2 layers;  // dibujo de cada cara (la de menor coordenada y la otra), o -1 si es lisa; al aire libre, 100 más
 in float detail; // qué lleva encima: los valores de Detail, en decor.h
 in vec2 joins;   // por qué lados sigue igual cada cara (PanelLook, en decor.h)
@@ -318,6 +318,7 @@ out vec2 vUv;
 out vec3 vOffset;      // del ojo al punto
 out vec3 vColor;
 flat out int vAxis;
+flat out vec3 vSlope;
 flat out vec2 vShift;
 flat out int vLayer;
 flat out int vIsOutside;
@@ -330,8 +331,10 @@ void main() {
 	vUv = uv;
 	vec3 place = position + vec3(0.0, max(lift, 0.0), 0.0);
 	vOffset = place - eye;
-	vAxis = int(axis);
-	bool isLow = vOffset[vAxis] > 0.0; // la cara que da al ojo
+	int code = int(axis);
+	vAxis = code > 2 ? 1 : code;
+	vSlope = code == 3 ? vec3(1.0, 0.0, 0.0) : code == 4 ? vec3(-1.0, 0.0, 0.0) : code == 7 ? vec3(0.0, 0.0, 1.0) : code == 8 ? vec3(0.0, 0.0, -1.0) : vec3(0.0);
+	bool isLow = code <= 2 && vOffset[vAxis] > 0.0; // la cara que da al ojo; de una rampa solo se ve la de arriba
 	vLayer = int(isLow ? layers.x : layers.y);
 	vIsOutside = vLayer > 50 ? 1 : 0;
 	vLayer -= 100 * vIsOutside;
@@ -343,7 +346,9 @@ void main() {
 	// Un color por orientación (el suelo y el techo siempre azules), para no perder el norte.
 	vec3 base = vAxis == 0 ? vec3(1.0, 0.36, 0.62) : vAxis == 1 ? vec3(0.25, 0.62, 1.0) : vec3(1.0, 0.72, 0.25);
 	// Los paneles vecinos alternan de tono: si no, una pared larga parece un pasillo. Sin la cuadrícula, el tono cambia poco a poco.
-	vec3 corner = position - (vAxis == 0 ? vec3(0.0, uv) : vAxis == 1 ? vec3(uv.y, 0.0, uv.x) : vec3(uv, 0.0));
+	float climb = dot(vSlope, vec3(uv.y, 0.0, uv.x));
+	climb += dot(vSlope, vec3(1.0)) < 0.0 ? 1.0 : 0.0; // lo que ha subido ahí la rampa
+	vec3 corner = position - (vAxis == 0 ? vec3(0.0, uv) : vAxis == 1 ? vec3(uv.y, climb, uv.x) : vec3(uv, 0.0));
 	float parity = mod(floor(corner.x + corner.y + corner.z + 0.5), 2.0);
 	vColor = base * (0.65 + 0.35 * (hasGrid ? corner : vec3(position.x, corner.y, position.z)) / size) * (!hasGrid ? 0.8 : parity > 0.5 ? 1.0 : 0.62);
 	// Cada panel empieza la textura en un punto distinto, para que no se note que se repite.
@@ -360,6 +365,7 @@ in vec2 vUv;
 in vec3 vOffset;
 in vec3 vColor;
 flat in int vAxis;
+flat in vec3 vSlope;    // hacia dónde sube, si es una rampa
 flat in vec2 vShift;
 flat in int vLayer;     // capa de su dibujo en colorMap y normalMap (Pattern, en texture_maker.h), o -1 si la pared es lisa
 flat in int vIsOutside; // 1, al aire libre
@@ -445,13 +451,20 @@ vec3 lightExit(vec3 color, vec3 lit) {
 	return isIn(exitCell, 0.0) ? color * GOLD * exitLight : isIn(secretCell, 0.0) ? color * PINK * 1.5 : lit;
 }
 
+// Hacia dónde mira la cara que se ve.
+vec3 faceNormal() {
+	vec3 normal = vec3(0.0);
+	normal[vAxis] = -sign(vOffset[vAxis]);
+	return vSlope == vec3(0.0) ? normal : normalize(vec3(0.0, 1.0, 0.0) - vSlope);
+}
+
 // La luz roja de los vigilantes. No llega a las caras que le dan la espalda: así no se cuela por detrás de una pared.
 vec3 lightGuards() {
 	vec3 total = vec3(0.0);
 	for (int i = 0; i < guardCount; ++i) {
 		vec3 way = guards[i].xyz - vOffset - eye;
 		// El panel mira hacia el jugador; si el vigilante está al otro lado, no lo alumbra.
-		bool isFacing = way[vAxis] * vOffset[vAxis] < 0.0;
+		bool isFacing = dot(way, faceNormal()) > 0.0;
 		total += isFacing ? guardGlow(guards[i], length(way)) : vec3(0.0);
 	}
 	return total;
@@ -459,6 +472,9 @@ vec3 lightGuards() {
 
 // Pasa una dirección a los ejes de la textura: horizontal, vertical y hacia el jugador.
 vec3 toPanel(vec3 v) {
+	if (vSlope != vec3(0.0)) { // los dos ejes del suelo, inclinados como ella
+		return vec3(dot(v, normalize(vec3(0.0, vSlope.z, 1.0))), dot(v, normalize(vec3(1.0, vSlope.x, 0.0))), dot(v, faceNormal()));
+	}
 	float side = -sign(vOffset[vAxis]);
 	return vAxis == 0 ? vec3(v.zy, v.x * side) : vAxis == 1 ? vec3(v.zx, v.y * side) : vec3(v.xy, v.z * side);
 }
@@ -632,7 +648,7 @@ float getDoomLight(float room, float flashlight) {
 // Una fachada, un seto o la hierba. Les da la luz del día y no la de una celda, y no llevan vigas.
 vec4 getOutdoors(float range, float cracks, float hole) {
 	Skin skin = vLayer < 0 ? Skin(vec3(0.62, 0.6, 0.57), vec3(0.0, 0.0, 1.0), 0.0) : hasTextures ? getSkin() : getSolidSkin();
-	bool isSnowy = land == SNOW && vAxis == 1 && vOffset.y < 0.0; // el suelo, también el de una azotea
+	bool isSnowy = land == SNOW && vAxis == 1 && (vOffset.y < 0.0 || vSlope != vec3(0.0)); // el suelo, también el de una azotea
 	if ((vLayer == GRASS || isSnowy) && hasTextures) {
 		// La hierba dibujada es un gris medio. La nieve es casi lisa, y la arena, bastante.
 		float even = isSnowy ? 0.93 : land == COAST || land == SPACE ? 0.9 : 0.0;
@@ -765,7 +781,7 @@ vec4 getPaint(float hole) {
 		return getOutdoors(range, cracks, hole);
 	}
 	// Alumbra más lo que está cerca y de frente.
-	float facing = abs(vOffset[vAxis]) / max(range, 1e-4);
+	float facing = abs(dot(vOffset, faceNormal())) / max(range, 1e-4);
 	float light = fadeLight(room, flashlight, vIsOutside == 1 ? min(range, 2.0) : range); // en la malla, al aire libre se ve lejos
 	float frontLight = (0.3 + 0.7 * facing) * light;
 	float beam = getBeam();

@@ -334,10 +334,23 @@ void Renderer::setPanels(
 			position[panel.axis] += panel.shift;
 			position[(panel.axis + 1) % 3] += u;
 			position[(panel.axis + 2) % 3] += v;
+			std::array<double, 2> uv = {u, v};
+			if (panel.slope >= 0) {
+				const int run = axisOf(panel.slope);
+				const double along = position[run] - panel.corner[run];
+				const double height = signOf(panel.slope) > 0 ? along : 1 - along;
+				if (panel.axis == 1) {
+					position[1] += height;
+				} else { // un costado: por arriba acaba en la cuesta
+					double& top = uv[panel.axis == 0 ? 0 : 1];
+					top = std::min(top, height);
+					position[1] = panel.corner[1] + top;
+				}
+			}
 			append(values, position);
-			values.push_back(static_cast<float>(u));
-			values.push_back(static_cast<float>(v));
-			values.push_back(static_cast<float>(panel.axis));
+			values.push_back(static_cast<float>(uv[0]));
+			values.push_back(static_cast<float>(uv[1]));
+			values.push_back(static_cast<float>(panel.slope >= 0 && panel.axis == 1 ? 3 + panel.slope : panel.axis));
 			values.push_back(layerOf(looks[i].low, panel.axis, land, looks[i].isLowOutside));
 			values.push_back(layerOf(looks[i].high, panel.axis, land, looks[i].isHighOutside));
 			values.push_back(static_cast<float>(looks[i].detail));

@@ -252,8 +252,9 @@ void PlanView::drawHall(Canvas& canvas, const Rect& cell, bool isHollow) const {
 	}
 }
 
-// Una escalera de peldaños: una raya por peldaño y una punta de flecha hacia donde se sube o, desde la planta de arriba, hacia donde se baja.
-void PlanView::drawStair(Canvas& canvas, const Rect& cell, int direction, const Rgba& color) const {
+// Una escalera de peldaños: una raya por peldaño y una punta de flecha hacia donde se sube o, desde la planta de arriba, hacia donde se baja. En una
+// rampa, la punta y sus dos costados.
+void PlanView::drawStair(Canvas& canvas, const Rect& cell, int direction, bool isRamp, const Rgba& color) const {
 	constexpr int kLines = 6;
 	constexpr int kSlices = 6; // tiras de la punta, cada vez más cortas
 	const float thickness = std::max(1.0f, 0.045f * m_side);
@@ -263,7 +264,13 @@ void PlanView::drawStair(Canvas& canvas, const Rect& cell, int direction, const 
 	};
 	Rgba faint = color;
 	faint.a *= 0.55f;
-	for (int line = 0; line < kLines; ++line) {
+	for (const float at : {0.08f, 0.92f}) {
+		if (isRamp) {
+			const float from = at * m_side - thickness / 2;
+			canvas.fillRect(axisOf(direction) == 0 ? Rect{cell.x, cell.y + from, m_side, thickness} : Rect{cell.x + from, cell.y, thickness, m_side}, faint);
+		}
+	}
+	for (int line = 0; line < kLines && !isRamp; ++line) {
 		addBar((static_cast<float>(line) + 0.5f) / kLines, 0.42f * m_side, thickness, faint);
 	}
 	const float deep = 0.3f * m_side / kSlices;
@@ -711,7 +718,7 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor, cons
 					const Rgba color = isCrossed ? palette::kGreen : isKnown ? palette::kPlanHatch : toRgba(palette::kUnseen, 1.8f);
 					if (maze.isStairWay(cell, direction)) {
 						const int way = maze.flightAt(cell);
-						drawStair(canvas, rectOf({x, floor, z}), direction == Up ? way : oppositeOf(way), isCrossed || !isKnown ? color : toRgba(palette::kStair, 1));
+						drawStair(canvas, rectOf({x, floor, z}), direction == Up ? way : oppositeOf(way), maze.isRamp(direction == Up ? cell : maze.neighborOf(cell, Down)), isCrossed || !isKnown ? color : toRgba(palette::kStair, 1));
 						continue;
 					}
 					if (plan.hasLift(direction == Up ? cell : maze.neighborOf(cell, Down))) { // un ascensor: la flecha, en su caja

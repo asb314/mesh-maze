@@ -6280,7 +6280,7 @@ const char* const kHarborDrawing = R"(mesh-maze 1
 # clever: with 'yes', the guards call each other and look for you when they lose you.
 # K a medikit, H an extra heart, V an armor that takes one hit.
 # T two bottles to throw: the guards go to see what broke.
-# stairs: which way they go up from that cell: > < ^ v as on the map. The cell above has no floor, and they come out beyond it.
+# ramps: the same as the stairs, but smooth: which way they go up from that cell, and the cell above has no floor.
 # lights: . lit, - dim, x dark.
 # objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
 # also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not and 7 to 9 flicker.
@@ -6648,7 +6648,7 @@ water 5
 ................
 ................
 
-stairs 2
+ramps 2
 ................
 ................
 ....v...........

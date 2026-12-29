@@ -450,3 +450,67 @@ TEST_CASE("El editor pone una escalera, la gira, la ensancha y la quita") {
 	editor.resize({3, 2, 6}); // la salida de arriba cae fuera
 	CHECK(maze.stairs.empty());
 }
+
+TEST_CASE("Una rampa es una escalera sin peldaños: se anda igual, y se dibuja como una sola cuesta") {
+	Blueprint plan = createStaircase();
+	const Maze stairs = plan.layout;
+	const int foot = cellAt(plan, 2, 0, 1);
+	buildStair(plan.layout, foot, North, true);
+	const Maze& maze = plan.layout;
+	CHECK(maze.links == stairs.links);
+	CHECK(maze.isRamp(foot));
+	CHECK(fitsStair(plan, foot));
+	CHECK(maze.slopeAt({2.5, 0.2, 1.75}) == stairs.slopeAt({2.5, 0.2, 1.75}));
+	const std::vector<Panel> panels = listStairPanels(maze, listAirs(maze, plan.materials));
+	CHECK(panels.size() == 3); // la cuesta y sus dos costados
+	CHECK(std::all_of(panels.begin(), panels.end(), [](const Panel& panel) { return panel.slope == North; }));
+
+	const std::string text = writeBlueprint(plan);
+	CHECK(text.find("ramps 1") != std::string::npos);
+	CHECK(text.find("stairs 1") == std::string::npos);
+	std::string error;
+	const std::optional<Blueprint> read = readBlueprint(text, error);
+	REQUIRE_MESSAGE(read, error);
+	CHECK(read->layout == maze);
+	CHECK(writeBlueprint(*read) == text);
+
+	// Al lado de unos peldaños no hace una más ancha: son dos, con pared en medio.
+	const int beside = cellAt(plan, 3, 0, 1);
+	buildStair(plan.layout, beside, North);
+	CHECK_FALSE(maze.hasLink(foot, East));
+	CHECK(fitsStair(plan, foot));
+	CHECK(fitsStair(plan, beside));
+	setStair(plan.layout, foot, -1);
+	CHECK(maze.ramps.empty());
+}
+
+TEST_CASE("El editor cambia unos peldaños por una rampa de una vez, y al revés") {
+	Blueprint empty = createEmptyBlueprint({6, 2, 6});
+	empty.gravity = true;
+	Editor editor(empty);
+	editor.tool = Tool::Hatch;
+	editor.way = kRampWay;
+	const Maze& maze = editor.blueprint().layout;
+	const int foot = maze.indexOf({2, 0, 2});
+	const int beside = maze.indexOf({3, 0, 2});
+	const auto click = [&](int cell) {
+		editor.press({cell}, false);
+		editor.release();
+	};
+	click(foot);
+	CHECK(maze.stairAt(foot) == North);
+	CHECK(maze.isRamp(foot));
+	click(beside);
+	CHECK(maze.stairAt(beside) == North);
+	CHECK(maze.hasLink(foot, East));
+	editor.way = kStairWay;
+	click(foot);
+	CHECK(maze.stairAt(foot) == North);
+	CHECK(maze.ramps.empty()); // las dos
+	CHECK(maze.hasLink(foot, East));
+	editor.undo();
+	CHECK(maze.isRamp(foot));
+	CHECK(maze.isRamp(beside));
+	editor.resize({7, 2, 6});
+	CHECK(maze.isRamp(maze.indexOf({3, 0, 2})));
+}

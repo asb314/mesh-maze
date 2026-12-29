@@ -244,29 +244,31 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		addSample(tr("Way up"), palette::kPlanHatch, m_editor.way == kLadderWay, [this] { m_editor.way = kLadderWay; });
 		addSample(tr("Lift"), {palette::kLiftEdge[0], palette::kLiftEdge[1], palette::kLiftEdge[2]}, m_editor.way == kLiftWay, [this] { m_editor.way = kLiftWay; });
 		addSample(tr("Stairs"), {palette::kStair[0], palette::kStair[1], palette::kStair[2]}, m_editor.way == kStairWay, [this] { m_editor.way = kStairWay; });
+		addSample(tr("Ramp"), {palette::kStair[0], palette::kStair[1], palette::kStair[2]}, m_editor.way == kRampWay, [this] { m_editor.way = kRampWay; });
 		addSample(tr("Freight lift"), {palette::kHoist[0], palette::kHoist[1], palette::kHoist[2]}, m_editor.way == kHoistWay, [this] { m_editor.way = kHoistWay; });
 		addSample(tr("Moving platform"), {palette::kRaft[0], palette::kRaft[1], palette::kRaft[2]}, m_editor.way == kRaftWay, [this] { m_editor.way = kRaftWay; });
-		// Los teletransportes, en una fila: el nombre y un botón de cada color.
+		// Las opciones que van juntas en una fila: el nombre y un botón de cada color.
 		constexpr float kName = 112;
 		const float size = (width - kName - (kMaxTeleports - 1) * kSmallGap) / kMaxTeleports;
-		m_labels.push_back({{x + 6, y - 5, kName, height}, tr("Teleporter")});
+		const auto addColors = [&](const char* name, const std::vector<std::pair<int, Color3>>& options) {
+			m_labels.push_back({{x + 6, y - 5, kName, height}, name});
+			for (std::size_t i = 0; i < options.size(); ++i) {
+				const auto& [way, color] = options[i];
+				const float left = x + width - static_cast<float>(options.size() - i) * (size + kSmallGap) + kSmallGap;
+				addButton({left, y, size, height}, "", [this, way] { m_editor.way = way; }, m_editor.way == way);
+				m_buttons.back().icon = [color](Canvas& canvas, const Rect& rect) { canvas.fillRect({rect.x + 4, rect.y + 4, rect.w - 8, rect.h - 8}, {color[0], color[1], color[2]}, 4); };
+			}
+			y += height + kSmallGap;
+		};
+		std::vector<std::pair<int, Color3>> teleports;
 		for (int i = 0; i < kMaxTeleports; ++i) {
-			const int way = kTeleportWay + i;
-			addButton({x + kName + static_cast<float>(i) * (size + kSmallGap), y, size, height}, "", [this, way] { m_editor.way = way; }, m_editor.way == way);
-			m_buttons.back().icon = [i](Canvas& canvas, const Rect& rect) {
-				const Color3& color = palette::kTeleports[i];
-				canvas.fillRect({rect.x + 4, rect.y + 4, rect.w - 8, rect.h - 8}, {color[0], color[1], color[2]}, 4);
-			};
+			teleports.push_back({kTeleportWay + i, palette::kTeleports[i]});
 		}
-		y += height + kSmallGap;
+		addColors(tr("Teleporter"), teleports);
 		addSample(tr("Burning floor"), {palette::kFire[0], palette::kFire[1], palette::kFire[2]}, m_editor.way == kFireWay, [this] { m_editor.way = kFireWay; });
-		const char* const kWaters[] = {tr("Water"), tr("Pond"), tr("Toxic pond"), tr("Toxic water")}; // en el orden de Water
-		static_assert(std::size(kWaters) == kWaterCount - 1);
-		for (int i = 0; i < kWaterCount - 1; ++i) {
-			const Color3& color = palette::waterColor(static_cast<Water>(i + 1));
-			const int way = kWaterWay + i;
-			addSample(kWaters[i], {color[0], color[1], color[2]}, m_editor.way == way, [this, way] { m_editor.way = way; });
-		}
+		const auto waterOption = [](Water water) { return std::pair{kWaterWay + static_cast<int>(water) - 1, palette::waterColor(water)}; };
+		addColors(tr("Water"), {waterOption(Water::Deep), waterOption(Water::ToxicDeep)});
+		addColors(tr("Pond"), {waterOption(Water::Pond), waterOption(Water::ToxicPond)});
 		addSample(tr("Crusher"), {palette::kCrusher[0], palette::kCrusher[1], palette::kCrusher[2]}, m_editor.way == kCrusherWay, [this] { m_editor.way = kCrusherWay; });
 		addSample(tr("Current"), {palette::kBubble[0], palette::kBubble[1], palette::kBubble[2]}, m_editor.way == kCurrentWay, [this] { m_editor.way = kCurrentWay; });
 		addSample(tr("Low passage"), {palette::kLow[0], palette::kLow[1], palette::kLow[2]}, m_editor.way == kLowWay, [this] { m_editor.way = kLowWay; });
@@ -1484,6 +1486,9 @@ std::string EditorScreen::helpText() const {
 	}
 	if (m_editor.tool == Tool::Hatch && m_editor.way == kStairWay) {
 		return tr("Click: stairs that you walk up, and come out one cell further on · Another click turns them · Side by side, wider ones. They need gravity · Right button: remove");
+	}
+	if (m_editor.tool == Tool::Hatch && m_editor.way == kRampWay) {
+		return tr("Click: a ramp that comes out one cell further on, or stairs into a ramp · Another click turns it · Side by side, a wider one. It needs gravity · Right button: remove");
 	}
 	if (m_editor.tool == Tool::Hatch && m_editor.way == kHallWay) {
 		return tr("Drag over the floor above a room: the room goes on up there. A cell with no way in is just air; the others are a balcony. It needs gravity · Right button: remove");

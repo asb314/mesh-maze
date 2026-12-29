@@ -57,6 +57,8 @@ struct Maze {
 	std::vector<bool> halls;
 	// Hacia dónde sube la escalera de peldaños de cada una, o -1 (stair.h). La celda de encima es su hueco: no tiene suelo. Vacío, si no hay ninguna.
 	std::vector<int> stairs;
+	// Cuáles de ellas son lisas: una rampa. Vacío, si no hay ninguna.
+	std::vector<bool> ramps;
 	// Las plataformas de los montacargas, que se mueven. Para quien anda son un suelo más, y tapan la vista y los disparos.
 	struct Platform {
 		int cell = 0;	   // una de las de su hueco
@@ -100,6 +102,7 @@ struct Maze {
 	bool isInShaft(int index) const { return hasShaft(index) || (!shafts.empty() && neighborOf(index, Down) >= 0 && hasShaft(neighborOf(index, Down))); }
 	int stairAt(int index) const { return stairs.empty() ? -1 : stairs[index]; }
 	bool hasStair(int index) const { return stairAt(index) >= 0; }
+	bool isRamp(int index) const { return !ramps.empty() && ramps[index]; }
 	bool isStairwell(int index) const { return !stairs.empty() && neighborOf(index, Down) >= 0 && hasStair(neighborOf(index, Down)); }
 	// Hacia dónde sube la escalera de la que es parte, o -1. También la celda de encima, que es su hueco.
 	int flightAt(int index) const { return isStairwell(index) ? stairAt(neighborOf(index, Down)) : stairAt(index); }
@@ -177,6 +180,7 @@ struct Panel {
 	std::array<double, 2> to = {1, 1};
 	bool hasWindow = false; // entonces se dibuja lo que hay alrededor del hueco: cutPanel(panel, windowIn(panel))
 	double shift = 0;		// lo que se aparta de su plano: el techo de un pasadizo bajo no está entre dos plantas
+	int slope = -1;			// en una rampa, hacia dónde sube: es la propia cuesta o, si es una pared, su costado, que acaba en ella
 };
 
 // El panel de ese lado de la celda.
