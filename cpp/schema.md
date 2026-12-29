@@ -4,10 +4,10 @@
 cpp/
 ├── CMakeLists.txt      las partes, en orden: cada carpeta de `src/` tiene el suyo, con una biblioteca o un programa
 ├── CMakePresets.json   configuraciones `debug` y `release`
-├── assets/             icono del ejecutable y, en `sprites/`, los dibujos de las criaturas, las armas y los barriles (de Freedoom) y, en `sounds/`, las grabaciones: las voces (sintéticas), los gritos, los disparos, las puertas y los ascensores (de Freedoom) y lo que se rompe (de rubberduck)
+├── assets/             los iconos de los dos programas y, en `sprites/`, los dibujos de las criaturas, las armas y los barriles (de Freedoom) y, en `sounds/`, las grabaciones: las voces (sintéticas), los gritos, los disparos, las puertas y los ascensores (de Freedoom) y lo que se rompe (de rubberduck)
 ├── cmake/              cómo se hace una biblioteca o un programa (`parts.cmake`) y el ZIP para compartir el juego (`package.cmake`); copia las DLL junto al exe y mete los dibujos dentro
 ├── tools/              `make_sprites.py` y `make_sounds.py`: preparan `assets/sprites` y `assets/sounds` a partir de Freedoom y de las voces de Piper
-├── package/            lo que va en el ZIP para compartir el juego: su README.txt y el que abre directamente el editor
+├── package/            lo que va en el ZIP para compartir el juego: su README.txt
 ├── src/
 │   ├── core/           las reglas del juego, los niveles y sus ficheros; sin ventana, gráficos ni sonido
 │   ├── net/            jugar hasta cuatro personas en red; sin ventana ni menús
@@ -16,7 +16,7 @@ cpp/
 │   ├── audio/          calcular los sonidos y la música, y tocarlos
 │   ├── video/          escribir un vídeo MP4
 │   ├── view/           cómo se ve un laberinto, por dentro, desde fuera y en un plano; lo comparten el juego y el editor
-│   ├── editor/         el editor de niveles
+│   ├── editor/         el editor de niveles: un programa aparte
 │   ├── game/           el juego: menús, partida, marcador y mando
 │   └── windows/        lo que solo hay en Windows: usar sus servicios por COM (`com.h`)
 ├── tests/              pruebas de core/, de la red (con una de mentira y con la de verdad, sin salir del ordenador), de los objetos y de las figuras, con un jugador automático (`bot.h`)
@@ -34,8 +34,8 @@ Cada carpeta de `src/` es una biblioteca, o dos: lo que se puede probar sin vent
 | `audio` | `mesh_maze_synth`, sin altavoces, y `mesh_maze_audio` | `core` |
 | `video` | `mesh_maze_video_file`, sin ventana, y `mesh_maze_video` | nadie; la segunda, a `render` |
 | `view` | `mesh_maze_view` | `core`, `base` y `render` |
-| `editor` | `mesh_maze_editing`, sin ventana | `core` |
-| `game` | el programa `mesh_maze` | todas |
+| `editor` | `mesh_maze_editing`, sin ventana, y el programa `mesh_maze_editor` | `core`; el programa, también a `view` y `audio` |
+| `game` | el programa `mesh_maze` | todas menos `editor` |
 
 Un `#include` se escribe siempre desde `src/` (`"core/maze.h"`), y así se ve de qué parte es cada cosa. Con `-DMESH_MAZE_BUILD_APP=OFF` se compila
 solo lo que no necesita ventana, y las pruebas, sin SDL.
@@ -217,6 +217,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 
 | Fichero | Qué hay |
 |---|---|
+| `editor_app.h` | `EditorApp`: el programa: abrir y guardar ficheros, preguntar antes de perder cambios, los ajustes y abrir el juego para probar |
 | `editor.h` | `Editor`: lo que hace cada herramienta del editor de niveles, deshacer y rehacer |
 | `block.h` | Un trozo de una planta: copiarlo, girarlo, reflejarlo, pegarlo y vaciarlo. Es un `Blueprint` pequeño, sin inicio ni salida |
 | `editor_screen.h` | `EditorScreen`: la pantalla del editor, con sus botones (las cosas del suelo, en una rejilla de dibujos), el ratón y el teclado |
@@ -260,12 +261,16 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
    cumplen unos pasos después, a la vez en todos los ordenadores. `Company::update` recibe lo que haya llegado antes de avanzar, y
    `Company::send` manda lo hecho después; las dos, en todas las pantallas.
 3. `App::draw` pide la `Scene` a `scene_builder`, la dibuja con `Renderer` y pone encima el marcador o el
-   menú con `Canvas`. El editor va aparte: `EditorScreen` prepara su `Scene` y dibuja sus botones.
+   menú con `Canvas`. En el editor es igual, con `EditorApp` en vez de `App`: `EditorScreen` prepara la `Scene` y dibuja los botones.
 
 ## El editor
 
-- Con `--edit`, `App::startInEditor` abre el editor nada más arrancar, con un nivel nuevo o con el de un fichero de cualquier carpeta. En el paquete lo
-  hace `Level editor.cmd` (`package/`).
+- Es otro programa, como en DOOM o en Quake: así el juego no lleva nada del editor, y se puede probar el nivel en una ventana mientras se cambia en la otra.
+- Los dos se abren el uno al otro con `ChildProgram`, y solo se hablan por ficheros. El editor deja el nivel en `test.txt`, al lado del progreso, y abre
+  `mesh_maze --test test.txt` (`App::startTest`). Mientras se prueba no se guarda el progreso, solo los ajustes (`App::save`), porque puede haber otro
+  juego abierto. El juego abre el editor con la ruta del nivel (`App::openEditor`) y, al volver a su ventana, mira otra vez la carpeta.
+- Los ajustes son los del juego: `EditorApp` los lee de su progreso al empezar y cada vez que se vuelve a su ventana. Lo que es solo suyo (la medida de la
+  ventana y la vista de las paredes) va en `editor.txt`.
 - `EditorScreen` pasa del ratón a un `Spot` (una celda o uno de sus lados), en el plano o en el 3D, y se lo da
   a `Editor` como un trazo: `press`, `drag` y `release`. `Editor` no sabe de ventanas; por eso se prueba solo.
 - Para deshacer se guarda el plano entero antes de cada trazo. Ocupa unos pocos kilobytes.
@@ -275,7 +280,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
   paredes con cada cambio.
 - Copiar, pegar, girar y reflejar son la misma función, `transfer` (`editor/block.cpp`): solo cambia a qué celda va cada una y hacia
   dónde queda cada dirección. Lo que lleve un plano nuevo y se pueda copiar, hay que ponerlo ahí y en `emptyCell`.
-- Lo que no puede hacer solo (guardar, probar, salir) se lo pide a `App` con un `Request`.
+- Lo que `EditorScreen` no puede hacer solo (abrir, guardar, probar) se lo pide a `EditorApp` con un `Request`.
 
 ## Datos
 

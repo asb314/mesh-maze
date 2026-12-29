@@ -165,21 +165,27 @@ void EditorScreen::place(float width) {
 		return;
 	}
 
-	// Arriba: el nombre y las órdenes.
+	// Arriba: las órdenes de los ficheros, el nombre y las demás.
 	float right = width - kMargin;
 	const auto addCommand = [&](const char* label, float size, bool isEnabled, std::function<void()> press) {
 		right -= size;
 		addButton({right, 10, size, 34}, label, std::move(press), false, isEnabled);
 		right -= kGap;
 	};
-	addCommand(tr("Close"), 68, true, [this] { m_request = Request::Leave; });
-	addCommand(hasChanges() || m_path.empty() ? tr("Save") : tr("Saved"), 92, hasChanges() || m_path.empty(), [this] { m_request = Request::Save; });
 	addCommand(tr("Test · F5"), 112, true, [this] { requestTest(false); });
 	addCommand(tr("Fly · F7"), 104, true, [this] { requestFlight(); });
 	addCommand(tr("Inside · F8"), 118, true, [this] { toggleInside(); });
 	addCommand(tr("Redo"), 84, m_editor.canRedo(), [this] { showCell(m_editor.redo()); });
 	addCommand(tr("Undo"), 92, m_editor.canUndo(), [this] { showCell(m_editor.undo()); });
-	m_nameRect = {kMargin, 10, std::min(right - kMargin - 8, 460.0f), 34};
+	float left = kMargin;
+	const auto addFileCommand = [&](const char* label, float size, bool isEnabled, Request request) {
+		addButton({left, 10, size, 34}, label, [this, request] { m_request = request; }, false, isEnabled);
+		left += size + kGap;
+	};
+	addFileCommand(tr("New"), 62, true, Request::New);
+	addFileCommand(tr("Open"), 62, true, Request::Open);
+	addFileCommand(hasChanges() || m_path.empty() ? tr("Save") : tr("Saved"), 84, hasChanges() || m_path.empty(), Request::Save);
+	m_nameRect = {left + 4, 10, std::min(right - left - 8, 460.0f), 34};
 
 	placeTools();
 
@@ -582,7 +588,7 @@ const SoundPlan* EditorScreen::findSound(int cell) const {
 }
 
 Tune EditorScreen::tune() const {
-	return m_isTuneHeard ? m_editor.tune : m_isInside ? blueprint().tuneAt(cellInside()) : blueprint().music;
+	return m_isTuneHeard ? m_editor.tune : m_isInside ? blueprint().tuneAt(cellInside()) : m_editor.tool == Tool::Sound ? blueprint().music : Tune::Silence;
 }
 
 std::array<Hearing, kNoiseCount> EditorScreen::noises() const {
@@ -758,7 +764,7 @@ void EditorScreen::handleText(const std::string& text) {
 }
 
 void EditorScreen::handleKey(SDL_Scancode key, bool isCtrl, bool isShift) {
-	if (isTyping() && isCtrl && key == SDL_SCANCODE_S) {
+	if (isTyping() && isCtrl && (key == SDL_SCANCODE_S || key == SDL_SCANCODE_N || key == SDL_SCANCODE_O)) {
 		finishTyping(true);
 	}
 	if (isTyping()) {
@@ -775,7 +781,11 @@ void EditorScreen::handleKey(SDL_Scancode key, bool isCtrl, bool isShift) {
 		} else if (key == SDL_SCANCODE_Y || key == SDL_SCANCODE_Z) {
 			showCell(m_editor.redo());
 		} else if (key == SDL_SCANCODE_S) {
-			m_request = Request::Save;
+			m_request = isShift ? Request::SaveAs : Request::Save;
+		} else if (key == SDL_SCANCODE_N) {
+			m_request = Request::New;
+		} else if (key == SDL_SCANCODE_O) {
+			m_request = Request::Open;
 		} else if (m_isInside) {
 			return; // dentro no se copia ni se pega
 		} else if (key == SDL_SCANCODE_C || key == SDL_SCANCODE_X) {
@@ -859,11 +869,7 @@ void EditorScreen::handleKey(SDL_Scancode key, bool isCtrl, bool isShift) {
 		toggleInside();
 		break;
 	case SDL_SCANCODE_ESCAPE:
-		if (m_editor.isPasting()) {
-			m_editor.stopPasting();
-		} else {
-			m_request = Request::Leave;
-		}
+		m_editor.stopPasting();
 		break;
 	case SDL_SCANCODE_B:
 		selectTool(static_cast<int>(Tool::Block));

@@ -4,3 +4,13 @@ add_part(mesh_maze_editing
 	editor.cpp
 )
 target_link_libraries(mesh_maze_editing PUBLIC mesh_maze_core)
+
+if(MESH_MAZE_BUILD_APP)
+	add_program(mesh_maze_editor "${CMAKE_SOURCE_DIR}/assets/mesh_maze_editor.rc"
+		editor_app.cpp
+		editor_screen.cpp
+		main.cpp
+		tool_options.cpp
+	)
+	target_link_libraries(mesh_maze_editor PRIVATE mesh_maze_editing mesh_maze_view mesh_maze_audio)
+endif()

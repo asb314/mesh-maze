@@ -14,7 +14,6 @@
 #include "core/session.h"
 #include "core/talk.h"
 #include "core/thing_sound.h"
-#include "editor/editor_screen.h"
 #include "game/control_names.h"
 #include "game/floor_map.h"
 #include "game/gamepad.h"
@@ -53,8 +52,6 @@ enum class Screen {
 	OwnLevels, // la lista de «Mis niveles»
 	OwnLevel,  // uno de ellos: jugarlo, cambiarlo, copiarlo o borrarlo
 	Received,  // uno que llega de fuera, pegado o en un fichero: mirarlo antes de guardarlo
-	Editor,
-	EditorExit, // salir del editor con cambios sin guardar
 	Cheats,
 	Graphics, // la ventana, la resolución... Se abre desde Options, como los trucos
 	Controls, // y con qué tecla o con qué botón se hace cada cosa
@@ -81,7 +78,7 @@ enum class Origin {
 	Random,
 	Daily, // el laberinto del día
 	Own,
-	Test, // probar el nivel del editor
+	Test, // probar el nivel del editor, que es quien ha abierto este programa
 	Arena, // todos contra todos, en red
 	Horde, // aguantar oleadas, a solas o en red
 };
@@ -89,7 +86,7 @@ enum class Origin {
 // Junta todas las piezas: recibe el teclado, el ratón y el mando, avanza la partida y manda dibujar.
 // Está en catorce ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), level_screens.cpp («Mis niveles»), pack_screens.cpp (sus paquetes), replay_screens.cpp (las
 // grabaciones), video_screens.cpp (pasarlas a vídeo), save_screens.cpp (las partidas guardadas), score_screens.cpp (los nombres y las puntuaciones) company_screens.cpp (jugar
-// con otras personas), exchange_screens.cpp (intercambiar niveles con ellas), versus_screens.cpp (jugar contra ellas), horde_screens.cpp (aguantar oleadas), graphics_screen.cpp (los ajustes de la pantalla) y controls_screen.cpp (con qué se maneja). El editor de niveles va aparte, en EditorScreen.
+// con otras personas), exchange_screens.cpp (intercambiar niveles con ellas), versus_screens.cpp (jugar contra ellas), horde_screens.cpp (aguantar oleadas), graphics_screen.cpp (los ajustes de la pantalla) y controls_screen.cpp (con qué se maneja). El editor de niveles es otro programa: editor/editor_app.h.
 class App : public Program {
 public:
 	// `savePath` es el fichero del progreso; los niveles propios van en una carpeta a su lado. Vacío, no se
@@ -97,9 +94,9 @@ public:
 	// (ver Connection::host).
 	App(SDL_Window* window, const std::string& savePath, const std::string& videoFolder, bool isLocal = false);
 
-	// Para empezar en el editor, con un nivel nuevo o con el de ese fichero, que se crea si no existe. Al salir de uno nuevo se va a «Mis niveles»; al
-	// salir de un fichero se cierra el programa, como en cualquier otro editor. Si no se puede abrir, lanza una excepción que lo cuenta.
-	void startInEditor(const std::string& path);
+	// Para probar el nivel de ese fichero, sin pasar por los menús: así lo abre el editor. Al salir de la partida se cierra el programa. Con
+	// `isFlying`, con el vuelo guiado. Si no se puede leer, lanza una excepción que lo cuenta.
+	void startTest(const std::string& path, bool isFlying);
 
 	void handleEvent(const SDL_Event& event) override;
 	void update(double seconds) override;
@@ -131,15 +128,12 @@ private:
 	void captureMouse();
 	void zoomMap(double steps);
 	PlayerInput readInput() const;
-	bool handleEditorEvent(const SDL_Event& event);
-	void answerEditor();
 	void playEvents(double seconds);
 	void closeMap();
 	void playRecordings(const std::vector<GameEvent>& events, double seconds);
 	void playVersus();
 	void updateAmbience();
 	void updateMusic();
-	bool isEditing() const { return m_screen == Screen::Editor || m_screen == Screen::EditorExit; }
 	void applyMusic();
 	static SDL_DateTime now();
 	static std::string today();
@@ -148,9 +142,6 @@ private:
 	void startFreeMaze();
 	void startDailyMaze();
 	void startOwnLevel();
-	void openEditor(const Blueprint& blueprint, const std::string& path);
-	bool saveEditor();
-	void closeEditor();
 	void startSession(const Blueprint& blueprint);
 	void prepareSession(const Blueprint& blueprint, int players = 1, int me = 0, const PartyRules& rules = {});
 	void listenAnew();
@@ -180,7 +171,6 @@ private:
 	std::string nameControls(const std::string& text) const;
 	ControlNames controlNames() const { return {m_progress.settings.controls, m_gamepad, m_usesGamepad}; }
 	void drawGame(int width, int height);
-	void drawEditor(int width, int height);
 	Camera drawWorld(int width, int height, const std::vector<int>& hint);
 	void turnArrow(const std::vector<int>& way);
 	void drawPlaying(const Camera& camera, const std::vector<int>& hint);
@@ -223,8 +213,8 @@ private:
 	void buildOwnLevelMenu();
 	void openOwnLevels();
 	void openOwnLevel(const std::string& path);
-	void buildEditorExitMenu();
-	void createLevel();
+	static bool hasEditor();
+	void openEditor(const std::string& path);
 	bool canKeepMaze() const;
 	MenuItem keepItem();
 	void keepMaze();
@@ -429,6 +419,7 @@ private:
 	Screen m_optionsFrom = Screen::Title; // a dónde se vuelve desde Opciones, Ayuda, el nombre, las partidas guardadas y las puntuaciones
 	Menu m_menu;
 	bool m_isRunning = true;
+	bool m_hasFocus = true; // su ventana es la que se está usando
 	double m_time = 0;		 // segundos desde que se abrió el juego
 	double m_screenTime = 0; // segundos en la pantalla actual
 
@@ -482,11 +473,6 @@ private:
 		bool hasChanges = false;
 	};
 	PackDraft m_draft;
-	std::unique_ptr<EditorScreen> m_editor; // el editor; vacío si no se está cambiando ningún nivel
-	int m_raisedRevision = -1; // de qué cambio del nivel que se edita son las paredes subidas; -1, si son de una partida
-	std::optional<Blueprint> m_copiedBlock; // lo último que se copió en el editor: se puede pegar en otro nivel
-	bool m_isQuitting = false;			 // al salir del editor hay que cerrar el juego
-	bool m_isFileEdited = false;		 // lo mismo, porque se abrió para editar un fichero (startInEditor)
 	std::optional<Score> m_newScore;	 // la de la partida que se acaba de terminar, mientras se escribe el nombre
 	std::string m_typedName;
 	bool m_isNameFresh = false;			 // aún no se ha tocado: lo que se escriba lo sustituye

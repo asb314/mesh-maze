@@ -3,7 +3,7 @@
 The full game, for one person or [up to four over the network](#playing-together): 3D mazes with corridors in all six directions. It has 100 mazes in [levels](#levels-and-mazes) of ten, with three
 stars each, seventy-seven of them drawn by hand; four difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
 [scores with your name](#names-and-scores), [waves of guards](#horde) to hold out against, up to four people on the same network,
-[together](#playing-together) or [against each other](#deathmatch), and a level editor. It grew out of the [web version](../README.md), which stays separate as a prototype.
+[together](#playing-together) or [against each other](#deathmatch), and [a level editor](#the-level-editor), which is a program of its own. It grew out of the [web version](../README.md), which stays separate as a prototype.
 
 The game starts in English. For Spanish: "Options" → "Language".
 
@@ -564,14 +564,23 @@ The nine waves take about five minutes. In Normal, a simulated player with an or
 
 ### The level editor
 
-"My levels" → "New level", or "Edit" on an existing one. You use it with mouse and keyboard.
+It is a program of its own, `mesh_maze_editor.exe`, next to the game. You use it with mouse and keyboard. There are three ways to open it:
 
-It also opens by itself, without going through the menus:
+- Open `mesh_maze_editor.exe`: it starts with a new level.
+- In the game, "My levels" → "New level", or "Edit" on an existing one. The game stays open, and its list is up to date when you go back to it.
+- Drop the file of a level on the program, or on its window.
 
-- `mesh_maze.exe --edit` starts with a new level. It is saved to "My levels", and closing the editor takes you there.
-- `mesh_maze.exe --edit level.txt` starts with the level in that file, in any folder, and creates it if it doesn't exist. It is saved in the same
-  file, and closing the editor closes the game. If the file is wrong, a message says in which line.
-- In the [package to share](#share-the-game), `Level editor.cmd` does the same: opened, a new level; with a level dropped on it, that one.
+| Keys | Button | What it does |
+|---|---|---|
+| `Ctrl+N` | New | an empty level |
+| `Ctrl+O` | Open | a level from any folder. If there is something wrong in the file, it says in which line |
+| `Ctrl+S` | Save | in the same file; a new level goes to "My levels" and is named after it |
+| `Ctrl+Shift+S` | | saves it in the file you choose |
+| `F5` `F6` `F7` | Test, Fly | opens the game with the level as it is, saved or not. Closing the game takes you back, and testing again closes the last test |
+| `F11` | | full screen |
+
+Before you lose changes that are not saved, it asks. The language, the graphics, the sound and the keys are the ones chosen in the options of the game. The
+editor makes no noise, except inside the level or with the tool for sounds, and goes silent while you test.
 
 In the middle is the plan of one floor and, on the right, the whole level in 3D; `Tab` swaps them. Editing
 works the same in both: in 3D you click on the dot of each cell. A new level has three floors; with only one,
@@ -617,12 +626,12 @@ Pressing the key of the current tool again goes to its next option: the next wal
 - **Way out**: the "Way out · 32 steps" button draws it, passing by any keys it needs and anyone to rescue. You can see at a
   glance whether the crystals are off the path and the guards are on it.
 - **Test**: `F5` plays the level from the start and `F6`, from the cell under the mouse. `F7` flies through it by itself, with
-  the [guided flight](#cheats): a quick way to see that it can be finished. `F5` or `Esc` go back to the editor, just as
-  you left it.
+  the [guided flight](#cheats): a quick way to see that it can be finished. In the game, `F5` or `Esc` close it and go back to the editor. You can
+  also leave it open and go on editing in the other window. A test doesn't count for your progress.
 - **From inside**: `F8` puts you in the cell under the mouse, to [edit it from there](#editing-from-inside).
 - **Problems**: the bottom line says whether the level can be finished and what is missing or left over.
   Click on it to see where. An unfinished level can be saved, but not played.
-- `Ctrl+Z` and `Ctrl+Y` undo and redo up to 200 steps; `Ctrl+S` saves.
+- `Ctrl+Z` and `Ctrl+Y` undo and redo up to 200 steps.
 - "Random passages" makes a new maze without touching the rest: a good starting point.
 
 #### Copying and pasting
@@ -640,7 +649,7 @@ and `M` mirrors it. The right button or `Esc` stop pasting.
 - The passages that lead out of the piece are not copied, and those around the place where you paste it don't change. What falls outside the
   level is lost.
 - Emptying a room also puts its [crooked corners](#crooked-walls) back in their place, unless another wall uses them.
-- You can paste in another level: open it after copying, without closing the game.
+- You can paste in another level: after copying, open it in the same window.
 
 It is in `src/editor/block.cpp`.
 
@@ -654,8 +663,7 @@ the game, twice as fast, and nobody moves.
   floor.
 - With "Passages", a click opens the wall, the floor or the ceiling in front of you, and the right button puts a wall on that side of your
   own cell.
-- `F` turns on a flashlight, `V` changes how the walls look, `Ctrl+Z` undoes, and `F6` tests the level from where you are; `F5` comes back
-  to the same place.
+- `F` turns on a flashlight, `V` changes how the walls look, `Ctrl+Z` undoes, and `F6` tests the level from where you are.
 - Copying and pasting, and doors on a way up, are only on the plan.
 
 The ray that finds what you point at is `spotAhead` (`src/editor/editor.cpp`); the rest is in `src/editor/editor_screen.cpp`.
@@ -1987,9 +1995,9 @@ To debug, the same with `debug`.
 
 ### Share the game
 
-`cpack --preset release`, after building, makes `build/release/package/Mesh Maze <version>.zip`: the game, its
-DLLs, their licenses, a short `README.txt` and `Level editor.cmd`, which opens the [editor](#the-level-editor) directly. The other
-person unzips it and opens `mesh_maze.exe`; nothing has to be installed. The version is in the first lines of `CMakeLists.txt`.
+`cpack --preset release`, after building, makes `build/release/package/Mesh Maze <version>.zip`: the game, the
+[editor](#the-level-editor), their DLLs and licenses, and a short `README.txt`. The other person unzips it and opens `mesh_maze.exe`; nothing has
+to be installed. The version is in the first lines of `CMakeLists.txt`.
 
 - The program is not signed, so Windows warns about it the first time: "More info" → "Run anyway".
 - It needs a real graphics driver. In a virtual machine or in Windows Sandbox, a message says that OpenGL 3.3 is
@@ -2004,10 +2012,14 @@ person unzips it and opens `mesh_maze.exe`; nothing has to be installed. The ver
 3. `src/core/session.cpp`: what happens during a run.
 4. `src/game/app.cpp`: how it all comes together in each frame.
 5. `src/net/lockstep.h`: how several computers play the same game. And `src/core/versus.h` and `src/core/horde.h`: how they play in the arenas.
-6. `src/editor/editor.cpp`: what each editor tool does.
+6. `src/editor/editor.cpp`: what each editor tool does. The program is `src/editor/editor_app.cpp`.
 7. `src/render/shaders.h`: how the walls are painted. It is the most technical part.
 
 [schema.md](schema.md) says what is in each file. It is in Spanish, like the code comments.
+
+Each folder of `src` is a library, with its own `CMakeLists.txt`, and the game and the editor are the two programs made with them. `src/base` knows nothing
+about mazes: it opens the window, runs the main loop, draws in 2D, and has the menus and the scripts below. For another game, copy that folder and
+`cmake/parts.cmake`, and write a class like `App`, with `Program` (`src/base/program.h`) as its base.
 
 ### Languages
 
@@ -2018,7 +2030,7 @@ Another language needs its own table in that file and its name in `kLanguageName
 ## Test the game without touching it
 
 `mesh_maze.exe --script script.txt` plays by itself, without showing the window, and saves screenshots. The
-commands are in `src/base/script.h`. A script makes no noise and does not touch the saved progress.
+commands are in `src/base/script.h`. A script makes no noise and does not touch the saved progress. The editor has `--script` too.
 
 ## Things you might not expect
 

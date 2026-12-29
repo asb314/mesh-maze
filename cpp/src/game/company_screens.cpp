@@ -162,7 +162,7 @@ void App::updateCompany(double seconds) {
 	}
 	// Se ha cortado, o ya no queda nadie más. Quien esté con un nivel suyo, o mirando si se queda con uno, se entera al salir de él.
 	const bool isWithSomeone = now == Company::State::Together || now == Company::State::Joining;
-	if (!isWithSomeone && m_screen != Screen::Lobby && m_screen != Screen::Received && !m_editor) {
+	if (!isWithSomeone && m_screen != Screen::Lobby && m_screen != Screen::Received) {
 		openScreen(Screen::Lobby);
 	}
 }

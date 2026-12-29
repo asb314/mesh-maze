@@ -84,10 +84,6 @@ void App::openScreen(Screen screen) {
 	if (!isFromReview) {
 		m_screenTime = 0; // al volver del recorrido no se repite la animación de victoria
 	}
-	if (screen == Screen::Editor) {
-		m_session.reset(); // puede venir de probar el nivel
-		m_isQuitting = false;
-	}
 	if (screen != Screen::Playing && screen != Screen::Map) {
 		m_replay.reset();
 	}
@@ -126,7 +122,7 @@ void App::openScreen(Screen screen) {
 	if (screen == Screen::PlayerName || screen == Screen::Address || screen == Screen::PackMaking) { // SDL solo manda letras escritas mientras se le pide
 		startTyping();
 		SDL_StartTextInput(m_window);
-	} else if (screen != Screen::Editor) {
+	} else {
 		SDL_StopTextInput(m_window);
 	}
 }
@@ -268,13 +264,9 @@ void App::buildMenu() {
 	case Screen::Won:
 		buildWonMenu();
 		break;
-	case Screen::EditorExit:
-		buildEditorExitMenu();
-		break;
 	case Screen::Playing:
 	case Screen::Map:
 	case Screen::Review:
-	case Screen::Editor:
 		m_menu.setItems({});
 		break;
 	}
@@ -321,7 +313,7 @@ void App::buildPausedMenu() {
 		{tr("Restart"), [this] { restartSession(); }},
 	};
 	if (m_origin == Origin::Test) {
-		items.push_back({tr("Back to the editor"), [this] { openScreen(Screen::Editor); }});
+		items.push_back({tr("Back to the editor"), [this] { m_isRunning = false; }});
 		m_menu.setItems(items);
 		return;
 	}
@@ -649,7 +641,7 @@ void App::buildWonMenu() {
 	}
 	std::vector<MenuItem> items;
 	if (m_origin == Origin::Test) {
-		items.push_back({tr("Back to the editor"), [this] { openScreen(Screen::Editor); }});
+		items.push_back({tr("Back to the editor"), [this] { m_isRunning = false; }});
 	} else if (m_origin == Origin::Random) {
 		items.push_back({tr("Another maze"), [this] { startFreeMaze(); }});
 	} else if (const int next = m_origin == Origin::Campaign ? levelAfter(m_levelIndex, m_session->hasTakenSecretExit()) : -1; next >= 0) {
@@ -843,11 +835,6 @@ void App::drawScreen() {
 		break;
 	case Screen::Arenas:
 		drawArenas();
-		break;
-	case Screen::EditorExit:
-		m_canvas.drawText(tr("There are unsaved changes"), 40, middle, 170, palette::kText, Align::Center);
-		m_menu.placeRows(middle, 270, 360);
-		m_menu.drawRows(m_canvas);
 		break;
 	case Screen::Paused:
 		m_canvas.drawText(tr("Paused"), 48, middle, 120, palette::kText, Align::Center);

@@ -719,9 +719,25 @@ void SoundPlayer::setMusic(std::optional<MusicStyle> style, const std::string& s
 	SDL_UnlockAudioStream(m_musicStream);
 }
 
+void SoundPlayer::setTune(Tune tune, int song, MusicStyle usual, const std::string& seed) {
+	if (tune == Tune::Usual) {
+		setMusic(usual, seed);
+	} else if (tune == Tune::Silence) {
+		setMusic(std::nullopt, seed);
+	} else {
+		setMusic(styleOf(tune), song > 0 ? "song " + std::to_string(song) : seed);
+	}
+}
+
 void SoundPlayer::setVolume(int volume) {
-	if (m_device != 0) {
-		SDL_SetAudioDeviceGain(m_device, static_cast<float>(volume) / 10);
+	m_volume = static_cast<float>(volume) / 10;
+	SDL_SetAudioDeviceGain(m_device, m_isMuted ? 0 : m_volume);
+}
+
+void SoundPlayer::setMuted(bool isMuted) {
+	if (isMuted != m_isMuted) {
+		m_isMuted = isMuted;
+		SDL_SetAudioDeviceGain(m_device, m_isMuted ? 0 : m_volume);
 	}
 }
 

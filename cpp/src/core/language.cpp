@@ -1110,7 +1110,8 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"Click: open the wall, the floor or the ceiling in front of you · Right button: put a wall on that side of your cell", "Clic: abre la pared, el suelo o el techo que tienes delante · Botón derecho: pone una pared en ese lado de tu celda"},
 	{"Save", "Guardar"},
 	{"Saved", "Guardado"},
-	{"Close", "Salir"},
+	{"New", "Nuevo"},
+	{"Open", "Abrir"},
 	{"Floor", "Planta"},
 	{"Larger 3D · Tab", "3D en grande · Tab"},
 	{"Larger plan · Tab", "Plano en grande · Tab"},
@@ -1135,8 +1136,11 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"No problems: it can be finished", "Sin fallos: se puede terminar"},
 	{"Back to the editor", "Volver al editor"},
 	{"There are unsaved changes", "Hay cambios sin guardar"},
-	{"Save and close", "Guardar y salir"},
-	{"Close without saving", "Salir sin guardar"},
+	{"Don't save", "No guardar"},
+	{"{} already exists", "{} ya existe"},
+	{"Replace it", "Sustituirlo"},
+	{"Opening the game…", "Abriendo el juego…"},
+	{"The game can't be opened", "No se puede abrir el juego"},
 	{"Keep editing", "Seguir editando"},
 
 	// Fallos de un nivel

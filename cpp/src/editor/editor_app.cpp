@@ -1,0 +1,457 @@
+#include "editor/editor_app.h"
+
+#include "base/text_file.h"
+#include "base/theme.h"
+#include "core/blueprint_text.h"
+#include "core/language.h"
+#include "view/player_files.h"
+#include "view/steering.h"
+#include "view/world_setup.h"
+
+#include <algorithm>
+#include <cmath>
+#include <sstream>
+
+namespace meshmaze {
+
+namespace {
+
+constexpr SDL_DialogFileFilter kLevelFiles[] = {{"Mesh Maze (*.txt)", "txt"}};
+
+Blueprint createNewLevel() {
+	Blueprint blueprint = createEmptyBlueprint({6, 3, 6});
+	blueprint.name = tr("New level");
+	blueprint.seed = std::to_string(SDL_rand(1'000'000)); // cada nivel, con sus grietas y lámparas
+	return blueprint;
+}
+
+std::string nameOf(const std::string& path) {
+	return path.substr(folderOf(path).size());
+}
+
+} // namespace
+
+EditorApp::EditorApp(SDL_Window* window, const std::string& progressPath, const std::string& levelPath)
+	: m_window(window), m_progressPath(progressPath), m_levelFolder(levelFolderOf(progressPath)) {
+	readSettings();
+	readHabits();
+	if (m_habits.isFullscreen) {
+		SDL_SetWindowFullscreen(m_window, true);
+	} else {
+		resizeWindow(m_window, m_habits.size);
+	}
+	openNew();
+	if (!levelPath.empty()) {
+		openFile(levelPath);
+	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// Ajustes
+// ---------------------------------------------------------------------------------------------
+
+// Los del juego: el idioma, los gráficos, el sonido y las teclas.
+void EditorApp::readSettings() {
+	const Progress progress = Progress::fromText(loadText(m_progressPath).value_or(""));
+	m_settings = progress.settings;
+	m_player = progress.player;
+	setLanguage(m_settings.language);
+	m_renderer.setQuality(drawQualityOf(m_settings));
+	m_sounds.setVolume(m_settings.volume);
+	m_sounds.setMusicVolume(m_settings.music);
+	SDL_GL_SetSwapInterval(m_settings.vsync ? 1 : 0);
+}
+
+namespace {
+
+std::string habitsPathOf(const std::string& progressPath) {
+	return folderOf(progressPath) + "editor.txt";
+}
+
+} // namespace
+
+// Una por línea, como «window 1280 720». La primera vez, las del juego.
+void EditorApp::readHabits() {
+	m_habits = {{m_settings.windowWidth, m_settings.windowHeight}, false, m_settings.view};
+	if (m_progressPath.empty()) {
+		return;
+	}
+	std::istringstream words(loadText(habitsPathOf(m_progressPath)).value_or(""));
+	std::string word;
+	while (words >> word) {
+		int value = 0;
+		if (word == "window") {
+			words >> m_habits.size.width >> m_habits.size.height;
+		} else if (word == "fullscreen" && words >> value) {
+			m_habits.isFullscreen = value != 0;
+		} else if (word == "view" && words >> value) {
+			m_habits.view = static_cast<WallView>(std::clamp(value, 0, kWallViewCount - 1));
+		}
+	}
+	m_habits.size = {std::max(m_habits.size.width, 960), std::max(m_habits.size.height, 540)};
+}
+
+void EditorApp::toggleFullscreen() {
+	m_habits.size = readWindowSize(m_window).value_or(m_habits.size);
+	m_habits.isFullscreen = !m_habits.isFullscreen;
+	SDL_SetWindowFullscreen(m_window, m_habits.isFullscreen);
+}
+
+void EditorApp::finish() {
+	m_test.close();
+	m_habits.size = readWindowSize(m_window).value_or(m_habits.size);
+	if (!m_progressPath.empty()) {
+		std::ostringstream text;
+		text << "window " << m_habits.size.width << ' ' << m_habits.size.height << "\nfullscreen " << m_habits.isFullscreen << "\nview " << static_cast<int>(m_habits.view) << '\n';
+		saveText(habitsPathOf(m_progressPath), text.str());
+	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// Abrir, guardar y probar
+// ---------------------------------------------------------------------------------------------
+
+void EditorApp::open(const Blueprint& blueprint, const std::string& path) {
+	const std::optional<Blueprint> copied = m_screen ? m_screen->copiedBlock() : std::nullopt; // se puede pegar en otro nivel
+	m_screen = std::make_unique<EditorScreen>(blueprint, path, copied);
+	m_raisedRevision = -1;
+	captureInput();
+}
+
+void EditorApp::openNew() {
+	open(createNewLevel(), "");
+}
+
+void EditorApp::openFile(const std::string& path) {
+	std::string error;
+	if (std::optional<Blueprint> blueprint = loadLevel(path, error)) {
+		if (blueprint->name.empty()) {
+			blueprint->name = nameOf(path).substr(0, nameOf(path).rfind('.'));
+		}
+		open(*blueprint, path);
+	} else {
+		ask(tr("{} can't be opened", nameOf(path)), error, {{tr("Back"), [this] { m_question.setItems({}); }}});
+	}
+}
+
+// En ese fichero o, sin él, en uno nuevo de «Mis niveles», que se llama como el nivel.
+bool EditorApp::save(const std::string& path) {
+	Blueprint blueprint = m_screen->blueprint();
+	if (blueprint.author.empty()) { // el de otra persona sigue siendo suyo, aunque se cambie
+		blueprint.author = m_player;
+	}
+	const std::string saved = !path.empty() ? (saveLevel(blueprint, path) ? path : "") : saveNewLevel(blueprint, m_levelFolder);
+	m_screen->finishSave(saved, folderOf(saved) == m_levelFolder ? tr("Saved to My levels") : tr("Saved"));
+	return !saved.empty();
+}
+
+// En el fichero que se ha elegido en la ventana de Windows. Ahí ya se pregunta si se quiere cambiar uno que existe, salvo si es otro: el que
+// sale de ponerle el «.txt» que falta.
+void EditorApp::saveAs(std::string path) {
+	if (SDL_strcasecmp(path.c_str() + std::max<std::size_t>(path.size(), 4) - 4, ".txt") == 0) {
+		save(path);
+		return;
+	}
+	path += ".txt";
+	if (!SDL_GetPathInfo(path.c_str(), nullptr)) {
+		save(path);
+		return;
+	}
+	ask(tr("{} already exists", nameOf(path)), "", {
+		{tr("Replace it"), [this, path] {
+			 m_question.setItems({});
+			 save(path);
+		 }},
+		{tr("Keep editing"), [this] { m_question.setItems({}); }},
+	});
+}
+
+// Abre el juego con el nivel tal como está, guardado o no. Si ya estaba abierto con una prueba, lo cierra.
+void EditorApp::test(bool isFlying) {
+	const std::string path = folderOf(m_progressPath) + "test.txt";
+	if (m_progressPath.empty() || !saveLevel(m_screen->testBlueprint(), path)) {
+		m_screen->notify(tr("It could not be saved"), palette::kRed);
+		return;
+	}
+	std::vector<std::string> arguments = {"--test", path, "--data", m_progressPath};
+	if (isFlying) {
+		arguments.push_back("--fly");
+	}
+	m_test.close();
+	if (m_test.open("mesh_maze", arguments)) {
+		m_screen->notify(tr("Opening the game…"), palette::kText);
+	} else {
+		m_screen->notify(tr("The game can't be opened"), palette::kRed);
+	}
+}
+
+// Antes de dejar el nivel para hacer otra cosa: si hay cambios sin guardar, pregunta.
+void EditorApp::leave(const std::function<void()>& next) {
+	m_screen->finishInput();
+	if (!m_screen->hasChanges()) {
+		m_question.setItems({});
+		next();
+		return;
+	}
+	ask(tr("There are unsaved changes"), "", {
+		{tr("Save"), [this, next] {
+			 m_question.setItems({});
+			 if (save(m_screen->path())) {
+				 next();
+			 }
+		 }},
+		{tr("Don't save"), [this, next] {
+			 m_question.setItems({});
+			 next();
+		 }},
+		{tr("Keep editing"), [this] { m_question.setItems({}); }},
+	});
+}
+
+void EditorApp::ask(const std::string& title, const std::string& detail, const std::vector<MenuItem>& answers) {
+	m_questionTitle = title;
+	m_questionDetail = detail;
+	m_question.setItems(answers);
+	m_question.select(0);
+	captureInput();
+}
+
+// Abre la ventana de Windows para elegir un fichero. No se espera a que se cierre: al elegirlo, o al cancelar, llama a receiveFile.
+void EditorApp::showFileDialog(bool isSaving) {
+	if (m_choosing != Choosing::Nothing) {
+		return;
+	}
+	m_choosing = isSaving ? Choosing::ToSave : Choosing::ToOpen;
+	const std::string& path = m_screen->path();
+	if (isSaving) {
+		const std::string proposed = !path.empty() ? path : m_levelFolder + makeFileName(m_screen->blueprint().name) + ".txt";
+		SDL_ShowSaveFileDialog(receiveFile, this, m_window, kLevelFiles, 1, proposed.c_str());
+	} else {
+		const std::string folder = !path.empty() ? folderOf(path) : m_levelFolder;
+		SDL_ShowOpenFileDialog(receiveFile, this, m_window, kLevelFiles, 1, folder.c_str(), false);
+	}
+}
+
+void SDLCALL EditorApp::receiveFile(void* app, const char* const* files, int) {
+	auto* const self = static_cast<EditorApp*>(app);
+	const std::lock_guard lock(self->m_chosenLock);
+	self->m_chosen = files && files[0] ? files[0] : "";
+}
+
+void EditorApp::takeChosenFile() {
+	std::optional<std::string> path;
+	{
+		const std::lock_guard lock(m_chosenLock);
+		path.swap(m_chosen);
+	}
+	if (!path) {
+		return;
+	}
+	const bool isSaving = m_choosing == Choosing::ToSave;
+	m_choosing = Choosing::Nothing;
+	if (!path->empty()) {
+		isSaving ? saveAs(*path) : openFile(*path);
+	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// Teclado y ratón
+// ---------------------------------------------------------------------------------------------
+
+void EditorApp::handleEvent(const SDL_Event& event) {
+	switch (event.type) {
+	case SDL_EVENT_QUIT:
+		leave([this] { m_isRunning = false; });
+		break;
+	case SDL_EVENT_WINDOW_FOCUS_LOST:
+		m_held.clear(); // su «soltar» ya no llegaría
+		m_screen->releaseMouse();
+		m_sounds.setMuted(true); // se estará probando el nivel, o en otra cosa
+		break;
+	case SDL_EVENT_WINDOW_FOCUS_GAINED:
+		m_sounds.setMuted(false);
+		readSettings(); // han podido cambiar en el juego
+		break;
+	case SDL_EVENT_DROP_FILE: // han soltado un fichero encima de la ventana
+		leave([this, path = std::string(event.drop.data)] { openFile(path); });
+		break;
+	case SDL_EVENT_KEY_DOWN:
+		m_held.insert(SDL_GetScancodeName(event.key.scancode));
+		isAsking() ? answerQuestion(event) : handleKey(event.key);
+		break;
+	case SDL_EVENT_KEY_UP:
+		m_held.erase(SDL_GetScancodeName(event.key.scancode));
+		break;
+	case SDL_EVENT_TEXT_INPUT:
+		if (!isAsking()) {
+			m_screen->handleText(event.text.text);
+		}
+		break;
+	default:
+		isAsking() ? answerQuestion(event) : handleMouse(event);
+		break;
+	}
+	answer();
+}
+
+void EditorApp::handleKey(const SDL_KeyboardEvent& event) {
+	const SDL_Scancode key = event.scancode;
+	// Al dejar la tecla pulsada se repite: escribir, borrar o deshacer, sí; abrir un fichero o empezar una prueba, no.
+	if (event.repeat && !m_screen->isTyping() && key != SDL_SCANCODE_Z && key != SDL_SCANCODE_Y) {
+		return;
+	}
+	if (key == SDL_SCANCODE_F11 && !event.repeat) {
+		toggleFullscreen();
+	} else if (key == SDL_SCANCODE_V && isMoving() && !isCtrlHeld()) {
+		m_habits.view = static_cast<WallView>((static_cast<int>(m_habits.view) + 1) % kWallViewCount);
+	} else {
+		m_screen->handleKey(key, isCtrlHeld(), isShiftHeld());
+	}
+}
+
+void EditorApp::handleMouse(const SDL_Event& event) {
+	if (event.type == SDL_EVENT_MOUSE_MOTION && m_screen->isInside()) {
+		const Look turn = readMouseTurn(event.motion, m_settings);
+		m_screen->turnInside(turn.yaw, turn.pitch);
+	} else if (event.type == SDL_EVENT_MOUSE_MOTION) {
+		const auto [x, y] = m_frame.toCanvas(m_window, event.motion.x, event.motion.y);
+		m_screen->moveMouse(x, y);
+	} else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button != SDL_BUTTON_MIDDLE) {
+		const auto [x, y] = m_frame.toCanvas(m_window, event.button.x, event.button.y);
+		m_screen->pressMouse(x, y, event.button.button == SDL_BUTTON_RIGHT);
+	} else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+		m_screen->releaseMouse();
+	} else if (event.type == SDL_EVENT_MOUSE_WHEEL) {
+		m_screen->turnWheel(event.wheel.y);
+	}
+}
+
+void EditorApp::answerQuestion(const SDL_Event& event) {
+	if (event.type == SDL_EVENT_MOUSE_MOTION) {
+		const auto [x, y] = m_frame.toCanvas(m_window, event.motion.x, event.motion.y);
+		m_question.hover(x, y);
+	} else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT) {
+		const auto [x, y] = m_frame.toCanvas(m_window, event.button.x, event.button.y);
+		m_question.click(x, y);
+	} else if (event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_ESCAPE) {
+		m_question.setItems({});
+	} else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && (event.key.scancode == SDL_SCANCODE_RETURN || event.key.scancode == SDL_SCANCODE_KP_ENTER)) {
+		m_question.pick();
+	} else if (event.type == SDL_EVENT_KEY_DOWN) {
+		m_question.move(0, (event.key.scancode == SDL_SCANCODE_DOWN) - (event.key.scancode == SDL_SCANCODE_UP));
+	}
+}
+
+// Hace lo que haya pedido la pantalla con la última tecla o el último clic.
+void EditorApp::answer() {
+	const EditorScreen::Request request = m_screen->takeRequest();
+	if (request != EditorScreen::Request::None) {
+		m_screen->finishInput();
+	}
+	switch (request) {
+	case EditorScreen::Request::None:
+		break;
+	case EditorScreen::Request::New:
+		leave([this] { openNew(); });
+		break;
+	case EditorScreen::Request::Open:
+		leave([this] { showFileDialog(false); });
+		break;
+	case EditorScreen::Request::Save:
+		save(m_screen->path());
+		break;
+	case EditorScreen::Request::SaveAs:
+		showFileDialog(true);
+		break;
+	case EditorScreen::Request::Test:
+	case EditorScreen::Request::Fly:
+		test(request == EditorScreen::Request::Fly);
+		break;
+	}
+	captureInput();
+}
+
+// Dentro del nivel, el ratón gira la vista: se oculta y no se sale de la ventana. Y SDL solo manda letras escritas mientras se le pide.
+void EditorApp::captureInput() {
+	const bool isTurning = m_screen->isInside() && !isAsking();
+	if (isTurning != SDL_GetWindowRelativeMouseMode(m_window)) {
+		SDL_SetWindowRelativeMouseMode(m_window, isTurning);
+	}
+	const bool isTyping = m_screen->isTyping() && !isAsking();
+	if (isTyping != SDL_TextInputActive(m_window)) {
+		isTyping ? SDL_StartTextInput(m_window) : SDL_StopTextInput(m_window);
+	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// Avanzar y dibujar
+// ---------------------------------------------------------------------------------------------
+
+void EditorApp::update(double seconds) {
+	m_time += seconds;
+	takeChosenFile();
+	if (isMoving()) {
+		const Look turn = readKeyTurn(m_held, m_settings.controls, seconds);
+		m_screen->turnInside(turn.yaw, turn.pitch);
+		m_screen->moveInside(isCtrlHeld() ? PlayerInput{} : readMove(m_held, m_settings.controls), seconds); // con Control, las letras son órdenes
+	}
+	updateSounds();
+	updateTitle();
+}
+
+void EditorApp::updateSounds() {
+	const Blueprint& blueprint = m_screen->blueprint();
+	m_sounds.setTune(m_screen->tune(), blueprint.song, m_settings.musicStyle, blueprint.seed);
+	Ambience ambience;
+	ambience.noises = m_screen->noises();
+	m_sounds.updateAmbience(ambience);
+}
+
+void EditorApp::updateTitle() {
+	const std::string title = m_screen->blueprint().name + (m_screen->hasChanges() ? " *" : "") + " — " + kTitle;
+	if (title != m_title) {
+		m_title = title;
+		SDL_SetWindowTitle(m_window, title.c_str());
+	}
+}
+
+void EditorApp::draw() {
+	m_frame = frameOf(m_window);
+	if (m_frame.isEmpty()) {
+		return;
+	}
+	const float scale = m_frame.scale();
+	m_screen->place(static_cast<float>(m_frame.width) / scale);
+	const Rect& rect = m_screen->viewRect();
+	const auto toPixels = [&](float units) { return static_cast<int>(std::lround(units * scale)); };
+	const Viewport view = {toPixels(rect.x), m_frame.band + m_frame.height - toPixels(rect.y + rect.h), toPixels(rect.w), toPixels(rect.h)};
+	if (m_screen->isInside() && m_raisedRevision != m_screen->revision()) { // el plano no las usa
+		raiseWalls(m_renderer, m_screen->preview());
+		m_raisedRevision = m_screen->revision();
+	}
+	Settings settings = m_settings;
+	settings.view = m_habits.view;
+	m_renderer.draw(m_screen->buildScene(m_time, settings), view, scale);
+
+	glViewport(0, m_frame.band, m_frame.width, m_frame.height);
+	m_canvas.begin(m_frame.width, m_frame.height);
+	m_screen->draw(m_canvas, m_time);
+	if (isAsking()) {
+		const float middle = m_canvas.width() / 2;
+		m_canvas.fillRect({0, 0, m_canvas.width(), Canvas::kHeight}, {0.02f, 0.025f, 0.045f, 0.75f});
+		m_canvas.drawText(m_questionTitle, 40, middle, 170, palette::kText, Align::Center);
+		m_canvas.drawTextIn({20, 226, m_canvas.width() - 40, 30}, m_questionDetail, 20, palette::kTextDim); // si no cabe, más pequeño
+		m_question.placeRows(middle, 270, 360);
+		m_question.drawRows(m_canvas);
+	}
+}
+
+std::string EditorApp::describe() const {
+	std::string text = "archivo=" + nameOf(m_screen->path()) + " dentro=" + std::to_string(m_screen->isInside());
+	if (isAsking()) {
+		text += " pregunta=" + m_questionTitle + "|" + m_questionDetail + "|" + m_question.items()[m_question.selected()].label;
+	}
+	return text + m_screen->describe();
+}
+
+} // namespace meshmaze

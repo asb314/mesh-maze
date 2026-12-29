@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <stdexcept>
 #include <utility>
 
 namespace meshmaze {
@@ -97,9 +98,17 @@ void App::applySettings() {
 }
 
 void App::save() const {
-	if (!m_savePath.empty()) {
-		saveText(m_savePath, m_progress.toText());
+	if (m_savePath.empty()) {
+		return;
 	}
+	if (m_origin != Origin::Test) {
+		saveText(m_savePath, m_progress.toText());
+		return;
+	}
+	// Probando un nivel, el progreso es del otro juego, que puede estar abierto: aquí solo cambian los ajustes.
+	Progress progress = Progress::fromText(loadText(m_savePath).value_or(""));
+	progress.settings = m_progress.settings;
+	saveText(m_savePath, progress.toText());
 }
 
 void App::finish() {
@@ -176,68 +185,18 @@ void App::startOwnLevel() {
 	}
 }
 
-void App::openEditor(const Blueprint& blueprint, const std::string& path) {
-	m_editor = std::make_unique<EditorScreen>(blueprint, path, m_copiedBlock);
-	m_raisedRevision = -1;
-	openScreen(Screen::Editor);
-}
-
-bool App::saveEditor() {
-	Blueprint blueprint = m_editor->blueprint();
-	if (blueprint.author.empty()) { // el de otra persona sigue siendo suyo, aunque se cambie
-		blueprint.author = m_progress.player;
+void App::startTest(const std::string& path, bool isFlying) {
+	std::string error;
+	const std::optional<Blueprint> blueprint = loadLevel(path, error);
+	if (!blueprint) {
+		throw std::runtime_error(path + "\n" + error);
 	}
-	const std::string path = m_library.save(blueprint, m_editor->path());
-	m_editor->finishSave(path, m_isFileEdited ? tr("Saved") : tr("Saved to My levels"));
-	return !path.empty();
-}
-
-// Vuelve a la ficha del nivel. Si es nuevo y no se ha guardado, a la lista.
-void App::closeEditor() {
-	m_ownPath = m_editor->path();
-	m_copiedBlock = m_editor->copiedBlock();
-	m_editor.reset();
-	if (m_isQuitting || m_isFileEdited) {
-		m_isRunning = false;
-	}
-	openScreen(m_library.find(m_ownPath) ? Screen::OwnLevel : Screen::OwnLevels);
-}
-
-// Hace lo que haya pedido el editor con la última tecla o el último clic.
-void App::answerEditor() {
-	const EditorScreen::Request request = m_editor->takeRequest();
-	if (request != EditorScreen::Request::None) {
-		m_editor->finishInput();
-	}
-	captureMouse(); // puede haber entrado en el nivel, o salido
-	switch (request) {
-	case EditorScreen::Request::None:
-		break;
-	case EditorScreen::Request::Save:
-		saveEditor();
-		break;
-	case EditorScreen::Request::Test:
-	case EditorScreen::Request::Fly:
-		m_origin = Origin::Test;
-		m_levelIndex = -1;
-		startSession(m_editor->testBlueprint());
-		if (request == EditorScreen::Request::Fly) {
-			Cheats cheats = m_cheats; // solo para esta prueba
-			cheats.set(Cheat::Flight, true);
-			command(cheatsOrder(cheats));
-		}
-		return;
-	case EditorScreen::Request::Leave:
-		if (m_editor->hasChanges()) {
-			openScreen(Screen::EditorExit);
-		} else {
-			closeEditor();
-		}
-		return;
-	}
-	// SDL solo manda letras escritas mientras se le pide.
-	if (m_editor->isTyping() != SDL_TextInputActive(m_window)) {
-		m_editor->isTyping() ? SDL_StartTextInput(m_window) : SDL_StopTextInput(m_window);
+	m_origin = Origin::Test;
+	m_levelIndex = -1;
+	startSession(*blueprint);
+	if (isFlying) {
+		m_cheats.set(Cheat::Flight, true);
+		command(cheatsOrder(m_cheats));
 	}
 }
 
@@ -286,13 +245,11 @@ void App::prepareSession(const Blueprint& blueprint, int players, int me, const 
 		m_sounds.prepare(trigger.noise);
 	}
 	raiseWalls(m_renderer, *m_session);
-	m_raisedRevision = -1;
 	m_mapLook = {0.55, mapPitchFor(m_session->maze())};
 	m_mapDistance = m_session->maze().longestSide() * 1.75;
 	m_notices.start();
 	listenAnew();
 	m_turn = {};
-	std::erase_if(m_held, [](const std::string& control) { return control.rfind("Mouse", 0) == 0; }); // puede haber soltado el botón en el editor
 	m_zoom = 0;
 	m_pending = 0;
 	openScreen(Screen::Playing);
@@ -940,13 +897,7 @@ void App::playRecordings(const std::vector<GameEvent>& events, double seconds) {
 // La música que pide el sitio en el que se está, si pide alguna y se quiere; si no, la del estilo elegido.
 void App::applyMusic() {
 	const Settings& settings = m_progress.settings;
-	if (m_tune == Tune::Usual || !(settings.levelMusic || isEditing())) {
-		m_sounds.setMusic(settings.musicStyle, m_song);
-	} else if (m_tune == Tune::Silence) {
-		m_sounds.setMusic(std::nullopt, m_song);
-	} else {
-		m_sounds.setMusic(styleOf(m_tune), m_tuneSong > 0 ? "song " + std::to_string(m_tuneSong) : m_song);
-	}
+	m_sounds.setTune(settings.levelMusic ? m_tune : Tune::Usual, m_tuneSong, settings.musicStyle, m_song);
 }
 
 // Al cruzar a una zona con otra música espera un momento: si se anda por el borde, no cambia a cada paso.
@@ -954,10 +905,7 @@ void App::updateMusic() {
 	constexpr double kWait = 0.7;
 	Tune wanted = m_session ? m_tune : Tune::Usual;
 	int song = m_session ? m_tuneSong : 0;
-	if (isEditing()) {
-		wanted = m_editor->tune();
-		song = m_editor->blueprint().song;
-	} else if (m_session && (m_screen == Screen::Playing || m_screen == Screen::Map)) {
+	if (m_session && (m_screen == Screen::Playing || m_screen == Screen::Map)) {
 		const Tune here = m_session->blueprint().tuneAt(m_session->currentCell());
 		const double age = m_session->age();
 		m_tuneSince = here == m_tune || age < m_tuneSince ? age : m_tuneSince;
@@ -974,6 +922,7 @@ void App::updateMusic() {
 // Lo que se oye alrededor del jugador. En los menús y en pausa, solo queda la música.
 void App::updateAmbience() {
 	updateMusic();
+	m_sounds.setMuted(!m_hasFocus && !isInCompany()); // se estará haciendo otra cosa, o probando un nivel. En compañía la partida sigue
 	Ambience ambience;
 	const bool isRunning = !(m_replay && (m_isReplayPaused || m_replay->isOver()));
 	if ((m_screen == Screen::Playing || m_screen == Screen::Map) && isRunning) {
@@ -997,9 +946,6 @@ void App::updateAmbience() {
 		ambience.isUnderwater = m_session->isInWater();
 		ambience.isDizzy = m_session->dizziness() > 0.3;
 		ambience.echo = ambience.isUnderwater ? 0 : measureEcho(*m_session);
-	}
-	if (m_screen == Screen::Editor) {
-		ambience.noises = m_editor->noises();
 	}
 	m_sounds.updateAmbience(ambience);
 }
@@ -1042,24 +988,13 @@ void App::handleEvent(const SDL_Event& event) {
 	if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
 		m_usesGamepad = false;
 	}
-	if (m_screen == Screen::Editor && handleEditorEvent(event)) {
-		return;
-	}
 	switch (event.type) {
 	case SDL_EVENT_QUIT:
 		keepSession();
 		if (m_newScore) {
 			acceptName(); // la puntuación no se pierde
 		}
-		if (m_editor) {
-			m_editor->finishInput();
-		}
-		if (m_editor && m_editor->hasChanges() && !m_isQuitting) {
-			m_isQuitting = true; // antes pregunta qué hacer con los cambios
-			openScreen(Screen::EditorExit);
-		} else {
-			m_isRunning = false;
-		}
+		m_isRunning = false;
 		break;
 	case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
 		if (m_screen == Screen::Graphics) {
@@ -1069,15 +1004,14 @@ void App::handleEvent(const SDL_Event& event) {
 	case SDL_EVENT_WINDOW_FOCUS_LOST:
 		// Al cambiar de ventana se pausa, y se sueltan las teclas: su «soltar» ya no llegaría.
 		m_held.clear();
-		if (m_editor) {
-			m_editor->releaseMouse();
-		}
+		m_hasFocus = false;
 		if (!isInCompany()) { // ahí no se para: las demás siguen jugando
 			pause();
 		}
 		break;
 	case SDL_EVENT_WINDOW_FOCUS_GAINED:
-		// Puede volver de cambiar sus ficheros con otro programa.
+		m_hasFocus = true;
+		// Puede volver de cambiar sus ficheros con el editor.
 		if (m_screen == Screen::OwnLevels || m_screen == Screen::OwnLevel) {
 			m_library.refresh();
 			openScreen(m_library.find(m_ownPath) ? m_screen : Screen::OwnLevels);
@@ -1157,30 +1091,6 @@ void App::handleEvent(const SDL_Event& event) {
 	}
 }
 
-// El ratón y el texto, en el editor. Las teclas pasan por handleKey, como siempre.
-bool App::handleEditorEvent(const SDL_Event& event) {
-	if (event.type == SDL_EVENT_MOUSE_MOTION && m_editor->isInside()) {
-		const Look turn = readMouseTurn(event.motion, m_progress.settings);
-		m_editor->turnInside(turn.yaw, turn.pitch);
-	} else if (event.type == SDL_EVENT_MOUSE_MOTION) {
-		const auto [x, y] = m_frame.toCanvas(m_window, event.motion.x, event.motion.y);
-		m_editor->moveMouse(x, y);
-	} else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button != SDL_BUTTON_MIDDLE) {
-		const auto [x, y] = m_frame.toCanvas(m_window, event.button.x, event.button.y);
-		m_editor->pressMouse(x, y, event.button.button == SDL_BUTTON_RIGHT);
-	} else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
-		m_editor->releaseMouse();
-	} else if (event.type == SDL_EVENT_MOUSE_WHEEL) {
-		m_editor->turnWheel(event.wheel.y);
-	} else if (event.type == SDL_EVENT_TEXT_INPUT) {
-		m_editor->handleText(event.text.text);
-	} else {
-		return false;
-	}
-	answerEditor();
-	return true;
-}
-
 void App::handleKey(SDL_Scancode key, bool isRepeat) {
 	if (key == SDL_SCANCODE_F11 && !isRepeat) {
 		m_progress.settings.fullscreen = !m_progress.settings.fullscreen;
@@ -1194,20 +1104,11 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 	if (isRepeat && isSwitch) {
 		return;
 	}
-	if (m_screen == Screen::Editor && m_editor->isInside() && !m_editor->isTyping() && key == SDL_SCANCODE_V) {
-		changeView(1);
-		return;
-	}
-	if (m_screen == Screen::Editor) {
-		m_editor->handleKey(key, isCtrlHeld(), m_held.contains("Left Shift") || m_held.contains("Right Shift"));
-		answerEditor();
-		return;
-	}
 	if (m_replay && !isRepeat && handleReplayKey(key)) {
 		return;
 	}
 	if (key == SDL_SCANCODE_F5 && m_origin == Origin::Test && m_session && !m_replay) {
-		openScreen(Screen::Editor); // la misma tecla prueba el nivel y vuelve
+		m_isRunning = false; // la misma tecla prueba el nivel y vuelve al editor
 		return;
 	}
 	if ((m_screen == Screen::PlayerName && handleNameKey(key)) || (m_screen == Screen::Address && handleAddressKey(key))) {
@@ -1388,7 +1289,7 @@ void App::typeCode(SDL_Keycode key) {
 		}
 	}
 	m_sounds.play(Sound::Hint);
-	if (*cheat == Cheat::Levels && m_origin != Origin::Test) { // desde el editor no se sale así: hay cambios sin guardar
+	if (*cheat == Cheat::Levels && m_origin != Origin::Test) {
 		m_cheats.set(Cheat::Levels, true);
 		openScreen(Screen::Levels);
 		return;
@@ -1408,7 +1309,11 @@ void App::goBack() {
 		break; // se sale con «Salir», no por pulsar Esc de más
 	case Screen::Playing:
 	case Screen::Map:
-		openScreen(m_origin == Origin::Test ? Screen::Editor : Screen::Paused);
+		if (m_origin == Origin::Test) {
+			m_isRunning = false; // de vuelta al editor
+		} else {
+			openScreen(Screen::Paused);
+		}
 		break;
 	case Screen::Paused:
 		openScreen(Screen::Playing);
@@ -1446,11 +1351,6 @@ void App::goBack() {
 	case Screen::Received:
 		leaveReceived("");
 		break;
-	case Screen::Editor:
-		break; // lo lleva EditorScreen
-	case Screen::EditorExit:
-		openScreen(Screen::Editor);
-		break;
 	case Screen::Won:
 		if (isTogether() && !m_company->isHost()) {
 			break; // espera al próximo
@@ -1463,7 +1363,11 @@ void App::goBack() {
 			openPack(m_packPath);
 			break;
 		}
-		openScreen(m_origin == Origin::Test ? Screen::Editor : Screen::Title);
+		if (m_origin == Origin::Test) {
+			m_isRunning = false;
+		} else {
+			openScreen(Screen::Title);
+		}
 		break;
 	case Screen::Arenas:
 		save(); // lo elegido vale para la próxima vez
@@ -1524,9 +1428,9 @@ void App::handleMouseMove(const SDL_MouseMotionEvent& motion) {
 	look(turn.yaw * boost, turn.pitch * boost);
 }
 
-// Cuando el ratón gira la cámara, en la partida o dentro de un nivel que se edita, se oculta y no se sale de la ventana.
+// Cuando el ratón gira la cámara, se oculta y no se sale de la ventana.
 void App::captureMouse() {
-	SDL_SetWindowRelativeMouseMode(m_window, (!isMenuScreen() && !m_video) || (m_screen == Screen::Editor && m_editor->isInside()));
+	SDL_SetWindowRelativeMouseMode(m_window, !isMenuScreen() && !m_video);
 }
 
 // Gira la cabeza o, en el mapa en 3D, el laberinto entero.
@@ -1681,11 +1585,6 @@ void App::update(double seconds) {
 
 // Lo que toque según la pantalla: escribir, seguir con la partida, con la grabación...
 void App::play(double seconds) {
-	if (m_screen == Screen::Editor && m_editor->isInside() && !m_editor->isTyping()) {
-		const Look turn = readKeyTurn(m_held, m_progress.settings.controls, seconds);
-		m_editor->turnInside(turn.yaw, turn.pitch);
-		m_editor->moveInside(isCtrlHeld() ? PlayerInput{} : readInput(), seconds); // con Control, las letras son órdenes
-	}
 	if (m_screen == Screen::PlayerName || m_screen == Screen::Address) {
 		updateTyping();
 	}
@@ -1742,11 +1641,7 @@ void App::draw() {
 	}
 
 	countFrame();
-	if (m_editor && !m_session) {
-		drawEditor(width, height);
-	} else {
-		drawGame(width, height);
-	}
+	drawGame(width, height);
 	if (m_progress.settings.showFps && m_framesPerSecond > 0) {
 		drawFps();
 	}
@@ -1777,25 +1672,6 @@ void App::drawGame(int width, int height) {
 		drawNotice(m_canvas, nameControls(legend), 660);
 	} else {
 		drawScreen();
-	}
-}
-
-void App::drawEditor(int width, int height) {
-	const float scale = static_cast<float>(height) / Canvas::kHeight;
-	m_editor->place(static_cast<float>(width) / scale);
-	const Rect& rect = m_editor->viewRect();
-	const auto toPixels = [&](float units) { return static_cast<int>(std::lround(units * scale)); };
-	const Viewport view = {toPixels(rect.x), m_frame.band + height - toPixels(rect.y + rect.h), toPixels(rect.w), toPixels(rect.h)};
-	if (m_editor->isInside() && m_raisedRevision != m_editor->revision()) { // el plano no las usa
-		raiseWalls(m_renderer, m_editor->preview());
-		m_raisedRevision = m_editor->revision();
-	}
-	m_renderer.draw(m_editor->buildScene(m_time, m_progress.settings), view, scale);
-	glViewport(0, m_frame.band, width, height);
-	m_canvas.begin(width, height);
-	m_editor->draw(m_canvas, m_time);
-	if (m_screen != Screen::Editor) {
-		drawScreen(); // la pregunta de si guardar, encima
 	}
 }
 
@@ -1986,9 +1862,6 @@ void App::drawNotices() {
 std::string App::describe() const {
 	std::string text = "pantalla=" + std::to_string(static_cast<int>(m_screen));
 	text += " opcion=" + std::to_string(m_menu.selected());
-	if (m_editor) {
-		text += m_editor->describe();
-	}
 	if (m_replay) {
 		text += " grabacion=" + formatTime(m_replay->seconds(), true) + "/" + formatTime(m_replay->length(), true) + (m_isReplayPaused ? " parada" : "") + (m_isReplayBroken ? " rota" : "");
 	}

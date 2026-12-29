@@ -55,9 +55,13 @@ public:
 	// Toca una grabación desde donde dice `hearing`. Las frases tienen un canal para ellas: una corta la anterior.
 	void playRecording(const std::string& name, const Hearing& hearing, bool isSpeech = false);
 	void setVolume(int volume); // de todo, de 0 a 10
+	void setMuted(bool isMuted); // sin cambiar el volumen elegido
 	void setMusicVolume(int volume);
 	// La música que suena: un estilo y, con la semilla, una de sus canciones (ver Music::choose). Sin estilo, ninguna.
 	void setMusic(std::optional<MusicStyle> style, const std::string& seed);
+	// La que pide un nivel: `song` es el número de una canción de ese estilo, o 0. Lo que no pida, como siempre: el estilo elegido y la canción de
+	// esa semilla.
+	void setTune(Tune tune, int song, MusicStyle usual, const std::string& seed);
 	// Calcula ya ese sonido de un nivel, para que no haya que hacerlo en plena partida.
 	void prepare(Noise noise);
 	// Hay que llamarla en cada fotograma.
@@ -137,6 +141,8 @@ private:
 	Music m_music;
 	SDL_AudioStream* m_musicStream = nullptr;
 	double m_musicVolume = 0; // el elegido en las opciones, de 0 a 1
+	float m_volume = 1; // y el de todo
+	bool m_isMuted = false;
 };
 
 } // namespace meshmaze

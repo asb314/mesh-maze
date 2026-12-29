@@ -26,8 +26,8 @@ namespace meshmaze {
 // hace cada herramienta está en editor/editor.h. Todas las posiciones van en unidades de Canvas.
 class EditorScreen {
 public:
-	// Lo que pide a App, que es quien puede hacerlo.
-	enum class Request { None, Save, Test, Fly, Leave }; // Fly: probarlo con el vuelo guiado
+	// Lo que pide a EditorApp, que es quien puede hacerlo.
+	enum class Request { None, New, Open, Save, SaveAs, Test, Fly }; // Fly: probarlo con el vuelo guiado
 
 	// `path` es el fichero del nivel, o vacío si es nuevo. `copiedBlock`, lo que se copió la última vez.
 	EditorScreen(const Blueprint& blueprint, const std::string& path, const std::optional<Blueprint>& copiedBlock);
@@ -37,11 +37,11 @@ public:
 	void pressMouse(float x, float y, bool isRight);
 	void moveMouse(float x, float y);
 	void releaseMouse();
-	// Termina el trazo y da por bueno el texto a medias. Antes de guardar, de probar o de salir.
+	// Termina el trazo y da por bueno el texto a medias. Antes de guardar, de probar o de dejar el nivel.
 	void finishInput();
 	void turnWheel(double steps);
 
-	// Dentro del nivel, volando a través de las paredes: las herramientas actúan sobre lo que se tiene delante. App le pasa los
+	// Dentro del nivel, volando a través de las paredes: las herramientas actúan sobre lo que se tiene delante. EditorApp le pasa los
 	// giros y las teclas de moverse.
 	bool isInside() const { return m_isInside; }
 	void turnInside(double yaw, double pitch);
@@ -49,7 +49,7 @@ public:
 	int revision() const { return m_editor.revision(); }
 	const Session& preview() const { return *m_preview; } // el nivel tal como está, sin empezar a jugarlo
 
-	// Lo que se oye: dentro, lo que haya donde se está; en el plano, lo que se acaba de elegir.
+	// Lo que se oye: dentro, lo que haya donde se está; en el plano, solo con la herramienta de los sonidos.
 	Tune tune() const;
 	std::array<Hearing, kNoiseCount> noises() const;
 
@@ -64,6 +64,8 @@ public:
 	Blueprint testBlueprint() const;
 	// Avisa de cómo ha ido el guardado: dónde ha quedado, o vacío si no se ha podido, y lo que se dice si ha ido bien.
 	void finishSave(const std::string& path, const std::string& message);
+
+	void notify(const std::string& text, const Rgba& color); // un aviso, unos segundos
 
 	// Primero se colocan las piezas, con todo ya al día; luego se dibuja el 3D en viewRect() y, encima, lo demás.
 	void place(float width);
@@ -120,7 +122,6 @@ private:
 	void clickTrigger(const Spot& spot);
 	bool click(const Spot& spot);
 	void finishTyping(bool isKept);
-	void notify(const std::string& text, const Rgba& color);
 	Camera viewCamera() const;
 	Spot spotAt(float x, float y) const;
 	int pickCell(float x, float y) const;

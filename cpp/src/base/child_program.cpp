@@ -32,7 +32,14 @@ bool ChildProgram::open(const std::string& name, const std::vector<std::string>&
 		words.push_back(argument.c_str());
 	}
 	words.push_back(nullptr);
-	m_process = SDL_CreateProcess(words.data(), false);
+	const SDL_PropertiesID options = SDL_CreateProperties();
+	SDL_SetPointerProperty(options, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, words.data());
+	// Sin consola que compartir: un programa con ventana no la tiene, y sin decir esto Windows no abriría el otro.
+	for (const char* const stream : {SDL_PROP_PROCESS_CREATE_STDIN_NUMBER, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROP_PROCESS_CREATE_STDERR_NUMBER}) {
+		SDL_SetNumberProperty(options, stream, SDL_PROCESS_STDIO_NULL);
+	}
+	m_process = SDL_CreateProcessWithProperties(options);
+	SDL_DestroyProperties(options);
 	if (!m_process) {
 		SDL_Log("Cannot open %s: %s", path.c_str(), SDL_GetError());
 	}

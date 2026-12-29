@@ -1,8 +1,8 @@
 // El juego. La ventana y el bucle principal están en base/program.h.
 //
 //     mesh_maze                          jugar
-//     mesh_maze --edit                   empezar en el editor, con un nivel nuevo
-//     mesh_maze --edit level.txt         editar ese fichero, y cerrar al terminar; si no existe, lo crea
+//     mesh_maze --test level.txt         probar ese nivel, y cerrar al terminar: así lo abre el editor
+//     mesh_maze --test level.txt --fly   lo mismo, con el vuelo guiado
 //     mesh_maze --data progress.txt      guardar el progreso en ese fichero, y lo demás, también los vídeos, a su lado
 //     mesh_maze --script script.txt      probar el juego con un guion (ver base/script.h)
 //     mesh_maze --local                  jugar en compañía solo dentro de este ordenador, con dos ventanas: así no pregunta el cortafuegos
@@ -15,7 +15,6 @@
 #include <SDL3/SDL_main.h>
 
 #include <memory>
-#include <optional>
 #include <string>
 
 namespace {
@@ -26,7 +25,8 @@ struct Arguments {
 	std::string dataPath;
 	std::string videoFolder;
 	std::string scriptPath;
-	std::optional<std::string> editedPath; // vacío, un nivel nuevo
+	std::string testPath;
+	bool isFlying = false;
 	bool isLocal = false;
 };
 
@@ -39,9 +39,10 @@ Arguments readArguments(int argc, char* argv[]) {
 			arguments.dataPath = argv[++i];
 		} else if (name == "--script" && hasValue) {
 			arguments.scriptPath = argv[++i];
-		} else if (name == "--edit") {
-			const bool hasFile = hasValue && std::string(argv[i + 1]).rfind("--", 0) != 0;
-			arguments.editedPath = hasFile ? argv[++i] : "";
+		} else if (name == "--test" && hasValue) {
+			arguments.testPath = argv[++i];
+		} else if (name == "--fly") {
+			arguments.isFlying = true;
 		} else if (name == "--local") {
 			arguments.isLocal = true;
 		}
@@ -65,8 +66,8 @@ int main(int argc, char* argv[]) {
 	const Arguments arguments = readArguments(argc, argv);
 	return runProgram({"Mesh Maze", arguments.scriptPath}, [&](SDL_Window* window) {
 		auto app = std::make_unique<App>(window, arguments.dataPath, arguments.videoFolder, arguments.isLocal);
-		if (arguments.editedPath) {
-			app->startInEditor(*arguments.editedPath);
+		if (!arguments.testPath.empty()) {
+			app->startTest(arguments.testPath, arguments.isFlying);
 		}
 		return app;
 	});

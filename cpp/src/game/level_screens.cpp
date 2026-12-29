@@ -1,6 +1,7 @@
 // «Mis niveles»: la lista, la ficha de cada uno, y pasárselos a otras personas. Todo esto es de App.
 #include "game/app.h"
 
+#include "base/child_program.h"
 #include "base/text_file.h"
 #include "core/blueprint_check.h"
 #include "core/blueprint_text.h"
@@ -64,7 +65,7 @@ void App::buildOwnLevelsMenu() {
 		paths.push_back(file.path);
 	}
 	std::vector<MenuItem> items = {
-		{tr("New level"), [this] { createLevel(); }},
+		{.label = tr("New level"), .pick = [this] { openEditor(""); }, .enabled = hasEditor()},
 		{tr("Paste a level"), [this] { pasteLevel(); }},
 		{tr("New pack"), [this] { openPackMaking(""); }},
 	};
@@ -87,7 +88,7 @@ void App::buildOwnLevelMenu() {
 		items.push_back({tr("Play"), [this] { startOwnLevel(); }});
 	}
 	if (file && file->isReadable) {
-		items.push_back({tr("Edit"), [this] { openEditor(m_library.find(m_ownPath)->blueprint, m_ownPath); }});
+		items.push_back({.label = tr("Edit"), .pick = [this] { openEditor(m_ownPath); }, .enabled = hasEditor()});
 		items.push_back({tr("Duplicate"), [this] {
 							 Blueprint copy = m_library.find(m_ownPath)->blueprint;
 							 copy.name = tr("{} (copy)", copy.name);
@@ -104,57 +105,21 @@ void App::buildOwnLevelMenu() {
 	m_menu.setItems(items);
 }
 
-namespace {
-
-Blueprint createNewLevel() {
-	Blueprint blueprint = createEmptyBlueprint({6, 3, 6});
-	blueprint.name = tr("New level");
-	blueprint.seed = std::to_string(SDL_rand(1'000'000)); // cada nivel, con sus grietas y lámparas
-	return blueprint;
+// El editor es otro programa, que va en la misma carpeta.
+bool App::hasEditor() {
+	return ChildProgram::exists("mesh_maze_editor");
 }
 
-} // namespace
-
-void App::createLevel() {
-	openEditor(createNewLevel(), "");
-}
-
-void App::startInEditor(const std::string& path) {
-	if (path.empty()) {
-		createLevel();
-		return;
+// Lo abre con ese nivel o, sin él, con uno nuevo. Este sigue abierto: al volver a su ventana, la lista ya tiene lo que se haya guardado.
+void App::openEditor(const std::string& path) {
+	std::vector<std::string> arguments;
+	if (!path.empty()) {
+		arguments.push_back(path);
 	}
-	std::string error;
-	std::optional<Blueprint> blueprint;
-	if (!SDL_GetPathInfo(path.c_str(), nullptr)) {
-		blueprint = createNewLevel();
-		if (m_library.save(*blueprint, path).empty()) {
-			throw std::runtime_error(path + "\n" + tr("It could not be saved"));
-		}
-	} else if (const std::optional<std::string> text = loadText(path, kLongestLevelText)) {
-		blueprint = readBlueprint(*text, error);
-	} else {
-		error = tr("This file can't be read, or is too big");
+	if (!m_savePath.empty()) {
+		arguments.insert(arguments.end(), {"--data", m_savePath});
 	}
-	if (!blueprint) {
-		throw std::runtime_error(path + "\n" + error);
-	}
-	m_isFileEdited = true;
-	openEditor(*blueprint, path);
-}
-
-void App::buildEditorExitMenu() {
-	m_menu.setItems({
-		{tr("Save and close"), [this] {
-			 if (saveEditor()) {
-				 closeEditor();
-			 } else {
-				 goBack();
-			 }
-		 }},
-		{tr("Close without saving"), [this] { closeEditor(); }},
-		{tr("Keep editing"), [this] { goBack(); }},
-	});
+	ChildProgram().open("mesh_maze_editor", arguments);
 }
 
 // ¿Se puede guardar en «Mis niveles» el laberinto que se está jugando? Los del azar, los de un paquete y, en compañía, los que ha puesto otra persona.
@@ -214,9 +179,9 @@ void App::pasteLevel() {
 	SDL_free(text);
 }
 
-// ¿Se puede dejar ahora lo que se esté haciendo para mirar un nivel que llega? A media partida, con el editor abierto o haciendo un paquete, no.
+// ¿Se puede dejar ahora lo que se esté haciendo para mirar un nivel que llega? A media partida o haciendo un paquete, no.
 bool App::canReceiveLevels() const {
-	return !m_session && !m_editor && isMenuScreen() && m_screen != Screen::PackMaking && (!m_company || (isTogether() && m_company->isHost()));
+	return !m_session && isMenuScreen() && m_screen != Screen::PackMaking && (!m_company || (isTogether() && m_company->isHost()));
 }
 
 void App::receiveFile(const std::string& path) {
