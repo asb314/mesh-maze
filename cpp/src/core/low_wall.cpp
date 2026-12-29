@@ -33,7 +33,7 @@ bool isBehindLowWall(const Maze& maze, int from, int to) {
 	}
 	const int direction = 2 * axis + (b[axis] > a[axis] ? 0 : 1);
 	for (int cell = from; cell != to; cell = maze.neighborOf(cell, direction)) {
-		if (maze.hasLowWall(cell, direction)) {
+		if (maze.hasLowWall(cell, direction) && maze.cellOf(to)[1] + maze.raiseOf(to) <= maze.railBase(cell, direction)) {
 			return true;
 		}
 	}

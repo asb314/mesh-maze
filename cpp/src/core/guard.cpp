@@ -412,7 +412,7 @@ void Guard::fall(const Maze& layout, bool gravity, double seconds) {
 	int cell = layout.indexAt(position());
 	const bool isInShaft = gravity && layout.hasLink(cell, Down) && layout.hasShaft(layout.neighborOf(cell, Down));
 	cell = isInShaft ? layout.neighborOf(cell, Down) : cell;
-	Vec3 place = gravity && !layout.isInStair(cell) ? centerOf(layout.cellOf(cell)) : position(); // en una escalera, se queda en ella
+	Vec3 place = gravity && !layout.isInStair(cell) ? layout.middleOf(cell) : position(); // en una escalera, se queda en ella
 	if (gravity && !layout.isInStair(cell) && layout.hasLink(cell, Down) && !layout.hasShaft(layout.neighborOf(cell, Down))) {
 		place = place + Vec3{-0.2, 0, -0.2};
 	}

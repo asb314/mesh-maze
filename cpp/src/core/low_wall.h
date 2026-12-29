@@ -12,7 +12,7 @@ namespace meshmaze {
 // ¿Cabe en ese lado de esa celda? Con gravedad, y donde ahora hay pared: ni un paso, ni una ventana, ni la pared de una escalera.
 bool fitsLowWall(const Blueprint& blueprint, int cell, int direction);
 
-// ¿Hay alguno entre esas dos celdas, en línea recta por la misma planta? A quien se agacha detrás no lo ven desde el otro lado.
+// ¿Tapa alguno a quien está agachado en `to`, visto desde `from`, en línea recta por la misma planta? No, si está subido más alto que el pie del muro.
 bool isBehindLowWall(const Maze& maze, int from, int to);
 
 } // namespace meshmaze

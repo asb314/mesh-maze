@@ -13,6 +13,7 @@
 #include "core/language.h"
 #include "core/low_passage.h"
 #include "core/outdoors.h"
+#include "core/raised_floor.h"
 #include "core/pilot.h"
 
 #include <algorithm>
@@ -290,6 +291,8 @@ void App::raiseWalls(const Session& session) {
 	const std::size_t fixed = panels.size(); // lo que viene ahora no lleva detalles, o se mueve
 	const std::vector<Panel> steps = listStairPanels(layout, listAirs(layout, blueprint.materials));
 	panels.insert(panels.end(), steps.begin(), steps.end());
+	const std::vector<Panel> raises = listRaisePanels(layout, listAirs(layout, blueprint.materials));
+	panels.insert(panels.end(), raises.begin(), raises.end());
 	for (const Secret& secret : session.secrets()) {
 		panels.push_back(panelAt(layout, secret.cell, secret.direction));
 	}

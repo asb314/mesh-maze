@@ -234,7 +234,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 	const Blueprint& plan = blueprint();
 	// Las listas largas van más apretadas, para que quepan.
 	const bool isLong = m_editor.tool == Tool::Lock || m_editor.tool == Tool::Hatch || m_editor.tool == Tool::Material;
-	const float height = m_editor.tool == Tool::Hatch ? kSmallRow - 5 : isLong ? kSmallRow : kRow;
+	const float height = m_editor.tool == Tool::Hatch ? kSmallRow - 6 : isLong ? kSmallRow : kRow;
 	const auto addSample = [&](const std::string& label, const Rgba& color, bool isOn, std::function<void()> press) {
 		addButton({x, y, width, height}, label, std::move(press), isOn);
 		m_buttons.back().color = color;
@@ -273,6 +273,7 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		addSample(tr("Current"), {palette::kBubble[0], palette::kBubble[1], palette::kBubble[2]}, m_editor.way == kCurrentWay, [this] { m_editor.way = kCurrentWay; });
 		addSample(tr("Low passage"), {palette::kLow[0], palette::kLow[1], palette::kLow[2]}, m_editor.way == kLowWay, [this] { m_editor.way = kLowWay; });
 		addSample(tr("Tall room"), {palette::kHall[0], palette::kHall[1], palette::kHall[2]}, m_editor.way == kHallWay, [this] { m_editor.way = kHallWay; });
+		addColors(tr("Raised floor"), {{kStepWay, palette::kRaises[0]}, {kPlatformWay, palette::kRaises[1]}});
 	} else if (m_editor.tool == Tool::Exit) {
 		addSample(tr("The exit"), palette::kGold, !m_editor.putsSecretExit, [this] { m_editor.putsSecretExit = false; });
 		addSample(tr("Secret exit"), {palette::kSecret[0], palette::kSecret[1], palette::kSecret[2]}, m_editor.putsSecretExit, [this] { m_editor.putsSecretExit = true; });
@@ -1149,6 +1150,7 @@ Scene EditorScreen::buildInside(double time, const Settings& settings) const {
 	Vec3 half = {0.44, 0.44, 0.44};
 	center[axisOf(side)] += 0.47 * signOf(side);
 	half[axisOf(side)] = 0;
+	center[1] += side == Down ? blueprint().layout.raiseOf(spot.cell) : 0;
 	scene.addBox(center, half, {m_marks.hoverColor.r, m_marks.hoverColor.g, m_marks.hoverColor.b}, 4);
 	return scene;
 }
@@ -1489,6 +1491,12 @@ std::string EditorScreen::helpText() const {
 	}
 	if (m_editor.tool == Tool::Hatch && m_editor.way == kRampWay) {
 		return tr("Click: a ramp that comes out one cell further on, or stairs into a ramp · Another click turns it · Side by side, a wider one. It needs gravity · Right button: remove");
+	}
+	if (m_editor.tool == Tool::Hatch && m_editor.way == kStepWay) {
+		return tr("Click, or drag: a step: the floor is a little higher, and you walk up onto it. It needs gravity · Right button: remove");
+	}
+	if (m_editor.tool == Tool::Hatch && m_editor.way == kPlatformWay) {
+		return tr("Click, or drag: a platform, twice as high as a step: you jump onto it, or go up from a step. It needs gravity · Right button: remove");
 	}
 	if (m_editor.tool == Tool::Hatch && m_editor.way == kHallWay) {
 		return tr("Drag over the floor above a room: the room goes on up there. A cell with no way in is just air; the others are a balcony. It needs gravity · Right button: remove");

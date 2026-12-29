@@ -72,8 +72,8 @@ Hit follow(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, c
 			}
 		}
 		const bool hitsPlatform = !walls.platforms.empty() && walls.platformBetween(cell, std::min(point[1], next[1]), std::max(point[1], next[1]));
-		const bool hitsSteps = walls.hasStair(cell) && next[1] < walls.slopeIn(cell, next);
-		if (hitsPlatform || hitsSteps || walls.isOverhead(cell, next)) {
+		const bool hitsFloor = walls.hasRelief(cell) && next[1] < walls.floorIn(cell, next); // en los peldaños, o en un suelo elevado
+		if (hitsPlatform || hitsFloor || walls.isOverhead(cell, next)) {
 			hit.position = point - aim * (2 * kStep);
 			return hit;
 		}

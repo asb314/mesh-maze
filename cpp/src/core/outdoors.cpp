@@ -150,7 +150,9 @@ std::vector<Railing> listRailings(const Maze& layout, const std::vector<Material
 
 Panel lowWallAt(const Maze& layout, const Railing& railing) {
 	Panel wall = panelAt(layout, railing.cell, railing.direction);
-	wall.to[wall.axis == 0 ? 0 : 1] = kRailHeight; // de los otros dos ejes, el vertical
+	const int upward = wall.axis == 0 ? 0 : 1; // de los otros dos ejes, el vertical
+	wall.from[upward] = layout.railBase(railing.cell, railing.direction) - layout.cellOf(railing.cell)[1];
+	wall.to[upward] = wall.from[upward] + kRailHeight;
 	return wall;
 }
 

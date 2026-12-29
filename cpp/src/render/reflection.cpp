@@ -64,6 +64,7 @@ Mirror mirrorOf(const Maze& layout, const Prop& prop) {
 	mirror.variant = prop.variant;
 	mirror.center[mirror.axis] += signOf(prop.wall) * (0.5 - (mirror.isWater ? kWaterDepth : kGlassDepth));
 	if (mirror.isWater) {
+		mirror.center[1] += layout.raiseOf(prop.cell);
 		static_assert(std::size(kPuddles) == 6); // tantos como dice countVariants
 		mirror.halfAlong = kPuddles[prop.variant][0];
 		mirror.halfAcross = kPuddles[prop.variant][1];

@@ -25,6 +25,29 @@ constexpr float kOwnLight = 2; // en vez de la luz de la celda: la superficie br
 // Los objetos no llegan a tocar la pared, el suelo ni el techo: a ras, su cara de detrás asomaría por el otro lado.
 constexpr double kPropGap = 0.002;
 
+// Lo que sube un objeto con el suelo de su celda. Los más altos, un escalón como mucho: hasta el techo no queda más. Lo que cuelga, nada.
+double raiseUnder(const Maze& maze, const Prop& prop) {
+	switch (prop.kind) {
+	case PropKind::Picture:
+	case PropKind::Mirror:
+	case PropKind::Banner:
+	case PropKind::Lamp:
+	case PropKind::Sconce:
+	case PropKind::Vine:
+	case PropKind::Outlet:
+	case PropKind::Prow:
+	case PropKind::Sails:
+		return 0;
+	case PropKind::Shelf:
+	case PropKind::SuitOfArmor:
+	case PropKind::Statue:
+	case PropKind::Tree:
+		return std::min(kRaiseStep, maze.raiseOf(prop.cell));
+	default:
+		return maze.raiseOf(prop.cell);
+	}
+}
+
 // Los ejes de un objeto: a lo largo de la pared, hacia arriba y lo que se separa de ella. Así cada uno se describe una
 // vez y vale para las cuatro paredes.
 Frame frameOf(const Maze& maze, const Prop& prop) {
@@ -32,7 +55,7 @@ Frame frameOf(const Maze& maze, const Prop& prop) {
 	const Cell cell = maze.cellOf(prop.cell);
 	Frame frame;
 	if (axis == 1) { // en el techo o en el suelo: en medio de la celda, contando la altura desde el suelo
-		frame.origin = {cell[0] + 0.5, cell[1] - signOf(prop.wall) * kPropGap, cell[2] + 0.5};
+		frame.origin = {cell[0] + 0.5, cell[1] + raiseUnder(maze, prop) - signOf(prop.wall) * kPropGap, cell[2] + 0.5};
 		return frame;
 	}
 	const int side = isOutward(prop.kind) ? 1 : -1; // hacia fuera de su celda o hacia dentro
@@ -40,7 +63,7 @@ Frame frameOf(const Maze& maze, const Prop& prop) {
 	frame.out = {0, 0, 0};
 	frame.out[axis] = side * signOf(prop.wall);
 	frame.origin = centerOf(cell);
-	frame.origin[1] = cell[1] + (prop.kind == PropKind::Vine ? -kPropGap : kPropGap); // la enredadera cuelga del techo
+	frame.origin[1] = cell[1] + raiseUnder(maze, prop) + (prop.kind == PropKind::Vine ? -kPropGap : kPropGap); // la enredadera cuelga del techo
 	frame.origin[axis] += signOf(prop.wall) * (0.5 + side * kPropGap);
 	frame.origin = frame.origin + frame.along * placeAlong(maze, prop);
 	return frame;

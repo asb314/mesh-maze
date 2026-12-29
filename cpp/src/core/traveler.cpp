@@ -41,7 +41,7 @@ Vec3 gateOf(const Maze& maze, bool gravity, int cell, int next, const Vec3& posi
 } // namespace
 
 void Traveler::placeIn(const Maze& maze, int cell) {
-	m_now.position = centerOf(maze.cellOf(cell));
+	m_now.position = centerOf(maze.cellOf(cell)) + Vec3{0, maze.raiseOf(cell), 0};
 	m_now.stride = 0;
 	int longest = 0;
 	for (const int direction : {North, East, South, West}) {
@@ -58,8 +58,12 @@ void Traveler::placeIn(const Maze& maze, int cell) {
 }
 
 bool Traveler::moveTo(const Maze& layout, bool gravity, int cell, const Vec3& point, double distance, double lane, bool isRash) {
-	Vec3& position = m_now.position;
+	// Las cuentas, como si todos los suelos estuvieran abajo; al final, a la altura del que pisa.
+	const auto raiseAt = [&](const Vec3& place) { return gravity ? layout.raiseUnder(place) : 0; };
+	Vec3 position = m_now.position;
+	position[1] -= raiseAt(position);
 	Vec3 goal = point;
+	goal[1] -= raiseAt(point);
 	const int current = layout.indexAt(position);
 	if (current != cell) {
 		if (m_routeFrom != current || m_routeTo != cell || !layout.areLinked(current, m_routeNext)) {
@@ -85,9 +89,9 @@ bool Traveler::moveTo(const Maze& layout, bool gravity, int cell, const Vec3& po
 		distance *= m_climb; // va casi en vertical: está en una trampilla
 	}
 	position = left <= distance ? goal : position + way * (distance / left);
-	if (const std::optional<double> slope = gravity ? layout.slopeAt(position) : std::nullopt) {
-		position[1] = *slope + 0.5; // pisa los peldaños
-	}
+	const std::optional<double> slope = gravity ? layout.slopeAt(position) : std::nullopt;
+	position[1] = slope ? *slope + 0.5 : position[1] + raiseAt(position); // pisa los peldaños, o el suelo que haya
+	m_now.position = left <= distance && current == cell && !slope ? point : position; // al llegar, justo ahí: hay quien lo comprueba
 	return true;
 }
 

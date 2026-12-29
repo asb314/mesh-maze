@@ -61,6 +61,8 @@ struct Maze {
 	std::vector<int> stairs;
 	// Cuáles de ellas son lisas: una rampa. Vacío, si no hay ninguna.
 	std::vector<bool> ramps;
+	// Lo que se eleva el suelo de cada una, en escalones de kRaiseStep (raised_floor.h). Vacío, si todos están abajo.
+	std::vector<std::uint8_t> raises;
 	// Las plataformas de los montacargas, que se mueven. Para quien anda son un suelo más, y tapan la vista y los disparos.
 	struct Platform {
 		int cell = 0;	   // una de las de su hueco
@@ -112,11 +114,25 @@ struct Maze {
 	bool isInStair(int index) const { return flightAt(index) >= 0; }
 	// ¿Sube o baja ese paso por una?
 	bool isStairWay(int index, int direction) const { return axisOf(direction) == 1 && !stairs.empty() && hasLink(index, direction) && hasStair(direction == Up ? index : neighborOf(index, Down)); }
+	int raiseAt(int index) const { return raises.empty() ? 0 : raises[index]; }
+	// Lo mismo, en celdas.
+	double raiseOf(int index) const;
+	// ¿Tiene algo encima del suelo de la planta: unos peldaños, o un suelo elevado?
+	bool hasRelief(int index) const { return hasStair(index) || raiseAt(index) > 0; }
+	// La altura de lo que se pisa en ese punto de una celda así.
+	double floorIn(int index, const Vec3& point) const;
+	// La del suelo elevado más alto de los que pisa alguien así de ancho, si pisa alguno.
+	std::optional<double> shelfUnder(const Vec3& point, double side) const;
+	// Desde dónde sube la barandilla de ese lado: desde su suelo y, si es un muro bajo, desde el más bajo de
+	// los dos; con una tarima, desde un escalón, para que por arriba también se vea.
+	double railBase(int index, int direction) const;
+	// Cuánto se eleva el suelo para un vigilante: de uno a otro pasa en cuesta, sin dar un salto.
+	double raiseUnder(const Vec3& point) const;
 	// La altura de los peldaños en ese punto de una celda de escalera. Para quien anda son una cuesta: suben una planta en una celda.
 	double slopeIn(int index, const Vec3& point) const;
 	// Lo mismo, si ese punto está en una.
 	std::optional<double> slopeAt(const Vec3& point) const;
-	// El medio de una celda, a media altura: por donde van los vigilantes. En una escalera, a esa altura sobre sus peldaños.
+	// El medio de una celda, a media altura: por donde van los vigilantes. En una escalera o en un suelo elevado, a esa altura sobre lo que se pisa.
 	Vec3 middleOf(int index) const;
 	// ¿Abre la subida toda la celda, y no solo una trampilla?
 	bool opensWide(int index) const { return hasShaft(index) || hasStair(index); }
@@ -170,6 +186,10 @@ inline bool isInWindow(const Vec3& point, int axis) {
 	const double height = point[1] - std::floor(point[1]);
 	return along > kWindowFrom && along < kWindowTo && height > kWindowLow && height < kWindowHigh;
 }
+
+// Lo que se eleva un suelo: un escalón, que se sube andando, o dos, que hay que saltar. Con dos, de pie aún se cabe bajo el techo.
+inline constexpr double kRaiseStep = 0.15;
+inline constexpr int kTallestRaise = 2;
 
 // El hueco que deja un pasadizo bajo. Agachado se cabe; de pie, no.
 inline constexpr double kLowHeight = 0.45;

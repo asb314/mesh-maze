@@ -86,6 +86,7 @@ inline constexpr Color3 kLowWall = {0.7f, 0.66f, 0.52f}; // y un muro bajo
 inline constexpr Color3 kLow = {0.55f, 0.75f, 0.45f}; // un pasadizo bajo, en los planos y en el mapa
 inline constexpr Color3 kHall = {0.55f, 0.6f, 1.0f}; // y lo alto de una sala
 inline constexpr Color3 kStair = {0.95f, 0.72f, 0.45f}; // y una escalera de peldaños
+inline constexpr Color3 kRaises[] = {{0.95f, 0.62f, 0.5f}, {0.8f, 0.36f, 0.24f}}; // y un suelo elevado: un escalón y una tarima
 inline constexpr Color3 kCrusherStripe = {0.05f, 0.05f, 0.06f};
 inline constexpr Color3 kCrusherIron = {0.36f, 0.35f, 0.38f};
 inline constexpr Color3 kCameraBody = {0.78f, 0.8f, 0.84f}; // una cámara de seguridad, y su luz: tranquila, cuando ve al jugador y en la alarma

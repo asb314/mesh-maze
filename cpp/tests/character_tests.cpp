@@ -93,7 +93,7 @@ TEST_CASE("Pasean por los pasos, sin cruzar puertas ni cosas y, si pesan, sin ca
 					cells[j] = cell;
 				}
 				visited[j].insert(cell);
-				isRight = isRight && (!plan.gravity || character.position()[1] == maze.cellOf(cell)[1] + 0.5);
+				isRight = isRight && (!plan.gravity || std::abs(character.position()[1] - maze.cellOf(cell)[1] - 0.5 - maze.raiseUnder(character.position())) < 1e-9);
 			}
 		}
 		CHECK(isRight);

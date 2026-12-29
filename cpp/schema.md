@@ -43,6 +43,7 @@ cpp/
 | `secret.h` | `Secret`: una puerta secreta durante la partida, y cómo se reparten solas (`placeSecrets`) |
 | `ambush.h` | Las emboscadas: qué abre cada una (`triggerOf`) y cómo se reparten solas, con su vigilante (`placeAmbushes`) |
 | `barrel.h` | `Barrel`: un barril que explota durante la partida, a qué celdas llega (`listBlastCells`), en qué esquina se pone (`standInCorner`, que también usan las palancas), y cómo se reparten solos, con la pared agrietada que tiran (`placeBarrels`) |
+| `raised_floor.h` | los suelos elevados, de uno o dos escalones: dónde caben (`fitsRaise`), cómo se ponen (`setRaise`) y lo que se dibuja (`listRaisePanels`) |
 | `low_wall.h` | los muros bajos: dónde caben (`fitsLowWall`) y si tapan a quien se agacha detrás (`isBehindLowWall`) |
 | `window.h` | `Window`: una ventana durante la partida, qué cielo se ve por ella (`skyOf`), dónde caben y cómo se reparten solas (`placeWindows`) |
 | `trap.h` | `Trap` y `Volley`: un lanzaclavos durante la partida y una salva suya, por dónde pasa (`listTrapLine`), dónde caben y cómo se reparten solos (`placeTraps`). Los mueve `Session::stepTraps` |
@@ -252,6 +253,9 @@ cpp/
 - `Maze::stairs` dice en qué celdas hay una escalera de peldaños y hacia dónde sube. Ocupa esa celda y la de encima, que es su hueco, sin suelo. Para
 	andar no son peldaños, sino una cuesta (`slopeAt`), y lo que va de celda en celda pasa por el centro de esa cuesta (`middleOf`). Por eso una rampa es una
 	escalera más, que `Maze::ramps` dice que es lisa: solo cambia cómo se dibuja (`Panel::slope`).
+- `Maze::raises` dice cuántos escalones (de `kRaiseStep`) se eleva el suelo de cada celda; vacío, ninguno. Quien juega choca con el canto (`hitsWall`), salvo que sea
+	bajo: `stepWalk` lo pasa por encima y le sube los pies poco a poco. Los que van de celda en celda suben por una cuesta corta (`raiseUnder`), que
+	`Traveler::moveTo` suma al final: sus cuentas van como si todo estuviera a la altura de la planta. Lo que flota o se coge está en `middleOf`.
 - `Maze::halls` marca la parte alta de las salas de varias plantas. Una celda marcada sin pasos es solo aire (`isHollow`), y con ellos, una galería.
   `opensHall` dice qué lados dan al hueco: `listWalls` no dibuja ahí nada, `listAirs` los añade a `Maze::airs`, y `listRailings` pone la barandilla. Lo
   demás ya lo hace el aire: ver, disparar y no pasar. Hay que preguntárselo al plano y no a `walls()`, donde una puerta cerrada quita pasos.

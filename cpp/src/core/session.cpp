@@ -410,7 +410,7 @@ void Session::placeThings(const CornerList& corners) {
 		} else if (item.kind == ItemKind::Cable) {
 			m_cables.push_back(setCable(m_blueprint, item.cell));
 		} else {
-			m_items.push_back({item.kind, item.cell, centerOf(m_maze.cellOf(item.cell))});
+			m_items.push_back({item.kind, item.cell, m_maze.middleOf(item.cell)});
 			if (item.kind == ItemKind::Fountain) { // algo más cerca de su pared, pero sin que haga falta arrimarse
 				const int wall = wallOfFountain(m_blueprint, item.cell);
 				m_items.back().position[axisOf(wall)] += 0.2 * signOf(wall);
@@ -1112,6 +1112,11 @@ bool Session::isByLow() const {
 	return isWalking() && !m_walls.isLow(me().cell) && (leadsToLow(East) || leadsToLow(West) || leadsToLow(South) || leadsToLow(North));
 }
 
+bool Session::isByPlatform() const {
+	const auto leadsUp = [&](int direction) { return m_walls.hasLink(me().cell, direction) && m_walls.raiseAt(m_walls.neighborOf(me().cell, direction)) - m_walls.raiseAt(me().cell) > 1; };
+	return isWalking() && (leadsUp(East) || leadsUp(West) || leadsUp(South) || leadsUp(North));
+}
+
 void Session::sendToStart(GameEvent reason) {
 	// De vuelta al principio, sin mover a los demás. Los cristales, lo explorado y el reloj se quedan como estaban.
 	if (isArena()) {
@@ -1353,7 +1358,7 @@ int Session::sightHere() const {
 // Y a cuántas lo ve quien está en ese punto: con niebla en medio, menos; y agachado detrás de un muro bajo, a ninguna.
 int Session::sightFrom(const Vec3& position) const {
 	constexpr double kOverhead = 0.7; // una cámara, desde el techo, sí mira por encima
-	if (isCrouched() && position[1] - std::floor(position[1]) < kOverhead && isBehindLowWall(m_layout, m_layout.indexAt(position), me().cell)) {
+	if (isCrouched() && position[1] - std::floor(position[1]) - m_layout.raiseUnder(position) < kOverhead && isBehindLowWall(m_layout, m_layout.indexAt(position), me().cell)) {
 		return -1;
 	}
 	const int sight = sightHere();
@@ -1623,7 +1628,7 @@ void Session::breakProp(FragileProp& prop) {
 	}
 	if (const std::optional<ItemKind> kind = surpriseIn(m_blueprint, prop.prop)) {
 		// Cae a medio camino del centro: a la vista y sin meterse en la pared.
-		const Vec3 center = centerOf(m_maze.cellOf(prop.prop.cell));
+		const Vec3 center = m_maze.middleOf(prop.prop.cell);
 		m_items.push_back({.kind = *kind, .cell = prop.prop.cell, .position = center + (prop.position - center) * 0.5, .isLoose = true});
 	}
 }
@@ -2503,7 +2508,7 @@ void Session::touchThings() {
 			spring(crystal.cell);
 		}
 	}
-	if (!me().hasFlashlight && length(me().position - centerOf(m_maze.cellOf(m_blueprint.flashlight))) < kReach) {
+	if (!me().hasFlashlight && length(me().position - m_maze.middleOf(m_blueprint.flashlight)) < kReach) {
 		me().hasFlashlight = true;
 		me().isFlashlightOn = true; // se estrena encendida: así se ve para qué sirve
 		tell(GameEvent::FlashlightTaken);

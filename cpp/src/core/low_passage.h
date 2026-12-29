@@ -15,7 +15,7 @@ bool fitsLow(const Blueprint& blueprint, int cell);
 // Los apunta en un laberinto (ver Maze::lows).
 void markLows(Maze& maze, const Blueprint& blueprint);
 
-// El medio de una celda, donde flota lo que se coge: en un pasadizo bajo, cerca del suelo.
+// El medio de una celda, donde flota lo que se coge: en un pasadizo bajo, cerca del suelo, y en un suelo elevado, más arriba.
 inline constexpr double kLowDrop = 0.28;
 Vec3 middleOf(const Maze& maze, int cell);
 

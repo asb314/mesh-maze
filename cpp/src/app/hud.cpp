@@ -805,7 +805,10 @@ void drawKeyLights(Canvas& canvas, const Session& session, const std::vector<int
 		// La de agacharse, si al lado hay un pasadizo bajo.
 		const bool isToCrouch = key.direction == Down && !isOpen && session.isByLow();
 		background = isToCrouch ? Rgba{palette::kLow[0], palette::kLow[1], palette::kLow[2]} : background;
-		if (next >= 0 && (neighbor == next || (isToCrouch && maze.isLow(next)))) {
+		// Y la de saltar, si hay una tarima.
+		const bool isToJump = key.direction == Up && !isOpen && session.isByPlatform();
+		background = isToJump ? Rgba{palette::kRaises[1][0], palette::kRaises[1][1], palette::kRaises[1][2]} : background;
+		if (next >= 0 && (neighbor == next || (isToCrouch && maze.isLow(next)) || (isToJump && maze.raiseAt(next) - maze.raiseAt(current) > 1))) {
 			background = palette::kGold;
 		}
 		const Rect box = {x, y, key.width, 36};
@@ -815,7 +818,7 @@ void drawKeyLights(Canvas& canvas, const Session& session, const std::vector<int
 			canvas.fillRect({box.x + 3, box.y + 3, box.w - 6, box.h - 6}, palette::kDark, 5);
 			canvas.drawTextIn(box, key.label, 18, background);
 		} else {
-			canvas.drawTextIn(box, key.label, 18, isOpen || isToCrouch ? palette::kDark : palette::kTextOff);
+			canvas.drawTextIn(box, key.label, 18, isOpen || isToCrouch || isToJump ? palette::kDark : palette::kTextOff);
 		}
 		x += key.width + 8;
 	}

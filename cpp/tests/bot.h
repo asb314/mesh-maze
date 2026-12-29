@@ -953,7 +953,8 @@ private:
 		}
 		// La esquina donde siempre hay suelo. Primero un eje y luego el otro, para rodear la trampilla.
 		const double x = cell[0] + 0.2;
-		return walkToPoint(x, m_session.position()[2]) && walkToPoint(x, cell[2] + 0.2);
+		const bool isHigh = m_session.walls().raiseAt(to) - m_session.walls().raiseAt(from) > 1; // a una tarima, saltando
+		return walkToPoint(x, m_session.position()[2], isHigh) && walkToPoint(x, cell[2] + 0.2, isHigh);
 	}
 
 	// Por unos peldaños, andando. Antes de dejarlos se pone en la esquina a la que va, y al entrar no se pone en medio hasta estar en ellos: en la

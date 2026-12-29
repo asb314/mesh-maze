@@ -56,7 +56,7 @@ Vec3 standInCorner(const Maze& layout, int cell, int takenCorners) {
 			bestScore = score;
 		}
 	}
-	return centerOf(layout.cellOf(cell)) + Vec3{best % 2 == 1 ? kCornerSide : -kCornerSide, 0, best / 2 == 1 ? kCornerSide : -kCornerSide};
+	return centerOf(layout.cellOf(cell)) + Vec3{best % 2 == 1 ? kCornerSide : -kCornerSide, layout.raiseOf(cell), best / 2 == 1 ? kCornerSide : -kCornerSide};
 }
 
 void placeBarrels(Blueprint& blueprint) {

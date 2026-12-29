@@ -139,6 +139,50 @@ double Maze::slopeIn(int index, const Vec3& point) const {
 	return cellOf(stair)[1] + (signOf(direction) > 0 ? along : 1 - along);
 }
 
+double Maze::raiseOf(int index) const {
+	return raiseAt(index) * kRaiseStep;
+}
+
+double Maze::floorIn(int index, const Vec3& point) const {
+	return isInStair(index) ? slopeIn(index, point) : cellOf(index)[1] + raiseOf(index);
+}
+
+double Maze::railBase(int index, int direction) const {
+	const double own = raiseOf(index);
+	const double other = hasLowWall(index, direction) ? raiseOf(neighborOf(index, direction)) : own;
+	return cellOf(index)[1] + std::max(std::min(own, other), std::max(own, other) - kRaiseStep);
+}
+
+std::optional<double> Maze::shelfUnder(const Vec3& point, double side) const {
+	std::optional<double> highest;
+	const int level = cellOf(indexAt(point))[1];
+	for (int x = std::max(0, static_cast<int>(std::floor(point[0] - side))); x < std::min<double>(size[0], point[0] + side) && !raises.empty(); ++x) {
+		for (int z = std::max(0, static_cast<int>(std::floor(point[2] - side))); z < std::min<double>(size[2], point[2] + side); ++z) {
+			if (const int index = indexOf({x, level, z}); raises[index] > 0) {
+				highest = std::max(highest.value_or(level), level + raiseOf(index));
+			}
+		}
+	}
+	return highest;
+}
+
+double Maze::raiseUnder(const Vec3& point) const {
+	constexpr double kRun = 0.15; // a esto del borde empieza la cuesta; justo en él, va a media altura
+	const int index = raises.empty() ? -1 : indexAt(point);
+	if (index < 0) {
+		return 0;
+	}
+	double raise = raiseOf(index);
+	for (const int direction : {East, West, South, North}) {
+		const double along = point[axisOf(direction)] - cellOf(index)[axisOf(direction)];
+		const double left = signOf(direction) > 0 ? 1 - along : along;
+		if (left < kRun && hasLink(index, direction)) {
+			raise += (raiseOf(neighborOf(index, direction)) - raiseOf(index)) * 0.5 * (1 - std::max(0.0, left) / kRun);
+		}
+	}
+	return raise;
+}
+
 std::optional<double> Maze::slopeAt(const Vec3& point) const {
 	const int index = stairs.empty() ? -1 : indexAt(point);
 	return index >= 0 && isInStair(index) ? std::optional(slopeIn(index, point)) : std::nullopt;
@@ -146,6 +190,7 @@ std::optional<double> Maze::slopeAt(const Vec3& point) const {
 
 Vec3 Maze::middleOf(int index) const {
 	Vec3 middle = centerOf(cellOf(index));
+	middle[1] += raiseOf(index);
 	if (const int direction = flightAt(index); direction >= 0) { // abajo está la primera mitad de los peldaños, y arriba, la otra
 		middle[axisOf(direction)] += signOf(direction) * (hasStair(index) ? -0.25 : 0.25);
 		middle[1] = slopeIn(index, middle) + 0.5;
@@ -190,10 +235,10 @@ const Maze::Platform* Maze::platformBetween(int index, double low, double high) 
 bool Maze::isOpenAt(int index, int direction, const Vec3& point) const {
 	const int axis = axisOf(direction);
 	if (hasAir(index, direction)) {
-		// Por encima de la barandilla de cada una. Los peldaños solo tapan lo suyo, y lo que tienen al lado no lleva ninguna.
+		// Por encima de la barandilla de cada una, y de su suelo. Los peldaños solo tapan lo suyo, y lo que tienen al lado no lleva ninguna.
 		const auto isClear = [&](int cell, int other) {
 			const bool hasRail = cell >= 0 && isInUse(cell) && !(other >= 0 && hasStair(other));
-			return !hasRail || point[1] > (isInStair(cell) ? slopeIn(cell, point) : cellOf(cell)[1] + kRailHeight);
+			return !hasRail || point[1] > (isInStair(cell) ? slopeIn(cell, point) : railBase(cell, cell == index ? direction : oppositeOf(direction)) + kRailHeight);
 		};
 		const int beyond = neighborOf(index, direction);
 		return axis == 1 || (isClear(index, beyond) && isClear(beyond, index));
@@ -496,6 +541,9 @@ bool hitsWall(const Maze& maze, const Vec3& position, const Body& body) {
 	}
 	// Una plataforma cuenta desde que el medio está en su hueco: en el borde aún lo sostiene el suelo.
 	if (body.hatches && !maze.platforms.empty() && maze.platformBetween(maze.indexAt(position), low[1], high[1])) {
+		return true;
+	}
+	if (const std::optional<double> shelf = maze.shelfUnder(position, body.side); shelf && low[1] < *shelf) {
 		return true;
 	}
 	// Quien vuela no atraviesa los peldaños. A quien anda lo llevan (stepWalk, en movement.cpp).

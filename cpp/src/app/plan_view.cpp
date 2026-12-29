@@ -153,6 +153,9 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 		if (plan.lows[cell] && maze.cellOf(cell)[1] == floor && knowsCell(marks, cell)) {
 			drawLow(canvas, rectOf(maze.cellOf(cell)));
 		}
+		if (maze.raiseAt(cell) > 0 && maze.cellOf(cell)[1] == floor && knowsCell(marks, cell)) {
+			drawRaise(canvas, rectOf(maze.cellOf(cell)), maze.raiseAt(cell));
+		}
 		if (maze.isHall(cell) && maze.cellOf(cell)[1] == floor && knowsCell(marks, cell)) {
 			drawHall(canvas, rectOf(maze.cellOf(cell)), maze.isHollow(cell));
 		}
@@ -248,6 +251,21 @@ void PlanView::drawHall(Canvas& canvas, const Rect& cell, bool isHollow) const {
 		for (const float across : {inset, m_side - inset - thickness}) {
 			canvas.fillRect({cell.x + inset, cell.y + across, length, thickness}, color);
 			canvas.fillRect({cell.x + across, cell.y + inset, thickness, length}, color);
+		}
+	}
+}
+
+// Un suelo elevado: un marco por cada escalón, uno dentro de otro.
+void PlanView::drawRaise(Canvas& canvas, const Rect& cell, int raise) const {
+	const float thickness = std::max(1.0f, 0.05f * m_side);
+	for (int step = 0; step < raise; ++step) {
+		const Color3& color = palette::kRaises[raise - 1];
+		const float inset = (0.06f + 0.11f * static_cast<float>(step)) * m_side;
+		const float length = m_side - 2 * inset;
+		canvas.fillRect({cell.x + inset, cell.y + inset, length, length}, {color[0], color[1], color[2], 0.13f});
+		for (const float across : {inset, m_side - inset - thickness}) {
+			canvas.fillRect({cell.x + inset, cell.y + across, length, thickness}, {color[0], color[1], color[2], 0.8f});
+			canvas.fillRect({cell.x + across, cell.y + inset, thickness, length}, {color[0], color[1], color[2], 0.8f});
 		}
 	}
 }

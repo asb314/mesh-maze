@@ -79,6 +79,8 @@ double riseAt(double age, int secondsPerFloor, int floor) {
 
 Water waterAfter(const Blueprint& blueprint, int cell, double rise, double left) {
 	const double eyes = blueprint.lows[cell] ? kLowLevel : kEyeLevel;
+	rise -= blueprint.layout.raiseOf(cell); // sobre su suelo
+	left -= blueprint.layout.raiseOf(cell);
 	Water before = blueprint.waters[cell];
 	if (left <= 0) {
 		before = Water::None;

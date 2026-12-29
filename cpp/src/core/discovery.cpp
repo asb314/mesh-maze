@@ -59,10 +59,10 @@ void followGlance(const Maze& walls, bool gravity, const Vec3& eye, const Vec3& 
 				return;
 			}
 		}
-		if (walls.hasStair(cell)) { // o en los peldaños
+		if (walls.hasRelief(cell)) { // o en los peldaños, o en un suelo elevado
 			const Vec3 start = eye + aim * entered;
-			const double above = std::max(0.0, start[1] - walls.slopeIn(cell, start));
-			const double below = walls.slopeIn(cell, point) - point[1];
+			const double above = std::max(0.0, start[1] - walls.floorIn(cell, start));
+			const double below = walls.floorIn(cell, point) - point[1];
 			if (below > kEdge) {
 				cross(cell, Down, entered + (distance - entered) * above / (above + below), -1);
 				return;
@@ -76,6 +76,9 @@ void followGlance(const Maze& walls, bool gravity, const Vec3& eye, const Vec3& 
 		}
 		if (beyond >= 0 && walls.isOverhead(beyond, point)) {
 			beyond = -1; // da en la pared que hay sobre la boca de un pasadizo bajo
+		}
+		if (beyond >= 0 && walls.raiseAt(beyond) > 0 && point[1] < walls.floorIn(beyond, point)) {
+			beyond = -1; // o en el canto de un suelo elevado
 		}
 		if (!cross(cell, direction, distance, beyond) || beyond < 0) {
 			return;

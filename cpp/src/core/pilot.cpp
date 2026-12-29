@@ -156,7 +156,8 @@ Vec3 pointAlong(const Session& session, const std::vector<int>& path) {
 	Vec3 aside = towards(lane);
 	aside = aside - way * dot(aside, way);
 	const bool isOff = length(aside) > (hasHole(current) ? kOffLaneByHole : kOffLane);
-	return unit(isOff ? aside : way + aside * 3);
+	const bool isToJump = isWalking && maze.raiseAt(path[1]) - maze.raiseAt(current) > 1; // a una tarima: hacia ella y hacia arriba
+	return unit(isOff ? aside : way + aside * 3 + Vec3{0, isToJump ? 1.0 : 0.0, 0});
 }
 
 } // namespace meshmaze

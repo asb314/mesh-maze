@@ -310,6 +310,7 @@ public:
 	bool isByTrap() const;
 	bool isByCrusher() const; // y una prensa
 	bool isByLow() const;	  // ¿Tiene al lado un pasadizo bajo?
+	bool isByPlatform() const; // ¿Y una tarima, a la que hay que saltar?
 	bool isByCamera() const;  // y una cámara de seguridad
 	// Las rotas también están: siguen colgando.
 	const std::vector<SecurityCamera>& cameras() const { return m_cameras; }

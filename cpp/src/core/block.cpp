@@ -2,6 +2,7 @@
 
 #include "core/hall.h"
 #include "core/raft.h"
+#include "core/raised_floor.h"
 
 #include <algorithm>
 #include <array>
@@ -65,6 +66,7 @@ void emptyCell(Blueprint& plan, int cell) {
 	plan.crushers[cell] = false;
 	plan.lows[cell] = false;
 	setHall(plan.layout, cell, false);
+	setRaise(plan.layout, cell, 0);
 	plan.tunes[cell] = Tune::Usual;
 	plan.ambiences[cell] = Noise::None;
 	std::erase_if(plan.sounds, isHere);
@@ -115,6 +117,7 @@ void transfer(const Blueprint& from, Blueprint& to, const Placement& place) {
 		to.crushers[there] = from.crushers[cell];
 		to.lows[there] = from.lows[cell];
 		setHall(to.layout, there, maze.isHall(cell));
+		setRaise(to.layout, there, maze.raiseAt(cell));
 		to.tunes[there] = from.tunes[cell];
 		to.ambiences[there] = from.ambiences[cell];
 	}

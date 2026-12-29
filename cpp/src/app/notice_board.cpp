@@ -177,6 +177,7 @@ void NoticeBoard::start() {
 	m_trapLeft = kTipSeconds;
 	m_crusherLeft = kTipSeconds;
 	m_lowLeft = kTipSeconds;
+	m_platformLeft = kTipSeconds;
 	m_hoistLeft = kTipSeconds;
 	m_raftLeft = kTipSeconds;
 	m_cameraLeft = kTipSeconds;
@@ -326,6 +327,9 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	}
 	if (m_tipLeft <= 0 && session.isByLow()) {
 		m_lowLeft -= seconds;
+	}
+	if (m_tipLeft <= 0 && session.isByPlatform()) {
+		m_platformLeft -= seconds;
 	}
 	if (m_tipLeft <= 0 && session.isOnHoist()) {
 		m_hoistLeft -= seconds;
@@ -534,6 +538,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("A platform that comes and goes · Wait for it here, and get on when it stops"), m_raftLeft);
 	} else if (m_lowLeft > 0 && session.isByLow()) {
 		show(tr("A low passage · Hold {down} to crouch and go in"), m_lowLeft);
+	} else if (m_platformLeft > 0 && session.isByPlatform()) {
+		show(tr("A platform · {up}: jump, and you will get onto it"), m_platformLeft);
 	} else if (m_cameraLeft > 0 && session.isByCamera()) {
 		show(tr("A camera: it sees where its lights run. Cross when it turns, or shoot it down"), m_cameraLeft);
 	} else if (m_cableLeft > 0 && session.isByCable()) {

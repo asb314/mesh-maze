@@ -760,10 +760,12 @@ void addScenery(std::vector<float>& values, const Blueprint& plan) {
 			continue; // en el fondo del agua no hay vallas
 		}
 		const bool isIndoors = spaces[railing.cell] == Space::Inside; // la galería de una sala alta
-		Shape shape(values, frameAt(railing.cell, railing.direction), isIndoors ? std::vector<float>{packLight(lights[railing.cell])} : tail);
+		Frame rail = frameAt(railing.cell, railing.direction);
+		rail.origin[1] = maze.railBase(railing.cell, railing.direction);
+		Shape shape(values, rail, isIndoors ? std::vector<float>{packLight(lights[railing.cell])} : tail);
 		const bool isHouse = railing.material == Material::Wood || railing.material == Material::Brick || railing.material == Material::Tile || railing.material == Material::Plain;
 		if (railing.isLowWall && railing.material == Material::Field) {
-			Frame low = frameAt(railing.cell, railing.direction);
+			Frame low = rail;
 			low.origin[1] -= 1 - kRailHeight; // lo mismo que un seto, hundido en el suelo
 			Shape hedge(values, low, tail);
 			addHedgeTop(hedge, true, plan.land, random);

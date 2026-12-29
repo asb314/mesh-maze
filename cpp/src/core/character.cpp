@@ -70,7 +70,7 @@ void Character::step(const Maze& maze, const Vec3& player, double seconds) {
 	}
 
 	if (m_refuge >= 0) {
-		const Vec3 goal = centerOf(m_ground.cellOf(m_refuge));
+		const Vec3 goal = m_ground.middleOf(m_refuge);
 		const bool hasWay = m_traveler.moveTo(m_ground, m_gravity, m_refuge, goal, kRunSpeed * seconds);
 		if (position() == goal || !hasWay) {
 			m_target = m_refuge;
@@ -101,7 +101,7 @@ void Character::stroll(double seconds) {
 		m_pause -= seconds;
 		return;
 	}
-	const Vec3 goal = centerOf(m_ground.cellOf(m_target));
+	const Vec3 goal = m_ground.middleOf(m_target);
 	const bool hasWay = m_traveler.moveTo(m_ground, m_gravity, m_target, goal, speedOf(m_kind) * seconds);
 	if (position() == goal || !hasWay) {
 		m_target = m_zone[m_random.below(static_cast<int>(m_zone.size()))];
@@ -111,7 +111,7 @@ void Character::stroll(double seconds) {
 
 // Se pega a la esquina libre más alejada del jugador: los pasos salen del centro de cada pared, así que ahí no estorba.
 void Character::stepAside(const Vec3& player, double seconds) {
-	const Vec3 center = centerOf(m_ground.cellOf(m_meetingCell));
+	const Vec3 center = m_ground.middleOf(m_meetingCell);
 	const auto pointOf = [&](int corner) {
 		return center + Vec3{corner % 2 == 1 ? kCornerSide : -kCornerSide, 0, corner / 2 == 1 ? kCornerSide : -kCornerSide};
 	};

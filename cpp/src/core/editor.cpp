@@ -14,6 +14,7 @@
 #include "core/low_wall.h"
 #include "core/outdoors.h"
 #include "core/raft.h"
+#include "core/raised_floor.h"
 #include "core/teleport.h"
 #include "core/trap.h"
 #include "core/water.h"
@@ -38,7 +39,7 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 		return -1;
 	}
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.gases[cell] != after.gases[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell] || before.lows[cell] != after.lows[cell] || before.layout.isHall(cell) != maze.isHall(cell) || before.layout.stairAt(cell) != maze.stairAt(cell) || before.layout.isRamp(cell) != maze.isRamp(cell) || (before.layout.hasLowWall(cell, East) != maze.hasLowWall(cell, East)) || (before.layout.hasLowWall(cell, South) != maze.hasLowWall(cell, South)) || before.tunes[cell] != after.tunes[cell] || before.ambiences[cell] != after.ambiences[cell]) {
+		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.gases[cell] != after.gases[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell] || before.lows[cell] != after.lows[cell] || before.layout.isHall(cell) != maze.isHall(cell) || before.layout.stairAt(cell) != maze.stairAt(cell) || before.layout.isRamp(cell) != maze.isRamp(cell) || before.layout.raiseAt(cell) != maze.raiseAt(cell) || (before.layout.hasLowWall(cell, East) != maze.hasLowWall(cell, East)) || (before.layout.hasLowWall(cell, South) != maze.hasLowWall(cell, South)) || before.tunes[cell] != after.tunes[cell] || before.ambiences[cell] != after.ambiences[cell]) {
 			return cell;
 		}
 	}
@@ -229,6 +230,11 @@ void dropMisfits(Blueprint& plan) {
 	std::erase_if(plan.items, [&](const ItemPlan& other) {
 		return (other.kind == ItemKind::Fountain && wallOfFountain(plan, other.cell) < 0) || (other.kind == ItemKind::Camera && !fitsCamera(plan, other.cell)) || (other.kind == ItemKind::Cable && !fitsCable(plan, other.cell));
 	});
+	for (int cell = 0; cell < plan.layout.cellCount() && !plan.layout.raises.empty(); ++cell) {
+		if (plan.layout.raiseAt(cell) > 0 && !fitsRaise(plan, cell)) {
+			setRaise(plan.layout, cell, 0);
+		}
+	}
 	if (plan.props) {
 		// Los objetos que se han quedado sin pared, sin suelo o sin techo desaparecen.
 		std::erase_if(*plan.props, [&](const Prop& other) { return !fitsHere(plan, other); });
@@ -676,6 +682,8 @@ void Editor::applyWay(int cell) {
 		plan.lows[cell] = !m_isErasing && fitsLow(plan, cell);
 	} else if (way == kHallWay) {
 		setHall(plan.layout, cell, !m_isErasing && fitsHall(plan, cell));
+	} else if (way == kStepWay || way == kPlatformWay) {
+		setRaise(plan.layout, cell, m_isErasing || !fitsRaise(plan, cell) ? 0 : way == kStepWay ? 1 : 2);
 	} else if (way == kStairWay || way == kRampWay) {
 		applyStair(cell);
 	} else if (way == kHoistWay) {
@@ -1454,6 +1462,7 @@ void Editor::resize(const Cell& size) {
 		plan.crushers[index] = near == cell && old.crushers[from.indexOf(near)];
 		plan.lows[index] = near == cell && old.lows[from.indexOf(near)];
 		setHall(to, index, near == cell && from.isHall(from.indexOf(near)));
+		setRaise(to, index, near == cell ? from.raiseAt(from.indexOf(near)) : 0);
 		setStair(to, index, near == cell ? from.stairAt(from.indexOf(near)) : -1, from.isRamp(from.indexOf(near)));
 	}
 	to.start = moveInside(from.start);

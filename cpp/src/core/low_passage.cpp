@@ -37,7 +37,7 @@ void markLows(Maze& maze, const Blueprint& blueprint) {
 }
 
 Vec3 middleOf(const Maze& maze, int cell) {
-	return centerOf(maze.cellOf(cell)) - Vec3{0, maze.isLow(cell) ? kLowDrop : 0, 0};
+	return centerOf(maze.cellOf(cell)) + Vec3{0, maze.isLow(cell) ? -kLowDrop : maze.raiseOf(cell), 0};
 }
 
 void closeLows(Maze& maze, const Blueprint& blueprint) {
