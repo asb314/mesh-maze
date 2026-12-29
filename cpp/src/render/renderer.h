@@ -24,6 +24,7 @@ using Color3 = std::array<float, 3>; // rojo, verde y azul, de 0 a 1
 
 inline constexpr int kMaxRedLights = 6; // hay otras tantas en shaders.h
 inline constexpr int kMaxLooseLamps = 8; // y aquí también
+inline constexpr int kMaxBeams = 4;
 
 // Lo que hay que dibujar en un fotograma. La prepara scene_builder.cpp y la pinta Renderer.
 struct Scene {
@@ -41,6 +42,16 @@ struct Scene {
 	};
 	std::vector<GuardLight> guardLights;
 	double flashlight = 0; // fuerza de la linterna del jugador, que alumbra hacia donde mira; 0, apagada
+	// Las linternas de los vigilantes, primero las de más cerca; las que pasan de kMaxBeams no alumbran. No atraviesan las paredes: solo dan luz
+	// dentro de la caja que va de `low` a `high`, que son las celdas que tienen delante.
+	struct Beam {
+		Vec3 from;
+		Vec3 aim; // mide 1
+		double strength = 1;
+		Vec3 low;
+		Vec3 high;
+	};
+	std::vector<Beam> beams;
 	double flash = 0;	   // la del fogonazo de un disparo, que alumbra todo alrededor
 	double nightVision = 0; // la luz que hay, como poco, en todas partes
 	double goggles = 0;		// de 0 a 1: se ve por unas gafas de visión nocturna, en verde
@@ -130,7 +141,7 @@ private:
 	void addTurnedBox(const Vec3& center, const Vec3& half, double angle, const Color3& color, double width);
 };
 
-// Cuánto alumbra la linterna un punto, de 0 a 1. La misma cuenta que en los sombreadores (flashlightAt, en
+// Cuánto alumbran las linternas un punto, de 0 a 1. La misma cuenta que en los sombreadores (flashlightAt, en
 // shaders.h).
 double flashlightAt(const Scene& scene, const Vec3& point);
 

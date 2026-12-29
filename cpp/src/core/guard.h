@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/guard_traits.h"
 #include "core/maze.h"
 #include "core/random.h"
 #include "core/skill.h"
@@ -15,27 +16,8 @@ namespace meshmaze {
 inline constexpr int kGuardSight = 5;
 // A esta distancia de los ojos del jugador, lo atrapa. Con una pared en medio no se llega a tanto.
 inline constexpr double kGuardReach = 0.4;
-// Los tiros que aguantan: uno de pistola o un perdigón de escopeta quitan uno.
-inline constexpr int kGuardHealth = 4;
-inline constexpr int kSpiderHealth = 8;
-inline constexpr int kBossHealth = 30;
-inline constexpr int kFlyerHealth = 6;
-
 // Los segundos que descansa una araña después de picar.
 inline constexpr double kGuardRest = 2.5;
-
-// Las clases de vigilante.
-enum class GuardKind {
-	Plain,	 // persigue al jugador y, si lo toca, lo atrapa
-	Spider,	 // una araña grande: pica en vez de atrapar, y lleva a sus hijas detrás
-	Shooter, // un tirador: desde lejos, le lanza bolas de fuego (missile.h)
-	Hunter,	 // un cazador: cuando otro persigue al jugador, va a cortarle el paso (ver Session::callHunters)
-	Boss,	 // un jefe: aguanta mucho, ve de más lejos y lanza las bolas de tres en tres. Mientras vive, la salida está cerrada
-	Wraith,	 // un espectro: solo se le ve en los espejos y en los charcos. Quita un corazón
-	Flyer,	 // un volador: también va por el hueco de un montacargas, y por él ve y dispara arriba y abajo. Quita un corazón
-};
-inline constexpr int kGuardKindCount = 7;
-int healthOf(GuardKind kind);
 
 // Un vigilante: un monstruo con una luz roja que patrulla cerca de su sitio y persigue al jugador si lo ve. Hay siete
 // clases; lo que pasa al tocarlos lo decide Session::stepGuards.
@@ -45,8 +27,8 @@ int healthOf(GuardKind kind);
 class Guard {
 public:
 	// `home` es su sitio y `zone`, las celdas entre las que patrulla. Con `inOrder` las recorre una detrás de
-	// otra; si no, al azar, según `seed`. De `skill` depende lo que corre y lo lejos que ve.
-	Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed, bool inOrder = false, GuardKind kind = GuardKind::Plain, Skill skill = Skill::Normal);
+	// otra; si no, al azar, según `seed`. De `skill` depende lo que corre y lo lejos que ve, y `traits` dice en qué no es como los de su clase.
+	Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed, bool inOrder = false, GuardKind kind = GuardKind::Plain, Skill skill = Skill::Normal, const GuardTraits& traits = {});
 
 	// Avanza un instante. Devuelve true si acaba de descubrir al jugador. `layout` es el laberinto con las
 	// puertas abiertas, por donde se mueve, y `maze`, tal como está ahora, lo que le deja ver. `sight` es a cuántas
@@ -91,6 +73,10 @@ public:
 	int rival() const { return m_rival; }
 	bool isStriking() const; // le acaba de pegar
 	int health() const { return std::max(0, m_health); }
+	int fullHealth() const { return healthOf(m_kind, m_own.toughness); }
+	Eyes eyes() const { return eyesOf(m_kind, m_own.eyes); }
+	Wits wits() const { return m_own.wits; }
+	int facing() const { return m_traveler.facing(); } // en qué dirección mira
 	bool isChasing() const { return m_memory > 0; }
 	bool isUnready() const { return !isChasing() || m_pause > 0; } // no lo ha visto, o aún no ha reaccionado
 	bool isSearching() const { return m_isSearching && !m_isCutting; } // va hacia donde ha oído un disparo
@@ -143,7 +129,9 @@ private:
 	double m_anger = 0; // segundos que le quedan de enfado
 	double m_blow = 0;	// y los que faltan para su próximo golpe
 	GuardKind m_kind;
-	SkillTraits m_traits;
+	GuardTraits m_own;
+	double m_speed; // lo que corre, contando 1 como lo normal
+	double m_sight; // y lo lejos que ve
 	int m_health;
 	double m_pain = 0; // segundos que le quedan parado por el último tiro
 	double m_dead = 0; // los que lleva muerto
@@ -152,5 +140,8 @@ private:
 // ¿Se ve una celda desde la otra? Solo por un pasillo recto, sin paredes en medio. Con gravedad,
 // el suelo tapa: no se ve de una planta a otra. Un volador sí, por el hueco de un montacargas, si no está en medio la plataforma.
 bool canSee(const Maze& maze, bool gravity, int from, int to, int sight = kGuardSight, bool isFlying = false);
+
+// Las celdas que hay por delante de esa en esa dirección, hasta una pared o hasta `count`. Por una ventana se sigue viendo.
+std::vector<int> listAhead(const Maze& maze, int cell, int direction, int count);
 
 } // namespace meshmaze

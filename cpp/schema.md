@@ -51,6 +51,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `movement.h` | un instante de movimiento, volando (`stepFlight`) o andando (`stepWalk`) |
 | `traveler.h` | `Traveler`: quien se mueve solo de celda en celda, y en qué postura va; lo usan vigilantes, arañas pequeñas y personajes. Se para delante de una prensa (`Maze::perils`), y si cierran el paso que iba a coger, busca otro. `setClimb` dice lo deprisa que sube y baja |
 | `guard.h` | `Guard`: un vigilante de cualquiera de las clases de `GuardKind` (normal, araña grande, tirador, cazador, jefe, espectro o volador), con su ronda, lo que ve y oye, cómo persigue, cómo se pelea con otro (`duel`) y los tiros que aguanta |
+| `guard_traits.h` | las clases de vigilante (`GuardKind`) y cómo es cada uno (`GuardTraits`): si es astuto, cómo ve a oscuras, lo que aguanta y lo que corre. `Usual` es lo de su clase; en el editor se cambia uno a uno |
 | `missile.h` | `Missile`: algo que vuela y revienta: la bola de fuego de un tirador o de un jefe, o el plasma, los cohetes, el puñal y lo demás que lanza el jugador. Los mueve `Session::stepMissiles` |
 | `throwable.h` | `Throwable`: lo que se recoge para lanzarlo (botellas, granadas y bombas de humo), y cómo vuela, rebota y rueda lo que va en arco (`stepLob`) |
 | `smoke.h` | `SmokeCloud`: el humo de una bomba: qué celdas llena (`listSmokeCells`), cuánto dura y lo espeso que es en cada momento |
@@ -420,6 +421,9 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 - `Blueprint::cleverGuards` hace que los vigilantes trabajen en equipo. Todo pasa por `Session::stepGuards`: al descubrir al
   jugador se avisa a los demás con `makeNoise`, como un disparo, y cuando uno lo pierde (`Guard::takeTrail`), `searchFrom` le da
   los sitios en los que mirar, sin repetir los de los otros. El vigilante no sabe si es astuto: solo dice que lo ha perdido.
+  Quién lo es lo dice `Blueprint::isClever`: el nivel, la dificultad o lo que se haya elegido para él.
+- A cuántas celdas ve cada vigilante lo dice `Session::sightOf`, según sus ojos (`Guard::eyes`). `listBeam` da las celdas que alumbra el que lleva
+  linterna, y con ellas se dibuja también su luz: un foco (`Scene::Beam`) metido en una caja, para que no atraviese las paredes.
 - `Blueprint::foggy` dice en qué celdas hay niebla. `Session::sightFrom` acorta con ella la vista de los vigilantes, y
   `Discovery::look`, la del mapa. Para dibujarla, `Renderer::setFog` sube a la tarjeta una imagen en 3D con un punto por
   celda, y `getFog`, en `shaders.h`, suma la que hay entre el ojo y cada píxel, celda a celda.

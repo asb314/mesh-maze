@@ -17,6 +17,12 @@ namespace meshmaze {
 
 namespace {
 
+const char* nameGuard(GuardKind kind) {
+	const char* names[] = {tr("Common"), tr("Spider"), tr("Shooter"), tr("Hunter"), tr("Boss"), tr("Wraith"), tr("Flyer")};
+	static_assert(std::size(names) == kGuardKindCount);
+	return names[static_cast<int>(kind)];
+}
+
 constexpr float kMargin = 12;
 constexpr float kGap = 4;
 constexpr float kRow = 30;
@@ -362,10 +368,60 @@ void EditorScreen::placeBlockOptions(float x, float y, float width) {
 	addOrder(tr("Mirror · M"), m_editor.isPasting(), [this] { m_editor.mirrorCopy(); });
 }
 
+// Cómo se llama cada cosa de un vigilante, tal como es: lo suyo o lo que se le ha cambiado.
+std::string EditorScreen::nameWits(const GuardPlan& guard) const {
+	return blueprint().isClever(guard.traits.wits) ? tr("Clever") : tr("Not clever");
+}
+
+std::string EditorScreen::nameEyes(const GuardPlan& guard) const {
+	const char* names[] = {"", tr("Normal eyes"), tr("Flashlight"), tr("Night vision")};
+	static_assert(std::size(names) == kEyesCount);
+	return names[static_cast<int>(eyesOf(guard.kind, guard.traits.eyes))];
+}
+
+std::string EditorScreen::nameToughness(const GuardPlan& guard) const {
+	return tr("{} hits", healthOf(guard.kind, guard.traits.toughness));
+}
+
+std::string EditorScreen::namePace(const GuardPlan& guard) const {
+	const char* names[] = {tr("Normal speed"), tr("Slow"), tr("Fast")};
+	static_assert(std::size(names) == kPaceCount);
+	return names[static_cast<int>(guard.traits.pace)];
+}
+
+// Cuatro botones, de dos en dos: cada clic pasa a lo siguiente. Encendidos, los que no son como los de su clase.
+void EditorScreen::placeGuardTraits(const GuardPlan& guard, float x, float y, float width) {
+	const float half = (width - kSmallGap) / 2;
+	int count = 0;
+	const auto addTrait = [&](const std::string& label, const char* help, bool isOwn, const GuardTraits& next) {
+		const Rect rect = {x + static_cast<float>(count % 2) * (half + kSmallGap), y + static_cast<float>(count / 2) * (kSmallRow + kSmallGap), half, kSmallRow};
+		addButton(rect, label, [this, next] { m_editor.setGuardTraits(next); }, isOwn);
+		m_buttons.back().help = help;
+		++count;
+	};
+	const auto nextOf = [](auto value, int kinds) { return static_cast<decltype(value)>((static_cast<int>(value) + 1) % kinds); };
+	const GuardTraits& traits = guard.traits;
+
+	GuardTraits next = traits;
+	next.wits = traits.wits != Wits::Usual ? Wits::Usual : blueprint().cleverGuards ? Wits::Simple : Wits::Clever;
+	addTrait(nameWits(guard), tr("A clever guard calls the others when it finds you, and looks around if it loses you. Unless you change it, as the level says"), traits.wits != Wits::Usual, next);
+	next = traits;
+	next.eyes = nextOf(eyesOf(guard.kind, traits.eyes), kEyesCount);
+	next.eyes = next.eyes == Eyes::Usual ? Eyes::Plain : next.eyes;
+	next.eyes = next.eyes == eyesOf(guard.kind) ? Eyes::Usual : next.eyes;
+	addTrait(nameEyes(guard), tr("In the dark: with normal eyes it only sees you up close; with a flashlight, what it lights up; with night vision, everything"), traits.eyes != Eyes::Usual, next);
+	next = traits;
+	next.toughness = nextOf(traits.toughness, kToughnessCount);
+	addTrait(nameToughness(guard), tr("The hits it takes: the usual ones for its kind, half or twice as many"), traits.toughness != Toughness::Usual, next);
+	next = traits;
+	next.pace = nextOf(traits.pace, kPaceCount);
+	addTrait(namePace(guard), tr("How fast it goes. You can hardly get away from a fast one by running"), traits.pace != Pace::Usual, next);
+}
+
 // Dos listas en una: los vigilantes, con la ronda del elegido, y los inofensivos. Va más apretada, para que quepa.
 void EditorScreen::placeGuardOptions(float x, float y, float width) {
 	const Blueprint& plan = blueprint();
-		const auto addTitle = [&](const char* title) {
+	const auto addTitle = [&](const char* title) {
 		m_labels.push_back({{x, y, width, 22}, title});
 		y += 23;
 	};
@@ -397,21 +453,23 @@ void EditorScreen::placeGuardOptions(float x, float y, float width) {
 			addButton({x + static_cast<float>(i) * (size + kGap), y, size, kSmallRow}, patrols[i], [this, patrol] { m_editor.setPatrol(patrol); }, guard.patrol == patrol);
 		}
 		y += kSmallRow + kSmallGap;
-		const char* kinds[] = {tr("Common"), tr("Spider"), tr("Shooter"), tr("Hunter"), tr("Boss"), tr("Wraith"), tr("Flyer")};
-		static_assert(std::size(kinds) == kGuardKindCount);
 		for (int i = 0; i < kGuardKindCount; ++i) {
 			const auto kind = static_cast<GuardKind>(i);
-			addButton({x + static_cast<float>(i % 3) * (size + kGap), y, size, kSmallRow}, kinds[i], [this, kind] { m_editor.setGuardKind(kind); }, guard.kind == kind);
+			addButton({x + static_cast<float>(i % 3) * (size + kGap), y, size, kSmallRow}, nameGuard(kind), [this, kind] { m_editor.setGuardKind(kind); }, guard.kind == kind);
 			y += i % 3 == 2 || i == kGuardKindCount - 1 ? kSmallRow + kSmallGap : 0;
 		}
+		placeGuardTraits(guard, x, y, width);
+		y += 2 * (kSmallRow + kSmallGap);
 	}
 	addTitle(tr("Harmless"));
 	const bool isAutomatic = !plan.characters;
 	addRow(tr("Automatic"), isAutomatic, [this, isAutomatic] { m_editor.setOwnCharacters(isAutomatic); });
+	const float sizes[] = {size + 20, size - 10, size - 10}; // el primer nombre es más largo
+	static_assert(std::size(sizes) == kCharacterKindCount);
 	for (int i = 0; i < kCharacterKindCount; ++i) {
 		const auto kind = static_cast<CharacterKind>(i);
-		addRow(nameCharacter(kind), m_editor.character == kind, [this, kind] { m_editor.character = kind; });
-		m_buttons.back().color = palette::kCharacters[i];
+		addButton({x, y, sizes[i], kSmallRow}, nameCharacter(kind), [this, kind] { m_editor.character = kind; }, m_editor.character == kind);
+		x += sizes[i] + kGap;
 	}
 }
 
@@ -1398,6 +1456,10 @@ std::string EditorScreen::describeTriggers(int cell) const {
 }
 
 std::string EditorScreen::helpText() const {
+	const auto pointed = std::find_if(m_buttons.begin(), m_buttons.end(), [&](const Button& button) { return !button.help.empty() && button.rect.contains(m_mouseX, m_mouseY); });
+	if (pointed != m_buttons.end()) {
+		return pointed->help;
+	}
 	if (m_isInside && m_editor.tool == Tool::Passage) {
 		return tr("Click: open the wall, the floor or the ceiling in front of you · Right button: put a wall on that side of your cell");
 	}
@@ -1440,8 +1502,15 @@ std::string EditorScreen::helpText() const {
 	if (m_editor.isPasting()) {
 		return tr("Click: paste it here, as many times as you like · R: turn it · M: mirror it · Right button: stop pasting");
 	}
+	const auto hovered = std::find_if(guards.begin(), guards.end(), [&](const GuardPlan& guard) { return guard.cell == m_marks.hover.cell; });
+	if (m_editor.tool == Tool::Guard && hovered != guards.end()) {
+		return std::string(nameGuard(hovered->kind)) + " · " + nameWits(*hovered) + " · " + nameEyes(*hovered) + " · " + nameToughness(*hovered) + " · " + namePace(*hovered) + " · " + tr("Drag: move it · Right button: remove");
+	}
 	if (m_editor.tool == Tool::Guard && !m_editor.character && m_editor.guard() < static_cast<int>(blueprint().guards.size())) {
 		const GuardKind kind = blueprint().guards[m_editor.guard()].kind;
+		if (kind == GuardKind::Hunter) {
+			return tr("A hunter: when another guard is after the player, it goes to cut them off · Right button: remove");
+		}
 		if (kind == GuardKind::Boss) {
 			return tr("A boss: very tough, and it throws three balls of fire in a row. The exit is closed until it falls · Right button: remove");
 		}

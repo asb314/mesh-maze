@@ -42,7 +42,7 @@ const char* nameLighting(Lighting lighting);
 std::vector<Light> paintLights(const Maze& layout, Lighting lighting, const std::string& seed);
 
 // A cuántas celdas descubre un vigilante a alguien que está en una celda con esa luz. Con la linterna encendida se le
-// ve igual que a plena luz.
+// ve igual que a plena luz. Los hay que ven a oscuras (Eyes, en guard_traits.h): eso lo mira Session::sightOf.
 int sightAt(Light light, bool hasFlashlightOn);
 
 // De 0 a 1, para dibujar. La que parpadea, encendida.

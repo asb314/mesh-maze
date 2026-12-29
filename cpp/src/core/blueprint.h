@@ -41,6 +41,7 @@ struct GuardPlan {
 	Patrol patrol = Patrol::Random;
 	std::vector<int> route = {}; // las celdas de la ronda, sin contar su sitio
 	GuardKind kind = GuardKind::Plain;
+	GuardTraits traits = {}; // en qué no es como los de su clase
 
 	bool operator==(const GuardPlan&) const = default;
 };
@@ -191,7 +192,8 @@ struct Blueprint {
 	const TrapPlan* findTrap(int cell, int direction) const;
 	bool hasGuard(GuardKind kind) const;
 	// ¿Son astutos los vigilantes, por el plano o por la dificultad?
-	bool hasCleverGuards() const { return cleverGuards || traitsOf(skill).areClever; }
+	bool hasCleverGuards() const { return cleverGuards || traitsOf(skill).areClever; } // los que no son de otra manera
+	bool isClever(Wits wits) const { return traitsOf(skill).areClever || wits == Wits::Clever || (wits == Wits::Usual && cleverGuards); }
 	// ¿Se encuentra algún arma?
 	bool hasWeapons() const;
 	bool usesAmmo() const; // y alguna es de fuego

@@ -33,6 +33,7 @@ public:
 	void finish(double seconds, const std::optional<Vec3>& gaze = std::nullopt);
 
 	const Vec3& position() const { return m_now.position; }
+	int facing() const; // hacia dónde mira: North, East, South o West
 	// Entre el instante anterior (0) y el actual (1), para dibujar sin tirones.
 	Stance stanceAt(double blend) const;
 

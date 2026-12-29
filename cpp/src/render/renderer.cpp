@@ -416,10 +416,18 @@ void Renderer::setFog(const Blueprint& plan, const std::vector<Light>& lights, c
 }
 
 double flashlightAt(const Scene& scene, const Vec3& point) {
-	const Vec3 way = point - scene.camera.eye;
-	const double range = std::max(length(way), 1e-4);
-	const double aim = std::clamp((dot(way, basisOf(scene.camera.look).forward) / range - 0.8) / 0.16, 0.0, 1.0);
-	return scene.flashlight * aim * aim * (3 - 2 * aim) / (1 + 0.05 * range * range);
+	const auto lightFrom = [&](const Vec3& from, const Vec3& forward, double strength) {
+		const Vec3 way = point - from;
+		const double range = std::max(length(way), 1e-4);
+		const double aim = std::clamp((dot(way, forward) / range - 0.8) / 0.16, 0.0, 1.0);
+		return strength * aim * aim * (3 - 2 * aim) / (1 + 0.05 * range * range);
+	};
+	double light = lightFrom(scene.camera.eye, basisOf(scene.camera.look).forward, scene.flashlight);
+	for (const Scene::Beam& beam : scene.beams) {
+		const bool isInside = point[0] >= beam.low[0] && point[1] >= beam.low[1] && point[2] >= beam.low[2] && point[0] <= beam.high[0] && point[1] <= beam.high[1] && point[2] <= beam.high[2];
+		light += isInside ? lightFrom(beam.from, beam.aim, beam.strength) : 0;
+	}
+	return light;
 }
 
 // Sube las puertas a la tarjeta gráfica. Va en cada fotograma, porque se mueven al abrirse.
@@ -536,6 +544,24 @@ void Renderer::setLights(const ShaderProgram& program, const Scene& scene, bool 
 		program.setList("looseWays", ways.data(), lampCount);
 	}
 	program.set("looseCount", lampCount);
+	std::vector<float> beams;
+	std::vector<float> aims;
+	std::vector<float> lows;
+	std::vector<float> highs;
+	for (const Scene::Beam& beam : scene.beams) {
+		for (const auto& [values, point, last] : {std::tuple{&beams, &beam.from, beam.strength}, {&aims, &beam.aim, 0.0}, {&lows, &beam.low, 0.0}, {&highs, &beam.high, 0.0}}) {
+			append(*values, *point);
+			values->push_back(toFloat(last));
+		}
+	}
+	const int beamCount = std::min(static_cast<int>(scene.beams.size()), kMaxBeams);
+	if (beamCount > 0) {
+		program.setList("beams", beams.data(), beamCount);
+		program.setList("beamAims", aims.data(), beamCount);
+		program.setList("beamLows", lows.data(), beamCount);
+		program.setList("beamHighs", highs.data(), beamCount);
+	}
+	program.set("beamCount", beamCount);
 	program.set("mode", wallModeOf(scene));
 	program.set("sky", static_cast<int>(scene.sky));
 	program.set("land", static_cast<int>(scene.land));

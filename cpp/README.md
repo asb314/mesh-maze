@@ -595,7 +595,7 @@ the maze is 2D.
 | `2` | Ways up, floor | opens the way to the floor above, with a ladder, a lift, [stairs, a ramp](#stairs-and-ramps) or a [freight lift](#freight-lifts); or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers) or lowers it, for a [low passage](#crouching-and-low-passages); or puts a [moving platform](#moving-platforms) over the fire or the water; or makes the room below a [tall one](#tall-rooms); or [raises the floor](#steps-and-platforms) or [lowers the ceiling](#lower-ceilings), from one step to three. With "Current", dragging makes the water [flow](#currents) that way, and a click turns it | closes the way; removes the teleporter, the fire, the water, the crusher, the low passage, the platform or the tall room, or stops the current; puts the floor or the ceiling back |
 | `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
 | `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend), someone to [rescue](#people-to-rescue), a [security camera](#security-cameras), a [gas mask](#toxic-gas) or a [broken cable](#broken-cables): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
-| `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss, wraith or flyer; explorers, robots and critters: adds or drags one | removes it |
+| `6` | Characters | guards: adds, selects or drags one, and chooses its round, its kind (common, spider, shooter, hunter, boss, wraith or flyer) and [what it is like](#what-each-guard-is-like); explorers, robots and critters: adds or drags one | removes it |
 | `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, another one for a [timed](#timed-doors) lever, another one for a [target](#targets), and another one back. With "no key", "secret", "cracked" and "ambush", as many as you like. "Window" and "no glass" put a window, also in the outer walls; "low wall", a [low wall](#low-walls); and "nail trap", a [nail trap](#nail-traps), which shoots from that wall towards the cell you click; the dashed line shows where the nails go | removes it; where there was a secret, a cracked one or an ambush, it leaves the wall |
 | `8` | Walls, outdoors | what the walls of that cell are made of, or "Field" and "Open air", to take it [outdoors](#outdoors); also by dragging. With one of the drawings of "Ceiling", it puts [beams, arches or a vault](#shaped-ceilings) over it | makes them plain; with "Ceiling", leaves it flat |
 | `9` | Objects | puts one against the wall you click next to; on one already there, changes the model | removes it |
@@ -611,6 +611,9 @@ Pressing the key of the current tool again goes to its next option: the next wal
 - **Guards**: "Clever, as a team" makes all of them [clever](#clever-guards). Selecting one shows where it walks,
   and lets you choose whether it moves at random, stands still or follows a route. With "Route", each click adds a
   stop; at the end it starts again. "Spider" turns it into a big spider, with its little ones.
+- **What each guard is like**: the four buttons under its kind say whether it is clever, how it sees in the dark, how many hits it takes
+  and how fast it goes. They start with what is usual for its kind. Each click changes to the next option, and the ones you have
+  changed are lit. Point at a guard on the plan to read all four in the help line. [More about it](#what-each-guard-is-like).
 - **Harmless characters**: like the objects, they are placed by themselves until you touch them; "Automatic" goes
   back. A click on one with another kind chosen changes it. There can be up to 12.
 - **Objects**: until you touch them, they are placed by themselves, and follow the walls you choose. The first
@@ -855,6 +858,8 @@ floor 2
   for one that [shoots or cuts you off](#shooters-and-hunters), `boss 1:` for [the colossus](#the-colossus), `wraith 1:` for
   one that [only the mirrors show](#wraiths), and `flyer 1:` for [one that flies](#flyers). Only this one can have stops in the shaft of
   a freight lift.
+- After that, on the same line, [what makes it different](#what-each-guard-is-like) from the rest of its kind, if anything: `clever` or
+  `simple`; `plain-eyes`, `flashlight` or `night-eyes`; `weak` or `tough`; `slow` or `fast`. For example, `guard 1: random night-eyes tough`.
 - Optional lines: `author:`, who made it; `tip:`, the tip shown at the start; `seed:`, which decides the cracks, the objects, the harmless
   characters and the random walks; and one `walls 1` block per floor, with one letter per cell: `B` brick, `S`
   stone, `M` metal, `W` wood, `T` tile, `C` castle and `.` plain; and, [outdoors](#outdoors), `F` field and `A` open air.
@@ -918,6 +923,8 @@ L3M10, from L4M07 to L4M09, L5M09, from L6M06 to L6M08, from L6M10 to L7M03, fro
 - It has a price: with it on, guards see you from as far as in the light, 5 cells. With it off, they see you from
   3 cells in dim light and from only 1 in the dark. When you are in the dark with it off, a sign above the tool
   bar says "hidden".
+- Some see more than that. [Hunters](#shooters-and-hunters) carry a flashlight, and [wraiths](#wraiths) and [flyers](#flyers) see in
+  the dark. If there is one of these last two in the level, the sign says so. [What each guard is like](#what-each-guard-is-like) explains it.
 - In L3M04, and in your own levels, there are lamps in the dark areas. Under one, guards see you as in the light.
 - The map also shows the dark areas, dimmer.
 
@@ -1078,11 +1085,35 @@ L7M06, L7M10 and L9M07, and in random mazes (from 0 to 3).
 
 To change their speed or their memory, see the top of `src/core/guard.cpp`.
 
+### What each guard is like
+
+Each kind has its own way of being, and in the editor you can change it guard by guard:
+
+| | Usual | You can also choose |
+|---|---|---|
+| Wits | what the level says: not clever, or [clever](#clever-guards) | the other one |
+| In the dark | it depends on the kind | normal eyes, a flashlight or night vision |
+| Hits it takes | 4; a flyer, 6; a big spider, 8; the colossus, 30 | half or twice as many |
+| Speed | a little slower than you | slow, or fast: you can hardly get away from it by running |
+
+How they see in the dark, when your flashlight is off:
+
+- **Normal eyes**: only from 1 cell away. The plain guards, the spiders, the shooters and the colossus.
+- **A flashlight**: the hunters. They see what they light up, 5 cells ahead, as if it were day, and nothing else until you are
+  next to them. The light on the walls gives them away from afar: keep out of it, or come up behind them.
+- **Night vision**: the wraiths and the flyers. The dark does not hide you from them. Their eyes glow in it, even those of a wraith,
+  which is otherwise only seen in a mirror.
+
+The [fog](#fog), the [smoke](#grenades-and-smoke-bombs), [low walls](#low-walls), the dark sphere and being underwater hide you from all of them.
+
+What is usual for each kind is in `src/core/guard_traits.cpp`; how far each one sees, in `sightOf` and `listBeam` (`src/core/session.cpp`).
+
 ### Clever guards
 
 From L6M01 to the end, except in L6M05 and L9M07, in half of the hard and extreme random mazes, and in all the levels in
 [Nightmare](#difficulty), the guards work as a team. The sign at the top
-left says so. It goes for every kind of guard, spiders too.
+left says so. It goes for every kind of guard, spiders too. In your own levels you can also make [only some of them](#what-each-guard-is-like)
+clever: they call each other, and the rest mind their own business.
 
 - When one spots you, it calls the others: those less than 10 steps away come to see.
 - When they lose sight of you they do not give up: they go to where you were and look into the corridors around it, up
@@ -1106,6 +1137,7 @@ L5M02, L5M06, L5M08, L7M04, L8M01, L8M02, L8M04, from L8M06 to L9M03 and from L9
 - **Hunters** look like a soldier in green armor with tentacles. When another guard is chasing you, they do not follow
   you: they go to the cell where you will be in four steps, on the way to the exit or the next key. If you turn
   back, they come to where you are. If the [guard labels](#labels) are on, "cutting you off" shows where they come from.
+- In the dark they carry a [flashlight](#what-each-guard-is-like).
 
 When they shoot and how long they take is at the top of `src/core/guard.cpp`; how the balls fly, in `stepMissiles`, and
 where the hunters are sent, in `callHunters` (`src/core/session.cpp`).
@@ -1134,7 +1166,7 @@ closed until it falls.
 - Barrels, nails and other monsters hurt it as well: a barrel or a rocket takes 6 hits, and a nail trap, one each time.
 - If it catches you, you start again, but it keeps its wounds.
 
-Its numbers are at the top of `src/core/guard.h` and `guard.cpp`.
+Its numbers are in `src/core/guard_traits.h` and at the top of `guard.cpp`.
 
 ### Wraiths
 
@@ -1142,9 +1174,10 @@ A pale thing, all bones, with a single white eye, that you can only see in a [mi
 two in L6M05, one in L9M05, one in L10M03 and one in L10M07, and you can put them in your own levels.
 
 - Look for it where it is reflected, and work out where it stands. Its red light is only there too. Nothing else gives it
-  away: not the map, nor the signs on the screen, nor the crosshair, nor the walls of the mesh view. But you do hear it.
+  away, in the light: not the map, nor the signs on the screen, nor the crosshair, nor the walls of the mesh view. But you do hear it.
 - It patrols, sees and chases like a guard, a little slower than you. Its claws take one of your three hearts, and then it stops for
   two and a half seconds.
+- It [sees in the dark](#what-each-guard-is-like), but there its eyes glow, and you see them without a mirror.
 - You can shoot it. For a moment, when it is hit, you see it directly, and when it falls it stays in sight.
 - With "Reflections" off in the options there would be no way to see it, so then you do, very faintly.
 
@@ -1164,6 +1197,7 @@ in L10M02, one more in L10M09 and some in random mazes, and you can put them in 
 - The platform is in their way. While it is between you, they neither see you, nor shoot, nor pass: leave it there.
 - They are a little slower than you, and much slower when they go up or down. A bite takes one heart, and then they stop for two and a
   half seconds.
+- They [see in the dark](#what-each-guard-is-like), where their eyes glow.
 - They go down with 6 hits, and fall: in a shaft, down to the platform or the bottom.
 
 How they move is in `src/core/traveler.cpp` and `guard.cpp`, and where, in `Session::roadsOf` (`src/core/session.cpp`).
@@ -1491,7 +1525,7 @@ In L7M01, L7M04, L7M09, L9M09 and L10M04 and in some random mazes with guards th
 - A camera looks along each corridor that leaves its cell, one after another: a little over 2 seconds each. **While it turns, it sees
   nothing.** In a dead end it looks at the wall half of the time.
 - The two rows of lights on the floor run away from it as far as it sees: 5 cells, or less if there is a wall or a closed door.
-- It has the same eyes as a guard: in the dark it only sees the next cell, [fog](#fog) shortens its sight, and it does not see you
+- It has the same eyes as a plain guard: in the dark it only sees the next cell, [fog](#fog) shortens its sight, and it does not see you
   under water or with [invisibility](#powers). Nor right below it, or at the start.
 - When it sees you it stops, beeps and turns yellow. You have one second to get out of its way. After that it turns red and
   **every guard in the maze comes to where you are**, again and again while it sees you.

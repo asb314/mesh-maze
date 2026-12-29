@@ -112,6 +112,11 @@ void Traveler::finish(double seconds, const std::optional<Vec3>& gaze) {
 	m_now.yaw += std::clamp(turn, -kTurnSpeed * seconds, kTurnSpeed * seconds);
 }
 
+int Traveler::facing() const {
+	const double turn = std::remainder(m_now.yaw, 2 * kPi);
+	return std::abs(turn) < kPi / 4 ? North : std::abs(turn) > 3 * kPi / 4 ? South : turn > 0 ? East : West;
+}
+
 Stance Traveler::stanceAt(double blend) const {
 	const auto mix = [&](double before, double after) { return before + (after - before) * blend; };
 	return {

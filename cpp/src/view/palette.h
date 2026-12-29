@@ -17,6 +17,7 @@ inline constexpr Color3 kVisited = {0.2f, 0.95f, 0.55f};
 inline constexpr Color3 kHint = {1.0f, 0.82f, 0.2f};
 inline constexpr Color3 kCross = {0.25f, 0.85f, 0.4f}; // la de los botiquines
 inline constexpr Color3 kFlashlight = {0.95f, 0.97f, 1.0f};
+inline constexpr Color3 kNightEyes = {0.75f, 1.0f, 0.3f}; // los ojos de quien ve a oscuras
 inline constexpr Color3 kLadder = {0.9f, 0.62f, 0.28f};
 inline constexpr Color3 kPlayer = {0.3f, 1.0f, 0.65f};
 inline constexpr Color3 kPassage = {0.33f, 0.42f, 0.62f};

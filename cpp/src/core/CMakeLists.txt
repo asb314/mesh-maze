@@ -32,6 +32,7 @@ add_part(mesh_maze_core
 	gas.cpp
 	ghost.cpp
 	guard.cpp
+	guard_traits.cpp
 	hall.cpp
 	handmade_levels.cpp
 	hearing.cpp

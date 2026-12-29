@@ -1205,7 +1205,17 @@ void Editor::setPatrol(Patrol patrol) {
 void Editor::setGuardKind(GuardKind kind) {
 	if (m_guard < static_cast<int>(m_blueprint.guards.size())) {
 		begin();
-		m_blueprint.guards[m_guard].kind = kind;
+		GuardPlan& guard = m_blueprint.guards[m_guard];
+		guard.kind = kind;
+		guard.traits.eyes = guard.traits.eyes == eyesOf(kind) ? Eyes::Usual : guard.traits.eyes; // ya es lo suyo
+		commit();
+	}
+}
+
+void Editor::setGuardTraits(const GuardTraits& traits) {
+	if (m_guard < static_cast<int>(m_blueprint.guards.size())) {
+		begin();
+		m_blueprint.guards[m_guard].traits = traits;
 		commit();
 	}
 }

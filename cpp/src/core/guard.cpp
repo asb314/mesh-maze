@@ -47,8 +47,16 @@ constexpr double kAngerSeconds = 8;
 
 } // namespace
 
-int healthOf(GuardKind kind) {
-	return kind == GuardKind::Boss ? kBossHealth : kind == GuardKind::Spider ? kSpiderHealth : kind == GuardKind::Flyer ? kFlyerHealth : kGuardHealth;
+std::vector<int> listAhead(const Maze& maze, int cell, int direction, int count) {
+	std::vector<int> cells;
+	while (static_cast<int>(cells.size()) < count) {
+		cell = maze.hasLink(cell, direction) ? maze.neighborOf(cell, direction) : maze.beyondWindow(cell, direction);
+		if (cell < 0) {
+			break;
+		}
+		cells.push_back(cell);
+	}
+	return cells;
 }
 
 bool canSee(const Maze& maze, bool gravity, int from, int to, int sight, bool isFlying) {
@@ -99,8 +107,8 @@ bool canSee(const Maze& maze, bool gravity, int from, int to, int sight, bool is
 	return cell >= 0 && (!isThroughMouth || steps == 1); // por la boca solo ve quien está justo delante
 }
 
-Guard::Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed, bool inOrder, GuardKind kind, Skill skill)
-	: m_home(home), m_zone(std::move(zone)), m_inOrder(inOrder), m_random(seed), m_kind(kind), m_traits(traitsOf(skill)), m_health(healthOf(kind)) {
+Guard::Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed, bool inOrder, GuardKind kind, Skill skill, const GuardTraits& traits)
+	: m_home(home), m_zone(std::move(zone)), m_inOrder(inOrder), m_random(seed), m_kind(kind), m_own(traits), m_speed(traitsOf(skill).speed * speedOf(traits.pace)), m_sight(traitsOf(skill).sight), m_health(fullHealth()) {
 	if (kind == GuardKind::Flyer) {
 		m_traveler.setClimb(kFlyerClimb);
 	}
@@ -120,7 +128,7 @@ void Guard::reset(const Maze& maze) {
 }
 
 void Guard::rise(const Maze& maze) {
-	m_health = healthOf(m_kind);
+	m_health = fullHealth();
 	m_dead = 0;
 	m_pain = 0;
 	reset(maze);
@@ -191,7 +199,7 @@ bool Guard::isStriking() const {
 }
 
 double Guard::chaseSpeed() const {
-	return (m_kind == GuardKind::Boss ? kBossSpeed : m_kind == GuardKind::Flyer ? kFlyerSpeed : kChaseSpeed) * m_traits.speed;
+	return (m_kind == GuardKind::Boss ? kBossSpeed : m_kind == GuardKind::Flyer ? kFlyerSpeed : kChaseSpeed) * m_speed;
 }
 
 int Guard::takeTrail() {
@@ -323,7 +331,7 @@ bool Guard::step(const Maze& layout, const Maze& maze, bool gravity, const Vec3&
 bool Guard::canSpot(const Maze& maze, bool gravity, const Vec3& player, int sight) const {
 	const int playerCell = maze.indexAt(player);
 	const int clear = m_kind == GuardKind::Boss && sight >= kGuardSight ? kBossSight : sight;
-	const auto reach = static_cast<int>(std::lround(clear * m_traits.sight));
+	const auto reach = static_cast<int>(std::lround(clear * m_sight));
 	return playerCell != maze.start && canSee(maze, gravity, maze.indexAt(position()), playerCell, reach, m_kind == GuardKind::Flyer);
 }
 
@@ -385,7 +393,7 @@ void Guard::move(const Maze& layout, bool gravity, const Vec3& player, double se
 		return;
 	}
 	const Vec3 goal = layout.middleOf(m_target);
-	const double speed = m_isCutting ? chaseSpeed() : (m_isSearching ? kSearchSpeed : kPatrolSpeed) * m_traits.speed;
+	const double speed = m_isCutting ? chaseSpeed() : (m_isSearching ? kSearchSpeed : kPatrolSpeed) * m_speed;
 	const bool hasWay = m_traveler.moveTo(layout, gravity, m_target, goal, speed * seconds);
 	if (!hasWay && m_isSearching) { // ha bajado una pared por medio, o ha subido el agua: vuelve a su ronda
 		calmDown();

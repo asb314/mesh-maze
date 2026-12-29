@@ -9,6 +9,7 @@ add_executable(mesh_maze_tests
 	pilot_tests.cpp
 	guard_tests.cpp
 	guard_kind_tests.cpp
+	guard_traits_tests.cpp
 	spider_tests.cpp
 	weapon_tests.cpp
 	character_tests.cpp

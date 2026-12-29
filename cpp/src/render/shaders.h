@@ -37,6 +37,11 @@ uniform int guardCount;      // las que hay de verdad
 uniform vec4 looseLamps[8]; // las lámparas flojas de cerca: el centro de su celda y con qué fuerza alumbran, de 0 a 1 (ver kMaxLooseLamps)
 uniform int looseWays[8];   // y los lados por los que sale su luz, un bit cada uno, en el orden de Direction, en maze.h
 uniform int looseCount;
+uniform vec4 beams[4];      // las linternas de los vigilantes: de dónde sale la luz y con qué fuerza (Scene::Beam)
+uniform vec4 beamAims[4];   // hacia dónde
+uniform vec4 beamLows[4];   // y la caja a la que llega: así no atraviesa las paredes
+uniform vec4 beamHighs[4];
+uniform int beamCount;
 
 const int XRAY = 0;
 const int PANEL = 1;
@@ -48,10 +53,21 @@ const vec3 LAMP_COLOR = vec3(1.0, 0.8, 0.48);
 // De dónde sale la luz del jugador, contado desde el ojo. Justo en él, el relieve no haría sombra.
 const vec3 LAMP_OFFSET = vec3(0.1, 0.15, 0.07);
 
-// Cuánto alumbra la linterna un punto, dado lo que lo separa del ojo: un foco de borde suave que llega lejos.
+// Un foco de borde suave que llega lejos. `aim`: hacia dónde alumbra y con qué fuerza.
+float spotlight(vec3 way, vec4 aim) {
+	float range = max(length(way), 1e-4);
+	return aim.w * smoothstep(0.8, 0.96, dot(way / range, aim.xyz)) / (1.0 + 0.05 * range * range);
+}
+
+// Cuánto alumbran las linternas un punto, dado lo que lo separa del ojo: la del jugador y las de los vigilantes.
 float flashlightAt(vec3 offset) {
-	float range = max(length(offset), 1e-4);
-	return flashlightAim.w * smoothstep(0.8, 0.96, dot(offset / range, flashlightAim.xyz)) / (1.0 + 0.05 * range * range);
+	float light = spotlight(offset, flashlightAim);
+	vec3 point = eye + 0.998 * offset; // algo antes de la pared: así se sabe de qué lado se mira
+	for (int i = 0; i < beamCount; ++i) {
+		bool isInside = all(greaterThanEqual(point, beamLows[i].xyz)) && all(lessThanEqual(point, beamHighs[i].xyz));
+		light += isInside ? spotlight(point - beams[i].xyz, vec4(beamAims[i].xyz, beams[i].w)) : 0.0;
+	}
+	return light;
 }
 
 // Cuánto alumbran ahora las lámparas flojas en un punto, de 0 a 1: se nota en toda su celda y, por donde sale su luz, cada vez menos.

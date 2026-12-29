@@ -77,6 +77,7 @@ constexpr const char* kHunterLegend = "# hunter 1: like guard 1, but when anothe
 constexpr const char* kBossLegend = "# boss 1: like guard 1, but much tougher. The exit is closed until it falls.\n";
 constexpr const char* kWraithLegend = "# wraith 1: like guard 1, but it can only be seen in the mirrors and the puddles.\n";
 constexpr const char* kFlyerLegend = "# flyer 1: like guard 1, but it also flies up and down the shaft of a freight lift, and shoots through it.\n";
+constexpr const char* kTraitLegend = "# After 'still', 'random' or the route, what makes a guard different from others of its kind: simple or clever; plain-eyes, flashlight or night-eyes, in the dark; weak or tough; slow or fast.\n";
 constexpr const char* kSkillLegend = "# skill: stroll, calm or nightmare. Without it, normal.\n";
 constexpr const char* kFogLegend = "# fog: . clear, ~ foggy: nobody sees far through it.\n";
 constexpr const char* kGasLegend = "# gas: . clean air; g green, y yellow and v violet toxic gas: whoever breathes it without a mask loses hearts.\n";
@@ -136,6 +137,31 @@ constexpr char kItemLetters[] = {'P', 'G', '!', 'O', 'R', 'I', 'N', 'M', '@', 'K
 static_assert(std::size(kItemLetters) == kItemKindCount);
 constexpr const char* kGuardNames[] = {"guard", "spider", "shooter", "hunter", "boss", "wraith", "flyer"}; // en el de GuardKind
 static_assert(std::size(kGuardNames) == kGuardKindCount);
+// En qué no es un vigilante como los de su clase, en el orden de cada una de las listas de guard_traits.h; el primero, vacío, es lo suyo.
+constexpr const char* kWitNames[] = {"", "simple", "clever"};
+constexpr const char* kEyeNames[] = {"", "plain-eyes", "flashlight", "night-eyes"};
+constexpr const char* kToughnessNames[] = {"", "weak", "tough"};
+constexpr const char* kPaceNames[] = {"", "slow", "fast"};
+static_assert(std::size(kWitNames) == kWitsCount && std::size(kEyeNames) == kEyesCount && std::size(kToughnessNames) == kToughnessCount && std::size(kPaceNames) == kPaceCount);
+
+// Si esa palabra dice cómo es un vigilante, lo apunta.
+bool readTrait(const std::string& word, GuardTraits& traits) {
+	const auto read = [&](const auto& names, auto& trait) {
+		const auto* const found = std::find(std::begin(names), std::end(names), word);
+		if (found == std::end(names)) {
+			return false;
+		}
+		trait = static_cast<std::remove_reference_t<decltype(trait)>>(found - std::begin(names));
+		return true;
+	};
+	return !word.empty() && (read(kWitNames, traits.wits) || read(kEyeNames, traits.eyes) || read(kToughnessNames, traits.toughness) || read(kPaceNames, traits.pace));
+}
+
+void writeTraits(std::ostream& text, const GuardTraits& traits) {
+	for (const char* name : {kWitNames[static_cast<int>(traits.wits)], kEyeNames[static_cast<int>(traits.eyes)], kToughnessNames[static_cast<int>(traits.toughness)], kPaceNames[static_cast<int>(traits.pace)]}) {
+		text << (*name ? " " : "") << name;
+	}
+}
 constexpr char kLightLetters[] = {'.', '-', 'x', '~'}; // en el orden de Light
 static_assert(std::size(kLightLetters) == kLightCount);
 constexpr char kGroundLetters[] = {'.', '~'}; // si quema o no
@@ -1177,15 +1203,18 @@ void Reader::readGuards() {
 			std::istringstream words(patrol);
 			std::string kind;
 			words >> kind;
-			if (kind == "still") {
-				guard.patrol = Patrol::Still;
-			} else if (kind == "route") {
-				guard.patrol = Patrol::Route;
-				for (std::string point; words >> point;) {
-					guard.route.push_back(maze.indexOf(readCell(point, line, tr("a stop of the route is outside the maze"))));
-				}
-			} else if (kind != "random") {
+			if (kind != "random" && kind != "still" && kind != "route") {
 				fail(line, tr("a guard is 'random', 'still' or on a 'route'"));
+			}
+			guard.patrol = kind == "still" ? Patrol::Still : kind == "route" ? Patrol::Route : Patrol::Random;
+			for (std::string word; words >> word;) {
+				if (readTrait(word, guard.traits)) {
+					continue;
+				}
+				if (guard.patrol != Patrol::Route) {
+					fail(line, tr("'{}' is not understood", word));
+				}
+				guard.route.push_back(maze.indexOf(readCell(word, line, tr("a stop of the route is outside the maze"))));
 			}
 			patrols.erase(found);
 		}
@@ -1493,13 +1522,14 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 		return levers;
 	};
 	const std::string levers = listLevers(&LockPlan::isLever);
+	const bool hasTraits = std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [](const GuardPlan& guard) { return guard.traits != GuardTraits{}; });
 	const std::string timedLevers = listLevers(&LockPlan::isTimed);
 	const std::string targets = listLevers(&LockPlan::isTarget);
 	const bool hasTeleports = std::any_of(blueprint.teleports.begin(), blueprint.teleports.end(), [](const TeleportPlan& pair) { return pair != TeleportPlan{}; });
 	text << (levers.empty() ? "" : kLeverLegend) << (timedLevers.empty() ? "" : kTimedLegend) << (targets.empty() ? "" : kTargetLegend) << (hasTeleports ? kTeleportLegend : "") << (blueprint.lifts.empty() ? "" : kLiftLegend) << (blueprint.hoists.empty() ? "" : kHoistLegend) << (blueprint.rafts.empty() ? "" : kRaftLegend) << (blueprint.hasFires() ? kGroundLegend : "") << (blueprint.hasFog() ? kFogLegend : "") << (blueprint.hasGas() ? kGasLegend : "") << (blueprint.hasWater() ? kWaterLegend : "") << (blueprint.hasToxicWater() || std::any_of(blueprint.waters.begin(), blueprint.waters.end(), isShallow) ? kPondLegend : "");
 	const auto hasAny = [&](std::initializer_list<ItemKind> kinds) { return std::any_of(kinds.begin(), kinds.end(), [&](ItemKind kind) { return blueprint.hasItem(kind); }); };
 	text << (hasAny({ItemKind::Pistol, ItemKind::Shotgun, ItemKind::Ammo}) ? kItemLegend : "") << (hasAny({ItemKind::Axe, ItemKind::Plasma, ItemKind::Launcher}) ? kHeavyLegend : "") << (hasAny({ItemKind::Pistols, ItemKind::Knife, ItemKind::DoubleShotgun, ItemKind::Rifle}) ? kHandLegend : "") << (blueprint.hasItem(ItemKind::Barrel) ? kBarrelLegend : "");
-	text << (blueprint.hasItem(ItemKind::Friend) ? kFriendLegend : "") << (blueprint.hardFalls ? kFallsLegend : "") << (blueprint.cleverGuards ? kCleverLegend : "") << (blueprint.skill != Skill::Normal ? kSkillLegend : "") << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasAny({ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Plan}) ? kPowerLegend : "");
+	text << (blueprint.hasItem(ItemKind::Friend) ? kFriendLegend : "") << (blueprint.hardFalls ? kFallsLegend : "") << (blueprint.cleverGuards ? kCleverLegend : "") << (hasTraits ? kTraitLegend : "") << (blueprint.skill != Skill::Normal ? kSkillLegend : "") << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasAny({ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Plan}) ? kPowerLegend : "");
 	text << (hasAny({ItemKind::Medikit, ItemKind::Heart, ItemKind::Armor}) ? kMedicineLegend : "") << (hasAny({ItemKind::Suit, ItemKind::Strength}) ? kSuitLegend : "") << (blueprint.hasItem(ItemKind::Bottles) ? kBottleLegend : "") << (hasAny({ItemKind::Grenades, ItemKind::SmokeBombs}) ? kGrenadeLegend : "") << (blueprint.hasItem(ItemKind::Fountain) ? kFountainLegend : "") << (blueprint.hasItem(ItemKind::Survivor) ? kSurvivorLegend : "") << (blueprint.hasItem(ItemKind::Camera) ? kCameraLegend : "") << (blueprint.hasItem(ItemKind::Mask) ? kMaskLegend : "") << (blueprint.hasItem(ItemKind::Cable) ? kCableLegend : "");
 	const bool hasSteps = std::count_if(maze.stairs.begin(), maze.stairs.end(), [](int way) { return way >= 0; }) > std::count(maze.ramps.begin(), maze.ramps.end(), true);
 	const bool hasFlicker = std::find(blueprint.lights.begin(), blueprint.lights.end(), Light::Flickering) != blueprint.lights.end();
@@ -1556,6 +1586,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 				text << ' ' << nameCell(maze, cell);
 			}
 		}
+		writeTraits(text, guard.traits);
 		text << '\n';
 	}
 	for (const RaftPlan& raft : blueprint.rafts) {

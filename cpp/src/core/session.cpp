@@ -380,7 +380,7 @@ void Session::placeGuards() {
 		const std::string seed = "vigilante:" + std::to_string(i) + ":" + m_blueprint.seed;
 		m_preys.push_back(0);
 		m_haveDropped.push_back(false);
-		m_guards.emplace_back(m_maze, plan.cell, zone, seed, plan.patrol == Patrol::Route, plan.kind, m_blueprint.skill);
+		m_guards.emplace_back(m_maze, plan.cell, zone, seed, plan.patrol == Patrol::Route, plan.kind, m_blueprint.skill, plan.traits);
 		for (int number = 0; number < kBroodSize && plan.kind == GuardKind::Spider; ++number) {
 			m_spiderlings.emplace_back(m_tunnels, plan.cell, number);
 			m_spiderlingPreys.push_back(0);
@@ -602,13 +602,13 @@ void Session::stepGuards(double seconds) {
 			continue;
 		}
 		m_who = m_preys[i] = choosePrey(i);
-		if (guard.step(roadsOf(guard), m_walls, hasGravity(), me().position, seconds, sightFrom(guard.position()))) {
+		if (guard.step(roadsOf(guard), m_walls, hasGravity(), me().position, seconds, sightOf(guard))) {
 			tell(GameEvent::GuardAlerted);
-			if (m_blueprint.hasCleverGuards()) {
-				makeNoise(me().cell, kCallReach); // da la voz a los demás
+			if (isClever(guard)) {
+				makeNoise(me().cell, kCallReach, true); // da la voz a los demás
 			}
 		}
-		if (const int trail = guard.takeTrail(); trail >= 0 && m_blueprint.hasCleverGuards()) {
+		if (const int trail = guard.takeTrail(); trail >= 0 && isClever(guard)) {
 			searchFrom(guard, trail);
 		}
 		if (guard.takeShot()) {
@@ -652,7 +652,7 @@ int Session::choosePrey(std::size_t number) {
 	int prey = -1;
 	forEach([&] {
 		const bool isNearer = prey < 0 || length(me().position - guard.position()) < length(m_players[prey].position - guard.position());
-		if (isNearer && guard.canSpot(m_walls, hasGravity(), me().position, sightFrom(guard.position()))) {
+		if (isNearer && guard.canSpot(m_walls, hasGravity(), me().position, sightOf(guard))) {
 			prey = m_who;
 		}
 	});
@@ -1029,16 +1029,7 @@ bool Session::isByCamera() const {
 }
 
 int Session::reachOf(const SecurityCamera& camera) const {
-	int cell = camera.cell();
-	int reach = 0;
-	while (camera.direction() >= 0 && reach < kGuardSight) {
-		cell = m_walls.hasLink(cell, camera.direction()) ? m_walls.neighborOf(cell, camera.direction()) : m_walls.beyondWindow(cell, camera.direction());
-		if (cell < 0) {
-			break;
-		}
-		++reach;
-	}
-	return reach;
+	return camera.direction() < 0 ? 0 : static_cast<int>(listAhead(m_walls, camera.cell(), camera.direction(), kGuardSight).size());
 }
 
 // ¿Lo tiene delante? Ve lo mismo que un vigilante: menos a oscuras y con niebla, y nada si es invisible o está bajo el agua.
@@ -1443,26 +1434,48 @@ void Session::stepSpiderlings(double seconds) {
 	m_who = 0;
 }
 
-// A cuántas celdas lo ven donde está. Un fogonazo lo descubre igual que la linterna.
-int Session::sightHere() const {
+// A cuántas celdas lo ven donde está. Un fogonazo lo descubre igual que la linterna. `seesInDark`: para quien lo busca, como a plena luz.
+int Session::sightHere(bool seesInDark) const {
 	if (m_cheats.has(Cheat::Flight) || isWaiting()) {
 		return -1;
 	}
 	if ((hasPower(Power::Invisibility) && !isFlashing()) || isInWater()) {
 		return 0;
 	}
-	const int sight = sightAt(lightHere(), me().isFlashlightOn || isFlashing());
+	const int sight = seesInDark ? kGuardSight : sightAt(lightHere(), me().isFlashlightOn || isFlashing());
 	return isCrouched() ? (sight + 1) / 2 : sight; // agachado, desde la mitad de lejos
 }
 
 // Y a cuántas lo ve quien está en ese punto: con niebla en medio, menos; y agachado detrás de un muro bajo, a ninguna.
-int Session::sightFrom(const Vec3& position) const {
+int Session::sightFrom(const Vec3& position, bool seesInDark) const {
 	constexpr double kOverhead = 0.7; // una cámara, desde el techo, sí mira por encima
 	if (isCrouched() && position[1] - std::floor(position[1]) - m_layout.raiseUnder(position) < kOverhead && isBehindLowWall(m_layout, m_layout.indexAt(position), me().cell)) {
 		return -1;
 	}
-	const int sight = sightHere();
+	const int sight = sightHere(seesInDark);
 	return isFogBetween(m_now, m_maze.indexAt(position), me().cell) ? std::min(sight, kFogSight) : sight;
+}
+
+// Y a cuántas, ese vigilante: algunos ven a oscuras, y otros, lo que alumbran con su linterna.
+int Session::sightOf(const Guard& guard) const {
+	const std::vector<int> beam = listBeam(guard);
+	const bool isLit = std::find(beam.begin(), beam.end(), me().cell) != beam.end();
+	return sightFrom(guard.position(), isLit || guard.eyes() == Eyes::Night);
+}
+
+std::vector<int> Session::listBeam(const Guard& guard) const {
+	if (guard.eyes() != Eyes::Flashlight || !guard.isAlive()) {
+		return {};
+	}
+	const int cell = m_maze.indexAt(guard.position());
+	std::vector<int> beam = listAhead(m_walls, cell, guard.facing(), kGuardSight);
+	beam.insert(beam.begin(), cell);
+	const bool isNeeded = std::any_of(beam.begin(), beam.end(), [&](int lit) { return m_lights[lit] != Light::Lit; });
+	return isNeeded ? beam : std::vector<int>{};
+}
+
+bool Session::isNightWatched() const {
+	return std::any_of(m_guards.begin(), m_guards.end(), [](const Guard& guard) { return guard.isAlive() && guard.eyes() == Eyes::Night; });
 }
 
 std::optional<Weapon> Session::weapon() const {
@@ -2095,7 +2108,7 @@ bool Session::isOnTarget() const {
 }
 
 // Van a mirar los vigilantes que estén a esos pasos de la celda, o menos. Las puertas no paran el ruido.
-void Session::makeNoise(int cell, int reach) {
+void Session::makeNoise(int cell, int reach, bool isCall) {
 	if (isHorde()) {
 		return; // ya saben dónde está cada persona
 	}
@@ -2105,7 +2118,7 @@ void Session::makeNoise(int cell, int reach) {
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
 		const GuardKind kind = m_guards[i].kind();
 		const std::vector<int>& away = kind == GuardKind::Spider ? throughTunnels : kind == GuardKind::Flyer ? throughSkies : steps;
-		if (away[m_roads.indexAt(m_guards[i].position())] <= reach) {
+		if (away[m_roads.indexAt(m_guards[i].position())] <= reach && (!isCall || isClever(m_guards[i]))) {
 			m_guards[i].hear(roadsOf(m_guards[i]), cell);
 		}
 	}

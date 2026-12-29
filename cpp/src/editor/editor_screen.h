@@ -87,6 +87,7 @@ private:
 		Rgba color = {0, 0, 0, 0}; // una muestra a la izquierda; transparente, sin ella
 		bool keepsText = false; // se puede pulsar mientras se escribe un cartel, sin darlo por terminado
 		std::function<void(Canvas&, const Rect&)> icon = {}; // en vez del nombre, un dibujo; el nombre sale en m_iconName
+		std::string help = {}; // sale abajo al señalarlo
 	};
 
 	void addButton(const Rect& rect, const std::string& label, std::function<void()> press, bool isOn = false, bool isEnabled = true);
@@ -97,6 +98,11 @@ private:
 	void placePropOptions(float x, float y, float width);
 	void placeBlockOptions(float x, float y, float width);
 	void placeGuardOptions(float x, float y, float width);
+	void placeGuardTraits(const GuardPlan& guard, float x, float y, float width);
+	std::string nameWits(const GuardPlan& guard) const;
+	std::string nameEyes(const GuardPlan& guard) const;
+	std::string nameToughness(const GuardPlan& guard) const;
+	std::string namePace(const GuardPlan& guard) const;
 	void placeSoundOptions(float x, float y, float width);
 	void placeTriggerOptions(float x, float y, float width);
 	void placeSettings(float x, float y, float width);

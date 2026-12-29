@@ -639,6 +639,50 @@ void addShooting(Scene& scene, const Session& session) {
 	});
 }
 
+// La linterna de un vigilante: alumbra lo que tiene delante y, a quien la tiene de cara, lo deslumbra.
+void addBeam(Scene& scene, const Session& session, const Guard& guard, const Stance& stance) {
+	const std::vector<int> cells = session.listBeam(guard);
+	if (cells.empty()) {
+		return;
+	}
+	const Maze& maze = session.layout();
+	Vec3 low = centerOf(maze.cellOf(cells.front()));
+	Vec3 high = low;
+	for (const int cell : cells) {
+		const Vec3 center = centerOf(maze.cellOf(cell));
+		for (int axis = 0; axis < 3; ++axis) {
+			low[axis] = std::min(low[axis], center[axis] - 0.5);
+			high[axis] = std::max(high[axis], center[axis] + 0.5);
+		}
+	}
+	const Basis basis = basisOf({stance.yaw, 0});
+	const Vec3 lamp = stance.position + basis.forward * 0.18 + basis.right * 0.1 + Vec3{0, 0.05, 0};
+	scene.beams.push_back({lamp, basis.forward, 0.9, low, high});
+	const Vec3 way = scene.camera.eye - lamp;
+	if (const double facing = dot(way, basis.forward) / std::max(length(way), 1e-4); facing > 0) {
+		scene.addPoint(lamp, scale(palette::kFlashlight, 1 + 2 * std::pow(facing, 12)), 0.02 + 0.04 * std::pow(facing, 12));
+	}
+}
+
+// Los ojos de quien ve a oscuras brillan donde no hay luz. También los de un espectro, que por lo demás no se ve.
+void addNightEyes(Scene& scene, const Session& session, const Guard& guard, const Stance& stance) {
+	struct Face {
+		double height; // la de los ojos, contada desde el medio de la celda
+		double gap;	   // lo que se separan del centro
+	};
+	constexpr Face kFaces[] = {{0.12, 0.05}, {-0.18, 0.05}, {0.08, 0.04}, {0.2, 0.04}, {0.22, 0.05}, {0.13, 0}, {0.02, 0.1}}; // en el orden de GuardKind
+	static_assert(std::size(kFaces) == kGuardKindCount);
+	const Basis basis = basisOf({stance.yaw, 0});
+	const double glow = 1 - 1.4 * roomLightAt(session, stance.position);
+	if (guard.eyes() != Eyes::Night || !guard.isAlive() || glow <= 0 || dot(scene.camera.eye - stance.position, basis.forward) <= 0) {
+		return;
+	}
+	const Face& face = kFaces[static_cast<int>(guard.kind())];
+	for (const double side : {-1.0, 1.0}) {
+		scene.addPoint(stance.position + basis.forward * 0.2 + basis.right * (side * face.gap) + Vec3{0, face.height, 0}, scale(palette::kNightEyes, 1.5 * glow), 0.02);
+	}
+}
+
 void addFigures(Scene& scene, const Session& session, double blend, double time) {
 	constexpr FigureKind kGuards[] = {FigureKind::Guard, FigureKind::Spider, FigureKind::Shooter, FigureKind::Hunter, FigureKind::Boss, FigureKind::Wraith, FigureKind::Flyer}; // en el orden de GuardKind
 	static_assert(std::size(kGuards) == kGuardKindCount);
@@ -666,7 +710,10 @@ void addFigures(Scene& scene, const Session& session, double blend, double time)
 		if (guard.isAlive() && (isReflected || !guard.isUnseen())) {
 			(isReflected ? scene.reflectedLights : scene.guardLights).push_back(lightOf(guard, stance.position, time));
 		}
+		addBeam(scene, session, guard, stance);
+		addNightEyes(scene, session, guard, stance);
 	}
+	std::sort(scene.beams.begin(), scene.beams.end(), [&](const Scene::Beam& a, const Scene::Beam& b) { return length(a.from - scene.camera.eye) < length(b.from - scene.camera.eye); });
 	if (const std::optional<Friend>& companion = session.companion()) {
 		const Stance stance = companion->stanceAt(blend);
 		scene.figures.push_back({

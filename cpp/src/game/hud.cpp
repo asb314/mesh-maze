@@ -228,7 +228,7 @@ std::string describeGuards(const Blueprint& blueprint) {
 	const auto wraiths = count(GuardKind::Wraith);
 	const auto flyers = count(GuardKind::Flyer);
 	const auto others = static_cast<long long>(guards.size()) - spiders - bosses - wraiths - flyers;
-	const bool areClever = blueprint.hasCleverGuards();
+	const bool areClever = std::all_of(guards.begin(), guards.end(), [&](const GuardPlan& guard) { return blueprint.isClever(guard.traits.wits); });
 	std::string text;
 	if (others > 0) {
 		text = areClever ? trCount(others, "1 clever guard", "{} clever guards") : trCount(others, "1 guard", "{} guards");
@@ -428,7 +428,7 @@ void drawPowers(Canvas& canvas, const Session& session) {
 
 void drawBossBar(Canvas& canvas, const Session& session) {
 	const Guard* boss = session.boss();
-	const bool isMet = boss && (boss->isChasing() || boss->isFighting() || boss->health() < kBossHealth);
+	const bool isMet = boss && (boss->isChasing() || boss->isFighting() || boss->health() < boss->fullHealth());
 	if (!isMet) {
 		return;
 	}
@@ -437,7 +437,7 @@ void drawBossBar(Canvas& canvas, const Session& session) {
 	canvas.fillRect(panel, palette::kPanel, 10);
 	canvas.drawText(tr("The colossus"), 16, canvas.width() / 2, panel.y + 3, palette::kText, Align::Center);
 	canvas.fillRect(track, palette::kButton, 4);
-	canvas.fillRect({track.x, track.y, track.w * static_cast<float>(boss->health()) / kBossHealth, track.h}, palette::kRed, 4);
+	canvas.fillRect({track.x, track.y, track.w * static_cast<float>(boss->health()) / static_cast<float>(boss->fullHealth()), track.h}, palette::kRed, 4);
 }
 
 // A dónde hay que ir ahora. En inglés, para tr.
@@ -739,9 +739,11 @@ void drawTools(Canvas& canvas, const Session& session, WallView view, const std:
 		canvas.drawTextIn({slot.x, slot.y + 29, slot.w, 18}, canvas.shorten(labels[i], 14, slot.w - 4), 14, isOn[i] ? palette::kDark : palette::kTextDim);
 	}
 	if (session.isHidden() && !session.isChased()) {
-		const Rect box = {left, top - 32, width, 26};
+		const std::string text = session.isInWater() ? tr("Under water: hidden") : session.isInGas() ? tr("In the gas: hidden") : session.isInSmoke() ? tr("In the smoke: hidden") : session.isInFog() ? tr("In the fog: hidden") : session.isNightWatched() ? tr("In the dark: hidden, but not from the eyes that glow") : tr("In the dark: hidden");
+		const float room = std::max(width, canvas.textWidth(text, 16) + 24);
+		const Rect box = {left + width - room, top - 32, room, 26};
 		canvas.fillRect(box, palette::kPanel, 12);
-		canvas.drawTextIn(box, canvas.shorten(session.isInWater() ? tr("Under water: hidden") : session.isInGas() ? tr("In the gas: hidden") : session.isInSmoke() ? tr("In the smoke: hidden") : session.isInFog() ? tr("In the fog: hidden") : tr("In the dark: hidden"), 16, box.w - 16), 16, palette::kGreen);
+		canvas.drawTextIn(box, text, 16, palette::kGreen);
 	}
 }
 

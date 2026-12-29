@@ -299,8 +299,11 @@ public:
 	bool isFlashlightOn() const { return me().isFlashlightOn; }
 	// Está a oscuras y aún no ha encendido nunca la linterna: conviene decirle cómo.
 	bool needsFlashlight() const;
-	// Está a oscuras y sin linterna: los vigilantes solo lo descubren si pasan a su lado.
+	// Está a oscuras y sin linterna: casi todos los vigilantes solo lo descubren si pasan a su lado.
 	bool isHidden() const;
+	bool isNightWatched() const; // queda alguno que ve a oscuras: contra él, esconderse así no vale
+	// Las celdas que alumbra ese vigilante con su linterna, empezando por la suya. Vacío si no lleva, o si por ahí no hay nada a oscuras.
+	std::vector<int> listBeam(const Guard& guard) const;
 	// Invisible, o volando con el truco: no se le ve ni en los espejos.
 	bool isUnseen() const { return hasPower(Power::Invisibility) || m_cheats.has(Cheat::Flight); }
 	bool isInFog() const { return m_now.isMisty(me().cell); }
@@ -548,9 +551,11 @@ private:
 	void openSecret(const Secret& secret);
 	void setPassage(int cell, int direction, bool isOpen);
 	void layRoad(int cell, int direction);
-	void makeNoise(int cell, int reach);
-	int sightHere() const;
-	int sightFrom(const Vec3& position) const;
+	void makeNoise(int cell, int reach, bool isCall = false);
+	int sightHere(bool seesInDark) const;
+	int sightFrom(const Vec3& position, bool seesInDark = false) const;
+	int sightOf(const Guard& guard) const;
+	bool isClever(const Guard& guard) const { return m_blueprint.isClever(guard.wits()); }
 	double pace() const;
 	void stepCharacters(double seconds);
 	void stepFriend(double seconds);

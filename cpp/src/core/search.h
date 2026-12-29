@@ -6,7 +6,7 @@
 
 namespace meshmaze {
 
-// Los vigilantes astutos (Blueprint::hasCleverGuards) trabajan en equipo: el que descubre al jugador da la voz, y los que la
+// Los vigilantes astutos (Blueprint::isClever) trabajan en equipo: el que descubre al jugador da la voz, y los astutos que la
 // oyen van a ver. Y si lo pierden de vista no se rinden: miran por los pasillos de alrededor, cada uno por un lado, antes de
 // volver a la ronda. El resto está en Guard y en Session::stepGuards.
 

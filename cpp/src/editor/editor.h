@@ -94,6 +94,7 @@ public:
 	std::optional<CharacterKind> character; // con Tool::Guard, pone uno de estos en vez de un vigilante
 	void selectGuard(int guard);
 	void setGuardKind(GuardKind kind); // al elegido
+	void setGuardTraits(const GuardTraits& traits);
 	void setCleverGuards(bool areClever); // a todos
 
 	// Un trazo: pulsar, arrastrar y soltar. Con `isErasing` (el botón derecho) quita en vez de poner. Todo
