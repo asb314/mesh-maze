@@ -2,10 +2,12 @@
 
 #include "app/hud.h"
 #include "app/palette.h"
+#include "core/ceiling_shape.h"
 #include "core/trap.h"
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace meshmaze {
 
@@ -146,6 +148,8 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 			}
 		}
 	}
+	// Los techos, solo en el editor: al jugar se ven.
+	const std::optional<CeilingPlan> ceilings = !marks.session && hasCeilingShapes(plan) ? std::optional<CeilingPlan>(plan) : std::nullopt;
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
 		if (plan.crushers[cell] && maze.cellOf(cell)[1] == floor && knowsCell(marks, cell)) {
 			drawCrusher(canvas, rectOf(maze.cellOf(cell)));
@@ -155,6 +159,9 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 		}
 		if (maze.raiseAt(cell) > 0 && maze.cellOf(cell)[1] == floor && knowsCell(marks, cell)) {
 			drawRaise(canvas, rectOf(maze.cellOf(cell)), maze.raiseAt(cell));
+		}
+		if (ceilings && plan.ceilings[cell] != CeilingShape::Flat && maze.cellOf(cell)[1] == floor) {
+			drawCeilingMark(canvas, rectOf(maze.cellOf(cell)), plan.ceilings[cell], ceilings->runOf(cell), toRgba(palette::kCeiling, 1, 0.6f));
 		}
 		if (maze.isHall(cell) && maze.cellOf(cell)[1] == floor && knowsCell(marks, cell)) {
 			drawHall(canvas, rectOf(maze.cellOf(cell)), maze.isHollow(cell));
@@ -251,6 +258,29 @@ void PlanView::drawHall(Canvas& canvas, const Rect& cell, bool isHollow) const {
 		for (const float across : {inset, m_side - inset - thickness}) {
 			canvas.fillRect({cell.x + inset, cell.y + across, length, thickness}, color);
 			canvas.fillRect({cell.x + across, cell.y + inset, thickness, length}, color);
+		}
+	}
+}
+
+void drawCeilingMark(Canvas& canvas, const Rect& cell, CeilingShape shape, int run, const Rgba& color) {
+	constexpr int kDots = 11;
+	const float side = std::min(cell.w, cell.h);
+	const float thickness = std::max(1.5f, 0.055f * side);
+	const float left = cell.x + (cell.w - side) / 2;
+	const float top = cell.y + (cell.h - side) / 2;
+	for (const double at : kBeamPlaces) {
+		const float along = static_cast<float>(at) * side - thickness / 2;
+		if (shape == CeilingShape::Beams) {
+			canvas.fillRect(axisOf(run) == 0 ? Rect{left + along, top + 0.08f * side, thickness, 0.84f * side} : Rect{left + 0.08f * side, top + along, 0.84f * side, thickness}, color);
+		}
+	}
+	for (const float reach : {0.38f, 0.2f}) {
+		if (shape == CeilingShape::Beams || (shape == CeilingShape::Arches && reach < 0.3f)) {
+			continue;
+		}
+		for (int dot = 0; dot < kDots; ++dot) {
+			const float angle = std::numbers::pi_v<float> * static_cast<float>(dot) / (kDots - 1);
+			canvas.fillRect({left + side / 2 + reach * side * std::cos(angle) - thickness / 2, top + 0.68f * side - reach * side * std::sin(angle) - thickness / 2, thickness, thickness}, color);
 		}
 	}
 }

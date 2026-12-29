@@ -10,6 +10,9 @@
 
 namespace meshmaze {
 
+// La señal de un techo con forma, para el plano y para su botón: dos vigas, que cruzan la dirección `run`, un arco, o dos, que son una bóveda.
+void drawCeilingMark(Canvas& canvas, const Rect& cell, CeilingShape shape, int run, const Rgba& color);
+
 // Una planta del nivel, dibujada desde arriba, con el norte arriba. Sabe qué celda hay en cada punto. La usan el editor y
 // el mapa de la partida (FloorMap).
 class PlanView {

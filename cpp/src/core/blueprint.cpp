@@ -590,6 +590,7 @@ Blueprint createBlueprint(const Level& level) {
 	blueprint.currents.assign(maze.links.size(), -1);
 	blueprint.crushers.assign(maze.links.size(), false);
 	blueprint.lows.assign(maze.links.size(), false);
+	blueprint.ceilings.assign(maze.links.size(), CeilingShape::Flat);
 	blueprint.tunes.assign(maze.links.size(), Tune::Usual);
 	blueprint.ambiences.assign(maze.links.size(), Noise::None);
 	blueprint.doors = placeDoors(blueprint, level.plainDoors);
@@ -660,6 +661,7 @@ Blueprint createEmptyBlueprint(const Cell& size) {
 	blueprint.currents.assign(blueprint.layout.links.size(), -1);
 	blueprint.crushers.assign(blueprint.layout.links.size(), false);
 	blueprint.lows.assign(blueprint.layout.links.size(), false);
+	blueprint.ceilings.assign(blueprint.layout.links.size(), CeilingShape::Flat);
 	blueprint.tunes.assign(blueprint.layout.links.size(), Tune::Usual);
 	blueprint.ambiences.assign(blueprint.layout.links.size(), Noise::None);
 	return blueprint;

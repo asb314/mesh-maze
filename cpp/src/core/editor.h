@@ -86,6 +86,7 @@ public:
 	bool putsSecretExit = false;		  // con Tool::Exit, pone la secreta
 	int lock = 0;						  // color de la puerta o la llave, kNoColor, kSecretColor...
 	Material material = Material::Stone;
+	CeilingShape ceiling = CeilingShape::Flat; // con Tool::Material, si no es Flat, pone un techo con forma en vez de una pared
 	PropKind prop = PropKind::Barrel;
 	LightOption light = LightOption::Dark;
 	SoundOption sound = SoundOption::Source;

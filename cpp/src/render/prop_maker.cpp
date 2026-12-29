@@ -4,6 +4,7 @@
 #include "core/outdoors.h"
 #include "core/random.h"
 #include "core/window.h"
+#include "render/ceiling_maker.h"
 #include "render/outdoor_props.h"
 #include "render/shape.h"
 #include "render/sign_maker.h"
@@ -929,6 +930,7 @@ std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& br
 		}
 	}
 	addScenery(values, plan);
+	addCeilings(values, plan);
 	return values;
 }
 

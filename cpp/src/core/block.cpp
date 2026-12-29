@@ -65,6 +65,7 @@ void emptyCell(Blueprint& plan, int cell) {
 	plan.currents[cell] = -1;
 	plan.crushers[cell] = false;
 	plan.lows[cell] = false;
+	plan.ceilings[cell] = CeilingShape::Flat;
 	setHall(plan.layout, cell, false);
 	setRaise(plan.layout, cell, 0);
 	plan.tunes[cell] = Tune::Usual;
@@ -116,6 +117,7 @@ void transfer(const Blueprint& from, Blueprint& to, const Placement& place) {
 		to.currents[there] = from.currents[cell] < 0 ? -1 : place.directions[from.currents[cell]];
 		to.crushers[there] = from.crushers[cell];
 		to.lows[there] = from.lows[cell];
+		to.ceilings[there] = from.ceilings[cell];
 		setHall(to.layout, there, maze.isHall(cell));
 		setRaise(to.layout, there, maze.raiseAt(cell));
 		to.tunes[there] = from.tunes[cell];

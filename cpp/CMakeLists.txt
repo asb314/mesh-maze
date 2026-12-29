@@ -56,6 +56,7 @@ add_library(mesh_maze_core STATIC
 	src/core/low_passage.cpp
 	src/core/low_wall.cpp
 	src/core/raised_floor.cpp
+	src/core/ceiling_shape.cpp
 	src/core/cable.cpp
 	src/core/fire.cpp
 	src/core/flood.cpp
@@ -161,6 +162,7 @@ add_executable(mesh_maze_tests
 	tests/low_passage_tests.cpp
 	tests/low_wall_tests.cpp
 	tests/raised_floor_tests.cpp
+	tests/ceiling_shape_tests.cpp
 	tests/cable_tests.cpp
 	tests/current_tests.cpp
 	tests/fire_tests.cpp
@@ -226,6 +228,7 @@ add_executable(mesh_maze_tests
 	src/audio/synth.cpp
 	src/app/marks.cpp
 	src/render/camera.cpp
+	src/render/ceiling_maker.cpp
 	src/render/figure.cpp
 	src/render/outdoor_props.cpp
 	src/render/prop_maker.cpp
@@ -318,6 +321,7 @@ if(MESH_MAZE_BUILD_APP)
 		src/audio/synth.cpp
 		src/render/camera.cpp
 		src/render/canvas.cpp
+		src/render/ceiling_maker.cpp
 		src/render/gl.cpp
 		src/render/bloom.cpp
 		src/render/figure.cpp

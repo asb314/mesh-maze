@@ -280,8 +280,25 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 	} else if (m_editor.tool == Tool::Material) {
 		for (const Material material : kCellMaterials) {
 			const Color3& color = palette::kMaterials[static_cast<int>(material)];
-			addSample(nameMaterial(material), {color[0], color[1], color[2]}, m_editor.material == material, [this, material] { m_editor.material = material; });
+			addSample(nameMaterial(material), {color[0], color[1], color[2]}, m_editor.ceiling == CeilingShape::Flat && m_editor.material == material, [this, material] {
+				m_editor.material = material;
+				m_editor.ceiling = CeilingShape::Flat;
+			});
 		}
+		// Los techos con forma, en una fila: el nombre y un botón con dibujo por cada uno.
+		constexpr float kName = 76;
+		constexpr int kShapes = kCeilingShapeCount - 1;
+		const float size = (width - kName - (kShapes - 1) * kGap) / kShapes;
+		m_labels.push_back({{x + 6, y - 1, kName, height}, tr("Ceiling")});
+		for (int i = 0; i < kShapes; ++i) {
+			const auto shape = static_cast<CeilingShape>(i + 1);
+			addButton({x + kName + static_cast<float>(i) * (size + kGap), y, size, height}, "", [this, shape] { m_editor.ceiling = shape; }, m_editor.ceiling == shape);
+			m_buttons.back().icon = [shape](Canvas& canvas, const Rect& rect) {
+				const Color3& color = palette::kCeiling;
+				drawCeilingMark(canvas, {rect.x + 2, rect.y + 2, rect.w - 4, rect.h - 4}, shape, East, {color[0], color[1], color[2]});
+			};
+		}
+		y += height + kSmallGap;
 	} else if (m_editor.tool == Tool::Prop) {
 		const bool isAutomatic = !plan.props;
 		addButton({x, y, width, kSmallRow}, tr("Automatic"), [this, isAutomatic] { m_editor.setOwnProps(isAutomatic); }, isAutomatic);
@@ -1580,6 +1597,15 @@ std::string EditorScreen::helpText() const {
 		};
 		static_assert(static_cast<int>(ItemKind::Medikit) + std::size(uses) == kItemKindCount);
 		return uses[static_cast<int>(*m_editor.item) - static_cast<int>(ItemKind::Medikit)];
+	}
+	if (m_editor.tool == Tool::Material && m_editor.ceiling == CeilingShape::Beams) {
+		return tr("Click, or drag: beams on the ceiling, from one wall to the other. Only for looks · Right button: a flat ceiling");
+	}
+	if (m_editor.tool == Tool::Material && m_editor.ceiling == CeilingShape::Arches) {
+		return tr("Click, or drag: an arch between each cell and the next, from one wall to the other. Only for looks · Right button: a flat ceiling");
+	}
+	if (m_editor.tool == Tool::Material && m_editor.ceiling == CeilingShape::Vault) {
+		return tr("Click, or drag: a vault, which crosses others where two corridors meet. Only for looks · Right button: a flat ceiling");
 	}
 	if (m_editor.tool == Tool::Material && m_editor.material == Material::Field) {
 		return tr("Outdoors: grass, hedges for walls and a fence at the edge. A cell with no way in has trees · Right button: plain");

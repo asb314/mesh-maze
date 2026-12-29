@@ -44,6 +44,7 @@ cpp/
 | `ambush.h` | Las emboscadas: qué abre cada una (`triggerOf`) y cómo se reparten solas, con su vigilante (`placeAmbushes`) |
 | `barrel.h` | `Barrel`: un barril que explota durante la partida, a qué celdas llega (`listBlastCells`), en qué esquina se pone (`standInCorner`, que también usan las palancas), y cómo se reparten solos, con la pared agrietada que tiran (`placeBarrels`) |
 | `raised_floor.h` | los suelos elevados, de uno o dos escalones: dónde caben (`fitsRaise`), cómo se ponen (`setRaise`) y lo que se dibuja (`listRaisePanels`) |
+| `ceiling_shape.h` | los techos con vigas, arcos o bóveda (`Blueprint::ceilings`), que solo adornan: dónde caben (`fitsCeilingShape`) y, en `CeilingPlan`, hacia dónde cruzan, dónde va cada arco (`listArches`) y qué altura tienen en cada punto |
 | `low_wall.h` | los muros bajos: dónde caben (`fitsLowWall`) y si tapan a quien se agacha detrás (`isBehindLowWall`) |
 | `window.h` | `Window`: una ventana durante la partida, qué cielo se ve por ella (`skyOf`), dónde caben y cómo se reparten solas (`placeWindows`) |
 | `trap.h` | `Trap` y `Volley`: un lanzaclavos durante la partida y una salva suya, por dónde pasa (`listTrapLine`), dónde caben y cómo se reparten solos (`placeTraps`). Los mueve `Session::stepTraps` |
@@ -136,6 +137,7 @@ cpp/
 | `render/bloom.h` | `Bloom`, el resplandor de lo que más brilla: lo muy claro de la vista, emborronado, para sumarlo encima |
 | `render/texture_maker.h` | ladrillo, piedra, metal, madera, azulejo, sillares de castillo, hierba, seto, maíz, hojas de selva, hielo y el casco de una nave, pintados con código. Cada dibujo es un `Pattern`, y `patternOf` dice cuál lleva cada pared, suelo o techo, según el paisaje |
 | `render/prop_maker.h` | la forma de cada objeto, de cada fuente y del marco de cada ventana (en el espacio, `addPorthole`), con triángulos (`buildProps`) |
+| `render/ceiling_maker.h` | los triángulos de los techos con forma: vigas, arcos y nervios, con los objetos (`addCeilings`), y las bóvedas, aparte (`buildVaults`) |
 | `render/outdoor_props.h` | lo mismo para el campo, las casas y los castillos: vallas, almenas, barandillas, tejados, setos, hierba, árboles, arbustos, lápidas, paja, estandartes, armaduras, antorchas y lámparas de velas; muelles, murallas en ruinas, maíz, palmeras, nieve, estatuas, muñecos de nieve, mástiles, proas y el eje del molino; en el espacio, peñas, pasamanos, y las antenas y los paneles solares de una estación (`addStationGear`); y los árboles y rocas de más allá de la valla (`addScenery`) |
 | `render/figure.h` | los vigilantes, las arañas, los personajes, las armas, los barriles y las chispas: qué hoja de dibujos usa cada uno, y qué dibujo toca y dónde se pone (`placeBoard`) |
 | `render/picture.h` | `Picture`: leer un PNG y agrandarlo sin que se noten los píxeles |

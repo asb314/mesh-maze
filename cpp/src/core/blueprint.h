@@ -125,6 +125,10 @@ inline bool isToxic(Water water) { return water == Water::ToxicPond || water == 
 enum class Gas : std::uint8_t { None, Green, Yellow, Violet }; // en el orden de sus letras, en blueprint_text.cpp
 inline constexpr int kGasCount = 4;
 
+// Cómo es el techo de una celda por debajo (ceiling_shape.h). Solo es adorno.
+enum class CeilingShape : std::uint8_t { Flat, Beams, Arches, Vault }; // en el orden de sus letras, en blueprint_text.cpp
+inline constexpr int kCeilingShapeCount = 4;
+
 // El plano de un nivel: todo lo que hay y dónde está, antes de empezar a jugar. De aquí sale una partida
 // (Session), venga de una receta (Level), de un fichero (blueprint_text.h) o del editor (editor.h).
 struct Blueprint {
@@ -144,6 +148,7 @@ struct Blueprint {
 	std::vector<int> currents;		 // hacia dónde lleva ahí la corriente (la dirección), o -1 si está quieta (water.h)
 	std::vector<bool> crushers;		 // y en cuáles el techo es una prensa (crusher.h)
 	std::vector<bool> lows;			 // o tan bajo que hay que ir agachado (low_passage.h)
+	std::vector<CeilingShape> ceilings; // y cómo es el de las demás: liso, con vigas, con arcos o una bóveda (ceiling_shape.h)
 	std::vector<int> lifts;			 // de cuáles se sube en ascensor, y no por una escalera (lift.h)
 	std::vector<int> hoists;		 // y en montacargas, por el hueco de la celda entera (hoist.h)
 	std::vector<RaftPlan> rafts;	 // las plataformas que van y vienen (raft.h)

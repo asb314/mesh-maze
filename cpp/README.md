@@ -578,7 +578,7 @@ the maze is 2D.
 | `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend), someone to [rescue](#people-to-rescue), a [security camera](#security-cameras), a [gas mask](#toxic-gas) or a [broken cable](#broken-cables): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss, wraith or flyer; explorers, robots and critters: adds or drags one | removes it |
 | `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, another one for a [timed](#timed-doors) lever, another one for a [target](#targets), and another one back. With "no key", "secret", "cracked" and "ambush", as many as you like. "Window" and "no glass" put a window, also in the outer walls; "low wall", a [low wall](#low-walls); and "nail trap", a [nail trap](#nail-traps), which shoots from that wall towards the cell you click; the dashed line shows where the nails go | removes it; where there was a secret, a cracked one or an ambush, it leaves the wall |
-| `8` | Walls, outdoors | what the walls of that cell are made of, or "Field" and "Open air", to take it [outdoors](#outdoors); also by dragging | makes them plain |
+| `8` | Walls, outdoors | what the walls of that cell are made of, or "Field" and "Open air", to take it [outdoors](#outdoors); also by dragging. With one of the drawings of "Ceiling", it puts [beams, arches or a vault](#shaped-ceilings) over it | makes them plain; with "Ceiling", leaves it flat |
 | `9` | Objects | puts one against the wall you click next to; on one already there, changes the model | removes it |
 | `0` | Light | lit, dim, dark, [flickering](#failing-lamps), [fog](#fog) or [toxic gas](#toxic-gas) of one of three colors; also by dragging. With "Flashlight", the cell where the player finds it. Lamps and sconces, as the objects: on, off or [loose](#loose-lamps) | lit; removes the fog, the gas, the flashlight or the lamp |
 | `B` | Copy, paste | dragging chooses a [piece of the floor](#copying-and-pasting) | forgets it, or stops pasting |
@@ -835,6 +835,7 @@ floor 2
 - For the [stairs](#stairs-and-ramps), a `stairs 1` block per floor, and for the ramps, a `ramps 1` one: `>`, `<`, `^` and `v` are where they go up as you look at the drawing, and `.` is
   none. In the drawing of the floors, that cell has its `^` too.
 - For the [raised floors](#steps-and-platforms), a `raised 1` block per floor: `1` is a step, `2` is a platform and `.` is neither.
+- For the [shaped ceilings](#shaped-ceilings), a `vaults 1` block per floor: `b` has beams, `a` arches, `v` is a vault and `.` is flat.
 - To place the objects yourself, an `objects` block with one per line: `picture 3,1,2 north 5` is the kind, the
   cell (column, floor and row), the wall and, if you want, the model. The kinds are `barrel`, `crate`, `plant`,
   `vine`, `vase`, `shelf`, `picture`, `mirror`, `tree`, `bush`, `banner`, `armor`, `hay`, `bed`, `statue`, `snowman`, `prow`, `sails`, `outlet` (a drainpipe) and `sconce`; and, with `down` and `up` instead of a
@@ -1558,6 +1559,22 @@ with no way up or down, teleporter, crusher, fountain or broken cable; and no st
 down again. Doors, windows and [low walls](#low-walls) can go beside them.
 
 Where they fit is in `src/core/raised_floor.cpp`, and how you walk up, in `stepWalk` (`src/core/movement.cpp`). Random mazes do not have them.
+
+### Shaped ceilings
+
+Not every ceiling is flat. They are only for looks: they do not change where you can go, who sees you or what you hit, and they never come as low as your eyes.
+
+- **Beams** go from one wall to the other, across the corridor or the room. They are in the rooms of L3M05, in the galleries of L6M10 and in the great hall of L8M01.
+- **Arches** stand between each cell and the next, as wide as the room, with a pilaster at each end. They are around the cloister of L8M05 and in the main corridor of L3M05.
+- **A vault** is a round ceiling with ribs. Where two corridors cross, so do their vaults, and in a wide room there is one over each cell. The nave and
+  the crypt of L10M02 have them, and so do the cellar of L6M07, the dungeons of L8M01 and the tunnels of L9M04.
+
+In the editor, choose one of the three drawings of "Ceiling" in the tool `8`, and click or drag; the right button leaves the ceiling flat. The plan marks them with the same drawing. You do not have to turn anything: they follow
+the walls around, and change with them. They are made of the same thing as the walls; the beams are of wood, or of iron where the walls are. They need a
+ceiling, so they do not fit outdoors, below a way up or a tall room, with a crusher or in a low passage; but they do on top of a tall room, also over the part that
+is just air. In the mesh view you only see the ribs of a vault, so as not to hide what is behind it.
+
+What goes where is in `src/core/ceiling_shape.cpp`, and the drawing, in `src/render/ceiling_maker.cpp`. Random mazes do not have them.
 
 ### Moving platforms
 

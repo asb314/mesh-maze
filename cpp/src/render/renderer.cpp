@@ -2,6 +2,7 @@
 
 #include "core/fog.h"
 #include "render/picture.h"
+#include "render/ceiling_maker.h"
 #include "render/prop_maker.h"
 #include "render/shaders.h"
 #include "render/sprite_files.h"
@@ -247,6 +248,7 @@ Renderer::Renderer()
 	  m_points(m_pointProgram, {{"position", 3}, {"color", 4}}),
 	  m_solids(m_solidProgram, {{"position", 3}, {"color", 3}}),
 	  m_props(m_propProgram, {{"position", 3}, {"normal", 3}, {"color", 3}, {"light", 1}}),
+	  m_vaults(m_propProgram, {{"position", 3}, {"normal", 3}, {"color", 3}, {"light", 1}}),
 	  m_panes(m_paneProgram, {{"position", 3}, {"place", 2}, {"kind", 2}, {"light", 1}}),
 	  m_mirrors(m_mirrorProgram, {{"position", 3}, {"place", 2}}),
 	  m_boards(m_figureProgram, {{"position", 3}, {"uv", 2}, {"light", 2}, {"dye", 3}}) {
@@ -373,6 +375,8 @@ void Renderer::setPanels(
 void Renderer::setProps(const Blueprint& plan, const std::vector<Prop>& broken) {
 	const std::vector<float> values = buildProps(plan, broken);
 	m_props.setData(values.data(), values.size());
+	const std::vector<float> vaults = buildVaults(plan);
+	m_vaults.setData(vaults.data(), vaults.size());
 }
 
 void Renderer::setFog(const Blueprint& plan, const std::vector<Light>& lights) {
@@ -544,6 +548,10 @@ void Renderer::drawProps(const Scene& scene, const Matrix& matrix) {
 	setLights(m_propProgram, scene);
 	m_props.bind();
 	glDrawArrays(GL_TRIANGLES, 0, m_props.count());
+	if (scene.walls != WallView::Mesh) {
+		m_vaults.bind();
+		glDrawArrays(GL_TRIANGLES, 0, m_vaults.count());
+	}
 }
 
 // Primero, el paisaje, que está detrás de todo; después de las figuras, los vidrios.

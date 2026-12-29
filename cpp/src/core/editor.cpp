@@ -1,6 +1,7 @@
 #include "core/editor.h"
 
 #include "core/cable.h"
+#include "core/ceiling_shape.h"
 #include "core/crusher.h"
 #include "core/fire.h"
 #include "core/fountain.h"
@@ -39,7 +40,7 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 		return -1;
 	}
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.gases[cell] != after.gases[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell] || before.lows[cell] != after.lows[cell] || before.layout.isHall(cell) != maze.isHall(cell) || before.layout.stairAt(cell) != maze.stairAt(cell) || before.layout.isRamp(cell) != maze.isRamp(cell) || before.layout.raiseAt(cell) != maze.raiseAt(cell) || (before.layout.hasLowWall(cell, East) != maze.hasLowWall(cell, East)) || (before.layout.hasLowWall(cell, South) != maze.hasLowWall(cell, South)) || before.tunes[cell] != after.tunes[cell] || before.ambiences[cell] != after.ambiences[cell]) {
+		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.gases[cell] != after.gases[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell] || before.lows[cell] != after.lows[cell] || before.ceilings[cell] != after.ceilings[cell] || before.layout.isHall(cell) != maze.isHall(cell) || before.layout.stairAt(cell) != maze.stairAt(cell) || before.layout.isRamp(cell) != maze.isRamp(cell) || before.layout.raiseAt(cell) != maze.raiseAt(cell) || (before.layout.hasLowWall(cell, East) != maze.hasLowWall(cell, East)) || (before.layout.hasLowWall(cell, South) != maze.hasLowWall(cell, South)) || before.tunes[cell] != after.tunes[cell] || before.ambiences[cell] != after.ambiences[cell]) {
 			return cell;
 		}
 	}
@@ -225,6 +226,7 @@ void dropMisfits(Blueprint& plan) {
 		plan.currents[cell] = isDeep(plan.waters[cell]) ? plan.currents[cell] : -1;
 		plan.crushers[cell] = plan.crushers[cell] && fitsCrusher(plan, cell);
 		plan.lows[cell] = plan.lows[cell] && fitsLow(plan, cell);
+		plan.ceilings[cell] = fitsCeilingShape(plan, cell) ? plan.ceilings[cell] : CeilingShape::Flat;
 	}
 	std::erase_if(plan.rafts, [&](const RaftPlan& other) { return !fitsRaft(plan, other); });
 	std::erase_if(plan.items, [&](const ItemPlan& other) {
@@ -495,7 +497,11 @@ void Editor::apply(const Spot& spot) {
 		applyLock(spot);
 		break;
 	case Tool::Material:
-		plan.materials[cell] = m_isErasing ? Material::Plain : material;
+		if (ceiling != CeilingShape::Flat) {
+			plan.ceilings[cell] = m_isErasing || !fitsCeilingShape(plan, cell) ? CeilingShape::Flat : ceiling;
+		} else {
+			plan.materials[cell] = m_isErasing ? Material::Plain : material;
+		}
 		break;
 	case Tool::Prop:
 		applyProp(spot);
@@ -1337,9 +1343,16 @@ void Editor::chooseNextOption(int step) {
 	case Tool::Lock:
 		lock = next(lock, kLockOptionCount);
 		break;
-	case Tool::Material:
-		material = kCellMaterials[next(static_cast<int>(std::find(std::begin(kCellMaterials), std::end(kCellMaterials), material) - std::begin(kCellMaterials)), static_cast<int>(std::size(kCellMaterials)))];
+	case Tool::Material: {
+		// Las paredes y, después, los techos con forma.
+		constexpr int kWalls = static_cast<int>(std::size(kCellMaterials));
+		const int current = ceiling != CeilingShape::Flat ? kWalls + static_cast<int>(ceiling) - 1
+															   : static_cast<int>(std::find(std::begin(kCellMaterials), std::end(kCellMaterials), material) - std::begin(kCellMaterials));
+		const int chosen = next(current, kWalls + kCeilingShapeCount - 1);
+		ceiling = chosen < kWalls ? CeilingShape::Flat : static_cast<CeilingShape>(chosen - kWalls + 1);
+		material = chosen < kWalls ? kCellMaterials[chosen] : material;
 		break;
+	}
 	case Tool::Prop:
 		prop = next(prop, kPropKindCount - kLampKindCount); // las lámparas se ponen con Tool::Light
 		break;
@@ -1411,6 +1424,7 @@ void Editor::resize(const Cell& size) {
 	plan.currents = empty.currents;
 	plan.crushers = empty.crushers;
 	plan.lows = empty.lows;
+	plan.ceilings = empty.ceilings;
 	plan.tunes = empty.tunes;
 	plan.ambiences = empty.ambiences;
 	Maze& to = plan.layout;
@@ -1461,6 +1475,7 @@ void Editor::resize(const Cell& size) {
 		plan.currents[index] = near == cell ? old.currents[from.indexOf(near)] : -1;
 		plan.crushers[index] = near == cell && old.crushers[from.indexOf(near)];
 		plan.lows[index] = near == cell && old.lows[from.indexOf(near)];
+		plan.ceilings[index] = near == cell ? old.ceilings[from.indexOf(near)] : CeilingShape::Flat;
 		setHall(to, index, near == cell && from.isHall(from.indexOf(near)));
 		setRaise(to, index, near == cell ? from.raiseAt(from.indexOf(near)) : 0);
 		setStair(to, index, near == cell ? from.stairAt(from.indexOf(near)) : -1, from.isRamp(from.indexOf(near)));

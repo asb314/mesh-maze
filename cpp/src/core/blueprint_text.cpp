@@ -1,6 +1,7 @@
 #include "core/blueprint_text.h"
 
 #include "core/cable.h"
+#include "core/ceiling_shape.h"
 #include "core/crusher.h"
 #include "core/security_camera.h"
 #include "core/escape.h"
@@ -81,6 +82,7 @@ constexpr const char* kHallLegend = "# ceiling: h is the upper part of a tall ro
 constexpr const char* kStairLegend = "# stairs: which way they go up from that cell: > < ^ v as on the map. The cell above has no floor, and they come out beyond it.\n";
 constexpr const char* kRaiseLegend = "# raised: 1 is a step, a floor that you walk up onto, and 2 a platform, twice as high: you jump onto it, or go up from a step.\n";
 constexpr const char* kRampLegend = "# ramps: the same as the stairs, but smooth: which way they go up from that cell, and the cell above has no floor.\n";
+constexpr const char* kVaultLegend = "# vaults: the shape of the ceiling, only for looks. b has beams, a arches, and v is a vault.\n";
 constexpr const char* kLightLegend = "# lights: . lit, - dim, x dark.\n";
 constexpr const char* kFlickerLegend = "# lights: also ~ flickering: the lamps go out every few seconds, all at once.\n";
 constexpr const char* kPropLegend =
@@ -137,6 +139,8 @@ static_assert(std::size(kCurrentLetters) == kDirectionCount + 1);
 constexpr char kStairLetters[] = {'.', '>', '<', 'v', '^'};
 constexpr int kStairWays[] = {-1, East, West, South, North}; // hacia dónde sube cada una
 static_assert(std::size(kStairWays) == std::size(kStairLetters));
+constexpr char kVaultLetters[] = {'.', 'b', 'a', 'v'}; // los de CeilingShape
+static_assert(std::size(kVaultLetters) == kCeilingShapeCount);
 constexpr char kRaiseLetters[] = {'.', '1', '2'}; // cuántos escalones se eleva el suelo
 static_assert(std::size(kRaiseLetters) == kTallestRaise + 1);
 constexpr char kCeilingLetters[] = {'.', 'v', 'n', 'h'}; // normal, una prensa, un pasadizo bajo o lo alto de una sala
@@ -373,6 +377,7 @@ struct Reader {
 	std::map<int, Block> stairs;	// y las de las escaleras de peldaños
 	std::map<int, Block> ramps;		// y las de las rampas
 	std::map<int, Block> raises;	// y las de los suelos elevados
+	std::map<int, Block> vaults;	// y las de los techos con forma
 	std::map<int, Block> tunes;		// y las de la música
 	std::map<int, Block> ambiences; // y las de lo que se oye
 	std::optional<Block> sounds;
@@ -460,7 +465,7 @@ void Reader::readLines(const std::string& text) {
 			block = &*list;
 			continue;
 		}
-		std::map<int, Block>* const blocks = name == "floor" ? &floors : name == "walls" ? &materials : name == "lights" ? &lights : name == "ground" ? &grounds : name == "fog" ? &fogs : name == "gas" ? &gases : name == "water" ? &waters : name == "current" ? &currents : name == "ceiling" ? &ceilings : name == "stairs" ? &stairs : name == "ramps" ? &ramps : name == "raised" ? &raises : name == "music" ? &tunes : name == "ambience" ? &ambiences : nullptr;
+		std::map<int, Block>* const blocks = name == "floor" ? &floors : name == "walls" ? &materials : name == "lights" ? &lights : name == "ground" ? &grounds : name == "fog" ? &fogs : name == "gas" ? &gases : name == "water" ? &waters : name == "current" ? &currents : name == "ceiling" ? &ceilings : name == "stairs" ? &stairs : name == "ramps" ? &ramps : name == "raised" ? &raises : name == "vaults" ? &vaults : name == "music" ? &tunes : name == "ambience" ? &ambiences : nullptr;
 		if (!blocks) {
 			fail(number, tr("'{}' is not understood", line));
 		}
@@ -559,6 +564,7 @@ void Reader::readSize() {
 	blueprint.currents = empty.currents;
 	blueprint.crushers = empty.crushers;
 	blueprint.lows = empty.lows;
+	blueprint.ceilings = empty.ceilings;
 	blueprint.tunes = empty.tunes;
 	blueprint.ambiences = empty.ambiences;
 }
@@ -1180,6 +1186,9 @@ void Reader::checkPlaces() const {
 		if (blueprint.layout.raiseAt(cell) > 0 && !fitsRaise(blueprint, cell)) {
 			fail(lineOf(raises, cell), tr("a raised floor needs gravity, and a floor that is not grass, burning or under water, with no way up or down, teleporter, crusher, fountain or broken cable; and no stairs, freight lift or low passage beside it"));
 		}
+		if (blueprint.ceilings[cell] != CeilingShape::Flat && !fitsCeilingShape(blueprint, cell)) {
+			fail(lineOf(vaults, cell), tr("beams, arches and vaults need a ceiling: they can't be outdoors, inside the rock, below a way up or a tall room, nor with a crusher or in a low passage"));
+		}
 		if (blueprint.currents[cell] >= 0 && !isDeep(blueprint.waters[cell])) {
 			fail(lineOf(currents, cell), tr("a current needs water up to the ceiling"));
 		}
@@ -1339,7 +1348,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	text << (hasAny({ItemKind::Medikit, ItemKind::Heart, ItemKind::Armor}) ? kMedicineLegend : "") << (hasAny({ItemKind::Suit, ItemKind::Strength}) ? kSuitLegend : "") << (blueprint.hasItem(ItemKind::Bottles) ? kBottleLegend : "") << (blueprint.hasItem(ItemKind::Fountain) ? kFountainLegend : "") << (blueprint.hasItem(ItemKind::Survivor) ? kSurvivorLegend : "") << (blueprint.hasItem(ItemKind::Camera) ? kCameraLegend : "") << (blueprint.hasItem(ItemKind::Mask) ? kMaskLegend : "") << (blueprint.hasItem(ItemKind::Cable) ? kCableLegend : "");
 	const bool hasSteps = std::count_if(maze.stairs.begin(), maze.stairs.end(), [](int way) { return way >= 0; }) > std::count(maze.ramps.begin(), maze.ramps.end(), true);
 	const bool hasFlicker = std::find(blueprint.lights.begin(), blueprint.lights.end(), Light::Flickering) != blueprint.lights.end();
-	text << (blueprint.hasCurrents() ? kCurrentLegend : "") << (blueprint.hasCrushers() ? kCeilingLegend : "") << (blueprint.hasLows() ? kLowLegend : "") << (maze.halls.empty() ? "" : kHallLegend) << (hasSteps ? kStairLegend : "") << (maze.ramps.empty() ? "" : kRampLegend) << (maze.raises.empty() ? "" : kRaiseLegend) << (isAllLit ? "" : kLightLegend) << (hasFlicker ? kFlickerLegend : "") << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (hasMirrors ? kMirrorLegend : "") << (hasNewProps ? kCastlePropLegend : "") << (hasLandProps ? kLandPropLegend : "") << (blueprint.characters ? kCharacterLegend : "");
+	text << (blueprint.hasCurrents() ? kCurrentLegend : "") << (blueprint.hasCrushers() ? kCeilingLegend : "") << (blueprint.hasLows() ? kLowLegend : "") << (maze.halls.empty() ? "" : kHallLegend) << (hasSteps ? kStairLegend : "") << (maze.ramps.empty() ? "" : kRampLegend) << (maze.raises.empty() ? "" : kRaiseLegend) << (hasCeilingShapes(blueprint) ? kVaultLegend : "") << (isAllLit ? "" : kLightLegend) << (hasFlicker ? kFlickerLegend : "") << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (hasMirrors ? kMirrorLegend : "") << (hasNewProps ? kCastlePropLegend : "") << (hasLandProps ? kLandPropLegend : "") << (blueprint.characters ? kCharacterLegend : "");
 	const bool hasNewWalls = std::any_of(blueprint.materials.begin(), blueprint.materials.end(), [](Material material) { return material > Material::Mixed; });
 	text << (hasNewWalls ? kCastleLegend : "") << (blueprint.land != Land::Meadow ? kLandLegend : "");
 	text << (blueprint.music != Tune::Usual ? kMusicLegend : "") << (blueprint.hasTunes() ? kTuneLegend : "") << (blueprint.sounds.empty() ? "" : kSoundLegend) << (blueprint.hasAmbiences() ? kAmbienceLegend : "") << (blueprint.signs.empty() ? "" : kSignLegend) << (blueprint.triggers.empty() ? "" : kTriggerLegend);
@@ -1451,6 +1460,10 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	for (int floor = 0; floor < maze.size[1] && !maze.raises.empty(); ++floor) {
 		text << "\nraised " << floor + 1 << '\n';
 		writeLetters(text, maze, floor, [&](int cell) { return kRaiseLetters[maze.raiseAt(cell)]; });
+	}
+	for (int floor = 0; floor < maze.size[1] && hasCeilingShapes(blueprint); ++floor) {
+		text << "\nvaults " << floor + 1 << '\n';
+		writeLetters(text, maze, floor, [&](int cell) { return kVaultLetters[static_cast<int>(blueprint.ceilings[cell])]; });
 	}
 	for (int floor = 0; floor < maze.size[1] && blueprint.hasTunes(); ++floor) {
 		text << "\nmusic " << floor + 1 << '\n';
@@ -1566,6 +1579,9 @@ std::optional<Blueprint> readBlueprint(const std::string& text, std::string& err
 					setRaise(reader.blueprint.layout, static_cast<int>(cell), raises[cell]);
 				}
 			}
+		}
+		for (const auto& [number, block] : reader.vaults) {
+			reader.readLetters(number - 1, block, kVaultLetters, reader.blueprint.ceilings);
 		}
 		for (const auto& [number, block] : reader.tunes) {
 			reader.readLetters(number - 1, block, kTuneLetters, reader.blueprint.tunes);

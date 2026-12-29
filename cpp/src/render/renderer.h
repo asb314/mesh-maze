@@ -195,6 +195,7 @@ private:
 	VertexList m_points;
 	VertexList m_solids;
 	VertexList m_props;
+	VertexList m_vaults; // igual que los objetos
 	VertexList m_panes; // dos triángulos por ventana
 	VertexList m_mirrors; // y por espejo o charco
 	VertexList m_boards; // las láminas de las figuras: seis vértices cada una
