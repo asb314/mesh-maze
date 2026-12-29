@@ -27,9 +27,11 @@ constexpr WeaponTraits kTraits[] = {
 	{.surprise = 4, .help = 0.4, .seconds = 0.3, .reach = 0.75},
 	// Los dos cañones a la vez. Después hay que abrirla y volver a cargarla.
 	{.pellets = 14, .each = 2, .spread = 0.045, .seconds = 1.6, .noise = 18, .loaded = 8, .box = 4},
+	// Un vigilante, un tiro, por lejos que esté; pero hay que mirar por la mira, tarda en cargarse y se oye en todas partes.
+	{.damage = 4, .sway = 0.07, .help = 0.02, .seconds = 1.5, .noise = 20, .loaded = 5, .box = 2, .hasScope = true},
 };
 static_assert(std::size(kTraits) == kWeaponCount);
-constexpr ItemKind kItems[] = {ItemKind::Pistol, ItemKind::Shotgun, ItemKind::Axe, ItemKind::Plasma, ItemKind::Launcher, ItemKind::Pistols, ItemKind::Knife, ItemKind::DoubleShotgun}; // en el orden de Weapon
+constexpr ItemKind kItems[] = {ItemKind::Pistol, ItemKind::Shotgun, ItemKind::Axe, ItemKind::Plasma, ItemKind::Launcher, ItemKind::Pistols, ItemKind::Knife, ItemKind::DoubleShotgun, ItemKind::Rifle}; // en el orden de Weapon
 static_assert(std::size(kItems) == kWeaponCount);
 
 constexpr double kStep = 0.01;	   // avanza la bala a saltos de esto
@@ -91,7 +93,7 @@ Hit follow(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, c
 } // namespace
 
 const char* nameWeapon(Weapon weapon) {
-	const char* names[] = {tr("Pistol"), tr("Shotgun"), tr("Axe"), tr("Plasma rifle"), tr("Rocket launcher"), tr("Two pistols"), tr("Knife"), tr("Double shotgun")};
+	const char* names[] = {tr("Pistol"), tr("Shotgun"), tr("Axe"), tr("Plasma rifle"), tr("Rocket launcher"), tr("Two pistols"), tr("Knife"), tr("Double shotgun"), tr("Precision rifle")};
 	static_assert(std::size(names) == kWeaponCount);
 	return names[static_cast<int>(weapon)];
 }

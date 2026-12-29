@@ -101,6 +101,7 @@ std::vector<ToolOption> listItems() {
 		{nameWeapon(Weapon::Pistols), tr("Click: two pistols, one in each hand. Twice as fast as one, but less precise · Right button: remove")},
 		{nameWeapon(Weapon::Knife), tr("Click: a knife, to stab or to throw. It makes no noise, and stays where it falls · Right button: remove")},
 		{nameWeapon(Weapon::DoubleShotgun), tr("Click: a double-barreled shotgun. Two shells in each shot, and it takes long to reload · Right button: remove")},
+		{nameWeapon(Weapon::Rifle), tr("Click: a precision rifle with a telescopic sight, for who is far away. Very loud · Right button: remove")},
 	};
 	static_assert(std::size(texts) == kItemKindCount);
 	std::vector<ToolOption> options = {{kNoItem, tr("Crystal"), palette::kCyan}};

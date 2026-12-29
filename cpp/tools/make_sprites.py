@@ -57,7 +57,7 @@ DEATHS = {
 # Dibujos sueltos: lo que se coge, en el orden de ItemKind (core/weapon.h) y sin lo que se dibuja aparte; los de una chispa y los de la sangre; un
 # barril, con sus luces encendidas y apagadas, y cómo explota; y una bola de fuego, volando y al reventar.
 THINGS = {
-	"items": ["pista0", "shota0", "ammoa0", "pinsa0", "pvisa0", "pmapa0", "media0", "heart", "arm1a0", "suita0", "pinva0", "axe", "plasa0", "launa0", "bottles", "mask", "pistols", "knife", "sgn2a0"],
+	"items": ["pista0", "shota0", "ammoa0", "pinsa0", "pvisa0", "pmapa0", "media0", "heart", "arm1a0", "suita0", "pinva0", "axe", "plasa0", "launa0", "bottles", "mask", "pistols", "knife", "sgn2a0", "rifle"],
 	"impacts": ["puffa0", "puffb0", "puffc0", "puffd0", "bludc0", "bludb0", "bluda0"],
 	"barrel": ["bar1a0", "bar1b0", "bexpc0", "mislb0", "mislc0", "misld0"],
 	"shot_fireball": ["bal1a0", "bal1b0", "bal1c0", "bal1d0", "bal1e0"],
@@ -168,6 +168,14 @@ HELD = {
 	"weapon_shotgun_double": ["sht2a0", "sht2a0+sht2i0", "sht2a0+sht2j0", "sht2b0", "sht2c0", "sht2d0", "sht2e0", "sht2f0", "sht2g0", "sht2h0"],
 }
 PISTOLS_APART = 52  # con dos pistolas, a cuánto del centro va cada una
+# El rifle de precisión es la escopeta, pintada de verde y con una mira telescópica encima, que no es de Freedoom. Con cada dibujo, dónde
+# acaba la mira por delante y por detrás, sus dos radios, y si se ve redonda o de lado.
+SCOPES = {
+	"shtga0": ((160, 121), (160, 138), 5.5, 11, 1),
+	"shtgb0": ((128, 90), (117, 136), 7, 8.5, 0.5),
+	"shtgc0": ((82, 54), (71, 108), 7.5, 9, 0.5),
+	"shtgd0": ((64, 78), (64, 130), 7.5, 9, 0.5),
+}
 # El hacha, en cada fotograma: dónde está la mano, cuánto se inclina, en grados, y qué puño la coge.
 SWINGS = [
 	((232, 158), -6, "fist"),
@@ -241,6 +249,74 @@ def dress(cell):
 	return image, left
 
 
+def paint_green(image):
+	"""El mismo dibujo, con el metal gris pintado de verde oliva. La mano se queda como estaba."""
+	image = image.copy()
+	for y in range(image.height):
+		for x in range(image.width):
+			red, green, blue, alpha = image.getpixel((x, y))
+			_, strength, light = colorsys.rgb_to_hsv(red / 255, green / 255, blue / 255)
+			if alpha > 127 and strength < 0.3:
+				image.putpixel((x, y), (*(round(255 * part) for part in colorsys.hsv_to_rgb(0.2, 0.36, 0.92 * light)), alpha))
+	return image
+
+
+def add_scope(image, front, back, front_radius, back_radius, roundness):
+	"""Una mira telescópica entre esos dos puntos: el tubo, sus dos abrazaderas, la rueda y, detrás, el cristal por el que se mira."""
+	detail = 4
+	large = Image.new("RGBA", (image.width * detail, image.height * detail))
+	pen = ImageDraw.Draw(large)
+	size = math.dist(front, back)
+	along = ((back[0] - front[0]) / size, (back[1] - front[1]) / size)
+	across = (-along[1], along[0])
+
+	def at(share, side):  # `share` va de 0, delante, a 1, detrás
+		return tuple(detail * (front[i] + (back[i] - front[i]) * share + across[i] * side) for i in range(2))
+
+	def radius_at(share):  # más ancha por los dos extremos
+		middle = 0.62 * min(front_radius, back_radius)
+		if share < 0.3:
+			return front_radius if share < 0.2 else front_radius + (middle - front_radius) * (share - 0.2) / 0.1
+		return middle if share < 0.7 else middle + (back_radius - middle) * min(1, (share - 0.7) / 0.12)
+
+	def band(start, end, extra, light):
+		steps = 10
+		for step in range(steps):
+			low, high = 2 * step / steps - 1, 2 * (step + 1) / steps - 1
+			shade = light * (0.35 + 0.65 * math.cos(1.3 * (low + 0.1 + 0.35)) ** 2)
+			shares = [start + (end - start) * part / 12 for part in range(13)]
+			corners = [at(share, low * (radius_at(share) + extra)) for share in shares] + [at(share, high * (radius_at(share) + extra)) for share in reversed(shares)]
+			pen.polygon(corners, fill=(round(70 * shade), round(74 * shade), round(80 * shade)))
+
+	def disc(share, radius, color, shift=(0, 0)):
+		turn = math.atan2(along[1], along[0])
+		corners = []
+		for part in range(40):
+			angle = math.tau * part / 40
+			x, y = roundness * radius * math.cos(angle), radius * math.sin(angle)
+			corners.append(tuple(detail * (front[i] + (back[i] - front[i]) * share + shift[i]) + detail * value for i, value in enumerate((x * math.cos(turn) - y * math.sin(turn), x * math.sin(turn) + y * math.cos(turn)))))
+		pen.polygon(corners, fill=color)
+
+	disc(0, front_radius + 0.8, (12, 13, 15))
+	band(0, 1, 0.8, 0.25)  # el borde oscuro
+	band(0, 1, 0, 1.5)
+	for share in (0.38, 0.62):
+		band(share - 0.03, share + 0.03, 0.8, 0.8)
+	knob = 0.55 * back_radius
+	pen.polygon([at(0.45, radius_at(0.5) - 1), at(0.45, radius_at(0.5) + knob), at(0.55, radius_at(0.5) + knob), at(0.55, radius_at(0.5) - 1)], fill=(44, 46, 50))
+	disc(1, back_radius + 0.8, (10, 11, 13))
+	disc(1, back_radius, (74, 78, 84))
+	disc(1, 0.84 * back_radius, (22, 24, 28))
+	disc(1, 0.72 * back_radius, (26, 44, 72))
+	disc(1, 0.45 * back_radius, (52, 86, 128), (-0.16 * back_radius, -0.2 * back_radius))
+	disc(1, 0.16 * back_radius, (190, 214, 236), (-0.3 * back_radius, -0.34 * back_radius))
+	small = large.resize(image.size, Image.Resampling.BOX)
+	small.putalpha(small.getchannel("A").point(lambda value: 255 if value > 127 else 0))
+	image = image.copy()
+	image.alpha_composite(small)
+	return image
+
+
 def cut_thing(folder, name):
 	"""Un dibujo suelto, centrado."""
 	if name == "axe":
@@ -256,6 +332,15 @@ def cut_thing(folder, name):
 		image = Image.new("RGBA", (one.width + 14, one.height + 9))
 		image.alpha_composite(one.transpose(Image.Transpose.FLIP_LEFT_RIGHT), (0, 0))
 		image.alpha_composite(one, (14, 9))
+		return image, -(image.width // 2)
+	if name == "rifle":  # la escopeta del suelo, con el cañón más largo y la mira
+		gun = paint_green(cut(folder / "shota0.png", False, {})[0])
+		image = Image.new("RGBA", (gun.width + 9, gun.height + 5))
+		barrel = gun.crop((gun.width - 11, 0, gun.width - 2, gun.height))
+		image.alpha_composite(gun.crop((0, 0, gun.width - 2, gun.height)), (0, 5))
+		image.alpha_composite(barrel, (gun.width - 2, 5))
+		image.alpha_composite(gun.crop((gun.width - 2, 0, gun.width, gun.height)), (gun.width + 7, 5))
+		image = add_scope(image, (28, 3), (9, 3), 2, 2.4, 0.4)
 		return image, -(image.width // 2)
 	if name == "bottles":  # van de dos en dos
 		image = draw_shape(BOTTLE, (64, 64), (26, 30), -6, 0.75)
@@ -323,13 +408,16 @@ def cut_swing(folder, shape, hand, angle, grip):
 	return screen.crop(box), box[0] - SCREEN_MIDDLE
 
 
-def cut_held(folder, anchors, names):
+def cut_held(folder, anchors, names, is_rifle=False):
 	"""Un arma, con su fogonazo si lo lleva, tal como sale en la pantalla de DOOM."""
 	screen = Image.new("RGBA", (2 * SCREEN_MIDDLE, SCREEN_BOTTOM))
-	for name in names.split("+"):
+	parts = names.split("+")
+	for name in parts:
 		left, top = anchors[name]
 		image = Image.open(folder / f"{name}.png").convert("RGBA")
+		image = paint_green(image) if is_rifle and name in SCOPES else image
 		screen.alpha_composite(image.crop((0, 0, image.width, min(image.height, SCREEN_BOTTOM + top))), (-left, -top))
+	screen = add_scope(screen, *SCOPES[parts[0]]) if is_rifle else screen
 	box = screen.getchannel("A").getbbox()
 	return screen.crop(box), box[0] - SCREEN_MIDDLE
 
@@ -399,6 +487,7 @@ def main():
 	sheets["weapon_axe"] = [[cut_swing(folder, AXE, *swing) for swing in SWINGS]]
 	sheets["weapon_knife"] = [[cut_swing(folder, KNIFE, *stab) for stab in STABS]]
 	sheets["weapon_pistols"] = [join_pistols(folder, anchors)]
+	sheets["weapon_rifle"] = [[cut_held(folder, anchors, names, True) for names in HELD["weapon_shotgun"]]]
 	center = [(color, [(x, y - KNIFE_MIDDLE) for x, y in corners]) for color, corners in KNIFE]
 	sheets["shot_knife"] = [[(draw_shape(center, (KNIFE_CANVAS, KNIFE_CANVAS), (KNIFE_CANVAS / 2, KNIFE_CANVAS / 2), turn, 0.4), -KNIFE_CANVAS // 2) for turn in KNIFE_TURNS]]
 	middle = BOTTLE_CANVAS // 2

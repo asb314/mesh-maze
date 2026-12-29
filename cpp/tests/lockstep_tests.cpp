@@ -371,6 +371,30 @@ TEST_CASE("Que alguien se ha ido solo lo puede decir quien ha creado la partida,
 	CHECK(digestOf(sessions[0]) != 0);
 }
 
+TEST_CASE("Que alguien mira por la mira, y que se quita las gafas, lo saben todas") {
+	Blueprint plan = createBlueprint(campaignLevels()[0]);
+	plan.items = {{ItemKind::NightVision, plan.layout.start}};
+	std::vector<Session> sessions(2, Session(plan, 2));
+	std::vector<Lockstep> links = {Lockstep(0, 2), Lockstep(1, 2)};
+	for (int frame = 0; frame < 120; ++frame) {
+		if (frame == 60) {
+			links[1].command({Order::Kind::Goggles});
+		}
+		for (const int who : {0, 1}) {
+			links[who].advance(sessions[who], stepOrder({.aim = who == 1}), 1.0 / 60);
+		}
+		REQUIRE(links[1].read(0, links[0].write(1)));
+		REQUIRE(links[0].read(1, links[1].write(0)));
+	}
+	for (const Session& session : sessions) {
+		CHECK_FALSE(session.player(0).isAiming);
+		CHECK(session.player(1).isAiming);
+		CHECK(session.player(0).areGogglesOn);
+		CHECK_FALSE(session.player(1).areGogglesOn);
+		CHECK(session.player(1).powerLeft[static_cast<int>(Power::NightVision)] > session.player(0).powerLeft[static_cast<int>(Power::NightVision)]);
+	}
+}
+
 TEST_CASE("La partida de prueba sale siempre igual") {
 	CHECK(digestOfRules() == digestOfRules());
 }

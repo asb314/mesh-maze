@@ -7,8 +7,8 @@
 namespace meshmaze {
 
 // Lo que se hace en la partida con una tecla o con un botón. Mirar va aparte: con el ratón, las flechas o una palanca.
-enum class Action { Forward, Backward, Left, Right, Up, Down, Fire, Zoom, Weapon, Throw, Push, Light, Map, Hint, View, Mask };
-inline constexpr int kActionCount = 16;
+enum class Action { Forward, Backward, Left, Right, Up, Down, Fire, Zoom, Weapon, Throw, Push, Light, Map, Hint, View, Mask, Goggles };
+inline constexpr int kActionCount = 17;
 const char* nameAction(Action action);
 
 enum class Device { Keyboard, Gamepad }; // el ratón cuenta con el teclado

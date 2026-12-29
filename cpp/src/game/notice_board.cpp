@@ -114,6 +114,8 @@ std::string describeWeapon(Weapon weapon) {
 		return tr("A knife · {fire}: stab · {throw}: throw it. Then go and pick it up");
 	case Weapon::DoubleShotgun:
 		return tr("A double shotgun · {fire}: shoot · Nobody stands it up close, but it takes long to reload");
+	case Weapon::Rifle:
+		return tr("A precision rifle · {zoom}: look through its sight · One shot, one guard, however far");
 	default:
 		return tr("A pistol · {fire}: shoot · The guards who hear it will come");
 	}
@@ -146,7 +148,7 @@ std::string describeItem(ItemKind kind) {
 	case ItemKind::Invisibility:
 		return tr("Nobody can see you for a while. Don't shoot, and don't bump into them");
 	case ItemKind::NightVision:
-		return tr("You can see in the dark for a while");
+		return tr("Night vision goggles · {goggles}: take them off, and the battery lasts");
 	case ItemKind::Medikit:
 		return tr("A medikit: you get one heart back");
 	case ItemKind::Heart:

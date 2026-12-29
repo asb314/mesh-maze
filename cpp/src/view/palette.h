@@ -192,6 +192,7 @@ inline constexpr Rgba kItems[] = {
 	{0.56f, 0.7f, 1.0f},
 	{0.8f, 0.95f, 1.0f},
 	{1.0f, 0.5f, 0.34f},
+	{0.7f, 0.86f, 0.36f},
 };
 static_assert(std::size(kItems) == kItemKindCount);
 inline constexpr Color3 kFountain = {0.5f, 0.9f, 1.0f}; // lo que brilla mientras quede por beber

@@ -29,7 +29,7 @@ Color3 scale(const Color3& color, double factor) {
 // Cuánta luz le llega a algo que no brilla solo. A oscuras y sin linterna, lo de al lado aún se ve un poco.
 // La luz de una celda, de 0 a 1. Con la visión nocturna, no hay sitios a oscuras.
 double brightnessAt(const Session& session, int cell) {
-	return session.hasPower(Power::NightVision) ? 1 : brightnessOf(session.lights()[cell]);
+	return session.seesInDark() ? 1 : brightnessOf(session.lights()[cell]);
 }
 
 double lightAt(const Scene& scene, const Session& session, int cell, const Vec3& point) {
@@ -300,10 +300,15 @@ void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time, d
 		}
 		return;
 	}
-	const bool isLong = kind == ItemKind::Shotgun || kind == ItemKind::DoubleShotgun;
-	const double tip = isLong ? 0.28 : 0.15;
+	const bool isLong = kind == ItemKind::Shotgun || kind == ItemKind::DoubleShotgun || kind == ItemKind::Rifle;
+	const double tip = kind == ItemKind::Rifle ? 0.34 : isLong ? 0.28 : 0.15;
 	const double back = isLong ? -0.12 : -0.1;
 	scene.addLine(at(back, 0.05), at(tip, 0.05), color, 7); // el cañón
+	if (kind == ItemKind::Rifle) { // la mira
+		scene.addLine(at(-0.08, 0.11), at(0.1, 0.11), color, 8);
+		scene.addLine(at(-0.03, 0.11), at(-0.03, 0.05), color, 4);
+		scene.addLine(at(0.06, 0.11), at(0.06, 0.05), color, 4);
+	}
 	if (isLong) {
 		scene.addLine(at(0.02, 0.01), at(kind == ItemKind::DoubleShotgun ? tip : 0.2, 0.01), color, kind == ItemKind::DoubleShotgun ? 7 : 6); // la corredera, o el otro cañón
 		scene.addLine(at(back, 0.04), at(-0.28, -0.05), color, 9); // la culata
@@ -1873,7 +1878,9 @@ Scene buildPlayScene(
 	scene.mazeSize = maze.size;
 	scene.exitCell = session.isArena() ? Cell{-9, -9, -9} : maze.cellOf(maze.exit); // en una arena no hay salida
 	scene.flashlight = session.isFlashlightOn() ? 1 : 0;
-	scene.nightVision = session.hasPower(Power::NightVision) ? 0.9 : 0;
+	scene.nightVision = session.seesInDark() ? 0.9 : 0;
+	const double battery = session.powerLeft(Power::NightVision);
+	scene.goggles = session.seesInDark() && (battery > 4 || std::fmod(battery, 0.5) > 0.2) ? 1 : 0; // al acabarse la batería, parpadean
 	scene.dizziness = session.dizziness();
 	scene.power = powerAt(session.flicker());
 	addLooseLamps(scene, session);
@@ -1960,6 +1967,7 @@ void softenFlashes(Scene& scene, const Session& session) {
 	constexpr double kShare = 0.2; // lo que queda de ellos
 	scene.flash *= kShare;
 	scene.power = softPowerAt(session.age());
+	scene.goggles = session.seesInDark() ? 1 : 0; // al acabarse la batería no parpadean: se ve en su barra
 	for (Scene::LooseLamp& lamp : scene.looseLamps) {
 		lamp.power = softLoosePowerAt(session.age(), lamp.cell);
 	}

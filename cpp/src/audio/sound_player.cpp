@@ -328,6 +328,15 @@ std::vector<float> makeSamples(Sound sound) {
 		addNoise(samples, 0.16, 0.3, 0.5, 0.18);
 		limitPeaks(samples, 0.4f);
 		break;
+	case Sound::Goggles: // un chasquido y el pitido que sube, al encenderse
+		addThud(samples, 0, 0.5);
+		addNoise(samples, 0, 0.03, 0.6, 0.3);
+		for (int i = 0; i < 6; ++i) {
+			addNote(samples, 0.05 + 0.045 * i, 900 + 260 * i, 0.07, 0.05);
+		}
+		addNote(samples, 0.32, 2460, 0.25, 0.04);
+		limitPeaks(samples, 0.3f);
+		break;
 	case Sound::Cough: // tres golpes de tos
 		for (const auto& [start, strength] : {std::pair{0.0, 1.0}, {0.24, 0.85}, {0.52, 0.5}}) {
 			addNoise(samples, start, 0.17, 0.22, 1.1 * strength);

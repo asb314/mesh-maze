@@ -64,6 +64,7 @@ constexpr int kPistolsShift = 4;
 constexpr HeldFrame kStabFrames[] = {{1, 0.04}, {2, 0.14}, {1, 0.2}, {3, 0.26}};
 // Dispara, se abre, entran los dos cartuchos y se cierra.
 constexpr HeldFrame kDoubleFrames[] = {{1, 0.06}, {2, 0.12}, {0, 0.4}, {3, 0.55}, {4, 0.7}, {5, 0.85}, {6, 1}, {7, 1.15}, {8, 1.3}, {9, 1.42}};
+constexpr HeldFrame kRifleFrames[] = {{1, 0.05}, {2, 0.11}, {0, 0.4}, {3, 0.52}, {4, 0.64}, {5, 0.94}, {4, 1.06}, {3, 1.18}}; // como la escopeta, más despacio
 
 std::span<const HeldFrame> framesOf(Sheet sheet) {
 	switch (sheet) {
@@ -83,6 +84,8 @@ std::span<const HeldFrame> framesOf(Sheet sheet) {
 		return kStabFrames;
 	case Sheet::DoubleShotgun:
 		return kDoubleFrames;
+	case Sheet::Rifle:
+		return kRifleFrames;
 	default:
 		return {};
 	}
@@ -125,7 +128,7 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"monster_trilobite_death", 6, 1, 0, 0.89},
 		{"monster_soldier_death", 5, 1, 0, 0.7},
 		{"monster_spider_death", 9, 1, 0, 0.59},
-		{"items", 19, 1, 0, 0.752},
+		{"items", 20, 1, 0, 0.752},
 		{"impacts", 7, 1, 0, 0.19},
 		{"barrel", 6, 1, 0, 0.79},
 		{"shot_fireball", 5, 1, 0, 0.48},
@@ -150,6 +153,7 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"weapon_knife", 4, 1, 0, 1.42},
 		{"weapon_shotgun_double", 10, 1, 0, 0.89},
 		{"shot_knife", 8, 1, 0, 0.48},
+		{"weapon_rifle", 6, 1, 0, 1.69},
 	};
 	static_assert(std::size(kPlans) == kSheetCount);
 	return kPlans[static_cast<int>(sheet)];
@@ -201,7 +205,7 @@ Sheet sheetOf(const Figure& figure) {
 	case FigureKind::Barrel:
 		return Sheet::Barrel;
 	case FigureKind::Held: {
-		constexpr Sheet kWeapons[] = {Sheet::Pistol, Sheet::Shotgun, Sheet::Axe, Sheet::Plasma, Sheet::Launcher, Sheet::Pistols, Sheet::Knife, Sheet::DoubleShotgun}; // en el de Weapon
+		constexpr Sheet kWeapons[] = {Sheet::Pistol, Sheet::Shotgun, Sheet::Axe, Sheet::Plasma, Sheet::Launcher, Sheet::Pistols, Sheet::Knife, Sheet::DoubleShotgun, Sheet::Rifle}; // en el de Weapon
 		static_assert(std::size(kWeapons) == kWeaponCount);
 		return kWeapons[figure.variant];
 	}

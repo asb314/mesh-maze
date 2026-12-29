@@ -204,6 +204,14 @@ void drawItemIcon(Canvas& canvas, float x, float y, ItemKind kind, const Rgba& c
 		fill(6, -7, 8, 9, 1);
 		fill(0, -2.5f, 8, 9, 2);
 		break;
+	case ItemKind::Rifle: // el cañón, muy largo, la mira encima, el cajón y la culata
+		fill(8, -4, 23, 3, 1);
+		fill(9, -11, 13, 4, 1.5f);
+		fill(11, -8, 2, 5, 0);
+		fill(18, -8, 2, 5, 0);
+		fill(5, -4, 11, 6, 1);
+		fill(0, -2, 7, 8, 2);
+		break;
 	case ItemKind::Bottles: // dos: el corcho, el cuello, el cuerpo y la etiqueta
 		for (const float left : {3.0f, 17.0f}) {
 			fill(left + 3, -14, 4, 9, 1);

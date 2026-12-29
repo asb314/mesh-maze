@@ -43,6 +43,8 @@ struct Scene {
 	double flashlight = 0; // fuerza de la linterna del jugador, que alumbra hacia donde mira; 0, apagada
 	double flash = 0;	   // la del fogonazo de un disparo, que alumbra todo alrededor
 	double nightVision = 0; // la luz que hay, como poco, en todas partes
+	double goggles = 0;		// de 0 a 1: se ve por unas gafas de visión nocturna, en verde
+	double scope = 0;		// de 0 a 1: se mira por la mira del rifle
 	double dizziness = 0;	// de 0 a 1: la vista se balancea y se ve doble
 	double wound = 0;		// de 0 a 1: sangre en los bordes de la vista
 	double blackout = 0;	// y al caer, cuánto se ha apagado, en rojo

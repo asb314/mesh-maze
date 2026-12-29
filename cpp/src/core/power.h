@@ -12,7 +12,7 @@ namespace meshmaze {
 // aquí no sale.
 enum class Power {
 	Invisibility, // nadie lo ve; pero siguen oyendo sus disparos y, si se topan con él, lo atrapan
-	NightVision,  // lo ve todo como a plena luz, y sin que lo descubra la linterna
+	NightVision,  // lo ve todo como a plena luz, y sin que lo descubra la linterna. Son unas gafas: se quitan para guardar batería
 	Suit,		  // pisa el suelo que quema como si nada
 	Strength,	  // cada bala hiere kStrength veces más
 };

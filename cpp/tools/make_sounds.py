@@ -50,7 +50,7 @@ CRIES = {
 }
 # Lo mismo con el ruido de las cosas, más lo fuerte que suena cada uno. Un nombre repetido se toca varias veces seguidas.
 NOISES = {
-	"pistol": ("dspistol", 1, 0.32), "shotgun": ("dsshotgn", 1, 0.4), "shotgun_double": ("dsdshtgn dsdbopn dsdbload dsdbcls", 1, 0.42), "explosion": ("dsbarexp", 1, 0.45),
+	"pistol": ("dspistol", 1, 0.32), "shotgun": ("dsshotgn", 1, 0.4), "shotgun_double": ("dsdshtgn dsdbopn dsdbload dsdbcls", 1, 0.42), "rifle": ("dsshotgn", 0.8, 0.45), "explosion": ("dsbarexp", 1, 0.45),
 	"door_open": ("dsbdopn", 1, 0.16), "door_close": ("dsbdcls", 1, 0.16), "gate_open": ("dsdoropn", 1, 0.22),
 	"lift_start": ("dspstart", 1, 0.22), "lift_stop": ("dspstop", 1, 0.22), "lever": ("dsswtchn", 1, 0.25),
 	"wall_slide": ("dsstnmov dsstnmov dsstnmov dsstnmov", 1, 0.25), "wall_fall": ("bfh1_rock_breaking_02", 0.8, 0.35),

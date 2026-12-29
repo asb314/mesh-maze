@@ -13,7 +13,7 @@ namespace meshmaze {
 
 namespace {
 
-constexpr int kVersion = 26;			   // hay que subirlo cuando cambien los mensajes, o las reglas entre varias personas
+constexpr int kVersion = 27;			   // hay que subirlo cuando cambien los mensajes, o las reglas entre varias personas
 constexpr int kCheckSteps = 60;		   // cada cuántos pasos se hace un resumen: dos por segundo
 constexpr std::size_t kKeptChecks = 16;
 constexpr int kMostAhead = 1000;	   // más pasos por delante no los puede llevar nadie: algo va mal

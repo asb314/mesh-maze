@@ -11,6 +11,7 @@ struct PlayerInput {
 	bool up = false;
 	bool down = false;
 	bool fire = false;
+	bool aim = false; // mira de cerca
 
 	bool isIdle() const { return forward == 0 && right == 0 && !up && !down && !fire; }
 };

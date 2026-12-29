@@ -13,12 +13,12 @@ namespace meshmaze {
 namespace {
 
 constexpr const char* kHeader = "mesh-maze-recording 1";
-constexpr char kLetters[] = {'s', 't', 'h', 'p', 'f', 'w', 'c', 'k', 'b', 'm', 'g'}; // en el orden de Order::Kind
+constexpr char kLetters[] = {'s', 't', 'h', 'p', 'f', 'w', 'c', 'k', 'b', 'm', 'g', 'n'}; // en el orden de Order::Kind
 static_assert(std::size(kLetters) == kOrderKindCount);
-constexpr int kNumbers[] = {4, 2, 0, 0, 0, 1, 1, 3, 0, 0, 0}; // cuántos números lleva cada una; ver isPlainChange
+constexpr int kNumbers[] = {4, 2, 0, 0, 0, 1, 1, 3, 0, 0, 0, 0}; // cuántos números lleva cada una; ver isPlainChange
 static_assert(std::size(kNumbers) == kOrderKindCount);
 
-enum Button { ButtonUp = 1, ButtonDown = 2, ButtonFire = 4 };
+enum Button { ButtonUp = 1, ButtonDown = 2, ButtonFire = 4, ButtonAim = 8 };
 constexpr double kInputPrecision = 100;
 constexpr double kTurnPrecision = 100'000;
 constexpr double kPlacePrecision = 1000;
@@ -80,7 +80,7 @@ bool isSound(const Order& order) {
 	const auto isWithin = [](int value, int most) { return value >= -most && value <= most; };
 	switch (order.kind) {
 	case Order::Kind::Step:
-		return isWithin(order.a, 100) && isWithin(order.b, 100) && order.c >= 0 && order.c < 8 && order.times > 0 && order.times <= kMostSteps;
+		return isWithin(order.a, 100) && isWithin(order.b, 100) && order.c >= 0 && order.c < 16 && order.times > 0 && order.times <= kMostSteps;
 	case Order::Kind::Weapon:
 		return order.a >= -1 && order.a <= kWeaponCount;
 	case Order::Kind::Turn:
@@ -91,12 +91,12 @@ bool isSound(const Order& order) {
 }
 
 Order stepOrder(const PlayerInput& input) {
-	const int buttons = (input.up ? ButtonUp : 0) | (input.down ? ButtonDown : 0) | (input.fire ? ButtonFire : 0);
+	const int buttons = (input.up ? ButtonUp : 0) | (input.down ? ButtonDown : 0) | (input.fire ? ButtonFire : 0) | (input.aim ? ButtonAim : 0);
 	return {Order::Kind::Step, roundTo(input.forward, kInputPrecision), roundTo(input.right, kInputPrecision), buttons};
 }
 
 PlayerInput inputOf(const Order& step) {
-	return {step.a / kInputPrecision, step.b / kInputPrecision, (step.c & ButtonUp) != 0, (step.c & ButtonDown) != 0, (step.c & ButtonFire) != 0};
+	return {step.a / kInputPrecision, step.b / kInputPrecision, (step.c & ButtonUp) != 0, (step.c & ButtonDown) != 0, (step.c & ButtonFire) != 0, (step.c & ButtonAim) != 0};
 }
 
 Order turnOrder(Look& turn) {
@@ -161,6 +161,9 @@ bool giveOrder(Session& session, const Order& order) {
 		break;
 	case Order::Kind::Mask:
 		session.toggleMask();
+		break;
+	case Order::Kind::Goggles:
+		session.toggleGoggles();
 		break;
 	case Order::Kind::Check: {
 		const Order now = checkOrder(session);

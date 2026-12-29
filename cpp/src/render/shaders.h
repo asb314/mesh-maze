@@ -26,6 +26,7 @@ uniform vec3 eye;
 uniform vec4 flashlightAim; // hacia dónde alumbra la linterna del jugador, y con qué fuerza (0, apagada)
 uniform float flash;        // el fogonazo de un disparo, de 0 a 1
 uniform float nightVision;  // con la visión nocturna, la luz que hay como poco en todas partes
+uniform float scope;        // por la mira del rifle, de 0 a 1: lo lejano se apaga menos. Si no, de tan lejos no se vería nada
 uniform float time;         // segundos
 uniform vec3 fogSize;       // las medidas del laberinto; con 0, no hay niebla
 uniform sampler3D fog;      // en cada celda, lo espesa que es, la luz que hay y si está llena de agua
@@ -82,13 +83,14 @@ float roomLight(float light, vec3 offset) {
 
 // Las dos juntas: la de la celda se apaga con la distancia; la de la linterna ya viene apagada.
 float fadeLight(float room, float flashlight, float range) {
+	range *= 1.0 - 0.8 * scope;
 	return room / (1.0 + 0.12 * range * range) + flashlight;
 }
 
 // Lo mismo, como en DOOM: solo depende de la profundidad, no del ángulo, y baja en 16 escalones. La linterna, que no
 // es de DOOM, va suave.
 float fadeDoomLight(float room, float flashlight) {
-	float depth = 1.0 / gl_FragCoord.w;
+	float depth = (1.0 - 0.8 * scope) / gl_FragCoord.w;
 	float light = room * min(1.25 / (1.0 + 0.03 * depth * depth), 1.0);
 	return min(ceil(light * 16.0) / 16.0 + flashlight, 1.0);
 }
@@ -1645,6 +1647,7 @@ uniform sampler2D glow; // el resplandor, y cuánto se nota; 0, si no hay
 uniform float glowStrength;
 uniform float dizziness; // el mareo, de 0 a 1
 uniform bool canSway;    // si no, solo se ve doble
+uniform float goggles;   // las gafas de visión nocturna, de 0 a 1
 uniform float wound;     // sangre en los bordes, de 0 a 1
 uniform float blackout;  // lo que se ha apagado la vista al caer, de 0 a 1
 uniform float time;
@@ -1675,6 +1678,18 @@ void main() {
 		vec3 halo = glowStrength * texture(glow, point).rgb;
 		halo /= 1.0 + 2.0 * max(halo.r, max(halo.g, halo.b)); // en lo que es claro y grande, como el cielo, no pasa de la mitad
 		color = 1.0 - (1.0 - color) * (1.0 - halo); // y la suma, nunca de blanco
+	}
+	if (goggles > 0.0) {
+		// Todo en verde, con grano y más oscuro por las esquinas. Lo que ya tenía mucha luz deslumbra. Algo queda de cada color: si no,
+		// las llaves no se distinguirían.
+		vec2 grid = floor(vPoint * vec2(aspect, 1.0) * 380.0);
+		float grain = fract(sin(dot(grid, vec2(12.9898, 78.233)) + 7.13 * floor(24.0 * mod(time, 60.0))) * 43758.5453) - 0.5;
+		float seen = 1.0 - exp(-2.6 * dot(color, vec3(0.3, 0.59, 0.11)));
+		seen = max(0.0, seen + 0.09 * grain);
+		vec3 green = mix(vec3(0.1, 0.85, 0.22), vec3(0.75, 1.0, 0.8), smoothstep(0.55, 1.0, seen)) * seen;
+		vec2 at = (vPoint - 0.5) * vec2(aspect, 1.0);
+		float corner = smoothstep(0.55, 1.1, length(at));
+		color = mix(color, (0.78 * green + 0.22 * color) * (1.0 - 0.75 * corner), goggles);
 	}
 	if (wound > 0.0) {
 		// Entra a manchas, más por las esquinas; al latir, un poco más adentro.

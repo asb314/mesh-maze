@@ -479,7 +479,10 @@ void Session::stepAll(std::span<const PlayerInput> inputs, double seconds) {
 	stepLifts(inputs, seconds);
 	stepHoists(inputs, seconds);
 	stepRafts();
-	forEach([&] { move(inputs[m_who], seconds); });
+	forEach([&] {
+		me().isAiming = inputs[m_who].aim;
+		move(inputs[m_who], seconds);
+	});
 	// El reloj arranca con el primer movimiento, no mientras se lee el consejo.
 	m_started = m_started || m_cheats.has(Cheat::Flight) || std::any_of(inputs.begin(), inputs.end(), [](const PlayerInput& input) { return !input.isIdle(); });
 	if (m_started) {
@@ -501,7 +504,7 @@ void Session::stepAll(std::span<const PlayerInput> inputs, double seconds) {
 		if (isArena()) {
 			return; // ya lo conocen entero
 		}
-		m_discovery.look(m_walls, hasGravity(), me().position, me().look, m_lights, m_now, me().isFlashlightOn || isFlashing() || hasPower(Power::NightVision));
+		m_discovery.look(m_walls, hasGravity(), me().position, me().look, m_lights, m_now, me().isFlashlightOn || isFlashing() || seesInDark());
 	});
 	stepCharacters(seconds);
 	for (Player& player : m_players) {
@@ -1431,7 +1434,7 @@ void Session::takeOut(Weapon weapon) {
 }
 
 Weapon Session::weaponOfKey(int key) const {
-	constexpr Weapon kPairs[][2] = {{Weapon::Pistol, Weapon::Pistols}, {Weapon::Shotgun, Weapon::DoubleShotgun}, {Weapon::Axe, Weapon::Knife}};
+	constexpr Weapon kPairs[][2] = {{Weapon::Pistol, Weapon::Pistols}, {Weapon::Shotgun, Weapon::DoubleShotgun}, {Weapon::Axe, Weapon::Knife}, {Weapon::Plasma, Weapon::Rifle}};
 	if (key >= static_cast<int>(std::size(kPairs))) {
 		return static_cast<Weapon>(key);
 	}
@@ -1447,7 +1450,7 @@ void Session::shoot() {
 	const WeaponTraits& traits = traitsOf(*held);
 	if (!isLoaded(*held)) {
 		// Sin munición saca otra. El lanzacohetes no: de cerca, es peligroso cogerlo sin querer.
-		constexpr Weapon kSpares[] = {Weapon::Shotgun, Weapon::DoubleShotgun, Weapon::Pistols, Weapon::Pistol, Weapon::Plasma, Weapon::Axe, Weapon::Knife};
+		constexpr Weapon kSpares[] = {Weapon::Shotgun, Weapon::DoubleShotgun, Weapon::Pistols, Weapon::Pistol, Weapon::Plasma, Weapon::Rifle, Weapon::Axe, Weapon::Knife};
 		const auto spare = std::find_if(std::begin(kSpares), std::end(kSpares), [&](Weapon weapon) { return hasWeapon(weapon) && isLoaded(weapon); });
 		if (spare != std::end(kSpares)) {
 			takeOut(*spare);
@@ -1462,7 +1465,7 @@ void Session::shoot() {
 	me().reload = traits.seconds;
 	me().shotAge = 0;
 	me().isKnifeAway = false;
-	constexpr GameEvent kShots[] = {GameEvent::PistolFired, GameEvent::ShotgunFired, GameEvent::AxeSwung, GameEvent::PlasmaFired, GameEvent::RocketFired, GameEvent::PistolFired, GameEvent::AxeSwung, GameEvent::DoubleShotgunFired}; // en el orden de Weapon
+	constexpr GameEvent kShots[] = {GameEvent::PistolFired, GameEvent::ShotgunFired, GameEvent::AxeSwung, GameEvent::PlasmaFired, GameEvent::RocketFired, GameEvent::PistolFired, GameEvent::AxeSwung, GameEvent::DoubleShotgunFired, GameEvent::RifleFired}; // en el orden de Weapon
 	static_assert(std::size(kShots) == kWeaponCount);
 	tellNear(kShots[static_cast<int>(*held)]);
 	if (traits.speed > 0) {
@@ -1947,6 +1950,11 @@ std::vector<Target> Session::listBreakable(const Vec3& from, const Vec3& aim) co
 }
 
 // Dónde daría cada bala si disparase ahora.
+double Session::swayOf(Weapon weapon) const {
+	const WeaponTraits& traits = traitsOf(weapon);
+	return traits.hasScope && me().isAiming ? 0 : traits.sway;
+}
+
 std::vector<Hit> Session::traceWeapon(Weapon weapon) const {
 	const Vec3 eye = positionAt(1);
 	const std::vector<Target> targets = listTargets(m_who);
@@ -1958,7 +1966,7 @@ std::vector<Hit> Session::traceWeapon(Weapon weapon) const {
 		// En abanico, siempre el mismo: a los lados y, un poco, arriba y abajo.
 		const double side = pellet - (traits.pellets - 1) / 2.0;
 		const double rise = traits.pellets > 1 ? 0.25 * (pellet * 5 % traits.pellets - traits.pellets / 2) : 0;
-		const double sway = me().isLeftNext ? -traits.sway : traits.sway;
+		const double sway = me().isLeftNext ? -swayOf(weapon) : swayOf(weapon);
 		const Vec3 aim = basisOf({me().look.yaw + side * traits.spread + sway, me().look.pitch + rise * traits.spread}).forward;
 		hits.push_back(traceShot(m_walls, hasGravity(), eye, aim, targets, traits.help));
 		if (hits.back().target < 0) {
@@ -2599,6 +2607,13 @@ bool Session::isByGas() const {
 	return isNear;
 }
 
+void Session::toggleGoggles() {
+	if (hasPower(Power::NightVision) && !m_finished) {
+		me().areGogglesOn = !me().areGogglesOn;
+		tell(GameEvent::GogglesMoved);
+	}
+}
+
 void Session::toggleMask() {
 	if (me().hasMask && !m_finished) {
 		me().isMaskOn = !me().isMaskOn;
@@ -2693,7 +2708,8 @@ void Session::take(Item& item) {
 	case ItemKind::Launcher:
 	case ItemKind::Pistols:
 	case ItemKind::Knife:
-	case ItemKind::DoubleShotgun: {
+	case ItemKind::DoubleShotgun:
+	case ItemKind::Rifle: {
 		// La que se encuentra por primera vez se saca enseguida. Una repetida solo es munición. Y el puñal que se recoge del suelo, si
 		// mientras tanto no se ha usado otra.
 		const Weapon weapon = *weaponOf(item.kind);
@@ -2727,6 +2743,7 @@ void Session::take(Item& item) {
 		break;
 	case ItemKind::NightVision:
 		start(Power::NightVision, GameEvent::NightVisionTaken);
+		me().areGogglesOn = true;
 		break;
 	case ItemKind::Plan:
 		m_discovery.learn(m_layout);
@@ -2796,8 +2813,9 @@ void Session::stepEscape(double seconds) {
 }
 
 void Session::stepPowers(double seconds) {
-	for (double& left : me().powerLeft) {
-		if (left > 0) {
+	for (int power = 0; power < kPowerCount; ++power) {
+		double& left = me().powerLeft[power];
+		if (left > 0 && (static_cast<Power>(power) != Power::NightVision || me().areGogglesOn)) {
 			left = std::max(0.0, left - seconds);
 			if (left == 0) {
 				tell(GameEvent::PowerEnded);
@@ -3408,7 +3426,7 @@ void Session::toggleFlashlight() {
 }
 
 bool Session::needsFlashlight() const {
-	return me().hasFlashlight && !me().isFlashlightOn && !me().hasUsedFlashlight && m_plannedLights[currentCell()] == Light::Dark;
+	return me().hasFlashlight && !me().isFlashlightOn && !me().hasUsedFlashlight && !seesInDark() && m_plannedLights[currentCell()] == Light::Dark;
 }
 
 bool Session::isHidden() const {

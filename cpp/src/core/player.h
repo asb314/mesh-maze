@@ -94,6 +94,7 @@ struct Player {
 	bool hasMask = false;
 	bool isMaskOn = false;
 	double maskShare = 0;
+	bool areGogglesOn = false; // su batería es powerLeft: solo se gasta con ellas puestas
 	bool hasFlashlight = true;
 	bool isFlashlightOn = false;
 	bool hasUsedFlashlight = false;
@@ -105,6 +106,7 @@ struct Player {
 	double shotAge = 1e6;
 	double drawAge = 1e6;
 	bool isLeftNext = false; // con dos pistolas, si el próximo disparo es de la izquierda
+	bool isAiming = false;	 // está mirando de cerca
 	bool isKnifeAway = false; // ha lanzado el puñal y aún no ha usado otra arma: al recogerlo, vuelve a su mano
 
 	// Lo que tiene delante.

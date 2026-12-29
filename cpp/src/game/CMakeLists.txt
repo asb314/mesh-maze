@@ -22,6 +22,7 @@ add_program(mesh_maze "${CMAKE_SOURCE_DIR}/assets/mesh_maze.rc"
 	recording_library.cpp
 	replay_screens.cpp
 	save_screens.cpp
+	scope_view.cpp
 	score_screens.cpp
 	screens.cpp
 	versus_hud.cpp

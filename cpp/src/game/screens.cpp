@@ -1015,7 +1015,8 @@ void App::drawHelp() {
 		{"{push}", tr("Pull a lever, or push the wall in front of you: some are secret doors")},
 		{"{fire} · {weapon}", tr("With a weapon: shoot, and change it (or 5 to 9). The noise attracts guards")},
 		{"{throw}", tr("Throw the knife, if you have it in your hand, or a bottle: the guards go to see what broke")},
-		{"{mask}", tr("Put the gas mask on, or take it off: you can breathe in the gas, but you see worse")},
+		{"{zoom}", tr("Look closer or, with the precision rifle, through its telescopic sight")},
+		{"{mask} · {goggles}", tr("Gas mask and night vision goggles, once you have them: on and off")},
 		{"{map}", tr("Map of what you have seen. You can walk with it open")},
 		{"{hint}", tr("Hint: shows the way for 8 seconds and adds 15 to the clock")},
 		{"{view}", tr("See the walls as a mesh, solid or DOOM style")},
@@ -1026,7 +1027,7 @@ void App::drawHelp() {
 	for (const auto& [key, meaning] : lines) {
 		m_canvas.drawText(nameControls(key), 20, middle - 305, y, palette::kGold, Align::Right);
 		m_canvas.drawText(meaning, 20, middle - 278, y, palette::kText);
-		y += 25;
+		y += 23.5f;
 	}
 	m_canvas.drawText(tr("The keys below light up where there is a way: white if you have not crossed it, green if you have."), 18, middle, y + 6, palette::kTextDim, Align::Center);
 	m_canvas.drawText(tr("With gravity, stepping on a hatch drops you to the floor below. It only hurts in some mazes, from three floors up."), 18, middle, y + 33, palette::kTextDim, Align::Center);

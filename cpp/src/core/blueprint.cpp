@@ -114,7 +114,7 @@ std::vector<ItemPlan> placeItems(Blueprint blueprint, int weapons) {
 		for (const ItemKind kind : {ItemKind::Plasma, ItemKind::Launcher}) {
 			place(kind, 3 * kSafeSteps, kUnreachable - 1, true) || place(kind, 1, kUnreachable - 1, true);
 		}
-		for (const ItemKind kind : {ItemKind::DoubleShotgun, ItemKind::Pistols, ItemKind::Knife}) {
+		for (const ItemKind kind : {ItemKind::DoubleShotgun, ItemKind::Pistols, ItemKind::Knife, ItemKind::Rifle}) {
 			place(kind, 1, kUnreachable - 1, true);
 		}
 	}

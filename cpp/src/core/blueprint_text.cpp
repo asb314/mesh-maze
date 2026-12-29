@@ -69,7 +69,7 @@ constexpr const char* kLiftLegend = "# L like ^, but with a lift instead of a la
 constexpr const char* kGroundLegend = "# ground: . cool, ~ red hot: standing on it burns.\n";
 constexpr const char* kItemLegend = "# P a pistol, G a shotgun, ! a box of ammunition for both.\n";
 constexpr const char* kHeavyLegend = "# X an axe, Z a plasma rifle, J a rocket launcher. The ammunition is for these too, and a rocket brings down cracked walls.\n";
-constexpr const char* kHandLegend = "# p two pistols, one in each hand, n a knife, to stab or to throw, g a double-barreled shotgun. The ammunition is for these too.\n";
+constexpr const char* kHandLegend = "# p two pistols, one in each hand, n a knife, to stab or to throw, g a double-barreled shotgun, r a precision rifle with a telescopic sight. The ammunition is for these too.\n";
 constexpr const char* kBarrelLegend = "# O a barrel that explodes when someone shoots it.\n";
 constexpr const char* kSpiderLegend = "# spider 1: like guard 1, but the one drawn as 1 is a spider, with its little ones.\n";
 constexpr const char* kShooterLegend = "# shooter 1: like guard 1, but it throws balls of fire from afar.\n";
@@ -131,7 +131,7 @@ constexpr const char* kLandNames[] = {"meadow", "coast", "farm", "jungle", "snow
 static_assert(std::size(kLandNames) == kLandCount);
 constexpr const char* kFallsLegend = "# falls: with 'yes', falling three floors or more hurts.\n";
 constexpr const char* kCleverLegend = "# clever: with 'yes', the guards call each other and look for you when they lose you.\n";
-constexpr char kItemLetters[] = {'P', 'G', '!', 'O', 'R', 'I', 'N', 'M', '@', 'K', 'H', 'V', 'U', 'Q', 'X', 'Z', 'J', 'T', 'W', 'Y', 'w', 'm', 'k', 'p', 'n', 'g'}; // en el orden de ItemKind
+constexpr char kItemLetters[] = {'P', 'G', '!', 'O', 'R', 'I', 'N', 'M', '@', 'K', 'H', 'V', 'U', 'Q', 'X', 'Z', 'J', 'T', 'W', 'Y', 'w', 'm', 'k', 'p', 'n', 'g', 'r'}; // en el orden de ItemKind
 static_assert(std::size(kItemLetters) == kItemKindCount);
 constexpr const char* kGuardNames[] = {"guard", "spider", "shooter", "hunter", "boss", "wraith", "flyer"}; // en el de GuardKind
 static_assert(std::size(kGuardNames) == kGuardKindCount);
@@ -1497,7 +1497,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	const bool hasTeleports = std::any_of(blueprint.teleports.begin(), blueprint.teleports.end(), [](const TeleportPlan& pair) { return pair != TeleportPlan{}; });
 	text << (levers.empty() ? "" : kLeverLegend) << (timedLevers.empty() ? "" : kTimedLegend) << (targets.empty() ? "" : kTargetLegend) << (hasTeleports ? kTeleportLegend : "") << (blueprint.lifts.empty() ? "" : kLiftLegend) << (blueprint.hoists.empty() ? "" : kHoistLegend) << (blueprint.rafts.empty() ? "" : kRaftLegend) << (blueprint.hasFires() ? kGroundLegend : "") << (blueprint.hasFog() ? kFogLegend : "") << (blueprint.hasGas() ? kGasLegend : "") << (blueprint.hasWater() ? kWaterLegend : "") << (blueprint.hasToxicWater() || std::any_of(blueprint.waters.begin(), blueprint.waters.end(), isShallow) ? kPondLegend : "");
 	const auto hasAny = [&](std::initializer_list<ItemKind> kinds) { return std::any_of(kinds.begin(), kinds.end(), [&](ItemKind kind) { return blueprint.hasItem(kind); }); };
-	text << (hasAny({ItemKind::Pistol, ItemKind::Shotgun, ItemKind::Ammo}) ? kItemLegend : "") << (hasAny({ItemKind::Axe, ItemKind::Plasma, ItemKind::Launcher}) ? kHeavyLegend : "") << (hasAny({ItemKind::Pistols, ItemKind::Knife, ItemKind::DoubleShotgun}) ? kHandLegend : "") << (blueprint.hasItem(ItemKind::Barrel) ? kBarrelLegend : "");
+	text << (hasAny({ItemKind::Pistol, ItemKind::Shotgun, ItemKind::Ammo}) ? kItemLegend : "") << (hasAny({ItemKind::Axe, ItemKind::Plasma, ItemKind::Launcher}) ? kHeavyLegend : "") << (hasAny({ItemKind::Pistols, ItemKind::Knife, ItemKind::DoubleShotgun, ItemKind::Rifle}) ? kHandLegend : "") << (blueprint.hasItem(ItemKind::Barrel) ? kBarrelLegend : "");
 	text << (blueprint.hasItem(ItemKind::Friend) ? kFriendLegend : "") << (blueprint.hardFalls ? kFallsLegend : "") << (blueprint.cleverGuards ? kCleverLegend : "") << (blueprint.skill != Skill::Normal ? kSkillLegend : "") << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasAny({ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Plan}) ? kPowerLegend : "");
 	text << (hasAny({ItemKind::Medikit, ItemKind::Heart, ItemKind::Armor}) ? kMedicineLegend : "") << (hasAny({ItemKind::Suit, ItemKind::Strength}) ? kSuitLegend : "") << (blueprint.hasItem(ItemKind::Bottles) ? kBottleLegend : "") << (blueprint.hasItem(ItemKind::Fountain) ? kFountainLegend : "") << (blueprint.hasItem(ItemKind::Survivor) ? kSurvivorLegend : "") << (blueprint.hasItem(ItemKind::Camera) ? kCameraLegend : "") << (blueprint.hasItem(ItemKind::Mask) ? kMaskLegend : "") << (blueprint.hasItem(ItemKind::Cable) ? kCableLegend : "");
 	const bool hasSteps = std::count_if(maze.stairs.begin(), maze.stairs.end(), [](int way) { return way >= 0; }) > std::count(maze.ramps.begin(), maze.ramps.end(), true);

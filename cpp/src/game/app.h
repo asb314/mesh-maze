@@ -22,6 +22,7 @@
 #include "game/mask_view.h"
 #include "game/notice_board.h"
 #include "game/recording_library.h"
+#include "game/scope_view.h"
 #include "game/video_making.h"
 #include "game/wound_pulse.h"
 #include "net/company.h"
@@ -127,6 +128,8 @@ private:
 	void readTriggers();
 	void readSticks(double seconds);
 	double zoomFactor() const; // cuántas veces más cerca se ve ahora
+	bool holdsScope() const;   // lleva en la mano un arma con mira telescópica
+	void drawScope();
 	void look(double yaw, double pitch);
 	void captureMouse();
 	void zoomMap(double steps);
@@ -415,6 +418,7 @@ private:
 	Renderer m_renderer;
 	Canvas m_canvas;
 	MaskView m_mask;
+	ScopeView m_scope;
 	SoundPlayer m_sounds;
 	Progress m_progress;
 	LevelLibrary m_library;

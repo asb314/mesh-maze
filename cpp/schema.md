@@ -250,6 +250,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `recording_library.h` | `RecordingLibrary`: una carpeta de partidas, la de «Grabaciones» o la de las guardadas |
 | `hud.h` | marcador, teclas encendidas, barra de herramientas, armas y mira, y las etiquetas que señalan (`drawLabels`): la salida y los vigilantes, solo si se piden en las opciones, y las demás personas |
 | `mask_view.h` | `MaskView`: lo que tapa la careta antigás, vista desde dentro |
+| `scope_view.h` | `ScopeView`: la mira telescópica del rifle, con su cruz |
 | `downfall_view.h` | `DownfallView`: lo que ve quien acaba de morir: lo último que se dibujó, desde el suelo. A solas, la partida espera mientras tanto (`App::updateDownfall`) |
 | `wound_pulse.h` | `WoundPulse`: cuánta sangre se ve en los bordes y cuándo late el corazón, cuando solo queda uno |
 | `marks.h` | dónde va cada etiqueta (la salida, los vigilantes y las personas con las que se juega) y hacia dónde señala su flecha, sin que se tapen (`placeMark`, `spreadMarks`) |

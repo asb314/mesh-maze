@@ -62,7 +62,7 @@ void face(Session& session, int shooterCell, int victimCell) {
 
 void fire(Session& session, int who = 0) {
 	session.watch(who);
-	session.step({.fire = true}, kFrame);
+	session.step({.fire = true, .aim = true}, kFrame);
 }
 
 // Dispara hasta que caiga.
@@ -147,6 +147,7 @@ TEST_CASE("Las armas quitan según lo que pesan") {
 	CHECK(heartsLost(ItemKind::Medikit) == 1); // la pistola del principio
 	CHECK(heartsLost(ItemKind::Axe) == 2);
 	CHECK(heartsLost(ItemKind::Shotgun) == kDeadliestShot);
+	CHECK(heartsLost(ItemKind::Rifle) == kDeadliestShot); // ni con el rifle cae nadie de un tiro
 }
 
 TEST_CASE("Caer por su culpa cuesta un punto") {

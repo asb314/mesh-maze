@@ -513,6 +513,7 @@ void Renderer::setLights(const ShaderProgram& program, const Scene& scene, bool 
 	program.set("flashlightAim", toFloat(aim[0]), toFloat(aim[1]), toFloat(aim[2]), toFloat(scene.flashlight));
 	program.set("flash", toFloat(scene.flash));
 	program.set("nightVision", toFloat(scene.nightVision));
+	program.set("scope", toFloat(scene.scope));
 	program.set("power", toFloat(scene.power));
 	std::vector<float> guards;
 	for (const auto& [position, strength] : scene.guardLights) {
@@ -706,7 +707,7 @@ void Renderer::drawGuides(const Scene& scene, const Matrix& matrix, const Viewpo
 		program->setMatrix("viewProjection", matrix.data());
 		program->set("viewport", static_cast<float>(view.width), static_cast<float>(view.height));
 		program->set("focus", static_cast<float>(scene.focus * scene.camera.zoom)); // lo que se acerca, se ve como si estuviera más cerca
-		program->set("fade", static_cast<float>(scene.fade));
+		program->set("fade", static_cast<float>(scene.fade * (1 - 0.8 * scene.scope))); // lo que en las paredes hace fadeLight
 		program->set("isRound", program == &m_pointProgram ? 1 : 0);
 		setLights(*program, scene, hasFog);
 	}
@@ -880,6 +881,7 @@ void Renderer::draw(const Scene& scene, const Viewport& place, float lineScale) 
 	m_screenProgram.set("glowStrength", hasGlow ? kGlowStrength : 0.0f);
 	m_screenProgram.set("dizziness", scene.walls ? static_cast<float>(scene.dizziness) : 0.0f); // en los mapas, tampoco
 	m_screenProgram.set("canSway", m_quality.canSway ? 1 : 0);
+	m_screenProgram.set("goggles", scene.walls ? static_cast<float>(scene.goggles) : 0.0f);
 	m_screenProgram.set("wound", scene.walls ? static_cast<float>(scene.wound) : 0.0f);
 	m_screenProgram.set("blackout", scene.walls ? static_cast<float>(scene.blackout) : 0.0f);
 	m_screenProgram.set("time", static_cast<float>(scene.time));

@@ -39,13 +39,19 @@ void drawSight(Canvas& canvas, const Session& session, Weapon weapon, const Came
 		canvas.fillRect({rect.x - kEdge, rect.y - kEdge, width + 2 * kEdge, height + 2 * kEdge}, {0, 0, 0, 0.55f}, kEdge);
 		canvas.fillRect(rect, ink);
 	};
-	paint(0, 0, 3, 3, color);
 	const WeaponTraits& traits = traitsOf(weapon);
+	const bool isScoped = traits.hasScope && session.isAiming(); // tiene la suya: ScopeView
+	if (!isScoped) {
+		paint(0, 0, 3, 3, color);
+	}
 	const double halfFan = traits.spread * (traits.pellets - 1) / 2;
 	const auto spanOf = [&](double angle) { return static_cast<float>(std::tan(angle) / halfViewOf(camera) * Canvas::kHeight / 2); };
 	const float reach = spanOf(halfFan);
-	const float gap = std::max(12.0f, spanOf(traits.sway)); // con dos pistolas, más abierto: es lo que se desvían
+	const float gap = std::max(12.0f, spanOf(session.swayOf(weapon))); // con dos pistolas, más abierto: es lo que se desvían
 	for (const float side : {-1.0f, 1.0f}) {
+		if (isScoped) {
+			break;
+		}
 		if (reach > 0) {
 			paint(side * (reach + kick), 0, 2.5f, 44, color);
 			paint(side * (reach + kick - 5), -21, 10, 2.5f, color);
@@ -364,9 +370,10 @@ void drawEscapeAlarm(Canvas& canvas, const Session& session) {
 	}
 }
 
-// Una casilla con lo que lleva el jugador: el dibujo y una barra que se vacía o se llena.
-void drawGauge(Canvas& canvas, float top, ItemKind kind, double part) {
-	const Rgba& color = palette::kItems[static_cast<int>(kind)];
+// Una casilla con lo que lleva el jugador: el dibujo y una barra que se vacía o se llena. Lo que tiene guardado, apagado.
+void drawGauge(Canvas& canvas, float top, ItemKind kind, double part, bool isAside = false) {
+	Rgba color = palette::kItems[static_cast<int>(kind)];
+	color.a = isAside ? 0.4f : 1;
 	canvas.fillRect({14, top, 150, 34}, palette::kPanel, 10);
 	drawItemIcon(canvas, 22, top + 17, kind, color, 0.9f);
 	canvas.fillRect({58, top + 13, 94, 8}, palette::kButton, 4);
@@ -375,7 +382,7 @@ void drawGauge(Canvas& canvas, float top, ItemKind kind, double part) {
 
 // Los poderes, con lo que les queda; el amigo, con lo que lleva recargado; y las personas rescatadas.
 void drawPowers(Canvas& canvas, const Session& session) {
-	const Rgba veils[] = {{0.55f, 0.65f, 1.0f, 0.13f}, {0.05f, 0.8f, 0.2f, 0.16f}, {1.0f, 0.6f, 0.2f, 0.09f}, {0.8f, 0.15f, 1.0f, 0.11f}}; // en el orden de Power
+	const Rgba veils[] = {{0.55f, 0.65f, 1.0f, 0.13f}, {0, 0, 0, 0}, {1.0f, 0.6f, 0.2f, 0.09f}, {0.8f, 0.15f, 1.0f, 0.11f}}; // en el orden de Power; las gafas ya lo ponen todo verde (kScreenFragment)
 	const ItemKind kinds[] = {ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Suit, ItemKind::Strength};
 	static_assert(std::size(veils) == kPowerCount && std::size(kinds) == kPowerCount);
 	float top = 78;
@@ -388,7 +395,7 @@ void drawPowers(Canvas& canvas, const Session& session) {
 		if (left > 4 || std::fmod(left, 0.5) > 0.2) {
 			canvas.fillRect({0, 0, canvas.width(), Canvas::kHeight}, veils[i]);
 		}
-		drawGauge(canvas, top, kinds[i], left / kPowerSeconds[i]);
+		drawGauge(canvas, top, kinds[i], left / kPowerSeconds[i], kinds[i] == ItemKind::NightVision && !session.seesInDark());
 		top += 40;
 	}
 	if (session.hasCompanion()) {
@@ -620,11 +627,11 @@ void drawKeyLights(Canvas& canvas, const Session& session, const std::vector<int
 	}
 }
 
-std::array<std::string, 5> toolLabels(const ControlNames& names) {
-	return {names.of(Action::Light), names.of(Action::Map), names.of(Action::Hint), names.of(Action::View), names.of(Action::Mask)};
+std::array<std::string, 6> toolLabels(const ControlNames& names) {
+	return {names.of(Action::Light), names.of(Action::Map), names.of(Action::Hint), names.of(Action::View), names.of(Action::Mask), names.of(Action::Goggles)};
 }
 
-void drawTools(Canvas& canvas, const Session& session, WallView view, const std::array<std::string, 5>& labels) {
+void drawTools(Canvas& canvas, const Session& session, WallView view, const std::array<std::string, 6>& labels) {
 	std::vector<int> tools = {0, 1, 2, 3};
 	if (session.isArena()) {
 		std::erase(tools, 2); // no hay a dónde señalar
@@ -632,14 +639,17 @@ void drawTools(Canvas& canvas, const Session& session, WallView view, const std:
 	if (session.hasMask() || session.blueprint().hasItem(ItemKind::Mask)) { // la careta, solo donde la hay
 		tools.push_back(4);
 	}
+	if (session.hasPower(Power::NightVision) || session.blueprint().hasItem(ItemKind::NightVision)) { // y las gafas
+		tools.push_back(5);
+	}
 	const auto count = static_cast<int>(tools.size());
-	const float size = count == 5 ? 43.0f : 46.0f; // con cinco, algo más estrechas: en una ventana pequeña no cabrían
+	const float size = count > 5 ? 36.0f : count == 5 ? 43.0f : 46.0f; // con cinco o seis, más estrechas: en una ventana pequeña no cabrían
 	const float step = size + 5;
 	const float width = static_cast<float>(count) * step + 7;
 	const float left = canvas.width() - 14 - width;
 	const float top = Canvas::kHeight - 66;
 	canvas.fillRect({left, top, width, 60}, palette::kPanel, 12);
-	const bool isOn[] = {session.isFlashlightOn(), false, session.isHintVisible(), false, session.isMaskOn()};
+	const bool isOn[] = {session.isFlashlightOn(), false, session.isHintVisible(), false, session.isMaskOn(), session.seesInDark()};
 	for (int place = 0; place < count; ++place) {
 		const int i = tools[place];
 		const Rect slot = {left + 6 + static_cast<float>(place) * step, top + 6, size, 48};
@@ -678,6 +688,17 @@ void drawTools(Canvas& canvas, const Session& session, WallView view, const std:
 			paint(24, 9, 7, 7, hole, 3.5f);
 			paint(18, 18, 10, 9, body, 2.5f);
 			paint(20, 22, 6, 1.5f, hole);
+		} else if (i == 5) {
+			// La cinta, los dos tubos y sus cristales. Sin batería, o hasta que las encuentre, apagadas.
+			Rgba body = ink;
+			body.a = session.hasPower(Power::NightVision) ? 1 : 0.22f;
+			const Rgba& hole = isOn[i] ? palette::kGold : palette::kButton;
+			paint(7, 9, 32, 4, body, 2);
+			for (const float side : {10.0f, 24.0f}) {
+				paint(side, 7, 12, 17, body, 4);
+				paint(side + 2.5f, 13.5f, 7, 7, hole, 3.5f);
+			}
+			paint(20, 12, 6, 4, body);
 		} else {
 			// Una pared, como se ve ahora: a rayas, de ladrillo o en perspectiva.
 			paint(10, 6, 26, 20, ink, 2);

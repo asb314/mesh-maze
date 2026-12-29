@@ -1,4 +1,4 @@
-// El puñal, que también se lanza, las dos pistolas y la escopeta doble.
+// El puñal, que también se lanza, las dos pistolas, la escopeta doble y el rifle de precisión.
 #include "bot.h"
 #include "core/arena.h"
 #include "core/blueprint_text.h"
@@ -19,6 +19,7 @@ namespace {
 constexpr double kFrame = 1.0 / 120;
 constexpr double kPi = std::numbers::pi;
 constexpr PlayerInput kFire = {.fire = true};
+constexpr PlayerInput kScopedFire = {.fire = true, .aim = true};
 
 // Un pasillo recto hacia el este, con lo que se diga al lado del inicio y vigilantes quietos en esas celdas. La salida, al sur del inicio:
 // así se puede ir hasta el fondo a recoger lo que se ha lanzado.
@@ -303,6 +304,7 @@ TEST_CASE("En una arena no se llenan los suelos de puñales") {
 	CHECK(plan.hasItem(ItemKind::Knife));
 	CHECK(plan.hasItem(ItemKind::Pistols));
 	CHECK(plan.hasItem(ItemKind::DoubleShotgun));
+	CHECK(plan.hasItem(ItemKind::Rifle));
 	const auto pedestal = std::find_if(plan.items.begin(), plan.items.end(), [](const ItemPlan& item) { return item.kind == ItemKind::Knife; });
 	Session session(plan, 2, {.mode = PartyMode::Versus});
 	for (int time = 0; time < 6; ++time) {
@@ -376,11 +378,113 @@ TEST_CASE("La escopeta doble gasta dos cartuchos, tumba a una araña de un tiro 
 	CHECK(countEvents(session, GameEvent::GunEmpty) > 0);
 }
 
-TEST_CASE("Las tres se escriben en el fichero, y una grabación repite cómo se lanzó el puñal") {
+TEST_CASE("Mirando por la mira, el rifle no falla ni de lejos, y con un tiro basta. Sin ella, se desvía") {
+	for (const bool isAiming : {false, true}) {
+		CAPTURE(isAiming);
+		Blueprint plan = createRange({ItemKind::Rifle}, {14});
+		plan.lights.assign(plan.lights.size(), Light::Dark);
+		Session session(plan);
+		walkTo(session, 1.5);
+		REQUIRE(session.weapon() == Weapon::Rifle);
+		run(session, {.aim = isAiming}, 0.5);
+		CHECK(session.isAiming() == isAiming);
+		CHECK((session.swayOf(Weapon::Rifle) == 0) == isAiming);
+		CHECK(session.isOnTarget() == isAiming); // y la cruz lo dice
+		session.takeEvents();
+		session.step(isAiming ? kScopedFire : kFire, kFrame);
+		CHECK(countEvents(session, GameEvent::RifleFired) == 1);
+		CHECK(session.guards()[0].isAlive() == !isAiming);
+	}
+
+	// También a quien ya viene.
+	Session awake(createRange({ItemKind::Rifle}, {6}));
+	walkTo(awake, 1.5);
+	for (int frame = 0; frame < 240 && awake.guards()[0].isUnready(); ++frame) {
+		awake.step({.aim = true}, kFrame);
+	}
+	REQUIRE_FALSE(awake.guards()[0].isUnready());
+	awake.step(kScopedFire, kFrame);
+	CHECK_FALSE(awake.guards()[0].isAlive());
+	CHECK(traitsOf(Weapon::Pistols).sway > 0); // y a las demás armas, mirar de cerca no les quita lo que se desvían
+	CHECK(awake.swayOf(Weapon::Pistols) == traitsOf(Weapon::Pistols).sway);
+}
+
+TEST_CASE("El rifle tarda en cargarse, lleva cinco balas y se oye desde muy lejos") {
+	Blueprint plan = createRange({ItemKind::Rifle}, {}, 24);
+	Session session(plan);
+	walkTo(session, 1.5);
+	wait(session, 0.5);
+	session.takeEvents();
+	run(session, kScopedFire, 1.4);
+	CHECK(countEvents(session, GameEvent::RifleFired) == 1);
+	run(session, kScopedFire, 1.5 * 5);
+	CHECK(session.ammoOf(Weapon::Rifle) == 0);
+	CHECK(countEvents(session, GameEvent::GunEmpty) > 0);
+
+	for (const int cell : {18, 23}) {
+		Blueprint far = createRange({ItemKind::Rifle}, {cell}, 24);
+		far.lights.assign(far.lights.size(), Light::Dark);
+		Session heard(far);
+		walkTo(heard, 1.5);
+		lookAlong(heard, -kPi / 2);
+		wait(heard, 0.5);
+		heard.step(kFire, kFrame);
+		wait(heard, 0.2);
+		CHECK(heard.guards()[0].isSearching() == (cell == 18));
+	}
+}
+
+TEST_CASE("Si juegan juntas, un tiro de rifle le quita a otra persona dos corazones de tres") {
+	Session session(createRange({ItemKind::Rifle}, {}), 2, {.hasFriendlyFire = true});
+	session.watch(1);
+	session.placeAt({12.5, 0.5, 0.5}, {-kPi / 2, 0}, true);
+	session.watch(0);
+	walkTo(session, 1.5);
+	wait(session, 4); // que se acabe la tregua del principio
+	REQUIRE(session.player(1).hearts == kHearts);
+	session.step(kScopedFire, kFrame);
+	CHECK(session.player(1).hearts == kHearts - 2);
+}
+
+TEST_CASE("La mira se guarda en la grabación, y las teclas del rifle son las del plasma") {
+	Blueprint plan = createRange({}, {13});
+	plan.items = {{ItemKind::Plasma, 1}, {ItemKind::Rifle, 2}};
+	plan.lights.assign(plan.lights.size(), Light::Dark);
+	Recording recording;
+	recording.blueprint = plan;
+	Session session(plan);
+	const auto give = [&](const Order& order, int times = 1) {
+		for (int time = 0; time < times; ++time) {
+			recording.add(order);
+			giveOrder(session, order);
+		}
+	};
+	Look turn = {kPi / 2 - session.look().yaw, 0};
+	give(turnOrder(turn));
+	give(stepOrder({1}), 160);
+	CHECK(session.weaponOfKey(static_cast<int>(Weapon::Plasma)) == (session.weapon() == Weapon::Rifle ? Weapon::Plasma : Weapon::Rifle));
+	give({Order::Kind::Weapon, static_cast<int>(Weapon::Rifle) + 1});
+	give(stepOrder({.aim = true}), 90);
+	give(stepOrder(kScopedFire));
+	REQUIRE_FALSE(session.guards()[0].isAlive());
+	const std::optional<Recording> read = Recording::fromText(recording.toText());
+	REQUIRE(read);
+	CHECK(read->orders == recording.orders);
+	Session again(read->blueprint);
+	for (const Order& order : read->orders) {
+		for (int time = 0; time < std::max(1, order.times); ++time) {
+			REQUIRE(giveOrder(again, order));
+		}
+	}
+	CHECK(again.isAiming());
+	CHECK_FALSE(again.guards()[0].isAlive());
+}
+
+TEST_CASE("Las cuatro se escriben en el fichero, y una grabación repite cómo se lanzó el puñal") {
 	Blueprint plan = createRange({}, {});
-	plan.items = {{ItemKind::Pistols, 1}, {ItemKind::Knife, 2}, {ItemKind::DoubleShotgun, 3}};
+	plan.items = {{ItemKind::Pistols, 1}, {ItemKind::Knife, 2}, {ItemKind::DoubleShotgun, 3}, {ItemKind::Rifle, 4}};
 	const std::string text = writeBlueprint(plan);
-	CHECK(text.find("|S   p   n   g ") != std::string::npos);
+	CHECK(text.find("|S   p   n   g   r ") != std::string::npos);
 	std::string error;
 	const std::optional<Blueprint> copy = readBlueprint(text, error);
 	CAPTURE(error);

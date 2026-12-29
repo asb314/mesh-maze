@@ -8,8 +8,8 @@
 namespace meshmaze {
 
 // Las armas. Cuál es cada una lo dice kTraits, en weapon.cpp.
-enum class Weapon { Pistol, Shotgun, Axe, Plasma, Launcher, Pistols, Knife, DoubleShotgun };
-inline constexpr int kWeaponCount = 8;
+enum class Weapon { Pistol, Shotgun, Axe, Plasma, Launcher, Pistols, Knife, DoubleShotgun, Rifle };
+inline constexpr int kWeaponCount = 9;
 const char* nameWeapon(Weapon weapon); // en el idioma del jugador
 
 struct WeaponTraits {
@@ -26,6 +26,7 @@ struct WeaponTraits {
 	int box = 0;		 // y los que da para ella una caja
 	double reach = 0;	 // hasta dónde llega un golpe, en celdas; con 0, es un arma de fuego
 	double speed = 0;	 // las celdas por segundo a las que vuela lo que lanza (missile.h); con 0, da al instante
+	bool hasScope = false; // lleva una mira telescópica: mirando por ella, no se desvía
 
 	bool needsAmmo() const { return loaded > 0; }
 };
@@ -40,9 +41,9 @@ const WeaponTraits& traitsOf(Weapon weapon);
 enum class ItemKind {
 	Pistol, Shotgun, Ammo, Barrel, Idol, Invisibility, NightVision, Plan, Friend, Medikit, Heart, Armor, Suit, Strength,
 	Axe, Plasma, Launcher, Bottles, Fountain, Survivor, Camera, Mask, Cable,
-	Pistols, Knife, DoubleShotgun,
+	Pistols, Knife, DoubleShotgun, Rifle,
 };
-inline constexpr int kItemKindCount = 26;
+inline constexpr int kItemKindCount = 27;
 ItemKind itemOf(Weapon weapon);
 std::optional<Weapon> weaponOf(ItemKind kind); // vacío si no es un arma
 inline bool isWeapon(ItemKind kind) {

@@ -150,6 +150,7 @@ public:
 	void toggleFlashlight();
 	// Se pone o se quita la careta, si la tiene.
 	void toggleMask();
+	void toggleGoggles();
 	// Coge la siguiente de las armas que tenga o, con -1, la anterior. Para disparar, PlayerInput::fire.
 	void changeWeapon(int step = 1);
 	// Coge esa, si la tiene.
@@ -219,6 +220,9 @@ public:
 	bool isByGas() const;
 	bool hasMask() const { return me().hasMask; }
 	bool isMaskOn() const { return me().isMaskOn; }
+	bool seesInDark() const { return hasPower(Power::NightVision) && me().areGogglesOn; } // lleva puestas las gafas, y les queda batería
+	bool isAiming() const { return me().isAiming; }
+	double swayOf(Weapon weapon) const; // lo que se desvía ahora mismo
 	double maskShare() const { return me().maskShare; }
 	// ¿Está bajo el agua? Y el aire que le queda, de 0 a 1. Sin aire va perdiendo corazones.
 	bool isInWater() const { return isDeep(m_now.waters[me().cell]); }

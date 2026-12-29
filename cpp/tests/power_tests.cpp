@@ -2,6 +2,7 @@
 #include "core/blueprint_text.h"
 #include "core/difficulty.h"
 #include "core/power.h"
+#include "core/recording.h"
 
 #include <doctest/doctest.h>
 
@@ -59,6 +60,76 @@ TEST_CASE("Invisible, pero si se topa con un vigilante lo atrapa") {
 	Session session(plan);
 	Bot(session).goTo(5);
 	CHECK(session.timesCaught() == 1);
+}
+
+TEST_CASE("Las gafas se ponen solas al cogerlas. Quitadas no gastan batería, y otras la llenan") {
+	Blueprint plan = createCorridor(ItemKind::NightVision);
+	plan.items.push_back({ItemKind::NightVision, 3});
+	std::fill(plan.lights.begin(), plan.lights.end(), Light::Dark);
+	Session session(plan);
+	const double full = kPowerSeconds[static_cast<int>(Power::NightVision)];
+	session.toggleGoggles(); // sin ellas no pasa nada
+	CHECK(session.takeEvents().empty());
+	REQUIRE(Bot(session).goTo(1));
+	CHECK(session.seesInDark());
+	CHECK_FALSE(session.needsFlashlight());
+	wait(session, 10);
+	const double left = session.powerLeft(Power::NightVision);
+	CHECK(left < full - 9.9);
+
+	session.takeEvents();
+	REQUIRE(giveOrder(session, {Order::Kind::Goggles}));
+	CHECK_FALSE(session.seesInDark());
+	CHECK(session.hasPower(Power::NightVision)); // las sigue llevando
+	CHECK(session.needsFlashlight());
+	const std::vector<GameEvent> events = session.takeEvents();
+	CHECK(std::count(events.begin(), events.end(), GameEvent::GogglesMoved) == 1);
+	wait(session, full);
+	CHECK(session.powerLeft(Power::NightVision) == left);
+
+	REQUIRE(giveOrder(session, {Order::Kind::Goggles}));
+	CHECK(session.seesInDark());
+	wait(session, 1);
+	CHECK(session.powerLeft(Power::NightVision) < left);
+	giveOrder(session, {Order::Kind::Goggles});
+	REQUIRE(Bot(session).goTo(3));
+	CHECK(session.seesInDark()); // las nuevas también se ponen solas
+	CHECK(session.powerLeft(Power::NightVision) > left);
+	wait(session, full + 1);
+	CHECK_FALSE(session.seesInDark());
+	session.takeEvents();
+	session.toggleGoggles(); // y sin batería ya no se encienden
+	CHECK(session.takeEvents().empty());
+}
+
+TEST_CASE("Quitarse las gafas se graba con la partida") {
+	const Blueprint plan = createCorridor(ItemKind::NightVision);
+	Session session(plan);
+	Recording recording;
+	recording.blueprint = plan;
+	const auto give = [&](const Order& order, int times = 1) {
+		for (int time = 0; time < times; ++time) {
+			giveOrder(session, order);
+			recording.add(order);
+		}
+	};
+	Look turn = {std::numbers::pi / 2 - session.look().yaw, 0};
+	give(turnOrder(turn));
+	give(stepOrder({1}), 120);
+	REQUIRE(session.seesInDark());
+	give({Order::Kind::Goggles});
+	give(stepOrder({}), 60);
+	const std::optional<Recording> read = Recording::fromText(recording.toText());
+	REQUIRE(read);
+	CHECK(read->orders == recording.orders);
+	Session again(read->blueprint);
+	for (const Order& order : read->orders) {
+		for (int time = 0; time < std::max(1, order.times); ++time) {
+			REQUIRE(giveOrder(again, order));
+		}
+	}
+	CHECK_FALSE(again.seesInDark());
+	CHECK(again.powerLeft(Power::NightVision) == session.powerLeft(Power::NightVision));
 }
 
 TEST_CASE("Con la visión nocturna se descubre lo que está a oscuras, y nadie lo ve") {

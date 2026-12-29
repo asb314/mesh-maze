@@ -33,6 +33,7 @@ namespace meshmaze {
 namespace {
 
 constexpr double kZoom = 3;			  // cuánto se acerca la vista con el botón derecho
+constexpr double kScopeZoom = 6;	  // y por la mira del rifle
 constexpr double kZoomSeconds = 0.15; // y lo que tarda
 constexpr double kStickTurn = 2.8;	  // y con la palanca a tope, con la velocidad en 5
 
@@ -553,6 +554,7 @@ void App::playEvents(double seconds) {
 		case GameEvent::PlasmaFired:
 		case GameEvent::RocketFired:
 		case GameEvent::DoubleShotgunFired:
+		case GameEvent::RifleFired:
 		case GameEvent::KnifeLanded:
 		case GameEvent::KnifeStuck:
 		case GameEvent::BottleThrown:
@@ -725,6 +727,9 @@ void App::playEvents(double seconds) {
 		case GameEvent::MaskMoved:
 			m_sounds.play(Sound::Mask);
 			break;
+		case GameEvent::GogglesMoved:
+			m_sounds.play(Sound::Goggles);
+			break;
 		case GameEvent::GasBreathed:
 			m_sounds.play(Sound::Cough);
 			break;
@@ -876,6 +881,9 @@ void App::playRecordings(const std::vector<GameEvent>& events, double seconds) {
 	}
 	if (has({GameEvent::DoubleShotgunFired})) {
 		m_sounds.playRecording("shotgun_double", kOwn); // también se oye cómo se recarga
+	}
+	if (has({GameEvent::RifleFired})) {
+		m_sounds.playRecording("rifle", kOwn); // y cómo se carga el cerrojo
 	}
 	if (has({GameEvent::PlasmaFired})) {
 		m_sounds.playRecording("plasma", kOwn);
@@ -1256,6 +1264,11 @@ void App::start(Action action) {
 			command({Order::Kind::Mask});
 		}
 		break;
+	case Action::Goggles:
+		if (isInControl()) {
+			command({Order::Kind::Goggles});
+		}
+		break;
 	case Action::Weapon:
 		changeWeapon();
 		break;
@@ -1315,7 +1328,7 @@ void App::typeCode(SDL_Keycode key) {
 			changeView(-1);
 		} else if (action == Action::Weapon) {
 			changeWeapon(-1);
-		} else if (action == Action::Light || action == Action::Mask || action == Action::Map) {
+		} else if (action == Action::Light || action == Action::Mask || action == Action::Goggles || action == Action::Map) {
 			start(*action); // otra vez, y queda como estaba
 		}
 	}
@@ -1479,7 +1492,11 @@ void App::look(double yaw, double pitch) {
 }
 
 double App::zoomFactor() const {
-	return 1 + (kZoom - 1) * m_zoom * m_zoom * (3 - 2 * m_zoom); // arranca y para con suavidad
+	return 1 + ((holdsScope() ? kScopeZoom : kZoom) - 1) * m_zoom * m_zoom * (3 - 2 * m_zoom); // arranca y para con suavidad
+}
+
+bool App::holdsScope() const {
+	return m_session && m_session->weapon() && traitsOf(*m_session->weapon()).hasScope;
 }
 
 // Cada paso positivo acerca el mapa un 12 %.
@@ -1590,6 +1607,7 @@ PlayerInput App::readInput() const {
 	input.forward = std::clamp(input.forward - stick.y, -1.0, 1.0);
 	input.right = std::clamp(input.right + stick.x, -1.0, 1.0);
 	input.fire = m_isFirePending || isDoing(m_held, m_progress.settings.controls, Action::Fire);
+	input.aim = isDoing(m_held, m_progress.settings.controls, Action::Zoom);
 	return input;
 }
 
@@ -1626,7 +1644,8 @@ void App::play(double seconds) {
 	if (isMenuScreen() && (!isInCompany() || isLeftAlone())) { // en compañía no se para nunca, salvo que ya se hayan ido todas
 		return;
 	}
-	const bool isClosing = m_screen == Screen::Playing && isDoing(m_held, m_progress.settings.controls, Action::Zoom);
+	// En una grabación, también cuando miraba de cerca quien jugaba.
+	const bool isClosing = m_screen == Screen::Playing && (isDoing(m_held, m_progress.settings.controls, Action::Zoom) || (m_replay && m_session->isAiming()));
 	m_zoom = std::clamp(m_zoom + (isClosing ? 1 : -1) * seconds / kZoomSeconds, 0.0, 1.0);
 
 	if (m_replay) {
@@ -1761,6 +1780,7 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 		}
 		scene.camera.look = shownLook();
 		scene.camera.zoom = zoomFactor() * std::tan(kFieldOfView / 2) / std::tan(m_progress.settings.fieldOfView * std::numbers::pi / 360);
+		scene.scope = holdsScope() ? m_zoom : 0;
 		for (Figure& figure : scene.figures) {
 			figure.stance.position[1] -= figure.kind == FigureKind::Held ? 0.8 * m_zoom : 0; // el arma se baja, para que no tape
 		}
@@ -1824,8 +1844,19 @@ void App::turnArrow(const std::vector<int>& way) {
 	m_arrow = length(m_arrow) == 0 || size < 0.1 ? aim : turned * (1 / size);
 }
 
+// La mira del rifle, si está mirando por ella: roja cuando el tiro va a dar, y apagada sin balas.
+void App::drawScope() {
+	if (!holdsScope()) {
+		return;
+	}
+	const Rgba color = !m_session->isLoaded(*m_session->weapon()) ? palette::kTextOff : m_session->isOnTarget() ? palette::kRed : palette::kText;
+	const double kick = std::max(0.0, 1 - m_session->secondsSinceShot() / 0.35);
+	m_scope.draw(m_canvas, static_cast<float>(m_zoom), static_cast<float>(kick * kick), color);
+}
+
 // Lo que se ve encima del laberinto mientras se juega.
 void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
+	drawScope();
 	m_mask.draw(m_canvas, static_cast<float>(m_session->maskShare()), m_time);
 	drawJumpFlash(m_canvas, *m_session, m_progress.settings.softFlashes);
 	drawHeat(m_canvas, *m_session);

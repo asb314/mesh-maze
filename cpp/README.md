@@ -21,14 +21,15 @@ crystals and beating the target time. They can be won in different runs.
 | Mouse or arrows | right stick | look around |
 | `E` | right stick, pressed in | pull a [lever](#levers), or push the wall in front of you: some are [secret doors](#secret-doors) |
 | Left button or `Ctrl` | `RT` | shoot, once you find a [weapon](#weapons) |
-| Right button or `Z`, held | D-pad up, held | look closer: things look three times nearer, and you aim more slowly. For what is far away, like a [camera](#security-cameras) |
-| `Q` or the wheel | `LT` | change weapon; `5` to `9` pick one: pistol, shotgun, axe, plasma rifle and rocket launcher. The first three, pressed again, pick the two pistols, the double shotgun and the knife |
+| Right button or `Z`, held | D-pad up, held | look closer: things look three times nearer, and you aim more slowly. For what is far away, like a [camera](#security-cameras). With the [precision rifle](#the-precision-rifle), through its telescopic sight |
+| `Q` or the wheel | `LT` | change weapon; `5` to `9` pick one: pistol, shotgun, axe, plasma rifle and rocket launcher. The first four, pressed again, pick the two pistols, the double shotgun, the knife and the precision rifle |
 | `R` | left stick, pressed in | throw the [knife](#the-knife), if it is in your hand, or a [bottle](#bottles), if you have any |
 | `F` or `1` | `RB` | flashlight, on and off |
 | `Tab` or `2` | `LB` | [map](#the-map) of what you have seen; you can keep walking with it open |
 | `H` or `3` | `Y` | hint: shows the way for 8 seconds and adds 15 to the clock |
 | `V` or `4` | `X` | change how you see the walls: as a mesh, solid or DOOM style |
 | `X` | D-pad down | [gas mask](#toxic-gas), on and off, once you have one |
+| `N` | `Back` | [night vision goggles](#powers), on and off, once you have them |
 | `Esc` | `Start` | pause |
 | `F2` | | save the game (also in the pause menu) |
 | `F3` | | load a [saved game](#saved-games) |
@@ -37,7 +38,7 @@ crystals and beating the target time. They can be won in different runs.
 These are the usual ones: you can [change them](#changing-the-controls).
 
 The four tools are in the bar at the bottom right, in the order of their numbers, and it shows which ones are on. The gas mask
-is the fifth one, only in the levels where there is gas, and it is dim until you find it.
+and the night vision goggles come after them, only in the levels where there are any, and they are dim until you find them.
 Each has one key and there is no menu to open: you use them without taking your hand off `W` `A` `S` `D`.
 
 The gamepad letters are the Xbox ones. Any gamepad that SDL recognizes will do; you can plug it in with the
@@ -72,7 +73,7 @@ A few are [stairs or ramps](#stairs-and-ramps), which you just walk up and down.
 
 ### Changing the controls
 
-"Options" → "Controls" lists the sixteen things you can do, each with its key and its gamepad button. Choose one and press the new
+"Options" → "Controls" lists the seventeen things you can do, each with its key and its gamepad button. Choose one and press the new
 one: any key, a mouse button or, in the gamepad column, any button or trigger.
 
 - If the new one was already taken, the two are swapped, so nothing is ever left without a key.
@@ -316,7 +317,7 @@ You get a different one each time. You choose the difficulty:
 Except in the easy ones, there are also doors without a key, two or three for each guard, spider or locked door, and
 from one to three secret doors. Gravity and long corridors are left to chance and, except in the easy ones, so are
 the dark areas: half of the mazes have them. Where there are guards or spiders, chance also decides whether there
-are no weapons, only a pistol, a shotgun too, or all eight; with weapons come [barrels that
+are no weapons, only a pistol, a shotgun too, or all nine; with weapons come [barrels that
 explode](#barrels-and-cracked-walls), and one of the secret doors is a cracked wall. The times are the median of a
 simulated player who does not know the maze: the shortest and the longest runs are quite far from it. Chance also
 decides how many of the locked doors open with a [lever](#levers) instead of a key, how many of the levers are [timed](#timed-doors), how many doors open when you shoot a [target](#targets), whether the [lamps fail](#failing-lamps) and, except in the easy ones, how
@@ -433,7 +434,7 @@ What is for everybody and what is not:
 - Keys, levers, targets, doors, crystals, the idol, the map, the hint and the clock are for everybody. So is the friend, if there is one.
 - Hearts, weapons, powers, the flashlight, the gas mask and bottles are for each one. What you pick up is still there for the others.
 - You can hurt each other, as in DOOM. A shot takes one heart, or two if it is a strong one: a shotgun up close, a rocket next to you, the
-  strength power. Then there is a second of truce. Whoever loses the last heart goes back to the start. Nobody can be hurt at the start, nor
+  precision rifle, the strength power. Then there is a second of truce. Whoever loses the last heart goes back to the start. Nobody can be hurt at the start, nor
   while waiting at the exit. The aim, which forgives a little with guards, does not with people: you only hit them if you point at them.
   Whoever creates the game can turn it off with "Friendly fire", where they see who has joined. Barrels hurt everybody all the same.
 - If a guard catches you, only you go back to the start. The others see you [fall](#low-health-and-falling).
@@ -821,7 +822,7 @@ floor 2
   line, the game works them out from the distance.
 - `I` invisibility, `N` night vision and `M` a map of the level: the [powers](#powers).
 - `K` a medikit, `H` an extra heart, `V` an armor, `U` a protective suit and `Q` strength: [what helps you](#medikits-armor-and-strength).
-- `p` two pistols, one in each hand, `n` a [knife](#the-knife), `g` a double shotgun
+- `p` two pistols, one in each hand, `n` a [knife](#the-knife), `g` a double shotgun, `r` a [precision rifle](#the-precision-rifle).
 - `T` two [bottles](#bottles) to throw.
 - `W` a [fountain](#fountains). It hangs on one of the walls of its cell, so it needs one that is whole, and it cannot be under water.
 - `@` a [friend](#a-friend), only one. And `Y` each person to [rescue](#people-to-rescue).
@@ -1198,7 +1199,7 @@ The bites are in `src/core/session.cpp`, and how the little ones move, in `src/c
 ### Weapons
 
 There is a pistol in L3M06, L3M07, L3M10, L4M10, L5M06, L7M01 and from L8M01 on, except in L9M07; a pistol and a shotgun in L3M09, an axe in L5M09, a rocket launcher in
-L5M10, and a pistol, a shotgun and a plasma rifle in L7M10. In L8M01 there are also a shotgun and an axe, in L8M06, a shotgun and a rocket launcher, and in L9M10 and L10M10, a rocket launcher. Random mazes have one, two or all eight. The two pistols, the knife and the double shotgun are only in those with all of them, in the [arenas](#deathmatch), also in [horde mode](#horde), and in the levels you make. You pick weapons up, and the
+L5M10, and a pistol, a shotgun and a plasma rifle in L7M10. In L8M01 there are also a shotgun and an axe, in L8M06, a shotgun and a rocket launcher, and in L9M10 and L10M10, a rocket launcher. Random mazes have one, two or all nine. The two pistols, the knife, the double shotgun and the precision rifle are only in those with all of them, in the [arenas](#deathmatch), also in [horde mode](#horde), and in the levels you make. You pick weapons up, and the
 boxes of ammunition, by passing over them. Wherever there is a gun there is at least one box, except in L5M06, where making do with ten
 bullets is the challenge. You never need a weapon to finish a level, except in L5M09 and where [the colossus](#the-colossus) is.
 
@@ -1212,6 +1213,7 @@ bullets is the challenge. You never need a weapon to finish a level, except in L
 | Two pistols | 1 hit; right and left in turn, and from afar they miss | 0.2 s | 9 steps | 20 shots | 12 |
 | Knife | 1 hit, only next to you; 4 to whoever is not ready | 0.3 s | nowhere | it needs no ammunition | |
 | Double shotgun | up to 14 hits up close, with two shells | 1.6 s | 18 steps | 8 shells | 4 |
+| Precision rifle | 4 hits, at any distance, through its sight | 1.5 s | 20 steps | 5 bullets | 2 |
 
 - A guard goes down with 4 hits, a big spider with 8 and a little one with 1. The ones on your face are too close to hit.
 - **The axe** makes no noise and no flash. A guard is not ready while it has not seen you, and for the 0.6 s it takes to
@@ -1240,6 +1242,22 @@ bullets is the challenge. You never need a weapon to finish a level, except in L
 
 The numbers of each weapon are in `src/core/weapon.cpp`; what a shot does, in `shoot` and `stepMissiles`
 (`src/core/session.cpp`).
+
+### The precision rifle
+
+It has a telescopic sight: hold the right button and everything looks six times nearer, in a circle with a cross. One shot brings
+down a guard, however far it is.
+
+- Without the sight it misses from about six cells away: each shot goes a little to one side, right and left in turn.
+- Through the sight you do not see what is around you, and you turn more slowly. Between one shot and the next you have to
+  work the bolt.
+- The cross turns red when the shot would hit someone. What is far away looks brighter through it than without it, but the dark
+  is still dark: there you need the [goggles](#powers).
+- It is heard from very far, so shoot and move.
+- In company it takes two hearts from whoever it hits, and in a [deathmatch](#deathmatch), three of the five: nobody falls to a single
+  shot.
+
+What the sight shows is in `src/game/scope_view.cpp`; how much each weapon strays, in `swayOf` (`src/core/session.cpp`).
 
 ### The knife
 
@@ -1731,7 +1749,9 @@ They are on the floor, like the weapons, and you pick them up by passing over th
 
 - **The dark sphere** makes you invisible for 20 seconds. Guards still hear your shots, see their flash, and catch you if you
   bump into them.
-- **The goggles** show the dark areas as if they were lit for 40 seconds, and nobody sees you because of them.
+- **The night vision goggles** show the dark areas as if they were lit, all in green, and nobody sees you because of them. They go
+  on when you pick them up, and their battery lasts for 40 seconds. Take them off with `N` where there is light: only while you wear
+  them does it run down. Another pair fills it up again. What was already well lit dazzles a little.
 - **The map** draws the whole maze on yours, except the secret doors. It does not wear off.
 - The bars under the level name show how much is left. In the last seconds the screen blinks.
 
@@ -2087,5 +2107,5 @@ commands are in `src/base/script.h`. A script makes no noise and does not touch 
 ## License
 
 [MIT](../LICENSE). `third_party/doctest` has its own, also MIT, next to it, and so does ENet, which plays over the network, in `third_party/enet`. The drawings in
-`assets/sprites` are from the Freedoom project, all but the heart, the axe, the knife, the bottles and the gas mask, under a BSD license that is in the same folder. Those in `assets/sounds` also
+`assets/sprites` are from the Freedoom project, all but the heart, the axe, the knife, the bottles, the gas mask and the sight of the rifle, under a BSD license that is in the same folder. Those in `assets/sounds` also
 have their own licenses, all of them free, in that folder.

@@ -38,7 +38,8 @@ TEST_CASE("Los controles de fábrica: cada tecla hace lo suyo, y algunas fijas t
 	CHECK(controls.actionOf("Pad a") == Action::Up);
 	CHECK(controls.actionOf("Left Ctrl") == Action::Fire); // la de DOOM
 	CHECK(controls.actionOf("1") == Action::Light);
-	CHECK(controls.actionOf("Pad back") == Action::Map);
+	CHECK(controls.actionOf("2") == Action::Map);
+	CHECK(controls.actionOf("N") == Action::Goggles);
 	CHECK_FALSE(controls.actionOf("P"));
 	CHECK_FALSE(controls.actionOf(""));
 	CHECK(controls.isFree("Left")); // las flechas giran la vista
