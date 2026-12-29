@@ -6,6 +6,7 @@
 #include "app/text_file.h"
 #include "core/blueprint_check.h"
 #include "core/language.h"
+#include "core/letters.h"
 #include "core/level_code.h"
 
 #include <algorithm>
@@ -45,16 +46,27 @@ std::string describeLevel(const Blueprint& blueprint) {
 
 } // namespace
 
+void App::openOwnLevels() {
+	m_library.refresh();
+	m_page = 0;
+	openScreen(Screen::OwnLevels);
+}
+
+// Primero van los paquetes.
 void App::buildOwnLevelsMenu() {
 	std::vector<std::string> paths;
+	for (const PackFile& file : m_library.packs().files()) {
+		paths.push_back(file.path);
+	}
 	for (const LevelFile& file : m_library.files()) {
 		paths.push_back(file.path);
 	}
 	std::vector<MenuItem> items = {
 		{tr("New level"), [this] { createLevel(); }},
 		{tr("Paste a level"), [this] { pasteLevel(); }},
+		{tr("New pack"), [this] { openPackMaking(""); }},
 	};
-	addFileCards(items, paths, m_library.folder(), [this](const std::string& path) { openOwnLevel(path); });
+	addFileCards(items, paths, m_library.folder(), [this](const std::string& path) { m_library.packs().find(path) ? openPack(path) : openOwnLevel(path); });
 	// Sin hacer: está a la vista, pero apagada, para no olvidarla. La idea está en el README, en «My levels».
 	// Va la última porque las flechas no pasan por encima de una casilla apagada.
 	items.push_back({.label = tr("Web gallery"), .value = tr("Later on"), .enabled = false});
@@ -111,10 +123,10 @@ void App::buildEditorExitMenu() {
 	});
 }
 
-// ¿Se puede guardar en «Mis niveles» el laberinto que se está jugando? Los del azar y, en compañía, los que ha puesto otra persona.
+// ¿Se puede guardar en «Mis niveles» el laberinto que se está jugando? Los del azar, los de un paquete y, en compañía, los que ha puesto otra persona.
 bool App::canKeepMaze() const {
 	const bool isFromAnother = m_origin == Origin::Own && isInCompany() && !m_company->isHost();
-	return m_origin == Origin::Random || m_origin == Origin::Daily || isFromAnother;
+	return m_origin == Origin::Random || m_origin == Origin::Daily || isFromAnother || packInPlay();
 }
 
 MenuItem App::keepItem() {
@@ -168,14 +180,16 @@ void App::pasteLevel() {
 	SDL_free(text);
 }
 
-// ¿Se puede dejar ahora lo que se esté haciendo para mirar un nivel que llega? A media partida, o con el editor abierto, no.
+// ¿Se puede dejar ahora lo que se esté haciendo para mirar un nivel que llega? A media partida, con el editor abierto o haciendo un paquete, no.
 bool App::canReceiveLevels() const {
-	return !m_session && !m_editor && isMenuScreen() && (!m_company || (isTogether() && m_company->isHost()));
+	return !m_session && !m_editor && isMenuScreen() && m_screen != Screen::PackMaking && (!m_company || (isTogether() && m_company->isHost()));
 }
 
 void App::receiveFile(const std::string& path) {
 	if (canReceiveLevels()) {
-		receiveLevel(loadText(path, kLongestLevelText), path.substr(folderOf(path).size()));
+		const std::string file = path.substr(folderOf(path).size());
+		const std::optional<std::string> bytes = loadText(path, kLargestPack);
+		bytes && isPack(*bytes) ? receivePack(*bytes, file) : receiveLevel(loadText(path, kLongestLevelText), file);
 	}
 }
 
@@ -191,6 +205,21 @@ void App::receiveLevel(const std::optional<std::string>& text, const std::string
 			level.blueprint->name = tr("New level");
 		}
 	}
+	showReceived(level);
+}
+
+// Lo mismo, con un paquete entero.
+void App::receivePack(const std::string& bytes, const std::string& file) {
+	ReceivedLevel level;
+	level.file = file;
+	level.pack = readPack(bytes, level.error);
+	if (level.pack && level.pack->title.empty()) {
+		level.pack->title = cleanName(file.substr(0, file.rfind('.')), kLongestPackTitle);
+	}
+	showReceived(level);
+}
+
+void App::showReceived(const ReceivedLevel& level) {
 	if (m_screen != Screen::Received) {
 		m_received.clear();
 		m_receivedFrom = m_screen;
@@ -204,8 +233,8 @@ void App::receiveLevel(const std::optional<std::string>& text, const std::string
 
 void App::buildReceivedMenu() {
 	ReceivedLevel& level = m_received.front();
-	level.isSaved = level.blueprint && m_library.findSame(*level.blueprint);
-	if (!level.blueprint) {
+	level.isSaved = level.pack ? m_library.packs().findSame(*level.pack) != nullptr : level.blueprint && m_library.findSame(*level.blueprint);
+	if (!level.blueprint && !level.pack) {
 		m_menu.setItems({{tr("Back"), [this] { goBack(); }}});
 		return;
 	}
@@ -221,8 +250,14 @@ void App::buildReceivedMenu() {
 
 void App::keepReceived() {
 	ReceivedLevel& level = m_received.front();
-	const LevelFile* same = m_library.findSame(*level.blueprint);
-	const std::string path = same ? same->path : m_library.save(*level.blueprint);
+	std::string path;
+	if (level.pack) {
+		const PackFile* same = m_library.packs().findSame(*level.pack);
+		path = same ? same->path : m_library.savePack(*level.pack);
+	} else {
+		const LevelFile* same = m_library.findSame(*level.blueprint);
+		path = same ? same->path : m_library.save(*level.blueprint);
+	}
 	if (path.empty()) {
 		level.error = tr("The level could not be saved: maybe the disk is full");
 		return;
@@ -240,7 +275,7 @@ void App::leaveReceived(const std::string& savedPath) {
 		openScreen(m_receivedFrom);
 		m_menu.select(std::min(m_receivedOption, static_cast<int>(m_menu.items().size()) - 1));
 	} else {
-		openOwnLevel(savedPath);
+		m_library.packs().find(savedPath) ? openPack(savedPath) : openOwnLevel(savedPath);
 	}
 }
 
@@ -252,6 +287,10 @@ void App::drawOwnLevels() {
 	const float middle = m_canvas.width() / 2;
 	m_canvas.drawText(tr("My levels"), 44, middle, 40, palette::kText, Align::Center);
 	drawFileCards([this](const std::string& path, const Rect& rect) {
+		if (const PackFile* file = m_library.packs().find(path)) {
+			drawPackCard(*file, rect);
+			return true;
+		}
 		const LevelFile* file = m_library.find(path);
 		if (!file) {
 			return false;
@@ -271,6 +310,23 @@ void App::drawOwnLevels() {
 	});
 	const char* text = tr("To add a level that someone has sent you, paste its text or drop its file here");
 	m_canvas.drawText(text, 17, middle, 630, palette::kTextDim, Align::Center);
+}
+
+// Con otra detrás, como un montón, para que no parezca un nivel.
+void App::drawPackCard(const PackFile& file, const Rect& rect) {
+	const float middle = rect.x + rect.w / 2;
+	m_canvas.fillRect({rect.x + 14, rect.y + 4, rect.w - 28, 3}, palette::kGold, 1.5f);
+	const std::string title = file.pack ? file.pack->title : file.path.substr(m_library.folder().size());
+	m_canvas.drawText(m_canvas.shorten(title, 18, rect.w - 20), 18, middle, rect.y + 12, palette::kText, Align::Center);
+	if (!file.pack) {
+		m_canvas.drawText(tr("Can't be read"), 15, middle, rect.y + 56, palette::kRed, Align::Center);
+		return;
+	}
+	const auto count = static_cast<int>(file.pack->mazes.size());
+	m_canvas.drawText(tr("Pack"), 14, middle, rect.y + 38, palette::kGold, Align::Center);
+	m_canvas.drawText(trCount(count, "1 maze", "{} mazes"), 15, middle, rect.y + 60, palette::kTextDim, Align::Center);
+	const auto done = std::count_if(file.mazeIds.begin(), file.mazeIds.end(), [&](const std::string& id) { return m_progress.recordOf(id).stars != 0; });
+	m_canvas.drawText(tr("{} finished", done), 14, middle, rect.y + 82, palette::kTextDim, Align::Center);
 }
 
 void App::drawOwnLevel() {
@@ -299,18 +355,23 @@ void App::drawOwnLevel() {
 void App::drawReceived() {
 	const float middle = m_canvas.width() / 2;
 	const float width = m_canvas.width() - 60;
-	const auto& [blueprint, error, file, isSaved] = m_received.front();
-	const std::string name = blueprint ? blueprint->name : file.empty() ? tr("The level can't be opened") : tr("{} can't be opened", file);
+	const auto& [blueprint, pack, error, file, isSaved] = m_received.front();
+	const std::string name = blueprint ? blueprint->name : pack ? pack->title : file.empty() ? tr("The level can't be opened") : tr("{} can't be opened", file);
 	m_canvas.drawText(m_canvas.shorten(name, 44, width), 44, middle, 80, palette::kText, Align::Center);
 	if (blueprint) {
 		m_canvas.drawText(m_canvas.shorten(describeLevel(*blueprint), 19, width), 19, middle, 146, palette::kTextDim, Align::Center);
+	} else if (pack) {
+		m_canvas.drawText(m_canvas.shorten(describePack(*pack), 19, width), 19, middle, 146, palette::kTextDim, Align::Center);
 	}
-	const std::string news = !error.empty() ? error : isSaved ? tr("You already have this level") : tr("It is fine: it can be played from start to finish");
+	const std::string news = !error.empty() ? error
+							 : pack			? isSaved ? tr("You already have this pack") : tr("It is fine: all its mazes can be played from start to finish")
+							 : isSaved		? tr("You already have this level")
+											: tr("It is fine: it can be played from start to finish");
 	m_canvas.drawText(m_canvas.shorten(news, 19, width), 19, middle, 184, !error.empty() ? palette::kRed : palette::kGreen, Align::Center);
 	if (const std::size_t others = m_received.size() - 1; others > 0) {
 		m_canvas.drawText(trCount(static_cast<long long>(others), "And 1 more level", "And {} more levels"), 17, middle, 222, palette::kTextDim, Align::Center);
 	}
-	m_menu.placeRows(blueprint ? m_canvas.width() * 0.27f : middle, 290, 360);
+	m_menu.placeRows(blueprint || pack ? m_canvas.width() * 0.27f : middle, 290, 360);
 	m_menu.drawRows(m_canvas);
 }
 

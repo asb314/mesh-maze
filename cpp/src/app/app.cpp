@@ -175,6 +175,7 @@ void App::startOwnLevel() {
 	if (file && file->isPlayable()) {
 		m_origin = Origin::Own;
 		m_levelIndex = -1;
+		m_packIndex = -1;
 		startSession(file->blueprint);
 	}
 }
@@ -490,6 +491,9 @@ std::string App::sessionTitle() const {
 	case Origin::Test:
 		return tr("Test · {}", blueprint.name);
 	case Origin::Own:
+		if (packInPlay()) {
+			return std::to_string(m_packIndex + 1) + " · " + blueprint.name;
+		}
 		break;
 	}
 	return isInCompany() ? tr(blueprint.name) : blueprint.name; // quien se une no sabe de dónde ha salido
@@ -1149,6 +1153,9 @@ void App::handleEvent(const SDL_Event& event) {
 		if (m_screen == Screen::OwnLevels || m_screen == Screen::OwnLevel) {
 			m_library.refresh();
 			openScreen(m_library.find(m_ownPath) ? m_screen : Screen::OwnLevels);
+		} else if (m_screen == Screen::Pack) {
+			m_library.refresh();
+			m_library.packs().find(m_packPath) ? openPack(m_packPath) : openOwnLevels();
 		} else if (m_screen == Screen::Recordings) {
 			m_recordings.refresh();
 			openScreen(m_screen);
@@ -1280,6 +1287,10 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 	}
 	if (key == SDL_SCANCODE_ESCAPE) {
 		goBack();
+		return;
+	}
+	if (m_screen == Screen::PackMaking && key == SDL_SCANCODE_BACKSPACE) {
+		erasePackTitle();
 		return;
 	}
 	// Copiar y pegar niveles, con las de siempre.
@@ -1498,6 +1509,12 @@ void App::goBack() {
 	case Screen::OwnLevel:
 		openScreen(Screen::OwnLevels);
 		break;
+	case Screen::Pack:
+		openOwnLevels();
+		break;
+	case Screen::PackMaking:
+		leavePackMaking();
+		break;
 	case Screen::Received:
 		leaveReceived("");
 		break;
@@ -1512,6 +1529,10 @@ void App::goBack() {
 		}
 		if (m_origin == Origin::Arena || m_origin == Origin::Horde) {
 			openArenas();
+			break;
+		}
+		if (packInPlay()) {
+			openPack(m_packPath);
 			break;
 		}
 		openScreen(m_origin == Origin::Test ? Screen::Editor : Screen::Title);

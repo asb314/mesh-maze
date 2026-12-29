@@ -78,6 +78,10 @@ void App::typeName(const std::string& text) {
 		typeAddress(text);
 		return;
 	}
+	if (m_screen == Screen::PackMaking) {
+		typePackTitle(text);
+		return;
+	}
 	if (m_screen != Screen::PlayerName || !m_canType) {
 		return;
 	}

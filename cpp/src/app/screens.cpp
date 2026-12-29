@@ -18,7 +18,6 @@ namespace {
 constexpr const char* kLanguageNames[] = {"English", "Español"}; // cada uno en el suyo, para encontrarlo
 static_assert(std::size(kLanguageNames) == kLanguageCount);
 constexpr int kLevelColumns = 5;
-constexpr int kFilesPerPage = 15; // caben veinte casillas: las otras cinco son botones
 
 std::string yesOrNo(bool value) {
 	return value ? tr("Yes") : tr("No");
@@ -92,7 +91,7 @@ void App::openScreen(Screen screen) {
 	if (screen != Screen::Playing && screen != Screen::Map) {
 		m_replay.reset();
 	}
-	const Screen withoutSession[] = {Screen::Title, Screen::OwnLevels, Screen::OwnLevel, Screen::Received, Screen::Recordings, Screen::OneRecording, Screen::Company, Screen::Join, Screen::Address, Screen::NetworkTest, Screen::Lobby, Screen::Exchange, Screen::Offering, Screen::Arenas};
+	const Screen withoutSession[] = {Screen::Title, Screen::OwnLevels, Screen::OwnLevel, Screen::Received, Screen::Recordings, Screen::OneRecording, Screen::Company, Screen::Join, Screen::Address, Screen::NetworkTest, Screen::Lobby, Screen::Exchange, Screen::Offering, Screen::Arenas, Screen::Pack, Screen::PackMaking};
 	if (std::find(std::begin(withoutSession), std::end(withoutSession), screen) != std::end(withoutSession)) {
 		m_session.reset();
 		if (m_company) {
@@ -124,7 +123,7 @@ void App::openScreen(Screen screen) {
 	m_isMouseAwake = false;
 	m_restX = -1;
 	captureMouse();
-	if (screen == Screen::PlayerName || screen == Screen::Address) { // SDL solo manda letras escritas mientras se le pide
+	if (screen == Screen::PlayerName || screen == Screen::Address || screen == Screen::PackMaking) { // SDL solo manda letras escritas mientras se le pide
 		startTyping();
 		SDL_StartTextInput(m_window);
 	} else if (screen != Screen::Editor) {
@@ -201,6 +200,12 @@ void App::buildMenu() {
 		break;
 	case Screen::OwnLevel:
 		buildOwnLevelMenu();
+		break;
+	case Screen::Pack:
+		buildPackMenu();
+		break;
+	case Screen::PackMaking:
+		buildPackMakingMenu();
 		break;
 	case Screen::Received:
 		buildReceivedMenu();
@@ -286,11 +291,7 @@ MenuItem App::skillItem() {
 }
 
 MenuItem App::ownLevelsItem() {
-	return {tr("My levels"), [this] {
-				m_library.refresh();
-				m_page = 0;
-				openScreen(Screen::OwnLevels);
-			}};
+	return {tr("My levels"), [this] { openOwnLevels(); }};
 }
 
 MenuItem App::nameItem() {
@@ -647,6 +648,7 @@ void App::buildWonMenu() {
 	} else if (const int next = m_origin == Origin::Campaign ? levelAfter(m_levelIndex, m_session->hasTakenSecretExit()) : -1; next >= 0) {
 		items.push_back({campaignLevels()[next].isHidden() ? tr("Go to the hidden maze") : tr("Next maze"), [this, next] { startLevel(next); }});
 	}
+	addNextInPack(items);
 	items.push_back({tr("Play again"), [this] { restartSession(); }});
 	if (const std::string maze = scoreMaze(); !m_scores.scoresOf(maze).empty()) {
 		items.push_back({tr("Best scores"), [this, maze] { openScores(maze); }});
@@ -658,8 +660,10 @@ void App::buildWonMenu() {
 	items.push_back(recordingItem());
 	if (m_origin == Origin::Random || m_origin == Origin::Daily) {
 		items.push_back(keepItem());
+	} else if (packInPlay()) {
+		items.push_back({tr("Back to the pack"), [this] { openPack(m_packPath); }});
 	} else if (m_origin == Origin::Own) {
-		items.push_back({tr("My levels"), [this] { openScreen(Screen::OwnLevels); }});
+		items.push_back({tr("My levels"), [this] { openOwnLevels(); }});
 	}
 	if (m_origin != Origin::Test) {
 		items.push_back({tr("Main menu"), [this] { openScreen(Screen::Title); }});
@@ -727,7 +731,7 @@ MenuItem App::removeItem(const std::function<void()>& remove) {
 
 // ¿Se enseña el laberinto al lado del menú, y no detrás?
 bool App::showsMazeAside() const {
-	const bool isReceived = m_screen == Screen::Received && m_received.front().blueprint; // si no se entiende, no hay nada que enseñar
+	const bool isReceived = m_screen == Screen::Received && (m_received.front().blueprint || m_received.front().pack); // si no se entiende, no hay nada que enseñar
 	return m_screen == Screen::OwnLevel || isReceived || m_screen == Screen::OneRecording || m_screen == Screen::Arenas;
 }
 
@@ -742,8 +746,8 @@ void App::showBackdrop() {
 		m_backdrop = std::make_unique<Session>(file->blueprint);
 		return;
 	}
-	if (m_screen == Screen::Received && m_received.front().blueprint) {
-		m_backdrop = std::make_unique<Session>(*m_received.front().blueprint);
+	if (m_screen == Screen::Received && (m_received.front().blueprint || m_received.front().pack)) { // de un paquete, el primero
+		m_backdrop = std::make_unique<Session>(m_received.front().pack ? m_received.front().pack->mazes.front() : *m_received.front().blueprint);
 		return;
 	}
 	if (m_screen == Screen::OneRecording && m_tape) {
@@ -784,6 +788,12 @@ void App::drawScreen() {
 		break;
 	case Screen::OwnLevel:
 		drawOwnLevel();
+		break;
+	case Screen::Pack:
+		drawPack();
+		break;
+	case Screen::PackMaking:
+		drawPackMaking();
 		break;
 	case Screen::Received:
 		drawReceived();

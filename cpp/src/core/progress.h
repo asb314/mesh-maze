@@ -12,6 +12,7 @@
 #include <map>
 #include <span>
 #include <string>
+#include <vector>
 
 namespace meshmaze {
 
@@ -128,6 +129,8 @@ struct Progress {
 	// El primer nivel está siempre abierto; los demás, al terminar el anterior o uno posterior, en cualquier dificultad. Los
 	// hechos a mano no cierran el paso: con terminar el generado de antes, basta.
 	bool isUnlocked(int levelIndex) const;
+	// En un paquete (level_pack.h), dados sus laberintos en orden: hasta cuál se puede llegar. Se abren igual, al terminar el anterior o uno posterior.
+	int lastOpenOf(const std::vector<std::string>& mazeIds) const;
 	// Primer nivel sin terminar en la dificultad elegida, o el último si están todos. Los ocultos no cuentan.
 	int nextLevel() const;
 	int starTotal() const;

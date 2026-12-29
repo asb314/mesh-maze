@@ -99,6 +99,16 @@ bool Progress::isUnlocked(int levelIndex) const {
 	return previous < 0 || std::any_of(all.begin() + previous, all.end(), isFinished);
 }
 
+int Progress::lastOpenOf(const std::vector<std::string>& mazeIds) const {
+	const int last = static_cast<int>(mazeIds.size()) - 1;
+	for (int i = last; i >= 0; --i) {
+		if ((recordOf(mazeIds[i]).stars & StarExit) != 0) {
+			return std::min(i + 1, last);
+		}
+	}
+	return 0;
+}
+
 int Progress::nextLevel() const {
 	int level = 0;
 	for (int next = level; next >= 0; next = levelAfter(level, false)) {

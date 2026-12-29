@@ -68,6 +68,8 @@ enum class Screen {
 	Exchange,	  // los niveles que ofrecen las demás
 	Offering,	  // y elegir cuáles ofrecer
 	Arenas,		  // elegir dónde jugar todos contra todos o aguantar oleadas, y hasta cuándo
+	Pack,		  // los laberintos de un paquete, para jugarlos en orden
+	PackMaking,	  // y elegir los que lleva
 };
 
 // De dónde ha salido el laberinto que se está jugando.
@@ -82,7 +84,7 @@ enum class Origin {
 };
 
 // Junta todas las piezas: recibe el teclado, el ratón y el mando, avanza la partida y manda dibujar.
-// Está en trece ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), level_screens.cpp («Mis niveles»), replay_screens.cpp (las
+// Está en catorce ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), level_screens.cpp («Mis niveles»), pack_screens.cpp (sus paquetes), replay_screens.cpp (las
 // grabaciones), video_screens.cpp (pasarlas a vídeo), save_screens.cpp (las partidas guardadas), score_screens.cpp (los nombres y las puntuaciones) company_screens.cpp (jugar
 // con otras personas), exchange_screens.cpp (intercambiar niveles con ellas), versus_screens.cpp (jugar contra ellas), horde_screens.cpp (aguantar oleadas), graphics_screen.cpp (los ajustes de la pantalla) y controls_screen.cpp (con qué se maneja). El editor de niveles va aparte, en EditorScreen.
 class App {
@@ -222,6 +224,7 @@ private:
 	// level_screens.cpp
 	void buildOwnLevelsMenu();
 	void buildOwnLevelMenu();
+	void openOwnLevels();
 	void openOwnLevel(const std::string& path);
 	void buildEditorExitMenu();
 	void createLevel();
@@ -234,12 +237,32 @@ private:
 	bool canReceiveLevels() const;
 	void receiveFile(const std::string& path);
 	void receiveLevel(const std::optional<std::string>& text, const std::string& file = "");
+	void receivePack(const std::string& bytes, const std::string& file);
 	void buildReceivedMenu();
 	void keepReceived();
 	void leaveReceived(const std::string& savedPath);
+	void drawPackCard(const PackFile& file, const Rect& rect);
 	void drawOwnLevels();
 	void drawOwnLevel();
 	void drawReceived();
+
+	// pack_screens.cpp
+	std::string describePack(const LevelPack& pack) const;
+	void openPack(const std::string& path);
+	void buildPackMenu();
+	bool isPackMazeOpen(int index) const;
+	void startPackMaze(int index);
+	const PackFile* packInPlay() const;
+	void addNextInPack(std::vector<MenuItem>& items);
+	void drawPack();
+	void openPackMaking(const std::string& path);
+	void buildPackMakingMenu();
+	void pickForPack(const std::string& id);
+	void typePackTitle(const std::string& text);
+	void erasePackTitle();
+	void savePack();
+	void leavePackMaking();
+	void drawPackMaking();
 
 	// replay_screens.cpp
 	MenuItem recordingItem();
@@ -390,6 +413,7 @@ private:
 	void drawHordeResult();
 
 	static constexpr int kFileColumns = 5; // las casillas de «Mis niveles» y de «Grabaciones»
+	static constexpr int kFilesPerPage = 14; // caben veinte: las otras seis son botones
 
 	SDL_Window* m_window;
 	std::string m_savePath;
@@ -441,6 +465,25 @@ private:
 	int m_levelIndex = -1;				 // con Origin::Campaign, qué nivel es; si no, -1
 	std::string m_day;					 // con Origin::Daily, de qué día es
 	std::string m_ownPath;				 // el fichero del nivel propio elegido
+	std::string m_packPath;				 // el del paquete elegido
+	int m_packIndex = -1;				 // con Origin::Own, cuál de sus laberintos es; o -1, si va suelto
+	// El paquete que se está haciendo.
+	struct PackDraft {
+		struct Choice {
+			std::string id;
+			Blueprint maze;
+			bool isChanged = false; // el del paquete era otro: se ha cambiado después en «Mis niveles»
+		};
+		std::string path; // vacío, si es nuevo
+		std::string title;
+		std::string author;
+		std::vector<Choice> choices;	 // entre los que se elige
+		std::vector<std::string> chosen; // los elegidos, en orden
+		std::string error;				 // por qué no se ha guardado
+		bool isTitleFresh = false;		 // aún no se ha tocado: lo que se escriba lo sustituye
+		bool hasChanges = false;
+	};
+	PackDraft m_draft;
 	std::unique_ptr<EditorScreen> m_editor; // el editor; vacío si no se está cambiando ningún nivel
 	int m_raisedRevision = -1; // de qué cambio del nivel que se edita son las paredes subidas; -1, si son de una partida
 	std::optional<Blueprint> m_copiedBlock; // lo último que se copió en el editor: se puede pegar en otro nivel
@@ -458,11 +501,13 @@ private:
 	// Un nivel que llega de fuera.
 	struct ReceivedLevel {
 		std::optional<Blueprint> blueprint;
+		std::optional<LevelPack> pack; // o un paquete entero
 		std::string error; // por qué no se puede leer, jugar o guardar
 		std::string file;  // cómo se llama el fichero, si venía en uno
 		bool isSaved = false; // ya está en «Mis niveles»
 	};
 	std::vector<ReceivedLevel> m_received; // los que faltan por mirar; se enseña el primero
+	void showReceived(const ReceivedLevel& level);
 	Screen m_receivedFrom = Screen::Title; // dónde se estaba
 	int m_receivedOption = 0;			   // y en qué opción
 	std::set<std::string> m_offered;	   // los ficheros de los niveles que se ofrecen en compañía

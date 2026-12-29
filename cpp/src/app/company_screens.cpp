@@ -176,6 +176,7 @@ void App::beginTogether(const Company::SharedMaze& maze) {
 	if (!m_company->isHost()) {
 		m_origin = maze.rules.mode == PartyMode::Versus ? Origin::Arena : maze.rules.mode == PartyMode::Horde ? Origin::Horde : maze.level >= 0 ? Origin::Campaign : maze.isRandom ? Origin::Random : Origin::Own;
 		m_levelIndex = maze.level;
+		m_packIndex = -1;
 	}
 	m_ghost.reset();
 	m_track = {};
@@ -365,6 +366,7 @@ void App::buildTogetherWonMenu() {
 		} else if (m_origin == Origin::Random) {
 			items.push_back({tr("Another maze"), [this] { startFreeMaze(); }});
 		}
+		addNextInPack(items);
 		items.push_back({tr("Play again"), [this] { restartSession(); }});
 		items.push_back({tr("Choose another maze"), [this] { openScreen(Screen::Title); }});
 	}

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/pack_library.h"
 #include "core/blueprint.h"
 
 #include <string>
@@ -18,7 +19,7 @@ struct LevelFile {
 	bool isPlayable() const { return error.empty(); }
 };
 
-// La carpeta de «Mis niveles»: un fichero de texto por nivel (ver blueprint_text.h).
+// La carpeta de «Mis niveles»: un fichero de texto por nivel (ver blueprint_text.h) y un ZIP por paquete.
 class LevelLibrary {
 public:
 	// Con la carpeta vacía no hay niveles ni se guarda nada. Si aún no existe, la crea con un ejemplo dentro.
@@ -37,9 +38,14 @@ public:
 	const LevelFile* findSame(const Blueprint& blueprint) const;
 	const std::string& folder() const { return m_folder; }
 
+	const PackLibrary& packs() const { return m_packs; }
+	std::string savePack(const LevelPack& pack, const std::string& path = "") { return m_packs.save(pack, path); }
+	bool removePack(const std::string& path) { return m_packs.remove(path); }
+
 private:
 	std::string m_folder; // acaba en barra
 	std::vector<LevelFile> m_files; // por orden alfabético de su nombre
+	PackLibrary m_packs;
 };
 
 } // namespace meshmaze

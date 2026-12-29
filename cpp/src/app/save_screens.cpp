@@ -69,7 +69,7 @@ std::string App::sourceOf() const {
 	case Origin::Daily:
 		return "daily " + m_day;
 	case Origin::Own:
-		return "own " + levelIdOf(m_session->blueprint());
+		return (packInPlay() ? "pack " : "own ") + levelIdOf(m_session->blueprint());
 	case Origin::Test:
 	case Origin::Arena:
 	case Origin::Horde:
@@ -175,7 +175,7 @@ void App::resumeGame() {
 // Deja la partida apuntada al nivel de donde salió. Si no se entiende, o si ese nivel ya no está, devuelve false y no toca nada.
 bool App::readSource(const std::string& source) {
 	const std::map<std::string, Origin> kOrigins = {
-		{"campaign", Origin::Campaign}, {"random", Origin::Random}, {"daily", Origin::Daily}, {"own", Origin::Own}
+		{"campaign", Origin::Campaign}, {"random", Origin::Random}, {"daily", Origin::Daily}, {"own", Origin::Own}, {"pack", Origin::Own}
 	};
 	const std::size_t space = source.find(' ');
 	const auto origin = kOrigins.find(source.substr(0, space));
@@ -201,6 +201,16 @@ bool App::resumeFrom(const std::optional<Recording>& saved) {
 		save();
 	}
 	m_library.refresh(); // al acabar uno propio se vuelve a la lista
+	m_packIndex = -1;
+	if (saved->source.starts_with("pack ")) { // para poder seguir con los siguientes; si el paquete ya no está, vale como uno suelto
+		const std::string id = saved->source.substr(5);
+		const PackFile* now = m_library.packs().find(m_packPath);
+		const auto placeIn = [&](const PackFile& file) { return std::find(file.mazeIds.begin(), file.mazeIds.end(), id); };
+		if (const PackFile* file = now && placeIn(*now) != now->mazeIds.end() ? now : m_library.packs().findWith(id)) {
+			m_packPath = file->path;
+			m_packIndex = static_cast<int>(placeIn(*file) - file->mazeIds.begin());
+		}
+	}
 	startSession(saved->blueprint);
 	m_session = std::make_unique<Session>(saved->blueprint); // sin los trucos de ahora, que startSession ya ha puesto
 	Playback playback(*saved);

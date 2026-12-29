@@ -11,7 +11,7 @@ namespace meshmaze {
 
 void RecordingLibrary::refresh() {
 	m_files.clear();
-	for (const std::string& path : listTexts(m_folder)) {
+	for (const std::string& path : listFiles(m_folder)) {
 		SDL_PathInfo info = {};
 		SDL_GetPathInfo(path.c_str(), &info);
 		m_files.push_back({path, Recording::readHeader(loadText(path, kMaxSavedBytes).value_or("")), info.modify_time});
@@ -20,7 +20,7 @@ void RecordingLibrary::refresh() {
 }
 
 bool RecordingLibrary::isEmpty() const {
-	return listTexts(m_folder).empty();
+	return listFiles(m_folder).empty();
 }
 
 std::string RecordingLibrary::save(const Recording& recording, std::string name) {

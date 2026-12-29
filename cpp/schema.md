@@ -80,6 +80,8 @@ cpp/
 | `editor.h` | `Editor`: lo que hace cada herramienta del editor de niveles, deshacer y rehacer |
 | `block.h` | Un trozo de una planta: copiarlo, girarlo, reflejarlo, pegarlo y vaciarlo. Es un `Blueprint` pequeño, sin inicio ni salida |
 | `level_code.h` | un nivel en una línea de letras, para mandarlo en un mensaje: el texto del plano, comprimido. Lee también el de un fichero, y dice por qué no se entiende lo que llega |
+| `level_pack.h` | `LevelPack`, un paquete: título, quién lo ha hecho y varios laberintos en orden. Se guarda como un ZIP normal, con un fichero de texto por laberinto; al leerlo se comprueban todos (`readPack`). Hasta cuál se puede jugar lo dice `Progress::lastOpenOf` |
+| `zip_file.h` | leer y escribir un ZIP en memoria (`readZip`, `writeZip`), con límites, porque lo que se lee puede venir de cualquiera |
 | `blueprint_check.h` | revisa un plano: si se puede terminar y qué sobra o falta |
 | `difficulty.h` | `Difficulty` y `createRandomLevel`: inventa un laberinto al azar de una dificultad |
 | `skill.h` | `Skill`: las cuatro dificultades de la campaña, y qué cambia en cada una (`traitsOf`). La lleva el plano (`Blueprint::skill`) |
@@ -163,6 +165,7 @@ cpp/
 | `app/level_screens.cpp` | «Mis niveles», en `App`: la lista, la ficha de cada uno, copiarlo y pegarlo como texto, y mirar los que llegan de fuera antes de guardarlos (`receiveLevel`) |
 | `app/replay_screens.cpp` | las grabaciones, en `App`: guardarlas, la lista y verlas |
 | `app/video_screens.cpp` | hacer un vídeo de una grabación, en `App`: jugarla otra vez sin mirar el reloj y enseñar por dónde va. Lo que hace falta mientras tanto está en `VideoMaking` (`app/video_making.h`) |
+| `app/pack_screens.cpp` | los paquetes, en `App`: sus laberintos (`openPack`), jugarlos en orden (`startPackMaze`, `addNextInPack`) y hacerlos o cambiarlos (`openPackMaking`, `savePack`) |
 | `app/score_screens.cpp` | los nombres y las puntuaciones, en `App`: pedir el nombre al acabar (`openResult`, `acceptName`) y ver las tablas |
 | `app/save_screens.cpp` | las partidas guardadas, en `App`: guardar (`saveGame`), la lista de diez y cargar; y la que se queda a medias al salir (`keepSession`, `resumeGame`) |
 | `app/company_screens.cpp` | jugar con otras personas, en `App`: crear una partida, unirse, probar la red (`drawNetworkTest`), esperar, y lo que cambia en la partida y en los menús (`updateCompany`, `playTogether`) |
@@ -173,7 +176,8 @@ cpp/
 | `app/editor_screen.h` | `EditorScreen`: la pantalla del editor, con sus botones (las cosas del suelo, en una rejilla de dibujos), el ratón y el teclado |
 | `app/plan_view.h` | `PlanView`: el plano de una planta, y qué celda hay bajo el ratón; lo usan el editor y el mapa |
 | `app/floor_map.h` | `FloorMap`: el mapa por plantas de la partida, con lo que el jugador ha descubierto |
-| `app/level_library.h` | `LevelLibrary`: la carpeta de «Mis niveles» |
+| `app/level_library.h` | `LevelLibrary`: la carpeta de «Mis niveles», con sus paquetes |
+| `app/pack_library.h` | `PackLibrary`: los paquetes de esa misma carpeta, que son sus «.zip». Al mirar otra vez, los que no han cambiado no se vuelven a leer |
 | `app/recording_library.h` | `RecordingLibrary`: una carpeta de partidas, la de «Grabaciones» o la de las guardadas |
 | `app/text_file.h` | leer y guardar ficheros de texto, y lo que comparten esas dos carpetas |
 | `app/scene_builder.h` | convierte la partida en una `Scene`, desde dentro o como mapa |
@@ -424,7 +428,7 @@ cpp/
 - **SDL3**: ventana, teclado, ratón, mando y sonido.
 - **SDL3_ttf**: convertir texto en imágenes.
 - **libpng**: leer los dibujos de las figuras; SDL3_ttf ya la necesitaba.
-- **zlib**: comprimir los niveles que se mandan en un mensaje; ya la necesitaba libpng.
+- **zlib**: comprimir los niveles que se mandan en un mensaje, y los ZIP de los paquetes; ya la necesitaba libpng.
 - **Freedoom**: esos dibujos, libres (licencia BSD). El corazón, el hacha, las botellas y la careta son nuestros: los dibuja `make_sprites.py`.
 - **ENet** (MIT): mandar y recibir por UDP. Hace lo que le falta a UDP y siempre hay que escribir: saber si la otra persona sigue ahí, y que lo
   que tiene que llegar (el saludo, el laberinto) llegue, aunque sea grande. Va dentro del exe. SDL no trae red.

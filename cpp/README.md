@@ -743,9 +743,28 @@ What arrives from outside is always shown first: its plan, who made it and wheth
 it never replaces a level of yours: if there is another with the same name, its file gets a number. A level is only text, with no programs or
 pictures inside, and the game rejects what it does not understand or what is too big.
 
+#### Packs
+
+A pack is several mazes in a single file, in order, with a title and the name of who made it: a campaign of your own, like the WADs of DOOM.
+
+- **Make one**: "My levels" → "New pack". Type the title and choose the mazes, in the order in which they are played; choosing one again takes it out. A pack can
+  have up to 100. It keeps its own copy of them: if you change one afterwards in "My levels", "Change the pack" takes the new one, and you only have to save.
+- **Play it**: its mazes open one by one, as in the campaign, and at the end of each one you go on to the next. They have their stars, best times, ghosts and scores, and you can
+  save the game half-way. The maze that you are playing can be kept in "My levels", from the pause menu, to change it.
+- **Share it**: send its file, which is with those of the levels. The other person drops it on the window. When you [play together](#playing-together), whoever
+  creates the game can choose one, and all go from maze to maze.
+
+The file is a normal ZIP, with a text file for each maze, played in order of name (`2 patio` goes before `10 tower`), and `pack.txt`, with the `title:` and the `author:`. You can open it, or make one, with the
+file explorer: a ZIP with nothing but levels is good too. If one of its mazes can't be read or finished, the game says which and why, and doesn't keep the pack. Nothing is taken
+out of it to the disk. It is in `src/core/level_pack.cpp` and `src/core/zip_file.cpp`, and the screens, in `src/app/pack_screens.cpp`.
+
+#### Later on
+
 **Not done yet**: "Web gallery" is in "My levels", but switched off, as a reminder. The idea is a list of levels by other people that you
 can look through from the game, to see their plan and keep them, as in "Paste a level". The simplest way is a folder of level files
 in a public repository, with no server or accounts of our own; new ones would be looked at before they go in.
+
+#### The file of a level
 
 When you save a level in the editor, it keeps [your name](#names-and-scores) on the `author:` line. If someone else made it, theirs stays.
 

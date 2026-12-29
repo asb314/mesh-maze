@@ -35,11 +35,11 @@ std::string folderOf(const std::string& path) {
 	return slash == std::string::npos ? "" : path.substr(0, slash + 1);
 }
 
-std::vector<std::string> listTexts(const std::string& folder) {
+std::vector<std::string> listFiles(const std::string& folder, const std::string& ending) {
 	std::vector<std::string> paths;
 	int count = 0;
 	const std::unique_ptr<char*, decltype(&SDL_free)> names(
-		folder.empty() ? nullptr : SDL_GlobDirectory(folder.c_str(), "*.txt", SDL_GLOB_CASEINSENSITIVE, &count),
+		folder.empty() ? nullptr : SDL_GlobDirectory(folder.c_str(), ("*" + ending).c_str(), SDL_GLOB_CASEINSENSITIVE, &count),
 		SDL_free
 	);
 	for (int i = 0; names && i < count; ++i) {

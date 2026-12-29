@@ -10,7 +10,7 @@
 
 namespace meshmaze {
 
-LevelLibrary::LevelLibrary(const std::string& folder) : m_folder(folder) {
+LevelLibrary::LevelLibrary(const std::string& folder) : m_folder(folder), m_packs(folder) {
 	if (m_folder.empty()) {
 		return;
 	}
@@ -22,8 +22,9 @@ LevelLibrary::LevelLibrary(const std::string& folder) : m_folder(folder) {
 }
 
 void LevelLibrary::refresh() {
+	m_packs.refresh();
 	m_files.clear();
-	for (const std::string& path : listTexts(m_folder)) {
+	for (const std::string& path : listFiles(m_folder)) {
 		LevelFile file;
 		file.path = path;
 		const std::string text = loadText(file.path).value_or("");

@@ -17,8 +17,8 @@ bool saveText(const std::string& path, const std::string& text);
 std::string folderOf(const std::string& path);
 
 // Las carpetas de los niveles y de las grabaciones. La ruta acaba en barra; vacía, no hay carpeta.
-// Todos sus «.txt», sin los de las carpetas de dentro.
-std::vector<std::string> listTexts(const std::string& folder);
+// Todos sus ficheros que acaban así, sin los de las carpetas de dentro.
+std::vector<std::string> listFiles(const std::string& folder, const std::string& ending = ".txt");
 // Dónde guardar uno nuevo: «nombre.txt» o, si ya está, «nombre-2.txt».
 std::string findFreePath(const std::string& folder, const std::string& name, const std::string& ending = ".txt");
 // La enseña en el explorador de archivos.
