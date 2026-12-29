@@ -499,7 +499,7 @@ TEST_CASE("La partida sale igual se mire a quien se mire") {
 					session->turn(yaw[who], 0);
 					if (pushes) {
 						session->push();
-						session->throwBottle();
+						session->throwThing();
 					}
 					session->watch(watched);
 				}

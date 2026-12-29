@@ -56,21 +56,21 @@ bool isAt(const Session& session, const Guard& guard, int cell) {
 
 TEST_CASE("Las botellas van de dos en dos, y no se lanza la que no se tiene") {
 	Session session(createCellar({}));
-	session.throwBottle();
+	session.throwThing();
 	CHECK(session.missiles().empty());
 
 	Bot bot(session);
 	REQUIRE(bot.goTo(1));
-	CHECK(session.bottles() == kBottlesFound);
+	CHECK(session.countOf(Throwable::Bottle) == kThrowablesFound);
 	CHECK(countEvents(session.takeEvents(), GameEvent::BottlesTaken) == 1);
 
-	session.throwBottle();
-	session.throwBottle(); // hay que esperar un poco entre una y otra
+	session.throwThing();
+	session.throwThing(); // hay que esperar un poco entre una y otra
 	CHECK(session.missiles().size() == 1);
-	CHECK(session.bottles() == 1);
+	CHECK(session.countOf(Throwable::Bottle) == 1);
 	wait(session, kThrowSeconds + kFrame);
-	session.throwBottle();
-	CHECK(session.bottles() == 0);
+	session.throwThing();
+	CHECK(session.countOf(Throwable::Bottle) == 0);
 	wait(session, 5);
 	CHECK(session.missiles().empty());
 	const std::vector<GameEvent> events = session.takeEvents();
@@ -81,10 +81,10 @@ TEST_CASE("Las botellas van de dos en dos, y no se lanza la que no se tiene") {
 	Cheats cheats;
 	cheats.set(Cheat::Ammo, true);
 	session.setCheats(cheats);
-	CHECK(session.hasBottle());
-	session.throwBottle();
+	CHECK(session.hasThrowable(Throwable::Bottle));
+	session.throwThing();
 	CHECK(session.missiles().size() == 1);
-	CHECK(session.bottles() == 0);
+	CHECK(session.countOf(Throwable::Bottle) == 0);
 }
 
 TEST_CASE("Al romperse una botella, van a mirar los que la oyen, y luego vuelven") {
@@ -97,7 +97,7 @@ TEST_CASE("Al romperse una botella, van a mirar los que la oyen, y luego vuelven
 	REQUIRE(bot.play("1,0,0 3,0,0"));
 	session.takeEvents();
 	session.turn(kPi - session.look().yaw, 0); // por la ventana
-	session.throwBottle();
+	session.throwThing();
 	bool isHeard = false;
 	for (int frame = 0; frame < 120; ++frame) {
 		session.step({}, kFrame);
@@ -140,7 +140,7 @@ TEST_CASE("Una botella no enciende los barriles que explotan") {
 	REQUIRE(bot.goTo(1));
 	const Vec3 way = session.barrels()[0].position - session.position(); // no está en medio de su celda
 	session.turn(std::atan2(way[0], -way[2]) - session.look().yaw, -session.look().pitch);
-	session.throwBottle();
+	session.throwThing();
 	for (int frame = 0; frame < 240 && session.missiles()[0].isFlying(); ++frame) {
 		session.step({}, kFrame);
 	}
@@ -161,10 +161,10 @@ TEST_CASE("Si atrapan al jugador, las botellas vuelven a su sitio") {
 		session.step({1}, kFrame);
 	}
 	REQUIRE(session.timesCaught() == 1);
-	CHECK(session.bottles() == 0);
+	CHECK(session.countOf(Throwable::Bottle) == 0);
 	CHECK_FALSE(session.hasTaken(session.items()[0]));
 	REQUIRE(bot.goTo(1));
-	CHECK(session.bottles() == kBottlesFound);
+	CHECK(session.countOf(Throwable::Bottle) == kThrowablesFound);
 }
 
 TEST_CASE("Los lanzamientos se graban y se repiten") {
@@ -187,7 +187,7 @@ TEST_CASE("Los lanzamientos se graban y se repiten") {
 	give(turnOrder(turn));
 	give({Order::Kind::Throw});
 	give(stepOrder({}), 700);
-	CHECK(session.bottles() == 1);
+	CHECK(session.countOf(Throwable::Bottle) == 1);
 
 	const std::optional<Recording> read = Recording::fromText(recording.toText());
 	REQUIRE(read);
@@ -197,7 +197,7 @@ TEST_CASE("Los lanzamientos se graban y se repiten") {
 	while (const Order* order = playback.next()) {
 		CHECK(giveOrder(again, *order));
 	}
-	CHECK(again.bottles() == 1);
+	CHECK(again.countOf(Throwable::Bottle) == 1);
 	CHECK(length(again.position() - session.position()) < 1e-9);
 }
 

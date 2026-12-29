@@ -252,7 +252,7 @@ public:
 				if (m_session.currentCell() == lock.keyCell) {
 					m_session.push();
 				} else if (frame % 60 == 0 && !m_session.weapon()) {
-					m_session.throwBottle();
+					m_session.throwThing();
 				}
 				m_session.step({0.001, 0, false, false, m_session.weapon().has_value()}, kFrame);
 			}
@@ -477,16 +477,16 @@ public:
 
 	// Lanza una botella hacia el centro de esa celda, desde donde está. False si no tiene o si no se rompe.
 	bool throwTo(const Cell& cell) {
-		const int left = m_session.bottles();
+		const int left = m_session.countOf(Throwable::Bottle);
 		const Vec3 target = centerOf(m_session.maze().cellOf(m_session.maze().indexOf(cell)));
 		const Vec3 way = target - m_session.position();
 		m_session.turn(std::atan2(way[0], -way[2]) - m_session.look().yaw, -m_session.look().pitch);
-		m_session.throwBottle();
+		m_session.throwThing();
 		const auto isFlying = [this] { return std::any_of(m_session.missiles().begin(), m_session.missiles().end(), [](const Missile& missile) { return missile.isFlying(); }); };
 		for (int frame = 0; frame < 240 && isFlying(); ++frame) {
 			m_session.step({0.001, 0, false, false}, kFrame);
 		}
-		return m_session.bottles() == left - 1 && !m_session.missiles().empty() && !isFlying();
+		return m_session.countOf(Throwable::Bottle) == left - 1 && !m_session.missiles().empty() && !isFlying();
 	}
 
 	// Sigue un recorrido escrito: las celdas por las que pasa, `wait` para esperar medio segundo, `open` para abrir la puerta de al

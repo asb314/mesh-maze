@@ -28,6 +28,7 @@
 #include "core/random.h"
 #include "core/secret.h"
 #include "core/security_camera.h"
+#include "core/smoke.h"
 #include "core/spiderling.h"
 #include "core/survivor.h"
 #include "core/teleport.h"
@@ -157,9 +158,11 @@ public:
 	void takeOut(Weapon weapon);
 	// La de cada tecla, de 0 a 4. Las tres primeras valen para dos, como en DOOM: con la primera ya en la mano, o si no la tiene, la segunda.
 	Weapon weaponOfKey(int key) const;
-	// Lanza hacia donde mira el puñal, si es lo que tiene en la mano; si no, una botella.
+	// Lanza hacia donde mira el puñal, si es lo que tiene en la mano; si no, lo que haya elegido de lo que lleva para eso.
 	void throwHeld();
-	void throwBottle();
+	void throwThing();
+	// Elige lo siguiente de lo que lleva para lanzar o, con -1, lo anterior.
+	void pickThrowable(int step);
 	// Se pueden poner y quitar a media partida.
 	void setCheats(const Cheats& cheats);
 	// Devuelve lo ocurrido desde la última vez que se llamó, lo que le toca a la persona a la que se mira. Lo de las demás se olvida.
@@ -301,6 +304,9 @@ public:
 	// Invisible, o volando con el truco: no se le ve ni en los espejos.
 	bool isUnseen() const { return hasPower(Power::Invisibility) || m_cheats.has(Cheat::Flight); }
 	bool isInFog() const { return m_now.isMisty(me().cell); }
+	// El humo de las bombas (smoke.h): lo espeso que está en cada celda, de 0 a 1. Vacío, si no hay.
+	const std::vector<double>& smoke() const { return m_smoke; }
+	bool isInSmoke() const { return !m_smoke.empty() && m_smoke[me().cell] >= kOpaqueSmoke; }
 	const std::vector<Item>& items() const { return m_items; }
 	// ¿Lo ha cogido ya? Casi todo hay para cada persona: lo que coge una, las demás lo siguen teniendo en su sitio.
 	bool hasTaken(const Item& item) const { return item.isSealed || (item.takenBy >> m_who & 1) != 0; }
@@ -335,8 +341,10 @@ public:
 	int ammoOf(Weapon weapon) const { return me().ammo[static_cast<int>(weapon)]; }
 	bool hasEndlessAmmo() const { return m_cheats.has(Cheat::Ammo); }
 	bool isLoaded(Weapon weapon) const { return ammoOf(weapon) >= traitsOf(weapon).each || hasEndlessAmmo() || !traitsOf(weapon).needsAmmo(); }
-	int bottles() const { return me().bottles; }
-	bool hasBottle() const { return me().bottles > 0 || hasEndlessAmmo(); }
+	int countOf(Throwable kind) const { return me().throwables[static_cast<int>(kind)]; }
+	bool hasThrowable(Throwable kind) const { return countOf(kind) > 0 || hasEndlessAmmo(); }
+	// Lo que lanzaría ahora. Vacío si no lleva nada; el puñal va aparte.
+	std::optional<Throwable> throwable() const;
 	// Segundos desde el último disparo y desde que ha sacado el arma: con ellos se dibuja lo que hace.
 	double secondsSinceShot() const { return me().shotAge; }
 	double secondsSinceDraw() const { return me().drawAge; }
@@ -489,6 +497,8 @@ private:
 	void strike(int struck, int striker, int damage);
 	void throwFireball(int thrower, const Vec3& target);
 	void stepMissiles(double seconds);
+	bool stepLobbed(Missile& missile, double seconds);
+	void stepSmoke(double seconds);
 	void stepTraps(double seconds);
 	void sweep(Volley& volley, double seconds);
 	void stepCameras(double seconds);
@@ -629,6 +639,8 @@ private:
 	std::vector<Prop> m_windmills;
 	std::vector<Prop> m_torches;
 	std::vector<Missile> m_missiles;
+	std::vector<SmokeCloud> m_clouds;
+	std::vector<double> m_smoke;
 	std::vector<Trap> m_traps;
 	std::vector<Volley> m_volleys;
 	std::vector<Crusher> m_crushers;

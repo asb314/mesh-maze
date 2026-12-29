@@ -38,12 +38,13 @@ const WeaponTraits& traitsOf(Weapon weapon);
 // los vigilantes vayan a ver qué se ha roto (missile.h). Las fuentes tampoco se cogen: se bebe de ellas (fountain.h). Y las
 // personas atrapadas, a las que hay que sacar de allí (survivor.h). Las cámaras de seguridad cuelgan del techo (security_camera.h).
 // La careta se pone y se quita, para respirar en el gas (gas.h). El puñal, además de pinchar, se lanza, y se queda en el suelo donde cae.
+// Las granadas y las bombas de humo también van de dos en dos (throwable.h).
 enum class ItemKind {
 	Pistol, Shotgun, Ammo, Barrel, Idol, Invisibility, NightVision, Plan, Friend, Medikit, Heart, Armor, Suit, Strength,
 	Axe, Plasma, Launcher, Bottles, Fountain, Survivor, Camera, Mask, Cable,
-	Pistols, Knife, DoubleShotgun, Rifle,
+	Pistols, Knife, DoubleShotgun, Rifle, Grenades, SmokeBombs,
 };
-inline constexpr int kItemKindCount = 27;
+inline constexpr int kItemKindCount = 29;
 ItemKind itemOf(Weapon weapon);
 std::optional<Weapon> weaponOf(ItemKind kind); // vacío si no es un arma
 inline bool isWeapon(ItemKind kind) {
@@ -79,6 +80,7 @@ struct Hit {
 	Vec3 position;	// dónde ha dado
 	int target = -1; // a cuál de los blancos, o -1 si a ninguno
 	bool isOutside = false; // ha salido por una ventana: no ha dado en nada
+	bool isMiss = false;	// hasta donde se ha mirado, no ha dado en nada
 	// Las ventanas que ha cruzado: de qué celda salía y hacia dónde.
 	struct Crossing {
 		int cell;
@@ -88,7 +90,8 @@ struct Hit {
 };
 
 // Sigue una bala desde un punto hasta lo primero con lo que choca. `walls` es el laberinto tal como está ahora: una puerta
-// cerrada la para, y una ventana no. `aim` mide 1.
-Hit traceShot(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, const std::vector<Target>& targets, double help = 0);
+// cerrada la para, y una ventana no. `aim` mide 1. Más allá de `range` no se mira.
+Hit traceShot(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, const std::vector<Target>& targets, double help = 0, double range = 1e6);
+inline constexpr double kHitMargin = 0.02; // lo que se queda antes de una pared
 
 } // namespace meshmaze

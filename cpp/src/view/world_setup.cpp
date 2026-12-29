@@ -80,7 +80,7 @@ void raiseWalls(Renderer& renderer, const Session& session) {
 	std::transform(session.now().waters.begin(), session.now().waters.end(), std::back_inserter(toxic), [](Water water) { return water == Water::ToxicPond; });
 	renderer.setPanels(layout, panels, looks, lights, findGlows(layout, panels, propsOf(session.now()), session.now().burning, toxic, session.plannedLights()), blueprint.land);
 	showProps(renderer, session);
-	renderer.setFog(session.now(), session.lights());
+	renderer.setFog(session.now(), session.lights(), session.smoke());
 }
 
 void showProps(Renderer& renderer, const Session& session) {

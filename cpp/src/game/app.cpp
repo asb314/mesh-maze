@@ -486,7 +486,7 @@ void App::playEvents(double seconds) {
 			if (m_session->blueprint().hasFires() || m_session->blueprint().hasToxicWater()) { // el resplandor del suelo está en las paredes
 				raiseWalls(m_renderer, *m_session);
 			} else {
-				m_renderer.setFog(m_session->now(), m_session->lights());
+				m_renderer.setFog(m_session->now(), m_session->lights(), m_session->smoke());
 			}
 			break;
 		case GameEvent::GuardCame:
@@ -524,7 +524,7 @@ void App::playEvents(double seconds) {
 			m_notices.showLever(m_session->locks()[m_session->lastLever()].color);
 			break;
 		case GameEvent::LightsChanged:
-			m_renderer.setFog(m_session->now(), m_session->lights()); // también brilla según la luz que haya
+			m_renderer.setFog(m_session->now(), m_session->lights(), m_session->smoke()); // también brilla según la luz que haya
 			if (m_session->flicker() != Light::Dim && !isSilent(hearLamps(*m_session))) {
 				m_sounds.play(Sound::Lamps);
 			}
@@ -559,6 +559,8 @@ void App::playEvents(double seconds) {
 		case GameEvent::KnifeStuck:
 		case GameEvent::BottleThrown:
 		case GameEvent::BottleBroken:
+		case GameEvent::GrenadeBounced:
+		case GameEvent::SmokeReleased:
 			break; // esto solo suena (playRecordings) o ya está hecho
 		case GameEvent::GuardAlerted:
 			m_sounds.play(Sound::Alert);
@@ -715,6 +717,17 @@ void App::playEvents(double seconds) {
 		case GameEvent::BottlesTaken:
 			m_sounds.play(Sound::Bottles);
 			m_notices.showItem(ItemKind::Bottles);
+			break;
+		case GameEvent::GrenadesTaken:
+			m_sounds.play(Sound::Weapon);
+			m_notices.showItem(ItemKind::Grenades);
+			break;
+		case GameEvent::SmokeBombsTaken:
+			m_sounds.play(Sound::Weapon);
+			m_notices.showItem(ItemKind::SmokeBombs);
+			break;
+		case GameEvent::ThrowableChanged:
+			m_sounds.play(Sound::Draw);
 			break;
 		case GameEvent::Drank:
 			m_sounds.play(Sound::Drink);
@@ -1259,6 +1272,9 @@ void App::start(Action action) {
 			command({Order::Kind::Throw});
 		}
 		break;
+	case Action::Pick:
+		pickThrowable();
+		break;
 	case Action::Mask:
 		if (isInControl()) {
 			command({Order::Kind::Mask});
@@ -1287,6 +1303,12 @@ void App::toggleFlashlight() {
 void App::changeWeapon(int step) {
 	if (isInControl()) {
 		command({Order::Kind::Weapon, step < 0 ? -1 : 0});
+	}
+}
+
+void App::pickThrowable(int step) {
+	if (isInControl()) {
+		command({Order::Kind::Pick, step});
 	}
 }
 
@@ -1328,6 +1350,8 @@ void App::typeCode(SDL_Keycode key) {
 			changeView(-1);
 		} else if (action == Action::Weapon) {
 			changeWeapon(-1);
+		} else if (action == Action::Pick) {
+			pickThrowable(-1);
 		} else if (action == Action::Light || action == Action::Mask || action == Action::Goggles || action == Action::Map) {
 			start(*action); // otra vez, y queda como estaba
 		}
@@ -1721,6 +1745,12 @@ void App::drawGame(int width, int height) {
 	const std::vector<int> way = hasHint || hasArrow ? m_session->hintPath() : std::vector<int>{};
 	const std::vector<int> hint = hasHint ? way : std::vector<int>{};
 	turnArrow(hasArrow ? way : std::vector<int>{});
+
+	// El humo se llena y se va poco a poco: mientras cambia, hay que volver a mandarlo a la tarjeta gráfica.
+	if (m_session && m_smoke != m_session->smoke()) {
+		m_smoke = m_session->smoke();
+		m_renderer.setFog(m_session->now(), m_session->lights(), m_smoke);
+	}
 
 	// Primero el mundo en 3D y, encima, el marcador y los menús.
 	const Camera camera = drawWorld(width, height, hint);

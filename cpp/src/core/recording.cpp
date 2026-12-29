@@ -13,9 +13,9 @@ namespace meshmaze {
 namespace {
 
 constexpr const char* kHeader = "mesh-maze-recording 1";
-constexpr char kLetters[] = {'s', 't', 'h', 'p', 'f', 'w', 'c', 'k', 'b', 'm', 'g', 'n'}; // en el orden de Order::Kind
+constexpr char kLetters[] = {'s', 't', 'h', 'p', 'f', 'w', 'c', 'k', 'b', 'm', 'g', 'n', 'x'}; // en el orden de Order::Kind
 static_assert(std::size(kLetters) == kOrderKindCount);
-constexpr int kNumbers[] = {4, 2, 0, 0, 0, 1, 1, 3, 0, 0, 0, 0}; // cuántos números lleva cada una; ver isPlainChange
+constexpr int kNumbers[] = {4, 2, 0, 0, 0, 1, 1, 3, 0, 0, 0, 0, 1}; // cuántos números lleva cada una; ver isPlainChange
 static_assert(std::size(kNumbers) == kOrderKindCount);
 
 enum Button { ButtonUp = 1, ButtonDown = 2, ButtonFire = 4, ButtonAim = 8 };
@@ -81,6 +81,8 @@ bool isSound(const Order& order) {
 	switch (order.kind) {
 	case Order::Kind::Step:
 		return isWithin(order.a, 100) && isWithin(order.b, 100) && order.c >= 0 && order.c < 16 && order.times > 0 && order.times <= kMostSteps;
+	case Order::Kind::Pick:
+		return order.a == 1 || order.a == -1;
 	case Order::Kind::Weapon:
 		return order.a >= -1 && order.a <= kWeaponCount;
 	case Order::Kind::Turn:
@@ -164,6 +166,9 @@ bool giveOrder(Session& session, const Order& order) {
 		break;
 	case Order::Kind::Goggles:
 		session.toggleGoggles();
+		break;
+	case Order::Kind::Pick:
+		session.pickThrowable(order.a);
 		break;
 	case Order::Kind::Check: {
 		const Order now = checkOrder(session);

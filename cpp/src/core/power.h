@@ -29,6 +29,8 @@ void placePowers(Blueprint& blueprint, int count);
 void placeSupplies(Blueprint& blueprint, int count);
 // Y las botellas, si hay vigilantes que las oigan.
 void placeBottles(Blueprint& blueprint, int count);
+// En unos sitios granadas y en otros bombas de humo: una vez cada cosa.
+void placeGrenades(Blueprint& blueprint, int count);
 
 // Lo que sale al romper una caja, un barril de madera o un jarrón: casi siempre, nada. Depende de dónde está y del laberinto, y
 // no de la suerte: al repetir una partida, sale lo mismo.

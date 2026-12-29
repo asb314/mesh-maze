@@ -307,6 +307,7 @@ TEST_CASE("Los cables al azar caben, dejan sitio para esperar, están lejos del 
 		Level level = createRandomLevel(static_cast<Difficulty>(1 + number % 4), "cables" + std::to_string(number));
 		CHECK((level.cables >= 0 && level.cables <= kMaxCables));
 		level.cables = number % (kMaxCables + 1);
+		level.grenades = 0; // van detrás
 		const Blueprint plan = createBlueprint(level);
 		CHECK(createBlueprint(level).items == plan.items);
 		level.cables = 0;

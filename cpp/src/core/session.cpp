@@ -531,6 +531,7 @@ void Session::stepAll(std::span<const PlayerInput> inputs, double seconds) {
 		stepFriend(seconds);
 		stepSurvivors(seconds);
 		stepMissiles(seconds);
+		stepSmoke(seconds);
 		stepTraps(seconds);
 		stepSpiderlings(seconds);
 		stepBarrels(seconds);
@@ -790,7 +791,12 @@ void Session::stepMissiles(double seconds) {
 	};
 	std::vector<bool> isHit(m_players.size(), false);
 	// Para el final: si se llevan a alguien, se borran todos los proyectiles.
-	std::vector<std::pair<Vec3, int>> blasts;	   // dónde, y de quién era el cohete
+	struct Blast {
+		Vec3 position;
+		int shooter;	 // de quién era el cohete, o la granada
+		ItemKind weapon;
+	};
+	std::vector<Blast> blasts;
 	std::vector<std::pair<int, Missile>> partners; // a quién le ha dado otra persona, y con qué
 	for (Missile& missile : m_missiles) {
 		missile.previous = missile.position;
@@ -799,6 +805,19 @@ void Session::stepMissiles(double seconds) {
 			continue;
 		}
 		missile.age += seconds;
+		if (missile.isLobbed()) {
+			if (!stepLobbed(missile, seconds)) {
+				continue;
+			}
+			missile.burstAge = 0;
+			if (missile.kind == MissileKind::Grenade) {
+				blasts.push_back({missile.position, missile.shooter, ItemKind::Grenades});
+			} else if (const int cell = m_walls.indexAt(missile.position); !isDeep(m_now.waters[cell])) { // bajo el agua no hace nada
+				m_clouds.push_back({listSmokeCells(m_walls, hasGravity(), cell)});
+				tellAll(GameEvent::SmokeReleased);
+			}
+			continue;
+		}
 		const double advance = speedOf(missile.kind) * seconds;
 		std::vector<Target> targets = missile.thrower ? listVictims(m_guards[*missile.thrower].kind()) : listTargets(missile.shooter);
 		if (!missile.thrower) {
@@ -829,7 +848,7 @@ void Session::stepMissiles(double seconds) {
 			if (hit.isOutside) {
 				missile.burstAge = kGone; // se ha perdido por una ventana
 			} else {
-				blasts.emplace_back(missile.position, missile.shooter);
+				blasts.push_back({missile.position, missile.shooter, ItemKind::Launcher});
 			}
 		} else if (missile.kind == MissileKind::Bottle) {
 			if (hit.isOutside) {
@@ -868,7 +887,7 @@ void Session::stepMissiles(double seconds) {
 			}
 		});
 	}
-	std::erase_if(m_missiles, [](const Missile& missile) { return missile.burstAge > (missile.kind == MissileKind::Rocket ? kBlastSeconds : kBurstSeconds); });
+	std::erase_if(m_missiles, [](const Missile& missile) { return missile.burstAge > (missile.kind == MissileKind::Rocket || missile.kind == MissileKind::Grenade ? kBlastSeconds : kBurstSeconds); });
 	forEach([&] {
 		if (isHit[m_who] && !breakArmor()) {
 			loseHearts(1, GameEvent::Scorched, GameEvent::ShotDown);
@@ -877,8 +896,55 @@ void Session::stepMissiles(double seconds) {
 	for (const auto& [partner, missile] : partners) {
 		shootPartner(partner, missile.shooter, missile.damage, missile.kind == MissileKind::Knife ? ItemKind::Knife : ItemKind::Plasma);
 	}
-	for (const auto& [point, shooter] : blasts) {
-		explode(point, shooter, ItemKind::Launcher);
+	for (const Blast& blast : blasts) {
+		explode(blast.position, blast.shooter, blast.weapon);
+	}
+}
+
+// Una granada o una bomba de humo da un paso. Devuelve si le toca reventar: a una, a los dos segundos; a la otra, al caer al suelo; y a las
+// dos, si dan a alguien.
+bool Session::stepLobbed(Missile& missile, double seconds) {
+	const bool isWet = isDeep(m_now.waters[m_walls.indexAt(missile.position)]);
+	const Bounce bounce = stepLob(m_walls, hasGravity(), isWet, missile, seconds);
+	for (const Hit::Crossing& window : bounce.windows) {
+		breakGlass(window.cell, window.direction);
+	}
+	if (bounce.isOutside) {
+		missile.burstAge = kGone;
+		return false;
+	}
+	if (bounce.isLoud) {
+		tellAll(GameEvent::GrenadeBounced);
+	}
+	const std::vector<Target> targets = listTargets(missile.shooter);
+	const std::size_t firstBarrel = m_guards.size() + m_spiderlings.size();
+	for (std::size_t i = 0; i < targets.size(); ++i) {
+		const Vec3 way = targets[i].position - missile.position;
+		const bool isBarrel = i >= firstBarrel && i < firstBarrel + m_barrels.size(); // en ellos no se para: ya los alcanzará la explosión
+		if (!isBarrel && targets[i].radius > 0 && std::hypot(way[0], way[2]) < targets[i].radius && std::abs(way[1]) < 0.5) {
+			return true;
+		}
+	}
+	return missile.kind == MissileKind::Grenade ? missile.age >= kGrenadeSeconds : bounce.isOnFloor || missile.age >= kSmokeFuse;
+}
+
+// El humo tapa como la niebla: mientras dura, está en el plano de ahora.
+void Session::stepSmoke(double seconds) {
+	if (m_clouds.empty()) {
+		return;
+	}
+	for (SmokeCloud& cloud : m_clouds) {
+		cloud.age += seconds;
+	}
+	std::erase_if(m_clouds, [](const SmokeCloud& cloud) { return cloud.isGone(); });
+	m_smoke.assign(m_clouds.empty() ? 0 : m_maze.cellCount(), 0);
+	for (const SmokeCloud& cloud : m_clouds) {
+		for (const int cell : cloud.cells) {
+			m_smoke[cell] = std::max(m_smoke[cell], isDeep(m_now.waters[cell]) ? 0 : cloud.thickness());
+		}
+	}
+	for (int cell = 0; cell < m_maze.cellCount(); ++cell) {
+		m_now.foggy[cell] = (m_blueprint.foggy[cell] && !isDeep(m_now.waters[cell])) || (!m_smoke.empty() && m_smoke[cell] >= kOpaqueSmoke);
 	}
 }
 
@@ -1173,11 +1239,11 @@ void Session::sendToStart(GameEvent reason) {
 	for (Item& item : m_items) {
 		if (item.kind == ItemKind::Idol && isBearer) {
 			item.takenBy = 0;
-		} else if (item.kind == ItemKind::Bottles) {
+		} else if (throwableOf(item.kind)) {
 			item.takenBy &= ~(1u << m_who);
 		}
 	}
-	me().bottles = 0; // y las botellas al suyo: puede que sin ellas no haya forma de pasar
+	me().throwables = {}; // y las botellas y las granadas al suyo: puede que sin ellas no haya forma de pasar
 	standAtStart();
 	if (hasCompanion()) {
 		m_friend->comeTo(layout(), me().cell); // vuelve con él
@@ -1492,7 +1558,7 @@ void Session::launch(Weapon weapon) {
 }
 
 void Session::throwHeld() {
-	weapon() == Weapon::Knife ? throwKnife() : throwBottle();
+	weapon() == Weapon::Knife ? throwKnife() : throwThing();
 }
 
 // Se queda sin él hasta que vaya a recogerlo, y saca otra arma, si la tiene. No hace ruido.
@@ -1552,21 +1618,50 @@ void Session::dropKnife(const Missile& knife, bool isOutside) {
 	old == m_items.end() ? m_items.push_back(item) : void(*old = item);
 }
 
-void Session::throwBottle() {
-	if (m_finished || !hasBottle() || me().reload > 0) {
+std::optional<Throwable> Session::throwable() const {
+	for (int step = 0; step < kThrowableCount; ++step) { // si se le ha acabado la que eligió, la siguiente
+		const auto kind = static_cast<Throwable>((static_cast<int>(me().throwable) + step) % kThrowableCount);
+		if (hasThrowable(kind)) {
+			return kind;
+		}
+	}
+	return std::nullopt;
+}
+
+void Session::pickThrowable(int step) {
+	const std::optional<Throwable> held = throwable();
+	if (!held || m_finished) {
+		return;
+	}
+	int next = static_cast<int>(*held);
+	do {
+		next = (next + step + kThrowableCount) % kThrowableCount;
+	} while (!hasThrowable(static_cast<Throwable>(next)));
+	me().throwable = static_cast<Throwable>(next);
+	if (me().throwable != *held) {
+		tell(GameEvent::ThrowableChanged);
+	}
+}
+
+void Session::throwThing() {
+	const std::optional<Throwable> kind = throwable();
+	if (m_finished || !kind || me().reload > 0) {
 		return;
 	}
 	m_started = true; // se puede lanzar desde el inicio, sin dar un paso
-	me().bottles -= hasEndlessAmmo() ? 0 : 1;
+	me().throwables[static_cast<int>(*kind)] -= hasEndlessAmmo() ? 0 : 1;
 	me().reload = kThrowSeconds;
+	me().shield = *kind == Throwable::Grenade ? 0 : me().shield; // a salvo no se ataca
+	const Vec3 forward = basisOf(me().look).forward;
 	m_missiles.push_back({
-		.kind = MissileKind::Bottle,
+		.kind = missileOf(*kind),
 		.thrower = std::nullopt,
 		.shooter = m_who,
 		.damage = 0,
 		.position = positionAt(1),
 		.previous = positionAt(1),
-		.direction = basisOf(me().look).forward,
+		.direction = forward,
+		.velocity = lobTowards(forward, hasGravity()),
 	});
 	tell(GameEvent::BottleThrown);
 }
@@ -1763,8 +1858,8 @@ void Session::stepBarrels(double seconds) {
 	}
 }
 
-// Un barril o un cohete, en ese punto. Primero caen las paredes agrietadas y los vidrios que tenga cerca. Después se ve a quién
-// alcanza, también al otro lado de lo que acaba de caer. Sin fuego amigo, un cohete solo hiere a quien lo ha lanzado; un barril, a
+// Un barril, un cohete o una granada, en ese punto. Primero caen las paredes agrietadas y los vidrios que tenga cerca. Después se ve a quién
+// alcanza, también al otro lado de lo que acaba de caer. Sin fuego amigo, un cohete o una granada solo hieren a quien los ha lanzado; un barril, a
 // cualquiera. `culprit` es de quién es la culpa, o -1.
 void Session::explode(const Vec3& position, int culprit, ItemKind weapon) {
 	tellAll(GameEvent::Exploded);
@@ -1824,7 +1919,7 @@ void Session::explode(const Vec3& position, int culprit, ItemKind weapon) {
 	}
 	makeNoise(cell, kBlastNoise);
 	forEach([&] {
-		const bool isSpared = !isVersus() && !m_rules.hasFriendlyFire && weapon == ItemKind::Launcher && culprit != m_who;
+		const bool isSpared = !isVersus() && !m_rules.hasFriendlyFire && weapon != ItemKind::Barrel && culprit != m_who;
 		if (isSpared || isSafe() || !isReached(me().position)) {
 			return;
 		}
@@ -2773,9 +2868,17 @@ void Session::take(Item& item) {
 		start(Power::Strength, GameEvent::StrengthTaken);
 		break;
 	case ItemKind::Bottles:
-		me().bottles += kBottlesFound;
-		tell(GameEvent::BottlesTaken);
+	case ItemKind::Grenades:
+	case ItemKind::SmokeBombs: {
+		constexpr GameEvent kEvents[] = {GameEvent::BottlesTaken, GameEvent::GrenadesTaken, GameEvent::SmokeBombsTaken}; // en el orden de Throwable
+		const Throwable kind = *throwableOf(item.kind);
+		int& count = me().throwables[static_cast<int>(kind)];
+		me().throwable = throwable().value_or(kind); // lo que tenía elegido no cambia
+		count += kThrowablesFound;
+		count = isArena() ? std::min(count, kMostThrowables) : count;
+		tell(kEvents[static_cast<int>(kind)]);
 		break;
+	}
 	case ItemKind::Fountain:
 		++me().hearts;
 		tell(GameEvent::Drank);
@@ -2927,7 +3030,7 @@ Arms Session::listArms() const {
 		return arms;
 	}
 	bool hasGun = false;
-	arms.isArmed = m_cheats.has(Cheat::Flight) || hasBottle(); // el vuelo guiado no necesita nada
+	arms.isArmed = m_cheats.has(Cheat::Flight) || hasThrowable(Throwable::Bottle) || hasThrowable(Throwable::Grenade); // el vuelo guiado no necesita nada
 	for (int number = 0; number < kWeaponCount; ++number) {
 		const auto weapon = static_cast<Weapon>(number);
 		if (hasWeapon(weapon) && canHitFromAfar(itemOf(weapon))) {

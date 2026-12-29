@@ -373,15 +373,15 @@ void Renderer::setProps(const Blueprint& plan, const std::vector<Prop>& broken) 
 	m_vaults.setData(vaults.data(), vaults.size());
 }
 
-void Renderer::setFog(const Blueprint& plan, const std::vector<Light>& lights) {
+void Renderer::setFog(const Blueprint& plan, const std::vector<Light>& lights, const std::vector<double>& smoke) {
 	m_hasDeepWater = plan.hasDeepWater();
-	const bool isEmpty = !plan.hasFog() && !plan.hasGas() && !m_hasDeepWater;
+	const bool isEmpty = !plan.hasFog() && !plan.hasGas() && !m_hasDeepWater && smoke.empty();
 	m_fogSize = isEmpty ? Cell{0, 0, 0} : plan.layout.size;
 	const Cell size = isEmpty ? Cell{1, 1, 1} : plan.layout.size;
 	// Por celda: lo espesa que es, la luz, si hay agua (255, o la mitad si es tóxica) y si es gas, de qué color.
 	std::vector<std::uint8_t> values(4 * static_cast<std::size_t>(size[0]) * size[1] * size[2], 0);
 	if (!isEmpty) {
-		const std::vector<Mist> fog = thickenFog(plan);
+		const std::vector<Mist> fog = thickenFog(plan, smoke);
 		for (int cell = 0; cell < plan.layout.cellCount(); ++cell) {
 			const Cell place = plan.layout.cellOf(cell);
 			const std::size_t at = 4 * (place[0] + size[0] * (place[1] + static_cast<std::size_t>(size[1]) * place[2]));

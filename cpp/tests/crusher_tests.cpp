@@ -246,7 +246,7 @@ TEST_CASE("Una botella que se rompe debajo lleva al vigilante a la prensa") {
 		play(session, tries * kCrusherPeriod / 8);
 		REQUIRE(Bot(session).goTo(1));
 		lookEast(session);
-		session.throwBottle();
+		session.throwThing();
 		play(session, 12);
 		kills += session.killCount();
 	}

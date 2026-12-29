@@ -40,7 +40,7 @@ PlayerInput readMove(const std::set<std::string>& held, const Controls& controls
 
 Look readKeyTurn(const std::set<std::string>& held, const Controls& controls, double seconds) {
 	const auto isHeld = [&](const char* control) { return held.contains(control) && controls.isFree(control); };
-	const int across = (isHeld("Right") || isHeld("Pad dpright")) - (isHeld("Left") || isHeld("Pad dpleft"));
+	const int across = isHeld("Right") - isHeld("Left");
 	return {across * kKeyTurn * seconds, (isHeld("Up") - isHeld("Down")) * kKeyTurn * seconds};
 }
 

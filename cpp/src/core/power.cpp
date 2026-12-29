@@ -103,6 +103,17 @@ void placeBottles(Blueprint& blueprint, int count) {
 	}
 }
 
+void placeGrenades(Blueprint& blueprint, int count) {
+	Places free = listPlaces(blueprint, layoutWithoutSecrets(blueprint));
+	Random random("granadas:" + blueprint.seed);
+	for (int number = 0; number < count && !blueprint.guards.empty() && !free.best().empty(); ++number) {
+		std::vector<int>& places = free.best();
+		const auto place = places.begin() + random.below(static_cast<int>(places.size()));
+		blueprint.items.push_back({number % 2 == 0 ? ItemKind::Grenades : ItemKind::SmokeBombs, *place});
+		places.erase(place);
+	}
+}
+
 std::optional<ItemKind> surpriseIn(const Blueprint& blueprint, const Prop& prop) {
 	if (prop.kind == PropKind::Mirror) {
 		return std::nullopt; // detrás no hay nada

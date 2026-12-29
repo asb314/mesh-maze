@@ -28,6 +28,7 @@ constexpr ActionTraits kTraits[] = {
 	{"zoom", "Mouse right", "Pad dpup", {"Z", ""}},
 	{"weapon", "Q", "Pad lefttrigger"},
 	{"throw", "R", "Pad leftstick"},
+	{"pick", "T", "Pad dpleft", {"Pad dpright", ""}},
 	{"push", "E", "Pad rightstick"}, // la de «usar», que en DOOM era el espacio
 	{"light", "F", "Pad rightshoulder", {"1", ""}},
 	{"map", "Tab", "Pad leftshoulder", {"2", ""}},
@@ -54,7 +55,7 @@ bool isReserved(const std::string& control) {
 const char* nameAction(Action action) {
 	const char* names[] = {
 		tr("Forwards"), tr("Backwards"), tr("To the left"), tr("To the right"), tr("Go up, climb or jump"), tr("Go down or crouch"), tr("Shoot"), tr("Look closer"),
-		tr("Change weapon"), tr("Throw a bottle"), tr("Push a wall or pull a lever"), tr("Turn the flashlight on"), tr("Open the map"), tr("Ask for a hint"), tr("Change how the walls look"), tr("Put the gas mask on"), tr("Put the night vision goggles on"),
+		tr("Change weapon"), tr("Throw"), tr("Choose what you throw"), tr("Push a wall or pull a lever"), tr("Turn the flashlight on"), tr("Open the map"), tr("Ask for a hint"), tr("Change how the walls look"), tr("Put the gas mask on"), tr("Put the night vision goggles on"),
 	};
 	static_assert(std::size(names) == kActionCount);
 	return names[static_cast<int>(action)];

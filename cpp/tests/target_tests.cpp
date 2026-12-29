@@ -127,7 +127,7 @@ TEST_CASE("También valen una botella, un cohete y pulsarla de cerca; un hacha, 
 		REQUIRE(Bot(session).goTo(3));
 		face(session, session.leverPosition(0));
 		if (kind == ItemKind::Bottles) {
-			session.throwBottle();
+			session.throwThing();
 		}
 		run(session, kFire, 1);
 		CHECK(session.locks()[0].isOpen == (kind != ItemKind::Axe));

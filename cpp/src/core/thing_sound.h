@@ -18,8 +18,9 @@ enum class ThingSound {
 	TrapClick, NailsFly, NailsHit, // un lanzaclavos: al ponerse al rojo, al disparar y al dar en la pared de enfrente
 	Blow,						   // un monstruo pega a otro
 	CrusherShake, CrusherFall,
+	GrenadeBounce, SmokeHiss,
 };
-inline constexpr int kThingSoundCount = 20;
+inline constexpr int kThingSoundCount = 22;
 const char* thingFile(ThingSound sound);
 
 struct HeardThing {

@@ -57,7 +57,7 @@ DEATHS = {
 # Dibujos sueltos: lo que se coge, en el orden de ItemKind (core/weapon.h) y sin lo que se dibuja aparte; los de una chispa y los de la sangre; un
 # barril, con sus luces encendidas y apagadas, y cómo explota; y una bola de fuego, volando y al reventar.
 THINGS = {
-	"items": ["pista0", "shota0", "ammoa0", "pinsa0", "pvisa0", "pmapa0", "media0", "heart", "arm1a0", "suita0", "pinva0", "axe", "plasa0", "launa0", "bottles", "mask", "pistols", "knife", "sgn2a0", "rifle"],
+	"items": ["pista0", "shota0", "ammoa0", "pinsa0", "pvisa0", "pmapa0", "media0", "heart", "arm1a0", "suita0", "pinva0", "axe", "plasa0", "launa0", "bottles", "mask", "pistols", "knife", "sgn2a0", "rifle", "grenades", "smoke_bombs"],
 	"impacts": ["puffa0", "puffb0", "puffc0", "puffd0", "bludc0", "bludb0", "bluda0"],
 	"barrel": ["bar1a0", "bar1b0", "bexpc0", "mislb0", "mislc0", "misld0"],
 	"shot_fireball": ["bal1a0", "bal1b0", "bal1c0", "bal1d0", "bal1e0"],
@@ -154,6 +154,43 @@ MASK = [
 	((82, 86, 78), round_shape(0, 13, 6.2, 5.6)),
 	*[((26, 28, 26), [(-4.4, y), (4.4, y), (4.4, y + 1.3), (-4.4, y + 1.3)]) for y in (9.6, 12.4, 15.2)],
 ]
+
+
+def ring_shape(x, y, outer, inner):
+	"""Un aro: el borde de fuera y, al revés, el de dentro."""
+	return round_shape(x, y, outer, outer) + round_shape(x, y, outer, outer)[:1] + round_shape(x, y, inner, inner)[:1] + round_shape(x, y, inner, inner)[::-1]
+
+
+# ...una granada: la bola con sus surcos, el cuello, la palanca y la anilla.
+GRENADE = [
+	((20, 28, 14), round_shape(0, 3, 10, 12)),
+	((58, 78, 38), round_shape(0, 3, 9, 11)),
+	((86, 110, 56), round_shape(-1.5, 1.5, 6.6, 8.6)),
+	((128, 154, 86), round_shape(-3.5, -2, 2.4, 3)),
+	*[((32, 44, 22), [(-half, y), (half, y), (half, y + 1.4), (-half, y + 1.4)]) for y, half in ((-2.5, 8), (3, 9), (8.5, 7.6))],
+	*[((32, 44, 22), [(x, -7), (x + 1.4, -7), (x + 1.4, 13), (x, 13)]) for x in (-4.2, 2.8)],
+	((34, 36, 40), [(-5, -14), (5, -14), (5, -7), (-5, -7)]),  # el cuello
+	((132, 136, 142), [(-4, -13), (4, -13), (4, -8), (-4, -8)]),
+	((34, 36, 40), [(2, -16), (9, -15), (13, -2), (10, 0), (6, -11), (2, -12)]),  # la palanca
+	((168, 172, 178), [(3, -15), (8, -14), (12, -2), (10, -1), (6.5, -12), (3, -13)]),
+	((196, 168, 74), ring_shape(-8, -14, 4.4, 2.6)),
+]
+# ...y una bomba de humo, que es un bote.
+SMOKE_BOMB = [
+	((26, 30, 38), [(-8, -12), (8, -12), (8, 14), (-8, 14)]),
+	((112, 122, 136), [(-7, -11), (7, -11), (7, 13), (-7, 13)]),
+	((164, 174, 188), [(-5, -11), (-1, -11), (-1, 13), (-5, 13)]),
+	((76, 84, 96), [(4, -11), (7, -11), (7, 13), (4, 13)]),
+	((236, 238, 242), [(-7, -3), (7, -3), (7, 5), (-7, 5)]),  # la franja
+	((180, 186, 196), [(4, -3), (7, -3), (7, 5), (4, 5)]),
+	((26, 30, 38), [(-5, -17), (5, -17), (5, -11), (-5, -11)]),
+	((132, 136, 142), [(-4, -16), (4, -16), (4, -12), (-4, -12)]),
+	((26, 30, 38), [(2, -18), (9, -17), (13, -3), (10, -2), (6, -14), (2, -15)]),
+	((168, 172, 178), [(3, -17), (8, -16), (12, -4), (10, -3), (6.5, -14), (3, -15)]),
+	((196, 168, 74), ring_shape(-8, -16, 4.4, 2.6)),
+]
+LOB_TURNS = range(0, 360, 45)
+LOB_CANVAS = 30
 BOTTLE_TURNS = (0, 90, 180, 270)  # al volar da vueltas
 BOTTLE_BURSTS = 4  # y al romperse, salta en trozos
 BOTTLE_CANVAS = 48
@@ -347,6 +384,12 @@ def cut_thing(folder, name):
 		image.alpha_composite(draw_shape(BOTTLE, (64, 64), (37, 33), 8, 0.75))
 		image = image.crop(image.getchannel("A").getbbox())
 		return image, -(image.width // 2)
+	if name in ("grenades", "smoke_bombs"):  # también de dos en dos
+		shape = GRENADE if name == "grenades" else SMOKE_BOMB
+		image = draw_shape(shape, (72, 64), (26, 30), -10, 0.95)
+		image.alpha_composite(draw_shape(shape, (72, 64), (45, 34), 12, 0.95))
+		image = image.crop(image.getchannel("A").getbbox())
+		return image, -(image.width // 2)
 	if name == "mask":
 		image = draw_shape(MASK, (64, 64), (32, 32), 0, 0.62)
 		image = image.crop(image.getchannel("A").getbbox())
@@ -493,6 +536,8 @@ def main():
 	middle = BOTTLE_CANVAS // 2
 	flying = [draw_shape(BOTTLE, (BOTTLE_CANVAS, BOTTLE_CANVAS), (middle, middle), turn, 0.95) for turn in BOTTLE_TURNS]
 	sheets["shot_bottle"] = [[(image, -middle) for image in flying + [draw_burst(step) for step in range(BOTTLE_BURSTS)]]]
+	for name, shape in (("shot_grenade", GRENADE), ("shot_smoke", SMOKE_BOMB)):
+		sheets[name] = [[(draw_shape(shape, (LOB_CANVAS, LOB_CANVAS), (LOB_CANVAS / 2, LOB_CANVAS / 2), turn, 0.72), -LOB_CANVAS // 2) for turn in LOB_TURNS]]
 	for name, rows in sheets.items():
 		sheet, columns = make_sheet(rows)
 		sheet.save(output / f"{name}.png", optimize=True)

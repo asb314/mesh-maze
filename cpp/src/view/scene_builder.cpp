@@ -272,6 +272,19 @@ void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time, d
 		}
 		return;
 	}
+	if (kind == ItemKind::Grenades) { // la bola, el cuello, la palanca y la anilla
+		trace({{-0.05, -0.13}, {0.05, -0.13}, {0.1, -0.07}, {0.1, 0.01}, {0.04, 0.07}, {0.04, 0.11}, {-0.04, 0.11}, {-0.04, 0.07}, {-0.1, 0.01}, {-0.1, -0.07}, {-0.05, -0.13}}, color);
+		trace({{0.04, 0.12}, {0.1, 0.09}, {0.13, 0}}, color);
+		scene.addRing(base + side * -0.09 + up * 0.12, side * 0.035, up * 0.035, color, 3);
+		return;
+	}
+	if (kind == ItemKind::SmokeBombs) { // un bote con dos franjas, y el tapón
+		trace({{-0.07, -0.14}, {0.07, -0.14}, {0.07, 0.08}, {-0.07, 0.08}, {-0.07, -0.14}}, color);
+		trace({{-0.07, -0.06}, {0.07, -0.06}}, color);
+		trace({{-0.07, 0}, {0.07, 0}}, color);
+		trace({{-0.03, 0.08}, {-0.03, 0.13}, {0.03, 0.13}, {0.1, 0.05}}, color);
+		return;
+	}
 	const auto at = [&](double x, double y) { return base + side * x + Vec3{0, y, 0}; };
 	if (kind == ItemKind::Plasma || kind == ItemKind::Launcher) { // un cuerpo grueso; el del cohete, con la boca abierta
 		const double tip = kind == ItemKind::Launcher ? 0.26 : 0.2;
@@ -499,13 +512,13 @@ void addMissiles(Scene& scene, const Session& session, double blend) {
 	int blueLights = 0;
 	for (const Missile& missile : session.missiles()) {
 		const bool isPlasma = missile.kind == MissileKind::Plasma;
-		const bool isRocket = missile.kind == MissileKind::Rocket;
-		const bool isDull = missile.kind == MissileKind::Bottle || missile.kind == MissileKind::Knife; // no alumbra
-		if (missile.kind == MissileKind::Knife && !missile.isFlying()) {
-			continue; // ya está en el suelo, con las demás cosas
+		const bool isExplosive = missile.kind == MissileKind::Rocket || missile.kind == MissileKind::Grenade;
+		const bool isDull = missile.kind == MissileKind::Bottle || missile.kind == MissileKind::Knife || missile.isLobbed(); // no alumbra
+		if ((missile.kind == MissileKind::Knife || missile.kind == MissileKind::SmokeBomb) && !missile.isFlying()) {
+			continue; // uno ya está en el suelo, con las demás cosas; de la otra queda el humo
 		}
 		Vec3 position = missile.previous + (missile.position - missile.previous) * blend;
-		if (isRocket && !missile.isFlying()) {
+		if (isExplosive && !missile.isFlying()) {
 			// La explosión llena el pasillo: junto a una pared, la cortaría. De cerca no se aparta tanto, que se vería a un lado.
 			const double share = 0.6 * std::min(length(position - scene.camera.eye) / 2, 1.0);
 			position = position + (centerOf(session.maze().cellOf(session.walls().indexAt(position))) - position) * share;
@@ -525,7 +538,7 @@ void addMissiles(Scene& scene, const Session& session, double blend) {
 			.kind = FigureKind::Missile,
 			.variant = static_cast<int>(missile.kind),
 			.isFloating = true,
-			.stance = {.position = position, .yaw = std::atan2(missile.direction[0], -missile.direction[2])},
+			.stance = {.position = position, .yaw = std::atan2(missile.direction[0], -missile.direction[2]), .walked = missile.rolled},
 			.light = isDull ? std::max(brightnessAt(session, session.walls().indexAt(position)), 0.25) : 1,
 			.age = missile.burstAge,
 		});

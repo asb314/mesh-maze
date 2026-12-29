@@ -25,10 +25,11 @@ struct Order {
 		Weapon,		// `a`: 0, coge la siguiente; -1, la anterior; y si no, esa, contando desde 1
 		Cheats,		// `a`: un bit por truco
 		Check,		// no manda nada: `a`, `b` y `c` dicen dónde tiene que estar, en milésimas (ver giveOrder)
-		Throw,		// lanzar una botella
+		Throw,		// lanzar el puñal, una botella, una granada...
 		Map,		// abrir el mapa: no cambia nada, pero se pierde un reto
 		Mask,		// ponerse o quitarse la careta
 		Goggles,	// y las gafas de visión nocturna
+		Pick,		// elegir lo que se lanza: `a`, 1, lo siguiente, o -1, lo anterior
 	};
 	Kind kind = Kind::Step;
 	int a = 0;
@@ -38,7 +39,7 @@ struct Order {
 
 	bool operator==(const Order&) const = default;
 };
-inline constexpr int kOrderKindCount = 12;
+inline constexpr int kOrderKindCount = 13;
 
 Order stepOrder(const PlayerInput& input);
 PlayerInput inputOf(const Order& step); // y al revés

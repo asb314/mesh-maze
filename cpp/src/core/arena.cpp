@@ -55,7 +55,7 @@ void equip(Blueprint& blueprint) {
 		kinds.push_back(ItemKind::Heart);
 		kinds.push_back(ItemKind::Strength);
 	}
-	kinds.insert(kinds.end(), {ItemKind::DoubleShotgun, ItemKind::Pistols, ItemKind::Knife, ItemKind::Rifle}); // al final: lo demás se queda donde siempre
+	kinds.insert(kinds.end(), {ItemKind::DoubleShotgun, ItemKind::Pistols, ItemKind::Knife, ItemKind::Rifle, ItemKind::Grenades, ItemKind::SmokeBombs}); // al final: lo demás se queda donde siempre
 	std::vector<int> nearest(maze.links.size(), kUnreachable); // de cada celda, lo que hay hasta la cosa más cercana
 	for (const ItemKind kind : kinds) {
 		if (places.empty()) {

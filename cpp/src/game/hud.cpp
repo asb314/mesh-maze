@@ -74,17 +74,33 @@ void drawSight(Canvas& canvas, const Session& session, Weapon weapon, const Came
 	}
 }
 
-// Las botellas que le quedan y su tecla: abajo a la izquierda o, si lleva armas, encima de ellas. Sin armas no hay punto de mira:
-// para lanzar basta con un punto.
-void drawBottles(Canvas& canvas, const Session& session, const std::string& label) {
+// Lo que lleva para lanzar, abajo a la izquierda o, si lleva armas, encima de ellas: primero lo que lanzaría ahora, con su tecla, y detrás lo
+// demás, con la de elegir. Sin armas no hay punto de mira: para lanzar basta con un punto.
+void drawThrowables(Canvas& canvas, const Session& session, const std::string& throwLabel, const std::string& pickLabel) {
+	const auto first = static_cast<int>(*session.throwable());
+	std::vector<Throwable> kinds;
+	for (int step = 0; step < kThrowableCount; ++step) {
+		if (const auto kind = static_cast<Throwable>((first + step) % kThrowableCount); session.hasThrowable(kind)) {
+			kinds.push_back(kind);
+		}
+	}
+	constexpr float kSlot = 84;
+	constexpr float kSpare = 68;
+	constexpr float kGap = 5;
 	const bool isArmed = session.weapon().has_value();
 	const float top = Canvas::kHeight - (isArmed ? 130 : 66);
-	const Rect slot = {20, top + 6, 84, 48};
-	canvas.fillRect({14, top, 96, 60}, palette::kPanel, 12);
-	canvas.fillRect(slot, palette::kButton, 7);
-	drawItemIcon(canvas, slot.x + 8, slot.y + 18, ItemKind::Bottles, palette::kItems[static_cast<int>(ItemKind::Bottles)]);
-	canvas.drawText(session.hasEndlessAmmo() ? "∞" : std::to_string(session.bottles()), 22, slot.x + slot.w - 9, slot.y + 2, palette::kText, Align::Right);
-	canvas.drawTextIn({slot.x + 34, slot.y + 29, slot.w - 34, 18}, label, 14, palette::kTextDim);
+	canvas.fillRect({14, top, 12 + kSlot + static_cast<float>(kinds.size() - 1) * (kSpare + kGap), 60}, palette::kPanel, 12);
+	float x = 20;
+	for (const Throwable kind : kinds) {
+		const bool isNext = kind == kinds.front();
+		const Rect slot = {x, top + 6, isNext ? kSlot : kSpare, 48};
+		const auto item = static_cast<int>(itemOf(kind));
+		canvas.fillRect(slot, palette::kButton, 7);
+		drawItemIcon(canvas, slot.x + (isNext ? 8 : 4), slot.y + 18, itemOf(kind), isNext ? palette::kItems[item] : palette::kTextDim);
+		canvas.drawText(session.hasEndlessAmmo() ? "∞" : std::to_string(session.countOf(kind)), 22, slot.x + slot.w - 9, slot.y + 2, isNext ? palette::kText : palette::kTextDim, Align::Right);
+		canvas.drawTextIn({slot.x + 34, slot.y + 29, slot.w - 34, 18}, canvas.shorten(isNext ? throwLabel : pickLabel, 14, slot.w - 36), 14, palette::kTextDim);
+		x += slot.w + kGap;
+	}
 	if (!isArmed) {
 		const float middleX = canvas.width() / 2;
 		const float middleY = Canvas::kHeight / 2;
@@ -725,17 +741,17 @@ void drawTools(Canvas& canvas, const Session& session, WallView view, const std:
 	if (session.isHidden() && !session.isChased()) {
 		const Rect box = {left, top - 32, width, 26};
 		canvas.fillRect(box, palette::kPanel, 12);
-		canvas.drawTextIn(box, canvas.shorten(session.isInWater() ? tr("Under water: hidden") : session.isInGas() ? tr("In the gas: hidden") : session.isInFog() ? tr("In the fog: hidden") : tr("In the dark: hidden"), 16, box.w - 16), 16, palette::kGreen);
+		canvas.drawTextIn(box, canvas.shorten(session.isInWater() ? tr("Under water: hidden") : session.isInGas() ? tr("In the gas: hidden") : session.isInSmoke() ? tr("In the smoke: hidden") : session.isInFog() ? tr("In the fog: hidden") : tr("In the dark: hidden"), 16, box.w - 16), 16, palette::kGreen);
 	}
 }
 
-std::array<std::string, 3> weaponLabels(const ControlNames& names) {
-	return {names.of(Action::Fire), names.of(Action::Weapon), names.of(Action::Throw)};
+std::array<std::string, 4> weaponLabels(const ControlNames& names) {
+	return {names.of(Action::Fire), names.of(Action::Weapon), names.of(Action::Throw), names.of(Action::Pick)};
 }
 
-void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::string, 3>& labels, const Camera& camera) {
-	if (session.hasBottle()) {
-		drawBottles(canvas, session, labels[2]);
+void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::string, 4>& labels, const Camera& camera) {
+	if (session.throwable()) {
+		drawThrowables(canvas, session, labels[2], labels[3]);
 	}
 	const std::optional<Weapon> held = session.weapon();
 	if (!held) {

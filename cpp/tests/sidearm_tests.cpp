@@ -161,7 +161,7 @@ TEST_CASE("Al recogerlo vuelve a la mano, si mientras tanto no se ha usado otra 
 			session.throwHeld(); // con otra en la mano, lo que se lanza es una botella
 			wait(session, 1);
 			session.throwHeld();
-			CHECK(session.bottles() == kBottlesFound - 1);
+			CHECK(session.countOf(Throwable::Bottle) == kThrowablesFound - 1);
 		}
 		walkTo(session, 15.6);
 		CHECK(session.hasWeapon(Weapon::Knife));

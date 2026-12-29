@@ -58,9 +58,9 @@ enum class Sheet {
 	SerpentDeath, WormDeath, BruteDeath, TrilobiteDeath, SoldierDeath, SpiderDeath,
 	Items, Impacts, Barrel, Fireball, Pistol, Shotgun, Colossus, ColossusDeath, Axe, Plasma, Launcher, PlasmaBolt, Rocket,
 	Wraith, WraithDeath, Bottle, Survivor, Flyer, FlyerDeath, ExplorerDeath, ExplorerBurst,
-	Pistols, Knife, DoubleShotgun, ThrownKnife, Rifle,
+	Pistols, Knife, DoubleShotgun, ThrownKnife, Rifle, ThrownGrenade, ThrownSmokeBomb,
 };
-inline constexpr int kSheetCount = 42;
+inline constexpr int kSheetCount = 44;
 struct SheetPlan {
 	const char* file;
 	int columns;

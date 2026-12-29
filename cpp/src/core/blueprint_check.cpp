@@ -377,6 +377,9 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			return tr("There is a friend who can't be reached");
 		case ItemKind::Bottles:
 			return tr("There are bottles that can't be reached");
+		case ItemKind::Grenades:
+		case ItemKind::SmokeBombs:
+			return tr("There are grenades or smoke bombs that can't be reached");
 		case ItemKind::Fountain:
 			return tr("There is a fountain that can't be reached");
 		case ItemKind::Mask:
@@ -429,8 +432,8 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		const bool isDoomed = std::any_of(blueprint.items.begin(), blueprint.items.end(), [&](const ItemPlan& item) {
 			return item.kind == ItemKind::Barrel && isInBlast(closed, listBlastCells(closed, item.cell), door.cell, door.direction);
 		});
-		if (door.isCracked && !isDoomed && !blueprint.hasItem(ItemKind::Launcher)) {
-			minor.push_back({false, tr("There is a cracked wall, but no barrel next to it and no rocket launcher"), door.cell});
+		if (door.isCracked && !isDoomed && !blueprint.hasItem(ItemKind::Launcher) && !blueprint.hasItem(ItemKind::Grenades)) {
+			minor.push_back({false, tr("There is a cracked wall, but no barrel next to it, no rocket launcher and no grenades"), door.cell});
 			break;
 		}
 	}
@@ -466,7 +469,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		}
 	}
 
-	// A uno quieto en medio del paso se lo puede apartar con una botella. Con un hacha o un puñal, que no se gastan, siempre se puede con él. Y si
+	// A uno quieto en medio del paso se lo puede apartar con una botella, o derribar con una granada. Con un hacha o un puñal, que no se gastan, siempre se puede con él. Y si
 	// uno lanza bolas y hay otro de distinta clase, se los puede hacer pelear, y entonces dejan pasar.
 	const bool canFight = blueprint.hasItem(ItemKind::Axe) || blueprint.hasItem(ItemKind::Knife) || std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [&](const GuardPlan& thrower) {
 		const bool isThrower = thrower.kind == GuardKind::Shooter || thrower.kind == GuardKind::Boss || thrower.kind == GuardKind::Flyer;
@@ -493,7 +496,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		if (steps[guard.cell] <= 2 && !isAwaited(blueprint, guard.cell)) {
 			minor.push_back({false, tr("Guard {} is too close to the start", number), guard.cell});
 		}
-		if (guard.patrol == Patrol::Still && !canFight && !blueprint.hasItem(ItemKind::Bottles) && steps[layout.exit] < kUnreachable && guard.cell != layout.exit && !canAvoid(layout, guard.cell)) {
+		if (guard.patrol == Patrol::Still && !canFight && !blueprint.hasItem(ItemKind::Bottles) && !blueprint.hasItem(ItemKind::Grenades) && steps[layout.exit] < kUnreachable && guard.cell != layout.exit && !canAvoid(layout, guard.cell)) {
 			minor.push_back({false, tr("Guard {} stands still in the only way to the exit", number), guard.cell});
 		}
 		if (guard.patrol == Patrol::Route) {

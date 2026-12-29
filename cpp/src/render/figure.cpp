@@ -47,6 +47,9 @@ constexpr double kBottleFrame = 0.075;
 // Y un puñal, más deprisa.
 constexpr int kKnifeFrames = 8;
 constexpr double kKnifeFrame = 0.03;
+// Una granada y una bomba de humo dan vueltas según lo que avanzan: paradas en el suelo, no giran.
+constexpr int kLobFrames = 8;
+constexpr double kLobTurn = 0.6; // las celdas que recorren en una vuelta
 
 // Lo que hace el arma al disparar: qué dibujo toca hasta que han pasado esos segundos. Después, el primero.
 struct HeldFrame {
@@ -128,7 +131,7 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"monster_trilobite_death", 6, 1, 0, 0.89},
 		{"monster_soldier_death", 5, 1, 0, 0.7},
 		{"monster_spider_death", 9, 1, 0, 0.59},
-		{"items", 20, 1, 0, 0.752},
+		{"items", 22, 1, 0, 0.752},
 		{"impacts", 7, 1, 0, 0.19},
 		{"barrel", 6, 1, 0, 0.79},
 		{"shot_fireball", 5, 1, 0, 0.48},
@@ -154,6 +157,8 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"weapon_shotgun_double", 10, 1, 0, 0.89},
 		{"shot_knife", 8, 1, 0, 0.48},
 		{"weapon_rifle", 6, 1, 0, 1.69},
+		{"shot_grenade", 8, 1, 0, 0.3},
+		{"shot_smoke", 8, 1, 0, 0.3},
 	};
 	static_assert(std::size(kPlans) == kSheetCount);
 	return kPlans[static_cast<int>(sheet)];
@@ -181,7 +186,7 @@ Sheet sheetOf(const Figure& figure) {
 	case FigureKind::Flyer:
 		return isDead(figure) ? Sheet::FlyerDeath : Sheet::Flyer;
 	case FigureKind::Missile: {
-		constexpr Sheet kMissiles[] = {Sheet::Fireball, Sheet::PlasmaBolt, Sheet::Rocket, Sheet::Bottle, Sheet::ThrownKnife}; // en el orden de MissileKind
+		constexpr Sheet kMissiles[] = {Sheet::Fireball, Sheet::PlasmaBolt, Sheet::Rocket, Sheet::Bottle, Sheet::ThrownKnife, Sheet::ThrownGrenade, Sheet::ThrownSmokeBomb}; // en el orden de MissileKind
 		static_assert(std::size(kMissiles) == kMissileKindCount);
 		return kMissiles[figure.variant];
 	}
@@ -234,6 +239,8 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 		const int first = kBarrelFrames + (figure.variant == 0 ? 0 : kStaveFrames);
 		const int burst = first + static_cast<int>(figure.age / kBlastSeconds * (plan.columns - first));
 		board.column = isDead(figure) ? std::min(burst, plan.columns - 1) : blink;
+	} else if (sheet == Sheet::ThrownGrenade || sheet == Sheet::ThrownSmokeBomb) {
+		board.column = static_cast<int>(stance.walked / kLobTurn * kLobFrames) % kLobFrames;
 	} else if (figure.kind == FigureKind::Missile && !isCreature) {
 		const int flying = sheet == Sheet::Bottle ? kBottleFrames : sheet == Sheet::ThrownKnife ? kKnifeFrames : kBallFrames;
 		const double frame = sheet == Sheet::Bottle ? kBottleFrame : sheet == Sheet::ThrownKnife ? kKnifeFrame : kBallFrame;

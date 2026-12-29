@@ -38,19 +38,20 @@ bool isFogBetween(const Blueprint& blueprint, int from, int to) {
 	return false;
 }
 
-std::vector<Mist> thickenFog(const Blueprint& blueprint) {
+std::vector<Mist> thickenFog(const Blueprint& blueprint, const std::vector<double>& smoke) {
 	const Maze& maze = blueprint.layout;
+	const auto thicknessIn = [&](int cell) { return !smoke.empty() && smoke[cell] > 0 ? smoke[cell] : blueprint.isMisty(cell) ? 1.0 : 0.0; };
 	std::vector<Mist> mist(maze.links.size());
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
+		mist[cell] = {thicknessIn(cell), blueprint.gases[cell]};
 		if (blueprint.isMisty(cell)) {
-			mist[cell] = {1, blueprint.gases[cell]};
 			continue;
 		}
 		for (int direction = 0; direction < kDirectionCount; ++direction) {
 			const int beyond = maze.hasLink(cell, direction) ? maze.neighborOf(cell, direction) : cell;
 			const bool isThroughHatch = blueprint.gravity && axisOf(direction) == 1 && !maze.isStairWay(cell, direction); // por una trampilla apenas pasa
-			if (blueprint.isMisty(beyond) && !isThroughHatch) {
-				mist[cell] = {kEdge, blueprint.gases[beyond]};
+			if (const double edge = kEdge * thicknessIn(beyond); edge > mist[cell].thickness && !isThroughHatch) {
+				mist[cell] = {edge, blueprint.gases[beyond]};
 			}
 		}
 	}

@@ -70,7 +70,7 @@ void followArrow(const Blueprint& blueprint) {
 		if (const int target = session.targetAhead(); way.size() == 1 && target >= 0 && session.hasShotAt(target)) {
 			const Vec3 place = session.leverPosition(target) - session.position();
 			session.turn(std::atan2(place[0], -place[2]) - session.look().yaw, std::atan2(place[1], std::hypot(place[0], place[2])) - session.look().pitch);
-			session.throwBottle(); // si solo lleva botellas
+			session.throwThing(); // si solo lleva botellas
 			session.step({.fire = true}, kStepSeconds);
 			continue;
 		}

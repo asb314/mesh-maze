@@ -122,6 +122,7 @@ private:
 	void typeCode(SDL_Keycode key);
 	void toggleFlashlight();
 	void changeWeapon(int step = 1);
+	void pickThrowable(int step = 1);
 	void changeView(int step);
 	void handleMouseMove(const SDL_MouseMotionEvent& motion);
 	void handleButton(SDL_GamepadButton button, bool isDown);
@@ -447,6 +448,7 @@ private:
 	std::unique_ptr<Session> m_session;	 // la partida; vacía mientras no se juega
 	std::unique_ptr<Session> m_backdrop; // el laberinto que gira detrás de los menús
 	GhostTrack m_track;					 // por dónde va la partida
+	std::vector<double> m_smoke;		 // el humo que tiene ya la tarjeta gráfica (Session::smoke)
 	std::optional<GhostTrack> m_ghost;	 // y por dónde fue la mejor, si está guardada
 	Look m_turn;						 // lo que hay que girar la cabeza antes del próximo paso
 	Recording m_recording;				 // la partida, que se va grabando sola

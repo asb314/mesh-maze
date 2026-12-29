@@ -60,7 +60,7 @@ std::vector<ToolOption> listLocks() {
 	options.insert(options.end(), {
 		{kNoColor, tr("no key"), {}, tr("Click near a side of the cell, or on ▲ ▼: a door that opens by itself · Right button: remove")},
 		{kSecretColor, tr("secret"), {}, tr("Click near a side of the cell: it looks like a wall until someone pushes it · Right button: remove")},
-		{kCrackColor, tr("cracked"), {}, tr("Click near a side of the cell: a wall that falls when a barrel or a rocket explodes next to it · Right button: remove")},
+		{kCrackColor, tr("cracked"), {}, tr("Click near a side of the cell: a wall that falls when a barrel, a rocket or a grenade explodes next to it · Right button: remove")},
 		{kAmbushColor, tr("ambush"), {}, tr("Click near a side of the cell: a wall that opens when the player takes the nearest thing · Right button: remove")},
 		{kGlassColor, tr("window"), {}, window},
 		{kOpeningColor, tr("no glass"), {}, window},
@@ -102,6 +102,8 @@ std::vector<ToolOption> listItems() {
 		{nameWeapon(Weapon::Knife), tr("Click: a knife, to stab or to throw. It makes no noise, and stays where it falls · Right button: remove")},
 		{nameWeapon(Weapon::DoubleShotgun), tr("Click: a double-barreled shotgun. Two shells in each shot, and it takes long to reload · Right button: remove")},
 		{nameWeapon(Weapon::Rifle), tr("Click: a precision rifle with a telescopic sight, for who is far away. Very loud · Right button: remove")},
+		{tr("Grenades"), tr("Click: two grenades. They bounce, and go off after two seconds or against someone. They bring down cracked walls · Right button: remove")},
+		{tr("Smoke bombs"), tr("Click: two smoke bombs. For ten seconds, nobody sees far through the smoke · Right button: remove")},
 	};
 	static_assert(std::size(texts) == kItemKindCount);
 	std::vector<ToolOption> options = {{kNoItem, tr("Crystal"), palette::kCyan}};

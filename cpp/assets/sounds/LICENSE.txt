@@ -1,5 +1,5 @@
 The recordings in this folder come from three places. tools/make_sounds.py has cut them, matched their volume and, in some,
-changed their pitch.
+changed their pitch. That script also makes one from scratch, smoke_hiss.wav, which has the license of the game.
 
 1. The voices of the people (en_*.wav and es_*.wav) are synthetic: nobody has recorded these phrases. They have been made
 with Piper (https://github.com/OHF-Voice/piper1-gpl) and these voices, all of them free to use:

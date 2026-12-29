@@ -56,7 +56,7 @@ void App::drawControls() {
 	constexpr float kCell = 200;
 	constexpr float kGap = 10;
 	constexpr float kTop = 126;
-	constexpr float kStep = 29;
+	constexpr float kStep = 27.4f;
 	constexpr float kSize = 18;
 	const float middle = m_canvas.width() / 2;
 	const float keys = middle - 55;

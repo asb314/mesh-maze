@@ -44,6 +44,7 @@ inline constexpr int kMaxPowers = 3;
 inline constexpr int kMaxSupplies = 6;
 inline constexpr int kMaxPools = 4;
 inline constexpr int kMaxBottles = 4;
+inline constexpr int kMaxGrenades = 4;
 inline constexpr int kMaxPonds = 4;
 inline constexpr int kMaxFountains = 4;
 inline constexpr int kMaxFogs = 5;
@@ -113,6 +114,7 @@ struct Level {
 	int hoists = 0;			   // y montacargas (hoist.h)
 	int rafts = 0;			   // y plataformas que van y vienen, sobre fuego o agua tóxica (raft.h)
 	int flyers = 0;			   // cuántos de los `guards` vuelan (guard.h)
+	int grenades = 0;		   // sitios con granadas o con bombas de humo (throwable.h)
 	int targets = 0;		   // cuántas puertas se abren disparando a una diana, además de las que llevan palanca (lock.h)
 	// Si está hecho a mano, su dibujo (handmade_levels.h). Entonces solo cuentan el nombre y el consejo.
 	const char* drawing = nullptr;

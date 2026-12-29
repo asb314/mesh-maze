@@ -617,6 +617,9 @@ void App::buildFreeMazeMenu() {
 		{tr("Bottles to throw"), {}, std::to_string(level.bottles), apply([](Level& l, int step) {
 			 l.bottles = std::clamp(l.bottles + step, 0, kMaxBottles);
 		 })},
+		{tr("Grenades and smoke bombs"), {}, std::to_string(level.grenades), apply([](Level& l, int step) {
+			 l.grenades = std::clamp(l.grenades + step, 0, kMaxGrenades);
+		 })},
 		{tr("Friend"), {}, yesOrNo(level.hasFriend), apply([](Level& l, int) { l.hasFriend = !l.hasFriend; })},
 		{tr("People to rescue"), {}, std::to_string(level.survivors), apply([](Level& l, int step) {
 			 l.survivors = std::clamp(l.survivors + step, 0, kMaxSurvivors);
@@ -1014,7 +1017,7 @@ void App::drawHelp() {
 		{"{light}", tr("Flashlight. In the dark, with it off, guards only see you up close")},
 		{"{push}", tr("Pull a lever, or push the wall in front of you: some are secret doors")},
 		{"{fire} · {weapon}", tr("With a weapon: shoot, and change it (or 5 to 9). The noise attracts guards")},
-		{"{throw}", tr("Throw the knife, if you have it in your hand, or a bottle: the guards go to see what broke")},
+		{"{throw} · {pick}", tr("Throw the knife in your hand, or a bottle, a grenade or a smoke bomb. And choose which")},
 		{"{zoom}", tr("Look closer or, with the precision rifle, through its telescopic sight")},
 		{"{mask} · {goggles}", tr("Gas mask and night vision goggles, once you have them: on and off")},
 		{"{map}", tr("Map of what you have seen. You can walk with it open")},

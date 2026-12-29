@@ -14,12 +14,12 @@ inline constexpr int kFogSight = 2; // a cuántas celdas ve un vigilante si hay 
 bool isFogBetween(const Blueprint& blueprint, int from, int to);
 
 // Lo espesa que es en cada celda, de 0 a 1, para dibujarla; y si es gas (gas.h), de qué color. En las celdas de al lado de un
-// banco queda algo.
+// banco queda algo. `smoke` es el humo de las bombas que haya (Session::smoke), que se llena y se va poco a poco.
 struct Mist {
 	double thickness = 0;
 	Gas gas = Gas::None;
 };
-std::vector<Mist> thickenFog(const Blueprint& blueprint);
+std::vector<Mist> thickenFog(const Blueprint& blueprint, const std::vector<double>& smoke = {});
 
 // Un trozo de pasillo de hasta `most` celdas, que crece desde esa por donde se pueda.
 std::vector<int> growBank(const Maze& maze, int first, int most, const std::function<bool(int)>& canJoin);

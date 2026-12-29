@@ -89,8 +89,8 @@ std::array<std::string, 6> toolLabels(const ControlNames& names);
 
 // Las armas que lleva y su munición, abajo a la izquierda, con la que tiene en la mano encendida; a su lado, las botellas. Y el
 // punto de mira, que con la vista acercada abarca más. `labels` son las teclas de disparar, de cambiar de arma y de lanzar una botella.
-void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::string, 3>& labels, const Camera& camera);
-std::array<std::string, 3> weaponLabels(const ControlNames& names);
+void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::string, 4>& labels, const Camera& camera);
+std::array<std::string, 4> weaponLabels(const ControlNames& names);
 
 // Una frase en una caja, centrada. `y` es su borde de arriba y `opacity` va de 0 a 1.
 void drawNotice(Canvas& canvas, const std::string& text, float y, float opacity = 1);

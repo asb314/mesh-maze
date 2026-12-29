@@ -90,6 +90,7 @@ add_executable(mesh_maze_tests
 	talk_tests.cpp
 	cry_tests.cpp
 	thing_sound_tests.cpp
+	throwable_tests.cpp
 	fragile_tests.cpp
 	music_tests.cpp
 	sign_tests.cpp

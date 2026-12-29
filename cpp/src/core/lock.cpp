@@ -106,7 +106,7 @@ std::vector<int> listAims(const Maze& walls, bool gravity, int cell) {
 
 bool canHitFromAfar(ItemKind kind) {
 	const std::optional<Weapon> weapon = weaponOf(kind);
-	return kind == ItemKind::Bottles || kind == ItemKind::Knife || (weapon && traitsOf(*weapon).needsAmmo());
+	return kind == ItemKind::Bottles || kind == ItemKind::Grenades || kind == ItemKind::Knife || (weapon && traitsOf(*weapon).needsAmmo());
 }
 
 Arms armsOf(const Blueprint& blueprint) {

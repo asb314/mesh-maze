@@ -65,6 +65,7 @@ add_part(mesh_maze_core
 	session.cpp
 	sign.cpp
 	skill.cpp
+	smoke.cpp
 	soundscape.cpp
 	spiderling.cpp
 	spot.cpp
@@ -73,6 +74,7 @@ add_part(mesh_maze_core
 	talk.cpp
 	teleport.cpp
 	thing_sound.cpp
+	throwable.cpp
 	trap.cpp
 	traveler.cpp
 	trigger.cpp

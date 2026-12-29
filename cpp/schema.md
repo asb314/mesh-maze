@@ -51,7 +51,9 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `movement.h` | un instante de movimiento, volando (`stepFlight`) o andando (`stepWalk`) |
 | `traveler.h` | `Traveler`: quien se mueve solo de celda en celda, y en qué postura va; lo usan vigilantes, arañas pequeñas y personajes. Se para delante de una prensa (`Maze::perils`), y si cierran el paso que iba a coger, busca otro. `setClimb` dice lo deprisa que sube y baja |
 | `guard.h` | `Guard`: un vigilante de cualquiera de las clases de `GuardKind` (normal, araña grande, tirador, cazador, jefe, espectro o volador), con su ronda, lo que ve y oye, cómo persigue, cómo se pelea con otro (`duel`) y los tiros que aguanta |
-| `missile.h` | `Missile`: algo que vuela y revienta: la bola de fuego de un tirador o de un jefe, o el plasma, los cohetes, las botellas y el puñal del jugador. Los mueve `Session::stepMissiles` |
+| `missile.h` | `Missile`: algo que vuela y revienta: la bola de fuego de un tirador o de un jefe, o el plasma, los cohetes, el puñal y lo demás que lanza el jugador. Los mueve `Session::stepMissiles` |
+| `throwable.h` | `Throwable`: lo que se recoge para lanzarlo (botellas, granadas y bombas de humo), y cómo vuela, rebota y rueda lo que va en arco (`stepLob`) |
+| `smoke.h` | `SmokeCloud`: el humo de una bomba: qué celdas llena (`listSmokeCells`), cuánto dura y lo espeso que es en cada momento |
 | `weapon.h` | `Weapon`: las armas y sus números, lo que se encuentra por el suelo (`ItemPlan`) y hasta dónde llega una bala (`traceShot`) |
 | `spiderling.h` | `Spiderling`: una araña pequeña: cómo sigue a su madre, se sube al jugador y huye de la linterna |
 | `character.h` | `Character`: un explorador, un robot o un bicho: por dónde pasea, cómo se aparta y, si es un bicho, a dónde huye |
@@ -88,7 +90,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `thing_sound.h` | `ThingListener`: lo mismo con las puertas, los ascensores, las paredes que se mueven, los lanzaclavos, las prensas, los golpes, lo que se rompe (también las cámaras) y lo que explota |
 | `lift.h` | `Lift`: un ascensor durante la partida, cómo lleva a quien va encima (`stepLift`), dónde caben y cómo se reparten solos (`placeLifts`) |
 | `escape.h` | la huida con el ídolo: cuánto tiempo se da y dónde se pone (`placeIdol`). La cuenta atrás la lleva `Session::stepEscape` |
-| `power.h` | `Power`: los poderes que duran un rato, cuánto duran y cómo se reparten solos (`placePowers`); y lo que ayuda a aguantar (botiquín, corazón extra, armadura, traje y fuerza): cómo se reparte (`placeSupplies`), dónde van las botellas (`placeBottles`) y qué guardan las cajas y las vasijas (`surpriseIn`) |
+| `power.h` | `Power`: los poderes que duran un rato, cuánto duran y cómo se reparten solos (`placePowers`); y lo que ayuda a aguantar (botiquín, corazón extra, armadura, traje y fuerza): cómo se reparte (`placeSupplies`), dónde van las botellas (`placeBottles`), las granadas y las bombas de humo (`placeGrenades`) y qué guardan las cajas y las vasijas (`surpriseIn`) |
 | `fire.h` | el suelo que quema: cuánto se aguanta, dónde cabe y cómo se reparte solo (`placeFires`) |
 | `lock.h` | `Lock`: una puerta de color y su llave o su palanca, dónde se ponen, cuánto está abierta la que tiene tiempo (`setTimer`), desde dónde se le da a la que es una diana (`listAims`), por dónde conviene pasar antes de nadar (`pool`), qué hace falta abrir y el camino entero a la salida |
 | `cheats.h` | `Cheats`: qué trucos están puestos, y los códigos que los ponen |
@@ -311,8 +313,12 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
   `Guard::isUnready` dice si pilla a alguien desprevenido.
 - El puñal lanzado también es un `Missile`. Al dar en algo, `Session::dropKnife` lo deja en el suelo como una cosa más de `Session::items()`
   (`Item::isThrown`), siempre en una celda a la que se puede ir.
-- Una botella es otro `Missile`, que lanza `Session::throwBottle` con una orden suya (`Order::Kind::Throw`, que con el puñal en la mano lo lanza). Donde se rompe,
+- Una botella es otro `Missile`, que lanza `Session::throwThing` con una orden suya (`Order::Kind::Throw`, que con el puñal en la mano lo lanza). Donde se rompe,
   `Session::smash` llama a los vigilantes con `makeNoise`, igual que un disparo. Si atrapan al jugador, vuelven a su sitio.
+- Una granada y una bomba de humo también son `Missile`, pero van en arco (`Missile::isLobbed`): en `Session::stepLobbed`, `stepLob` las mueve y las hace
+  rebotar por `walls()`. La granada acaba en `explode`. La de humo añade una `SmokeCloud`, que `stepSmoke` escribe cada instante en `m_now.foggy`: por eso
+  lo que ya cuenta con la niebla (vigilantes, cámaras) cuenta con el humo sin saber que existe. `Session::smoke()` dice lo espeso que es en cada celda,
+  para dibujarlo (`thickenFog`).
 - `Blueprint::currents` dice hacia dónde corre el agua en cada celda inundada (una dirección, o -1). Al final de `Session::swim` empuja
   al jugador (`pushAt`), y solo a él. `Session` la copia en `maze().currents`: con ella `findPath` busca el camino que menos cuesta
   (`Maze::effortOf`), y no el más corto, y el comprobador cuenta mejor el aire.
@@ -509,7 +515,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 - **SDL3_ttf**: convertir texto en imágenes.
 - **libpng**: leer los dibujos de las figuras; SDL3_ttf ya la necesitaba.
 - **zlib**: comprimir los niveles que se mandan en un mensaje, y los ZIP de los paquetes; ya la necesitaba libpng.
-- **Freedoom**: esos dibujos, libres (licencia BSD). El corazón, el hacha, el puñal, las botellas y la careta son nuestros: los dibuja `make_sprites.py`.
+- **Freedoom**: esos dibujos, libres (licencia BSD). El corazón, el hacha, el puñal, las botellas, las granadas, las bombas de humo y la careta son nuestros: los dibuja `make_sprites.py`.
 - **ENet** (MIT): mandar y recibir por UDP. Hace lo que le falta a UDP y siempre hay que escribir: saber si la otra persona sigue ahí, y que lo
   que tiene que llegar (el saludo, el laberinto) llegue, aunque sea grande. Va dentro del exe. SDL no trae red.
 - **Media Foundation**: los codificadores de vídeo y de sonido que trae Windows. Se carga al hacer un vídeo: las ediciones «N» no la tienen.

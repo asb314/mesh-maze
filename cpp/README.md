@@ -23,7 +23,8 @@ crystals and beating the target time. They can be won in different runs.
 | Left button or `Ctrl` | `RT` | shoot, once you find a [weapon](#weapons) |
 | Right button or `Z`, held | D-pad up, held | look closer: things look three times nearer, and you aim more slowly. For what is far away, like a [camera](#security-cameras). With the [precision rifle](#the-precision-rifle), through its telescopic sight |
 | `Q` or the wheel | `LT` | change weapon; `5` to `9` pick one: pistol, shotgun, axe, plasma rifle and rocket launcher. The first four, pressed again, pick the two pistols, the double shotgun, the knife and the precision rifle |
-| `R` | left stick, pressed in | throw the [knife](#the-knife), if it is in your hand, or a [bottle](#bottles), if you have any |
+| `R` | left stick, pressed in | throw the [knife](#the-knife), if it is in your hand, or a [bottle](#bottles), a [grenade or a smoke bomb](#grenades-and-smoke-bombs), if you have any |
+| `T` | D-pad left or right | choose which of those three you throw |
 | `F` or `1` | `RB` | flashlight, on and off |
 | `Tab` or `2` | `LB` | [map](#the-map) of what you have seen; you can keep walking with it open |
 | `H` or `3` | `Y` | hint: shows the way for 8 seconds and adds 15 to the clock |
@@ -322,7 +323,7 @@ explode](#barrels-and-cracked-walls), and one of the secret doors is a cracked w
 simulated player who does not know the maze: the shortest and the longest runs are quite far from it. Chance also
 decides how many of the locked doors open with a [lever](#levers) instead of a key, how many of the levers are [timed](#timed-doors), how many doors open when you shoot a [target](#targets), whether the [lamps fail](#failing-lamps) and, except in the easy ones, how
 many pairs of [teleporters](#teleporters), how many cells with a [burning floor](#burning-floor), how many [nail traps](#nail-traps) and [crushers](#crushers), whether there are [security cameras](#security-cameras) and [broken cables](#broken-cables), how many
-[lifts](#lifts), [freight lifts](#freight-lifts), [moving platforms](#moving-platforms), [low passages](#crouching-and-low-passages), banks of [fog](#fog), clouds of [toxic gas](#toxic-gas), [flooded corners](#water), with or without a [current](#currents), [ponds](#ponds), [toxic ponds](#toxic-water) and [fountains](#fountains) there are, whether there are [bottles](#bottles) to throw, how many of the guards are [shooters or
+[lifts](#lifts), [freight lifts](#freight-lifts), [moving platforms](#moving-platforms), [low passages](#crouching-and-low-passages), banks of [fog](#fog), clouds of [toxic gas](#toxic-gas), [flooded corners](#water), with or without a [current](#currents), [ponds](#ponds), [toxic ponds](#toxic-water) and [fountains](#fountains) there are, whether there are [bottles](#bottles), [grenades and smoke bombs](#grenades-and-smoke-bombs) to throw, how many of the guards are [shooters or
 hunters](#shooters-and-hunters) or [fly](#flyers), whether you have to escape with the [idol](#the-idol-and-the-escape) or find some
 [powers](#powers) or [medikits and the like](#medikits-armor-and-strength), and whether someone waits for you in an
 [ambush](#ambushes). In half of the hard and extreme ones, the guards are [clever](#clever-guards), in some of them [falling hurts](#dangerous-falls), and sometimes a
@@ -432,7 +433,7 @@ if it is the person who created the game, it is over for everybody.
 What is for everybody and what is not:
 
 - Keys, levers, targets, doors, crystals, the idol, the map, the hint and the clock are for everybody. So is the friend, if there is one.
-- Hearts, weapons, powers, the flashlight, the gas mask and bottles are for each one. What you pick up is still there for the others.
+- Hearts, weapons, powers, the flashlight, the gas mask, bottles, grenades and smoke bombs are for each one. What you pick up is still there for the others.
 - You can hurt each other, as in DOOM. A shot takes one heart, or two if it is a strong one: a shotgun up close, a rocket next to you, the
   precision rifle, the strength power. Then there is a second of truce. Whoever loses the last heart goes back to the start. Nobody can be hurt at the start, nor
   while waiting at the exit. The aim, which forgives a little with guards, does not with people: you only hit them if you point at them.
@@ -823,7 +824,7 @@ floor 2
 - `I` invisibility, `N` night vision and `M` a map of the level: the [powers](#powers).
 - `K` a medikit, `H` an extra heart, `V` an armor, `U` a protective suit and `Q` strength: [what helps you](#medikits-armor-and-strength).
 - `p` two pistols, one in each hand, `n` a [knife](#the-knife), `g` a double shotgun, `r` a [precision rifle](#the-precision-rifle).
-- `T` two [bottles](#bottles) to throw.
+- `T` two [bottles](#bottles) to throw, `o` two [grenades](#grenades-and-smoke-bombs) and `s` two smoke bombs.
 - `W` a [fountain](#fountains). It hangs on one of the walls of its cell, so it needs one that is whole, and it cannot be under water.
 - `@` a [friend](#a-friend), only one. And `Y` each person to [rescue](#people-to-rescue).
 - `w` a [security camera](#security-cameras). It hangs from the ceiling, so there can be no hatch above it, and it needs a corridor to look along.
@@ -838,7 +839,7 @@ floor 2
 - `x` `y` `z`: [teleporters](#teleporters), each one drawn twice. With gravity, they need a floor under them.
 - `D`: a door without a key, in the same places as the others.
 - `?`: a secret door, in the gap of a wall. The exit and the keys must be reachable without it.
-- `%`: a cracked wall. The same goes for it, and it needs a rocket launcher in the level, or a barrel in
+- `%`: a cracked wall. The same goes for it, and it needs a rocket launcher or grenades in the level, or a barrel in
   one of the two cells it separates or in the next one.
 - `&`: an [ambush](#ambushes), also in the gap of a wall. The nearest thing to take opens it, or its [trigger](#triggers) if it has one; put a guard behind.
 - `_`: a [low wall](#low-walls), in place of a wall: `+-_-+`, or `_` instead of `|`.
@@ -1286,7 +1287,26 @@ random mazes with guards (in up to 4 places). The number you have left is at the
 - In the dark, with the flashlight off, a guard on its way to the noise walks past you if you are two cells out of its path.
 - If you get caught, the bottles are back in their places, so you cannot run out of them.
 
-How far they are heard is in `src/core/missile.h`; what they do, in `throwBottle` and `smash` (`src/core/session.cpp`).
+How far they are heard is in `src/core/missile.h`; what they do, in `throwThing` and `smash` (`src/core/session.cpp`).
+
+### Grenades and smoke bombs
+
+They are thrown with the same key as the bottles. If you carry more than one kind, `T` chooses which one is next. They are, two in each place, in random
+mazes with guards (in up to 4 places), in the [arenas](#deathmatch), also in [horde mode](#horde), and in the levels you make. No other
+maze has them.
+
+Neither goes straight, like a bottle: they fly in an arc, bounce off the walls and roll on the floor. So they turn corners, and fall through
+the hatches. They go through windows, and break their glass.
+
+- **A grenade** goes off after two seconds, or before if it hits someone. It does the same as a [barrel](#barrels-and-cracked-walls): it kills guards,
+  brings down cracked walls, sets off other barrels, and is heard from 20 steps away. And **it hurts you too**, up to two hearts: throw it and
+  get away.
+- **A smoke bomb** opens when it falls, and does no harm. It fills its cell and the ones around it for about ten seconds. The smoke hides like
+  [fog](#fog): nobody sees farther than two cells through it, not the guards, not the cameras and not you, not even with the goggles. It is good for
+  passing in front of someone, or for losing whoever is chasing you. In the water it does nothing.
+- If you get caught, they are back in their places.
+
+How they fly is in `src/core/throwable.cpp`; the smoke, in `src/core/smoke.h`.
 
 ### Barrels and cracked walls
 
@@ -1305,7 +1325,7 @@ This is what the ones that explode do:
   none left, you go back to the start. The hearts come back when you step on the starting cell.
 - A barrel sets off the ones in the next cells, one after another. It also breaks the windows around.
 - It is louder than any weapon: it is heard from 20 steps away, and the guards go to look where the barrel was.
-- **Cracked walls** fall when a barrel or a rocket explodes next to them, and leave a hole to walk through. They are in L3M10
+- **Cracked walls** fall when a barrel, a rocket or a [grenade](#grenades-and-smoke-bombs) explodes next to them, and leave a hole to walk through. They are in L3M10
   and L5M10, and one in each random maze that has weapons and secret doors. Pushing them does nothing.
 - They count as [secret doors](#secret-doors): behind them there is a shortcut or a crystal, and you never need them to
   reach the exit. The map shows them in dark orange as soon as you see them.
@@ -1364,7 +1384,7 @@ How they behave is in `src/core/survivor.cpp`; how they walk behind you, as your
 
 Guards, spiders, characters, weapons and barrels are drawn as in DOOM: flat pictures that always face you, with each
 creature drawn from eight sides. The drawings are not the ones from DOOM, which are not free, but the ones from
-[Freedoom](https://freedoom.github.io), its free replacement. Only the axe, the knife and the extra heart are our own.
+[Freedoom](https://freedoom.github.io), its free replacement. Only the axe, the knife, the grenades, the smoke bombs and the extra heart are our own.
 
 They are in `assets/sprites`, and go inside the program when you build it. The name of each file starts with what it is:
 
@@ -1372,7 +1392,7 @@ They are in `assets/sprites`, and go inside the program when you build it. The n
 - `character_`: the explorer, the robot, the critter, the friend and the people to rescue. The explorer is also the one that
   [plays with you](#playing-together), and that is why it has a `_death`, and a `_burst` for when something blows it up.
 - `weapon_`: a weapon in your hand.
-- `shot_`: what flies: a fireball, plasma, a rocket, a bottle or a knife.
+- `shot_`: what flies: a fireball, plasma, a rocket, a bottle, a knife, a grenade or a smoke bomb.
 - `barrel.png` is the barrel and its explosion; `items.png`, everything you pick up; and `impacts.png`, sparks and blood.
 
 You can change them with any image editor that keeps the grid; `tools/make_sprites.py` explains it, and makes the sheets
@@ -2107,5 +2127,5 @@ commands are in `src/base/script.h`. A script makes no noise and does not touch 
 ## License
 
 [MIT](../LICENSE). `third_party/doctest` has its own, also MIT, next to it, and so does ENet, which plays over the network, in `third_party/enet`. The drawings in
-`assets/sprites` are from the Freedoom project, all but the heart, the axe, the knife, the bottles, the gas mask and the sight of the rifle, under a BSD license that is in the same folder. Those in `assets/sounds` also
+`assets/sprites` are from the Freedoom project, all but the heart, the axe, the knife, the bottles, the grenades, the smoke bombs, the gas mask and the sight of the rifle, under a BSD license that is in the same folder. Those in `assets/sounds` also
 have their own licenses, all of them free, in that folder.

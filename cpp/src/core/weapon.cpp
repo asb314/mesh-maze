@@ -39,11 +39,11 @@ constexpr double kWidest = 0.48;   // un blanco no asoma por detrás de una pare
 constexpr double kHalfHeight = 0.5;
 
 // Lo que hace traceShot, con los blancos siempre así de anchos.
-Hit follow(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, const std::vector<Target>& targets, double help) {
+Hit follow(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, const std::vector<Target>& targets, double help, double farthest) {
 	Hit hit;
 	Vec3 point = from;
 	int cell = walls.indexAt(from);
-	for (double range = 0;; range += kStep) {
+	for (double range = 0; range <= farthest; range += kStep) {
 		for (std::size_t i = 0; i < targets.size(); ++i) {
 			const Vec3 way = targets[i].position - point;
 			const double radius = std::min(kWidest, targets[i].radius + (targets[i].isExact ? 0 : help * range));
@@ -67,7 +67,7 @@ Hit follow(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, c
 				continue;
 			}
 			if (!walls.isOpenAt(cell, direction, next)) {
-				hit.position = point - aim * (2 * kStep); // un poco antes, para que la chispa no quede dentro
+				hit.position = point - aim * kHitMargin; // un poco antes, para que la chispa no quede dentro
 				return hit;
 			}
 			if (walls.hasWindow(cell, direction)) {
@@ -83,11 +83,14 @@ Hit follow(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, c
 		const bool hitsPlatform = !walls.platforms.empty() && walls.platformBetween(cell, std::min(point[1], next[1]), std::max(point[1], next[1]));
 		const bool hitsFloor = walls.hasRelief(cell) && next[1] < walls.floorIn(cell, next); // en los peldaños, o en un suelo elevado
 		if (hitsPlatform || hitsFloor || walls.isOverhead(cell, next)) {
-			hit.position = point - aim * (2 * kStep);
+			hit.position = point - aim * kHitMargin;
 			return hit;
 		}
 		point = next;
 	}
+	hit.position = point;
+	hit.isMiss = true;
+	return hit;
 }
 
 } // namespace
@@ -111,11 +114,11 @@ std::optional<Weapon> weaponOf(ItemKind kind) {
 	return found == std::end(kItems) ? std::nullopt : std::optional(static_cast<Weapon>(found - std::begin(kItems)));
 }
 
-Hit traceShot(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, const std::vector<Target>& targets, double help) {
+Hit traceShot(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, const std::vector<Target>& targets, double help, double range) {
 	// Si va derecha a uno, a ese le da. Solo si no, se perdona la puntería: así se puede apuntar a un barril que esté al
 	// lado de un vigilante.
-	const Hit exact = follow(walls, gravity, from, aim, targets, 0);
-	return exact.target >= 0 || help <= 0 ? exact : follow(walls, gravity, from, aim, targets, help);
+	const Hit exact = follow(walls, gravity, from, aim, targets, 0, range);
+	return exact.target >= 0 || help <= 0 ? exact : follow(walls, gravity, from, aim, targets, help, range);
 }
 
 } // namespace meshmaze

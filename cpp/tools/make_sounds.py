@@ -7,6 +7,7 @@ las grabaciones ya hechas van en el repositorio.
 
 - Los gritos, los disparos, las puertas y los ascensores son los de Freedoom (https://freedoom.github.io), algunos más graves
   o más agudos.
+- El siseo del humo lo hace este mismo guion.
 - Lo que se rompe es de «75 CC0 breaking / falling / hit sfx», de rubberduck
   (https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx).
 - Las voces no son de nadie que haya grabado estas frases: las dice un programa, Piper, con voces de uso libre. Las frases
@@ -58,6 +59,7 @@ NOISES = {
 	"glass_break": ("bfh1_glass_breaking_06", 1, 0.28),
 	"trap_click": ("dstink dstink", 0.8, 0.14), "nails_fly": ("dsskeswg", 0.9, 0.2), "nails_hit": ("dstink dstink dstink", 1.5, 0.16),
 	"blow": ("dspunch", 1, 0.3), "crusher_shake": ("dspstart", 0.7, 0.14), "crusher_fall": ("dspstop", 0.6, 0.4),
+	"grenade_bounce": ("dsmetal", 1.5, 0.2),
 	"axe_swing": ("dsskeswg", 1.25, 0.16), "axe_hit": ("dstink dstink", 0.55, 0.2),
 	"plasma": ("dsplasma", 1.15, 0.2), "rocket": ("dsrlaunc", 1, 0.34),
 	"fireball_throw": ("dsfirsht", 1.2, 0.2), "fireball_burst": ("dsfirxpl", 1, 0.25), "flame": ("dsflamst", 1, 0.25),
@@ -95,6 +97,15 @@ def write_wav(path, samples):
 	subprocess.run(command, check=True, input=samples.astype(np.float32).tobytes())
 
 
+def make_hiss():
+	"""El siseo de una bomba de humo: un chasquido y aire a presión, que se va apagando. Siempre igual."""
+	seconds = np.arange(int(2.2 * RATE)) / RATE
+	noise = np.random.default_rng(3).normal(size=len(seconds))
+	air = np.convolve(np.diff(noise, prepend=0), np.ones(3) / 3, "same")  # sin graves
+	pop = np.convolve(noise, np.ones(24) / 24, "same") * np.exp(-seconds * 45) * 6
+	return air * np.minimum(seconds / 0.04, 1) * np.exp(-seconds * 1.7) + pop
+
+
 def read_phrases():
 	"""Las frases: fichero, texto en inglés y texto en español."""
 	talk = (ROOT / "src/core/talk.cpp").read_text(encoding="utf-8")
@@ -122,6 +133,8 @@ def main():
 	for name, (sources, speed, loudness) in NOISES.items():
 		files = [doom / f"{source}.wav" if source.startswith("ds") else breaks / f"{source}.ogg" for source in sources.split()]
 		write_wav(output / f"{name}.wav", polish(np.concatenate([read_sound(file, speed) for file in files]), loudness, SHORT.get(name, LONGEST)))
+
+	write_wav(output / "smoke_hiss.wav", polish(make_hiss(), 0.16))
 
 	piper = load_piper()
 	loaded = {}

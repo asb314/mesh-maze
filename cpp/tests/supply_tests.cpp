@@ -243,7 +243,7 @@ TEST_CASE("Provisiones: al azar salen solo las que sirven, repartidas, y el cora
 	std::set<ItemKind> seen;
 	for (int number = 0; number < 120; ++number) {
 		Level level = createRandomLevel(static_cast<Difficulty>(1 + number % 4), "provisiones" + std::to_string(number));
-		level.bottles = level.fountains = level.survivors = level.cameras = level.gases = level.cables = 0; // van detrás, y tienen sus pruebas
+		level.bottles = level.fountains = level.survivors = level.cameras = level.gases = level.cables = level.grenades = 0; // van detrás, y tienen sus pruebas
 		CHECK((level.supplies >= 0 && level.supplies <= kMaxSupplies));
 		const Blueprint plan = createBlueprint(level);
 		level.supplies = 0;

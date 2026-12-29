@@ -219,6 +219,24 @@ void drawItemIcon(Canvas& canvas, float x, float y, ItemKind kind, const Rgba& c
 			canvas.fillRect({x + (left + 2) * size, y + 2 * size, 6 * size, 5 * size}, palette::kDark, size);
 		}
 		break;
+	case ItemKind::Grenades: // la bola, el cuello, la palanca y la anilla
+		fill(7, -5, 16, 17, 7);
+		fill(11, -10, 8, 7, 1);
+		fill(18, -11, 6, 3, 1);
+		fill(22, -10, 3, 10, 1);
+		fill(3, -14, 8, 8, 4);
+		canvas.fillRect({x + 5 * size, y - 12 * size, 4 * size, 4 * size}, palette::kDark, 2 * size);
+		canvas.fillRect({x + 7 * size, y + 3 * size, 16 * size, 1.5f * size}, palette::kDark);
+		break;
+	case ItemKind::SmokeBombs: // el bote, con su franja, la palanca y la anilla
+		fill(8, -7, 14, 20, 2);
+		fill(11, -11, 8, 5, 1);
+		fill(18, -11, 6, 3, 1);
+		fill(22, -10, 3, 10, 1);
+		fill(3, -14, 8, 8, 4);
+		canvas.fillRect({x + 5 * size, y - 12 * size, 4 * size, 4 * size}, palette::kDark, 2 * size);
+		canvas.fillRect({x + 8 * size, y - 1 * size, 14 * size, 5 * size}, palette::kDark);
+		break;
 	case ItemKind::Fountain: // los dos chorros, el pilón y el pie
 		for (const float left : {8.0f, 19.0f}) {
 			fill(left, -9, 3, 11, 1.5f);

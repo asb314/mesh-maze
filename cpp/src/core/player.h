@@ -4,6 +4,7 @@
 #include "core/look.h"
 #include "core/movement.h"
 #include "core/power.h"
+#include "core/throwable.h"
 #include "core/vec3.h"
 #include "core/water.h"
 #include "core/weapon.h"
@@ -98,7 +99,8 @@ struct Player {
 	bool hasFlashlight = true;
 	bool isFlashlightOn = false;
 	bool hasUsedFlashlight = false;
-	int bottles = 0;
+	std::array<int, kThrowableCount> throwables = {}; // cuántas le quedan de cada
+	Throwable throwable = Throwable::Bottle;		  // la que eligió para lanzar
 	std::array<bool, kWeaponCount> hasWeapon = {};
 	std::array<int, kWeaponCount> ammo = {};
 	Weapon weapon = Weapon::Pistol; // la última que eligió
