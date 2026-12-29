@@ -90,6 +90,11 @@ private:
 	void addButton(const Rect& rect, const std::string& label, std::function<void()> press, bool isOn = false, bool isEnabled = true);
 	void placeTools();
 	void placeToolOptions(float x, float y, float width);
+	void placeOptionList(float x, float y, float width);
+	void placeItemOptions(float x, float y, float width);
+	void placePropOptions(float x, float y, float width);
+	void placeBlockOptions(float x, float y, float width);
+	void placeGuardOptions(float x, float y, float width);
 	void placeSoundOptions(float x, float y, float width);
 	void placeTriggerOptions(float x, float y, float width);
 	void placeSettings(float x, float y, float width);

@@ -3,6 +3,7 @@
 #include "app/hud.h"
 #include "app/palette.h"
 #include "app/scene_builder.h"
+#include "app/tool_options.h"
 #include "core/language.h"
 #include "core/letters.h"
 #include "core/lock.h"
@@ -35,31 +36,18 @@ constexpr float kPickReach = 18;	 // lo lejos que se puede pinchar del punto de 
 constexpr std::size_t kNameLimit = 60; // en bytes
 constexpr std::size_t kTipLimit = 110;
 
-struct ToolText {
-	const char* name;
-	const char* help;
-};
-
-ToolText textOf(Tool tool) {
-	const ToolText texts[] = {
-		{tr("Passages"), tr("Drag to open a corridor; with the right button, to close it. A click next to a wall removes it or puts it back")},
-		{tr("Ways up, floor"), tr("Click: open the way to the floor above · Right button: close it")},
-		{tr("Start"), tr("Click, or drag: the player starts here")},
-		{tr("Exit"), tr("Click, or drag: the player wins here")},
-		{tr("Items, barrels"), tr("Click, or drag: put the one chosen on the left · Right button: remove")},
-		{tr("Characters"), tr("Click: add the one chosen on the left · Drag: move it · Right button: remove it")},
-		{tr("Doors, windows"), tr("Click near a side, or on ▲ ▼: the door · In the middle: its key; again, a lever, a timed one or a target · Right button: remove")},
-		{tr("Walls, outdoors"), tr("Click, or drag: what the walls of the cell are made of · Right button: plain")},
-		{tr("Objects"), tr("Click near a wall: put it there; on one already there, the next model · Drag: one per cell · Right button: remove")},
-		{tr("Light"), tr("Click, or drag: how much light there is · Right button: lit")},
-		{tr("Copy, paste"), tr("Drag: choose a piece of the floor, to copy it, cut it or empty it · Right button: forget it")},
-		{tr("Sounds, music"), tr("Click: put the sound chosen on the left; it is heard along the corridors · Drag: move it · Right button: remove")},
-		{tr("Signs"), tr("Click next to a wall: write a sign on it, or change the one there is. It is read by standing in front · Right button: remove")},
-		{tr("Triggers"), tr("Click the cell where it goes off and then, on what it does. Each one, only once in a game · Right button: remove")},
-		{tr("Crooked walls"), tr("Drag a corner: its walls go with it, at any angle, on every floor · Right button: put it back")},
-	};
-	static_assert(std::size(texts) == kToolCount);
-	return texts[static_cast<int>(tool)];
+// El dibujo de una opción que va en fila: su color o, si no basta con él, lo que es.
+void drawOption(Canvas& canvas, const Rect& rect, Tool tool, const ToolOption& option) {
+	const auto isLight = [&](LightOption light) { return tool == Tool::Light && option.value == static_cast<int>(light); };
+	if (tool == Tool::Material) {
+		drawCeilingMark(canvas, rect, static_cast<CeilingShape>(option.value - kFirstCeiling), East, option.color);
+	} else if (isLight(LightOption::LooseLamp) || isLight(LightOption::LooseSconce)) {
+		for (int part = 0; part < 3; ++part) { // una floja, a trozos
+			canvas.fillRect({rect.x + static_cast<float>(part) * rect.w * 0.37f, rect.y, rect.w * 0.26f, rect.h}, option.color, 1);
+		}
+	} else {
+		canvas.fillRect(rect, option.color, tool == Tool::Light ? 5 : 4);
+	}
 }
 
 } // namespace
@@ -235,265 +223,187 @@ void EditorScreen::placeTools() {
 }
 
 void EditorScreen::placeToolOptions(float x, float y, float width) {
-	const Blueprint& plan = blueprint();
-	// Las listas largas van más apretadas, para que quepan.
-	const bool isLong = m_editor.tool == Tool::Lock || m_editor.tool == Tool::Hatch || m_editor.tool == Tool::Material;
-	const float height = m_editor.tool == Tool::Hatch ? kSmallRow - 6 : isLong ? kSmallRow : kRow;
-	const auto addSample = [&](const std::string& label, const Rgba& color, bool isOn, std::function<void()> press) {
-		addButton({x, y, width, height}, label, std::move(press), isOn);
-		m_buttons.back().color = color;
-		y += height + (isLong ? kSmallGap : kGap);
-	};
-	if (m_editor.tool == Tool::Hatch) {
-		addSample(tr("Way up"), palette::kPlanHatch, m_editor.way == kLadderWay, [this] { m_editor.way = kLadderWay; });
-		addSample(tr("Lift"), {palette::kLiftEdge[0], palette::kLiftEdge[1], palette::kLiftEdge[2]}, m_editor.way == kLiftWay, [this] { m_editor.way = kLiftWay; });
-		addSample(tr("Stairs"), {palette::kStair[0], palette::kStair[1], palette::kStair[2]}, m_editor.way == kStairWay, [this] { m_editor.way = kStairWay; });
-		addSample(tr("Ramp"), {palette::kStair[0], palette::kStair[1], palette::kStair[2]}, m_editor.way == kRampWay, [this] { m_editor.way = kRampWay; });
-		addSample(tr("Freight lift"), {palette::kHoist[0], palette::kHoist[1], palette::kHoist[2]}, m_editor.way == kHoistWay, [this] { m_editor.way = kHoistWay; });
-		addSample(tr("Moving platform"), {palette::kRaft[0], palette::kRaft[1], palette::kRaft[2]}, m_editor.way == kRaftWay, [this] { m_editor.way = kRaftWay; });
-		// Las opciones que van juntas en una fila: el nombre y un botón de cada color.
-		constexpr float kName = 112;
-		const float size = (width - kName - (kMaxTeleports - 1) * kSmallGap) / kMaxTeleports;
-		const auto addColors = [&](const char* name, const std::vector<std::pair<int, Color3>>& options) {
-			m_labels.push_back({{x + 6, y - 5, kName, height}, name});
-			for (std::size_t i = 0; i < options.size(); ++i) {
-				const auto& [way, color] = options[i];
-				const float left = x + width - static_cast<float>(options.size() - i) * (size + kSmallGap) + kSmallGap;
-				addButton({left, y, size, height}, "", [this, way] { m_editor.way = way; }, m_editor.way == way);
-				m_buttons.back().icon = [color](Canvas& canvas, const Rect& rect) { canvas.fillRect({rect.x + 4, rect.y + 4, rect.w - 8, rect.h - 8}, {color[0], color[1], color[2]}, 4); };
-			}
-			y += height + kSmallGap;
-		};
-		std::vector<std::pair<int, Color3>> teleports;
-		for (int i = 0; i < kMaxTeleports; ++i) {
-			teleports.push_back({kTeleportWay + i, palette::kTeleports[i]});
-		}
-		addColors(tr("Teleporter"), teleports);
-		addSample(tr("Burning floor"), {palette::kFire[0], palette::kFire[1], palette::kFire[2]}, m_editor.way == kFireWay, [this] { m_editor.way = kFireWay; });
-		const auto waterOption = [](Water water) { return std::pair{kWaterWay + static_cast<int>(water) - 1, palette::waterColor(water)}; };
-		addColors(tr("Water"), {waterOption(Water::Deep), waterOption(Water::ToxicDeep)});
-		addColors(tr("Pond"), {waterOption(Water::Pond), waterOption(Water::ToxicPond)});
-		addSample(tr("Crusher"), {palette::kCrusher[0], palette::kCrusher[1], palette::kCrusher[2]}, m_editor.way == kCrusherWay, [this] { m_editor.way = kCrusherWay; });
-		addSample(tr("Current"), {palette::kBubble[0], palette::kBubble[1], palette::kBubble[2]}, m_editor.way == kCurrentWay, [this] { m_editor.way = kCurrentWay; });
-		addSample(tr("Low passage"), {palette::kLow[0], palette::kLow[1], palette::kLow[2]}, m_editor.way == kLowWay, [this] { m_editor.way = kLowWay; });
-		addSample(tr("Tall room"), {palette::kHall[0], palette::kHall[1], palette::kHall[2]}, m_editor.way == kHallWay, [this] { m_editor.way = kHallWay; });
-		std::vector<std::pair<int, Color3>> raises;
-		std::vector<std::pair<int, Color3>> drops;
-		for (int i = 0; i < kTallestRaise; ++i) {
-			raises.push_back({kRaiseWay + i, palette::kRaises[i]});
-			drops.push_back({kDropWay + i, palette::kDrops[i]});
-		}
-		addColors(tr("Raised floor"), raises);
-		addColors(tr("Lower ceiling"), drops);
-	} else if (m_editor.tool == Tool::Exit) {
-		addSample(tr("The exit"), palette::kGold, !m_editor.putsSecretExit, [this] { m_editor.putsSecretExit = false; });
-		addSample(tr("Secret exit"), {palette::kSecret[0], palette::kSecret[1], palette::kSecret[2]}, m_editor.putsSecretExit, [this] { m_editor.putsSecretExit = true; });
-	} else if (m_editor.tool == Tool::Material) {
-		for (const Material material : kCellMaterials) {
-			const Color3& color = palette::kMaterials[static_cast<int>(material)];
-			addSample(nameMaterial(material), {color[0], color[1], color[2]}, m_editor.ceiling == CeilingShape::Flat && m_editor.material == material, [this, material] {
-				m_editor.material = material;
-				m_editor.ceiling = CeilingShape::Flat;
-			});
-		}
-		// Los techos con forma, en una fila: el nombre y un botón con dibujo por cada uno.
-		constexpr float kName = 76;
-		constexpr int kShapes = kCeilingShapeCount - 1;
-		const float size = (width - kName - (kShapes - 1) * kGap) / kShapes;
-		m_labels.push_back({{x + 6, y - 1, kName, height}, tr("Ceiling")});
-		for (int i = 0; i < kShapes; ++i) {
-			const auto shape = static_cast<CeilingShape>(i + 1);
-			addButton({x + kName + static_cast<float>(i) * (size + kGap), y, size, height}, "", [this, shape] { m_editor.ceiling = shape; }, m_editor.ceiling == shape);
-			m_buttons.back().icon = [shape](Canvas& canvas, const Rect& rect) {
-				const Color3& color = palette::kCeiling;
-				drawCeilingMark(canvas, {rect.x + 2, rect.y + 2, rect.w - 4, rect.h - 4}, shape, East, {color[0], color[1], color[2]});
-			};
-		}
-		y += height + kSmallGap;
-	} else if (m_editor.tool == Tool::Corner) {
-		const char* const names[] = {tr("Move a corner"), tr("Round a room"), tr("Straight line")};
-		static_assert(std::size(names) == kCornerOptionCount);
-		for (int i = 0; i < kCornerOptionCount; ++i) {
-			const auto option = static_cast<CornerOption>(i);
-			addButton({x, y, width, height}, names[i], [this, option] { m_editor.corner = option; }, m_editor.corner == option);
-			y += height + kGap;
-		}
-	} else if (m_editor.tool == Tool::Prop) {
-		const bool isAutomatic = !plan.props;
-		addButton({x, y, width, kSmallRow}, tr("Automatic"), [this, isAutomatic] { m_editor.setOwnProps(isAutomatic); }, isAutomatic);
-		y += kSmallRow + 2 * kSmallGap;
-		const float half = (width - kSmallGap) / 2; // de dos en dos, que son muchos
-		for (int i = 0; i < kPropKindCount - kLampKindCount; ++i) {
-			const auto kind = static_cast<PropKind>(i);
-			const Rect rect = {x + static_cast<float>(i % 2) * (half + kSmallGap), y + static_cast<float>(i / 2) * (kPropRow + kSmallGap), half, kPropRow};
-			addButton(rect, nameProp(kind), [this, kind] { m_editor.prop = kind; }, m_editor.prop == kind);
-			m_buttons.back().color = palette::kProps[i];
-		}
-	} else if (m_editor.tool == Tool::Light) {
-		constexpr float kLightRow = 22;
-		const auto shadeOf = [](Light light) {
-			const auto shade = static_cast<float>(0.12 + 0.88 * brightnessOf(light));
-			return Rgba{shade, shade, shade};
-		};
-		// Las opciones que van juntas en una fila: el nombre y, al lado, un botón con dibujo por cada una.
-		const auto addTrio = [&](LightOption first, const char* name, const std::function<void(Canvas&, const Rect&, int)>& draw) {
-			constexpr float kName = 76;
-			const float size = (width - kName - 2 * kGap) / 3;
-			m_labels.push_back({{x + 6, y - 2, kName, kLightRow}, name});
-			for (int i = 0; i < 3; ++i) {
-				const auto option = static_cast<LightOption>(static_cast<int>(first) + i);
-				addButton({x + kName + static_cast<float>(i) * (size + kGap), y, size, kLightRow}, "", [this, option] { m_editor.light = option; }, m_editor.light == option);
-				m_buttons.back().icon = [draw, i](Canvas& canvas, const Rect& rect) { draw(canvas, {rect.x + 6, rect.y + 6, rect.w - 12, rect.h - 12}, i); };
-			}
-			y += kLightRow + kSmallGap;
-		};
-		const std::pair<const char*, Rgba> options[] = {
-			{nameLight(Light::Lit), shadeOf(Light::Lit)},
-			{nameLight(Light::Dim), shadeOf(Light::Dim)},
-			{nameLight(Light::Dark), shadeOf(Light::Dark)},
-			{nameLight(Light::Flickering), {0.95f, 0.85f, 0.45f}},
-			{tr("Fog"), {palette::kFog[0], palette::kFog[1], palette::kFog[2]}},
-		};
-		const auto addOption = [&](LightOption option, const char* name, const Rgba& color) {
-			addButton({x, y, width, kLightRow}, name, [this, option] { m_editor.light = option; }, m_editor.light == option);
-			m_buttons.back().color = color;
-			y += kLightRow + kSmallGap;
-		};
-		for (std::size_t i = 0; i < std::size(options); ++i) {
-			addOption(static_cast<LightOption>(i), options[i].first, options[i].second);
-		}
-		addTrio(LightOption::GreenGas, tr("Gas"), [](Canvas& canvas, const Rect& rect, int color) {
-			const Color3& gas = palette::kGases[1 + color];
-			canvas.fillRect(rect, {gas[0], gas[1], gas[2]}, 5);
-		});
-		addOption(LightOption::Flashlight, tr("Flashlight"), {0.6f, 0.62f, 0.68f});
-		// Encendida, apagada y floja: esta, a trozos.
-		const auto addLamps = [&](LightOption first, PropKind kind) {
-			addTrio(first, nameProp(kind), [color = palette::kProps[static_cast<int>(kind)]](Canvas& canvas, const Rect& rect, int state) {
-				if (state < 2) {
-					canvas.fillRect(rect, state == 0 ? color : palette::kLampOff, 5);
-					return;
-				}
-				for (int part = 0; part < 3; ++part) {
-					canvas.fillRect({rect.x + static_cast<float>(part) * rect.w * 0.37f, rect.y, rect.w * 0.26f, rect.h}, color, 1);
-				}
-			});
-		};
-		addLamps(LightOption::Lamp, PropKind::Lamp);
-		addLamps(LightOption::Sconce, PropKind::Sconce);
-	} else if (m_editor.tool == Tool::Crystal) {
-		// Son muchas para una lista: van en una rejilla, con su dibujo.
-		constexpr int kColumns = 5;
-		constexpr float kIconRow = 36;
-		const float size = (width - (kColumns - 1) * kGap) / kColumns;
-		int slot = 0;
-		const auto addIcon = [&](const char* name, bool isOn, std::function<void()> press, std::function<void(Canvas&, const Rect&)> icon) {
-			const Rect rect = {x + static_cast<float>(slot % kColumns) * (size + kGap), y + static_cast<float>(slot / kColumns) * (kIconRow + kGap), size, kIconRow};
-			addButton(rect, name, std::move(press), isOn);
-			m_buttons.back().icon = std::move(icon);
-			++slot;
-		};
-		addIcon(tr("Crystal"), !m_editor.item, [this] { m_editor.item.reset(); }, [](Canvas& canvas, const Rect& rect) { canvas.drawTextIn(rect, "◆", 26, palette::kCyan); });
-		const char* names[] = {
-			nameWeapon(Weapon::Pistol), nameWeapon(Weapon::Shotgun), tr("Ammunition"), tr("Explosive barrel"), tr("Idol: final escape"), tr("Invisibility"), tr("Night vision"), tr("Floor plan"), tr("Friend"),
-			tr("Medikit"), tr("Extra heart"), tr("Armor"), tr("Protective suit"), tr("Strength"),
-			nameWeapon(Weapon::Axe), nameWeapon(Weapon::Plasma), nameWeapon(Weapon::Launcher), tr("Bottles to throw"), tr("Fountain"), tr("Trapped person"), tr("Security camera"), tr("Gas mask"), tr("Broken cable"),
-		};
-		static_assert(std::size(names) == kItemKindCount);
-		for (int i = 0; i < kItemKindCount; ++i) {
-			const auto kind = static_cast<ItemKind>(i);
-			addIcon(names[i], m_editor.item == kind, [this, kind] { m_editor.item = kind; }, [kind](Canvas& canvas, const Rect& rect) {
-				drawItemIcon(canvas, rect.x + (rect.w - 30) / 2, rect.y + rect.h / 2, kind, palette::kItems[static_cast<int>(kind)]);
-			});
-		}
-		y += static_cast<float>((slot + kColumns - 1) / kColumns) * (kIconRow + kGap);
-		m_iconName = {x, y, width, 24};
-		y += 26;
-		if (plan.idolCell() >= 0) {
-			const std::string time = plan.escapeSeconds == 0 ? tr("automatic") : tr("{} s", plan.escapeSeconds);
-			addButton({x, y + 4, width, kSmallRow}, tr("Escape") + (": " + time), [this] { m_editor.changeEscape(); }, false);
-		}
-	} else if (m_editor.tool == Tool::Lock) {
-		for (int color = 0; color < kLockOptionCount; ++color) {
-			const char* others[] = {tr("no key"), tr("secret"), tr("cracked"), tr("ambush"), tr("window"), tr("no glass"), tr("low wall"), tr("nail trap")};
-			static_assert(kMaxDoors + std::size(others) == kLockOptionCount);
-			const char* name = color < kMaxDoors ? nameLock(color) : others[color - kMaxDoors];
-			addSample(name, palette::lockRgba(color), m_editor.lock == color, [this, color] { m_editor.lock = color; });
-		}
-	} else if (m_editor.tool == Tool::Sound) {
+	switch (m_editor.tool) {
+	case Tool::Crystal:
+		placeItemOptions(x, y, width);
+		break;
+	case Tool::Guard:
+		placeGuardOptions(x, y, width);
+		break;
+	case Tool::Prop:
+		placePropOptions(x, y, width);
+		break;
+	case Tool::Block:
+		placeBlockOptions(x, y, width);
+		break;
+	case Tool::Sound:
 		placeSoundOptions(x, y, width);
-	} else if (m_editor.tool == Tool::Trigger) {
+		break;
+	case Tool::Trigger:
 		placeTriggerOptions(x, y, width);
-	} else if (m_editor.tool == Tool::Sign) {
-		for (int i = 0; i < kSignKindCount; ++i) {
-			const auto kind = static_cast<SignKind>(i);
-			addSample(nameSign(kind), palette::kSignMarks[i], m_editor.signKind == kind, [this, kind] { m_editor.signKind = kind; });
-			m_buttons.back().keepsText = true;
+		break;
+	default:
+		placeOptionList(x, y, width); // vacía si la herramienta no tiene opciones
+		break;
+	}
+}
+
+// Las opciones de la herramienta, en una lista. Las que se llaman igual van en una fila: el nombre y un botón pequeño por cada una.
+void EditorScreen::placeOptionList(float x, float y, float width) {
+	struct Look {
+		float height = kRow;
+		float gap = kGap;
+		float name = 76;	 // en las filas, lo que ocupa el nombre
+		float rise = 1;		 // lo que sube para quedar a la altura de los botones
+		float rowGap = kGap; // y lo que se separan estos
+		float inset = 2;	 // lo que se mete el dibujo hacia dentro
+	};
+	const Tool tool = m_editor.tool;
+	Look look;
+	if (tool == Tool::Hatch) { // las listas largas van más apretadas, para que quepan
+		look = {kSmallRow - 6, kSmallGap, 112, 5, kSmallGap, 4};
+	} else if (tool == Tool::Light) {
+		look = {kSmallRow - 1, kSmallGap, 76, 2, kGap, 6};
+	} else if (tool == Tool::Lock || tool == Tool::Material) {
+		look = {kSmallRow, kSmallGap};
+	}
+	constexpr int kMostInRow = 3;
+	const float size = (width - look.name - (kMostInRow - 1) * look.rowGap) / kMostInRow;
+	const std::vector<ToolOption> options = optionsOf(tool);
+	const int chosen = chosenOption(m_editor);
+	for (std::size_t first = 0, next = 0; first < options.size(); first = next) {
+		while (next < options.size() && std::string_view(options[next].name) == options[first].name) {
+			++next;
 		}
-	} else if (m_editor.tool == Tool::Block) {
-		const auto addOrder = [&](const char* label, bool isEnabled, std::function<void()> press, bool isOn = false) {
-			addButton({x, y, width, kRow}, label, std::move(press), isOn, isEnabled);
-			y += kRow + kGap;
+		if (next - first > 1) {
+			m_labels.push_back({{x + 6, y - look.rise, look.name, look.height}, options[first].name});
+		}
+		for (std::size_t i = first; i < next; ++i) {
+			const ToolOption& option = options[i];
+			const bool isAlone = next - first == 1;
+			const float left = x + width - static_cast<float>(next - i) * (size + look.rowGap) + look.rowGap;
+			const Rect rect = isAlone ? Rect{x, y, width, look.height} : Rect{left, y, size, look.height};
+			addButton(rect, isAlone ? option.name : "", [this, value = option.value] { chooseOption(m_editor, value); }, option.value == chosen);
+			m_buttons.back().keepsText = tool == Tool::Sign;
+			if (isAlone) {
+				m_buttons.back().color = option.color;
+			} else {
+				m_buttons.back().icon = [tool, option, inset = look.inset](Canvas& canvas, const Rect& place) {
+					drawOption(canvas, {place.x + inset, place.y + inset, place.w - 2 * inset, place.h - 2 * inset}, tool, option);
+				};
+			}
+		}
+		y += look.height + look.gap;
+	}
+}
+
+// Las cosas y las armas son muchas para una lista: van en una rejilla, con su dibujo.
+void EditorScreen::placeItemOptions(float x, float y, float width) {
+	constexpr int kColumns = 5;
+	constexpr float kIconRow = 36;
+	const float size = (width - (kColumns - 1) * kGap) / kColumns;
+	const std::vector<ToolOption> options = optionsOf(Tool::Crystal);
+	const int chosen = chosenOption(m_editor);
+	for (int i = 0; i < static_cast<int>(options.size()); ++i) {
+		const ToolOption& option = options[i];
+		const Rect rect = {x + static_cast<float>(i % kColumns) * (size + kGap), y + static_cast<float>(i / kColumns) * (kIconRow + kGap), size, kIconRow};
+		addButton(rect, option.name, [this, value = option.value] { chooseOption(m_editor, value); }, option.value == chosen);
+		m_buttons.back().icon = [option](Canvas& canvas, const Rect& place) {
+			if (option.value == kNoItem) {
+				canvas.drawTextIn(place, "◆", 26, option.color);
+			} else {
+				drawItemIcon(canvas, place.x + (place.w - 30) / 2, place.y + place.h / 2, static_cast<ItemKind>(option.value), option.color);
+			}
 		};
-		const bool hasSelection = m_editor.selection().has_value();
-		const bool hasCopy = m_editor.copiedBlock().has_value();
-		addOrder(tr("Copy · Ctrl+C"), hasSelection, [this] { copySelection(false); });
-		addOrder(tr("Cut · Ctrl+X"), hasSelection, [this] { copySelection(true); });
-		addOrder(tr("Empty the piece · Del"), hasSelection, [this] { m_editor.wipeSelection(); });
-		y += 10;
-		addOrder(tr("Paste · Ctrl+V"), hasCopy, [this] { m_editor.isPasting() ? m_editor.stopPasting() : m_editor.startPasting(); }, m_editor.isPasting());
-		addOrder(tr("Turn · R"), m_editor.isPasting(), [this] { m_editor.turnCopy(); });
-		addOrder(tr("Mirror · M"), m_editor.isPasting(), [this] { m_editor.mirrorCopy(); });
-	} else if (m_editor.tool == Tool::Guard) {
-		// Dos listas en una: los vigilantes, con la ronda del elegido, y los inofensivos. Va más apretada, para que quepa.
+	}
+	y += static_cast<float>((static_cast<int>(options.size()) + kColumns - 1) / kColumns) * (kIconRow + kGap);
+	m_iconName = {x, y, width, 24};
+	y += 26;
+	if (blueprint().idolCell() >= 0) {
+		const std::string time = blueprint().escapeSeconds == 0 ? tr("automatic") : tr("{} s", blueprint().escapeSeconds);
+		addButton({x, y + 4, width, kSmallRow}, tr("Escape") + (": " + time), [this] { m_editor.changeEscape(); }, false);
+	}
+}
+
+void EditorScreen::placePropOptions(float x, float y, float width) {
+	const bool isAutomatic = !blueprint().props;
+	addButton({x, y, width, kSmallRow}, tr("Automatic"), [this, isAutomatic] { m_editor.setOwnProps(isAutomatic); }, isAutomatic);
+	y += kSmallRow + 2 * kSmallGap;
+	const float half = (width - kSmallGap) / 2; // de dos en dos, que son muchos
+	for (int i = 0; i < kPropKindCount - kLampKindCount; ++i) {
+		const auto kind = static_cast<PropKind>(i);
+		const Rect rect = {x + static_cast<float>(i % 2) * (half + kSmallGap), y + static_cast<float>(i / 2) * (kPropRow + kSmallGap), half, kPropRow};
+		addButton(rect, nameProp(kind), [this, kind] { m_editor.prop = kind; }, m_editor.prop == kind);
+		m_buttons.back().color = palette::kProps[i];
+	}
+}
+
+void EditorScreen::placeBlockOptions(float x, float y, float width) {
+	const auto addOrder = [&](const char* label, bool isEnabled, std::function<void()> press, bool isOn = false) {
+		addButton({x, y, width, kRow}, label, std::move(press), isOn, isEnabled);
+		y += kRow + kGap;
+	};
+	const bool hasSelection = m_editor.selection().has_value();
+	const bool hasCopy = m_editor.copiedBlock().has_value();
+	addOrder(tr("Copy · Ctrl+C"), hasSelection, [this] { copySelection(false); });
+	addOrder(tr("Cut · Ctrl+X"), hasSelection, [this] { copySelection(true); });
+	addOrder(tr("Empty the piece · Del"), hasSelection, [this] { m_editor.wipeSelection(); });
+	y += 10;
+	addOrder(tr("Paste · Ctrl+V"), hasCopy, [this] { m_editor.isPasting() ? m_editor.stopPasting() : m_editor.startPasting(); }, m_editor.isPasting());
+	addOrder(tr("Turn · R"), m_editor.isPasting(), [this] { m_editor.turnCopy(); });
+	addOrder(tr("Mirror · M"), m_editor.isPasting(), [this] { m_editor.mirrorCopy(); });
+}
+
+// Dos listas en una: los vigilantes, con la ronda del elegido, y los inofensivos. Va más apretada, para que quepa.
+void EditorScreen::placeGuardOptions(float x, float y, float width) {
+	const Blueprint& plan = blueprint();
 		const auto addTitle = [&](const char* title) {
-			m_labels.push_back({{x, y, width, 22}, title});
-			y += 23;
+		m_labels.push_back({{x, y, width, 22}, title});
+		y += 23;
+	};
+	const auto addRow = [&](const char* label, bool isOn, std::function<void()> press) {
+		addButton({x, y, width, kSmallRow}, label, std::move(press), isOn);
+		y += kSmallRow + kSmallGap;
+	};
+	const int count = static_cast<int>(plan.guards.size());
+	const float size = (width - 2 * kGap) / 3;
+	addTitle(tr("Guards"));
+	for (int i = 0; i < std::min(count + 1, kMaxGuards); ++i) {
+		const Rect rect = {x + static_cast<float>(i) * (size + kGap), y, size, kSmallRow};
+		const auto choose = [this, i] {
+			m_editor.character.reset();
+			m_editor.selectGuard(i);
 		};
-		const auto addRow = [&](const char* label, bool isOn, std::function<void()> press) {
-			addButton({x, y, width, kSmallRow}, label, std::move(press), isOn);
-			y += kSmallRow + kSmallGap;
-		};
-		const int count = static_cast<int>(plan.guards.size());
-		const float size = (width - 2 * kGap) / 3;
-		addTitle(tr("Guards"));
-		for (int i = 0; i < std::min(count + 1, kMaxGuards); ++i) {
-			const Rect rect = {x + static_cast<float>(i) * (size + kGap), y, size, kSmallRow};
-			const auto choose = [this, i] {
-				m_editor.character.reset();
-				m_editor.selectGuard(i);
-			};
-			addButton(rect, i < count ? std::to_string(i + 1) : "+", choose, !m_editor.character && m_editor.guard() == i);
+		addButton(rect, i < count ? std::to_string(i + 1) : "+", choose, !m_editor.character && m_editor.guard() == i);
+	}
+	y += kSmallRow + kSmallGap;
+	if (count > 0) {
+		addRow(tr("Clever, as a team"), plan.cleverGuards, [this] { m_editor.setCleverGuards(!blueprint().cleverGuards); });
+	}
+	if (!m_editor.character && m_editor.guard() < count) {
+		// Su ronda, en una fila, y su clase, de tres en tres.
+		const GuardPlan& guard = plan.guards[m_editor.guard()];
+		const char* patrols[] = {tr("Random"), tr("Still"), tr("Route")};
+		for (int i = 0; i < 3; ++i) {
+			const auto patrol = static_cast<Patrol>(i);
+			addButton({x + static_cast<float>(i) * (size + kGap), y, size, kSmallRow}, patrols[i], [this, patrol] { m_editor.setPatrol(patrol); }, guard.patrol == patrol);
 		}
 		y += kSmallRow + kSmallGap;
-		if (count > 0) {
-			addRow(tr("Clever, as a team"), plan.cleverGuards, [this] { m_editor.setCleverGuards(!blueprint().cleverGuards); });
+		const char* kinds[] = {tr("Common"), tr("Spider"), tr("Shooter"), tr("Hunter"), tr("Boss"), tr("Wraith"), tr("Flyer")};
+		static_assert(std::size(kinds) == kGuardKindCount);
+		for (int i = 0; i < kGuardKindCount; ++i) {
+			const auto kind = static_cast<GuardKind>(i);
+			addButton({x + static_cast<float>(i % 3) * (size + kGap), y, size, kSmallRow}, kinds[i], [this, kind] { m_editor.setGuardKind(kind); }, guard.kind == kind);
+			y += i % 3 == 2 || i == kGuardKindCount - 1 ? kSmallRow + kSmallGap : 0;
 		}
-		if (!m_editor.character && m_editor.guard() < count) {
-			// Su ronda, en una fila, y su clase, de tres en tres.
-			const GuardPlan& guard = plan.guards[m_editor.guard()];
-			const char* patrols[] = {tr("Random"), tr("Still"), tr("Route")};
-			for (int i = 0; i < 3; ++i) {
-				const auto patrol = static_cast<Patrol>(i);
-				addButton({x + static_cast<float>(i) * (size + kGap), y, size, kSmallRow}, patrols[i], [this, patrol] { m_editor.setPatrol(patrol); }, guard.patrol == patrol);
-			}
-			y += kSmallRow + kSmallGap;
-			const char* kinds[] = {tr("Common"), tr("Spider"), tr("Shooter"), tr("Hunter"), tr("Boss"), tr("Wraith"), tr("Flyer")};
-			static_assert(std::size(kinds) == kGuardKindCount);
-			for (int i = 0; i < kGuardKindCount; ++i) {
-				const auto kind = static_cast<GuardKind>(i);
-				addButton({x + static_cast<float>(i % 3) * (size + kGap), y, size, kSmallRow}, kinds[i], [this, kind] { m_editor.setGuardKind(kind); }, guard.kind == kind);
-				y += i % 3 == 2 || i == kGuardKindCount - 1 ? kSmallRow + kSmallGap : 0;
-			}
-		}
-		addTitle(tr("Harmless"));
-		const bool isAutomatic = !plan.characters;
-		addRow(tr("Automatic"), isAutomatic, [this, isAutomatic] { m_editor.setOwnCharacters(isAutomatic); });
-		for (int i = 0; i < kCharacterKindCount; ++i) {
-			const auto kind = static_cast<CharacterKind>(i);
-			addRow(nameCharacter(kind), m_editor.character == kind, [this, kind] { m_editor.character = kind; });
-			m_buttons.back().color = palette::kCharacters[i];
-		}
+	}
+	addTitle(tr("Harmless"));
+	const bool isAutomatic = !plan.characters;
+	addRow(tr("Automatic"), isAutomatic, [this, isAutomatic] { m_editor.setOwnCharacters(isAutomatic); });
+	for (int i = 0; i < kCharacterKindCount; ++i) {
+		const auto kind = static_cast<CharacterKind>(i);
+		addRow(nameCharacter(kind), m_editor.character == kind, [this, kind] { m_editor.character = kind; });
+		m_buttons.back().color = palette::kCharacters[i];
 	}
 }
 
@@ -1522,155 +1432,6 @@ std::string EditorScreen::helpText() const {
 	if (m_editor.isPasting()) {
 		return tr("Click: paste it here, as many times as you like · R: turn it · M: mirror it · Right button: stop pasting");
 	}
-	if (m_editor.tool == Tool::Hatch && m_editor.way == kLiftWay) {
-		return tr("Click: a lift to the floor above. It needs floor under it, and only moves with gravity · Right button: close the way");
-	}
-	if (m_editor.tool == Tool::Hatch && m_editor.way == kHoistWay) {
-		return tr("Click: the shaft of a freight lift to the floor above. One on top of another make a longer one. It needs gravity, and a way out at the bottom · Right button: close the way");
-	}
-	if (m_editor.tool == Tool::Hatch && m_editor.way == kRaftWay) {
-		return tr("Click on burning floor or a pond: a platform comes and goes over it, in a straight line. Another click turns it · Right button: remove");
-	}
-	if (m_editor.tool == Tool::Hatch && m_editor.way == kFireWay) {
-		return tr("Click, or drag: the floor burns. One cell can be crossed; two in a row cost a heart · Right button: remove");
-	}
-	if (m_editor.tool == Tool::Hatch && m_editor.way == kCrusherWay) {
-		return tr("Click: the ceiling comes down every few seconds. In a corridor without doors, windows or other crushers beside it · Right button: remove");
-	}
-	if (m_editor.tool == Tool::Hatch && m_editor.way == kLowWay) {
-		return tr("Click, or drag: the ceiling is so low that you have to crouch. Big guards don't fit; spiders do. It needs gravity · Right button: remove");
-	}
-	if (m_editor.tool == Tool::Hatch && m_editor.way == kStairWay) {
-		return tr("Click: stairs that you walk up, and come out one cell further on · Another click turns them · Side by side, wider ones. They need gravity · Right button: remove");
-	}
-	if (m_editor.tool == Tool::Hatch && m_editor.way == kRampWay) {
-		return tr("Click: a ramp that comes out one cell further on, or stairs into a ramp · Another click turns it · Side by side, a wider one. It needs gravity · Right button: remove");
-	}
-	if (m_editor.tool == Tool::Hatch && m_editor.way == kRaiseWay) {
-		return tr("Click, or drag: a step: the floor is a little higher, and you walk up onto it. It needs gravity · Right button: remove");
-	}
-	if (m_editor.tool == Tool::Hatch && m_editor.way == kRaiseWay + 1) {
-		return tr("Click, or drag: a platform, twice as high as a step: you jump onto it, or go up from a step. It needs gravity · Right button: remove");
-	}
-	if (m_editor.tool == Tool::Hatch && m_editor.way >= kRaiseWay && m_editor.way < kDropWay) {
-		return tr("Click, or drag: a floor three steps up: put a lower one beside it first, to get onto it. Under a ceiling you crouch · Right button: remove");
-	}
-	if (m_editor.tool == Tool::Hatch && m_editor.way >= kDropWay) {
-		return tr("Click, or drag: the ceiling comes down, one, two or three steps. With three, counting those of the floor, you crouch · Right button: remove");
-	}
-	if (m_editor.tool == Tool::Hatch && m_editor.way == kHallWay) {
-		return tr("Drag over the floor above a room: the room goes on up there. A cell with no way in is just air; the others are a balcony. It needs gravity · Right button: remove");
-	}
-	if (m_editor.tool == Tool::Hatch && m_editor.way == kCurrentWay) {
-		return tr("Drag: water that flows that way, and carries the player along · Click: turns it, also up and down · Right button: stops it");
-	}
-	if (m_editor.tool == Tool::Hatch && m_editor.way >= kWaterWay) {
-		switch (m_editor.water()) {
-		case Water::Pond:
-			return tr("Click, or drag: water up to the knees. It slows the player down, and the guards nearby hear the splashing · Right button: remove");
-		case Water::ToxicPond:
-			return tr("Click, or drag: toxic water up to the knees. Two cells can be crossed; three in a row cost a heart · Right button: remove");
-		case Water::ToxicDeep:
-			return tr("Click, or drag: toxic water up to the ceiling. Leave a protective suit before it · Right button: remove");
-		default:
-			return tr("Click, or drag: water up to the ceiling. The player swims, for as long as the air lasts, and guards don't go in · Right button: remove");
-		}
-	}
-	if (m_editor.tool == Tool::Exit && m_editor.putsSecretExit) {
-		return tr("Click, or drag: another way to finish, with no sign that leads to it. Hide it behind a secret door · Right button: remove");
-	}
-	if (m_editor.putsTeleports()) {
-		return tr("Click twice, in two cells: you go into one and come out of the other · Drag: move it · Right button: remove");
-	}
-	if (m_editor.tool == Tool::Light && m_editor.light == LightOption::Fog) {
-		return tr("Click, or drag: fog. Neither the player nor the guards see far through it · Right button: remove");
-	}
-	if (m_editor.tool == Tool::Light && isGas(m_editor.light)) {
-		return tr("Click, or drag: toxic gas. It hides whoever is in it, and takes hearts from the player without a mask. The colors are all alike · Right button: remove");
-	}
-	if (m_editor.tool == Tool::Light && m_editor.light == LightOption::Flashlight) {
-		return tr("Click, or drag: the player finds it here · Right button: remove it, and the player carries it from the start");
-	}
-	if (m_editor.tool == Tool::Light && m_editor.light > LightOption::Flashlight) {
-		switch (m_editor.light) {
-		case LightOption::LampOff:
-		case LightOption::SconceOff:
-			return tr("Click: one that is off; on one already there, the next model · Right button: remove");
-		case LightOption::LooseLamp:
-		case LightOption::LooseSconce:
-			return tr("Click: a loose one, that flickers now and then. For the guards, it is on · Right button: remove");
-		default:
-			return tr("Click: one that is on, which lights up a dark cell; on one already there, the next model · Right button: remove");
-		}
-	}
-	if (m_editor.tool == Tool::Lock && m_editor.lock == kNoColor) {
-		return tr("Click near a side of the cell, or on ▲ ▼: a door that opens by itself · Right button: remove");
-	}
-	if (m_editor.tool == Tool::Lock && m_editor.lock == kSecretColor) {
-		return tr("Click near a side of the cell: it looks like a wall until someone pushes it · Right button: remove");
-	}
-	if (m_editor.tool == Tool::Lock && m_editor.lock == kCrackColor) {
-		return tr("Click near a side of the cell: a wall that falls when a barrel or a rocket explodes next to it · Right button: remove");
-	}
-	if (m_editor.tool == Tool::Crystal && m_editor.item == ItemKind::Barrel) {
-		return tr("Click: a barrel that explodes when shot. It hurts anyone nearby and opens cracked walls · Right button: remove");
-	}
-	if (m_editor.tool == Tool::Crystal && m_editor.item == ItemKind::Idol) {
-		return tr("Click: the exit stays closed until someone takes it, and then the clock runs down. There is only one · Right button: remove");
-	}
-	if (m_editor.tool == Tool::Crystal && m_editor.item == ItemKind::Friend) {
-		return tr("Click: a friend who waits there, and then goes with the player and stuns whoever chases them. There is only one · Right button: remove");
-	}
-	if (m_editor.tool == Tool::Crystal && m_editor.item >= ItemKind::Medikit) {
-		const char* uses[] = {
-			tr("Click: it gives one heart back. While the player has them all, it stays there · Right button: remove"),
-			tr("Click: it fills the hearts and adds one more, until it is lost. Best well hidden · Right button: remove"),
-			tr("Click: it takes one blow for the player, even from a guard, and breaks · Right button: remove"),
-			tr("Click: for 30 seconds nothing burns or poisons the player, who can breathe under water too · Right button: remove"),
-			tr("Click: for 20 seconds each bullet counts for four · Right button: remove"),
-			tr("Click: an axe. It makes no noise, and fells in one blow whoever isn't ready · Right button: remove"),
-			tr("Click: a plasma rifle, which fires in bursts · Right button: remove"),
-			tr("Click: a rocket launcher. The blast hurts the player too, and brings down cracked walls · Right button: remove"),
-			tr("Click: two bottles to throw. The guards go to see what broke, wherever it is · Right button: remove"),
-			tr("Click: a fountain on a wall. It is heard from afar, and drinking gives one heart back, once · Right button: remove"),
-			tr("Click: someone who is trapped. The exit stays closed until everybody follows the player · Right button: remove"),
-			tr("Click: a camera on the ceiling. It looks down one corridor after another, and calls every guard if it sees the player · Right button: remove"),
-			tr("Click: a gas mask, to breathe in the gas. If there is gas and no mask, the player carries it from the start · Right button: remove"),
-			tr("Click: a broken cable on the ceiling. Every few seconds it gives a shock; over a pond, to all the water · Right button: remove"),
-		};
-		static_assert(static_cast<int>(ItemKind::Medikit) + std::size(uses) == kItemKindCount);
-		return uses[static_cast<int>(*m_editor.item) - static_cast<int>(ItemKind::Medikit)];
-	}
-	if (m_editor.tool == Tool::Corner && m_editor.corner == CornerOption::Round) {
-		return tr("Drag from one end of a room to the other: it becomes round · Right button, on a corner: put it back");
-	}
-	if (m_editor.tool == Tool::Corner && m_editor.corner == CornerOption::Align) {
-		return tr("Drag through the middle of a zigzag of walls: it becomes one slanted wall · Right button, on a corner: put it back");
-	}
-	if (m_editor.tool == Tool::Material && m_editor.ceiling == CeilingShape::Beams) {
-		return tr("Click, or drag: beams on the ceiling, from one wall to the other. Only for looks · Right button: a flat ceiling");
-	}
-	if (m_editor.tool == Tool::Material && m_editor.ceiling == CeilingShape::Arches) {
-		return tr("Click, or drag: an arch between each cell and the next, from one wall to the other. Only for looks · Right button: a flat ceiling");
-	}
-	if (m_editor.tool == Tool::Material && m_editor.ceiling == CeilingShape::Vault) {
-		return tr("Click, or drag: a vault, which crosses others where two corridors meet. Only for looks · Right button: a flat ceiling");
-	}
-	if (m_editor.tool == Tool::Material && m_editor.material == Material::Field) {
-		return tr("Outdoors: grass, hedges for walls and a fence at the edge. A cell with no way in has trees · Right button: plain");
-	}
-	if (m_editor.tool == Tool::Material && m_editor.material == Material::OpenAir) {
-		return tr("Outdoors: a roof to walk on, with battlements; a cell with no way in is just air · Right button: plain");
-	}
-	if (m_editor.tool == Tool::Lock && m_editor.lock == kAmbushColor) {
-		return tr("Click near a side of the cell: a wall that opens when the player takes the nearest thing · Right button: remove");
-	}
-	if (m_editor.tool == Tool::Lock && m_editor.lock == kLowWallColor) {
-		return tr("Click near a side of the cell: a low wall, to see and shoot over it and to crouch behind it. It needs gravity · Right button: a whole wall");
-	}
-	if (m_editor.tool == Tool::Lock && m_editor.lock == kTrapColor) {
-		return tr("Click near a side of the cell: from that wall, nails sweep the whole corridor every so often · Right button: remove");
-	}
 	if (m_editor.tool == Tool::Guard && !m_editor.character && m_editor.guard() < static_cast<int>(blueprint().guards.size())) {
 		const GuardKind kind = blueprint().guards[m_editor.guard()].kind;
 		if (kind == GuardKind::Boss) {
@@ -1683,10 +1444,7 @@ std::string EditorScreen::helpText() const {
 			return tr("A flyer: the shaft of a freight lift is one more way for it, and it shoots balls of fire up and down it · Right button: remove");
 		}
 	}
-	if (m_editor.tool == Tool::Lock && m_editor.lock > kAmbushColor) {
-		return tr("Click near a side of the cell: a window. In an outer wall it shows the landscape · Right button: remove");
-	}
-	return textOf(m_editor.tool).help;
+	return helpOf(m_editor);
 }
 
 void EditorScreen::drawStatus(Canvas& canvas, double time) {

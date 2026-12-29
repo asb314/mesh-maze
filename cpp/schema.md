@@ -177,6 +177,7 @@ cpp/
 | `app/horde_screens.cpp` | aguantar oleadas, en `App`: la pausa, el final, en qué tabla van los puntos (`hordeTable`) y lo que ve quien ha caído (`watchPartner`) |
 | `app/menu.h` | `Menu`: lista de opciones con teclado y ratón |
 | `app/editor_screen.h` | `EditorScreen`: la pantalla del editor, con sus botones (las cosas del suelo, en una rejilla de dibujos), el ratón y el teclado |
+| `app/tool_options.h` | lo que se puede elegir en cada herramienta del editor, en tablas: el nombre, el color y la ayuda de cada opción. De ahí salen sus botones |
 | `app/plan_view.h` | `PlanView`: el plano de una planta, y qué celda hay bajo el ratón; lo usan el editor y el mapa |
 | `app/floor_map.h` | `FloorMap`: el mapa por plantas de la partida, con lo que el jugador ha descubierto |
 | `app/level_library.h` | `LevelLibrary`: la carpeta de «Mis niveles», con sus paquetes |

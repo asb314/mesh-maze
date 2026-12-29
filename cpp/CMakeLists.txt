@@ -307,6 +307,7 @@ if(MESH_MAZE_BUILD_APP)
 		src/app/notice_board.cpp
 		src/app/marks.cpp
 		src/app/plan_view.cpp
+		src/app/tool_options.cpp
 		src/app/floor_map.cpp
 		src/app/recording_library.cpp
 		src/app/replay_screens.cpp
