@@ -1757,6 +1757,39 @@ void addPlayers(Scene& scene, const Session& session, double blend) {
 	}
 }
 
+// Las demás personas, donde acaban de caer: se quedan un momento en el suelo y se borran. Ellas ya están en otro sitio.
+void addDownfalls(Scene& scene, const Session& session) {
+	constexpr double kSeconds = 2.5;
+	constexpr double kFadeSeconds = 0.6;
+	for (int number = 0; number < session.playerCount(); ++number) {
+		const Downfall& downfall = session.player(number).downfall;
+		if (number == session.watched() || downfall.age > kSeconds) {
+			continue;
+		}
+		if (session.isVersus() && scene.walls == WallView::Mesh && !isPersonInSight(session.walls(), session.hasGravity(), scene.camera.eye, downfall.body)) {
+			continue; // como de pie (ver addPlayers)
+		}
+		scene.figures.push_back({
+			.kind = FigureKind::Player,
+			.variant = number + 1,
+			.isFloating = downfall.isAdrift,
+			.stance = {.position = downfall.body, .yaw = downfall.yaw},
+			.light = std::max(roomLightAt(session, downfall.body), 0.12),
+			.opacity = std::min(1.0, (kSeconds - downfall.age) / kFadeSeconds),
+			.age = downfall.age,
+		});
+		if (downfall.age < kImpactSeconds) {
+			scene.figures.push_back({
+				.kind = FigureKind::Impact,
+				.variant = 1,
+				.isFloating = true,
+				.stance = {.position = downfall.body},
+				.age = downfall.age,
+			});
+		}
+	}
+}
+
 // `isOnMap`: por el medio de las celdas, como el resto del mapa. Si no, por encima de los peldaños.
 void addHintPath(Scene& scene, const Session& session, const std::vector<int>& path, const Vec3& offset, double lineWidth, bool isOnMap = false) {
 	const Maze& maze = session.layout(); // sin puertas de color: el camino llega al otro lado de la primera
@@ -1817,6 +1850,7 @@ Scene buildPlayScene(
 	addWindows(scene, session);
 	addMirrors(scene, session);
 	addPlayers(scene, session, blend);
+	addDownfalls(scene, session);
 	addKeys(scene, session, time, showEveryCell);
 	addTeleports(scene, session, time, showEveryCell);
 	if (!session.hasFlashlight()) {

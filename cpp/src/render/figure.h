@@ -38,7 +38,7 @@ struct Figure {
 	// (arriba), y `yaw`, lo inclinada que va.
 	bool isOnFace = false;
 	// Segundos que lleva muerta, desde que saltó la chispa, desde la explosión o desde el último disparo. Una criatura viva,
-	// un barril entero y una bola de fuego que vuela, menos de 0.
+	// un barril entero y una bola de fuego que vuela, menos de 0. Una persona que ha caído no tiene dibujos de caer: se tumba de lado.
 	double age = -1;
 };
 

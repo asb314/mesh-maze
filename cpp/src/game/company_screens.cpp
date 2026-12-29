@@ -185,16 +185,15 @@ void App::beginTogether(const Company::SharedMaze& maze) {
 }
 
 // Lo que en una partida de una sola persona hace play(). Los pasos los da Lockstep, cuando sabe lo que hacen todas.
-void App::playTogether(double seconds) {
+void App::playTogether(double seconds, bool wasOver) {
 	Lockstep& game = *m_company->game();
 	m_session->watch(game.me());
-	const bool wasFinished = m_session->isFinished();
 	const int made = game.made();
-	game.advance(*m_session, stepOrder(isInControl() ? readInput() : PlayerInput{}), seconds);
+	game.advance(*m_session, stepOrder(isInControl() && !m_downfall.isActive() ? readInput() : PlayerInput{}), seconds);
 	m_isFirePending = m_isFirePending && game.made() == made; // el clic ya va en algún paso
 	m_pending = game.blend() * kStepSeconds;
 	playEvents(seconds);
-	if (m_session->isFinished() && !wasFinished) {
+	if (isOver() && !wasOver) {
 		finishSession();
 	} else if (!m_session->isFinished()) {
 		watchPartner();

@@ -109,6 +109,8 @@ TEST_CASE("Quien derriba a otra persona gana un punto, y ella vuelve en otro sit
 	CHECK(count(session, 0, GameEvent::PartnerDowned) == 1);
 	CHECK(count(session, 1, GameEvent::DownedByPartner) == 1);
 	CHECK(session.standings() == std::vector<int>{0, 1});
+	CHECK(victim.downfall.age < 1); // y se ve dónde ha caído
+	CHECK(static_cast<int>(victim.downfall.body[0]) == 3);
 	REQUIRE(session.falls().size() == 1);
 	CHECK(session.falls()[0].culprit == 0);
 	CHECK(session.falls()[0].victim == 1);

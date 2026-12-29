@@ -44,6 +44,8 @@ struct Scene {
 	double flash = 0;	   // la del fogonazo de un disparo, que alumbra todo alrededor
 	double nightVision = 0; // la luz que hay, como poco, en todas partes
 	double dizziness = 0;	// de 0 a 1: la vista se balancea y se ve doble
+	double wound = 0;		// de 0 a 1: sangre en los bordes de la vista
+	double blackout = 0;	// y al caer, cuánto se ha apagado, en rojo
 	double power = 1;		// con qué fuerza alumbran las lámparas que fallan (powerAt, en light.h)
 
 	// Las lámparas flojas de cerca, que parpadean cada una a su aire. Las que pasan de kMaxLooseLamps alumbran sin parpadear.

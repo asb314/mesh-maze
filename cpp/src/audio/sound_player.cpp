@@ -151,6 +151,12 @@ std::vector<float> makeSamples(Sound sound) {
 		addNote(samples, 0.46, 1319, 0.8, 0.12);
 		limitPeaks(samples, 0.5f); // suele sonar a la vez que una explosión
 		break;
+	case Sound::Heartbeat: // dos golpes; el segundo, más flojo
+		addNote(samples, 0, 58, 0.16, 0.5);
+		addNote(samples, 0, 116, 0.09, 0.14);
+		addNote(samples, 0.24, 50, 0.18, 0.4);
+		addNote(samples, 0.24, 100, 0.09, 0.1);
+		break;
 	case Sound::Ambush: // piedra que sube deprisa y, detrás, alguien que gruñe
 		for (int push = 0; push < 6; ++push) {
 			addNote(samples, 0.1 * push, 48 + 6 * (push * 4 % 3), 0.18, 0.2);

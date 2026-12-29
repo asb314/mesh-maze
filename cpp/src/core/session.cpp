@@ -500,6 +500,7 @@ void Session::stepAll(std::span<const PlayerInput> inputs, double seconds) {
 		player.drawAge += seconds;
 		player.reload = std::max(0.0, player.reload - seconds);
 		player.truce = std::max(0.0, player.truce - seconds);
+		player.downfall.age += seconds;
 	}
 	for (Impact& impact : m_impacts) {
 		impact.age += seconds;
@@ -1114,6 +1115,9 @@ bool Session::isByPlatform() const {
 }
 
 void Session::sendToStart(GameEvent reason) {
+	if (reason != GameEvent::TimeOut) { // al acabarse el tiempo vuelven todos, pero nadie cae
+		me().downfall = {bodyAt(1), me().look.yaw, 0, !hasGravity() || isInWater()};
+	}
 	// De vuelta al principio, sin mover a los demás. Los cristales, lo explorado y el reloj se quedan como estaban.
 	if (isArena()) {
 		isHorde() ? dropOut(reason) : fall(reason);
@@ -1215,6 +1219,7 @@ void Session::fall(GameEvent reason) {
 	Player player = newcomer();
 	player.points = me().points;
 	player.falls = me().falls + 1;
+	player.downfall = me().downfall;
 	player.events = std::move(me().events);
 	player.newsFrom = culprit;
 	me() = std::move(player);

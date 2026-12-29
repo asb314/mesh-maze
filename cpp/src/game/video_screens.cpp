@@ -94,6 +94,7 @@ bool App::addVideoFrame() {
 	m_screenTime += kFrameSeconds;
 	updateAmbience();
 	updateSign(kFrameSeconds);
+	updateWound(kFrameSeconds);
 	updateReplay(kFrameSeconds);
 	m_frame.band = 0;
 	m_video->picture.start();
@@ -108,7 +109,7 @@ bool App::addVideoFrame() {
 	}
 	if (m_isReplayBroken) {
 		m_video->tail = 0;
-	} else if (m_replay->isOver()) {
+	} else if (m_replay->isOver() && !m_downfall.isActive()) {
 		m_video->tail -= kFrameSeconds;
 	}
 	return m_video->file->add(picture, sound.data());

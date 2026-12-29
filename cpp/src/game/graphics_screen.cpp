@@ -118,6 +118,9 @@ void App::buildGraphicsMenu() {
 		{tr("Sway when dizzy"), {}, yesOrNo(settings.dizzySway), apply([](Settings& s, int) {
 			 s.dizzySway = !s.dizzySway;
 		 })},
+		{tr("Blood at low health"), {}, yesOrNo(settings.lowHealthBlood), apply([](Settings& s, int) {
+			 s.lowHealthBlood = !s.lowHealthBlood;
+		 })},
 		{tr("Field of view"), {}, std::to_string(settings.fieldOfView) + "°", apply([](Settings& s, int step) {
 			 s.fieldOfView = std::clamp(s.fieldOfView + 5 * step, kNarrowestView, kWidestView);
 		 })},

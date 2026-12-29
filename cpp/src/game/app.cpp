@@ -260,6 +260,8 @@ void App::listenAnew() {
 	m_talk = {};
 	m_cries.emplace(*m_session);
 	m_things.emplace(*m_session);
+	m_downfall.stop();
+	m_downfallAge = m_session->player(m_session->watched()).downfall.age;
 	m_fallsSeen = 0;
 	m_stridesHeard.assign(static_cast<std::size_t>(m_session->playerCount()), 0);
 }
@@ -805,6 +807,9 @@ void App::playEvents(double seconds) {
 			break;
 		}
 	}
+	if (const double age = m_session->player(m_session->watched()).downfall.age; age < std::exchange(m_downfallAge, age) && m_screen == Screen::Playing) {
+		startDownfall();
+	}
 	if (m_session->isVersus()) {
 		playVersus();
 	} else if (m_session->isHorde()) {
@@ -923,6 +928,9 @@ void App::updateMusic() {
 void App::updateAmbience() {
 	updateMusic();
 	m_sounds.setMuted(!m_hasFocus && !isInCompany()); // se estará haciendo otra cosa, o probando un nivel. En compañía la partida sigue
+	if (m_screen == Screen::Playing && m_downfall.isActive()) {
+		return; // sigue oyendo lo de donde ha caído
+	}
 	Ambience ambience;
 	const bool isRunning = !(m_replay && (m_isReplayPaused || m_replay->isOver()));
 	if ((m_screen == Screen::Playing || m_screen == Screen::Map) && isRunning) {
@@ -967,10 +975,24 @@ std::string App::nameControls(const std::string& text) const {
 	return controlNames().fill(text);
 }
 
+// Mientras cae, una tecla nueva solo sirve para no esperar. Devuelve si era para eso.
+bool App::skipDownfall(bool isRepeat) {
+	if (!m_downfall.isActive() || m_screen != Screen::Playing || m_replay) {
+		return false;
+	}
+	if (!isRepeat) {
+		m_downfall.skip();
+	}
+	return true;
+}
+
 // Una tecla o un botón que se acaba de pulsar durante la partida.
 void App::press(const std::string& control) {
 	if (!control.empty()) {
 		m_held.insert(control);
+	}
+	if (skipDownfall()) {
+		return;
 	}
 	const std::optional<Action> action = m_progress.settings.controls.actionOf(control);
 	if (action == Action::Fire && isInControl()) {
@@ -1048,6 +1070,9 @@ void App::handleEvent(const SDL_Event& event) {
 			break;
 		}
 		m_held.insert(SDL_GetScancodeName(event.key.scancode));
+		if (skipDownfall(event.key.repeat)) {
+			break;
+		}
 		handleKey(event.key.scancode, event.key.repeat);
 		if ((m_screen == Screen::Playing || m_screen == Screen::Map) && !event.key.repeat) {
 			typeCode(event.key.key);
@@ -1435,6 +1460,9 @@ void App::captureMouse() {
 
 // Gira la cabeza o, en el mapa en 3D, el laberinto entero.
 void App::look(double yaw, double pitch) {
+	if (m_downfall.isActive() && m_screen == Screen::Playing) {
+		return; // desde el suelo no se mira a ningún lado
+	}
 	if (isInControl()) {
 		m_turn.yaw += yaw / zoomFactor(); // de cerca se apunta más despacio
 		m_turn.pitch += pitch / zoomFactor();
@@ -1480,7 +1508,7 @@ void App::handleButton(SDL_GamepadButton button, bool isDown) {
 	}
 	if (isMenuScreen() || m_screen == Screen::Review || (m_replay && isPad)) { // al ver una grabación, la cruceta cambia la velocidad
 		handleKey(menuKeyOf(button), false);
-	} else if (button == SDL_GAMEPAD_BUTTON_START) {
+	} else if (button == SDL_GAMEPAD_BUTTON_START && !skipDownfall()) {
 		handleKey(SDL_SCANCODE_ESCAPE, false);
 	} else if (m_replay && button == SDL_GAMEPAD_BUTTON_SOUTH) {
 		handleKey(SDL_SCANCODE_SPACE, false);
@@ -1573,6 +1601,7 @@ void App::update(double seconds) {
 	updateCompany(seconds);
 	updateAmbience();
 	updateSign(seconds);
+	updateWound(seconds);
 	readSticks(seconds);
 	play(seconds);
 	// Una vez por paso como mucho: a más fotogramas por segundo no hay nada nuevo que contar.
@@ -1605,12 +1634,19 @@ void App::play(double seconds) {
 	if (m_screen == Screen::Review && !isInCompany()) {
 		return; // la partida ya ha terminado
 	}
-	m_notices.update(seconds, *m_session);
+	const bool wasOver = isOver();
+	const bool isFalling = updateDownfall(seconds);
+	if (isFalling && !isInCompany()) {
+		return; // la partida espera a que acabe
+	}
+	if (!isFalling) {
+		m_notices.update(seconds, *m_session);
+	}
 
 	// Se dan todos los pasos de 1/120 s que caben en el tiempo pasado; el resto queda para luego.
 	applyTurn();
 	if (isInCompany()) {
-		playTogether(seconds);
+		playTogether(seconds, wasOver);
 		return;
 	}
 	const Order step = stepOrder(isInControl() ? readInput() : PlayerInput{});
@@ -1623,9 +1659,14 @@ void App::play(double seconds) {
 		m_isFirePending = false;
 	}
 	playEvents(seconds);
-	if (m_session->isFinished()) {
+	if (isOver()) {
 		finishSession();
 	}
+}
+
+// La partida ha acabado y, si ha sido con una caída, ya se ha visto.
+bool App::isOver() const {
+	return m_session->isFinished() && !m_downfall.isActive();
 }
 
 void App::draw() {
@@ -1661,6 +1702,13 @@ void App::drawGame(int width, int height) {
 	glViewport(0, m_frame.band, width, height);
 	m_canvas.begin(width, height);
 	if (m_screen == Screen::Playing) {
+		if (m_downfall.isActive()) {
+			m_canvas.fillRect({0, 0, m_canvas.width(), Canvas::kHeight}, {0.8f, 0.05f, 0.03f, static_cast<float>(0.4 * m_downfall.flash())});
+			if (m_replay && !m_video) {
+				drawReplayBar();
+			}
+			return;
+		}
 		drawPlaying(camera, hint);
 		if (hasArrow) {
 			drawArrowLabel(m_canvas, *m_session, way, m_arrow);
@@ -1680,6 +1728,11 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 	const bool isMap = m_session && !isInControl() && (m_screen == Screen::Map || m_screen == Screen::Review);
 	Scene scene;
 	Viewport view = {0, m_frame.band, width, height};
+	const float lineScale = static_cast<float>(height) / Canvas::kHeight;
+	if (m_session && !isMap && m_downfall.isActive()) {
+		m_renderer.draw(m_downfall.scene(), view, lineScale);
+		return m_downfall.scene().camera;
+	}
 	if (!m_session) {
 		const Maze& maze = m_backdrop->maze();
 		const Look look = {m_time * 0.12, mapPitchFor(maze) + 0.05};
@@ -1708,6 +1761,7 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 		if (length(m_arrow) > 0) {
 			scene.addArrow(m_arrow, m_arrowColor);
 		}
+		scene.wound = m_wound.strength(m_progress.settings.softFlashes);
 	}
 	if (isMap) {
 		// Dónde está cada persona. Todos contra todos, solo quien mira.
@@ -1719,8 +1773,12 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 			}
 		}
 	}
-	m_renderer.draw(scene, view, static_cast<float>(height) / Canvas::kHeight);
-	return scene.camera;
+	m_renderer.draw(scene, view, lineScale);
+	const Camera camera = scene.camera;
+	if (m_session && !isMap) {
+		m_lastScene = std::move(scene);
+	}
+	return camera;
 }
 
 // Hacia dónde se mira. En compañía, contando lo que ya se ha girado aunque aún no haya llegado a la partida: si no, el ratón iría con
@@ -1834,6 +1892,34 @@ void App::updateSign(double seconds) {
 		m_sign = *ahead;
 	}
 	m_signShare = std::clamp(m_signShare + (ahead && *ahead == *m_sign ? 1 : -1) * seconds / kFade, 0.0, 1.0);
+}
+
+// Con un solo corazón: la sangre de los bordes, y su latido.
+void App::updateWound(double seconds) {
+	const bool isStill = (isMenuScreen() && !isInCompany()) || (m_replay && (m_isReplayPaused || m_replay->isOver()));
+	if (!m_session || isStill) {
+		return;
+	}
+	if (m_wound.update(m_progress.settings.lowHealthBlood && m_session->isBadlyWounded(), seconds)) {
+		m_sounds.play(Sound::Heartbeat, {m_wound.loudness(), m_wound.loudness()});
+	}
+}
+
+// Quien juega acaba de caer. Contra otras personas dura menos: ya está otra vez en la arena, y a la vista.
+void App::startDownfall() {
+	constexpr double kSeconds = 1.1;
+	constexpr double kVersusSeconds = 0.6;
+	const Downfall& downfall = m_session->player(m_session->watched()).downfall;
+	m_downfall.start(m_lastScene, downfall, m_session->isVersus() ? kVersusSeconds : kSeconds, m_progress.settings.lowHealthBlood);
+	m_isFirePending = false;
+}
+
+// Avanza la caída. Devuelve si aún dura.
+bool App::updateDownfall(double seconds) {
+	if (m_downfall.isActive() && m_downfall.update(seconds)) {
+		m_sounds.play(Sound::Landing);
+	}
+	return m_downfall.isActive();
 }
 
 void App::drawNotices() {

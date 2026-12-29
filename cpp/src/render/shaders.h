@@ -922,8 +922,8 @@ void main() {
 }
 )";
 
-// Manchas al azar y vidrios rotos: lo que comparten las ventanas y los espejos.
-inline constexpr const char* kNoise = R"(
+// Manchas al azar.
+inline constexpr const char* kBlur = R"(
 float getNoise(vec2 cell) {
 	cell = fract(cell * vec2(0.1031, 0.1137));
 	cell += dot(cell, cell.yx + 33.33);
@@ -951,7 +951,10 @@ float getCloud(vec2 point) {
 	}
 	return total;
 }
+)";
 
+// Vidrios rotos y suelos: lo que comparten las ventanas y los espejos. Necesita kBlur.
+inline constexpr const char* kNoise = R"(
 // Los cráteres de la Luna, de un tamaño: cuánto aclaran u oscurecen el suelo. Cada cuadro tiene el suyo, y el lado que mira al sol brilla más.
 float getCraters(vec2 place, float size) {
 	vec2 cell = floor(place / size);
@@ -1642,6 +1645,8 @@ uniform sampler2D glow; // el resplandor, y cuánto se nota; 0, si no hay
 uniform float glowStrength;
 uniform float dizziness; // el mareo, de 0 a 1
 uniform bool canSway;    // si no, solo se ve doble
+uniform float wound;     // sangre en los bordes, de 0 a 1
+uniform float blackout;  // lo que se ha apagado la vista al caer, de 0 a 1
 uniform float time;
 uniform float aspect;
 out vec4 fragment;
@@ -1671,6 +1676,15 @@ void main() {
 		halo /= 1.0 + 2.0 * max(halo.r, max(halo.g, halo.b)); // en lo que es claro y grande, como el cielo, no pasa de la mitad
 		color = 1.0 - (1.0 - color) * (1.0 - halo); // y la suma, nunca de blanco
 	}
+	if (wound > 0.0) {
+		// Entra a manchas, más por las esquinas; al latir, un poco más adentro.
+		float blots = getCloud(vPoint * vec2(aspect, 1.0) * 4.0);
+		vec2 away = abs(vPoint - 0.5) * 2.0;
+		float edge = length(away * away) + 1.1 * (blots - 0.5) - 0.15 * (1.0 - wound);
+		float blood = 0.55 * smoothstep(0.55, 1.1, edge) + 0.4 * smoothstep(0.84, 0.94, edge); // un velo y, encima, las manchas
+		color = mix(color, vec3(0.3, 0.004, 0.004) * (0.3 + blots), min(1.0, 1.4 * wound) * blood);
+	}
+	color = mix(color, vec3(0.09, 0.0, 0.0), blackout);
 	fragment = vec4(pow(color, vec3(1.0 / gamma)), 1.0);
 }
 )";

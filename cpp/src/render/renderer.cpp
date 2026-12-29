@@ -225,15 +225,15 @@ void Scene::addArrow(const Vec3& aim, const Color3& color) {
 }
 
 Renderer::Renderer(ImageLoader images)
-	: m_wallProgram(std::string(shaders::kVersion) + shaders::kUnpackLight + shaders::kWallVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kNoise + shaders::kWallFragment),
+	: m_wallProgram(std::string(shaders::kVersion) + shaders::kUnpackLight + shaders::kWallVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kBlur + shaders::kNoise + shaders::kWallFragment),
 	  m_lineProgram(std::string(shaders::kVersion) + shaders::kLineVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kColorFragment),
 	  m_pointProgram(std::string(shaders::kVersion) + shaders::kPointVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kColorFragment),
 	  m_solidProgram(std::string(shaders::kVersion) + shaders::kSolidVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kColorFragment),
 	  m_propProgram(std::string(shaders::kVersion) + shaders::kUnpackLight + shaders::kPropVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kPropFragment),
 	  m_figureProgram(std::string(shaders::kVersion) + shaders::kFigureVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kFigureFragment),
-	  m_paneProgram(std::string(shaders::kVersion) + shaders::kPaneVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kNoise + shaders::kLandscape + shaders::kPaneFragment),
-	  m_mirrorProgram(std::string(shaders::kVersion) + shaders::kMirrorVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kNoise + shaders::kMirrorFragment),
-	  m_screenProgram(std::string(shaders::kVersion) + shaders::kScreenVertex, std::string(shaders::kVersion) + shaders::kScreenFragment),
+	  m_paneProgram(std::string(shaders::kVersion) + shaders::kPaneVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kBlur + shaders::kNoise + shaders::kLandscape + shaders::kPaneFragment),
+	  m_mirrorProgram(std::string(shaders::kVersion) + shaders::kMirrorVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kBlur + shaders::kNoise + shaders::kMirrorFragment),
+	  m_screenProgram(std::string(shaders::kVersion) + shaders::kScreenVertex, std::string(shaders::kVersion) + shaders::kBlur + shaders::kScreenFragment),
 	  m_walls(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}, {"layers", 2}, {"detail", 1}, {"joins", 2}, {"glows", 2}, {"lightLow", 4}, {"lightHigh", 4}, {"bend", 3}}),
 	  m_doors(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}}),
 	  m_lines(m_lineProgram, {{"from", 3}, {"to", 3}, {"color", 4}}, true),
@@ -880,6 +880,8 @@ void Renderer::draw(const Scene& scene, const Viewport& place, float lineScale) 
 	m_screenProgram.set("glowStrength", hasGlow ? kGlowStrength : 0.0f);
 	m_screenProgram.set("dizziness", scene.walls ? static_cast<float>(scene.dizziness) : 0.0f); // en los mapas, tampoco
 	m_screenProgram.set("canSway", m_quality.canSway ? 1 : 0);
+	m_screenProgram.set("wound", scene.walls ? static_cast<float>(scene.wound) : 0.0f);
+	m_screenProgram.set("blackout", scene.walls ? static_cast<float>(scene.blackout) : 0.0f);
 	m_screenProgram.set("time", static_cast<float>(scene.time));
 	m_screenProgram.set("aspect", static_cast<float>(width) / static_cast<float>(height));
 	m_screenProgram.set("picture", 0);

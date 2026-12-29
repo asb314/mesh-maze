@@ -434,6 +434,7 @@ const std::unordered_map<std::string_view, const char*> kSpanish = {
 	{"Glow", "Resplandor"},
 	{"Soft flashes", "Destellos suaves"},
 	{"Sway when dizzy", "Balanceo al marearse"},
+	{"Blood at low health", "Sangre con poca vida"},
 	{"Sewer cover", "Alcantarilla"},
 	{"Drainpipe", "Desagüe"},
 	{"Tree", "Árbol"},

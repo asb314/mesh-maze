@@ -113,7 +113,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `prop.h` | `Prop`: los objetos (barriles, plantas, cuadros...), dónde caben (`fitsProp`), cuáles van por fuera de una pared (`isOutward`), qué árbol toca en cada paisaje (`treeFor`) y cómo se reparten solos: los sueltos (`placeProps`) y lámparas, apliques, alcantarillas y desagües (`placeFixtures`), y espejos y charcos (`placeReflections`), qué lámparas quedan flojas (`loosenLamps`), y encenderlas o apagarlas en un sitio (`switchLamps`) |
 | `light.h` | `Light`: cuánta luz hay en cada celda, cómo llega a las paredes (`lightPanels`), a qué ritmo fallan las lámparas (`flickerAt`), cómo parpadean las flojas (`loosePowerAt`) y desde dónde se ve al jugador (`sightAt`) |
 | `discovery.h` | `Discovery`: lo que el jugador ha descubierto, pisándolo o viéndolo; es lo que sale en el mapa. También si se ve un punto desde otro (`isInSight`), o algo de una persona (`isPersonInSight`) |
-| `player.h` | `Player`: lo que es de quien juega: dónde está, cómo se mueve, cómo se encuentra (corazones, calor, aire, poderes) y lo que lleva |
+| `player.h` | `Player`: lo que es de quien juega: dónde está, cómo se mueve, cómo se encuentra (corazones, calor, aire, poderes) y lo que lleva; y `Downfall`, dónde ha caído por última vez, que es solo para verlo |
 | `trig.h` | seno, coseno y arco tangente propios: dan lo mismo en cualquier ordenador, y por eso las reglas del juego no usan los de `<cmath>` |
 | `game_event.h` | `GameEvent`: lo que acaba de pasar, para que la app lo haga sonar o lo cuente |
 | `stair.h` | Las escaleras de peldaños y las rampas: dónde caben (`fitsStair`), cómo se marcan en `Maze::stairs` con sus pasos (`buildStair`), cómo se cambia una por otra (`remakeStair`) y los paneles con los que se dibujan (`listStairPanels`) |
@@ -166,7 +166,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 
 | Fichero | Qué hay |
 |---|---|
-| `camera.h` | `Camera`: desde dónde se mira, y en qué punto de la pantalla cae cada cosa (`viewProjectionOf`) |
+| `camera.h` | `Camera`: desde dónde se mira y cuánto se inclina, y en qué punto de la pantalla cae cada cosa (`viewProjectionOf`) |
 | `reflection.h` | los reflejos: dónde está cada espejo y cada charco (`Mirror`), la cámara al otro lado (`reflectedViewProjection`) y cuáles se dibujan (`listReflections`) |
 | `shaders.h` | los programas de la tarjeta gráfica (GLSL) |
 | `renderer.h` | `Scene`, lo que hay que dibujar, y `Renderer`, que lo dibuja en 3D: primero en una imagen aparte, según `DrawQuality`, y luego en la ventana |
@@ -250,6 +250,8 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `recording_library.h` | `RecordingLibrary`: una carpeta de partidas, la de «Grabaciones» o la de las guardadas |
 | `hud.h` | marcador, teclas encendidas, barra de herramientas, armas y mira, y las etiquetas que señalan (`drawLabels`): la salida y los vigilantes, solo si se piden en las opciones, y las demás personas |
 | `mask_view.h` | `MaskView`: lo que tapa la careta antigás, vista desde dentro |
+| `downfall_view.h` | `DownfallView`: lo que ve quien acaba de morir: lo último que se dibujó, desde el suelo. A solas, la partida espera mientras tanto (`App::updateDownfall`) |
+| `wound_pulse.h` | `WoundPulse`: cuánta sangre se ve en los bordes y cuándo late el corazón, cuando solo queda uno |
 | `marks.h` | dónde va cada etiqueta (la salida, los vigilantes y las personas con las que se juega) y hacia dónde señala su flecha, sin que se tapen (`placeMark`, `spreadMarks`) |
 | `versus_hud.h` | lo de jugar varias personas en una arena: los puntos, quién acaba de caer y la tabla del final |
 | `notice_board.h` | `NoticeBoard`: los avisos de la partida (consejo, puerta cerrada, linterna, armas, barriles, trucos), cuánto duran y cuál va primero |

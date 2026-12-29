@@ -307,6 +307,7 @@ TEST_CASE("En compañía, quien cae espera a la próxima oleada y vuelve junto a
 	const int other = 1 - fallen;
 	REQUIRE(session.player(fallen).isDown);
 	REQUIRE_FALSE(session.player(other).isDown);
+	CHECK(session.player(fallen).downfall.age < 0.2);
 	CHECK_FALSE(session.isFinished());
 	CHECK(count(session, other, GameEvent::PartnerCaught) == 1);
 	// No puede hacer nada, y no le hacen nada.

@@ -25,6 +25,14 @@ enum class Hazard { Fire, Water, Gas };
 inline constexpr int kHearts = 3;
 inline constexpr int kMostHearts = kHearts + 1; // con el corazón extra; si lo pierde, no vuelve a salir
 
+// Dónde ha caído alguien por última vez. Es solo para verlo: en la partida ya está en otro sitio.
+struct Downfall {
+	Vec3 body = {0, 0, 0}; // como Session::bodyAt
+	double yaw = 0;
+	double age = 1e6; // segundos desde entonces
+	bool isAdrift = false; // sin gravedad o bajo el agua: no llega al suelo
+};
+
 // Lo que es de cada persona que juega: dónde está, cómo se encuentra y lo que lleva encima. Lo demás de Session es del laberinto, y
 // en compañía es de todos: las llaves, las puertas, los cristales, el mapa, el reloj...
 struct Player {
@@ -66,6 +74,7 @@ struct Player {
 	double choke = 0; // segundos que lleva sin aire desde el último corazón perdido
 	std::array<double, kPowerCount> powerLeft = {};
 	double truce = 0; // segundos que faltan para que otra persona pueda volver a herirla
+	Downfall downfall;
 
 	// En una arena (versus.h y horde.h).
 	int points = 0;

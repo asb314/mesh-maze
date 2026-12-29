@@ -58,6 +58,7 @@ add_executable(mesh_maze_tests
 	network_tests.cpp
 	security_camera_tests.cpp
 	hard_fall_tests.cpp
+	downfall_tests.cpp
 	hoist_tests.cpp
 	hall_tests.cpp
 	stair_tests.cpp
@@ -97,7 +98,8 @@ add_executable(mesh_maze_tests
 	video_tests.cpp
 	figure_tests.cpp
 	recording_tests.cpp
-	"${CMAKE_SOURCE_DIR}/src/game/marks.cpp" # solo hace cuentas
+	"${CMAKE_SOURCE_DIR}/src/game/marks.cpp" # estos dos solo hacen cuentas
+	"${CMAKE_SOURCE_DIR}/src/game/wound_pulse.cpp"
 )
 target_link_libraries(mesh_maze_tests PRIVATE mesh_maze_editing mesh_maze_net mesh_maze_shapes mesh_maze_synth mesh_maze_video_file)
 target_include_directories(mesh_maze_tests PRIVATE "${CMAKE_SOURCE_DIR}/third_party" "${CMAKE_CURRENT_SOURCE_DIR}")

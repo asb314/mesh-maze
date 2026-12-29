@@ -122,7 +122,7 @@ Vec3 reflectPoint(const Mirror& mirror, const Vec3& point) {
 Camera reflectCamera(const Mirror& mirror, const Camera& camera) {
 	const Look& look = camera.look;
 	const Look other = mirror.axis == 1 ? Look{look.yaw, -look.pitch} : Look{mirror.axis == 0 ? -look.yaw : std::numbers::pi - look.yaw, look.pitch};
-	return {reflectPoint(mirror, camera.eye), other, camera.zoom};
+	return {reflectPoint(mirror, camera.eye), other, camera.zoom, -camera.roll};
 }
 
 Matrix reflectedViewProjection(const Mirror& mirror, const Camera& camera, double aspect) {
@@ -135,7 +135,7 @@ Matrix reflectedViewProjection(const Mirror& mirror, const Camera& camera, doubl
 	}
 	// La fila de la profundidad se cambia para que lo más cercano que se dibuja sea el propio espejo. Hace falta saber cuánto se
 	// alejan de él los puntos del fondo de la vista: el que más, en una de sus esquinas.
-	const Basis basis = basisOf(other.look);
+	const Basis basis = axesOf(other);
 	const double tall = halfViewOf(camera);
 	const double deepest = kFar * (mirror.side * basis.forward[mirror.axis] + std::abs(basis.right[mirror.axis]) * tall * aspect + std::abs(basis.up[mirror.axis]) * tall) + distanceTo(mirror, other.eye);
 	const double scale = 2 * kFar / std::max(deepest, 1e-3);

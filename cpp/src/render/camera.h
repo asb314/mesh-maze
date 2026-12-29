@@ -11,7 +11,11 @@ struct Camera {
 	Vec3 eye = {0, 0, 0};
 	Look look;
 	double zoom = 1; // con 2 se ve el doble de cerca, y la mitad de lo de alrededor
+	double roll = 0; // lo que se inclina hacia la derecha, en radianes
 };
+
+// Sus tres flechas, contando lo que se inclina.
+Basis axesOf(const Camera& camera);
 
 // Lo que se ve hacia arriba desde el centro de la pantalla, a una celda de distancia.
 double halfViewOf(const Camera& camera);

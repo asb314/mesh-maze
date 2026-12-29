@@ -5,12 +5,22 @@
 
 namespace meshmaze {
 
+Basis axesOf(const Camera& camera) {
+	const Basis basis = basisOf(camera.look);
+	if (camera.roll == 0) {
+		return basis;
+	}
+	const double across = std::cos(camera.roll);
+	const double down = std::sin(camera.roll);
+	return {basis.forward, basis.right * across - basis.up * down, basis.up * across + basis.right * down};
+}
+
 double halfViewOf(const Camera& camera) {
 	return std::tan(kFieldOfView / 2) / camera.zoom;
 }
 
 Matrix viewProjectionOf(const Camera& camera, double aspect) {
-	const Basis basis = basisOf(camera.look);
+	const Basis basis = axesOf(camera);
 	const double scale = 1 / halfViewOf(camera);
 	const double depth = (kFar + kNear) / (kFar - kNear);
 	const double depthOffset = -2 * kFar * kNear / (kFar - kNear);

@@ -272,6 +272,7 @@ void Session::dropOut(GameEvent reason) {
 	player.isDown = true;
 	player.points = me().points;
 	player.falls = me().falls + 1;
+	player.downfall = me().downfall;
 	player.events = std::move(me().events);
 	player.position = player.previous = me().position;
 	player.look = me().look;

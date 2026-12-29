@@ -198,6 +198,7 @@ public:
 	// Con los que empieza, según la dificultad, y los que puede llegar a tener.
 	int fullHearts() const { return isArena() ? kArenaHearts : m_traits.hearts; }
 	int mostHearts() const { return fullHearts() + 1; }
+	bool isBadlyWounded() const { return hasHearts() && me().hearts == 1 && fullHearts() > 1 && !me().isAway(); } // el próximo golpe es el último
 	// Lleva una armadura: el próximo golpe se lo lleva ella.
 	bool hasArmor() const { return me().hasArmor; }
 	// Lo que se ha calentado, de 0 a 1, por estar donde quema el suelo, o lo envenenado que está si es por el agua tóxica o el gas.

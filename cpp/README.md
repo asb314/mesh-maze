@@ -436,7 +436,7 @@ What is for everybody and what is not:
   strength power. Then there is a second of truce. Whoever loses the last heart goes back to the start. Nobody can be hurt at the start, nor
   while waiting at the exit. The aim, which forgives a little with guards, does not with people: you only hit them if you point at them.
   Whoever creates the game can turn it off with "Friendly fire", where they see who has joined. Barrels hurt everybody all the same.
-- If a guard catches you, only you go back to the start.
+- If a guard catches you, only you go back to the start. The others see you [fall](#low-health-and-falling).
 - The maze ends when everybody is at the same exit. Whoever gets there first waits, and nobody sees them.
 - Each person has a color, the same on all the computers: green for whoever created the game, and then blue, orange and pink. It is the one
   of their clothes, of their label and of their arrow on the [map](#the-map). Your own arrow is white.
@@ -496,8 +496,9 @@ no limit).
 - Bringing someone down is worth one point, with any weapon or with a barrel. Falling by yourself, in the fire or with your own rocket,
   takes one away. If someone has hurt you in the last five seconds, the point is theirs, even if the maze finishes the job.
 - Whoever gets to the points first wins, or whoever has the most when the time runs out. If there is a tie, it goes on until it is broken.
-- You have five hearts and a pistol. When you fall, you come back at once in another place, far from the others and where they do not see
-  you, if there is one. You leave behind the weapons you had. For two seconds nobody can hurt you, unless you shoot first.
+- You have five hearts and a pistol. When you [fall](#low-health-and-falling), which here takes just over half a second, you come back in
+  another place, far from the others and where they do not see you, if there is one. You leave behind the weapons you had. For two seconds
+  nobody can hurt you, unless you shoot first.
 - A shot takes more hearts the better the weapon, up to three, and there is hardly any truce between one shot and the next.
 - What someone picks up is gone for everybody, and comes back after a while: ammunition and medikits after 20 seconds, weapons after 15, and
   powers after 45. Barrels, after 30.
@@ -1180,6 +1181,16 @@ ones go with it. They are in L3M01, L3M02, L8M03, L8M09, L8M10, L9M01, L9M04, L9
 - The cobwebs in the corners of the ceiling show where the nest is.
 
 The bites are in `src/core/session.cpp`, and how the little ones move, in `src/core/spiderling.cpp`.
+
+### Low health and falling
+
+- With a single heart left, the edges of the view are stained with blood and throb with your heartbeat, which you hear. The middle stays clean, so
+  you see as well as before. It goes away as soon as you get a heart back. You can turn it off with "Blood at low health" in [Graphics](#graphics).
+- When you die, whatever it was, you fall to the floor: the view drops, tips over and goes dark, and then you are back at the start. If you
+  were floating or under water, you only drift. It takes one second, and any key skips it.
+- When you play alone the maze waits meanwhile, clock included. It changes nothing in the rules, so the [recordings](#recordings) you had are still good,
+  and they show it too.
+- [In company](#playing-together) the others see you fall where you were, and you lie there for a moment. The game does not wait for you.
 
 ### Weapons
 
@@ -1954,6 +1965,7 @@ change a phrase in `src/core/talk.cpp` or its translation. All the other sounds 
 | Brightness | with less than 5, darker; with more, dark places are easier to see |
 | Soft flashes | takes away the bursts of light: gunshots and explosions light up much less, the white of the [teleporters](#teleporters) is faint, and [failing](#failing-lamps) and [loose](#loose-lamps) lamps go on and off little by little. It helps if they bother you, but it does not promise to be safe for people with photosensitive epilepsy |
 | Sway when dizzy | the view tilts and ripples when the [toxic gas](#toxic-gas) makes you dizzy. Without it, you only see double |
+| Blood at low health | the blood at the edges of the view and the heartbeat when you have [one heart left](#low-health-and-falling). With soft flashes, the blood does not throb |
 | Field of view | degrees from top to bottom, from 50 to 95. The usual 75 are about 107 from side to side on a 16:9 screen. If moving makes you dizzy, try more |
 | Screen | in a window, or full screen, which is also `F11`. Full screen does not change the resolution of the monitor, so switching to another program is instant |
 | Window size | the usual ones that fit on your screen. You can also drag the edges, and it opens the next time as you left it |

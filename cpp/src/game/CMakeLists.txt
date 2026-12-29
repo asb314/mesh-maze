@@ -4,6 +4,7 @@ add_program(mesh_maze "${CMAKE_SOURCE_DIR}/assets/mesh_maze.rc"
 	company_screens.cpp
 	control_names.cpp
 	controls_screen.cpp
+	downfall_view.cpp
 	exchange_screens.cpp
 	floor_map.cpp
 	gamepad.cpp
@@ -26,5 +27,6 @@ add_program(mesh_maze "${CMAKE_SOURCE_DIR}/assets/mesh_maze.rc"
 	versus_hud.cpp
 	versus_screens.cpp
 	video_screens.cpp
+	wound_pulse.cpp
 )
 target_link_libraries(mesh_maze PRIVATE mesh_maze_view mesh_maze_audio mesh_maze_video mesh_maze_net)

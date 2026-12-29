@@ -78,6 +78,9 @@ void App::leaveReplay() {
 
 void App::updateReplay(double seconds) {
 	const double played = m_isReplayPaused ? 0 : seconds * kSpeeds[m_replaySpeed];
+	if (updateDownfall(played)) {
+		return;
+	}
 	m_notices.update(played, *m_session);
 	m_pending += played;
 	while (m_pending >= kStepSeconds && !m_isReplayBroken) {

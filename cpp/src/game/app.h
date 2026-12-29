@@ -15,6 +15,7 @@
 #include "core/talk.h"
 #include "core/thing_sound.h"
 #include "game/control_names.h"
+#include "game/downfall_view.h"
 #include "game/floor_map.h"
 #include "game/gamepad.h"
 #include "game/level_library.h"
@@ -22,6 +23,7 @@
 #include "game/notice_board.h"
 #include "game/recording_library.h"
 #include "game/video_making.h"
+#include "game/wound_pulse.h"
 #include "net/company.h"
 #include "net/network_test.h"
 #include "render/renderer.h"
@@ -113,6 +115,7 @@ private:
 	void save() const;
 	void handleKey(SDL_Scancode key, bool isRepeat);
 	void press(const std::string& control);
+	bool skipDownfall(bool isRepeat = false);
 	void start(Action action);
 	bool isCtrlHeld() const { return m_held.contains("Left Ctrl") || m_held.contains("Right Ctrl"); }
 	void typeCode(SDL_Keycode key);
@@ -159,6 +162,7 @@ private:
 	bool seesWholeMap() const;
 	bool isMenuScreen() const;
 	bool isInControl() const;
+	bool isOver() const;
 	std::string campaignId() const;
 	bool areLevelsOpen() const;
 	std::vector<int> listedLevels(int chapter) const;
@@ -177,6 +181,9 @@ private:
 	void drawMap(const std::vector<int>& hint);
 	void drawNotices();
 	void updateSign(double seconds);
+	void updateWound(double seconds);
+	bool updateDownfall(double seconds);
+	void startDownfall();
 
 	// screens.cpp
 	void openScreen(Screen screen);
@@ -330,7 +337,7 @@ private:
 	void startNetworkTest();
 	void updateCompany(double seconds);
 	void beginTogether(const Company::SharedMaze& maze);
-	void playTogether(double seconds);
+	void playTogether(double seconds, bool wasOver);
 	void leaveCompany();
 	bool isLeftAlone() const;
 	std::string namePerson(const std::string& name, int number) const;
@@ -428,6 +435,10 @@ private:
 	int m_tuneSong = 0;
 	std::optional<SignPlan> m_sign; // el cartel que se está leyendo, y cuánto se ve, de 0 a 1
 	double m_signShare = 0;
+	WoundPulse m_wound;
+	Scene m_lastScene;		// lo último que se ha dibujado de la partida
+	DownfallView m_downfall; // si acaba de caer, lo que ve
+	double m_downfallAge = 0; // cuánto hacía de su última caída la última vez que se miró
 	double m_tuneSince = 0; // la última vez, en segundos de partida, que el sitio pedía la que suena
 	std::unique_ptr<Session> m_session;	 // la partida; vacía mientras no se juega
 	std::unique_ptr<Session> m_backdrop; // el laberinto que gira detrás de los menús
