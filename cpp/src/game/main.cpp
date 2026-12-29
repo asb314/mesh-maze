@@ -16,6 +16,7 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 
 namespace {
 
@@ -64,8 +65,9 @@ Arguments readArguments(int argc, char* argv[]) {
 
 int main(int argc, char* argv[]) {
 	const Arguments arguments = readArguments(argc, argv);
+	ImageLoader images; // antes que la ventana: mientras se abre, se van preparando
 	return runProgram({"Mesh Maze", arguments.scriptPath}, [&](SDL_Window* window) {
-		auto app = std::make_unique<App>(window, arguments.dataPath, arguments.videoFolder, arguments.isLocal);
+		auto app = std::make_unique<App>(window, std::move(images), arguments.dataPath, arguments.videoFolder, arguments.isLocal);
 		if (!arguments.testPath.empty()) {
 			app->startTest(arguments.testPath, arguments.isFlying);
 		}

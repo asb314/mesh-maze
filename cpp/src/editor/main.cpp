@@ -13,6 +13,7 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 
 int main(int argc, char* argv[]) {
 	using namespace meshmaze;
@@ -32,5 +33,6 @@ int main(int argc, char* argv[]) {
 	if (dataPath.empty() && scriptPath.empty()) { // un guion no toca lo de verdad, salvo que se le diga
 		dataPath = findProgressFile();
 	}
-	return runProgram({EditorApp::kTitle, scriptPath}, [&](SDL_Window* window) { return std::make_unique<EditorApp>(window, dataPath, levelPath); });
+	ImageLoader images; // antes que la ventana: mientras se abre, se van preparando
+	return runProgram({EditorApp::kTitle, scriptPath}, [&](SDL_Window* window) { return std::make_unique<EditorApp>(window, std::move(images), dataPath, levelPath); });
 }

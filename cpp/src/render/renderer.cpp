@@ -2,16 +2,13 @@
 
 #include "core/fog.h"
 #include "render/ceiling_maker.h"
-#include "render/picture.h"
 #include "render/prop_maker.h"
 #include "render/shaders.h"
-#include "render/sprite_files.h"
 
 #include <SDL3/SDL.h>
 
 #include <algorithm>
 #include <cmath>
-#include <future>
 #include <numbers>
 #include <utility>
 
@@ -19,7 +16,6 @@ namespace meshmaze {
 
 namespace {
 
-constexpr int kTextureSize = 512;
 constexpr float kGlowStrength = 2.0f; // cuánto se nota el resplandor
 
 // El material de cada dibujo de la pila, para pintarlo de su color.
@@ -57,10 +53,6 @@ void append(std::vector<float>& values, const Color3& color) {
 constexpr double kFigureRange = 16;
 // Y al meterse en uno se va deshaciendo, para que no tape la vista.
 constexpr float kFigureMelt = 0.22f;
-// Los píxeles de alto que debe tener cada dibujo, como poco.
-constexpr int kSharpHeight = 160;
-constexpr int kSharpHeldHeight = 500; // el arma en la mano se ve mucho más de cerca
-constexpr int kWidestSheet = 8192;	   // y lo ancha que puede ser una hoja: las tarjetas antiguas no admiten más
 // De qué color se tiñe lo verde de cada una, para que no salgan todas iguales. Es el truco de DOOM para distinguir a los
 // jugadores.
 constexpr Color3 kDyes[kFigureVariants] = {{0, 1, 0}, {0.2f, 0.45f, 1.1f}, {1, 0.6f, 0.1f}};
@@ -232,7 +224,7 @@ void Scene::addArrow(const Vec3& aim, const Color3& color) {
 	}
 }
 
-Renderer::Renderer()
+Renderer::Renderer(ImageLoader images)
 	: m_wallProgram(std::string(shaders::kVersion) + shaders::kUnpackLight + shaders::kWallVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kNoise + shaders::kWallFragment),
 	  m_lineProgram(std::string(shaders::kVersion) + shaders::kLineVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kColorFragment),
 	  m_pointProgram(std::string(shaders::kVersion) + shaders::kPointVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kColorFragment),
@@ -253,24 +245,21 @@ Renderer::Renderer()
 	  m_mirrors(m_mirrorProgram, {{"position", 3}, {"place", 2}}),
 	  m_boards(m_figureProgram, {{"position", 3}, {"uv", 2}, {"light", 2}, {"dye", 3}}) {
 	glEnable(GL_PROGRAM_POINT_SIZE); // deja que el sombreador elija el tamaño de cada punto
-	createTextures();
-	createSheets();
+	createTextures(images);
+	createSheets(images);
 	glGenVertexArrays(1, &m_empty);
 	glGenTextures(1, &m_fogMap);
 	setFog({}, {});
 }
 
-void Renderer::createTextures() {
-	// Se pintan todas a la vez, cada una en un hilo: así el juego arranca antes.
-	std::vector<std::future<TextureImage>> images;
-	for (int pattern = 0; pattern < kPatternCount; ++pattern) {
-		images.push_back(std::async(std::launch::async, makeTexture, static_cast<Pattern>(pattern), kTextureSize));
-	}
-	const int count = static_cast<int>(images.size());
-	m_colorMap = createTextureStack(kTextureSize, count);
-	m_normalMap = createTextureStack(kTextureSize, count);
+void Renderer::createTextures(ImageLoader& images) {
+	const int count = static_cast<int>(images.textures.size());
 	for (int layer = 0; layer < count; ++layer) {
-		const TextureImage image = images[layer].get();
+		const TextureImage image = images.textures[layer].get();
+		if (layer == 0) {
+			m_colorMap = createTextureStack(image.size, count);
+			m_normalMap = createTextureStack(image.size, count);
+		}
 		fillLayer(m_colorMap, layer, image.size, image.color);
 		fillLayer(m_normalMap, layer, image.size, image.normal);
 	}
@@ -282,23 +271,9 @@ void Renderer::createTextures() {
 }
 
 // Las hojas con los dibujos de las figuras.
-void Renderer::createSheets() {
-	const auto load = [](Sheet sheet) {
-		// Son dibujos de los años noventa: se agrandan unas cuantas veces, redondeando, para que de cerca no se noten los
-		// píxeles.
-		Picture picture = readPng(findSpriteFile(planOf(sheet).file));
-		const int sharp = (isHeld(sheet) ? kSharpHeldHeight : kSharpHeight) * planOf(sheet).rows;
-		while (picture.height < sharp && 2 * picture.width <= kWidestSheet) {
-			picture = enlarge(picture);
-		}
-		return soften(picture);
-	};
-	std::vector<std::future<Picture>> pictures;
+void Renderer::createSheets(ImageLoader& images) {
 	for (int i = 0; i < kSheetCount; ++i) {
-		pictures.push_back(std::async(std::launch::async, load, static_cast<Sheet>(i)));
-	}
-	for (int i = 0; i < kSheetCount; ++i) {
-		const Picture picture = pictures[i].get();
+		const Picture picture = images.sheets[i].get();
 		SheetTexture& sheet = m_sheets[i];
 		const SheetPlan& plan = planOf(static_cast<Sheet>(i));
 		sheet.aspect = static_cast<double>(picture.width) / plan.columns / (static_cast<double>(picture.height) / plan.rows);

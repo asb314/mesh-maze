@@ -10,6 +10,7 @@
 #include "render/bloom.h"
 #include "render/camera.h"
 #include "render/figure.h"
+#include "render/image_loader.h"
 #include "render/reflection.h"
 #include "render/texture_maker.h"
 
@@ -144,7 +145,7 @@ struct DrawQuality {
 // Dibuja el mundo en 3D. Los menús y el texto van aparte, en Canvas.
 class Renderer {
 public:
-	Renderer();
+	explicit Renderer(ImageLoader images);
 
 	// Al empezar un laberinto: sube sus paredes a la tarjeta gráfica. `looks` lleva el aspecto de cada una, `lights`, la
 	// luz que le llega, y `glows`, las lámparas que tiene. Las puertas secretas son paredes como las demás, pero van al
@@ -166,8 +167,8 @@ public:
 	void draw(const Scene& scene, const Viewport& view, float lineScale);
 
 private:
-	void createTextures();
-	void createSheets();
+	void createTextures(ImageLoader& images);
+	void createSheets(ImageLoader& images);
 	void setDoors(const std::vector<Scene::Door>& doors);
 	void setPanes(const Scene& scene);
 	void setMirrors(const std::vector<Mirror>& mirrors);

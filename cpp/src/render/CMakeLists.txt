@@ -19,6 +19,7 @@ target_link_libraries(mesh_maze_shapes PUBLIC mesh_maze_core $<IF:$<BOOL:${MINGW
 if(MESH_MAZE_BUILD_APP)
 	add_part(mesh_maze_render
 		bloom.cpp
+		image_loader.cpp
 		renderer.cpp
 		texture_maker.cpp
 	)

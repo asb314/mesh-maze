@@ -177,6 +177,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `outdoor_props.h` | lo mismo para el campo, las casas y los castillos: vallas, almenas, barandillas, tejados, setos, hierba, árboles, arbustos, lápidas, paja, estandartes, armaduras, antorchas y lámparas de velas; muelles, murallas en ruinas, maíz, palmeras, nieve, estatuas, muñecos de nieve, mástiles, proas y el eje del molino; en el espacio, peñas, pasamanos, y las antenas y los paneles solares de una estación (`addStationGear`); y los árboles y rocas de más allá de la valla (`addScenery`) |
 | `figure.h` | los vigilantes, las arañas, los personajes, las armas, los barriles y las chispas: qué hoja de dibujos usa cada uno, y qué dibujo toca y dónde se pone (`placeBoard`) |
 | `picture.h` | `Picture`: leer un PNG y agrandarlo sin que se noten los píxeles |
+| `image_loader.h` | `ImageLoader`: prepara todas las imágenes, cada una en un hilo. `main` lo crea antes que la ventana, y así se arranca antes |
 | `sprite_files.h` | los PNG de `assets/sprites`, que van dentro del programa |
 | `shape.h` | `Shape`: cajas, bolas y figuras de torno con triángulos, para los objetos |
 | `sign_maker.h` | `addSign`: un cartel de madera, una nota o una placa, con una raya por palabra |

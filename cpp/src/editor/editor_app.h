@@ -31,7 +31,7 @@ public:
 
 	// `progressPath` es el fichero del progreso del juego: de ahí salen los ajustes, y al lado están los niveles. Vacío, no hay. `levelPath`, el
 	// nivel que se edita; vacío, uno nuevo.
-	EditorApp(SDL_Window* window, const std::string& progressPath, const std::string& levelPath);
+	EditorApp(SDL_Window* window, ImageLoader images, const std::string& progressPath, const std::string& levelPath);
 
 	void handleEvent(const SDL_Event& event) override;
 	void update(double seconds) override;

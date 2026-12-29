@@ -92,7 +92,7 @@ public:
 	// `savePath` es el fichero del progreso; los niveles propios van en una carpeta a su lado. Vacío, no se
 	// guarda nada. Los vídeos van en `videoFolder`, que acaba en barra. Con `isLocal`, solo se juega en compañía dentro de este ordenador
 	// (ver Connection::host).
-	App(SDL_Window* window, const std::string& savePath, const std::string& videoFolder, bool isLocal = false);
+	App(SDL_Window* window, ImageLoader images, const std::string& savePath, const std::string& videoFolder, bool isLocal = false);
 
 	// Para probar el nivel de ese fichero, sin pasar por los menús: así lo abre el editor. Al salir de la partida se cierra el programa. Con
 	// `isFlying`, con el vuelo guiado. Si no se puede leer, lanza una excepción que lo cuenta.

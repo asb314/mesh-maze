@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <sstream>
+#include <utility>
 
 namespace meshmaze {
 
@@ -31,8 +32,8 @@ std::string nameOf(const std::string& path) {
 
 } // namespace
 
-EditorApp::EditorApp(SDL_Window* window, const std::string& progressPath, const std::string& levelPath)
-	: m_window(window), m_progressPath(progressPath), m_levelFolder(levelFolderOf(progressPath)) {
+EditorApp::EditorApp(SDL_Window* window, ImageLoader images, const std::string& progressPath, const std::string& levelPath)
+	: m_window(window), m_progressPath(progressPath), m_levelFolder(levelFolderOf(progressPath)), m_renderer(std::move(images)) {
 	readSettings();
 	readHabits();
 	if (m_habits.isFullscreen) {
