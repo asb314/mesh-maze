@@ -51,6 +51,7 @@ std::unique_ptr<Connection> Connection::host(int port, bool isLocal) {
 	if (!host->host) {
 		return nullptr;
 	}
+	keepPrivate(host->host->socket);
 	enet_socket_get_address(host->host->socket, &host->host->address);
 	return std::unique_ptr<Connection>(new Connection(std::move(host), true));
 }
@@ -62,6 +63,7 @@ std::unique_ptr<Connection> Connection::join(const std::string& address, int por
 	if (address.empty() || !host->host || enet_address_set_host(&there, address.c_str()) != 0) {
 		return nullptr;
 	}
+	keepPrivate(host->host->socket);
 	if (!enet_host_connect(host->host, &there, kChannels, 0)) {
 		return nullptr;
 	}

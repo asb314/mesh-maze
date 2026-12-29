@@ -144,7 +144,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `firewall.h` | `checkFirewall`: si el cortafuegos de Windows deja entrar al juego. Solo mira |
 | `datagram.h` | `DatagramSocket`: paquetes UDP sueltos, para `finder.cpp` y `network_test.cpp`; solo para los `.cpp` de esta carpeta |
 | `bytes.h` | escribir y leer los paquetes, con los números en los menos bytes posibles; lo que llega mal no se lee nunca de más |
-| `enet_library.h` | enciende y apaga ENet; solo para los `.cpp` de esta carpeta |
+| `enet_library.h` | enciende y apaga ENet, y hace que el editor no herede los puertos del juego (`keepPrivate`); solo para los `.cpp` de esta carpeta |
 
 ## base: lo de cualquier programa
 

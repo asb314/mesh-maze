@@ -12,6 +12,7 @@ constexpr std::size_t kLargest = 200; // bytes
 
 DatagramSocket::DatagramSocket() : m_socket(enet_socket_create(ENET_SOCKET_TYPE_DATAGRAM)) {
 	if (m_socket != ENET_SOCKET_NULL) {
+		keepPrivate(m_socket);
 		enet_socket_set_option(m_socket, ENET_SOCKOPT_NONBLOCK, 1);
 		enet_socket_set_option(m_socket, ENET_SOCKOPT_BROADCAST, 1);
 	}
