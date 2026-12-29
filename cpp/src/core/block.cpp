@@ -4,6 +4,7 @@
 #include "core/hall.h"
 #include "core/raft.h"
 #include "core/cell_height.h"
+#include "core/cell_layers.h"
 #include "core/raised_floor.h"
 
 #include <algorithm>
@@ -59,20 +60,12 @@ void removeTriggers(Blueprint& plan, const std::function<bool(int)>& isInside) {
 // Quita de esa celda todo lo que se copia, menos los pasos, las puertas, las paredes, las plataformas y los disparadores, que pasan por varias.
 void emptyCell(Blueprint& plan, int cell) {
 	const auto isHere = [cell](const auto& thing) { return thing.cell == cell; };
-	plan.lights[cell] = Light::Lit;
-	plan.burning[cell] = false;
-	plan.foggy[cell] = false;
-	plan.gases[cell] = Gas::None;
-	plan.waters[cell] = Water::None;
-	plan.currents[cell] = -1;
-	plan.crushers[cell] = false;
-	plan.lows[cell] = false;
-	plan.ceilings[cell] = CeilingShape::Flat;
+	const Material material = plan.materials[cell];
+	clearLayersAt(plan, cell);
+	plan.materials[cell] = material;
 	setHall(plan.layout, cell, false);
 	setRaise(plan.layout, cell, 0);
 	setDrop(plan.layout, cell, 0);
-	plan.tunes[cell] = Tune::Usual;
-	plan.ambiences[cell] = Noise::None;
 	std::erase_if(plan.sounds, isHere);
 	std::erase_if(plan.signs, isHere);
 	std::erase(plan.crystals, cell);
@@ -158,21 +151,11 @@ void transfer(const Blueprint& from, Blueprint& to, const Placement& place) {
 			continue;
 		}
 		emptyCell(to, there);
-		to.materials[there] = from.materials[cell];
-		to.lights[there] = from.lights[cell];
-		to.burning[there] = from.burning[cell];
-		to.foggy[there] = from.foggy[cell];
-		to.gases[there] = from.gases[cell];
-		to.waters[there] = from.waters[cell];
+		copyLayersAt(from, cell, to, there);
 		to.currents[there] = from.currents[cell] < 0 ? -1 : place.directions[from.currents[cell]];
-		to.crushers[there] = from.crushers[cell];
-		to.lows[there] = from.lows[cell];
-		to.ceilings[there] = from.ceilings[cell];
 		setHall(to.layout, there, maze.isHall(cell));
 		setRaise(to.layout, there, maze.raiseAt(cell));
 		setDrop(to.layout, there, maze.dropAt(cell));
-		to.tunes[there] = from.tunes[cell];
-		to.ambiences[there] = from.ambiences[cell];
 	}
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
 		for (const int direction : {East, South}) {

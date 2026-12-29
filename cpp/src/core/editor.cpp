@@ -17,6 +17,7 @@
 #include "core/outdoors.h"
 #include "core/raft.h"
 #include "core/cell_height.h"
+#include "core/cell_layers.h"
 #include "core/raised_floor.h"
 #include "core/teleport.h"
 #include "core/trap.h"
@@ -26,6 +27,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <type_traits>
 #include <utility>
 
 namespace meshmaze {
@@ -35,6 +37,30 @@ namespace {
 constexpr std::size_t kUndoSteps = 200;
 constexpr int kEscapeTimes[] = {0, 20, 30, 45, 60, 90, 120}; // los que ofrece changeEscape
 
+// ¿Tienen los dos laberintos lo mismo en esa celda: los pasos, los muros bajos, los peldaños, y el suelo y el techo a la misma altura?
+bool hasSameShape(const Maze& one, const Maze& other, int cell) {
+	return one.links[cell] == other.links[cell] && one.hasLowWall(cell, East) == other.hasLowWall(cell, East) && one.hasLowWall(cell, South) == other.hasLowWall(cell, South) &&
+		   one.isHall(cell) == other.isHall(cell) && one.stairAt(cell) == other.stairAt(cell) && one.isRamp(cell) == other.isRamp(cell) &&
+		   one.raiseAt(cell) == other.raiseAt(cell) && one.dropAt(cell) == other.dropAt(cell);
+}
+
+// La celda de lo que está en una de las dos listas y no en la otra, o -1.
+template <typename Thing>
+int findListChange(const std::vector<Thing>& before, const std::vector<Thing>& after) {
+	for (const auto& [one, other] : {std::pair{&after, &before}, {&before, &after}}) {
+		for (const Thing& thing : *one) {
+			if (std::find(other->begin(), other->end(), thing) == other->end()) {
+				if constexpr (std::is_same_v<Thing, int>) {
+					return thing; // una lista de celdas
+				} else {
+					return thing.cell;
+				}
+			}
+		}
+	}
+	return -1;
+}
+
 // Una celda en la que dos planos no coinciden, o -1 si la diferencia no está en ningún sitio concreto.
 int findChange(const Blueprint& before, const Blueprint& after) {
 	const Maze& maze = after.layout;
@@ -42,7 +68,7 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 		return -1;
 	}
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.gases[cell] != after.gases[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell] || before.lows[cell] != after.lows[cell] || before.ceilings[cell] != after.ceilings[cell] || before.layout.isHall(cell) != maze.isHall(cell) || before.layout.stairAt(cell) != maze.stairAt(cell) || before.layout.isRamp(cell) != maze.isRamp(cell) || before.layout.raiseAt(cell) != maze.raiseAt(cell) || before.layout.dropAt(cell) != maze.dropAt(cell) || (before.layout.hasLowWall(cell, East) != maze.hasLowWall(cell, East)) || (before.layout.hasLowWall(cell, South) != maze.hasLowWall(cell, South)) || before.tunes[cell] != after.tunes[cell] || before.ambiences[cell] != after.ambiences[cell]) {
+		if (!hasSameLayersAt(before, after, cell) || !hasSameShape(before.layout, maze, cell)) {
 			return cell;
 		}
 	}
@@ -62,46 +88,18 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 	if (before.secretExit != after.secretExit) {
 		return after.secretExit >= 0 ? after.secretExit : before.secretExit;
 	}
-	for (const auto& [one, other] : {std::pair{&after.crystals, &before.crystals}, {&before.crystals, &after.crystals}, {&after.lifts, &before.lifts}, {&before.lifts, &after.lifts}, {&after.hoists, &before.hoists}, {&before.hoists, &after.hoists}}) {
-		for (const int cell : *one) {
-			if (std::find(other->begin(), other->end(), cell) == other->end()) {
-				return cell;
-			}
-		}
-	}
-	for (const auto& [one, other] : {std::pair{&after.items, &before.items}, {&before.items, &after.items}}) {
-		for (const ItemPlan& item : *one) {
-			if (std::find(other->begin(), other->end(), item) == other->end()) {
-				return item.cell;
-			}
-		}
-	}
-	for (const auto& [one, other] : {std::pair{&after.signs, &before.signs}, {&before.signs, &after.signs}}) {
-		for (const SignPlan& sign : *one) {
-			if (std::find(other->begin(), other->end(), sign) == other->end()) {
-				return sign.cell;
-			}
-		}
-	}
-	for (const auto& [one, other] : {std::pair{&after.triggers, &before.triggers}, {&before.triggers, &after.triggers}}) {
-		for (const TriggerPlan& trigger : *one) {
-			if (std::find(other->begin(), other->end(), trigger) == other->end()) {
-				return trigger.cell;
-			}
-		}
-	}
-	for (const auto& [one, other] : {std::pair{&after.sounds, &before.sounds}, {&before.sounds, &after.sounds}}) {
-		for (const SoundPlan& sound : *one) {
-			if (std::find(other->begin(), other->end(), sound) == other->end()) {
-				return sound.cell;
-			}
-		}
-	}
-	for (const auto& [one, other] : {std::pair{&after.rafts, &before.rafts}, {&before.rafts, &after.rafts}}) {
-		for (const RaftPlan& raft : *one) {
-			if (std::find(other->begin(), other->end(), raft) == other->end()) {
-				return raft.cell;
-			}
+	for (const int cell : {
+			 findListChange(before.crystals, after.crystals),
+			 findListChange(before.lifts, after.lifts),
+			 findListChange(before.hoists, after.hoists),
+			 findListChange(before.items, after.items),
+			 findListChange(before.signs, after.signs),
+			 findListChange(before.triggers, after.triggers),
+			 findListChange(before.sounds, after.sounds),
+			 findListChange(before.rafts, after.rafts),
+		 }) {
+		if (cell >= 0) {
+			return cell;
 		}
 	}
 	for (int color = 0; color < kMaxTeleports; ++color) {
@@ -116,43 +114,15 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 	if (before.flashlight != after.flashlight) {
 		return after.flashlight >= 0 ? after.flashlight : before.flashlight;
 	}
-	if (before.props && after.props) {
-		for (const auto& [one, other] : {std::pair{&*after.props, &*before.props}, {&*before.props, &*after.props}}) {
-			for (const Prop& prop : *one) {
-				if (std::find(other->begin(), other->end(), prop) == other->end()) {
-					return prop.cell;
-				}
-			}
-		}
-	}
-	if (before.characters && after.characters) {
-		for (const auto& [one, other] : {std::pair{&*after.characters, &*before.characters}, {&*before.characters, &*after.characters}}) {
-			for (const CharacterPlan& character : *one) {
-				if (std::find(other->begin(), other->end(), character) == other->end()) {
-					return character.cell;
-				}
-			}
-		}
-	}
-	for (const auto& [one, other] : {std::pair{&after.doors, &before.doors}, {&before.doors, &after.doors}}) {
-		for (const DoorPlan& door : *one) {
-			if (std::find(other->begin(), other->end(), door) == other->end()) {
-				return door.cell;
-			}
-		}
-	}
-	for (const auto& [one, other] : {std::pair{&after.windows, &before.windows}, {&before.windows, &after.windows}}) {
-		for (const WindowPlan& window : *one) {
-			if (std::find(other->begin(), other->end(), window) == other->end()) {
-				return window.cell;
-			}
-		}
-	}
-	for (const auto& [one, other] : {std::pair{&after.traps, &before.traps}, {&before.traps, &after.traps}}) {
-		for (const TrapPlan& trap : *one) {
-			if (std::find(other->begin(), other->end(), trap) == other->end()) {
-				return trap.cell;
-			}
+	for (const int cell : {
+			 before.props && after.props ? findListChange(*before.props, *after.props) : -1,
+			 before.characters && after.characters ? findListChange(*before.characters, *after.characters) : -1,
+			 findListChange(before.doors, after.doors),
+			 findListChange(before.windows, after.windows),
+			 findListChange(before.traps, after.traps),
+		 }) {
+		if (cell >= 0) {
+			return cell;
 		}
 	}
 	for (int color = 0; color < kMaxDoors; ++color) {
@@ -1492,20 +1462,8 @@ void Editor::resize(const Cell& size) {
 	const Blueprint old = m_blueprint;
 	const Maze& from = old.layout;
 	Blueprint& plan = m_blueprint;
-	const Blueprint empty = createEmptyBlueprint(size);
-	plan.layout = empty.layout;
-	plan.materials = empty.materials;
-	plan.lights = empty.lights;
-	plan.burning = empty.burning;
-	plan.foggy = empty.foggy;
-	plan.gases = empty.gases;
-	plan.waters = empty.waters;
-	plan.currents = empty.currents;
-	plan.crushers = empty.crushers;
-	plan.lows = empty.lows;
-	plan.ceilings = empty.ceilings;
-	plan.tunes = empty.tunes;
-	plan.ambiences = empty.ambiences;
+	plan.layout = createEmptyBlueprint(size).layout;
+	clearLayers(plan);
 	Maze& to = plan.layout;
 
 	// El número de cada celda cambia con las medidas. Las que ya no caben pasan a ser -1.
@@ -1526,39 +1484,36 @@ void Editor::resize(const Cell& size) {
 		}
 		std::erase(cells, -1);
 	};
+	const auto moveThings = [&](auto& things) {
+		for (auto& thing : things) {
+			thing.cell = move(thing.cell);
+		}
+		std::erase_if(things, [](const auto& thing) { return thing.cell < 0; });
+	};
 
 	for (int index = 0; index < to.cellCount(); ++index) {
-		// Las celdas nuevas siguen con la pared de la más cercana.
 		const Cell cell = to.cellOf(index);
 		const Cell near = {std::min(cell[0], from.size[0] - 1), std::min(cell[1], from.size[1] - 1), std::min(cell[2], from.size[2] - 1)};
-		plan.materials[index] = old.materials[from.indexOf(near)];
-		plan.lights[index] = old.lights[from.indexOf(near)];
-		plan.foggy[index] = old.foggy[from.indexOf(near)];
-		plan.gases[index] = old.gases[from.indexOf(near)];
-		plan.tunes[index] = old.tunes[from.indexOf(near)];
-		plan.ambiences[index] = old.ambiences[from.indexOf(near)];
+		const int source = from.indexOf(near);
+		if (near != cell) {
+			spreadLayersAt(old, source, plan, index); // una celda nueva: sigue con la pared, la luz... de la más cercana
+			continue;
+		}
+		copyLayersAt(old, source, plan, index);
 		for (const int direction : {East, Up, South}) {
-			const bool isOpen = near == cell && from.hasLink(from.indexOf(cell), direction);
-			if (isOpen && to.neighborOf(index, direction) >= 0) {
+			if (from.hasLink(source, direction) && to.neighborOf(index, direction) >= 0) {
 				setLink(to, index, direction, true);
 			}
 		}
 		for (const int direction : {East, South}) {
-			const bool isLowWall = near == cell && from.hasLowWall(from.indexOf(cell), direction);
-			if (isLowWall && to.neighborOf(index, direction) >= 0) {
+			if (from.hasLowWall(source, direction) && to.neighborOf(index, direction) >= 0) {
 				setLowWall(to, index, direction, true);
 			}
 		}
-		plan.burning[index] = near == cell && old.burning[from.indexOf(near)];
-		plan.waters[index] = near == cell ? old.waters[from.indexOf(near)] : Water::None;
-		plan.currents[index] = near == cell ? old.currents[from.indexOf(near)] : -1;
-		plan.crushers[index] = near == cell && old.crushers[from.indexOf(near)];
-		plan.lows[index] = near == cell && old.lows[from.indexOf(near)];
-		plan.ceilings[index] = near == cell ? old.ceilings[from.indexOf(near)] : CeilingShape::Flat;
-		setHall(to, index, near == cell && from.isHall(from.indexOf(near)));
-		setRaise(to, index, near == cell ? from.raiseAt(from.indexOf(near)) : 0);
-		setDrop(to, index, near == cell ? from.dropAt(from.indexOf(near)) : 0);
-		setStair(to, index, near == cell ? from.stairAt(from.indexOf(near)) : -1, from.isRamp(from.indexOf(near)));
+		setHall(to, index, from.isHall(source));
+		setRaise(to, index, from.raiseAt(source));
+		setDrop(to, index, from.dropAt(source));
+		setStair(to, index, from.stairAt(source), from.isRamp(source));
 	}
 	for (int z = 0; z <= std::min(size[2], from.size[2]); ++z) {
 		for (int x = 0; x <= std::min(size[0], from.size[0]); ++x) {
@@ -1577,18 +1532,9 @@ void Editor::resize(const Cell& size) {
 		other = {move(other.cell), move(other.end)};
 	}
 	std::erase_if(plan.rafts, [](const RaftPlan& other) { return other.cell < 0 || other.end < 0; });
-	for (ItemPlan& other : plan.items) {
-		other.cell = move(other.cell);
-	}
-	std::erase_if(plan.items, [](const ItemPlan& other) { return other.cell < 0; });
-	for (SoundPlan& other : plan.sounds) {
-		other.cell = move(other.cell);
-	}
-	std::erase_if(plan.sounds, [](const SoundPlan& other) { return other.cell < 0; });
-	for (SignPlan& other : plan.signs) {
-		other.cell = move(other.cell);
-	}
-	std::erase_if(plan.signs, [](const SignPlan& other) { return other.cell < 0; });
+	moveThings(plan.items);
+	moveThings(plan.sounds);
+	moveThings(plan.signs);
 	for (TriggerPlan& other : plan.triggers) {
 		other.cell = move(other.cell);
 		other.target = move(other.target);
@@ -1600,30 +1546,18 @@ void Editor::resize(const Cell& size) {
 		pair = {move(pair.one), move(pair.other)};
 	}
 	if (plan.props) {
-		for (Prop& other : *plan.props) {
-			other.cell = move(other.cell);
-		}
-		std::erase_if(*plan.props, [](const Prop& other) { return other.cell < 0; });
+		moveThings(*plan.props);
 	}
 	if (plan.characters) {
-		for (CharacterPlan& other : *plan.characters) {
-			other.cell = move(other.cell);
-		}
-		std::erase_if(*plan.characters, [](const CharacterPlan& other) { return other.cell < 0; });
+		moveThings(*plan.characters);
 	}
 	for (DoorPlan& other : plan.doors) {
 		const int beyond = move(from.neighborOf(other.cell, other.direction));
 		other.cell = beyond < 0 ? -1 : move(other.cell);
 	}
 	std::erase_if(plan.doors, [](const DoorPlan& other) { return other.cell < 0; });
-	for (WindowPlan& other : plan.windows) {
-		other.cell = move(other.cell); // si al otro lado ya no hay nada, da afuera
-	}
-	std::erase_if(plan.windows, [](const WindowPlan& other) { return other.cell < 0; });
-	for (TrapPlan& other : plan.traps) {
-		other.cell = move(other.cell);
-	}
-	std::erase_if(plan.traps, [](const TrapPlan& other) { return other.cell < 0; });
+	moveThings(plan.windows); // si al otro lado ya no hay nada, dan afuera
+	moveThings(plan.traps);
 	for (LockPlan& other : plan.locks) {
 		const int beyond = other.hasDoor() ? move(from.neighborOf(other.cell, other.direction)) : -1;
 		other.cell = beyond < 0 ? -1 : move(other.cell);

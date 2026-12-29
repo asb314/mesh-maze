@@ -5,6 +5,7 @@
 #include "core/barrel.h"
 #include "core/bent_wall.h"
 #include "core/cell_height.h"
+#include "core/cell_layers.h"
 #include "core/blueprint_text.h"
 #include "core/decor.h"
 #include "core/door.h"
@@ -586,18 +587,9 @@ Blueprint createBlueprint(const Level& level) {
 		setLink(maze, lock.cell, lock.direction, true);
 	}
 	blueprint.layout = maze;
+	clearLayers(blueprint);
 	blueprint.materials = paintCells(maze, level.material, level.seed);
 	blueprint.lights = paintLights(maze, level.lighting, level.seed);
-	blueprint.burning.assign(maze.links.size(), false);
-	blueprint.foggy.assign(maze.links.size(), false);
-	blueprint.gases.assign(maze.links.size(), Gas::None);
-	blueprint.waters.assign(maze.links.size(), Water::None);
-	blueprint.currents.assign(maze.links.size(), -1);
-	blueprint.crushers.assign(maze.links.size(), false);
-	blueprint.lows.assign(maze.links.size(), false);
-	blueprint.ceilings.assign(maze.links.size(), CeilingShape::Flat);
-	blueprint.tunes.assign(maze.links.size(), Tune::Usual);
-	blueprint.ambiences.assign(maze.links.size(), Noise::None);
 	blueprint.doors = placeDoors(blueprint, level.plainDoors);
 	blueprint.crystals = placeCrystals(blueprint, level.crystals);
 	blueprint.guards = placeGuards(maze, guards);
@@ -659,18 +651,7 @@ Blueprint createEmptyBlueprint(const Cell& size) {
 	blueprint.layout.size = size;
 	blueprint.layout.links.assign(static_cast<std::size_t>(size[0]) * size[1] * size[2], 0);
 	blueprint.layout.exit = blueprint.layout.cellCount() - 1;
-	blueprint.materials.assign(blueprint.layout.links.size(), Material::Brick);
-	blueprint.lights.assign(blueprint.layout.links.size(), Light::Lit);
-	blueprint.burning.assign(blueprint.layout.links.size(), false);
-	blueprint.foggy.assign(blueprint.layout.links.size(), false);
-	blueprint.gases.assign(blueprint.layout.links.size(), Gas::None);
-	blueprint.waters.assign(blueprint.layout.links.size(), Water::None);
-	blueprint.currents.assign(blueprint.layout.links.size(), -1);
-	blueprint.crushers.assign(blueprint.layout.links.size(), false);
-	blueprint.lows.assign(blueprint.layout.links.size(), false);
-	blueprint.ceilings.assign(blueprint.layout.links.size(), CeilingShape::Flat);
-	blueprint.tunes.assign(blueprint.layout.links.size(), Tune::Usual);
-	blueprint.ambiences.assign(blueprint.layout.links.size(), Noise::None);
+	clearLayers(blueprint);
 	return blueprint;
 }
 

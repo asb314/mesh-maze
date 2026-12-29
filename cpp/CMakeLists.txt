@@ -17,6 +17,7 @@ endif()
 add_library(mesh_maze_core STATIC
 	src/core/random.cpp
 	src/core/maze.cpp
+	src/core/cell_layers.cpp
 	src/core/movement.cpp
 	src/core/difficulty.cpp
 	src/core/sign.cpp

@@ -78,7 +78,8 @@ cpp/
 | `level.h` | `Level`, la receta de un nivel, y la lista de los del juego. Los ocultos (`hiddenBehind`) van al final, y `levelAfter` dice cuál sigue a cada uno. `exposedFrom` marca los que no se pueden pasar sin ser visto. Cada elemento es un laberinto; en el juego van en niveles de diez (`kMazesPerChapter`, `chapterOf`), y `numberOf` les da el nombre: `N3L06` |
 | `handmade_levels.h` | los dibujos de los niveles hechos a mano, cada uno con su idea explicada en el `.cpp` |
 | `blueprint.h` | `Blueprint`: el plano de un nivel, con todo en su sitio. Sale de una receta, de un fichero o del editor. `planToPlay` le quita los vigilantes si se juega de paseo |
-| `blueprint_text.h` | el plano como texto dibujado: escribirlo y leerlo |
+| `cell_layers.h` | lo que un plano guarda para cada celda (paredes, luz, agua, música...), en una tabla: vaciarlo, copiarlo y compararlo |
+| `blueprint_text.h` | el plano como texto dibujado: escribirlo y leerlo. Los dibujos de una letra por celda salen de otra tabla, `kLetterGrids` |
 | `editor.h` | `Editor`: lo que hace cada herramienta del editor de niveles, deshacer y rehacer |
 | `block.h` | Un trozo de una planta: copiarlo, girarlo, reflejarlo, pegarlo y vaciarlo. Es un `Blueprint` pequeño, sin inicio ni salida |
 | `level_code.h` | un nivel en una línea de letras, para mandarlo en un mensaje: el texto del plano, comprimido. Lee también el de un fichero, y dice por qué no se entiende lo que llega |
