@@ -34,6 +34,9 @@ public:
 	// puertas abiertas, por donde se mueve, y `maze`, tal como está ahora, lo que le deja ver. `sight` es a cuántas
 	// celdas descubre al jugador: menos si está a oscuras (ver sightAt, en light.h).
 	bool step(const Maze& layout, const Maze& maze, bool gravity, const Vec3& player, double seconds, int sight = kGuardSight);
+	// Está a oscuras y no ve: va a tientas, despacio y parándose cada poco, hasta que se le diga que ya no.
+	void grope(bool isBlind) { m_isBlind = isBlind; }
+	bool isGroping() const { return m_isBlind && isAlive(); }
 	// ¿Ve al jugador, si está en ese punto? En el inicio, que es un refugio, no.
 	bool canSpot(const Maze& maze, bool gravity, const Vec3& player, int sight) const;
 	// Se olvida del jugador y se queda quieto un rato, sin tocar a nadie. Lo hace una araña después de picar, y a cualquiera si le
@@ -101,6 +104,7 @@ private:
 	void move(const Maze& layout, bool gravity, const Vec3& player, double seconds);
 	bool goTo(const Maze& layout, int cell);
 	void calmDown();
+	double paceOf(double speed) const;
 	double chaseSpeed() const;
 	void fall(const Maze& layout, bool gravity, double seconds);
 
@@ -132,6 +136,7 @@ private:
 	GuardTraits m_own;
 	double m_speed; // lo que corre, contando 1 como lo normal
 	double m_sight; // y lo lejos que ve
+	bool m_isBlind = false;
 	int m_health;
 	double m_pain = 0; // segundos que le quedan parado por el último tiro
 	double m_dead = 0; // los que lleva muerto

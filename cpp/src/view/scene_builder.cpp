@@ -639,9 +639,8 @@ void addShooting(Scene& scene, const Session& session) {
 	});
 }
 
-// La linterna de un vigilante: alumbra lo que tiene delante y, a quien la tiene de cara, lo deslumbra.
-void addBeam(Scene& scene, const Session& session, const Guard& guard, const Stance& stance) {
-	const std::vector<int> cells = session.listBeam(guard);
+// Una linterna que no es la de quien mira: alumbra esas celdas, que son las que tiene delante, y a quien la tiene de cara lo deslumbra.
+void addBeam(Scene& scene, const Session& session, const std::vector<int>& cells, const Vec3& position, const Look& look) {
 	if (cells.empty()) {
 		return;
 	}
@@ -655,8 +654,8 @@ void addBeam(Scene& scene, const Session& session, const Guard& guard, const Sta
 			high[axis] = std::max(high[axis], center[axis] + 0.5);
 		}
 	}
-	const Basis basis = basisOf({stance.yaw, 0});
-	const Vec3 lamp = stance.position + basis.forward * 0.18 + basis.right * 0.1 + Vec3{0, 0.05, 0};
+	const Basis basis = basisOf(look);
+	const Vec3 lamp = position + basis.forward * 0.18 + basis.right * 0.1 + Vec3{0, 0.05, 0};
 	scene.beams.push_back({lamp, basis.forward, 0.9, low, high});
 	const Vec3 way = scene.camera.eye - lamp;
 	if (const double facing = dot(way, basis.forward) / std::max(length(way), 1e-4); facing > 0) {
@@ -710,10 +709,9 @@ void addFigures(Scene& scene, const Session& session, double blend, double time)
 		if (guard.isAlive() && (isReflected || !guard.isUnseen())) {
 			(isReflected ? scene.reflectedLights : scene.guardLights).push_back(lightOf(guard, stance.position, time));
 		}
-		addBeam(scene, session, guard, stance);
+		addBeam(scene, session, session.listBeam(guard), stance.position, {stance.yaw, 0});
 		addNightEyes(scene, session, guard, stance);
 	}
-	std::sort(scene.beams.begin(), scene.beams.end(), [&](const Scene::Beam& a, const Scene::Beam& b) { return length(a.from - scene.camera.eye) < length(b.from - scene.camera.eye); });
 	if (const std::optional<Friend>& companion = session.companion()) {
 		const Stance stance = companion->stanceAt(blend);
 		scene.figures.push_back({
@@ -1808,6 +1806,15 @@ void lightOutdoors(Scene& scene, const Session& session) {
 	}
 }
 
+// La dirección de la malla más parecida a esa.
+int directionOf(const Vec3& way) {
+	int best = 0;
+	for (int direction = 1; direction < kDirectionCount; ++direction) {
+		best = signOf(direction) * way[axisOf(direction)] > signOf(best) * way[axisOf(best)] ? direction : best;
+	}
+	return best;
+}
+
 // Las personas que juegan. A la que mira, solo en los espejos. A quien nadie puede ver tampoco se le ve el reflejo, pero las demás sí la
 // adivinan.
 void addPlayers(Scene& scene, const Session& session, double blend) {
@@ -1828,6 +1835,9 @@ void addPlayers(Scene& scene, const Session& session, double blend) {
 		const double speed = length(player.positionAt(1) - player.positionAt(0)) / kStepSeconds;
 		const bool isShooting = player.shotAge < kFlashSeconds && traitsOf(player.weapon).reach == 0;
 		const double glow = player.isFlashlightOn ? 0.45 : 0.12; // con la linterna encendida se ve de lejos
+		if (!isSelf && player.isFlashlightOn) {
+			addBeam(scene, session, session.listBeam(player.cell, directionOf(basisOf(player.look).forward)), position, player.look);
+		}
 		(isSelf ? scene.reflectedFigures : scene.figures).push_back({
 			.kind = FigureKind::Player,
 			.variant = number + (session.playerCount() > 1 ? 1 : 0),
@@ -1953,6 +1963,7 @@ Scene buildPlayScene(
 	addWindows(scene, session);
 	addMirrors(scene, session);
 	addPlayers(scene, session, blend);
+	std::sort(scene.beams.begin(), scene.beams.end(), [&](const Scene::Beam& a, const Scene::Beam& b) { return length(a.from - scene.camera.eye) < length(b.from - scene.camera.eye); });
 	addDownfalls(scene, session);
 	addKeys(scene, session, time, showEveryCell);
 	addTeleports(scene, session, time, showEveryCell);

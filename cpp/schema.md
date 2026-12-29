@@ -226,6 +226,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `block.h` | Un trozo de una planta: copiarlo, girarlo, reflejarlo, pegarlo y vaciarlo. Es un `Blueprint` pequeño, sin inicio ni salida |
 | `editor_screen.h` | `EditorScreen`: la pantalla del editor, con sus botones (las cosas del suelo, en una rejilla de dibujos), el ratón y el teclado |
 | `tool_options.h` | lo que se puede elegir en cada herramienta del editor, en tablas: el nombre, el color y la ayuda de cada opción. De ahí salen sus botones |
+| `help_sheet.h` | la hoja de ayuda del editor (`F1` o el botón «?»): los seis pasos para hacer un nivel, cada uno con su dibujo, y las teclas |
 
 ## game: el juego
 
@@ -424,6 +425,8 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
   Quién lo es lo dice `Blueprint::isClever`: el nivel, la dificultad o lo que se haya elegido para él.
 - A cuántas celdas ve cada vigilante lo dice `Session::sightOf`, según sus ojos (`Guard::eyes`). `listBeam` da las celdas que alumbra el que lleva
   linterna, y con ellas se dibuja también su luz: un foco (`Scene::Beam`) metido en una caja, para que no atraviese las paredes.
+  Las linternas de las demás personas se dibujan igual. El haz se ve también en el aire: lo suma `getBeams`, en `render/shaders.h`.
+- El que no ve a oscuras (`Session::isBlind`) va a tientas (`Guard::grope`): a la mitad de velocidad y parándose al cambiar de celda.
 - `Blueprint::foggy` dice en qué celdas hay niebla. `Session::sightFrom` acorta con ella la vista de los vigilantes, y
   `Discovery::look`, la del mapa. Para dibujarla, `Renderer::setFog` sube a la tarjeta una imagen en 3D con un punto por
   celda, y `getFog`, en `shaders.h`, suma la que hay entre el ojo y cada píxel, celda a celda.

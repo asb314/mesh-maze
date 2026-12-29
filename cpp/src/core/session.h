@@ -304,6 +304,8 @@ public:
 	bool isNightWatched() const; // queda alguno que ve a oscuras: contra él, esconderse así no vale
 	// Las celdas que alumbra ese vigilante con su linterna, empezando por la suya. Vacío si no lleva, o si por ahí no hay nada a oscuras.
 	std::vector<int> listBeam(const Guard& guard) const;
+	// Y las que alumbra desde esa celda, en esa dirección, cualquier linterna.
+	std::vector<int> listBeam(int cell, int direction) const;
 	// Invisible, o volando con el truco: no se le ve ni en los espejos.
 	bool isUnseen() const { return hasPower(Power::Invisibility) || m_cheats.has(Cheat::Flight); }
 	bool isInFog() const { return m_now.isMisty(me().cell); }
@@ -554,6 +556,7 @@ private:
 	void makeNoise(int cell, int reach, bool isCall = false);
 	int sightHere(bool seesInDark) const;
 	int sightFrom(const Vec3& position, bool seesInDark = false) const;
+	bool isBlind(const Guard& guard) const;
 	int sightOf(const Guard& guard) const;
 	bool isClever(const Guard& guard) const { return m_blueprint.isClever(guard.wits()); }
 	double pace() const;

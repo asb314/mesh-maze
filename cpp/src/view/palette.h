@@ -10,6 +10,11 @@
 // Los colores del laberinto y de lo que hay en él, todos juntos para poder cambiarlos en un solo sitio. Los de los menús, en base/theme.h.
 namespace meshmaze::palette {
 
+// Un color del mundo, para dibujar en 2D.
+inline constexpr Rgba rgbaOf(const Color3& color) {
+	return {color[0], color[1], color[2]};
+}
+
 // En el mundo 3D.
 inline constexpr Color3 kExit = {1.0f, 0.8f, 0.3f};
 inline constexpr Color3 kCrystal = {0.35f, 0.9f, 1.0f};
@@ -110,7 +115,7 @@ inline constexpr Color3 kNail = {0.86f, 0.88f, 0.92f};
 inline constexpr Rgba lockRgba(int lock) { // también vale con kNoColor y los que siguen (spot.h)
 	const Color3 others[] = {kPlainDoor, kSecret, kCrack, kAmbush, kGlass, kOpenWindow, kLowWall, kTrap};
 	const Color3& color = lock < kMaxDoors ? kLocks[lock] : others[lock - kMaxDoors];
-	return {color[0], color[1], color[2]};
+	return rgbaOf(color);
 }
 
 // Las zonas, en el mapa: el color de cada Material. Mixed no sale nunca.

@@ -42,7 +42,7 @@ struct Scene {
 	};
 	std::vector<GuardLight> guardLights;
 	double flashlight = 0; // fuerza de la linterna del jugador, que alumbra hacia donde mira; 0, apagada
-	// Las linternas de los vigilantes, primero las de más cerca; las que pasan de kMaxBeams no alumbran. No atraviesan las paredes: solo dan luz
+	// Las linternas de los vigilantes y de las demás personas, primero las de más cerca; las que pasan de kMaxBeams no alumbran. No atraviesan las paredes: solo dan luz
 	// dentro de la caja que va de `low` a `high`, que son las celdas que tienen delante.
 	struct Beam {
 		Vec3 from;

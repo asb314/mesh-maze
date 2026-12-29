@@ -161,6 +161,7 @@ private:
 	double m_zoom = 1;
 	bool m_isWayShown = false;	// se enseña el camino a la salida
 	bool m_isTurning = false; // se arrastra el 3D para girarlo
+	bool m_isHelpOpen = false; // la hoja de ayuda, encima de todo (help_sheet.h)
 	bool m_isInside = false;
 	Vec3 m_eye = {0, 0, 0};	  // dentro, desde dónde se mira
 	Look m_insideLook = {};

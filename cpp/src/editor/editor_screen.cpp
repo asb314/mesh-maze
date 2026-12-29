@@ -4,6 +4,7 @@
 #include "core/letters.h"
 #include "core/lock.h"
 #include "core/teleport.h"
+#include "editor/help_sheet.h"
 #include "editor/tool_options.h"
 #include "view/icons.h"
 #include "view/palette.h"
@@ -178,6 +179,8 @@ void EditorScreen::place(float width) {
 		addButton({right, 10, size, 34}, label, std::move(press), false, isEnabled);
 		right -= kGap;
 	};
+	addCommand("?", 34, true, [this] { m_isHelpOpen = true; });
+	m_buttons.back().help = tr("Help: how to make a level, step by step · F1");
 	addCommand(tr("Test · F5"), 112, true, [this] { requestTest(false); });
 	addCommand(tr("Fly · F7"), 104, true, [this] { requestFlight(); });
 	addCommand(tr("Inside · F8"), 118, true, [this] { toggleInside(); });
@@ -409,7 +412,7 @@ void EditorScreen::placeGuardTraits(const GuardPlan& guard, float x, float y, fl
 	next.eyes = nextOf(eyesOf(guard.kind, traits.eyes), kEyesCount);
 	next.eyes = next.eyes == Eyes::Usual ? Eyes::Plain : next.eyes;
 	next.eyes = next.eyes == eyesOf(guard.kind) ? Eyes::Usual : next.eyes;
-	addTrait(nameEyes(guard), tr("In the dark: with normal eyes it only sees you up close; with a flashlight, what it lights up; with night vision, everything"), traits.eyes != Eyes::Usual, next);
+	addTrait(nameEyes(guard), tr("In the dark: with normal eyes it gropes its way and only sees you up close; with a flashlight, it sees what it lights up; with night vision, everything"), traits.eyes != Eyes::Usual, next);
 	next = traits;
 	next.toughness = nextOf(traits.toughness, kToughnessCount);
 	addTrait(nameToughness(guard), tr("The hits it takes: the usual ones for its kind, half or twice as many"), traits.toughness != Toughness::Usual, next);
@@ -825,6 +828,9 @@ void EditorScreen::handleKey(SDL_Scancode key, bool isCtrl, bool isShift) {
 	if (isTyping() && isCtrl && (key == SDL_SCANCODE_S || key == SDL_SCANCODE_N || key == SDL_SCANCODE_O)) {
 		finishTyping(true);
 	}
+	if (std::exchange(m_isHelpOpen, false)) {
+		return; // con cualquier tecla se cierra
+	}
 	if (isTyping()) {
 		if (key == SDL_SCANCODE_BACKSPACE) {
 			removeLastLetter(m_text);
@@ -913,6 +919,10 @@ void EditorScreen::handleKey(SDL_Scancode key, bool isCtrl, bool isShift) {
 	case SDL_SCANCODE_TAB:
 		m_editor.release();
 		m_isViewLarge = !m_isViewLarge;
+		break;
+	case SDL_SCANCODE_F1:
+		m_editor.release();
+		m_isHelpOpen = true;
 		break;
 	case SDL_SCANCODE_F5:
 		requestTest(false);
@@ -1007,6 +1017,9 @@ Spot EditorScreen::spotAt(float x, float y) const {
 }
 
 void EditorScreen::pressMouse(float x, float y, bool isRight) {
+	if (std::exchange(m_isHelpOpen, false)) {
+		return;
+	}
 	const bool wasWriting = isWriting();
 	for (const Button& button : m_buttons) {
 		if (m_field == Field::Sign && !m_isInside && button.keepsText && button.rect.contains(x, y)) {
@@ -1341,6 +1354,9 @@ void EditorScreen::draw(Canvas& canvas, double time) {
 	drawField(canvas, m_tipRect, Field::Tip, blueprint().tip, tr("None"), time);
 	drawOpenSign(canvas, time);
 	drawStatus(canvas, time);
+	if (m_isHelpOpen) {
+		drawHelpSheet(canvas, m_width);
+	}
 }
 
 // Los botones y los textos que van entre ellos.
@@ -1544,7 +1560,7 @@ void EditorScreen::drawStatus(Canvas& canvas, double time) {
 	const char* keys = m_isInside	   ? tr("Wheel: next option · F: flashlight · V: view · F6: test from here · F8: back to the plan")
 					   : isInView	   ? tr("Drag the background: turn · Wheel: zoom")
 					   : hasOptions ? tr("Same key again: next option · Wheel: floor · F6: test from here")
-									: tr("Wheel: floor · F6: test from here");
+									: tr("Wheel: floor · F6: test from here · F1: help");
 	if (canvas.textWidth(text, 17) + canvas.textWidth(keys, 15) + 44 < room) { // si no caben los dos, importa más el fallo
 		canvas.drawText(keys, 15, m_width - kMargin, m_problemRect.y + 2, palette::kTextOff, Align::Right);
 	}

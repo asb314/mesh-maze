@@ -26,6 +26,9 @@ constexpr double kSearchSpeed = 1.2;
 constexpr double kSearchPause = 1.6; // y al llegar, busca un poco
 constexpr double kSpotPause = 0.7;	 // en cada sitio, si tiene varios en los que mirar
 constexpr double kFallSpeed = 1.5;
+// El que no ve a oscuras va a tientas: a la mitad de lo suyo y, si no persigue a nadie, parándose a cada paso.
+constexpr double kGropeShare = 0.5;
+constexpr double kGropePause = 0.5;
 constexpr double kLongAgo = 1e6; // el que aún no ha salido cuenta como caído hace mucho
 // Un tirador se para a apuntar, y brilla: da tiempo a apartarse. Más cerca de esto no dispara: va a por el jugador.
 constexpr double kAimSeconds = 0.7;
@@ -198,8 +201,13 @@ bool Guard::isStriking() const {
 	return isFighting() && m_blow > kBlowSeconds - kPainSeconds;
 }
 
+// Lo que corre de verdad, si lo normal de su clase es eso.
+double Guard::paceOf(double speed) const {
+	return speed * m_speed * (m_isBlind ? kGropeShare : 1);
+}
+
 double Guard::chaseSpeed() const {
-	return (m_kind == GuardKind::Boss ? kBossSpeed : m_kind == GuardKind::Flyer ? kFlyerSpeed : kChaseSpeed) * m_speed;
+	return paceOf(m_kind == GuardKind::Boss ? kBossSpeed : m_kind == GuardKind::Flyer ? kFlyerSpeed : kChaseSpeed);
 }
 
 int Guard::takeTrail() {
@@ -393,8 +401,12 @@ void Guard::move(const Maze& layout, bool gravity, const Vec3& player, double se
 		return;
 	}
 	const Vec3 goal = layout.middleOf(m_target);
-	const double speed = m_isCutting ? chaseSpeed() : (m_isSearching ? kSearchSpeed : kPatrolSpeed) * m_speed;
+	const double speed = m_isCutting ? chaseSpeed() : paceOf(m_isSearching ? kSearchSpeed : kPatrolSpeed);
+	const int before = layout.indexAt(position());
 	const bool hasWay = m_traveler.moveTo(layout, gravity, m_target, goal, speed * seconds);
+	if (m_isBlind && layout.indexAt(position()) != before) {
+		m_pause = kGropePause;
+	}
 	if (!hasWay && m_isSearching) { // ha bajado una pared por medio, o ha subido el agua: vuelve a su ronda
 		calmDown();
 		m_pause = kPatrolPause;

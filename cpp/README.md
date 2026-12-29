@@ -580,6 +580,7 @@ It is a program of its own, `mesh_maze_editor.exe`, next to the game. You use it
 | `Ctrl+S` | Save | in the same file; a new level goes to "My levels" and is named after it |
 | `Ctrl+Shift+S` | | saves it in the file you choose |
 | `F5` `F6` `F7` | Test, Fly | opens the game with the level as it is, saved or not. Closing the game takes you back, and testing again closes the last test |
+| `F1` | ? | how to make a level, in six steps with a drawing each, and the most useful keys |
 | `F11` | | full screen |
 
 Before you lose changes that are not saved, it asks. The language, the graphics, the sound and the keys are the ones chosen in the options of the game. The
@@ -923,6 +924,8 @@ L3M10, from L4M07 to L4M09, L5M09, from L6M06 to L6M08, from L6M10 to L7M03, fro
 - It has a price: with it on, guards see you from as far as in the light, 5 cells. With it off, they see you from
   3 cells in dim light and from only 1 in the dark. When you are in the dark with it off, a sign above the tool
   bar says "hidden".
+- With it off, most guards [grope their way](#what-each-guard-is-like) in the dark: slowly, and stopping at each step.
+- [In company](#playing-together), the beam of the others is seen from the side, like that of the hunters: that is how you know where they look.
 - Some see more than that. [Hunters](#shooters-and-hunters) carry a flashlight, and [wraiths](#wraiths) and [flyers](#flyers) see in
   the dark. If there is one of these last two in the level, the sign says so. [What each guard is like](#what-each-guard-is-like) explains it.
 - In L3M04, and in your own levels, there are lamps in the dark areas. Under one, guards see you as in the light.
@@ -1098,15 +1101,17 @@ Each kind has its own way of being, and in the editor you can change it guard by
 
 How they see in the dark, when your flashlight is off:
 
-- **Normal eyes**: only from 1 cell away. The plain guards, the spiders, the shooters and the colossus.
+- **Normal eyes**: only from 1 cell away. The plain guards, the spiders, the shooters and the colossus. They cannot see where they are going
+  either: they grope their way at half their speed, and stop for a moment at each step. If one is after you, turn the flashlight off:
+  with it on, your light guides it.
 - **A flashlight**: the hunters. They see what they light up, 5 cells ahead, as if it were day, and nothing else until you are
-  next to them. The light on the walls gives them away from afar: keep out of it, or come up behind them.
+  next to them. The beam in the air and the light on the walls give them away from afar: keep out of it, or come up behind them.
 - **Night vision**: the wraiths and the flyers. The dark does not hide you from them. Their eyes glow in it, even those of a wraith,
   which is otherwise only seen in a mirror.
 
 The [fog](#fog), the [smoke](#grenades-and-smoke-bombs), [low walls](#low-walls), the dark sphere and being underwater hide you from all of them.
 
-What is usual for each kind is in `src/core/guard_traits.cpp`; how far each one sees, in `sightOf` and `listBeam` (`src/core/session.cpp`).
+What is usual for each kind is in `src/core/guard_traits.cpp`; how far each one sees, in `sightOf`, `listBeam` and `isBlind` (`src/core/session.cpp`).
 
 ### Clever guards
 

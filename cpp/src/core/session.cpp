@@ -598,10 +598,12 @@ void Session::stepGuards(double seconds) {
 			guard.makePeace();
 		}
 		if (guard.isFighting()) {
+			guard.grope(false); // al otro lo oye
 			duel(i, seconds);
 			continue;
 		}
 		m_who = m_preys[i] = choosePrey(i);
+		guard.grope(isBlind(guard));
 		if (guard.step(roadsOf(guard), m_walls, hasGravity(), me().position, seconds, sightOf(guard))) {
 			tell(GameEvent::GuardAlerted);
 			if (isClever(guard)) {
@@ -1467,11 +1469,19 @@ std::vector<int> Session::listBeam(const Guard& guard) const {
 	if (guard.eyes() != Eyes::Flashlight || !guard.isAlive()) {
 		return {};
 	}
-	const int cell = m_maze.indexAt(guard.position());
-	std::vector<int> beam = listAhead(m_walls, cell, guard.facing(), kGuardSight);
+	return listBeam(m_maze.indexAt(guard.position()), guard.facing());
+}
+
+std::vector<int> Session::listBeam(int cell, int direction) const {
+	std::vector<int> beam = listAhead(m_walls, cell, direction, kGuardSight);
 	beam.insert(beam.begin(), cell);
 	const bool isNeeded = std::any_of(beam.begin(), beam.end(), [&](int lit) { return m_lights[lit] != Light::Lit; });
 	return isNeeded ? beam : std::vector<int>{};
+}
+
+// ¿Está a oscuras y no ve por dónde va? Si persigue a alguien con la linterna encendida, esa luz lo guía. En ese momento le toca a su presa.
+bool Session::isBlind(const Guard& guard) const {
+	return guard.eyes() == Eyes::Plain && m_lights[m_maze.indexAt(guard.position())] == Light::Dark && !(guard.isChasing() && me().isFlashlightOn);
 }
 
 bool Session::isNightWatched() const {

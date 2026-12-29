@@ -37,7 +37,7 @@ uniform int guardCount;      // las que hay de verdad
 uniform vec4 looseLamps[8]; // las lámparas flojas de cerca: el centro de su celda y con qué fuerza alumbran, de 0 a 1 (ver kMaxLooseLamps)
 uniform int looseWays[8];   // y los lados por los que sale su luz, un bit cada uno, en el orden de Direction, en maze.h
 uniform int looseCount;
-uniform vec4 beams[4];      // las linternas de los vigilantes: de dónde sale la luz y con qué fuerza (Scene::Beam)
+uniform vec4 beams[4];      // las linternas de los vigilantes y de las demás personas: de dónde sale la luz y con qué fuerza (Scene::Beam)
 uniform vec4 beamAims[4];   // hacia dónde
 uniform vec4 beamLows[4];   // y la caja a la que llega: así no atraviesa las paredes
 uniform vec4 beamHighs[4];
@@ -302,10 +302,37 @@ vec4 getFog(vec3 offset) {
 	return total;
 }
 
+// El haz de esas linternas en el aire, por el polvo que alumbra: lo que se ve de él entre el ojo y un punto. Se suma a pasos, desde que la
+// mirada entra en las celdas a las que llega la luz hasta que sale, y cada píxel empieza un poco antes o después: así no salen rayas.
+vec3 getBeams(vec3 offset) {
+	const int STEPS = 14;
+	float range = length(offset);
+	vec3 way = offset / max(range, 1e-4);
+	way = mix(way, vec3(1e-5), lessThan(abs(way), vec3(1e-5)));
+	// En un reflejo se empieza a contar en el espejo: lo de antes ya lo pone él.
+	float start = mirrorPlane == vec4(0.0) ? 0.0 : max(0.0, -dot(mirrorPlane, vec4(eye, 1.0)) / max(dot(mirrorPlane.xyz, way), 1e-4));
+	float shift = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584))));
+	float haze = 0.0;
+	for (int i = 0; i < beamCount; ++i) {
+		vec3 one = (beamLows[i].xyz - eye) / way;
+		vec3 other = (beamHighs[i].xyz - eye) / way;
+		vec3 first = min(one, other);
+		vec3 last = max(one, other);
+		float from = max(start, max(first.x, max(first.y, first.z)));
+		float stride = (min(range, min(last.x, min(last.y, last.z))) - from) / float(STEPS);
+		for (int j = 0; j < STEPS && stride > 0.0; ++j) {
+			vec3 ray = eye + (from + (float(j) + shift) * stride) * way - beams[i].xyz;
+			haze += stride * spotlight(ray, vec4(beamAims[i].xyz, beams[i].w)) / (0.25 + dot(ray, ray));
+		}
+	}
+	return 0.22 * haze * vec3(1.0, 0.95, 0.82);
+}
+
 // Pone la niebla delante de un color ya multiplicado por su opacidad. `isAlone` es para lo que tiene detrás algo que ya la
 // lleva puesta, como las figuras; si no, tapa también lo que se vea a través.
 vec4 addFog(vec4 color, vec3 offset, bool isAlone) {
 	vec4 mist = getFog(offset);
+	mist.rgb += beamCount > 0 && mode != XRAY ? getBeams(offset) : vec3(0.0);
 	return vec4(color.rgb * waterTint * mist.a + mist.rgb * (isAlone ? color.a : 1.0), isAlone ? color.a : 1.0 - (1.0 - color.a) * mist.a);
 }
 )";

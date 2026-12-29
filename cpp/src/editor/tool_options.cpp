@@ -12,9 +12,7 @@ namespace meshmaze {
 
 namespace {
 
-Rgba rgbaOf(const Color3& color) {
-	return {color[0], color[1], color[2]};
-}
+using palette::rgbaOf;
 
 // Lo que se pone con Tool::Hatch.
 std::vector<ToolOption> listWays() {

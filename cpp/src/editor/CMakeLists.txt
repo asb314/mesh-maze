@@ -9,6 +9,7 @@ if(MESH_MAZE_BUILD_APP)
 	add_program(mesh_maze_editor "${CMAKE_SOURCE_DIR}/assets/mesh_maze_editor.rc"
 		editor_app.cpp
 		editor_screen.cpp
+		help_sheet.cpp
 		main.cpp
 		tool_options.cpp
 	)

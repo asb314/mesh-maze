@@ -100,6 +100,37 @@ TEST_CASE("A oscuras unos solo ven de cerca, y las criaturas de la noche, igual 
 	CHECK_FALSE(calm.isNightWatched());
 }
 
+TEST_CASE("Quien no ve a oscuras va a tientas: despacio y parándose") {
+	// Da la vuelta entre dos sitios, en los primeros segundos.
+	const auto walk = [](GuardKind kind, Eyes eyes, Light light) {
+		Blueprint plan = createDarkCorridor(4, kind, {.eyes = eyes});
+		plan.guards[0].patrol = Patrol::Route;
+		plan.guards[0].route = {14};
+		plan.lights.assign(plan.lights.size(), light);
+		Session session(plan);
+		play(session, 6);
+		return session.guards()[0].position()[0];
+	};
+	const double lit = walk(GuardKind::Plain, Eyes::Usual, Light::Lit);
+	const double dark = walk(GuardKind::Plain, Eyes::Usual, Light::Dark);
+	CHECK(dark > 5);
+	CHECK(dark - 4.5 < 0.45 * (lit - 4.5));
+	CHECK(walk(GuardKind::Plain, Eyes::Usual, Light::Dim) == lit);
+	CHECK(walk(GuardKind::Plain, Eyes::Night, Light::Dark) == lit);
+	CHECK(walk(GuardKind::Hunter, Eyes::Usual, Light::Dark) == lit);
+
+	// Persiguiendo a alguien, lo guía la linterna de su presa, si la lleva encendida.
+	for (const bool hasLight : {false, true}) {
+		Session session(createDarkCorridor(6, GuardKind::Plain));
+		REQUIRE(isSeenWalkingTo(session, 5));
+		if (hasLight) {
+			session.toggleFlashlight();
+		}
+		play(session, 0.1);
+		CHECK(session.guards()[0].isGroping() == !hasLight);
+	}
+}
+
 TEST_CASE("Quien lleva linterna solo ve lo que alumbra: por detrás se le puede llegar") {
 	// Al principio mira hacia el pasillo más largo: en la cuarta celda, hacia el este, de espaldas al que viene del inicio.
 	Session behind(createDarkCorridor(4, GuardKind::Hunter));
