@@ -159,7 +159,7 @@ violet dots to the right of the time, always in that order. They can be won in d
 With [cheats](#cheats) there are none.
 
 The first one is only offered where it can be done. A search over thousands of runs found a way in all the levels with guards but
-nine: L4M02, L5M01, L5M04, L5M08, L5M09, L6M01, L6M05, L9M05 and L10M01. In the four of [the colossus](#the-colossus) there is none either. In Nightmare it did not find one in L2M09, L5M03 and L7M09 either.
+ten: L4M02, L5M01, L5M04, L5M08, L5M09, L6M01, L6M05, L9M05, L10M01 and L10M09. In the four of [the colossus](#the-colossus) there is none either. In Nightmare it did not find one in L2M09, L5M03 and L7M09 either.
 
 ### Names and scores
 

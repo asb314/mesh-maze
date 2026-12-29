@@ -3546,7 +3546,11 @@ bool Session::needsFlashlight() const {
 }
 
 bool Session::isHidden() const {
-	const bool isInDark = !me().isFlashlightOn && !isFlashing() && lightHere() == Light::Dark;
+	const bool isLitUp = std::any_of(m_guards.begin(), m_guards.end(), [&](const Guard& guard) { // con su linterna
+		const std::vector<int> beam = listBeam(guard);
+		return std::find(beam.begin(), beam.end(), me().cell) != beam.end();
+	});
+	const bool isInDark = !me().isFlashlightOn && !isFlashing() && !isLitUp && lightHere() == Light::Dark;
 	const bool hasSeekers = isHorde() ? enemiesLeft() > 0 : killCount() < static_cast<int>(m_guards.size());
 	return hasSeekers && (isInDark || isInFog() || isInWater());
 }

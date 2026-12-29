@@ -108,6 +108,12 @@ TEST_CASE("Quien lleva linterna solo ve lo que alumbra: por detrás se le puede 
 
 	const std::vector<int> beam = behind.listBeam(behind.guards()[0]);
 	CHECK(beam == std::vector<int>{4, 5, 6, 7, 8, 9});
+	CHECK(behind.isHidden());
+	Blueprint dead = createDarkCorridor(5, GuardKind::Hunter); // y con pared detrás, mira hacia el inicio: a quien está allí lo alumbra
+	setLink(dead.layout, 5, East, false);
+	Session lighted(dead);
+	CHECK(lighted.guards()[0].facing() == West);
+	CHECK_FALSE(lighted.isHidden());
 
 	// Con todo encendido no la necesita, y ve igual por delante que por detrás.
 	Blueprint plan = createDarkCorridor(4, GuardKind::Hunter);
