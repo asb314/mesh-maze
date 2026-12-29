@@ -69,7 +69,8 @@ Vec3 standIn(const Maze& maze, int index) {
 		const Vec3 middle = maze.middleOf(index);
 		return {middle[0], middle[1] - 0.5 + kWalkBody.below + kSkin, middle[2]};
 	}
-	const double side = !maze.isInShaft(index) && (maze.hasLink(index, Down) || maze.hasLift(index)) ? 0.2 : 0.5; // ni sobre la trampilla ni sobre el ascensor
+	const bool isTaken = !maze.isInShaft(index) && (maze.hasLink(index, Down) || maze.hasLift(index)); // ni sobre la trampilla ni sobre el ascensor
+	const double side = !isTaken ? 0.5 : maze.isBentCell(index) ? 0.3 : 0.2; // las paredes torcidas se pueden meter un poco
 	return {cell[0] + side, cell[1] + maze.raiseOf(index) + (maze.isLow(index) ? kCrouchBody : kWalkBody).below + kSkin, cell[2] + side};
 }
 

@@ -1,5 +1,6 @@
 #include "core/blueprint_text.h"
 
+#include "core/bent_wall.h"
 #include "core/cable.h"
 #include "core/ceiling_shape.h"
 #include "core/crusher.h"
@@ -83,6 +84,7 @@ constexpr const char* kStairLegend = "# stairs: which way they go up from that c
 constexpr const char* kRaiseLegend = "# raised: 1 is a step, a floor that you walk up onto, and 2 a platform, twice as high: you jump onto it, or go up from a step.\n";
 constexpr const char* kRampLegend = "# ramps: the same as the stairs, but smooth: which way they go up from that cell, and the cell above has no floor.\n";
 constexpr const char* kVaultLegend = "# vaults: the shape of the ceiling, only for looks. b has beams, a arches, and v is a vault.\n";
+constexpr const char* kCornerLegend = "# corners: how far each corner of the grid is from its place, to put the walls at an angle: two letters, to the east and to the south. They go from a to y, and m is in its place, as is '..'. The same on every floor.\n";
 constexpr const char* kLightLegend = "# lights: . lit, - dim, x dark.\n";
 constexpr const char* kFlickerLegend = "# lights: also ~ flickering: the lamps go out every few seconds, all at once.\n";
 constexpr const char* kPropLegend =
@@ -380,6 +382,7 @@ struct Reader {
 	std::map<int, Block> vaults;	// y las de los techos con forma
 	std::map<int, Block> tunes;		// y las de la música
 	std::map<int, Block> ambiences; // y las de lo que se oye
+	std::optional<Block> corners;	// las esquinas movidas, las mismas en todas las plantas
 	std::optional<Block> sounds;
 	std::optional<Block> signs;
 	std::optional<Block> triggers;
@@ -403,6 +406,7 @@ struct Reader {
 	template <typename Value, std::size_t count>
 	void readLetters(int floor, const Block& block, const char (&letters)[count], std::vector<Value>& values);
 	Cell readCell(std::string text, int line, const char* problem) const;
+	void readCorners(const Block& block);
 	void readProps(const Block& block);
 	void readCharacters(const Block& block);
 	void readMusic(const std::string& text, int line);
@@ -463,6 +467,11 @@ void Reader::readLines(const std::string& text) {
 			std::optional<Block>& list = line == "objects" ? props : line == "characters" ? characters : line == "sounds" ? sounds : line == "signs" ? signs : triggers;
 			list = Block{number, {}};
 			block = &*list;
+			continue;
+		}
+		if (line == "corners" && !corners) {
+			corners = Block{number, {}};
+			block = &*corners;
 			continue;
 		}
 		std::map<int, Block>* const blocks = name == "floor" ? &floors : name == "walls" ? &materials : name == "lights" ? &lights : name == "ground" ? &grounds : name == "fog" ? &fogs : name == "gas" ? &gases : name == "water" ? &waters : name == "current" ? &currents : name == "ceiling" ? &ceilings : name == "stairs" ? &stairs : name == "ramps" ? &ramps : name == "raised" ? &raises : name == "vaults" ? &vaults : name == "music" ? &tunes : name == "ambience" ? &ambiences : nullptr;
@@ -1128,12 +1137,44 @@ void Reader::readStairs(int floor, const Block& block, bool isRamp) {
 }
 
 // Lo que no cabe donde está. Hasta que no está el dibujo entero no se sabe, por ejemplo, si una celda tiene suelo.
+// Una fila por cada fila de esquinas, y dos letras por esquina.
+void Reader::readCorners(const Block& block) {
+	Maze& maze = blueprint.layout;
+	const char* const problem = tr("the corners need a row for each line of the grid, with two letters for each corner");
+	if (static_cast<int>(block.lines.size()) != maze.size[2] + 1) {
+		fail(block.number, problem);
+	}
+	for (int z = 0; z <= maze.size[2]; ++z) {
+		std::istringstream words(block.lines[z].text);
+		std::string word;
+		for (int x = 0; x <= maze.size[0]; ++x) {
+			const auto isLetter = [](char letter) { return letter >= 'a' && letter <= 'a' + 2 * kMostBend; };
+			if (!(words >> word) || word.size() != 2 || (word != ".." && !(isLetter(word[0]) && isLetter(word[1])))) {
+				fail(block.lines[z].number, problem);
+			}
+			if (word != "..") {
+				setBend(maze, x, z, {static_cast<std::int8_t>(word[0] - 'a' - kMostBend), static_cast<std::int8_t>(word[1] - 'a' - kMostBend)});
+			}
+		}
+		if (words >> word) {
+			fail(block.lines[z].number, problem);
+		}
+	}
+}
+
 void Reader::checkPlaces() const {
 	const auto lineOf = [&](const std::map<int, Block>& blocks, int cell) { return blocks.at(blueprint.layout.cellOf(cell)[1] + 1).number; };
 	for (int pair = 0; pair < kMaxTeleports; ++pair) {
 		for (const int cell : {blueprint.teleports[pair].one, blueprint.teleports[pair].other}) {
 			if (cell >= 0 && !fitsTeleport(blueprint, cell)) {
 				fail(lineOf(floors, cell), tr("teleporter {} has no floor: there is a hatch", static_cast<char>('x' + pair)));
+			}
+		}
+	}
+	for (int z = 0; z <= blueprint.layout.size[2] && corners; ++z) {
+		for (int x = 0; x <= blueprint.layout.size[0]; ++x) {
+			if (!fitsBend(blueprint, x, z, blueprint.layout.bendAt(x, z))) {
+				fail(corners->lines[z].number, tr("corner {} of this row can't be there: it goes too far, or there is something that needs a straight wall", x + 1));
 			}
 		}
 	}
@@ -1348,7 +1389,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	text << (hasAny({ItemKind::Medikit, ItemKind::Heart, ItemKind::Armor}) ? kMedicineLegend : "") << (hasAny({ItemKind::Suit, ItemKind::Strength}) ? kSuitLegend : "") << (blueprint.hasItem(ItemKind::Bottles) ? kBottleLegend : "") << (blueprint.hasItem(ItemKind::Fountain) ? kFountainLegend : "") << (blueprint.hasItem(ItemKind::Survivor) ? kSurvivorLegend : "") << (blueprint.hasItem(ItemKind::Camera) ? kCameraLegend : "") << (blueprint.hasItem(ItemKind::Mask) ? kMaskLegend : "") << (blueprint.hasItem(ItemKind::Cable) ? kCableLegend : "");
 	const bool hasSteps = std::count_if(maze.stairs.begin(), maze.stairs.end(), [](int way) { return way >= 0; }) > std::count(maze.ramps.begin(), maze.ramps.end(), true);
 	const bool hasFlicker = std::find(blueprint.lights.begin(), blueprint.lights.end(), Light::Flickering) != blueprint.lights.end();
-	text << (blueprint.hasCurrents() ? kCurrentLegend : "") << (blueprint.hasCrushers() ? kCeilingLegend : "") << (blueprint.hasLows() ? kLowLegend : "") << (maze.halls.empty() ? "" : kHallLegend) << (hasSteps ? kStairLegend : "") << (maze.ramps.empty() ? "" : kRampLegend) << (maze.raises.empty() ? "" : kRaiseLegend) << (hasCeilingShapes(blueprint) ? kVaultLegend : "") << (isAllLit ? "" : kLightLegend) << (hasFlicker ? kFlickerLegend : "") << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (hasMirrors ? kMirrorLegend : "") << (hasNewProps ? kCastlePropLegend : "") << (hasLandProps ? kLandPropLegend : "") << (blueprint.characters ? kCharacterLegend : "");
+	text << (blueprint.hasCurrents() ? kCurrentLegend : "") << (blueprint.hasCrushers() ? kCeilingLegend : "") << (blueprint.hasLows() ? kLowLegend : "") << (maze.halls.empty() ? "" : kHallLegend) << (hasSteps ? kStairLegend : "") << (maze.ramps.empty() ? "" : kRampLegend) << (maze.raises.empty() ? "" : kRaiseLegend) << (hasCeilingShapes(blueprint) ? kVaultLegend : "") << (maze.bends.empty() ? "" : kCornerLegend) << (isAllLit ? "" : kLightLegend) << (hasFlicker ? kFlickerLegend : "") << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (hasMirrors ? kMirrorLegend : "") << (hasNewProps ? kCastlePropLegend : "") << (hasLandProps ? kLandPropLegend : "") << (blueprint.characters ? kCharacterLegend : "");
 	const bool hasNewWalls = std::any_of(blueprint.materials.begin(), blueprint.materials.end(), [](Material material) { return material > Material::Mixed; });
 	text << (hasNewWalls ? kCastleLegend : "") << (blueprint.land != Land::Meadow ? kLandLegend : "");
 	text << (blueprint.music != Tune::Usual ? kMusicLegend : "") << (blueprint.hasTunes() ? kTuneLegend : "") << (blueprint.sounds.empty() ? "" : kSoundLegend) << (blueprint.hasAmbiences() ? kAmbienceLegend : "") << (blueprint.signs.empty() ? "" : kSignLegend) << (blueprint.triggers.empty() ? "" : kTriggerLegend);
@@ -1465,6 +1506,17 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 		text << "\nvaults " << floor + 1 << '\n';
 		writeLetters(text, maze, floor, [&](int cell) { return kVaultLetters[static_cast<int>(blueprint.ceilings[cell])]; });
 	}
+	if (!maze.bends.empty()) {
+		text << "\ncorners\n";
+		for (int z = 0; z <= maze.size[2]; ++z) {
+			for (int x = 0; x <= maze.size[0]; ++x) {
+				const Bend bend = maze.bendAt(x, z);
+				const auto letterOf = [&](int units) { return bend == Bend{} ? '.' : static_cast<char>('a' + kMostBend + units); };
+				text << (x > 0 ? " " : "") << letterOf(bend.x) << letterOf(bend.z);
+			}
+			text << '\n';
+		}
+	}
 	for (int floor = 0; floor < maze.size[1] && blueprint.hasTunes(); ++floor) {
 		text << "\nmusic " << floor + 1 << '\n';
 		writeLetters(text, maze, floor, [&](int cell) { return kTuneLetters[static_cast<int>(blueprint.tunes[cell])]; });
@@ -1537,6 +1589,9 @@ std::optional<Blueprint> readBlueprint(const std::string& text, std::string& err
 		// Al leer las paredes aún no se sabía cuáles dan al aire libre: ahí no siempre hay dónde poner una ventana o un lanzaclavos.
 		std::erase_if(reader.blueprint.windows, [&](const WindowPlan& window) { return !fitsWindow(reader.blueprint, window.cell, window.direction); });
 		std::erase_if(reader.blueprint.traps, [&](const TrapPlan& trap) { return !fitsTrap(reader.blueprint, trap.cell, trap.direction); });
+		if (reader.corners) {
+			reader.readCorners(*reader.corners);
+		}
 		for (const auto& [number, block] : reader.lights) {
 			reader.readLetters(number - 1, block, kLightLetters, reader.blueprint.lights);
 		}

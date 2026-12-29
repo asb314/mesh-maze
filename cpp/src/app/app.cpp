@@ -317,7 +317,7 @@ void App::raiseWalls(const Session& session) {
 	const std::vector<PanelLight> lights = lightPanels(session.layout(), panels, session.plannedLights(), blueprint.gravity);
 	std::vector<bool> toxic;
 	std::transform(session.now().waters.begin(), session.now().waters.end(), std::back_inserter(toxic), [](Water water) { return water == Water::ToxicPond; });
-	m_renderer.setPanels(panels, looks, lights, findGlows(layout, panels, propsOf(session.now()), session.now().burning, toxic, session.plannedLights()), blueprint.land);
+	m_renderer.setPanels(layout, panels, looks, lights, findGlows(layout, panels, propsOf(session.now()), session.now().burning, toxic, session.plannedLights()), blueprint.land);
 	showProps(session);
 	m_renderer.setFog(session.now(), session.lights());
 }

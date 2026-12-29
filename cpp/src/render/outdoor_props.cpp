@@ -751,6 +751,12 @@ void addScenery(std::vector<float>& values, const Blueprint& plan) {
 		frame.out = way * -1;
 		frame.origin = centerOf(maze.cellOf(cell)) + way * 0.5;
 		frame.origin[1] = maze.cellOf(cell)[1];
+		if (maze.isBentWall(cell, direction)) { // sigue a su pared, y se estira o se encoge con ella
+			const WallLine line = maze.lineOf(cell, direction);
+			frame.along = line.to - line.from;
+			frame.out = Vec3{line.way()[2], 0, -line.way()[0]} * (axisOf(direction) == 0 ? frame.out[0] : -frame.out[2]);
+			frame.origin = maze.pointOnWall(cell, direction, 0, 0, 0);
+		}
 		return frame;
 	};
 	const std::vector<std::uint8_t> airs = listAirs(maze, plan.materials);
@@ -817,7 +823,7 @@ void addScenery(std::vector<float>& values, const Blueprint& plan) {
 	if (!hasOutside) {
 		return;
 	}
-	Shape world(values, {}, tail);
+	Shape world(values, {}, tail, &maze);
 	const RoofPlan roofs = {maze, plan.materials, spaces};
 	if (plan.land == Land::Space) {
 		addStationGear(world, plan, spaces, random);

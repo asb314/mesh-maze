@@ -599,9 +599,15 @@ public:
 	// Después de disparar puede quedarse en cualquier sitio de la celda: vuelve a la esquina de la que salen los demás pasos.
 	void settle() {
 		if (m_session.hasGravity() && m_session.walker().grounded) {
-			const Cell cell = m_session.maze().cellOf(m_session.currentCell());
-			walkToPoint(cell[0] + 0.2, cell[2] + 0.2);
+			const Vec3 corner = cornerOf(m_session.currentCell());
+			walkToPoint(corner[0], corner[2]);
 		}
+	}
+
+	// La esquina donde siempre hay suelo. Con las paredes torcidas puede no caber en ella, y se pone donde lo haría el juego.
+	Vec3 cornerOf(int cell) const {
+		const Maze& maze = m_session.maze();
+		return maze.isBentCell(cell) ? standIn(m_session.walls(), cell) : Vec3{maze.cellOf(cell)[0] + 0.2, 0, maze.cellOf(cell)[2] + 0.2};
 	}
 
 	// Va a por los que queden, sin esconderse: coge armas y munición y dispara a quien ve, moviéndose a los lados. Si lo atrapan,
@@ -841,7 +847,14 @@ private:
 		return std::hypot(dx, dz);
 	}
 
+	// Si la corriente lo tiene contra una esquina, se pone en medio de su celda y lo intenta otra vez.
 	bool flyTo(int cell) {
+		const int caught = m_session.timesCaught();
+		const auto isStuck = [&] { return m_session.timesCaught() == caught && m_session.isInCurrent(); };
+		return flyToCenter(cell, m_session.isInCurrent() ? 240 : 1200) || (isStuck() && flyToCenter(m_session.currentCell()) && flyToCenter(cell));
+	}
+
+	bool flyToCenter(int cell, int frames = 1200) {
 		const Vec3 target = centerOf(m_session.maze().cellOf(cell));
 		m_hasJumped = false;
 		return repeat(
@@ -853,7 +866,8 @@ private:
 				input.down = rise < -0.03;
 				return input;
 			},
-			[&] { return length(target - m_session.position()) < 0.06; }
+			[&] { return length(target - m_session.position()) < 0.06; },
+			frames
 		);
 	}
 
@@ -891,8 +905,23 @@ private:
 		if (isDeep(m_session.now().waters[to])) {
 			return m_session.walls().isLow(from) || m_session.walls().isLow(to) ? diveTo(to) : flyTo(to);
 		}
-		const double x = cell[0] + 0.2;
-		return walkToPoint(x, m_session.position()[2]) && walkToPoint(x, cell[2] + 0.2);
+		return walkAcross(from, to, false);
+	}
+
+	// Hasta la esquina de una celda, desde la de al lado o desde la trampilla por la que ha llegado. Primero un eje y luego el otro, para rodearla.
+	// Si alguna está torcida, por el medio del paso: del todo, si no hay trampilla, o por la orilla, si la hay.
+	bool walkAcross(int from, int to, bool up) {
+		const Maze& maze = m_session.maze();
+		const Vec3 corner = cornerOf(to);
+		Vec3 turn = {corner[0], 0, m_session.position()[2]};
+		if ((maze.isBentCell(from) || maze.isBentCell(to)) && maze.cellOf(from)[1] == maze.cellOf(to)[1]) {
+			const Vec3 start = cornerOf(from);
+			for (const int axis : {0, 2}) {
+				const int low = std::min(maze.cellOf(from)[axis], maze.cellOf(to)[axis]);
+				turn[axis] = maze.cellOf(from)[axis] == maze.cellOf(to)[axis] ? std::min(start[axis], corner[axis]) : low + 1.0;
+			}
+		}
+		return walkToPoint(turn[0], turn[2], up) && walkToPoint(corner[0], corner[2], up);
 	}
 
 	double feet() const { return m_session.walker().feet(); }
@@ -951,10 +980,8 @@ private:
 				return false;
 			}
 		}
-		// La esquina donde siempre hay suelo. Primero un eje y luego el otro, para rodear la trampilla.
-		const double x = cell[0] + 0.2;
 		const bool isHigh = m_session.walls().raiseAt(to) - m_session.walls().raiseAt(from) > 1; // a una tarima, saltando
-		return walkToPoint(x, m_session.position()[2], isHigh) && walkToPoint(x, cell[2] + 0.2, isHigh);
+		return walkAcross(from, to, isHigh);
 	}
 
 	// Por unos peldaños, andando. Antes de dejarlos se pone en la esquina a la que va, y al entrar no se pone en medio hasta estar en ellos: en la

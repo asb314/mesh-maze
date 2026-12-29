@@ -496,6 +496,9 @@ void App::buildFreeMazeMenu() {
 		{tr("Long corridors"), {}, yesOrNo(level.longCorridors), apply([](Level& l, int) {
 			 l.longCorridors = !l.longCorridors;
 		 })},
+		{tr("Crooked walls"), {}, level.bends == 0 ? tr("No") : level.bends < kMaxBends ? tr("A little") : tr("A lot"), apply([](Level& l, int step) {
+			 l.bends = cycle(l.bends, step, kMaxBends + 1);
+		 })},
 		{tr("Wall"), {}, nameMaterial(level.material), apply([](Level& l, int step) {
 			 l.material = cycle(l.material, step, kWallChoiceCount);
 		 })},

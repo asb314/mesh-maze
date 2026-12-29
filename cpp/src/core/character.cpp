@@ -113,7 +113,7 @@ void Character::stroll(double seconds) {
 void Character::stepAside(const Vec3& player, double seconds) {
 	const Vec3 center = m_ground.middleOf(m_meetingCell);
 	const auto pointOf = [&](int corner) {
-		return center + Vec3{corner % 2 == 1 ? kCornerSide : -kCornerSide, 0, corner / 2 == 1 ? kCornerSide : -kCornerSide};
+		return m_ground.bent(center + Vec3{corner % 2 == 1 ? kCornerSide : -kCornerSide, 0, corner / 2 == 1 ? kCornerSide : -kCornerSide});
 	};
 	const auto roomAt = [&](int corner) { return lengthOf(player[0] - pointOf(corner)[0], player[2] - pointOf(corner)[2]); };
 	if (m_corner < 0 || roomAt(m_corner) < kElbowRoom) {

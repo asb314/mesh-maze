@@ -150,7 +150,7 @@ public:
 
 	void draw(int cell, const std::function<void(const Site&)>& add) {
 		const Cell place = m_plan.layout.cellOf(cell);
-		Shape shape(m_values, {}, {packLight(m_lights[cell])});
+		Shape shape(m_values, {}, {packLight(m_lights[cell])}, &m_plan.layout);
 		add({m_plan, m_ceilings, shape, cell, {static_cast<double>(place[0]), static_cast<double>(place[1]), static_cast<double>(place[2])}});
 	}
 

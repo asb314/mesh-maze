@@ -309,6 +309,7 @@ in vec2 joins;   // por qué lados sigue igual cada cara (PanelLook, en decor.h)
 in vec2 glows;   // lo que brilla en cada cara: los valores de Glow, en prop.h
 in vec4 lightLow;  // luz en las esquinas de cada cara (ver PanelLight, en light.h), con packLight
 in vec4 lightHigh;
+in vec3 bend;    // en un laberinto torcido, lo que se aparta de su sitio en x y en z, y el seno de lo que gira la pared
 uniform mat4 viewProjection;
 uniform vec3 eye;
 uniform vec3 size;
@@ -316,7 +317,9 @@ uniform float lift; // si es una puerta secreta, cuánto ha subido, de 0 a 1; si
 uniform bool hasGrid; // que se distinga cada celda de la siguiente
 out vec2 vUv;
 out vec3 vOffset;      // del ojo al punto
+out vec3 vPlain;       // el punto, donde estaría sin torcer
 out vec3 vColor;
+flat out vec3 vNormal; // hacia dónde mira su cara alta
 flat out int vAxis;
 flat out vec3 vSlope;
 flat out vec2 vShift;
@@ -329,12 +332,15 @@ flat out vec4 vLight;
 
 void main() {
 	vUv = uv;
-	vec3 place = position + vec3(0.0, max(lift, 0.0), 0.0);
+	vec3 place = position + vec3(bend.x, max(lift, 0.0), bend.y);
 	vOffset = place - eye;
+	vPlain = position + vec3(0.0, max(lift, 0.0), 0.0);
 	int code = int(axis);
 	vAxis = code > 2 ? 1 : code;
+	float straight = sqrt(1.0 - bend.z * bend.z);
+	vNormal = vAxis == 0 ? vec3(straight, 0.0, -bend.z) : vAxis == 1 ? vec3(0.0, 1.0, 0.0) : vec3(-bend.z, 0.0, straight);
 	vSlope = code == 3 ? vec3(1.0, 0.0, 0.0) : code == 4 ? vec3(-1.0, 0.0, 0.0) : code == 7 ? vec3(0.0, 0.0, 1.0) : code == 8 ? vec3(0.0, 0.0, -1.0) : vec3(0.0);
-	bool isLow = code <= 2 && vOffset[vAxis] > 0.0; // la cara que da al ojo; de una rampa solo se ve la de arriba
+	bool isLow = code <= 2 && dot(vOffset, vNormal) > 0.0; // la cara que da al ojo; de una rampa solo se ve la de arriba
 	vLayer = int(isLow ? layers.x : layers.y);
 	vIsOutside = vLayer > 50 ? 1 : 0;
 	vLayer -= 100 * vIsOutside;
@@ -363,7 +369,9 @@ void main() {
 inline constexpr const char* kWallFragment = R"(
 in vec2 vUv;
 in vec3 vOffset;
+in vec3 vPlain;
 in vec3 vColor;
+flat in vec3 vNormal;
 flat in int vAxis;
 flat in vec3 vSlope;    // hacia dónde sube, si es una rampa
 flat in vec2 vShift;
@@ -441,8 +449,8 @@ float getBeam() {
 
 // ¿Es una cara de esa celda? Por dentro o, con algo de margen, también por fuera.
 bool isIn(vec3 cell, float margin) {
-	vec3 point = vOffset + eye;
-	point[vAxis] -= sign(vOffset[vAxis]) * 0.01;
+	vec3 point = vPlain;
+	point[vAxis] -= sign(dot(vOffset, vNormal)) * 0.01;
 	return all(lessThan(abs(point - cell - 0.5), vec3(0.5 + margin)));
 }
 
@@ -453,9 +461,7 @@ vec3 lightExit(vec3 color, vec3 lit) {
 
 // Hacia dónde mira la cara que se ve.
 vec3 faceNormal() {
-	vec3 normal = vec3(0.0);
-	normal[vAxis] = -sign(vOffset[vAxis]);
-	return vSlope == vec3(0.0) ? normal : normalize(vec3(0.0, 1.0, 0.0) - vSlope);
+	return vSlope == vec3(0.0) ? -sign(dot(vOffset, vNormal)) * vNormal : normalize(vec3(0.0, 1.0, 0.0) - vSlope);
 }
 
 // La luz roja de los vigilantes. No llega a las caras que le dan la espalda: así no se cuela por detrás de una pared.
@@ -475,8 +481,8 @@ vec3 toPanel(vec3 v) {
 	if (vSlope != vec3(0.0)) { // los dos ejes del suelo, inclinados como ella
 		return vec3(dot(v, normalize(vec3(0.0, vSlope.z, 1.0))), dot(v, normalize(vec3(1.0, vSlope.x, 0.0))), dot(v, faceNormal()));
 	}
-	float side = -sign(vOffset[vAxis]);
-	return vAxis == 0 ? vec3(v.zy, v.x * side) : vAxis == 1 ? vec3(v.zx, v.y * side) : vec3(v.xy, v.z * side);
+	float side = -sign(dot(vOffset, vNormal));
+	return vAxis == 1 ? vec3(v.zx, v.y * side) : vec3(vAxis == 0 ? dot(v.xz, vec2(-vNormal.z, vNormal.x)) : dot(v.xz, vec2(vNormal.z, -vNormal.x)), v.y, dot(v, vNormal) * side);
 }
 
 // Punto del panel, en horizontal y vertical. En las paredes, su vertical es la del laberinto: los
@@ -1644,7 +1650,8 @@ in vec2 vPoint;
 uniform vec4 box;
 uniform vec4 color;
 uniform float radius;   // esquinas redondeadas
-uniform int shape;      // 0, un rectángulo; 1, un texto; 2, una punta de flecha; 3, un triángulo
+uniform int shape;      // 0, un rectángulo; 1, un texto; 2, una punta de flecha; 3, un triángulo; 4, cuatro lados cualesquiera
+uniform vec4 ends[2];   // sus puntos, dos en cada uno
 uniform vec2 aim;       // hacia dónde señala
 uniform sampler2D letters;
 out vec4 fragment;
@@ -1667,6 +1674,18 @@ void main() {
 	if (shape == 3) {
 		vec2 place = (vPoint - 0.5) * box.zw;
 		float outside = max(0.866 * abs(place.x) - 0.5 * place.y, place.y) - 0.5 * (0.5 * box.z - 1.0);
+		fragment = vec4(color.rgb, color.a * clamp(0.5 - outside, 0.0, 1.0));
+		return;
+	}
+	if (shape == 4) {
+		vec2 place = box.xy + vPoint * box.zw;
+		vec2 points[4] = vec2[4](ends[0].xy, ends[0].zw, ends[1].xy, ends[1].zw);
+		float outside = -1e6; // lo que se sale del lado del que más
+		for (int i = 0; i < 4; ++i) {
+			vec2 way = points[(i + 1) % 4] - points[i];
+			vec2 away = place - points[i];
+			outside = max(outside, (way.y * away.x - way.x * away.y) / max(length(way), 1e-3));
+		}
 		fragment = vec4(color.rgb, color.a * clamp(0.5 - outside, 0.0, 1.0));
 		return;
 	}

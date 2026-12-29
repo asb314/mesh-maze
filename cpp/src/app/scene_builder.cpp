@@ -375,7 +375,7 @@ void addGuardMark(Scene& scene, const Guard& guard, const Vec3& position, double
 double roomLightAt(const Session& session, const Vec3& point) {
 	const Maze& maze = session.layout();
 	const int cell = maze.indexAt(point);
-	const Vec3 aside = point - centerOf(maze.cellOf(cell));
+	const Vec3 aside = maze.unbent(point) - centerOf(maze.cellOf(cell));
 	int direction = East;
 	for (int other = 0; other < kDirectionCount; ++other) {
 		if (aside[axisOf(other)] * signOf(other) > aside[axisOf(direction)] * signOf(direction)) {
@@ -412,7 +412,7 @@ void addWebs(Scene& scene, const Session& session, int cell) {
 	const Color3 color = scale(palette::kWeb, std::max(roomLightAt(session, center), 0.15));
 	for (const double x : {-1.0, 1.0}) {
 		for (const double z : {-1.0, 1.0}) {
-			const Vec3 corner = center + Vec3{0.48 * x, 0.48, 0.48 * z};
+			const Vec3 corner = session.layout().bent(center + Vec3{0.48 * x, 0.48, 0.48 * z});
 			const Vec3 rays[] = {{-0.4 * x, 0, 0}, {-0.26 * x, -0.12, -0.12 * z}, {0, -0.4, 0}, {-0.12 * x, -0.12, -0.26 * z}, {0, 0, -0.4 * z}};
 			for (std::size_t i = 0; i < std::size(rays); ++i) {
 				scene.addLine(corner, corner + rays[i], color, 1.2);
@@ -769,7 +769,7 @@ void addRaiseEdges(Scene& scene, const Session& session, double range) {
 			Vec3 middle = centerOf(maze.cellOf(index)) + Vec3{0, maze.raiseOf(index) - 0.5 + 0.002, 0};
 			middle[axisOf(side)] += signOf(side) * 0.494;
 			const Vec3 along = axisOf(side) == 0 ? Vec3{0, 0, 0.5} : Vec3{0.5, 0, 0};
-			scene.addLine(middle - along, middle + along, scale(palette::kStair, 0.8 * lightAt(scene, session, index, middle)), 1.5);
+			scene.addLine(maze.bent(middle - along), maze.bent(middle + along), scale(palette::kStair, 0.8 * lightAt(scene, session, index, middle)), 1.5);
 		}
 	}
 }
@@ -1343,6 +1343,7 @@ void addTorches(Scene& scene, const Session& session, double time) {
 		flame[1] += kSconceHeight - 0.5;
 		flame[axis] += signOf(prop.wall) * (0.5 - kTorchOut);
 		flame[axis == 0 ? 2 : 0] += placeAlong(session.layout(), prop);
+		flame = session.layout().isBentWall(prop.cell, prop.wall) ? session.layout().pointOnWall(prop.cell, prop.wall, placeAlong(session.layout(), prop), kSconceHeight, kTorchOut) : flame;
 		if (length(flame - scene.camera.eye) > kSparkRange) {
 			continue;
 		}
@@ -1413,7 +1414,7 @@ Vec3 pointOn(const Session& session, int cell, int direction, double u, double v
 	point[(axis + 1) % 3] += middle + u * half;
 	point[(axis + 2) % 3] += middle + v * half;
 	point[1] = isLow ? std::floor(point[1]) + kLowHeight * (point[1] - std::floor(point[1])) : point[1]; // aplastado, como el paso
-	return point;
+	return session.layout().bent(point);
 }
 
 // Un cuadrado tan grande como el paso entre una celda y su vecina. `scale` lo encoge.
@@ -1669,8 +1670,8 @@ void stoopFigures(std::vector<Figure>& figures, const Session& session) {
 		if ((maze.lows.empty() && maze.raises.empty()) || figure.isFloating || figure.isOnFace || figure.kind == FigureKind::Item || figure.kind == FigureKind::Player) {
 			continue;
 		}
-		const Vec3& place = figure.stance.position;
-		const int here = maze.indexAt(place);
+		const int here = maze.indexAt(figure.stance.position);
+		const Vec3 place = maze.unbent(figure.stance.position);
 		double closeness = maze.isLow(here) ? 1 : 0;
 		for (const int direction : {East, West, South, North}) {
 			const int axis = axisOf(direction);
@@ -1680,7 +1681,7 @@ void stoopFigures(std::vector<Figure>& figures, const Session& session) {
 			}
 		}
 		const bool hasCeiling = !session.walls().hasAir(here, Up); // sobre una tarima, a los más altos les falta algo
-		figure.headroom = std::min(1 - (1 - kLowRoom) * closeness, hasCeiling ? 1 - maze.raiseUnder(place) : 1);
+		figure.headroom = std::min(1 - (1 - kLowRoom) * closeness, hasCeiling ? 1 - maze.raiseUnder(figure.stance.position) : 1);
 	}
 }
 
@@ -2040,7 +2041,7 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 				Vec3 middle = centerOf(maze.cellOf(cell)) - Vec3{0, 0.5, 0};
 				middle[axisOf(direction)] += 0.5 * signOf(direction);
 				const Vec3 along = axisOf(direction) == 0 ? Vec3{0, 0, 0.5} : Vec3{0.5, 0, 0};
-				scene.addLine(middle - along, middle + along, palette::kHall, 2.5);
+				scene.addLine(maze.bent(middle - along), maze.bent(middle + along), palette::kHall, 2.5);
 			}
 		}
 	}

@@ -2650,6 +2650,16 @@ b..b.....b.b
 bb.bb.b..bbb
 bbbb.bbb.bbb
 
+corners
+tm rs um gr sm kr kn ym um xr ev ss lm
+mq cl lj oq .. .. .. .. .. .. we ep dl
+mw gs tp rv .. .. .. .. .. .. wk qi ek
+qj kd jb pw .. .. .. .. .. .. ic sn gu
+mp ne hd qm .. .. .. .. .. .. sd iq mr
+ql ii sx ps .. .. .. .. .. .. rj na lx
+ry oj oc ti .. .. .. .. .. .. eo mp mj
+mg ue jm fl .. om vm if eb li lm fm im
+
 lights 2
 -----...----
 -----...----
@@ -12312,6 +12322,20 @@ AAAAAAAAAAAA
 AAAAAAAAAAAA
 AAAAAAAAAAAA
 
+corners
+.. .. .. .. .. .. .. .. .. .. .. .. ..
+.. .. .. .. .. .. .. .. .. .. .. .. ..
+.. .. .. yy nn .. ja pa .. .. ay .. ..
+.. .. yu cf .. .. .. .. .. .. xe bt ..
+.. .. ej .. .. .. .. .. .. .. .. uj ..
+.. .. aj .. .. .. .. .. .. .. .. yj ..
+.. .. ap .. .. .. .. .. .. .. .. .. ..
+.. .. ep .. .. .. .. .. .. .. .. up ..
+.. .. .. bu .. .. .. .. .. .. qp .. ..
+.. .. .. xb nl hx jy py rx ll aa .. ..
+.. .. .. .. .. .. .. .. .. .. .. .. ..
+.. .. .. .. .. .. .. .. .. .. .. .. ..
+
 lights 1
 ............
 ............
@@ -12476,14 +12500,11 @@ lamp 6,2,8 up 9
 lamp 6,1,9 up 6
 sconce 6,2,9 west 1
 lamp 6,2,10 up 3
-puddle 11,1,4 down 5
 puddle 8,1,5 down 4
 puddle 11,1,5 down 6
 puddle 1,2,5 down 6
 puddle 8,2,7 down 4
-puddle 3,1,8 down 4
 puddle 10,1,8 down 4
-puddle 3,2,8 down 3
 puddle 7,2,9 down 5
 
 characters

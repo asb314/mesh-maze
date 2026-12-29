@@ -83,7 +83,17 @@ void Canvas::begin(int pixelWidth, int pixelHeight) {
 	m_program.set("letters", 0);
 }
 
-void Canvas::fillRect(const Rect& rect, const Rgba& color, float radius) {
+void Canvas::fillRect(const Rect& place, const Rgba& color, float radius) {
+	Rect rect = place;
+	if (m_warp && 2 * radius < std::min(rect.w, rect.h)) {
+		fillQuad({m_warp(rect.x, rect.y), m_warp(rect.x + rect.w, rect.y), m_warp(rect.x + rect.w, rect.y + rect.h), m_warp(rect.x, rect.y + rect.h)}, color);
+		return;
+	}
+	if (m_warp) {
+		const auto [x, y] = m_warp(rect.x + rect.w / 2, rect.y + rect.h / 2);
+		rect.x = x - rect.w / 2;
+		rect.y = y - rect.h / 2;
+	}
 	m_program.set("box", rect.x * m_scale, rect.y * m_scale, rect.w * m_scale, rect.h * m_scale);
 	m_program.set("color", color.r, color.g, color.b, color.a);
 	m_program.set("radius", radius * m_scale);
@@ -98,6 +108,47 @@ void Canvas::fillArrow(float x, float y, float size, float aimX, float aimY, con
 	m_program.set("aim", aimX, aimY);
 	m_program.set("shape", 2);
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+
+void Canvas::fillQuad(std::array<std::array<float, 2>, 4> points, const Rgba& color) {
+	float area = 0;
+	for (std::size_t i = 0; i < points.size(); ++i) {
+		const auto& next = points[(i + 1) % points.size()];
+		area += points[i][0] * next[1] - next[0] * points[i][1];
+	}
+	if (area < 0) { // siempre en el mismo sentido: así se sabe qué lado de cada borde es el de dentro
+		std::reverse(points.begin(), points.end());
+	}
+	std::array<float, 8> ends;
+	float low[2] = {m_width, m_height};
+	float high[2] = {0, 0};
+	for (std::size_t i = 0; i < points.size(); ++i) {
+		for (int axis = 0; axis < 2; ++axis) {
+			const float place = points[i][axis] * m_scale;
+			ends[2 * i + axis] = place;
+			low[axis] = std::min(low[axis], place - 1); // sitio para que el borde salga suave
+			high[axis] = std::max(high[axis], place + 1);
+		}
+	}
+	m_program.set("box", low[0], low[1], high[0] - low[0], high[1] - low[1]);
+	m_program.set("color", color.r, color.g, color.b, color.a);
+	m_program.setList("ends", ends.data(), 2);
+	m_program.set("shape", 4);
+	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+
+void Canvas::fillBar(const std::array<float, 2>& from, const std::array<float, 2>& to, float thickness, const Rgba& color, float extra) {
+	const float wayX = to[0] - from[0];
+	const float wayY = to[1] - from[1];
+	const float span = std::hypot(wayX, wayY);
+	if (span <= 0) {
+		return;
+	}
+	const float alongX = wayX / span * extra;
+	const float alongY = wayY / span * extra;
+	const float acrossX = -wayY / span * thickness / 2;
+	const float acrossY = wayX / span * thickness / 2;
+	fillQuad({{{from[0] - alongX + acrossX, from[1] - alongY + acrossY}, {to[0] + alongX + acrossX, to[1] + alongY + acrossY}, {to[0] + alongX - acrossX, to[1] + alongY - acrossY}, {from[0] - alongX - acrossX, from[1] - alongY - acrossY}}}, color);
 }
 
 void Canvas::fillTriangle(float x, float y, float size, const Rgba& color) {

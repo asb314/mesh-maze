@@ -37,6 +37,7 @@ add_library(mesh_maze_core STATIC
 	src/core/arena.cpp
 	src/core/arena_drawings.cpp
 	src/core/barrel.cpp
+	src/core/bent_wall.cpp
 	src/core/block.cpp
 	src/core/blueprint.cpp
 	src/core/blueprint_text.cpp
@@ -164,6 +165,7 @@ add_executable(mesh_maze_tests
 	tests/low_passage_tests.cpp
 	tests/low_wall_tests.cpp
 	tests/raised_floor_tests.cpp
+	tests/bent_wall_tests.cpp
 	tests/ceiling_shape_tests.cpp
 	tests/cable_tests.cpp
 	tests/current_tests.cpp

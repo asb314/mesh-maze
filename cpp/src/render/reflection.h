@@ -24,6 +24,7 @@ struct Mirror {
 	bool isWater = false;
 	bool isPond = false;  // la celda entera de un estanque
 	bool isToxic = false; // y de agua tóxica
+	std::array<Vec3, 4> bends = {}; // en un estanque de paredes torcidas, lo que se aparta cada esquina: noroeste, noreste, suroeste y sureste
 	std::array<bool, 4> shores = {}; // en qué lados se acaba, en el orden East, West, South, North
 	bool isOval = false;
 	bool isBroken = false;

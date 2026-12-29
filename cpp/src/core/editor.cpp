@@ -1,4 +1,5 @@
 #include "core/editor.h"
+#include "core/bent_wall.h"
 
 #include "core/cable.h"
 #include "core/ceiling_shape.h"
@@ -42,6 +43,13 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
 		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.gases[cell] != after.gases[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell] || before.lows[cell] != after.lows[cell] || before.ceilings[cell] != after.ceilings[cell] || before.layout.isHall(cell) != maze.isHall(cell) || before.layout.stairAt(cell) != maze.stairAt(cell) || before.layout.isRamp(cell) != maze.isRamp(cell) || before.layout.raiseAt(cell) != maze.raiseAt(cell) || (before.layout.hasLowWall(cell, East) != maze.hasLowWall(cell, East)) || (before.layout.hasLowWall(cell, South) != maze.hasLowWall(cell, South)) || before.tunes[cell] != after.tunes[cell] || before.ambiences[cell] != after.ambiences[cell]) {
 			return cell;
+		}
+	}
+	for (std::size_t corner = 0; before.layout.bends != maze.bends; ++corner) { // la celda que la tiene al noroeste o, en el borde, la última
+		const int x = static_cast<int>(corner) % (maze.size[0] + 1);
+		const int z = static_cast<int>(corner) / (maze.size[0] + 1);
+		if (before.layout.bendAt(x, z) != maze.bendAt(x, z)) {
+			return maze.indexOf({std::min(x, maze.size[0] - 1), 0, std::min(z, maze.size[2] - 1)});
 		}
 	}
 	if (before.layout.start != maze.start) {
@@ -237,6 +245,7 @@ void dropMisfits(Blueprint& plan) {
 			setRaise(plan.layout, cell, 0);
 		}
 	}
+	dropBends(plan);
 	if (plan.props) {
 		// Los objetos que se han quedado sin pared, sin suelo o sin techo desaparecen.
 		std::erase_if(*plan.props, [&](const Prop& other) { return !fitsHere(plan, other); });
@@ -246,6 +255,11 @@ void dropMisfits(Blueprint& plan) {
 		std::erase_if(*plan.characters, [&](const CharacterPlan& other) { return !fitsCharacter(plan, other.cell); });
 	}
 	std::erase_if(plan.triggers, [&](const TriggerPlan& other) { return !fitsTrigger(plan, other); });
+}
+
+// De medio en medio paso: la línea que deja recto un zigzag pasa entre las esquinas de dentro y las de fuera.
+Vec3 snap(const Vec3& point) {
+	return {std::round(2 * point[0]) / 2, 0, std::round(2 * point[2]) / 2};
 }
 
 // Al mover un vigilante o una llave, sus disparadores van detrás.
@@ -260,20 +274,18 @@ void moveTriggers(Blueprint& plan, Cause cause, int from, int to) {
 
 Spot spotAhead(const Blueprint& plan, const Vec3& eye, const Vec3& direction, int cells) {
 	const Maze& maze = plan.layout;
-	Cell cell;
+	Cell cell = maze.placeOf(eye);
 	for (int axis = 0; axis < 3; ++axis) {
-		cell[axis] = std::clamp(static_cast<int>(std::floor(eye[axis])), 0, maze.size[axis] - 1);
+		cell[axis] = std::clamp(cell[axis], 0, maze.size[axis] - 1);
 	}
 	for (int index = maze.indexOf(cell);; --cells) {
-		// De los tres lados hacia los que va la mirada, el que tiene más cerca.
+		// De los lados hacia los que va la mirada, el que tiene más cerca.
 		int side = -1;
 		double nearest = std::numeric_limits<double>::infinity();
-		for (int axis = 0; axis < 3; ++axis) {
-			const bool isForward = direction[axis] > 0;
-			const double distance = direction[axis] == 0 ? nearest : (maze.cellOf(index)[axis] + isForward - eye[axis]) / direction[axis];
-			if (distance < nearest) {
+		for (int way = 0; way < kDirectionCount; ++way) {
+			if (const double distance = maze.reachTo(index, way, eye, direction); distance < nearest) {
 				nearest = distance;
-				side = axis * 2 + !isForward;
+				side = way;
 			}
 		}
 		if (side < 0) {
@@ -367,10 +379,67 @@ void Editor::press(const Spot& spot, bool isErasing) {
 		m_selection = areaBetween(m_blueprint.layout.cellOf(spot.cell), m_blueprint.layout.cellOf(spot.cell));
 		return;
 	}
-	if (tool != Tool::Passage) {
+	if (tool == Tool::Corner) {
+		m_corner = spot.cell;
+		m_grip = cornerNear(spot.point);
+		m_lineStart = snap(spot.point);
+		bendTo(spot);
+	} else if (tool != Tool::Passage) {
 		apply(spot); // los pasos esperan a ver si se arrastra
 	}
 	++m_revision;
+}
+
+std::array<int, 2> Editor::cornerNear(const Vec3& point) const {
+	const Maze& maze = m_blueprint.layout;
+	const int x = static_cast<int>(std::floor(point[0]));
+	const int z = static_cast<int>(std::floor(point[2]));
+	std::array<int, 2> best = {0, 0};
+	double nearest = std::numeric_limits<double>::infinity();
+	for (int row = std::max(0, z - 1); row <= std::min(maze.size[2], z + 2); ++row) {
+		for (int column = std::max(0, x - 1); column <= std::min(maze.size[0], x + 2); ++column) {
+			const Vec3 place = maze.cornerAt(column, row);
+			if (const double range = length({place[0] - point[0], 0, place[2] - point[2]}); range < nearest) {
+				nearest = range;
+				best = {column, row};
+			}
+		}
+	}
+	return best;
+}
+
+std::optional<BlockArea> Editor::roundArea() const {
+	const bool isRounding = tool == Tool::Corner && corner == CornerOption::Round && m_isDrawing && !m_isErasing;
+	return isRounding ? std::optional(areaBetween(m_blueprint.layout.cellOf(m_corner), m_blueprint.layout.cellOf(m_spot.cell))) : std::nullopt;
+}
+
+std::optional<WallLine> Editor::guide() const {
+	if (tool != Tool::Corner || corner != CornerOption::Align || !m_isDrawing || m_isErasing) {
+		return std::nullopt;
+	}
+	return WallLine{m_lineStart, snap(m_spot.point)};
+}
+
+// Mientras se arrastra se vuelve cada vez a como estaba todo. El botón derecho devuelve a su sitio cada esquina por la que pasa.
+void Editor::bendTo(const Spot& spot) {
+	m_spot = spot;
+	if (m_isErasing) {
+		const auto [x, z] = cornerNear(spot.point);
+		setBend(m_blueprint.layout, x, z, {});
+		return;
+	}
+	m_blueprint = m_before;
+	switch (corner) {
+	case CornerOption::Move:
+		setBend(m_blueprint.layout, m_grip[0], m_grip[1], bendTowards(m_before, m_grip[0], m_grip[1], spot.point));
+		break;
+	case CornerOption::Round:
+		roundRoom(m_blueprint, m_corner, spot.cell);
+		break;
+	case CornerOption::Align:
+		alignCorners(m_blueprint, guide()->from, guide()->to);
+		break;
+	}
 }
 
 void Editor::drag(const Spot& spot) {
@@ -383,6 +452,10 @@ void Editor::drag(const Spot& spot) {
 		return;
 	}
 	++m_revision;
+	if (tool == Tool::Corner) {
+		bendTo(spot);
+		return;
+	}
 	const bool isMoving = tool == Tool::Start || tool == Tool::Exit || tool == Tool::Guard || tool == Tool::Lock || (tool == Tool::Light && light == LightOption::Flashlight) ||
 						  putsTeleports() || tool == Tool::Block || (tool == Tool::Sound && sound == SoundOption::Source);
 	if (isMoving && !m_isErasing) {
@@ -523,6 +596,8 @@ void Editor::apply(const Spot& spot) {
 	case Tool::Block:
 		pasteBlock(plan, *m_block, pasteArea(cell).corner);
 		break;
+	case Tool::Corner:
+		break; // lo lleva bendTo()
 	}
 }
 
@@ -1353,6 +1428,9 @@ void Editor::chooseNextOption(int step) {
 		material = chosen < kWalls ? kCellMaterials[chosen] : material;
 		break;
 	}
+	case Tool::Corner:
+		corner = next(corner, kCornerOptionCount);
+		break;
 	case Tool::Prop:
 		prop = next(prop, kPropKindCount - kLampKindCount); // las lámparas se ponen con Tool::Light
 		break;
@@ -1479,6 +1557,11 @@ void Editor::resize(const Cell& size) {
 		setHall(to, index, near == cell && from.isHall(from.indexOf(near)));
 		setRaise(to, index, near == cell ? from.raiseAt(from.indexOf(near)) : 0);
 		setStair(to, index, near == cell ? from.stairAt(from.indexOf(near)) : -1, from.isRamp(from.indexOf(near)));
+	}
+	for (int z = 0; z <= std::min(size[2], from.size[2]); ++z) {
+		for (int x = 0; x <= std::min(size[0], from.size[0]); ++x) {
+			setBend(to, x, z, from.bendAt(x, z));
+		}
 	}
 	to.start = moveInside(from.start);
 	to.exit = moveInside(from.exit);

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/vec3.h"
+#include "core/maze.h"
 
 #include <array>
 #include <vector>
@@ -29,7 +29,8 @@ struct Frame {
 // todos.
 class Shape {
 public:
-	Shape(std::vector<float>& values, const Frame& frame, std::vector<float> tail) : m_values(values), m_frame(frame), m_tail(std::move(tail)) {}
+	// Con `maze`, lo que se construye en su cuadrícula recta se tuerce como sus paredes (bent_wall.h).
+	Shape(std::vector<float>& values, const Frame& frame, std::vector<float> tail, const Maze* maze = nullptr) : m_values(values), m_frame(frame), m_tail(std::move(tail)), m_maze(maze) {}
 
 	void triangle(const std::array<Vec3, 3>& points, const std::array<Vec3, 3>& normals, const std::array<Color, 3>& colors);
 	// Una cara plana de cuatro esquinas, dadas en círculo. El color puede ser uno abajo (las dos primeras) y otro arriba.
@@ -55,6 +56,7 @@ private:
 	std::vector<float>& m_values;
 	Frame m_frame;
 	std::vector<float> m_tail;
+	const Maze* m_maze;
 };
 
 } // namespace meshmaze

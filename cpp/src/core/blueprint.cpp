@@ -3,6 +3,7 @@
 #include "core/ambush.h"
 #include "core/cable.h"
 #include "core/barrel.h"
+#include "core/bent_wall.h"
 #include "core/blueprint_text.h"
 #include "core/decor.h"
 #include "core/door.h"
@@ -644,6 +645,7 @@ Blueprint createBlueprint(const Level& level) {
 	placeLows(blueprint, level.lows);
 	placeHoists(blueprint, level.hoists);
 	placeRafts(blueprint, level.rafts);
+	bendWalls(blueprint, level.bends, level.seed);
 	return blueprint;
 }
 

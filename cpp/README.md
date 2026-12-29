@@ -585,6 +585,7 @@ the maze is 2D.
 | `N` | Sounds, music | puts a [sound](#sounds-and-music) in the cell, or moves it by dragging; with "Zone" and "Music", also by dragging, what is heard all over some cells and which music plays in them | removes it |
 | `T` | Signs | opens the text of a [sign](#signs-and-notes) on the wall next to it, to write it or change it | removes it |
 | `E` | Triggers | with two clicks, [something happens](#triggers) when something else does: first the cell where it goes off, and then what it acts on | removes the ones of the cell or, if there are none, the ones that act on it |
+| `C` | Crooked walls | moves a corner of the grid, [and its walls with it](#crooked-walls); or makes a room round, or a zigzag straight, by dragging from one end to the other | puts the corner back |
 
 Pressing the key of the current tool again goes to its next option: the next wall, object, door color, weapon...
 
@@ -855,6 +856,8 @@ floor 2
   none. In the drawing of the floors, that cell has its `^` too.
 - For the [raised floors](#steps-and-platforms), a `raised 1` block per floor: `1` is a step, `2` is a platform and `.` is neither.
 - For the [shaped ceilings](#shaped-ceilings), a `vaults 1` block per floor: `b` has beams, `a` arches, `v` is a vault and `.` is flat.
+- For the [crooked walls](#crooked-walls), a single `corners` block for all the floors, with a row for each line of the grid and two letters for each corner: how far it is
+  to the east and to the south, from `a` (0.3 cells the other way) to `y`. `m` is in its place, and `..` has not moved.
 - To place the objects yourself, an `objects` block with one per line: `picture 3,1,2 north 5` is the kind, the
   cell (column, floor and row), the wall and, if you want, the model. The kinds are `barrel`, `crate`, `plant`,
   `vine`, `vase`, `shelf`, `picture`, `mirror`, `tree`, `bush`, `banner`, `armor`, `hay`, `bed`, `statue`, `snowman`, `prow`, `sails`, `outlet` (a drainpipe) and `sconce`; and, with `down` and `up` instead of a
@@ -1594,6 +1597,29 @@ ceiling, so they do not fit outdoors, below a way up or a tall room, with a crus
 is just air. In the mesh view you only see the ribs of a vault, so as not to hide what is behind it.
 
 What goes where is in `src/core/ceiling_shape.cpp`, and the drawing, in `src/render/ceiling_maker.cpp`. Random mazes do not have them.
+
+### Crooked walls
+
+Mazes are made of square cells, but their walls do not have to be: every corner of the grid can be moved a little, up to 0.3 cells each way, and the walls that
+meet at it follow. That way they go at any angle, a room can be round, and a zigzag, a straight slanted corridor. The crater of L9M10 is round, and the
+tunnels of L6M10 are crooked.
+
+- **They are optional.** Everything else is still made of straight walls, and so are the random mazes unless you choose "Crooked walls" in "Custom": "A little" or "A lot".
+- **It is still the same maze**: the same cells and the same ways through. The guards, the map and the checks of the editor work as always.
+- You slide along them, and they stop you at the same distance at any angle. Shots and balls of fire stop where the wall is drawn.
+- A corner is the same on every floor, so moving it moves the walls above and below too.
+
+In the editor, press `C`, which has three options. The right button on a corner puts it back in its place.
+
+- **"Move a corner"**: drag one, and it goes as far as it can.
+- **"Round a room"**: drag from one end of a room to the other, and its walls bend towards an oval. The columns in the middle stay as they were.
+- **"Straight line"**: drag through the middle of a zigzag of walls, and they become a single slanted one.
+
+Some corners can't be moved, because there is something next to them made to fit a square cell or a straight wall: a door, a window, a lever, a sign, a nail trap, a fountain,
+water up to the ceiling, a crusher, a lift, a moving platform, stairs or the shaft of a freight lift; or a wall with fog or gas on one side only. By a hatch, they move less towards it.
+If you put one of those there later, the corners it needs go back to their place. This tool needs the plan, so it is not there when you edit from inside the level.
+
+Where a corner can go is in `src/core/bent_wall.cpp`, and how you slide along the walls, in `slide` (`src/core/maze.cpp`).
 
 ### Moving platforms
 

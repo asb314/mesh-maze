@@ -4,15 +4,16 @@
 #include "core/blueprint.h"
 #include "core/flood.h"
 
+#include <array>
 #include <optional>
 #include <string>
 #include <vector>
 
 namespace meshmaze {
 
-enum class Tool { Passage, Hatch, Start, Exit, Crystal, Guard, Lock, Material, Prop, Light, Block, Sound, Sign, Trigger };
-inline constexpr int kToolCount = 14;
-inline constexpr int kNumberedToolCount = 10; // las que se eligen con un número; las demás, con una letra: B, N, T y E
+enum class Tool { Passage, Hatch, Start, Exit, Crystal, Guard, Lock, Material, Prop, Light, Block, Sound, Sign, Trigger, Corner };
+inline constexpr int kToolCount = 15;
+inline constexpr int kNumberedToolCount = 10; // las que se eligen con un número; las demás, con una letra: B, N, T, E y C
 
 // Con Tool::Hatch: una subida con escalera o con ascensor, los teletransportes, por parejas de un color, el suelo que quema,
 // las clases de agua, en el orden de Water, las prensas, las corrientes, los pasadizos bajos, un montacargas, una plataforma que va y viene, lo alto
@@ -57,10 +58,15 @@ inline constexpr int kLockOptionCount = kMaxDoors + 8;
 enum class SoundOption { Source, Ambience, Music };
 inline constexpr int kReaches[] = {4, 8, 16}; // los pasos que se ofrecen
 
+// Con Tool::Corner se tuercen las paredes (bent_wall.h): llevar una esquina con el ratón, hacer redonda una sala o poner varias en fila.
+enum class CornerOption { Move, Round, Align };
+inline constexpr int kCornerOptionCount = 3;
+
 // Lo que se señala con el ratón: una celda o, cerca de su borde, uno de sus seis lados.
 struct Spot {
 	int cell = -1;
 	int direction = -1; // -1 si es la celda misma
+	Vec3 point = {0, 0, 0}; // solo con Tool::Corner: el punto exacto, en celdas
 
 	bool operator==(const Spot&) const = default;
 };
@@ -86,6 +92,7 @@ public:
 	bool putsSecretExit = false;		  // con Tool::Exit, pone la secreta
 	int lock = 0;						  // color de la puerta o la llave, kNoColor, kSecretColor...
 	Material material = Material::Stone;
+	CornerOption corner = CornerOption::Move;
 	CeilingShape ceiling = CeilingShape::Flat; // con Tool::Material, si no es Flat, pone un techo con forma en vez de una pared
 	PropKind prop = PropKind::Barrel;
 	LightOption light = LightOption::Dark;
@@ -117,6 +124,11 @@ public:
 	void drag(const Spot& spot);
 	void release();
 	bool isDrawing() const { return m_isDrawing; }
+
+	// Con Tool::Corner: la esquina más cercana a ese punto, y lo que marca el trazo, la sala que se va a redondear o la línea que las pone en fila.
+	std::array<int, 2> cornerNear(const Vec3& point) const;
+	std::optional<BlockArea> roundArea() const;
+	std::optional<WallLine> guide() const;
 
 	// Con Tool::Block, el ratón elige un trozo de una planta, para copiarlo o vaciarlo. Mientras se pega, el trozo copiado va con
 	// el ratón, cada clic lo deja y el botón derecho termina.
@@ -178,6 +190,7 @@ private:
 	void commit();
 	int swapWith(std::vector<Blueprint>& from, std::vector<Blueprint>& to);
 	void apply(const Spot& spot);
+	void bendTo(const Spot& spot);
 	int findGuard(int cell) const;
 	void applyGuard(int cell);
 	int findCharacter(int cell) const;
@@ -224,7 +237,9 @@ private:
 	std::optional<SoundPlan> m_movingSound; // y el sonido sobre el que empezó
 
 	std::optional<BlockArea> m_selection;
-	int m_corner = 0; // la celda por la que se empezó a elegir
+	int m_corner = 0; // la celda por la que se empezó a elegir; también, la de la sala que se redondea
+	std::array<int, 2> m_grip = {0, 0}; // la esquina que se ha cogido
+	Vec3 m_lineStart = {0, 0, 0};		// o dónde empieza la línea que las pone en fila
 	std::optional<Blueprint> m_block; // lo copiado
 	bool m_isPasting = false;
 };

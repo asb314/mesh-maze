@@ -19,7 +19,7 @@ constexpr float kMargin = 12;
 constexpr float kGap = 4;
 constexpr float kRow = 30;
 constexpr float kToolWidth = 172; // las herramientas
-constexpr float kToolRow = 20;
+constexpr float kToolRow = 18;
 constexpr float kToolGap = 2;
 constexpr float kSmallRow = 23; // en las listas más largas
 constexpr float kPropRow = 21; // y en la de los objetos, la más larga
@@ -56,6 +56,7 @@ ToolText textOf(Tool tool) {
 		{tr("Sounds, music"), tr("Click: put the sound chosen on the left; it is heard along the corridors · Drag: move it · Right button: remove")},
 		{tr("Signs"), tr("Click next to a wall: write a sign on it, or change the one there is. It is read by standing in front · Right button: remove")},
 		{tr("Triggers"), tr("Click the cell where it goes off and then, on what it does. Each one, only once in a game · Right button: remove")},
+		{tr("Crooked walls"), tr("Drag a corner: its walls go with it, at any angle, on every floor · Right button: put it back")},
 	};
 	static_assert(std::size(texts) == kToolCount);
 	return texts[static_cast<int>(tool)];
@@ -105,7 +106,10 @@ void EditorScreen::refresh() {
 
 	m_marks.wayOut = m_isWayShown ? m_wayOut : std::vector<int>{};
 	m_marks.hoverColor = m_editor.tool == Tool::Lock ? palette::lockRgba(m_editor.lock) : palette::kText;
-	m_marks.selection = isPlacingBlock() ? m_editor.pasteArea(m_marks.hover.cell) : m_editor.isPasting() ? std::nullopt : m_editor.selection();
+	m_marks.selection = isPlacingBlock() ? m_editor.pasteArea(m_marks.hover.cell) : m_editor.isPasting() ? std::nullopt : m_editor.tool == Tool::Corner ? m_editor.roundArea() : m_editor.selection();
+	m_marks.areCornersShown = m_editor.tool == Tool::Corner;
+	m_marks.corner = m_marks.areCornersShown && m_marks.hover.cell >= 0 && m_editor.corner == CornerOption::Move ? std::optional(m_editor.cornerNear(m_marks.hover.point)) : std::nullopt;
+	m_marks.guide = m_editor.guide();
 	m_marks.arePropsBright = m_editor.tool == Tool::Prop;
 	m_marks.areLampsBright = m_editor.tool == Tool::Light;
 	m_marks.areCharactersBright = m_editor.tool == Tool::Guard;
@@ -218,10 +222,10 @@ void EditorScreen::place(float width) {
 void EditorScreen::placeTools() {
 	float y = kTop;
 	for (int tool = 0; tool < kToolCount; ++tool) {
-		if (m_isInside && static_cast<Tool>(tool) == Tool::Block) {
-			continue; // dentro no se copia ni se pega
+		if (m_isInside && (static_cast<Tool>(tool) == Tool::Block || static_cast<Tool>(tool) == Tool::Corner)) {
+			continue; // dentro no se copia ni se pega, ni se mueven las esquinas: hace falta ver el plano
 		}
-		constexpr const char* kLetters[] = {"B", "N", "T", "E"}; // las que van detrás de las del número
+		constexpr const char* kLetters[] = {"B", "N", "T", "E", "C"}; // las que van detrás de las del número
 		static_assert(kNumberedToolCount + std::size(kLetters) == kToolCount);
 		const std::string key = tool < kNumberedToolCount ? std::to_string((tool + 1) % 10) : kLetters[tool - kNumberedToolCount];
 		addButton({kMargin, y, kToolWidth, kToolRow}, key + "  " + textOf(static_cast<Tool>(tool)).name, [this, tool] { selectTool(tool); }, static_cast<int>(m_editor.tool) == tool);
@@ -299,6 +303,14 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 			};
 		}
 		y += height + kSmallGap;
+	} else if (m_editor.tool == Tool::Corner) {
+		const char* const names[] = {tr("Move a corner"), tr("Round a room"), tr("Straight line")};
+		static_assert(std::size(names) == kCornerOptionCount);
+		for (int i = 0; i < kCornerOptionCount; ++i) {
+			const auto option = static_cast<CornerOption>(i);
+			addButton({x, y, width, height}, names[i], [this, option] { m_editor.corner = option; }, m_editor.corner == option);
+			y += height + kGap;
+		}
 	} else if (m_editor.tool == Tool::Prop) {
 		const bool isAutomatic = !plan.props;
 		addButton({x, y, width, kSmallRow}, tr("Automatic"), [this, isAutomatic] { m_editor.setOwnProps(isAutomatic); }, isAutomatic);
@@ -937,6 +949,13 @@ void EditorScreen::handleKey(SDL_Scancode key, bool isCtrl, bool isShift) {
 	case SDL_SCANCODE_B:
 		selectTool(static_cast<int>(Tool::Block));
 		break;
+	case SDL_SCANCODE_C:
+		if (m_editor.tool == Tool::Corner) {
+			m_editor.chooseNextOption();
+		} else {
+			selectTool(static_cast<int>(Tool::Corner));
+		}
+		break;
 	case SDL_SCANCODE_DELETE:
 		m_editor.wipeSelection();
 		break;
@@ -991,6 +1010,9 @@ int EditorScreen::pickCell(float x, float y) const {
 }
 
 Spot EditorScreen::spotAt(float x, float y) const {
+	if (m_editor.tool == Tool::Corner) {
+		return m_view.contains(x, y) ? Spot{} : m_plan.pointAt(x, y, blueprint().layout, m_floor); // en el 3D no se sabe qué esquina es
+	}
 	if (m_view.contains(x, y)) {
 		return {pickCell(x, y), -1};
 	}
@@ -1122,7 +1144,7 @@ void EditorScreen::toggleInside() {
 		}
 	}
 	m_eye = centerOf(maze.cellOf(cell)) - basisOf(m_insideLook).forward * 0.36; // un poco atrás, para ver lo que haya en la celda
-	if (m_editor.tool == Tool::Block) {
+	if (m_editor.tool == Tool::Block || m_editor.tool == Tool::Corner) {
 		selectTool(static_cast<int>(Tool::Passage));
 	}
 }
@@ -1138,7 +1160,7 @@ void EditorScreen::moveInside(const PlayerInput& input, double seconds) {
 }
 
 int EditorScreen::cellInside() const {
-	return blueprint().layout.indexOf({static_cast<int>(m_eye[0]), static_cast<int>(m_eye[1]), static_cast<int>(m_eye[2])});
+	return blueprint().layout.indexAt(m_eye);
 }
 
 // Sobre qué actúa un clic. Para lo que va en una celda, y no en una pared, se mira al suelo de la celda.
@@ -1163,6 +1185,14 @@ Scene EditorScreen::buildInside(double time, const Settings& settings) const {
 	}
 	// Un marco en la pared que se señala o, si es la celda, en su suelo.
 	const int side = spot.direction < 0 ? static_cast<int>(Down) : spot.direction;
+	if (const Maze& maze = blueprint().layout; axisOf(side) != 1 && maze.isBentWall(spot.cell, side)) {
+		const double half = 0.44 * maze.lineOf(spot.cell, side).span();
+		const auto cornerOf = [&](int turn) { return maze.pointOnWall(spot.cell, side, turn == 1 || turn == 2 ? half : -half, turn >= 2 ? 0.94 : 0.06, 0.03); };
+		for (int turn = 0; turn < 4; ++turn) {
+			scene.addLine(cornerOf(turn), cornerOf((turn + 1) % 4), {m_marks.hoverColor.r, m_marks.hoverColor.g, m_marks.hoverColor.b}, 4);
+		}
+		return scene;
+	}
 	Vec3 center = centerOf(blueprint().layout.cellOf(spot.cell));
 	Vec3 half = {0.44, 0.44, 0.44};
 	center[axisOf(side)] += 0.47 * signOf(side);
@@ -1597,6 +1627,12 @@ std::string EditorScreen::helpText() const {
 		};
 		static_assert(static_cast<int>(ItemKind::Medikit) + std::size(uses) == kItemKindCount);
 		return uses[static_cast<int>(*m_editor.item) - static_cast<int>(ItemKind::Medikit)];
+	}
+	if (m_editor.tool == Tool::Corner && m_editor.corner == CornerOption::Round) {
+		return tr("Drag from one end of a room to the other: it becomes round · Right button, on a corner: put it back");
+	}
+	if (m_editor.tool == Tool::Corner && m_editor.corner == CornerOption::Align) {
+		return tr("Drag through the middle of a zigzag of walls: it becomes one slanted wall · Right button, on a corner: put it back");
 	}
 	if (m_editor.tool == Tool::Material && m_editor.ceiling == CeilingShape::Beams) {
 		return tr("Click, or drag: beams on the ceiling, from one wall to the other. Only for looks · Right button: a flat ceiling");

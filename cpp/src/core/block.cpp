@@ -1,5 +1,6 @@
 #include "core/block.h"
 
+#include "core/bent_wall.h"
 #include "core/hall.h"
 #include "core/raft.h"
 #include "core/raised_floor.h"
@@ -87,6 +88,31 @@ void emptyCell(Blueprint& plan, int cell) {
 	}
 }
 
+// Las esquinas, con sus paredes. Las del borde del trozo solo se llevan si están torcidas: si no, se quedan como estén.
+void transferBends(const Maze& from, Maze& to, const std::vector<int>& cells, const Placement& place) {
+	const auto goes = [&](int cell) { return cell >= 0 && cells[cell] >= 0; };
+	for (int cell = 0; cell < from.cellCount() && !(from.bends.empty() && to.bends.empty()); ++cell) {
+		if (!goes(cell)) {
+			continue;
+		}
+		const Cell here = from.cellOf(cell);
+		const Cell there = to.cellOf(cells[cell]);
+		for (const int alongX : {East, West}) {
+			for (const int alongZ : {South, North}) {
+				const Bend bend = from.bendAt(here[0] + (alongX == East), here[2] + (alongZ == South));
+				if (bend == Bend{} && !(goes(from.neighborOf(cell, alongX)) && goes(from.neighborOf(cell, alongZ)))) {
+					continue;
+				}
+				const auto isOn = [&](int side) { return place.directions[alongX] == side || place.directions[alongZ] == side ? 1 : 0; };
+				std::array<int, 3> moved = {0, 0, 0};
+				moved[axisOf(place.directions[East])] = signOf(place.directions[East]) * bend.x;
+				moved[axisOf(place.directions[South])] = signOf(place.directions[South]) * bend.z;
+				setBend(to, there[0] + isOn(East), there[2] + isOn(South), {static_cast<std::int8_t>(moved[0]), static_cast<std::int8_t>(moved[2])});
+			}
+		}
+	}
+}
+
 // Lleva las celdas de un plano al otro. De copiar, pegar y dar la vuelta solo cambia adónde va cada una.
 void transfer(const Blueprint& from, Blueprint& to, const Placement& place) {
 	const Maze& maze = from.layout;
@@ -134,6 +160,7 @@ void transfer(const Blueprint& from, Blueprint& to, const Placement& place) {
 			}
 		}
 	}
+	transferBends(maze, to.layout, cells, place);
 	for (const DoorPlan& door : from.doors) {
 		const bool isInside = axisOf(door.direction) != 1 && placeOf(door.cell) >= 0 && placeOf(maze.neighborOf(door.cell, door.direction)) >= 0;
 		if (isInside && !hasColorDoor(to, cells[door.cell], place.directions[door.direction])) {

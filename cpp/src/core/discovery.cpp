@@ -91,7 +91,9 @@ void followGlance(const Maze& walls, bool gravity, const Vec3& eye, const Vec3& 
 
 } // namespace
 
-bool isInSight(const Maze& walls, bool gravity, const Vec3& eye, const Vec3& point) {
+bool isInSight(const Maze& walls, bool gravity, const Vec3& from, const Vec3& to) {
+	const Vec3 eye = walls.unbent(from); // las miradas van por la cuadrícula recta: basta con acercarse
+	const Vec3 point = walls.unbent(to);
 	const Vec3 way = point - eye;
 	const double range = length(way);
 	bool isReached = false;
@@ -131,6 +133,7 @@ bool Discovery::knowsSide(const Maze& maze, int cell, int direction) const {
 void Discovery::look(const Maze& walls, bool gravity, const Vec3& eye, const Look& look, const std::vector<Light>& lights, const Blueprint& plan, bool hasFlashlightOn) {
 	const Basis basis = basisOf(look);
 	const double half = sine(kFieldOfView / 2) / cosine(kFieldOfView / 2);
+	const Vec3 from = walls.unbent(eye); // como en isInSight
 	for (int i = 0; i < kGlances; ++i) {
 		++m_glances;
 		const double across = spreadOut(m_glances, 0.754877666) * half * kScreenShape;
@@ -145,7 +148,7 @@ void Discovery::look(const Maze& walls, bool gravity, const Vec3& eye, const Loo
 		const auto isPlace = [&](int cell) { return walls.airs.empty() || walls.isInUse(cell) || plan.layout.isHollow(cell); }; // por el aire libre pasa la mirada, pero no hay nada que apuntar
 		double fog = 0; // la que lleva atravesada
 		double passed = 0;
-		followGlance(walls, gravity, eye, aim, [&](int cell, int direction, double distance, int beyond) {
+		followGlance(walls, gravity, from, aim, [&](int cell, int direction, double distance, int beyond) {
 			fog += plan.isMisty(cell) ? distance - passed : 0;
 			passed = distance;
 			if (distance > kReach[0] || fog > kFogReach) {

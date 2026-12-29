@@ -71,7 +71,7 @@ Spot PlanView::spotAt(float x, float y, const Maze& maze, int floor, bool withHa
 	}
 	const float column = (x - m_left) / m_side;
 	const float row = (y - m_top) / m_side;
-	const Cell cell = {static_cast<int>(std::floor(column)), floor, static_cast<int>(std::floor(row))};
+	const Cell cell = maze.placeOf({column, floor + 0.5, row});
 	if (cell[0] < 0 || cell[2] < 0 || cell[0] >= maze.size[0] || cell[2] >= maze.size[2]) {
 		return {};
 	}
@@ -84,8 +84,9 @@ Spot PlanView::spotAt(float x, float y, const Maze& maze, int floor, bool withHa
 			}
 		}
 	}
-	const float u = column - static_cast<float>(cell[0]);
-	const float v = row - static_cast<float>(cell[2]);
+	const Vec3 flat = maze.unbent({column, floor + 0.5, row});
+	const float u = static_cast<float>(flat[0]) - static_cast<float>(cell[0]);
+	const float v = static_cast<float>(flat[2]) - static_cast<float>(cell[2]);
 	float nearest = kEdgeReach;
 	for (const auto& [direction, distance] : {std::pair{East, 1 - u}, {West, u}, {South, 1 - v}, {North, v}}) {
 		if (distance < nearest) {
@@ -94,6 +95,46 @@ Spot PlanView::spotAt(float x, float y, const Maze& maze, int floor, bool withHa
 		}
 	}
 	return spot;
+}
+
+Spot PlanView::pointAt(float x, float y, const Maze& maze, int floor) const {
+	constexpr double kBeyond = 0.6;
+	const double column = (x - m_left) / m_side;
+	const double row = (y - m_top) / m_side;
+	if (!m_area.contains(x, y) || column < -kBeyond || row < -kBeyond || column > maze.size[0] + kBeyond || row > maze.size[2] + kBeyond) {
+		return {};
+	}
+	const Vec3 point = {std::clamp(column, 0.0, static_cast<double>(maze.size[0])), static_cast<double>(floor), std::clamp(row, 0.0, static_cast<double>(maze.size[2]))};
+	return {maze.indexOf({std::min(static_cast<int>(point[0]), maze.size[0] - 1), floor, std::min(static_cast<int>(point[2]), maze.size[2] - 1)}), -1, point};
+}
+
+std::array<float, 2> PlanView::placeOf(const Vec3& point) const {
+	return {m_left + static_cast<float>(point[0]) * m_side, m_top + static_cast<float>(point[2]) * m_side};
+}
+
+void PlanView::fillCell(Canvas& canvas, const Maze& maze, const Cell& cell, const Rgba& color) const {
+	if (!maze.isBentCell(maze.indexOf(cell))) {
+		canvas.fillRect(rectOf(cell), color);
+		return;
+	}
+	const auto cornerAt = [&](int x, int z) { return placeOf(maze.cornerAt(cell[0] + x, cell[2] + z)); };
+	canvas.fillQuad({cornerAt(0, 0), cornerAt(1, 0), cornerAt(1, 1), cornerAt(0, 1)}, color);
+}
+
+void PlanView::bendCell(Canvas& canvas, const Maze& maze, const Cell& cell) const {
+	canvas.setWarp({});
+	if (maze.isBentCell(maze.indexOf(cell))) {
+		canvas.setWarp([this, &maze](float x, float y) { return placeOf(maze.bent({(x - m_left) / m_side, 0, (y - m_top) / m_side})); });
+	}
+}
+
+void PlanView::fillWall(Canvas& canvas, const Maze& maze, const Cell& cell, int direction, float length, float thickness, const Rgba& color) const {
+	if (!maze.isBentWall(maze.indexOf(cell), direction)) {
+		canvas.fillRect(sideOf(cell, direction, length, thickness), color);
+		return;
+	}
+	const WallLine line = maze.lineOf(maze.indexOf(cell), direction);
+	canvas.fillBar(placeOf(line.from), placeOf(line.to), thickness, color, (length - 1) / 2 * m_side);
 }
 
 void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const {
@@ -108,6 +149,7 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 	for (int z = 0; z < maze.size[2]; ++z) {
 		for (int x = 0; x < maze.size[0]; ++x) {
 			const int cell = maze.indexOf({x, floor, z});
+			bendCell(canvas, maze, {x, floor, z});
 			if (!knowsCell(marks, cell)) {
 				if (marks.isRestShown) {
 					canvas.fillRect(rectOf({x, floor, z}), toRgba(palette::kUnseen, 0.4f));
@@ -151,6 +193,7 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 	// Los techos, solo en el editor: al jugar se ven.
 	const std::optional<CeilingPlan> ceilings = !marks.session && hasCeilingShapes(plan) ? std::optional<CeilingPlan>(plan) : std::nullopt;
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
+		bendCell(canvas, maze, maze.cellOf(cell));
 		if (plan.crushers[cell] && maze.cellOf(cell)[1] == floor && knowsCell(marks, cell)) {
 			drawCrusher(canvas, rectOf(maze.cellOf(cell)));
 		}
@@ -170,6 +213,7 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 			drawCurrent(canvas, rectOf(maze.cellOf(cell)), plan.currents[cell]);
 		}
 	}
+	canvas.setWarp({});
 	if (marks.session) {
 		drawRoute(canvas, maze, floor, *marks.session);
 	}
@@ -192,7 +236,33 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 		drawSelection(canvas, maze, floor, *marks.selection);
 	}
 	drawTriggers(canvas, plan, floor, marks);
-	drawHover(canvas, maze, floor, marks);
+	if (marks.areCornersShown) {
+		drawCorners(canvas, maze, marks);
+	} else {
+		drawHover(canvas, maze, floor, marks);
+	}
+}
+
+// Con su herramienta: un punto en cada esquina movida, otro mayor en la que se señala y la línea que se está trazando.
+void PlanView::drawCorners(Canvas& canvas, const Maze& maze, const Marks& marks) const {
+	const auto addDot = [&](int x, int z, float size, const Rgba& color) {
+		const auto [left, top] = placeOf(maze.cornerAt(x, z));
+		canvas.fillRect({left - size / 2, top - size / 2, size, size}, color, size / 2);
+	};
+	const float size = std::clamp(m_side * 0.16f, 5.0f, 11.0f);
+	for (int z = 0; z <= maze.size[2]; ++z) {
+		for (int x = 0; x <= maze.size[0]; ++x) {
+			if (maze.bendAt(x, z) != Bend{}) {
+				addDot(x, z, size, palette::kCyan);
+			}
+		}
+	}
+	if (marks.guide) {
+		canvas.fillBar(placeOf(marks.guide->from), placeOf(marks.guide->to), 2, palette::kGold);
+	}
+	if (marks.corner) {
+		addDot((*marks.corner)[0], (*marks.corner)[1], size * 1.7f, palette::kGold);
+	}
 }
 
 // Una corriente: dos puntas de flecha, una detrás de otra, hacia donde lleva. Si es hacia arriba o hacia abajo, una suya.
@@ -372,12 +442,12 @@ void PlanView::drawWalls(Canvas& canvas, const Maze& maze, int floor, const Mark
 					continue;
 				}
 				if (maze.hasLink(maze.indexOf(cell), direction)) {
-					canvas.fillRect(sideOf(cell, direction, 1, 1), palette::kPlanOpen);
+					fillWall(canvas, maze, cell, direction, 1, 1, palette::kPlanOpen);
 				} else if (isKnown && maze.hasLowWall(maze.indexOf(cell), direction)) {
-					canvas.fillRect(sideOf(cell, direction, 1, 1), palette::kPlanOpen);
-					canvas.fillRect(sideOf(cell, direction, 0.86f, thickness), toRgba(palette::kLowWall, 1));
+					fillWall(canvas, maze, cell, direction, 1, 1, palette::kPlanOpen);
+					fillWall(canvas, maze, cell, direction, 0.86f, thickness, toRgba(palette::kLowWall, 1));
 				} else {
-					canvas.fillRect(sideOf(cell, direction, length, thickness), isKnown ? palette::kPlanWall : toRgba(palette::kUnseen, 1.5f));
+					fillWall(canvas, maze, cell, direction, length, thickness, isKnown ? palette::kPlanWall : toRgba(palette::kUnseen, 1.5f));
 				}
 			}
 		}
@@ -410,7 +480,7 @@ void PlanView::drawPatrol(Canvas& canvas, const Blueprint& plan, int floor, cons
 	color.a = 0.22f;
 	for (std::size_t cell = 0; cell < marks.zone.size(); ++cell) {
 		if (marks.zone[cell] && maze.cellOf(static_cast<int>(cell))[1] == floor) {
-			canvas.fillRect(rectOf(maze.cellOf(static_cast<int>(cell))), color);
+			fillCell(canvas, maze, maze.cellOf(static_cast<int>(cell)), color);
 		}
 	}
 	drawTrail(canvas, maze, floor, marks.route, palette::kRed);
@@ -462,6 +532,13 @@ void PlanView::drawProps(Canvas& canvas, const Maze& maze, int floor, const Mark
 		const float along = m_side * static_cast<float>(0.5 + placeAlong(maze, prop)) - wide / 2;
 		const float gap = m_side * 0.06f;
 		const float away = signOf(prop.wall) > 0 ? m_side - deep - gap : gap;
+		if (maze.isBentWall(prop.cell, prop.wall)) { // se gira con ella
+			const double middle = placeAlong(maze, prop);
+			const double half = wide / m_side / 2;
+			const auto pointAlong = [&](double place) { return placeOf(maze.pointOnWall(prop.cell, prop.wall, place, 0, (gap + deep / 2) / m_side)); };
+			canvas.fillBar(pointAlong(middle - half), pointAlong(middle + half), deep, color);
+			continue;
+		}
 		const Rect box = axisOf(prop.wall) == 0 ? Rect{rect.x + away, rect.y + along, deep, wide} : Rect{rect.x + along, rect.y + away, wide, deep};
 		canvas.fillRect(box, color, isFlat || prop.kind == PropKind::Crate || prop.kind == PropKind::Bed ? 1 : deep / 2);
 	}
@@ -900,7 +977,7 @@ void PlanView::drawHover(Canvas& canvas, const Maze& maze, int floor, const Mark
 	const Cell cell = maze.cellOf(hover.cell);
 	Rgba color = marks.hoverColor;
 	color.a = 0.16f;
-	canvas.fillRect(rectOf(cell), color);
+	fillCell(canvas, maze, cell, color);
 	if (hover.direction < 0) {
 		return;
 	}
@@ -909,7 +986,7 @@ void PlanView::drawHover(Canvas& canvas, const Maze& maze, int floor, const Mark
 		const Rect rect = hatchRect(rectOf(cell), hover.direction);
 		canvas.fillRect({rect.x - 2, rect.y + rect.h, rect.w + 4, 2}, color);
 	} else {
-		canvas.fillRect(sideOf(cell, hover.direction, 0.9f, std::max(3.0f, m_side * 0.12f)), color, 2);
+		fillWall(canvas, maze, cell, hover.direction, 0.9f, std::max(3.0f, m_side * 0.12f), color);
 	}
 }
 

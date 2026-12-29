@@ -242,7 +242,7 @@ Renderer::Renderer()
 	  m_paneProgram(std::string(shaders::kVersion) + shaders::kPaneVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kNoise + shaders::kLandscape + shaders::kPaneFragment),
 	  m_mirrorProgram(std::string(shaders::kVersion) + shaders::kMirrorVertex, std::string(shaders::kVersion) + shaders::kLights + shaders::kNoise + shaders::kMirrorFragment),
 	  m_screenProgram(std::string(shaders::kVersion) + shaders::kScreenVertex, std::string(shaders::kVersion) + shaders::kScreenFragment),
-	  m_walls(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}, {"layers", 2}, {"detail", 1}, {"joins", 2}, {"glows", 2}, {"lightLow", 4}, {"lightHigh", 4}}),
+	  m_walls(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}, {"layers", 2}, {"detail", 1}, {"joins", 2}, {"glows", 2}, {"lightLow", 4}, {"lightHigh", 4}, {"bend", 3}}),
 	  m_doors(m_wallProgram, {{"position", 3}, {"uv", 2}, {"axis", 1}}),
 	  m_lines(m_lineProgram, {{"from", 3}, {"to", 3}, {"color", 4}}, true),
 	  m_points(m_pointProgram, {{"position", 3}, {"color", 4}}),
@@ -313,6 +313,7 @@ void Renderer::createSheets() {
 }
 
 void Renderer::setPanels(
+	const Maze& layout,
 	const std::vector<Panel>& panels,
 	const std::vector<PanelLook>& looks,
 	const std::vector<PanelLight>& lights,
@@ -320,15 +321,28 @@ void Renderer::setPanels(
 	Land land
 ) {
 	std::vector<float> values;
-	values.reserve(panels.size() * 6 * 21);
+	values.reserve(panels.size() * 6 * 24);
 	const auto add = [&](const Panel& panel, std::size_t i) {
 		const double u0 = panel.from[0];
 		const double v0 = panel.from[1];
 		const double u1 = panel.to[0];
 		const double v1 = panel.to[1];
+		std::array<std::array<double, 2>, 4> around = {{{u0, v0}, {u1, v0}, {u1, v1}, {u0, v1}}};
+		if (panel.rim >= 0) {
+			around = rimCorners(panel.rim);
+		}
+		// Lo que gira una pared torcida: el seno del ángulo.
+		Vec3 along = {0, 0, 0};
+		if (panel.axis != 1 && !layout.bends.empty()) {
+			Vec3 from = centerOf(panel.corner) - Vec3{0.5, 0.5, 0.5};
+			Vec3 to = from;
+			++to[2 - panel.axis];
+			along = layout.bent(to) - layout.bent(from);
+			along = along * (1 / length(along));
+		}
 		// La tarjeta solo sabe de triángulos: cada panel son dos.
-		const std::array<double, 2> corners[] = {{u0, v0}, {u1, v0}, {u1, v1}, {u0, v0}, {u1, v1}, {u0, v1}};
-		for (const auto& [u, v] : corners) {
+		for (const int corner : {0, 1, 2, 0, 2, 3}) {
+			const auto& [u, v] = around[corner];
 			Vec3 position;
 			for (int axis = 0; axis < 3; ++axis) {
 				position[axis] = panel.corner[axis];
@@ -362,6 +376,11 @@ void Renderer::setPanels(
 			values.push_back(static_cast<float>(glows[i].high));
 			values.insert(values.end(), lights[i].low.begin(), lights[i].low.end());
 			values.insert(values.end(), lights[i].high.begin(), lights[i].high.end());
+			const bool isFree = panel.rim >= 0 && corner >= 2; // el borde de la trampilla no se mueve
+			const Vec3 away = isFree ? Vec3{0, 0, 0} : layout.bent(position) - position;
+			values.push_back(static_cast<float>(away[0]));
+			values.push_back(static_cast<float>(away[2]));
+			values.push_back(static_cast<float>(along[panel.axis]));
 		}
 	};
 	for (std::size_t i = 0; i < panels.size(); ++i) {
@@ -395,6 +414,17 @@ void Renderer::setFog(const Blueprint& plan, const std::vector<Light>& lights) {
 			values[at + 1] = static_cast<std::uint8_t>(std::lround(255 * brightnessOf(lights[cell])));
 			values[at + 2] = plan.waters[cell] == Water::Deep ? 255 : plan.waters[cell] == Water::ToxicDeep ? 128 : 0;
 			values[at + 3] = static_cast<std::uint8_t>(255 / (kGasCount - 1) * static_cast<int>(fog[cell].gas));
+		}
+		// Una pared torcida puede meterse en la roca de al lado: que la niebla no se corte antes de llegar a ella.
+		for (int cell = 0; cell < plan.layout.cellCount() && !plan.layout.bends.empty(); ++cell) {
+			for (const int side : kSideWays) {
+				const int other = plan.layout.neighborOf(cell, side);
+				if (!plan.layout.isInUse(cell) && other >= 0 && plan.isMisty(other)) {
+					const Cell& size = plan.layout.size;
+					const auto placeOf = [&](const Cell& place) { return 4 * (place[0] + size[0] * (place[1] + static_cast<std::size_t>(size[1]) * place[2])); };
+					std::copy_n(values.begin() + placeOf(plan.layout.cellOf(other)), 4, values.begin() + placeOf(plan.layout.cellOf(cell)));
+				}
+			}
 		}
 	}
 	glActiveTexture(GL_TEXTURE2);

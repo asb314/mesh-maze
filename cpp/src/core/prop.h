@@ -93,7 +93,7 @@ int fixedWallOf(PropKind kind);
 // lados que dan al aire libre (listAirs, en outdoors.h): de ellos no se cuelga nada.
 bool fitsProp(const Maze& layout, const Prop& prop, const std::vector<std::uint8_t>& airs = {});
 
-// En qué punto de su pared va: 0 es el centro y ±0,5, las esquinas (+ hacia +x o +z). Cada pared tiene su esquina:
+// En qué punto de su pared va, contando desde su centro (+ hacia +x o +z): sus esquinas quedan a ±0,5, si no está torcida. Cada pared tiene su esquina:
 // así los objetos de una celda no se pisan.
 double placeAlong(const Maze& layout, const Prop& prop);
 

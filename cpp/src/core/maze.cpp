@@ -69,6 +69,11 @@ bool hasWall(const Maze& maze, int axis, int plane, Cell cell) {
 	return !maze.hasLink(maze.indexOf(cell), axis * 2);
 }
 
+// ¿Está torcida esa pared?
+bool isBentAt(const Maze& maze, int axis, int plane, const Cell& cell) {
+	return maze.bendAt(axis == 0 ? plane : cell[0], axis == 0 ? cell[2] : plane) != Bend{} || maze.bendAt(axis == 0 ? plane : cell[0] + 1, axis == 0 ? cell[2] + 1 : plane) != Bend{};
+}
+
 // ¿Cumple algo alguna de las dos celdas que separa ese panel? En el borde solo hay una. `condition` recibe la celda y hacia
 // dónde le queda el panel.
 template <typename Condition>
@@ -96,9 +101,9 @@ bool hasWindow(const Maze& maze, int axis, int plane, const Cell& cell) {
 } // namespace
 
 int Maze::indexAt(const Vec3& position) const {
-	Cell cell;
+	Cell cell = placeOf(position);
 	for (int axis = 0; axis < 3; ++axis) {
-		cell[axis] = std::clamp(static_cast<int>(std::floor(position[axis])), 0, size[axis] - 1);
+		cell[axis] = std::clamp(cell[axis], 0, size[axis] - 1);
 	}
 	return indexOf(cell);
 }
@@ -155,10 +160,14 @@ double Maze::railBase(int index, int direction) const {
 
 std::optional<double> Maze::shelfUnder(const Vec3& point, double side) const {
 	std::optional<double> highest;
+	if (raises.empty()) {
+		return highest;
+	}
 	const int level = cellOf(indexAt(point))[1];
-	for (int x = std::max(0, static_cast<int>(std::floor(point[0] - side))); x < std::min<double>(size[0], point[0] + side) && !raises.empty(); ++x) {
-		for (int z = std::max(0, static_cast<int>(std::floor(point[2] - side))); z < std::min<double>(size[2], point[2] + side); ++z) {
-			if (const int index = indexOf({x, level, z}); raises[index] > 0) {
+	const double reach = side + (bends.empty() ? 0 : kMostBend * kBendStep); // con las paredes torcidas, puede ser una de más allá
+	for (int x = std::max(0, static_cast<int>(std::floor(point[0] - reach))); x < std::min<double>(size[0], point[0] + reach); ++x) {
+		for (int z = std::max(0, static_cast<int>(std::floor(point[2] - reach))); z < std::min<double>(size[2], point[2] + reach); ++z) {
+			if (const int index = indexOf({x, level, z}); raises[index] > 0 && (bends.empty() || touches(x, z, point, side))) {
 				highest = std::max(highest.value_or(level), level + raiseOf(index));
 			}
 		}
@@ -173,8 +182,9 @@ double Maze::raiseUnder(const Vec3& point) const {
 		return 0;
 	}
 	double raise = raiseOf(index);
+	const Vec3 place = unbent(point);
 	for (const int direction : {East, West, South, North}) {
-		const double along = point[axisOf(direction)] - cellOf(index)[axisOf(direction)];
+		const double along = place[axisOf(direction)] - cellOf(index)[axisOf(direction)];
 		const double left = signOf(direction) > 0 ? 1 - along : along;
 		if (left < kRun && hasLink(index, direction)) {
 			raise += (raiseOf(neighborOf(index, direction)) - raiseOf(index)) * 0.5 * (1 - std::max(0.0, left) / kRun);
@@ -507,16 +517,73 @@ std::vector<Panel> listHatchPanels(const Maze& maze) {
 		}
 		Cell corner = maze.cellOf(index);
 		corner[1] += 1;
-		const std::vector<Panel> parts = cutPanel({1, corner}, {1, corner, {kHatchFrom, kHatchFrom}, {kHatchTo, kHatchTo}});
+		std::vector<Panel> parts = cutPanel({1, corner}, {1, corner, {kHatchFrom, kHatchFrom}, {kHatchTo, kHatchTo}});
+		for (int rim = 0; rim < 4 && maze.isBentCell(index); ++rim) {
+			parts[rim].rim = rim;
+		}
 		panels.insert(panels.end(), parts.begin(), parts.end());
 	}
 	return panels;
 }
 
+std::array<std::array<double, 2>, 4> rimCorners(int rim) {
+	constexpr double kNear = kHatchFrom;
+	constexpr double kFar = kHatchTo;
+	switch (rim) { // en el mismo orden que cutPanel
+	case 0:
+		return {{{0, 0}, {1, 0}, {kFar, kNear}, {kNear, kNear}}};
+	case 1:
+		return {{{0, 1}, {1, 1}, {kFar, kFar}, {kNear, kFar}}};
+	case 2:
+		return {{{0, 0}, {0, 1}, {kNear, kFar}, {kNear, kNear}}};
+	default:
+		return {{{1, 0}, {1, 1}, {kFar, kFar}, {kFar, kNear}}};
+	}
+}
+
 namespace {
 
+// Las paredes torcidas que puede tocar un cuerpo que está ahí. `visit` recibe cada una, y si devuelve true no se mira ninguna más.
+template <typename Visit>
+bool visitBentWalls(const Maze& maze, const Vec3& position, const Body& body, Visit visit) {
+	const double reach = body.side + kMostBend * kBendStep;
+	const auto clampTo = [&](double value, int axis) { return std::clamp(static_cast<int>(std::floor(value)), 0, maze.size[axis] - 1); };
+	for (int y = clampTo(position[1] - body.below, 1); y <= clampTo(position[1] + body.above, 1); ++y) {
+		for (int z = clampTo(position[2] - reach, 2); z <= clampTo(position[2] + reach, 2); ++z) {
+			for (int x = clampTo(position[0] - reach, 0); x <= clampTo(position[0] + reach, 0); ++x) {
+				const int index = maze.indexOf({x, y, z});
+				for (const int direction : kSideWays) {
+					const bool isMine = signOf(direction) > 0 || maze.neighborOf(index, direction) < 0; // las demás son de la celda de antes
+					if (isMine && !maze.hasLink(index, direction) && maze.isBentWall(index, direction) && visit(maze.lineOf(index, direction))) {
+						return true;
+					}
+				}
+			}
+		}
+	}
+	return false;
+}
+
+// ¿Toca alguna? Aquí el cuerpo cuenta como si fuera redondo: así se separa lo mismo de una pared en cualquier ángulo.
+bool hitsBentWall(const Maze& maze, const Vec3& position, const Body& body) {
+	return visitBentWalls(maze, position, body, [&](const WallLine& line) { return line.distanceTo(position) < body.side; });
+}
+
 // ¿Se mete la caja en lo que hay encima de un pasadizo bajo?
-bool hitsLowCeiling(const Maze& maze, const Vec3& low, const Vec3& high) {
+bool hitsLowCeiling(const Maze& maze, const Vec3& position, double side, const Vec3& low, const Vec3& high) {
+	if (!maze.bends.empty()) {
+		const double reach = side + kMostBend * kBendStep;
+		for (int x = std::max(0, static_cast<int>(std::floor(position[0] - reach))); x < std::min<double>(maze.size[0], position[0] + reach); ++x) {
+			for (int z = std::max(0, static_cast<int>(std::floor(position[2] - reach))); z < std::min<double>(maze.size[2], position[2] + reach); ++z) {
+				for (int y = std::max(0, static_cast<int>(std::floor(low[1]))); y < std::min<double>(maze.size[1], high[1]); ++y) {
+					if (maze.isOverhead(maze.indexOf({x, y, z}), high) && maze.touches(x, z, position, side)) {
+						return true;
+					}
+				}
+			}
+		}
+		return false;
+	}
 	for (int x = static_cast<int>(std::floor(low[0])); x < high[0]; ++x) {
 		for (int y = static_cast<int>(std::floor(low[1])); y < high[1]; ++y) {
 			for (int z = static_cast<int>(std::floor(low[2])); z < high[2]; ++z) {
@@ -536,7 +603,11 @@ bool hitsLowCeiling(const Maze& maze, const Vec3& low, const Vec3& high) {
 bool hitsWall(const Maze& maze, const Vec3& position, const Body& body) {
 	const Vec3 low = {position[0] - body.side, position[1] - body.below, position[2] - body.side};
 	const Vec3 high = {position[0] + body.side, position[1] + body.above, position[2] + body.side};
-	if (!maze.lows.empty() && hitsLowCeiling(maze, low, high)) {
+	if (!maze.lows.empty() && hitsLowCeiling(maze, position, body.side, low, high)) {
+		return true;
+	}
+	const bool isBent = !maze.bends.empty();
+	if (isBent && hitsBentWall(maze, position, body)) {
 		return true;
 	}
 	// Una plataforma cuenta desde que el medio está en su hueco: en el borde aún lo sostiene el suelo.
@@ -557,11 +628,16 @@ bool hitsWall(const Maze& maze, const Vec3& position, const Body& body) {
 		const int u = (axis + 1) % 3;
 		const int v = (axis + 2) % 3;
 		for (int plane = static_cast<int>(std::floor(low[axis])) + 1; plane < high[axis]; ++plane) {
-			for (int i = toCell(low[u], u); i <= toCell(high[u], u); ++i) {
-				for (int j = toCell(low[v], v); j <= toCell(high[v], v); ++j) {
+			// Con las paredes torcidas, el suelo que se pisa puede ser el de una celda de más allá.
+			const double extra = isBent && axis == 1 ? kMostBend * kBendStep : 0;
+			for (int i = toCell(low[u] - extra, u); i <= toCell(high[u] + extra, u); ++i) {
+				for (int j = toCell(low[v] - extra, v); j <= toCell(high[v] + extra, v); ++j) {
 					Cell cell = {0, 0, 0};
 					cell[u] = i;
 					cell[v] = j;
+					if (isBent && (axis == 1 ? !maze.touches(cell[0], cell[2], position, body.side) : isBentAt(maze, axis, plane, cell))) {
+						continue; // ni la toca, o ya se ha mirado
+					}
 					if (hasWall(maze, axis, plane, cell)) {
 						return true;
 					}
@@ -578,6 +654,35 @@ bool hitsWall(const Maze& maze, const Vec3& position, const Body& body) {
 	return false;
 }
 
+namespace {
+
+// Con paredes torcidas, el movimiento en horizontal va entero y, si se mete en alguna, ella lo aparta lo justo: así resbala a lo largo, y rodea
+// los picos. Devuelve si ha podido.
+bool slide(const Maze& maze, Vec3& position, const Vec3& way, const Body& body) {
+	Vec3 next = position + way;
+	for (int round = 0; round < 3; ++round) { // al apartarlo una lo puede meter en otra
+		const Vec3 before = next;
+		visitBentWalls(maze, next, body, [&](const WallLine& line) {
+			const Vec3 aside = next - line.nearestTo(next);
+			const double gap = length(aside);
+			if (gap < body.side && gap > 1e-6) {
+				next = next + aside * ((body.side + 1e-6) / gap - 1);
+			}
+			return false;
+		});
+		if (next == before) {
+			break;
+		}
+	}
+	if (hitsWall(maze, next, body)) {
+		return false;
+	}
+	position = next;
+	return true;
+}
+
+} // namespace
+
 // Mueve primero en x, luego en y y luego en z. Así, al rozar una pared, el jugador resbala por ella
 // en vez de quedarse clavado.
 Vec3 moveBody(const Maze& maze, const Vec3& position, const Vec3& delta, const Body& body) {
@@ -586,8 +691,9 @@ Vec3 moveBody(const Maze& maze, const Vec3& position, const Vec3& delta, const B
 	const double longest = std::max({std::abs(delta[0]), std::abs(delta[1]), std::abs(delta[2])});
 	const int steps = std::max(1, static_cast<int>(std::ceil(longest / body.side)));
 	for (int step = 0; step < steps; ++step) {
+		const bool hasSlid = !maze.bends.empty() && (delta[0] != 0 || delta[2] != 0) && slide(maze, result, Vec3{delta[0], 0, delta[2]} * (1.0 / steps), body);
 		for (int axis = 0; axis < 3; ++axis) {
-			double amount = delta[axis] / steps;
+			double amount = hasSlid && axis != 1 ? 0 : delta[axis] / steps;
 			// Si no cabe, se prueba con la mitad, y así hasta quedar casi pegado a la pared.
 			for (int attempt = 0; attempt < 6 && amount != 0; ++attempt) {
 				Vec3 candidate = result;

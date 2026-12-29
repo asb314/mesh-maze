@@ -4,6 +4,8 @@
 
 #include <SDL3_ttf/SDL_ttf.h>
 
+#include <array>
+#include <functional>
 #include <map>
 #include <string>
 #include <utility>
@@ -43,8 +45,15 @@ public:
 	float scale() const { return m_scale; } // píxeles por unidad
 
 	void fillRect(const Rect& rect, const Rgba& color, float radius = 0);
+	// Mientras haya uno puesto, cada rectángulo se dibuja con sus puntos donde él diga (los círculos, enteros, con su centro). Vacío, lo quita.
+	using Warp = std::function<std::array<float, 2>(float, float)>;
+	void setWarp(const Warp& warp) { m_warp = warp; }
 	// Una punta de flecha: su centro, lo que hay de él a la punta, y hacia dónde señala, que mide uno en total.
 	void fillArrow(float x, float y, float size, float aimX, float aimY, const Rgba& color);
+	// Una figura de cuatro lados, sin entrantes: sus puntos, en orden, dando la vuelta.
+	void fillQuad(std::array<std::array<float, 2>, 4> points, const Rgba& color);
+	// Una barra de un punto a otro, así de gruesa. Se alarga `extra` por cada punta.
+	void fillBar(const std::array<float, 2>& from, const std::array<float, 2>& to, float thickness, const Rgba& color, float extra = 0);
 	// Un triángulo de lados iguales, con la punta hacia arriba: su centro, y lo que hay de él a cada punta.
 	void fillTriangle(float x, float y, float size, const Rgba& color);
 	// La careta antigás, vista desde dentro. `share` es cuánto la lleva puesta, de 0 a 1.
@@ -70,6 +79,7 @@ private:
 	void clearImages();
 	void clearFonts();
 
+	Warp m_warp;
 	ShaderProgram m_program;
 	ShaderProgram m_maskProgram;
 	GLuint m_array = 0;

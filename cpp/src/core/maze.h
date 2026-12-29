@@ -25,6 +25,30 @@ inline int oppositeOf(int direction) {
 	return direction ^ 1;
 }
 
+inline constexpr int kSideWays[] = {East, West, South, North}; // las que no suben ni bajan
+
+// Lo que se aparta de su sitio una esquina de la cuadrícula, en pasos de kBendStep (bent_wall.h).
+struct Bend {
+	std::int8_t x = 0;
+	std::int8_t z = 0;
+
+	bool operator==(const Bend&) const = default;
+};
+inline constexpr double kBendStep = 0.025;
+// Como mucho, 0,3 celdas hacia cada lado: así nunca llega a la cruz por la que se anda, del medio de una celda al de sus pasos.
+inline constexpr int kMostBend = 12;
+
+// Por dónde va una pared, vista desde arriba: de la esquina de menor coordenada a la otra. A la altura del suelo de su planta.
+struct WallLine {
+	Vec3 from;
+	Vec3 to;
+
+	double span() const { return length(to - from); }
+	Vec3 way() const { return (to - from) * (1 / span()); }
+	Vec3 nearestTo(const Vec3& point) const; // el punto de ella que está más cerca, a su misma altura
+	double distanceTo(const Vec3& point) const; // sin contar la altura
+};
+
 // Un laberinto. No tiene por qué ser un cubo: con una sola planta es uno en 2D.
 struct Maze {
 	// Si conviene entrar ahora en una celda con una prensa (crusher.h).
@@ -63,6 +87,9 @@ struct Maze {
 	std::vector<bool> ramps;
 	// Lo que se eleva el suelo de cada una, en escalones de kRaiseStep (raised_floor.h). Vacío, si todos están abajo.
 	std::vector<std::uint8_t> raises;
+	// Lo que se aparta de su sitio cada esquina de la cuadrícula, la misma en todas las plantas: con ellas las paredes van en cualquier ángulo
+	// (bent_wall.h). Son size[0] + 1 por fila. Vacío, si todas están en el suyo, que es lo normal.
+	std::vector<Bend> bends;
 	// Las plataformas de los montacargas, que se mueven. Para quien anda son un suelo más, y tapan la vista y los disparos.
 	struct Platform {
 		int cell = 0;	   // una de las de su hueco
@@ -80,7 +107,10 @@ struct Maze {
 
 	int cellCount() const { return static_cast<int>(links.size()); }
 	int indexOf(const Cell& cell) const { return cell[0] + size[0] * (cell[1] + size[1] * cell[2]); }
+	// La celda de ese punto, o la más cercana si está fuera. Cuenta con las paredes torcidas.
 	int indexAt(const Vec3& position) const;
+	// Lo mismo, pero fuera del laberinto da una que no existe.
+	Cell placeOf(const Vec3& point) const;
 	Cell cellOf(int index) const { return {index % size[0], index / size[0] % size[1], index / (size[0] * size[1])}; }
 	int longestSide() const { return std::max({size[0], size[1], size[2]}); }
 
@@ -109,6 +139,20 @@ struct Maze {
 	bool hasStair(int index) const { return stairAt(index) >= 0; }
 	bool isRamp(int index) const { return !ramps.empty() && ramps[index]; }
 	bool isStairwell(int index) const { return !stairs.empty() && neighborOf(index, Down) >= 0 && hasStair(neighborOf(index, Down)); }
+	Bend bendAt(int x, int z) const { return bends.empty() ? Bend{} : bends[x + (size[0] + 1) * z]; }
+	Vec3 cornerAt(int x, int z) const; // dónde está esa esquina
+	bool isBentWall(int index, int direction) const; // alguna de sus dos esquinas no está en su sitio
+	bool isBentCell(int index) const; // o alguna de las cuatro de la celda
+	// Cuántas veces `way` hay que andar desde ese punto de la celda hasta salir por ese lado. Infinitas, si no va hacia él.
+	double reachTo(int index, int direction, const Vec3& from, const Vec3& way) const;
+	WallLine lineOf(int index, int direction) const; // la pared de ese lado, que no puede ser el suelo o el techo
+	// Un punto junto a una pared: a lo largo de ella, contando desde su medio, a qué altura y cuánto se separa hacia dentro de la celda.
+	Vec3 pointOnWall(int index, int direction, double along, double height, double out) const;
+	// A dónde va a parar un punto de la cuadrícula recta, y al revés. Lo que está junto a una pared, sigue junto a ella.
+	Vec3 bent(const Vec3& point) const;
+	Vec3 unbent(const Vec3& point) const;
+	// ¿Llega a esa columna de celdas algo así de ancho que está en ese punto?
+	bool touches(int column, int row, const Vec3& point, double side) const;
 	// Hacia dónde sube la escalera de la que es parte, o -1. También la celda de encima, que es su hueco.
 	int flightAt(int index) const { return isStairwell(index) ? stairAt(neighborOf(index, Down)) : stairAt(index); }
 	bool isInStair(int index) const { return flightAt(index) >= 0; }
@@ -203,6 +247,7 @@ struct Panel {
 	std::array<double, 2> to = {1, 1};
 	bool hasWindow = false; // entonces se dibuja lo que hay alrededor del hueco: cutPanel(panel, windowIn(panel))
 	double shift = 0;		// lo que se aparta de su plano: el techo de un pasadizo bajo no está entre dos plantas
+	int rim = -1;			// en una celda torcida, cuál de los cuatro trozos de suelo que hay entre las paredes y la trampilla (rimCorners)
 	int slope = -1;			// en una rampa, hacia dónde sube: es la propia cuesta o, si es una pared, su costado, que acaba en ella
 };
 
@@ -252,6 +297,8 @@ std::vector<int> findPath(const Maze& maze, int from, int to);
 // estorbarían. Las del inicio están siempre, y las de lo alto de una sala, también.
 std::vector<Panel> listWalls(const Maze& maze);
 std::vector<Panel> listHatchPanels(const Maze& maze);
+// Los puntos de uno de los trozos de una celda torcida (Panel::rim), con las medidas de Panel: dos esquinas de ella y, enfrente, las dos de la trampilla.
+std::array<std::array<double, 2>, 4> rimCorners(int rim);
 
 // ¿Choca la caja con alguna pared si los ojos están en `position`?
 bool hitsWall(const Maze& maze, const Vec3& position, const Body& body);

@@ -263,3 +263,17 @@ TEST_CASE("El vuelo guiado también se graba, y ocupa muy poco") {
 	CHECK(again.isFinished());
 	CHECK(again.seconds() == session.seconds());
 }
+
+TEST_CASE("Con las paredes torcidas, el vuelo guiado y la flecha también llevan a la salida") {
+	for (int number = 0; number < 6; ++number) {
+		CAPTURE(number);
+		Level level;
+		level.id = level.seed = "torcido" + std::to_string(number);
+		level.size = 5;
+		level.gravity = number % 2 == 0;
+		level.doors = 1;
+		level.bends = kMaxBends;
+		flyThrough(createBlueprint(level));
+		followArrow(createBlueprint(level));
+	}
+}

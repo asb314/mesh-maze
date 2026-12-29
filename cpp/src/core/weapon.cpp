@@ -47,8 +47,9 @@ Hit follow(const Maze& walls, bool gravity, const Vec3& from, const Vec3& aim, c
 		}
 		// Al salir de una celda tiene que haber paso, ventana o aire libre. Por las esquinas se cruzan dos a la vez: se miran de uno en uno.
 		const Vec3 next = point + aim * kStep;
+		const Cell place = walls.placeOf(next);
 		for (int axis = 0; axis < 3; ++axis) {
-			const int change = static_cast<int>(std::floor(next[axis])) - walls.cellOf(cell)[axis];
+			const int change = place[axis] - walls.cellOf(cell)[axis];
 			if (change == 0) {
 				continue;
 			}

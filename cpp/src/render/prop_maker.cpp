@@ -67,6 +67,11 @@ Frame frameOf(const Maze& maze, const Prop& prop) {
 	frame.origin[1] = cell[1] + raiseUnder(maze, prop) + (prop.kind == PropKind::Vine ? -kPropGap : kPropGap); // la enredadera cuelga del techo
 	frame.origin[axis] += signOf(prop.wall) * (0.5 + side * kPropGap);
 	frame.origin = frame.origin + frame.along * placeAlong(maze, prop);
+	if (maze.isBentWall(prop.cell, prop.wall)) { // se gira con su pared
+		frame.along = maze.lineOf(prop.cell, prop.wall).way();
+		frame.out = Vec3{frame.along[2], 0, -frame.along[0]} * (axis == 0 ? frame.out[0] : -frame.out[2]);
+		frame.origin = maze.pointOnWall(prop.cell, prop.wall, placeAlong(maze, prop), frame.origin[1] - cell[1], kPropGap);
+	}
 	return frame;
 }
 

@@ -6,6 +6,7 @@
 #include "core/random.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iterator>
 #include <utility>
@@ -55,6 +56,54 @@ double chanceIn(const Maze& layout, int cell) {
 // Los planos van en el centro de la pared; el resto, en una esquina.
 bool isCentered(PropKind kind) {
 	return kind == PropKind::Picture || kind == PropKind::Mirror || kind == PropKind::Shelf || kind == PropKind::Bed || kind == PropKind::Outlet || kind == PropKind::Banner || isLamp(kind) || isOutward(kind) || fixedWallOf(kind) >= 0;
+}
+
+// Lo que ocupa cada uno: hacia cada lado, a lo largo de su pared, y lo que se separa de ella.
+std::array<double, 2> spanOf(PropKind kind) {
+	switch (kind) {
+	case PropKind::Picture:
+		return {0.3, 0.04};
+	case PropKind::Banner:
+		return {0.22, 0.04};
+	case PropKind::Sconce:
+		return {0.08, 0.12};
+	case PropKind::Outlet:
+		return {0.1, 0.14};
+	case PropKind::Vine:
+		return {0.16, 0.06};
+	case PropKind::Shelf:
+		return {0.38, kPropDepth};
+	case PropKind::Bed:
+		return {0.48, 0.3};
+	default:
+		return {0.1, 0.2};
+	}
+}
+
+// En una celda torcida, ¿cabe sin meterse en otra pared? Un espejo, una proa o unas aspas necesitan la suya recta.
+bool fitsBentCell(const Maze& layout, const Prop& prop) {
+	if (!layout.isBentCell(prop.cell)) {
+		return true;
+	}
+	const auto isInCell = [&](const Vec3& point) { return layout.indexAt(point) == prop.cell; };
+	if (axisOf(prop.wall) == 1) {
+		const double reach = prop.kind == PropKind::Lamp ? 0.14 : prop.kind == PropKind::Mast ? 0.1 : prop.kind == PropKind::Drain ? 0.2 : prop.kind == PropKind::Puddle ? 0.34 : 0.42;
+		const Vec3 center = centerOf(layout.cellOf(prop.cell));
+		return isInCell(center + Vec3{reach, 0, reach}) && isInCell(center + Vec3{-reach, 0, reach}) && isInCell(center + Vec3{reach, 0, -reach}) && isInCell(center + Vec3{-reach, 0, -reach});
+	}
+	if (prop.kind == PropKind::Mirror || isOutward(prop.kind)) {
+		return !layout.isBentWall(prop.cell, prop.wall);
+	}
+	const auto [half, depth] = spanOf(prop.kind);
+	const double along = placeAlong(layout, prop);
+	for (const double side : {-half, half}) {
+		for (const double out : {0.02, depth}) {
+			if (!isInCell(layout.pointOnWall(prop.cell, prop.wall, along + side, 0.5, out))) {
+				return false;
+			}
+		}
+	}
+	return true;
 }
 
 // ¿Hay pared también al otro lado de su esquina?
@@ -114,7 +163,7 @@ std::vector<FragileProp> listFragile(const Maze& layout, const std::vector<Prop>
 		Vec3 position = centerOf(layout.cellOf(prop.cell));
 		position[axis] += signOf(prop.wall) * (0.5 - kPropDepth / 2);
 		position[axis == 0 ? 2 : 0] += placeAlong(layout, prop);
-		fragile.push_back({prop, position});
+		fragile.push_back({prop, layout.isBentWall(prop.cell, prop.wall) ? layout.pointOnWall(prop.cell, prop.wall, placeAlong(layout, prop), 0.5, kPropDepth / 2) : position});
 	}
 	return fragile;
 }
@@ -172,8 +221,8 @@ bool fitsProp(const Maze& layout, const Prop& prop, const std::vector<std::uint8
 	if (!airs.empty() && !isStanding && (airs[prop.cell] >> prop.wall & 1) != 0) {
 		return false;
 	}
-	if (layout.hasStair(prop.cell)) {
-		return false; // no hay sitio: lo ocupan los peldaños
+	if (layout.hasStair(prop.cell) || (!layout.bends.empty() && !fitsBentCell(layout, prop))) {
+		return false; // no hay sitio: lo ocupan los peldaños, o la pared está torcida
 	}
 	if (isOutward(prop.kind)) {
 		const int beyond = layout.neighborOf(prop.cell, prop.wall);
@@ -213,7 +262,8 @@ double placeAlong(const Maze& layout, const Prop& prop) {
 	const bool isNorthOrEast = prop.wall == North || prop.wall == East;
 	// Con escalera, que está al sureste, todas giran a la siguiente esquina.
 	const bool isHigh = layout.hasLink(prop.cell, Up) ? isNorthOrEast : !isNorthOrEast;
-	return isHigh ? kCornerSide : -kCornerSide;
+	const double side = layout.isBentWall(prop.cell, prop.wall) ? kCornerSide * layout.lineOf(prop.cell, prop.wall).span() : kCornerSide; // en una más corta, más cerca del medio
+	return isHigh ? side : -side;
 }
 
 int treeFor(Land land, int variant) {
@@ -342,7 +392,7 @@ void placeReflections(std::vector<Prop>& props, const Maze& layout, const std::v
 		// Como en placeFixtures, cada uno gasta los mismos números.
 		const bool isChosen = random.next() < kMirrorChance;
 		const int variant = random.below(kWallMirror);
-		if (isChosen && prop.kind == PropKind::Picture) {
+		if (isChosen && prop.kind == PropKind::Picture && !layout.isBentWall(prop.cell, prop.wall)) {
 			prop = {PropKind::Mirror, prop.cell, prop.wall, variant};
 		}
 		hasFloorProp[prop.cell] = hasFloorProp[prop.cell] || prop.wall == Down;

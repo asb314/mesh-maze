@@ -27,7 +27,7 @@ void Shape::append(const std::array<double, 3>& numbers) {
 
 void Shape::triangle(const std::array<Vec3, 3>& points, const std::array<Vec3, 3>& normals, const std::array<Color, 3>& colors) {
 	for (int i = 0; i < 3; ++i) {
-		append(m_frame.place(points[i]));
+		append(m_maze ? m_maze->bent(m_frame.place(points[i])) : m_frame.place(points[i]));
 		append(m_frame.turn(normals[i]));
 		append(colors[i]);
 		m_values.insert(m_values.end(), m_tail.begin(), m_tail.end());

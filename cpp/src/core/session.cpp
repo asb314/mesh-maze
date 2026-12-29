@@ -343,11 +343,7 @@ void Session::standAtStart() {
 }
 
 void Session::placeAt(const Vec3& position, const Look& look, bool hasLight) {
-	Cell cell;
-	for (int axis = 0; axis < 3; ++axis) {
-		cell[axis] = static_cast<int>(std::floor(position[axis]));
-	}
-	me().cell = m_maze.indexOf(cell);
+	me().cell = m_maze.indexAt(position);
 	me().position = me().previous = position;
 	me().look = look;
 	me().isFlashlightOn = hasLight;
@@ -2902,15 +2898,12 @@ void Session::push() {
 	}
 	// La primera pared de su celda a la que se llega yendo recto hacia donde mira. Mire arriba o abajo, da igual.
 	const Vec3 aim = basisOf({me().look.yaw, 0}).forward;
-	const Cell cell = m_maze.cellOf(me().cell);
 	double nearest = std::numeric_limits<double>::infinity();
 	int direction = East;
-	for (const int axis : {0, 2}) {
-		const double plane = cell[axis] + (aim[axis] > 0 ? 1 : 0);
-		const double range = std::abs(aim[axis]) < 1e-9 ? nearest : (plane - me().position[axis]) / aim[axis];
-		if (range < nearest) {
+	for (const int side : kSideWays) {
+		if (const double range = m_maze.reachTo(me().cell, side, me().position, aim); range < nearest) {
 			nearest = range;
-			direction = axis * 2 + (aim[axis] > 0 ? 0 : 1);
+			direction = side;
 		}
 	}
 	if (m_layout.hasLink(me().cell, direction)) {

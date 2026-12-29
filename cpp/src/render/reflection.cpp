@@ -87,6 +87,11 @@ Mirror pondIn(const Maze& layout, const std::vector<Water>& waters, int cell, do
 	mirror.isWater = true;
 	mirror.isPond = true;
 	mirror.isToxic = isToxic(waters[cell]);
+	for (std::size_t i = 0; i < mirror.bends.size(); ++i) {
+		const Cell place = layout.cellOf(cell);
+		const Bend bend = layout.bendAt(place[0] + static_cast<int>(i % 2), place[2] + static_cast<int>(i / 2));
+		mirror.bends[i] = {bend.x * kBendStep, 0, bend.z * kBendStep};
+	}
 	constexpr int kSides[] = {East, West, South, North};
 	for (std::size_t i = 0; i < mirror.shores.size(); ++i) {
 		mirror.shores[i] = layout.hasLink(cell, kSides[i]) && waters[layout.neighborOf(cell, kSides[i])] != waters[cell];
@@ -98,6 +103,9 @@ Vec3 pointOn(const Mirror& mirror, double along, double across) {
 	Vec3 point = mirror.center;
 	point[mirror.axis == 0 ? 2 : 0] += along * mirror.halfAlong;
 	point[mirror.axis == 1 ? 2 : 1] += across * mirror.halfAcross;
+	for (std::size_t i = 0; i < mirror.bends.size(); ++i) {
+		point = point + mirror.bends[i] * ((i % 2 == 1 ? 1 + along : 1 - along) * (i / 2 == 1 ? 1 + across : 1 - across) / 4);
+	}
 	return point;
 }
 

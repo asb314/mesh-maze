@@ -21,7 +21,8 @@ Vec3 gateOf(const Maze& maze, bool gravity, int cell, int next, const Vec3& posi
 	const Vec3 step = centerOf(maze.cellOf(next)) - center;
 	if (!gravity || step[1] == 0) {
 		const Vec3 side = step[1] == 0 ? Vec3{-step[2], 0, step[0]} : Vec3{1, 0, 0};
-		return center + step * 0.55 + side * lane;
+		const bool isBent = step[1] == 0 && (maze.isBentCell(cell) || maze.isBentCell(next)); // con las esquinas apartadas, la puerta puede estar más allá
+		return center + step * (isBent ? 0.55 + kMostBend * kBendStep : 0.55) + side * lane;
 	}
 	const int stair = step[1] > 0 ? cell : next;
 	if (maze.hasStair(stair)) { // por los peldaños, hasta un poco más allá de la mitad

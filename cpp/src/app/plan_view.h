@@ -42,6 +42,9 @@ public:
 		std::vector<CharacterPlan> characters; // los personajes, igual que los objetos
 		bool areCharactersBright = false;
 		bool areSignsBright = false;
+		bool areCornersShown = false;			   // las esquinas movidas, con un punto
+		std::optional<std::array<int, 2>> corner; // la que se señala
+		std::optional<WallLine> guide;			   // la línea que las va a poner en fila
 		bool areTriggersBright = false; // solo entonces se ven los hilos
 		int triggerCell = -1;			// el que se está poniendo: dónde salta, y de qué color es
 		Rgba triggerColor = {1, 1, 1};
@@ -62,9 +65,17 @@ public:
 	// como lados de la celda.
 	Spot spotAt(float x, float y, const Maze& maze, int floor, bool withHatches) const;
 
+	// Lo mismo, con el punto exacto. Vale también un poco más allá del borde.
+	Spot pointAt(float x, float y, const Maze& maze, int floor) const;
+
 	void draw(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
 
 private:
+	std::array<float, 2> placeOf(const Vec3& point) const; // dónde cae en la pantalla un punto, que va en celdas
+	void fillCell(Canvas& canvas, const Maze& maze, const Cell& cell, const Rgba& color) const; // entera, sea recta o torcida
+	void fillWall(Canvas& canvas, const Maze& maze, const Cell& cell, int direction, float length, float thickness, const Rgba& color) const;
+	void bendCell(Canvas& canvas, const Maze& maze, const Cell& cell) const; // lo que se dibuje después se tuerce como ella
+	void drawCorners(Canvas& canvas, const Maze& maze, const Marks& marks) const;
 	Rect rectOf(const Cell& cell) const;
 	Rect sideOf(const Cell& cell, int direction, float length, float thickness) const;
 	void drawWalls(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;

@@ -45,6 +45,7 @@ cpp/
 | `barrel.h` | `Barrel`: un barril que explota durante la partida, a qué celdas llega (`listBlastCells`), en qué esquina se pone (`standInCorner`, que también usan las palancas), y cómo se reparten solos, con la pared agrietada que tiran (`placeBarrels`) |
 | `raised_floor.h` | los suelos elevados, de uno o dos escalones: dónde caben (`fitsRaise`), cómo se ponen (`setRaise`) y lo que se dibuja (`listRaisePanels`) |
 | `ceiling_shape.h` | los techos con vigas, arcos o bóveda (`Blueprint::ceilings`), que solo adornan: dónde caben (`fitsCeilingShape`) y, en `CeilingPlan`, hacia dónde cruzan, dónde va cada arco (`listArches`) y qué altura tienen en cada punto |
+| `bent_wall.h` | las paredes torcidas (`Maze::bends`): a dónde puede ir cada esquina de la cuadrícula (`fitsBend`), y cómo se redondea una sala (`roundRoom`), se endereza un zigzag (`alignCorners`) o se tuercen al azar (`bendWalls`). También, dónde queda cada pared (`Maze::lineOf`) y en qué celda se está (`Maze::placeOf`) |
 | `low_wall.h` | los muros bajos: dónde caben (`fitsLowWall`) y si tapan a quien se agacha detrás (`isBehindLowWall`) |
 | `window.h` | `Window`: una ventana durante la partida, qué cielo se ve por ella (`skyOf`), dónde caben y cómo se reparten solas (`placeWindows`) |
 | `trap.h` | `Trap` y `Volley`: un lanzaclavos durante la partida y una salva suya, por dónde pasa (`listTrapLine`), dónde caben y cómo se reparten solos (`placeTraps`). Los mueve `Session::stepTraps` |

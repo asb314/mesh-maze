@@ -150,6 +150,7 @@ public:
 	// luz que le llega, y `glows`, las lámparas que tiene. Las puertas secretas son paredes como las demás, pero van al
 	// final: se dibujan aparte, porque se mueven (ver Scene::secrets). Las que tienen ventana llevan su hueco.
 	void setPanels(
+		const Maze& layout,
 		const std::vector<Panel>& panels,
 		const std::vector<PanelLook>& looks,
 		const std::vector<PanelLight>& lights,
