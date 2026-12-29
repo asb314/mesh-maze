@@ -193,6 +193,7 @@ void NoticeBoard::start() {
 	m_hoistLeft = kTipSeconds;
 	m_raftLeft = kTipSeconds;
 	m_cameraLeft = kTipSeconds;
+	m_hiddenLeft = kTipSeconds;
 	m_cableLeft = kTipSeconds;
 	m_broodLeft = kTipSeconds;
 	m_gasLeft = kTipSeconds;
@@ -292,6 +293,13 @@ void NoticeBoard::showScared() {
 	m_itemLeft = 0;
 }
 
+void NoticeBoard::showBystander(bool isKilled) {
+	(isKilled ? m_killedLeft : m_huntLeft) = kSecretSeconds;
+	if (isKilled) {
+		m_huntLeft = 0;
+	}
+}
+
 void NoticeBoard::showCamera(bool isAlarm) {
 	(isAlarm ? m_alarmLeft : m_spottedLeft) = kHurtSeconds;
 }
@@ -348,6 +356,9 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	}
 	if (m_tipLeft <= 0 && session.isByRaft()) {
 		m_raftLeft -= seconds;
+	}
+	if (m_tipLeft <= 0 && session.isByBystander()) {
+		m_hiddenLeft -= seconds;
 	}
 	if (m_tipLeft <= 0 && session.isByCamera()) {
 		m_cameraLeft -= seconds;
@@ -422,6 +433,8 @@ void NoticeBoard::update(double seconds, const Session& session) {
 	m_teleportLeft -= seconds;
 	m_newsLeft -= seconds;
 	m_scaredLeft -= seconds;
+	m_huntLeft -= seconds;
+	m_killedLeft -= seconds;
 	m_spottedLeft -= seconds;
 	m_alarmLeft -= seconds;
 	m_speechLeft -= seconds;
@@ -433,7 +446,7 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		drawNotice(canvas, names.fill(text), kTop - lift, fade(left));
 	};
 	if (m_speechLeft > 0) {
-		const std::string speaker = speakerOf(m_phrase) == Speaker::Friend ? tr("Friend") : speakerOf(m_phrase) == Speaker::Survivor ? tr("Trapped person") : nameCharacter(CharacterKind::Explorer);
+		const std::string speaker = speakerOf(m_phrase) == Speaker::Friend ? tr("Friend") : speakerOf(m_phrase) == Speaker::Survivor ? tr("Trapped person") : speakerOf(m_phrase) == Speaker::Bystander ? tr("Innocent person") : nameCharacter(CharacterKind::Explorer);
 		drawNotice(canvas, speaker + ": " + phraseText(m_phrase), kSpeechTop - lift, fade(m_speechLeft));
 	}
 	// La pantalla se tiñe de rojo y se aclara en menos de un segundo.
@@ -479,6 +492,10 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("A secret is revealed! {} of {}", session.foundSecrets(), session.secretCount()), m_secretLeft);
 	} else if (m_scaredLeft > 0) {
 		show(tr("A guard has scared one of them! They won't move from there: go back for them"), m_scaredLeft);
+	} else if (m_killedLeft > 0) {
+		show(tr("An innocent person has died. Still alive: {} of {}", session.safeCount(), session.bystanders().size()), m_killedLeft);
+	} else if (m_huntLeft > 0) {
+		show(tr("A guard is after an innocent person! Shoot it, or make it come for you"), m_huntLeft);
 	} else if (m_itemLeft > 0 && m_item == ItemKind::Survivor && !session.needsRescue()) {
 		show(tr("Everybody is with you: the exit is open"), m_itemLeft);
 	} else if (m_itemLeft > 0) {
@@ -552,6 +569,8 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 		show(tr("A low passage · Hold {down} to crouch and go in"), m_lowLeft);
 	} else if (m_platformLeft > 0 && session.isByPlatform()) {
 		show(tr("A platform · {up}: jump, and you will get onto it"), m_platformLeft);
+	} else if (m_hiddenLeft > 0 && session.isByBystander()) {
+		show(tr("Someone innocent is hiding here. If a guard sees them, it kills them: keep it away"), m_hiddenLeft);
 	} else if (m_cameraLeft > 0 && session.isByCamera()) {
 		show(tr("A camera: it sees where its lights run. Cross when it turns, or shoot it down"), m_cameraLeft);
 	} else if (m_cableLeft > 0 && session.isByCable()) {

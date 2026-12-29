@@ -8,6 +8,7 @@ add_part(mesh_maze_core
 	blueprint.cpp
 	blueprint_check.cpp
 	blueprint_text.cpp
+	bystander.cpp
 	cable.cpp
 	ceiling_shape.cpp
 	cell_height.cpp

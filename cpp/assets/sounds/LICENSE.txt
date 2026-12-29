@@ -9,7 +9,8 @@ with Piper (https://github.com/OHF-Voice/piper1-gpl) and these voices, all of th
 	es_friend_*    es_ES-davefx   CC0            https://github.com/OHF-Voice/voice-datasets
 	es_explorer_*  es_MX-ald      Unlicense      https://huggingface.co/datasets/rmcpantoja/Ald_Mexican_Spanish_speech_dataset
 
-en_survivor_* and es_survivor_* use the voices of the friend, but higher.
+en_survivor_* and es_survivor_* use the voices of the friend, but higher; en_bystander_* and es_bystander_*, those of the
+explorers, also higher.
 
 2. What breaks (glass_break, vase_break, wall_fall and wood_break) comes from "75 CC0 breaking / falling / hit sfx", by
 rubberduck, under CC0: https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx

@@ -34,6 +34,8 @@ SPEAKERS = {
 	("es", "explorer"): ("es_MX-ald-medium", 0.95, 1),
 	("en", "survivor"): ("en_US-joe-medium", 1.2, 1.22),
 	("es", "survivor"): ("es_ES-davefx-medium", 1.1, 1.2),
+	("en", "bystander"): ("en_US-john-medium", 0.9, 1.18),
+	("es", "bystander"): ("es_MX-ald-medium", 0.9, 1.18),
 }
 # Fichero de salida: el de Freedoom y a qué velocidad se toca: con más de 1, más agudo y más corto.
 CRIES = {
@@ -47,7 +49,7 @@ CRIES = {
 	"colossus_sight": ("dscybsit", 1), "colossus_idle": ("dsdmact", 0.6), "colossus_pain": ("dsdmpain", 0.6), "colossus_death": ("dscybdth", 1.1),
 	"wraith_sight": ("dskntsit", 0.8), "wraith_idle": ("dsvilact", 1), "wraith_pain": ("dspopain", 0.65), "wraith_death": ("dspedth", 0.9),
 	"flyer_sight": ("dspesit", 1), "flyer_idle": ("dsdmact", 1.3), "flyer_pain": ("dspepain", 1), "flyer_death": ("dspedth", 1.25),
-	"player_hurt": ("dsplpain", 1), "player_caught": ("dspldeth", 1),
+	"player_hurt": ("dsplpain", 1), "player_caught": ("dspldeth", 1), "bystander_death": ("dspldeth", 1.18),
 }
 # Lo mismo con el ruido de las cosas, más lo fuerte que suena cada uno. Un nombre repetido se toca varias veces seguidas.
 NOISES = {

@@ -2,6 +2,7 @@
 
 #include "core/barrel.h"
 #include "core/blueprint.h"
+#include "core/bystander.h"
 #include "core/cable.h"
 #include "core/character.h"
 #include "core/cheats.h"
@@ -254,6 +255,10 @@ public:
 	const std::vector<Survivor>& survivors() const { return m_survivors; }
 	int missingCount() const { return static_cast<int>(std::count_if(m_survivors.begin(), m_survivors.end(), [](const Survivor& survivor) { return !survivor.isFollowing(); })); }
 	bool needsRescue() const { return missingCount() > 0; }
+	// Las personas inocentes, y cuántas siguen vivas.
+	const std::vector<Bystander>& bystanders() const { return m_bystanders; }
+	int safeCount() const { return static_cast<int>(std::count_if(m_bystanders.begin(), m_bystanders.end(), [](const Bystander& person) { return person.isAlive(); })); }
+	bool isByBystander() const; // tiene cerca a una, escondida
 	// A dónde hay que ir: a por la persona que falte, al ídolo o a la salida.
 	int goal() const { return needsRescue() ? me().rescue : needsIdol() ? m_idol : m_maze.exit; }
 	// Los segundos que le quedan de un poder, o 0.
@@ -564,6 +569,11 @@ private:
 	void stepFriend(double seconds);
 	void stepSurvivors(double seconds);
 	std::vector<int> listMissing() const;
+	void stepBystanders(double seconds);
+	void hunt(std::size_t number);
+	int sightOf(const Guard& guard, const Bystander& person) const;
+	void warn(Bystander& person);
+	void kill(Bystander& person);
 	void chooseRescue();
 	Light lightHere() const { return m_lights[me().cell]; }
 
@@ -635,6 +645,9 @@ private:
 	std::optional<Friend> m_friend;
 	int m_friendLeader = 0; // a quién acompaña
 	std::vector<Survivor> m_survivors;
+	std::vector<Bystander> m_bystanders;
+	std::vector<int> m_quarries; // a cuál de ellas persigue cada vigilante, o -1, y en qué celda la ha visto por última vez
+	std::vector<int> m_quarryCells;
 	int m_timesCaught = 0;
 	bool m_wasSeen = false; // y esto, para los retos
 	bool m_wasHurt = false;

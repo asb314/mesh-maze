@@ -624,6 +624,9 @@ void App::buildFreeMazeMenu() {
 		{tr("People to rescue"), {}, std::to_string(level.survivors), apply([](Level& l, int step) {
 			 l.survivors = std::clamp(l.survivors + step, 0, kMaxSurvivors);
 		 })},
+		{tr("Innocent people"), {}, std::to_string(level.bystanders), apply([](Level& l, int step) {
+			 l.bystanders = std::clamp(l.bystanders + step, 0, kMaxBystanders);
+		 })},
 		{tr("Idol and escape"), {}, yesOrNo(level.hasIdol), apply([](Level& l, int) { l.hasIdol = !l.hasIdol; })},
 	};
 	if (m_progress.difficulty == Difficulty::Custom) {
@@ -1160,7 +1163,7 @@ void App::drawWon() {
 	}
 	drawChallenges(y + 6);
 	y += 38;
-	// Los secretos y los vigilantes caídos no dan estrella: se cuentan, como al acabar un nivel de DOOM.
+	// Los secretos, los vigilantes caídos y las personas a salvo no dan estrella: se cuentan, como al acabar un nivel de DOOM.
 	std::string count;
 	bool isAll = true;
 	const auto addCount = [&](const std::string& text, int done, std::size_t total) {
@@ -1172,6 +1175,9 @@ void App::drawWon() {
 	}
 	if (const std::size_t guards = session.guards().size(); guards > 0 && (session.blueprint().hasWeapons() || session.killCount() > 0)) {
 		addCount(tr("Guards down: {} of {}", session.killCount(), guards), session.killCount(), guards);
+	}
+	if (const std::size_t people = session.bystanders().size(); people > 0) {
+		addCount(tr("Innocent people safe: {} of {}", session.safeCount(), people), session.safeCount(), people);
 	}
 	if (session.blueprint().secretExit >= 0 && !session.hasTakenSecretExit()) { // si nadie lo dijera, casi nadie la buscaría
 		count += (count.empty() ? "" : " · ") + std::string(tr("There is another exit"));

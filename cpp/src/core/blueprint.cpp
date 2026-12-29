@@ -4,6 +4,7 @@
 #include "core/barrel.h"
 #include "core/bent_wall.h"
 #include "core/blueprint_text.h"
+#include "core/bystander.h"
 #include "core/cable.h"
 #include "core/cell_height.h"
 #include "core/cell_layers.h"
@@ -340,6 +341,10 @@ bool Blueprint::hasToxicWater() const {
 	return std::any_of(waters.begin(), waters.end(), isToxic);
 }
 
+int Blueprint::bystanderCount() const {
+	return static_cast<int>(std::count_if(items.begin(), items.end(), [](const ItemPlan& item) { return item.kind == ItemKind::Bystander; }));
+}
+
 std::vector<int> Blueprint::survivorCells() const {
 	std::vector<int> cells;
 	for (const ItemPlan& item : items) {
@@ -648,6 +653,7 @@ Blueprint createBlueprint(const Level& level) {
 	placeHeights(blueprint, level.heights, level.seed);
 	bendWalls(blueprint, level.bends, level.seed);
 	placeGrenades(blueprint, level.grenades);
+	placeBystanders(blueprint, level.bystanders);
 	return blueprint;
 }
 

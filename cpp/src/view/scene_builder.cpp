@@ -154,6 +154,16 @@ void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time, d
 		scene.addLine(base + Vec3{0, 0.03, 0}, base + Vec3{0, -0.08, 0}, color, 5);
 		return;
 	}
+	if (kind == ItemKind::Bystander) { // agachada, con los brazos por encima de las rodillas
+		const Vec3 front = {std::cos(time), 0, std::sin(time)};
+		scene.addRing(base + Vec3{0, 0.02, 0}, front * 0.06, {0, 0.06, 0}, color, 4);
+		const Vec3 body[] = {base + Vec3{0, -0.04, 0}, base + front * -0.05 + Vec3{0, -0.2, 0}, base + front * 0.1 + Vec3{0, -0.09, 0}, base + front * 0.08 + Vec3{0, -0.21, 0}};
+		for (std::size_t i = 1; i < std::size(body); ++i) {
+			scene.addLine(body[i - 1], body[i], color, 5);
+		}
+		scene.addLine(body[0], body[2], color, 5);
+		return;
+	}
 	if (kind == ItemKind::Camera) { // en el techo, con lo que ve desde ahí
 		const Vec3 top = center + Vec3{0, 0.36, 0};
 		scene.addCube(top, 0.07, time, color, 4);
@@ -731,6 +741,17 @@ void addFigures(Scene& scene, const Session& session, double blend, double time)
 			.stance = stance,
 			.isGesturing = survivor.isScared(),
 			.light = std::max(roomLightAt(session, stance.position), 0.3), // llevan una luz en el casco
+		});
+	}
+	for (const Bystander& person : session.bystanders()) {
+		const Stance stance = person.stanceAt(blend);
+		scene.figures.push_back({
+			.kind = FigureKind::Bystander,
+			.isFloating = !session.hasGravity(),
+			.stance = stance,
+			.isGesturing = person.isCrouched(),
+			.light = std::max(roomLightAt(session, stance.position), 0.08), // casi no se la ve: está escondida
+			.age = person.isAlive() ? -1 : person.secondsDead(),
 		});
 	}
 	constexpr FigureKind kKinds[] = {FigureKind::Explorer, FigureKind::Robot, FigureKind::Critter}; // en el orden de CharacterKind
@@ -2081,6 +2102,11 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 	for (const Survivor& survivor : session.survivors()) {
 		if (!survivor.isFollowing() && isShown(maze.indexAt(survivor.position()))) {
 			addItemMark(scene, survivor.position(), ItemKind::Survivor, time);
+		}
+	}
+	for (const Bystander& person : session.bystanders()) {
+		if (person.isAlive() && isShown(person.cell())) {
+			addItemMark(scene, person.position(), ItemKind::Bystander, time);
 		}
 	}
 	for (const SecurityCamera& camera : session.cameras()) {

@@ -114,6 +114,13 @@ void drawItemIcon(Canvas& canvas, float x, float y, ItemKind kind, const Rgba& c
 		fill(23, -12, 4, 15, 2);
 		fill(3, 0, 24, 4, 2);
 		break;
+	case ItemKind::Bystander: // agachada, abrazándose las rodillas
+		fill(7, -9, 9, 9, 4.5f);
+		fill(4, 0, 9, 12, 4);
+		fill(11, 3, 12, 4, 2);
+		fill(18, 3, 5, 9, 2);
+		fill(9, 9, 16, 3, 1);
+		break;
 	case ItemKind::Camera: // el soporte, el cuerpo y el objetivo
 		fill(11, -13, 5, 7, 0);
 		fill(2, -7, 20, 13, 3);

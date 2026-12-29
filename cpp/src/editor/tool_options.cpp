@@ -102,6 +102,7 @@ std::vector<ToolOption> listItems() {
 		{nameWeapon(Weapon::Rifle), tr("Click: a precision rifle with a telescopic sight, for who is far away. Very loud · Right button: remove")},
 		{tr("Grenades"), tr("Click: two grenades. They bounce, and go off after two seconds or against someone. They bring down cracked walls · Right button: remove")},
 		{tr("Smoke bombs"), tr("Click: two smoke bombs. For ten seconds, nobody sees far through the smoke · Right button: remove")},
+		{tr("Innocent person"), tr("Click: someone who hides here from the guards. One who sees them kills them, unless the player draws it away · Right button: remove")},
 	};
 	static_assert(std::size(texts) == kItemKindCount);
 	std::vector<ToolOption> options = {{kNoItem, tr("Crystal"), palette::kCyan}};

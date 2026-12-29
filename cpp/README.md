@@ -284,7 +284,7 @@ one is built around one idea:
 | L9M01 · The bunker | the exit is in a locked hut that you see from the start, and it opens from the control room, two floors down. You get in through the ventilation, and [crawl](#crouching-and-low-passages) through the ducts, where the guards don't fit; the spider does |
 | L9M02 · The building site | the stairs end on the third floor: from there on, you need the [freight lift](#freight-lifts), and [falling hurts](#dangerous-falls). The key to the crane, where the exit is, is in the office on the fourth |
 | L9M03 · The oil rig | the rig stands in the sea and has no stairs down to it: you dive and come up through the pool in the middle. The key is on top of the derrick, and a [freight lift](#freight-lifts) goes up to it. [Falling](#dangerous-falls) on the deck hurts |
-| L9M04 · The subway | a train at each platform: you crawl under the first and walk through the second. A lever by the way out opens the gate between the two halls, so you can go back for the crystals |
+| L9M04 · The subway | a train at each platform: you crawl under the first and walk through the second. A lever by the way out opens the gate between the two halls, so you can go back for the crystals. Two [people](#innocent-people) are hiding on the ground floor |
 | L9M05 · The amusement park | at night. A [wraith](#wraiths) lives in the house of mirrors, with the key of the ghost train; the lever is at the top of the big wheel, and a [teleporter](#teleporters) joins the two halves of the ride |
 | L9M06 · The power station | [broken cables](#broken-cables) over a flooded floor: you cross right after the shock. One lever opens the control room, and the one in there, the yard you leave through |
 | L9M07 · The burning tower | nobody is after you, but there is [fire](#burning-floor) on almost every floor and smoke on one. Three [people](#people-to-rescue) wait for you, and the last floor is reached only by the freight lift |
@@ -297,8 +297,8 @@ one is built around one idea:
 | L10M04 · The city museum | the [idol](#the-idol-and-the-escape) is on a [platform](#steps-and-platforms): you jump onto it. When you take it, the alarm goes off and [walls come down](#triggers) in the entrance and on the way to the stairs. There is another way out, over the roof, and you can get it ready before you touch anything |
 | L10M05 · The ocean liner | the sea comes in from the bottom of the ship and [rises](#triggers), 20 seconds for each deck. The watertight doors close in front of you, so you go around, wade, and in the end swim |
 | L10M06 · The flooded mine | the key is at the bottom of a mine full of water. Two pumps [make it go down](#triggers), each with its lever, and open the way to the next. When you take the key, they stop, and the water comes back |
-| L10M07 · The theater | the exit is on the other side of the [stage](#steps-and-platforms), which has a step at each end. The [spotlights](#triggers) come on where you are and go off behind you, with a [shooter](#shooters-and-hunters) among the seats: [crouch behind them](#low-walls). The key is under the stage, and so is a [wraith](#wraiths). From the [balcony](#tall-rooms) you see it all |
-| L10M08 · The hospital | closed for years, and at night. Each thing you take turns the lights off in a part of it, and there is somebody in there. The last lever, in the basement, starts the generator: the lights flicker, and the mortuary opens |
+| L10M07 · The theater | the exit is on the other side of the [stage](#steps-and-platforms), which has a step at each end. The [spotlights](#triggers) come on where you are and go off behind you, with a [shooter](#shooters-and-hunters) among the seats: [crouch behind them](#low-walls). The key is under the stage, and so is a [wraith](#wraiths). From the [balcony](#tall-rooms) you see it all. Somebody [hides](#innocent-people) at the back of the stage, and somebody else under it |
+| L10M08 · The hospital | closed for years, and at night. Each thing you take turns the lights off in a part of it, and there is somebody in there. The last lever, in the basement, starts the generator: the lights flicker, and the mortuary opens. Three [people](#innocent-people) are hiding on the ground floor |
 | L10M09 · The space station | [outer space](#outdoors), without gravity. A shower of meteors closes the way to the engines, so you go around on the outside, along the hull. When the pod has power there is a short way back, and somebody comes through it |
 | L10M10 · The fortress | the end of the campaign, with a bit of everything: the gate closes behind you, a pump [empties](#triggers) the cistern where the key is, and [the colossus](#the-colossus) waits at the bottom of a pit. You leave through a [low passage](#crouching-and-low-passages) that it does not fit in, and from the other side you can flood the pit |
 
@@ -327,7 +327,7 @@ many pairs of [teleporters](#teleporters), how many cells with a [burning floor]
 hunters](#shooters-and-hunters) or [fly](#flyers), whether you have to escape with the [idol](#the-idol-and-the-escape) or find some
 [powers](#powers) or [medikits and the like](#medikits-armor-and-strength), and whether someone waits for you in an
 [ambush](#ambushes). In half of the hard and extreme ones, the guards are [clever](#clever-guards), in some of them [falling hurts](#dangerous-falls), and sometimes a
-[friend](#a-friend) waits for you, or there are [people to rescue](#people-to-rescue). With "Custom" you choose everything by hand, from size 3 to 12.
+[friend](#a-friend) waits for you, or there are [people to rescue](#people-to-rescue) or [innocent people](#innocent-people) in hiding. With "Custom" you choose everything by hand, from size 3 to 12.
 
 The difficulties are in `src/core/difficulty.cpp`.
 
@@ -595,7 +595,7 @@ the maze is 2D.
 | `1` | Passages | dragging opens a corridor; a click next to a wall removes it or puts it back | dragging closes it |
 | `2` | Ways up, floor | opens the way to the floor above, with a ladder, a lift, [stairs, a ramp](#stairs-and-ramps) or a [freight lift](#freight-lifts); or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers) or lowers it, for a [low passage](#crouching-and-low-passages); or puts a [moving platform](#moving-platforms) over the fire or the water; or makes the room below a [tall one](#tall-rooms); or [raises the floor](#steps-and-platforms) or [lowers the ceiling](#lower-ceilings), from one step to three. With "Current", dragging makes the water [flow](#currents) that way, and a click turns it | closes the way; removes the teleporter, the fire, the water, the crusher, the low passage, the platform or the tall room, or stops the current; puts the floor or the ceiling back |
 | `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
-| `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend), someone to [rescue](#people-to-rescue), a [security camera](#security-cameras), a [gas mask](#toxic-gas) or a [broken cable](#broken-cables): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
+| `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend), someone to [rescue](#people-to-rescue), an [innocent person](#innocent-people), a [security camera](#security-cameras), a [gas mask](#toxic-gas) or a [broken cable](#broken-cables): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round, its kind (common, spider, shooter, hunter, boss, wraith or flyer) and [what it is like](#what-each-guard-is-like); explorers, robots and critters: adds or drags one | removes it |
 | `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, another one for a [timed](#timed-doors) lever, another one for a [target](#targets), and another one back. With "no key", "secret", "cracked" and "ambush", as many as you like. "Window" and "no glass" put a window, also in the outer walls; "low wall", a [low wall](#low-walls); and "nail trap", a [nail trap](#nail-traps), which shoots from that wall towards the cell you click; the dashed line shows where the nails go | removes it; where there was a secret, a cracked one or an ambush, it leaves the wall |
 | `8` | Walls, outdoors | what the walls of that cell are made of, or "Field" and "Open air", to take it [outdoors](#outdoors); also by dragging. With one of the drawings of "Ceiling", it puts [beams, arches or a vault](#shaped-ceilings) over it | makes them plain; with "Ceiling", leaves it flat |
@@ -831,6 +831,7 @@ floor 2
 - `T` two [bottles](#bottles) to throw, `o` two [grenades](#grenades-and-smoke-bombs) and `s` two smoke bombs.
 - `W` a [fountain](#fountains). It hangs on one of the walls of its cell, so it needs one that is whole, and it cannot be under water.
 - `@` a [friend](#a-friend), only one. And `Y` each person to [rescue](#people-to-rescue).
+- `i` an [innocent person](#innocent-people) in hiding. With no guards in the level, nobody looks for them, and the editor tells you.
 - `w` a [security camera](#security-cameras). It hangs from the ceiling, so there can be no hatch above it, and it needs a corridor to look along.
 - `m` a [gas mask](#toxic-gas). If there is gas and no mask in the drawing, you carry one from the start.
 - `k` a [broken cable](#broken-cables). It hangs from the ceiling, like the camera. Over a pond, it gives the shock to all its water.
@@ -1419,6 +1420,24 @@ until they are all with you**. A counter at the top left says how many you have.
 How they behave is in `src/core/survivor.cpp`; how they walk behind you, as your friend does, in `follower.cpp`; and the line, in
 `Session::stepSurvivors`.
 
+### Innocent people
+
+In L9M04, L10M07 and L10M08 and in some random mazes with guards there are people who only want nobody to find them: they wait in a
+corner, crouching, in a white shirt and blue trousers. **A guard who finds them kills them.** They don't follow you and the exit
+doesn't wait for them, but the counter at the top left goes red if somebody dies, and at the end you read how many are safe.
+
+- Crouching, they are seen from half as far, as you are: from 2 cells in the light and from 1 where it is dim. In the dark, only
+  someone who [sees without light](#what-each-guard-is-like) finds them before bumping into them. Behind a [low wall](#low-walls) they are not seen.
+- When one is found, they shout and run to the place where it takes the guard longest to arrive, and hide again. They run a little slower than
+  whoever is after them. In a dead end, there is nowhere to run.
+- **You can save them**: shoot the guard, or let it see you: it prefers you. A noise, like a [bottle](#bottles), also takes away the ones
+  that have not seen anybody yet. So does not bringing a chase their way.
+- Your bullets go past them, but an explosion, a [crusher](#crushers) or water that rises over their heads kills them.
+- They open the doors without a key and fit through the [low passages](#crouching-and-low-passages). The start is a safe place for them too.
+- In Stroll they are in no danger, and there are none in the [arenas](#horde).
+
+How they hide and run is in `src/core/bystander.cpp`; who goes after them, in `Session::stepBystanders`.
+
 ### What they look like
 
 Guards, spiders, characters, weapons and barrels are drawn as in DOOM: flat pictures that always face you, with each
@@ -1428,7 +1447,7 @@ creature drawn from eight sides. The drawings are not the ones from DOOM, which 
 They are in `assets/sprites`, and go inside the program when you build it. The name of each file starts with what it is:
 
 - `monster_`: a guard or a spider, like `monster_soldier.png`; with `_death` at the end, how it falls.
-- `character_`: the explorer, the robot, the critter, the friend and the people to rescue. The explorer is also the one that
+- `character_`: the explorer, the robot, the critter, the friend, the people to rescue and the innocent ones. The explorer is also the one that
   [plays with you](#playing-together), and that is why it has a `_death`, and a `_burst` for when something blows it up.
 - `weapon_`: a weapon in your hand.
 - `shot_`: what flies: a fireball, plasma, a rocket, a bottle, a knife, a grenade or a smoke bomb.
@@ -2031,7 +2050,7 @@ Headphones are recommended: the sound helps you find your way.
 - Long, straight corridors have an echo and a light breeze. Bends do not.
 - The music is separate: you can turn it down or off in "Options". While you are being chased it gets quieter
   by itself, so that you can hear the guard's hum.
-- The people speak, in the language of the game: your [friend](#a-friend), the explorers and the [people to rescue](#people-to-rescue). What they say is also written
+- The people speak, in the language of the game: your [friend](#a-friend), the explorers, the [people to rescue](#people-to-rescue) and the [innocent ones](#innocent-people). What they say is also written
   on the screen. "Options" → "Voices" silences them, and then you only read it.
 - Each monster has its own voice. It roars when it sees you, growls now and then, complains when it is hit and cries out
   when it dies. You hear it from the side it would come from.

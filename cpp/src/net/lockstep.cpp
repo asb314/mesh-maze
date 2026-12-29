@@ -13,7 +13,7 @@ namespace meshmaze {
 
 namespace {
 
-constexpr int kVersion = 30;			   // hay que subirlo cuando cambien los mensajes, o las reglas entre varias personas
+constexpr int kVersion = 31;			   // hay que subirlo cuando cambien los mensajes, o las reglas entre varias personas
 constexpr int kCheckSteps = 60;		   // cada cuántos pasos se hace un resumen: dos por segundo
 constexpr std::size_t kKeptChecks = 16;
 constexpr int kMostAhead = 1000;	   // más pasos por delante no los puede llevar nadie: algo va mal
@@ -147,6 +147,10 @@ std::uint32_t digestOf(const Session& session) {
 	}
 	for (const Survivor& survivor : session.survivors()) {
 		digest.add(survivor.position());
+	}
+	for (const Bystander& person : session.bystanders()) {
+		digest.add(person.position());
+		digest.add(person.isAlive() ? 1 : 0);
 	}
 	for (const Lift& lift : session.lifts()) {
 		digest.add(lift.height);

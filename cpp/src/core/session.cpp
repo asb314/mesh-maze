@@ -379,6 +379,8 @@ void Session::placeGuards() {
 		}
 		const std::string seed = "vigilante:" + std::to_string(i) + ":" + m_blueprint.seed;
 		m_preys.push_back(0);
+		m_quarries.push_back(-1);
+		m_quarryCells.push_back(-1);
 		m_haveDropped.push_back(false);
 		m_guards.emplace_back(m_maze, plan.cell, zone, seed, plan.patrol == Patrol::Route, plan.kind, m_blueprint.skill, plan.traits);
 		for (int number = 0; number < kBroodSize && plan.kind == GuardKind::Spider; ++number) {
@@ -410,6 +412,8 @@ void Session::placeThings(const CornerList& corners) {
 			m_barrels.push_back({item.cell, standInCorner(layout(), item.cell, corners[item.cell])});
 		} else if (item.kind == ItemKind::Survivor) {
 			m_survivors.emplace_back(layout(), item.cell);
+		} else if (item.kind == ItemKind::Bystander) {
+			m_bystanders.emplace_back(layout(), item.cell, corners);
 		} else if (item.kind == ItemKind::Camera) {
 			m_cameras.emplace_back(layout(), item.cell);
 		} else if (item.kind == ItemKind::Cable) {
@@ -530,6 +534,7 @@ void Session::stepAll(std::span<const PlayerInput> inputs, double seconds) {
 		stepGuards(seconds);
 		stepFriend(seconds);
 		stepSurvivors(seconds);
+		stepBystanders(seconds);
 		stepMissiles(seconds);
 		stepSmoke(seconds);
 		stepTraps(seconds);
@@ -1150,6 +1155,11 @@ void Session::crush(Crusher& crusher) {
 	}
 	if (isKill || isWound) {
 		tellAll(isKill ? GameEvent::EnemyKilled : GameEvent::EnemyHurt);
+	}
+	for (Bystander& person : m_bystanders) {
+		if (person.isAlive() && isUnder(person)) {
+			kill(person);
+		}
 	}
 	bool isBlocked = isWound || (m_friend && isUnder(*m_friend)) || std::any_of(m_survivors.begin(), m_survivors.end(), isUnder);
 	forEach([&] {
@@ -1920,6 +1930,11 @@ void Session::explode(const Vec3& position, int culprit, ItemKind weapon) {
 	if (isKill || isWound) {
 		tellAll(isKill ? GameEvent::EnemyKilled : GameEvent::EnemyHurt);
 	}
+	for (Bystander& person : m_bystanders) {
+		if (person.isAlive() && isReached(person.position())) {
+			kill(person);
+		}
+	}
 	for (FragileProp& prop : m_fragileProps) {
 		if (isReached(prop.position)) {
 			breakProp(prop);
@@ -2254,6 +2269,119 @@ void Session::stepSurvivors(double seconds) {
 			chooseRescue();
 		});
 	}
+}
+
+// Un vigilante que no va a por el jugador persigue a la persona inocente que ve. Quien se deja ver, o hace ruido, se lo lleva de allí.
+void Session::stepBystanders(double seconds) {
+	for (std::size_t i = 0; i < m_guards.size() && !m_bystanders.empty(); ++i) {
+		hunt(i);
+	}
+	for (std::size_t i = 0; i < m_bystanders.size(); ++i) {
+		Bystander& person = m_bystanders[i];
+		if (person.isAlive() && isDeep(m_now.waters[person.cell()])) {
+			kill(person); // el agua ha subido hasta ahí
+		}
+		const bool isHunted = std::find(m_quarries.begin(), m_quarries.end(), static_cast<int>(i)) != m_quarries.end();
+		if (person.isAlive() && (isHunted || person.isFleeing()) && person.needsPlan()) {
+			warn(person);
+		}
+		person.step(hasGravity(), m_players[nearestTo(person.position())].position, seconds);
+	}
+}
+
+// Lo que hace ese vigilante con ellas.
+void Session::hunt(std::size_t number) {
+	constexpr double kGrabReach = 0.6; // más que al jugador: está en un rincón, y el vigilante va por el medio
+	Guard& guard = m_guards[number];
+	int& quarry = m_quarries[number];
+	const bool isBusy = !guard.isAlive() || guard.isResting() || guard.isFighting() || guard.isChasing();
+	if (isBusy || (quarry >= 0 && (!m_bystanders[quarry].isAlive() || !guard.isSearching()))) {
+		quarry = -1; // ha caído, la ha perdido o tiene otra cosa que hacer
+	}
+	if (isBusy) {
+		return;
+	}
+	const auto isInView = [&](const Bystander& person) { return person.isAlive() && guard.canSpot(m_walls, hasGravity(), person.position(), sightOf(guard, person)); };
+	int seen = quarry >= 0 && isInView(m_bystanders[quarry]) ? quarry : -1;
+	for (std::size_t i = 0; i < m_bystanders.size() && quarry < 0; ++i) {
+		const bool isNearer = seen < 0 || length(m_bystanders[i].position() - guard.position()) < length(m_bystanders[seen].position() - guard.position());
+		seen = isNearer && isInView(m_bystanders[i]) ? static_cast<int>(i) : seen;
+	}
+	if (seen < 0) {
+		return;
+	}
+	Bystander& person = m_bystanders[seen];
+	const int cell = person.cell();
+	if (cell == m_maze.indexAt(guard.position()) && length(person.position() - guard.position()) < kGrabReach) {
+		kill(person);
+		guard.rest();
+	} else if (quarry < 0) {
+		guard.hear(roadsOf(guard), cell); // se para un momento, y va
+		quarry = guard.isSearching() ? seen : -1;
+		m_quarryCells[number] = cell;
+		if (quarry >= 0) {
+			tellAll(GameEvent::BystanderSeen);
+		}
+	} else if (cell != m_quarryCells[number]) {
+		guard.seek(roadsOf(guard), cell);
+		m_quarryCells[number] = cell;
+	}
+}
+
+// A cuántas celdas la ve: como al jugador, pero escondida en su rincón es más difícil, y a oscuras no la ve ni quien pasa al lado.
+int Session::sightOf(const Guard& guard, const Bystander& person) const {
+	const int there = m_maze.indexAt(guard.position());
+	const int cell = person.cell();
+	if (person.isCrouched() && there != cell && isBehindLowWall(m_layout, there, cell)) {
+		return -1;
+	}
+	const std::vector<int> beam = listBeam(guard);
+	const bool isLit = guard.eyes() == Eyes::Night || std::find(beam.begin(), beam.end(), cell) != beam.end();
+	const int sight = isLit ? kGuardSight : sightAt(m_lights[cell], false);
+	const int reach = person.isCrouched() ? sight / 2 : sight;
+	return isFogBetween(m_now, there, cell) ? std::min(reach, kFogSight) : reach;
+}
+
+// Le dice por dónde puede huir. Cabe por los pasadizos bajos, pero no abre las puertas de color ni pasa por el fuego o el gas.
+void Session::warn(Bystander& person) {
+	Maze roads = m_tunnels;
+	for (const Lock& lock : m_locks) {
+		if (!lock.isOpen) {
+			setLink(roads, lock.cell, lock.direction, false);
+		}
+	}
+	std::vector<int> dangers(roads.links.size(), kUnreachable);
+	for (const Guard& guard : m_guards) {
+		if (guard.isAlive() && !guard.isResting()) {
+			const std::vector<int> steps = stepsFrom(roadsOf(guard), m_maze.indexAt(guard.position()));
+			std::transform(steps.begin(), steps.end(), dangers.begin(), dangers.begin(), [](int step, int danger) { return std::min(step, danger); });
+		}
+	}
+	dangers[m_maze.start] = kUnreachable; // ahí no entran
+	for (int cell = 0; cell < roads.cellCount(); ++cell) {
+		if (m_now.burning[cell] || m_now.gases[cell] != Gas::None) {
+			for (int direction = 0; direction < kDirectionCount; ++direction) {
+				if (roads.hasLink(cell, direction)) {
+					setLink(roads, cell, direction, false);
+				}
+			}
+		}
+		const bool isPassing = cell == m_maze.exit || m_blueprint.crushers[cell] || m_blueprint.isInShaft(cell) || roads.isInStair(cell); // para pasar, no para quedarse
+		dangers[cell] = isPassing ? 0 : dangers[cell];
+	}
+	person.flee(roads, dangers);
+}
+
+void Session::kill(Bystander& person) {
+	person.die();
+	m_impacts.push_back({person.position(), true});
+	tellAll(GameEvent::BystanderKilled);
+}
+
+bool Session::isByBystander() const {
+	return std::any_of(m_bystanders.begin(), m_bystanders.end(), [&](const Bystander& person) {
+		return person.isAlive() && !person.isFleeing() && length(person.position() - me().position) < kTrapNotice && canSee(m_walls, hasGravity(), me().cell, person.cell(), 3);
+	});
 }
 
 std::vector<int> Session::listMissing() const {
@@ -2848,8 +2976,9 @@ void Session::take(Item& item) {
 		}
 		tell(GameEvent::AmmoTaken);
 		break;
-	case ItemKind::Barrel: // van aparte: m_barrels, m_survivors, m_cameras y m_cables
+	case ItemKind::Barrel: // van aparte: m_barrels, m_survivors, m_bystanders, m_cameras y m_cables
 	case ItemKind::Survivor:
+	case ItemKind::Bystander:
 	case ItemKind::Camera:
 	case ItemKind::Cable:
 		break;
@@ -3115,7 +3244,7 @@ bool Session::isAnyoneAt(int cell, int direction, double reach) const {
 	const auto isNear = [&](const auto& someone) { return isAtDoor(m_maze, cell, direction, hasGravity(), someone.position(), reach); };
 	const auto isAliveNear = [&](const auto& someone) { return someone.isAlive() && isNear(someone); };
 	return std::any_of(m_guards.begin(), m_guards.end(), isAliveNear) || std::any_of(m_spiderlings.begin(), m_spiderlings.end(), isAliveNear) || std::any_of(m_characters.begin(), m_characters.end(), isNear) ||
-		   (m_friend && isNear(*m_friend)) || std::any_of(m_survivors.begin(), m_survivors.end(), isNear);
+		   (m_friend && isNear(*m_friend)) || std::any_of(m_survivors.begin(), m_survivors.end(), isNear) || std::any_of(m_bystanders.begin(), m_bystanders.end(), isAliveNear);
 }
 
 // Las puertas sin llave se abren a quien se acerque: el jugador, un vigilante, un robot... Así, una que se mueve sola

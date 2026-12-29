@@ -13,6 +13,7 @@ enum class FigureKind {
 	Guard, Shooter, Hunter, Boss, Wraith, Flyer, Explorer, Robot, Critter, Spider, Spiderling,
 	Friend, // el del jugador; con `isInPain`, está disparando
 	Survivor, // una persona atrapada; con `isGesturing`, encogida de miedo
+	Bystander, // una inocente; con `isGesturing`, agachada
 	Player, // el jugador, en un espejo
 	Ghost,	// y en su mejor partida (core/ghost.h)
 	Item,	// un arma, munición o un poder que nadie ha cogido; `variant` es su ItemKind (core/weapon.h)
@@ -59,8 +60,9 @@ enum class Sheet {
 	Items, Impacts, Barrel, Fireball, Pistol, Shotgun, Colossus, ColossusDeath, Axe, Plasma, Launcher, PlasmaBolt, Rocket,
 	Wraith, WraithDeath, Bottle, Survivor, Flyer, FlyerDeath, ExplorerDeath, ExplorerBurst,
 	Pistols, Knife, DoubleShotgun, ThrownKnife, Rifle, ThrownGrenade, ThrownSmokeBomb,
+	Bystander, BystanderDeath,
 };
-inline constexpr int kSheetCount = 44;
+inline constexpr int kSheetCount = 46;
 struct SheetPlan {
 	const char* file;
 	int columns;

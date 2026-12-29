@@ -202,6 +202,7 @@ struct Blueprint {
 	bool takesHearts() const;
 	int idolCell() const; // dónde está el ídolo, o -1 si no lo hay
 	std::vector<int> survivorCells() const; // y las personas atrapadas
+	int bystanderCount() const;				 // las inocentes
 	bool hasTeleport(int cell) const;
 	bool hasLift(int cell) const;
 	bool hasHoist(int cell) const;

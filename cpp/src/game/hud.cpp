@@ -423,6 +423,12 @@ void drawPowers(Canvas& canvas, const Session& session) {
 		canvas.fillRect({14, top, 150, 34}, palette::kPanel, 10);
 		drawItemIcon(canvas, 22, top + 17, ItemKind::Survivor, color, 0.9f);
 		canvas.drawText(tr("{} of {}", count - session.missingCount(), count), 17, 66, top + 6, session.needsRescue() ? palette::kText : palette::kGold);
+		top += 40;
+	}
+	if (const auto count = static_cast<int>(session.bystanders().size()); count > 0) { // cuántas inocentes quedan vivas
+		canvas.fillRect({14, top, 150, 34}, palette::kPanel, 10);
+		drawItemIcon(canvas, 22, top + 17, ItemKind::Bystander, palette::kItems[static_cast<int>(ItemKind::Bystander)], 0.9f);
+		canvas.drawText(tr("{} of {}", session.safeCount(), count), 17, 66, top + 6, session.safeCount() < count ? palette::kRed : palette::kText);
 	}
 }
 

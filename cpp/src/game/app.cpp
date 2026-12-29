@@ -35,6 +35,7 @@ namespace {
 constexpr double kZoom = 3;			  // cuánto se acerca la vista con el botón derecho
 constexpr double kScopeZoom = 6;	  // y por la mira del rifle
 constexpr double kZoomSeconds = 0.15; // y lo que tarda
+constexpr double kScreamRange = 14; // a los pasos a los que ya no se oye un grito
 constexpr double kStickTurn = 2.8;	  // y con la palanca a tope, con la velocidad en 5
 
 // En los menús, y al ver una grabación, cada botón del mando hace de una tecla. En la partida, lo que diga Controls.
@@ -777,6 +778,12 @@ void App::playEvents(double seconds) {
 			m_sounds.play(Sound::Locked);
 			m_notices.showScared();
 			break;
+		case GameEvent::BystanderSeen:
+			m_notices.showBystander(false);
+			break;
+		case GameEvent::BystanderKilled:
+			m_notices.showBystander(true);
+			break;
 		case GameEvent::CameraSpotted:
 			m_sounds.play(Sound::Beep);
 			m_notices.showCamera(false);
@@ -880,6 +887,13 @@ void App::playRecordings(const std::vector<GameEvent>& events, double seconds) {
 	}
 	for (const HeardThing& thing : m_things->listen(*m_session, events)) {
 		m_sounds.playRecording(thingFile(thing.sound), thing.hearing);
+	}
+	if (std::find(events.begin(), events.end(), GameEvent::BystanderKilled) != events.end()) {
+		const std::vector<Bystander>& people = m_session->bystanders();
+		const auto last = std::min_element(people.begin(), people.end(), [](const Bystander& one, const Bystander& other) { // la que acaba de caer
+			return std::pair(one.isAlive(), one.secondsDead()) < std::pair(other.isAlive(), other.secondsDead());
+		});
+		m_sounds.playRecording("bystander_death", hearPoint(*m_session, m_session->layout(), last->position(), kScreamRange));
 	}
 	// Lo que suena junto al jugador, y sus quejas.
 	const auto has = [&](std::initializer_list<GameEvent> wanted) {

@@ -159,6 +159,8 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"weapon_rifle", 6, 1, 0, 1.69},
 		{"shot_grenade", 8, 1, 0, 0.3},
 		{"shot_smoke", 8, 1, 0, 0.3},
+		{"character_bystander", 5, 5, 4, 0.7},
+		{"character_bystander_death", 6, 1, 0, 0.64},
 	};
 	static_assert(std::size(kPlans) == kSheetCount);
 	return kPlans[static_cast<int>(sheet)];
@@ -199,6 +201,8 @@ Sheet sheetOf(const Figure& figure) {
 		return Sheet::Friend;
 	case FigureKind::Survivor:
 		return Sheet::Survivor;
+	case FigureKind::Bystander:
+		return isDead(figure) ? Sheet::BystanderDeath : Sheet::Bystander;
 	case FigureKind::Robot:
 		return Sheet::Robot;
 	case FigureKind::Critter:

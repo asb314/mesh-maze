@@ -35,9 +35,9 @@ CAST = {
 	"monster_wraith": ("vile", "abcdef" "g" "q"),
 	"monster_flyer": ("pain", "abcd" "f" "g"),
 	"shot_rocket": ("misl", "a"),
-	"character_survivor": ("play", "abcd" "i"),  # con otra ropa (DRESSED); el gesto es de miedo, encogido
+	"character_survivor": ("play", "abcd" "i"),  # con otra ropa (CLOTHES); el gesto es de miedo, encogido
+	"character_bystander": ("play", "abcd" "i"),  # e igual, vestido de calle
 }
-DRESSED = {"character_survivor"}
 STANDING = 56  # lo que mide de alto quien está de pie
 SIDES = "12345"
 # Cómo caen las que pueden morir: los fotogramas y lo más ancho que puede ser uno, para que quepa en el pasillo.
@@ -52,6 +52,7 @@ DEATHS = {
 	"monster_wraith_death": ("vile", "rstuvwxyz", 86),
 	"monster_flyer_death": ("pain", "hijklm", 91),
 	"character_explorer_death": ("play", "hijklmn", 80),
+	"character_bystander_death": ("play", "ijklmn", 80),
 	"character_explorer_burst": ("play", "opqrstuvw", 80),  # con un cohete, un barril o una prensa
 }
 # Dibujos sueltos: lo que se coge, en el orden de ItemKind (core/weapon.h) y sin lo que se dibuja aparte; los de una chispa y los de la sangre; un
@@ -266,7 +267,7 @@ def cut(path, is_mirrored, anchors):
 	return image.crop(box), left + box[0]
 
 
-def dress(cell):
+def dress_worker(cell):
 	"""El mismo dibujo con ropa de trabajo: el verde pasa a naranja y el gris de la cabeza, a un casco amarillo."""
 	image, left = cell
 	image = image.copy()
@@ -284,6 +285,67 @@ def dress(cell):
 				continue
 			image.putpixel((x, y), (*(round(255 * part) for part in colorsys.hsv_to_rgb(hue, strength, light)), alpha))
 	return image, left
+
+
+def dress_plain(cell):
+	"""El mismo dibujo de alguien de la calle: sin casco, sin antena ni arma, con camisa blanca y pantalón azul."""
+	image, left = cell
+	image = image.copy()
+	is_lying = image.height < 26
+	head, waist, shoe = 0.23 * image.height, 0.56 * image.height, image.height - 5
+	parts = {}  # de cada punto, su tono, su fuerza y su luz
+	for y in range(image.height):
+		for x in range(image.width):
+			red, green, blue, alpha = image.getpixel((x, y))
+			if alpha > 127:
+				parts[x, y] = colorsys.rgb_to_hsv(red / 255, green / 255, blue / 255)
+	# El arma asoma por los lados: una fila de puntos oscuros antes de llegar a la mano. Y lo que quede suelto, tampoco.
+	for y in range(round(0.35 * image.height), round(0.55 * image.height)) if image.height > 45 else ():
+		for step in (1, -1):
+			row = [x for x in range(image.width)[::step] if (x, y) in parts]
+			dark = next((count for count, x in enumerate(row) if parts[x, y][1] > 0.25 or parts[x, y][2] > 0.45), 0)
+			for x in row[:dark] if 3 < dark < 0.45 * len(row) else ():  # si es media fila, es el cinturón
+				del parts[x, y]
+	largest = []
+	left_over = set(parts)
+	while left_over:
+		piece = [left_over.pop()]
+		for x, y in piece:
+			beside = {(x + i, y + j) for i in (-1, 0, 1) for j in (-1, 0, 1)} & left_over
+			left_over -= beside
+			piece += beside
+		largest = max(largest, piece, key=len)
+	parts = {place: parts[place] for place in largest}
+	top = [x for x, y in parts if y < 0.07 * image.height and parts[x, y][1] < 0.25]
+	for y in range(image.height):
+		for x in range(image.width):
+			if (x, y) not in parts:
+				image.putpixel((x, y), (0, 0, 0, 0))
+				continue
+			hue, strength, light = parts[x, y]
+			is_green, is_gray, is_visor = 0.2 < hue < 0.5 and strength > 0.25, strength < 0.25, 0.55 < hue < 0.75 and strength > 0.5
+			is_head = not is_lying and y < head and min(top) - 1 <= x <= max(top) + 1
+			if is_green and light > 0.45 and (y < 5 or not is_lying and y < head):
+				image.putpixel((x, y), (0, 0, 0, 0))  # la antena
+				continue
+			if is_visor:
+				hue, strength, light = 0.065, 0.45, min(1, 0.45 + 0.6 * light)  # la cara
+			elif not is_green and not is_gray:
+				continue
+			elif is_head:
+				hue, strength, light = 0.07, 0.62, 0.72 * light
+			elif is_lying and is_green or not is_lying and waist <= y < shoe:
+				hue, strength, light = 0.6, 0.5, min(1, (1.1 if is_green else 0.75) * light)
+			elif not is_lying and y >= shoe:
+				hue, strength, light = 0.07, 0.6, 0.6 * light
+			else:
+				hue, strength, light = 0.11, 0.12, min(1, (1.75 if is_green else 1.45) * light)
+			image.putpixel((x, y), (*(round(255 * part) for part in colorsys.hsv_to_rgb(hue, strength, light)), 255))
+	return image.crop((0, 0, image.width, image.getchannel("A").getbbox()[3])), left  # si se ha quitado algo de abajo, que no flote
+
+
+# Las láminas que llevan otra ropa.
+CLOTHES = {"character_survivor": dress_worker, "character_bystander": dress_plain, "character_bystander_death": dress_plain}
 
 
 def paint_green(image):
@@ -519,10 +581,10 @@ def main():
 	sheets = {}
 	for name, (creature, frames) in CAST.items():
 		sheets[name] = [[cut(*find_sprite(folder, creature, frame, side), anchors) for side in SIDES] for frame in frames]
-		if name in DRESSED:
-			sheets[name] = [[dress(cell) for cell in row] for row in sheets[name]]
 	for name, (creature, frames, widest) in DEATHS.items():
 		sheets[name] = [[shrink(cut(*find_sprite(folder, creature, frame, "0"), anchors), widest) for frame in frames]]
+	for name, dress in CLOTHES.items():
+		sheets[name] = [[dress(cell) for cell in row] for row in sheets[name]]
 	for name, files in THINGS.items():
 		sheets[name] = [[cut_thing(folder, file) for file in files]]
 	for name, files in HELD.items():

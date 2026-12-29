@@ -86,7 +86,8 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `follower.h` | `Follower`: un `Traveler` que va detrás de otro y se aparta para dejar pasar; lo usan el amigo y las personas rescatadas |
 | `friend.h` | `Friend`: el amigo que acompaña al jugador: cuándo lo sigue, cuándo dispara, y dónde se pone solo (`placeFriend`) |
 | `survivor.h` | `Survivor`: una persona atrapada: espera, sigue al jugador o, si un vigilante la toca, se queda asustada. Y cómo se reparten solas (`placeSurvivors`) |
-| `talk.h` | `Talk`: qué dicen el amigo, los exploradores y las personas atrapadas, y cuándo. Mira la partida desde fuera |
+| `bystander.h` | `Bystander`: una persona inocente: se esconde agachada en un rincón y, si un vigilante la descubre, huye a donde más tarde en llegar. Y cómo se esconden solas (`placeBystanders`) |
+| `talk.h` | `Talk`: qué dicen el amigo, los exploradores, las personas atrapadas y las inocentes, y cuándo. Mira la partida desde fuera |
 | `cry.h` | `CryListener`: qué monstruo grita y por dónde se le oye; también mira desde fuera |
 | `thing_sound.h` | `ThingListener`: lo mismo con las puertas, los ascensores, las paredes que se mueven, los lanzaclavos, las prensas, los golpes, lo que se rompe (también las cámaras) y lo que explota |
 | `lift.h` | `Lift`: un ascensor durante la partida, cómo lleva a quien va encima (`stepLift`), dónde caben y cómo se reparten solos (`placeLifts`) |
@@ -410,6 +411,9 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 - Las personas atrapadas también son, en el plano, cosas del suelo (`ItemKind::Survivor`), pero en la partida van aparte, en
   `Session::survivors()`: se mueven. `stepSurvivors` lleva la fila (`Player::line`). Mientras falte alguna, `goal()` es la más cercana
   (`findNearest`), y no cambia hasta que se recoge o se asusta otra. `findWayOut` pasa a por todas antes que a por el ídolo.
+- Las personas inocentes, igual (`ItemKind::Bystander`): en la partida van en `Session::bystanders()`, y no cuentan para salir. `stepBystanders`
+  mira qué vigilante libre ve a alguna (`sightOf`: agachada, la mitad de lejos), lo manda a por ella (`hunt`) y le dice a ella por dónde
+  huir (`warn`), con los pasos que le quedan a cada vigilante hasta cada celda.
 - Las cámaras de seguridad también son, en el plano, cosas de una celda (`ItemKind::Camera`), y en la partida van en
   `Session::cameras()`. Ven con los mismos ojos que un vigilante (`sightFrom`), y su alarma es un `makeNoise` que llega a todas partes.
   Para los disparos van detrás de los adornos que se rompen (`listBreakable`).

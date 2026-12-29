@@ -389,7 +389,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		}
 	};
 	for (const ItemPlan& item : blueprint.items) {
-		if (item.kind != ItemKind::Barrel && item.kind != ItemKind::Idol && item.kind != ItemKind::Survivor && item.kind != ItemKind::Camera && item.kind != ItemKind::Cable && withLuck[item.cell] == kUnreachable) {
+		if (item.kind != ItemKind::Barrel && item.kind != ItemKind::Idol && item.kind != ItemKind::Survivor && item.kind != ItemKind::Bystander && item.kind != ItemKind::Camera && item.kind != ItemKind::Cable && withLuck[item.cell] == kUnreachable) {
 			minor.push_back({false, describeUnreachable(item.kind), item.cell});
 			break; // con una basta: al arreglarla se verá la siguiente
 		}
@@ -416,6 +416,8 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			return blueprint.hasGas() ? nullptr : tr("There is a gas mask, but no gas");
 		case ItemKind::Strength:
 			return blueprint.hasWeapons() ? nullptr : tr("There is strength, but no weapon to use it with");
+		case ItemKind::Bystander:
+			return blueprint.guards.empty() ? tr("There is an innocent person, but no guards to hide from") : nullptr;
 		case ItemKind::Bottles:
 			return blueprint.guards.empty() ? tr("There are bottles to throw, but no guard to hear them") : nullptr;
 		default:

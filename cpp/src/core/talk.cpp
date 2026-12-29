@@ -11,6 +11,8 @@ namespace {
 
 constexpr double kPhraseSeconds = 2.5; // entre una frase y la siguiente, salvo que haya prisa
 constexpr double kCallSeconds = 8;
+constexpr double kHushSeconds = 20;
+constexpr int kHushSteps = 2; // a estos pasos, quien se esconde pide silencio
 constexpr double kWarningSeconds = 15;
 constexpr double kExplorerSeconds = 10;
 constexpr double kVoiceRange = 12; // a los pasos a los que ya no se oye a nadie
@@ -38,6 +40,8 @@ constexpr PhrasePlan kPhrases[] = {
 	{"survivor_all", "That's all of us. Let's get out!"},
 	{"survivor_scared", "Don't leave me here!"},
 	{"survivor_win", "We're out! Thank you!"},
+	{"bystander_hide", "Quiet! Don't bring them here."},
+	{"bystander_help", "Help! It has seen me!"},
 };
 static_assert(std::size(kPhrases) == kPhraseCount);
 
@@ -64,16 +68,19 @@ std::string phraseFile(Phrase phrase) {
 }
 
 Speaker speakerOf(Phrase phrase) {
-	return phrase < Phrase::ExplorerWay ? Speaker::Friend : phrase < Phrase::SurvivorHere ? Speaker::Explorer : Speaker::Survivor;
+	return phrase < Phrase::ExplorerWay ? Speaker::Friend : phrase < Phrase::SurvivorHere ? Speaker::Explorer : phrase < Phrase::BystanderHide ? Speaker::Survivor : Speaker::Bystander;
 }
 
 std::optional<Speech> Talk::listen(const Session& session, const std::vector<GameEvent>& events, double seconds) {
-	for (double* wait : {&m_silence, &m_callWait, &m_warningWait, &m_explorerWait, &m_helpWait}) {
+	for (double* wait : {&m_silence, &m_callWait, &m_warningWait, &m_explorerWait, &m_helpWait, &m_hushWait}) {
 		*wait = std::max(0.0, *wait - seconds);
 	}
 	std::optional<Speech> speech = hearFriend(session, events);
 	if (!speech) {
 		speech = hearSurvivors(session, events);
+	}
+	if (!speech) {
+		speech = hearBystanders(session, events);
 	}
 	if (!speech) {
 		speech = hearExplorers(session);
@@ -166,6 +173,29 @@ std::optional<Speech> Talk::hearSurvivors(const Session& session, const std::vec
 	}
 	m_helpWait = kCallSeconds;
 	return Speech{nearest->isScared() ? Phrase::SurvivorScared : Phrase::SurvivorHere, hearPoint(session, layout, nearest->position(), kVoiceRange)};
+}
+
+// La que acaban de descubrir grita; y una escondida, si el jugador se le acerca, le pide que no haga ruido.
+std::optional<Speech> Talk::hearBystanders(const Session& session, const std::vector<GameEvent>& events) {
+	const bool isNews = contains(events, {GameEvent::BystanderSeen});
+	if (!isNews && (m_hushWait > 0 || m_silence > 0)) {
+		return {};
+	}
+	const Maze& layout = session.layout();
+	const std::vector<int> steps = stepsFrom(layout, session.currentCell());
+	const Bystander* nearest = nullptr;
+	int fewest = isNews ? static_cast<int>(kVoiceRange) : kHushSteps + 1;
+	for (const Bystander& person : session.bystanders()) {
+		if (const int away = steps[person.cell()]; person.isAlive() && person.isFleeing() == isNews && away < fewest) {
+			nearest = &person;
+			fewest = away;
+		}
+	}
+	if (!nearest) {
+		return {};
+	}
+	m_hushWait = kHushSeconds;
+	return Speech{isNews ? Phrase::BystanderHelp : Phrase::BystanderHide, hearPoint(session, layout, nearest->position(), kVoiceRange)};
 }
 
 std::optional<Speech> Talk::hearExplorers(const Session& session) {

@@ -50,6 +50,7 @@ add_executable(mesh_maze_tests
 	water_tests.cpp
 	friend_tests.cpp
 	survivor_tests.cpp
+	bystander_tests.cpp
 	company_tests.cpp
 	versus_tests.cpp
 	horde_tests.cpp

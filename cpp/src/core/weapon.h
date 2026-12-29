@@ -38,13 +38,14 @@ const WeaponTraits& traitsOf(Weapon weapon);
 // los vigilantes vayan a ver qué se ha roto (missile.h). Las fuentes tampoco se cogen: se bebe de ellas (fountain.h). Y las
 // personas atrapadas, a las que hay que sacar de allí (survivor.h). Las cámaras de seguridad cuelgan del techo (security_camera.h).
 // La careta se pone y se quita, para respirar en el gas (gas.h). El puñal, además de pinchar, se lanza, y se queda en el suelo donde cae.
-// Las granadas y las bombas de humo también van de dos en dos (throwable.h).
+// Las granadas y las bombas de humo también van de dos en dos (throwable.h). Las
+// personas inocentes se esconden de los vigilantes, que las matan (bystander.h).
 enum class ItemKind {
 	Pistol, Shotgun, Ammo, Barrel, Idol, Invisibility, NightVision, Plan, Friend, Medikit, Heart, Armor, Suit, Strength,
 	Axe, Plasma, Launcher, Bottles, Fountain, Survivor, Camera, Mask, Cable,
-	Pistols, Knife, DoubleShotgun, Rifle, Grenades, SmokeBombs,
+	Pistols, Knife, DoubleShotgun, Rifle, Grenades, SmokeBombs, Bystander,
 };
-inline constexpr int kItemKindCount = 29;
+inline constexpr int kItemKindCount = 30;
 ItemKind itemOf(Weapon weapon);
 std::optional<Weapon> weaponOf(ItemKind kind); // vacío si no es un arma
 inline bool isWeapon(ItemKind kind) {
@@ -54,7 +55,7 @@ inline bool isPower(ItemKind kind) {
 	return (kind >= ItemKind::Invisibility && kind <= ItemKind::Plan) || kind == ItemKind::Suit || kind == ItemKind::Strength;
 }
 inline bool isPerson(ItemKind kind) {
-	return kind == ItemKind::Friend || kind == ItemKind::Survivor;
+	return kind == ItemKind::Friend || kind == ItemKind::Survivor || kind == ItemKind::Bystander;
 }
 // Solo puede haber uno en cada nivel.
 inline bool isUnique(ItemKind kind) {

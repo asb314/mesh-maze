@@ -9722,6 +9722,7 @@ const char* const kSubwayDrawing = R"(mesh-maze 1
 # clever: with 'yes', the guards call each other and look for you when they lose you.
 # K a medikit, H an extra heart, V an armor that takes one hit.
 # T two bottles to throw: the guards go to see what broke.
+# i an innocent person, in hiding: a guard who finds them kills them.
 # ceiling: n is so low that you have to crouch to go under it, and big guards can't; . is not.
 # lights: . lit, - dim, x dark.
 # objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
@@ -9750,13 +9751,13 @@ floor 1
 +   +---+---+---+---+   +---+   +---+---+   +---+   +
 |   |   |   |   |*                  |   |    a  | 3 |
 +   +---+---+---+---+   +---+   +---+---+-D-+-=-+   +
-|             1             |                       |
+|             1             |                 i     |
 +---+---+---+-=-+-D-+-=-+---+-=-+-D-+-=-+---+---+---+
 |   |   |   |                           |   |   |   |
 +---+---+---+   +---+---+   +---+---+   +---+---+---+
 |   |   |   |    *  |   |   |   |K      |   |   |   |
 +---+---+---+---+-=-+---+-D-+---+-=-+-D-+---+---+---+
-|   |!                          |      ^  2  K  |   |
+|   |!                    i     |      ^  2  K  |   |
 +---+---+---+   +---+---+---+   +---+---+---+   +---+
 |   |   |   |                                   |   |
 +---+---+---+---+---+---+---+---+---+---+---+---+---+
@@ -14837,6 +14838,7 @@ const char* const kTheaterDrawing = R"(mesh-maze 1
 # clever: with 'yes', the guards call each other and look for you when they lose you.
 # K a medikit, H an extra heart, V an armor that takes one hit.
 # T two bottles to throw: the guards go to see what broke.
+# i an innocent person, in hiding: a guard who finds them kills them.
 # ceiling: v is a crusher, which comes down every few seconds; . is not.
 # ceiling: n is so low that you have to crouch to go under it, and big guards can't; . is not.
 # ceiling: h is the upper part of a tall room: just air where there is no way in, and a balcony where there is.
@@ -14870,7 +14872,7 @@ floor 1
 +---+---+---+---+---+---+---+---+---+---+---+---+---+---+---+---+
 |   |            T  |   |   |   |   |   |   |    c      |   |   |
 +---+   +---+---+---+---+---+---+---+---+---+   +   +   +---+---+
-|   |   |   |   |   |           |           |   |       |   |   |
+|   |   |   |   |   |        i  |           |   |       |   |   |
 +---+   +---+---+---+   +   +---+   +   +---+   +---+   +---+---+
 |   |  ^|   |   |   |       |   | 3         |   |   |   |   |   |
 +---+   +---+---+---+   +   +---+   +---+   +   +---+   +---+---+
@@ -14911,7 +14913,7 @@ floor 2
 +   +   +   +---+-_-+-_-+-_-+   +-_-+-_-+-_-+-_-+   +   +   +   +
 |   =       D                           |     1     |  ^    =   |
 +   +   +   +   +-_-+-_-+-_-+   +-_-+-_-+-_-+-_-+   +   +   +---+
-|   |       |                       |               |       |   |
+|   |       |                    i  |               |       |   |
 +   +---+---+---+---+-D-+---+---+---+---+-D-+---+---+---+---+---+
 |   |   |       D       |   |       |   |       D    P  =   |   |
 +   +---+---+   +   +---+---+   +   +---+---+   +   +   +---+---+
@@ -16229,6 +16231,7 @@ const char* const kHospitalDrawing = R"(mesh-maze 1
 # clever: with 'yes', the guards call each other and look for you when they lose you.
 # K a medikit, H an extra heart, V an armor that takes one hit.
 # T two bottles to throw: the guards go to see what broke.
+# i an innocent person, in hiding: a guard who finds them kills them.
 # lights: . lit, - dim, x dark.
 # lights: also ~ flickering: the lamps go out every few seconds, all at once.
 # objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
@@ -16296,7 +16299,7 @@ floor 2
 +---+-=-+-=-+---+-=-+---+---+---+---+---+-=-+---+-=-+-C-+-=-+-=-+---+
 |   =a      =   D       |   |   |T          |K      D   |      ^|   |
 +---+   +   +   +---+   +---+---+   +---+   +   +   +   +   +   +---+
-|   |       D   |       |   |   |   |   |   D       =   D       |   |
+|   |       D   |       |   |   |i  |   |   D       =   D       |   |
 +---+   +---+   +---+   +---+---+   +---+   +---+---+   +   +   +---+
 |   |       =           |   |   |           |       =   =       |   |
 +---+   +   +   +   +   +---+   +---+---+   +   +   +   +---+---+---+
@@ -16310,7 +16313,7 @@ floor 2
 +---+   +   +   +   +   +   +---+   +   +   +   +   +   +   +   +---+
 |   =       | 2 D       |                   |           =    *  =   |
 +---+-=-+-=-+---+-=-+---+---+---+-D-+---+-=-+---+-=-+---+-=-+-=-+---+
-|   |   |   |                                           |   |   |   |
+|   |   |   |                            i              |   |   |   |
 +---+---+---+   +   +---+---+   +   +   +---+---+   +   +---+---+---+
 |   |   |           |   |                   |   |           |   |   |
 +---+---+---+---+   +---+   +---+   +---+   +---+   +---+---+---+---+
@@ -16333,7 +16336,7 @@ floor 3
 +---+-=-+-D-+---+-=-+-D-+---+-=-+-D-+---+---+-D-+-=-+   +---+---+---+
 |   =                                                           =   |
 +---+-D-+-=-+---+-D-+---+---+-A-+-=-+   +---+---+-D-+-=-+---+-D-+---+
-|   |               |   |           |   |   |   |       |       |   |
+|   |               |   |i          |   |   |   |       |       |   |
 +---+   +---+   +   +---+-=-+-D-+-=-+---+---+---+   +   +   +   +---+
 |   =           |   |   |                   |   |               =   |
 +---+   +   +   +   +---+   +   +---+   +   +---+   +---+   +   +---+

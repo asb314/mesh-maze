@@ -39,6 +39,7 @@ public:
 	void showBrokenArmor();
 	void showClosedExit();			// ha llegado a la salida sin el ídolo, o con un jefe en pie
 	void showScared(); // a una de las personas rescatadas
+	void showBystander(bool isKilled); // un vigilante ha visto a una inocente, o la ha matado
 	void showCamera(bool isAlarm);	// lo está viendo una cámara, o ya ha dado la alarma
 	void showFight();				// dos monstruos se pelean
 	void showFallenBoss();
@@ -103,6 +104,9 @@ private:
 	double m_armorLeft = 0;
 	double m_closedLeft = 0;
 	double m_scaredLeft = 0;
+	double m_huntLeft = 0;
+	double m_killedLeft = 0;
+	double m_hiddenLeft = 0;
 	double m_fightLeft = 0;
 	bool m_hasFought = false; // se explica solo la primera vez
 	double m_bossLeft = 0;

@@ -35,6 +35,9 @@ std::string describeLevel(const Blueprint& blueprint) {
 	if (const std::size_t people = blueprint.survivorCells().size(); people > 0) {
 		text += " · " + trCount(static_cast<long long>(people), "1 person to rescue", "{} people to rescue");
 	}
+	if (const int people = blueprint.bystanderCount(); people > 0) {
+		text += " · " + trCount(people, "1 innocent person", "{} innocent people");
+	}
 	if (const auto cameras = std::count_if(blueprint.items.begin(), blueprint.items.end(), [](const ItemPlan& item) { return item.kind == ItemKind::Camera; }); cameras > 0) {
 		text += " · " + trCount(cameras, "1 camera", "{} cameras");
 	}

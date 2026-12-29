@@ -14,7 +14,7 @@ enum class GameEvent {
 	AxeSwung, AxeStuck, PlasmaFired, RocketFired, DoubleShotgunFired, RifleFired, KnifeLanded, KnifeStuck, Clawed, Gnawed,
 	Splashed, Surfaced, Drowning, Drowned, Waded, Poisoned, Dissolved,
 	ArmsBack, BottlesTaken, GrenadesTaken, SmokeBombsTaken, ThrowableChanged, BottleThrown, BottleBroken, GrenadeBounced, SmokeReleased, Drank, DoorTick, LightsChanged, Crushed,
-	SurvivorJoined, SurvivorScared, CameraSpotted, CameraAlarm,
+	SurvivorJoined, SurvivorScared, BystanderSeen, BystanderKilled, CameraSpotted, CameraAlarm,
 	MaskTaken, MaskMoved, GasBreathed, Gassed, Suffocated, Shocked, Electrocuted,
 	PartnerCaught, PartnerAtExit, PartnerGone, // en compañía: han atrapado a otra persona, ha llegado a la salida o se ha ido (ver Player::newsFrom)
 	ExitWaiting,							   // y ha llegado a la salida, pero falta alguien

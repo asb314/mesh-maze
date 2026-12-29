@@ -47,6 +47,11 @@ Blueprint describeKnown(const Session& session, bool showAll) {
 			plan.items.push_back({ItemKind::Survivor, cell});
 		}
 	}
+	for (const Bystander& person : session.bystanders()) {
+		if (person.isAlive() && isKnown(person.cell())) {
+			plan.items.push_back({ItemKind::Bystander, person.cell()});
+		}
+	}
 	for (const SecurityCamera& camera : session.cameras()) {
 		if (!camera.isBroken() && isKnown(camera.cell())) {
 			plan.items.push_back({ItemKind::Camera, camera.cell()});
