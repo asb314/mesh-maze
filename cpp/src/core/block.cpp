@@ -115,6 +115,28 @@ void transferBends(const Maze& from, Maze& to, const std::vector<int>& cells, co
 	}
 }
 
+// Las esquinas de ese trozo que ya no son de ninguna pared a la vista, en ninguna planta, vuelven a su sitio.
+void straightenCorners(Maze& maze, const BlockArea& area) {
+	const auto isUsed = [&](int x, int z) {
+		for (int floor = 0; floor < maze.size[1]; ++floor) {
+			for (const Cell& cell : {Cell{x - 1, floor, z - 1}, Cell{x, floor, z - 1}, Cell{x - 1, floor, z}, Cell{x, floor, z}}) {
+				const bool isInside = cell[0] >= 0 && cell[0] < maze.size[0] && cell[2] >= 0 && cell[2] < maze.size[2];
+				if (isInside && (maze.isInUse(maze.indexOf(cell)) || maze.isHollow(maze.indexOf(cell)))) {
+					return true;
+				}
+			}
+		}
+		return false;
+	};
+	for (int z = area.corner[2]; z <= area.corner[2] + area.depth; ++z) {
+		for (int x = area.corner[0]; x <= area.corner[0] + area.width; ++x) {
+			if (maze.bendAt(x, z) != Bend{} && !isUsed(x, z)) {
+				setBend(maze, x, z, {});
+			}
+		}
+	}
+}
+
 // Lleva las celdas de un plano al otro. De copiar, pegar y dar la vuelta solo cambia adónde va cada una.
 void transfer(const Blueprint& from, Blueprint& to, const Placement& place) {
 	const Maze& maze = from.layout;
@@ -303,6 +325,7 @@ void wipeBlock(Blueprint& plan, const BlockArea& area) {
 			}
 		}
 	}
+	straightenCorners(plan.layout, area);
 }
 
 Blueprint turnBlock(const Blueprint& block) {

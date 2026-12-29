@@ -1,3 +1,4 @@
+#include "core/bent_wall.h"
 #include "core/block.h"
 #include "core/editor.h"
 #include "core/level.h"
@@ -215,4 +216,29 @@ TEST_CASE("Una plataforma va con el trozo si cabe entera, y al pegar encima solo
 	Blueprint wiped = plan;
 	wipeBlock(wiped, {{4, 0, 0}, 1, 1});
 	CHECK(wiped.rafts.empty());
+}
+
+TEST_CASE("Al vaciar un trozo se enderezan sus esquinas, menos las que aún usa otra pared") {
+	Blueprint plan = createEmptyBlueprint({8, 2, 8});
+	Maze& maze = plan.layout;
+	for (int z = 2; z < 6; ++z) {
+		for (int x = 2; x < 6; ++x) {
+			setLink(maze, maze.indexOf({x, 0, z}), East, x < 5);
+			setLink(maze, maze.indexOf({x, 0, z}), South, z < 5);
+		}
+	}
+	const BlockArea room = {{2, 0, 2}, 4, 4};
+	roundRoom(plan, maze.indexOf({2, 0, 2}), maze.indexOf({5, 0, 5}));
+	REQUIRE(maze.bendAt(2, 2) != Bend{});
+	REQUIRE(maze.bendAt(6, 6) != Bend{});
+
+	Blueprint wiped = plan;
+	wipeBlock(wiped, room);
+	CHECK(wiped.layout.bends.empty());
+
+	setLink(maze, maze.indexOf({5, 1, 5}), East, true); // un pasillo de la planta de encima
+	wiped = plan;
+	wipeBlock(wiped, room);
+	CHECK(wiped.layout.bendAt(2, 2) == Bend{});
+	CHECK(wiped.layout.bendAt(6, 6) == plan.layout.bendAt(6, 6));
 }

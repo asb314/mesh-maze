@@ -22,6 +22,15 @@
 #include <stdexcept>
 #include <string>
 
+#ifdef _WIN32
+// En un portátil con dos tarjetas gráficas, los controladores miran estas variables y le dan al juego la potente. Sin ellas le toca la del
+// procesador, que en los laberintos grandes no llega a sesenta fotogramas por segundo.
+extern "C" {
+__declspec(dllexport) unsigned long NvOptimusEnablement = 1;
+__declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
+}
+#endif
+
 namespace {
 
 using namespace meshmaze;

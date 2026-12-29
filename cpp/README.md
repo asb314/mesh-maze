@@ -632,6 +632,7 @@ and `M` mirrors it. The right button or `Esc` stop pasting.
   go either.
 - The passages that lead out of the piece are not copied, and those around the place where you paste it don't change. What falls outside the
   level is lost.
+- Emptying a room also puts its [crooked corners](#crooked-walls) back in their place, unless another wall uses them.
 - You can paste in another level: open it after copying, without closing the game.
 
 It is in `src/core/block.cpp`.
@@ -1947,6 +1948,9 @@ change a phrase in `src/core/talk.cpp` or its translation. All the other sounds 
 
 If the game does not run smoothly, lower the quality. On the laptop where it was measured, each frame takes in Low about a third of the
 time it takes in High. What weighs most is the smooth edges and the resolution.
+
+On a laptop with two graphics cards, the game asks for the powerful one, which draws the big mazes several times faster (the variables at the top of `src/main.cpp`).
+It also uses more battery. You can choose the other one in Windows: "Settings" → "System" → "Display" → "Graphics", and add `mesh_maze.exe`.
 
 These only change what you see: guards, distances and times are the same. In a game [with other people](#playing-together), each
 computer has its own.
