@@ -412,7 +412,7 @@ void addWebs(Scene& scene, const Session& session, int cell) {
 	const Color3 color = scale(palette::kWeb, std::max(roomLightAt(session, center), 0.15));
 	for (const double x : {-1.0, 1.0}) {
 		for (const double z : {-1.0, 1.0}) {
-			const Vec3 corner = session.layout().bent(center + Vec3{0.48 * x, 0.48, 0.48 * z});
+			const Vec3 corner = session.layout().bent(center + Vec3{0.48 * x, session.layout().ceilingOf(cell) - 0.52, 0.48 * z});
 			const Vec3 rays[] = {{-0.4 * x, 0, 0}, {-0.26 * x, -0.12, -0.12 * z}, {0, -0.4, 0}, {-0.12 * x, -0.12, -0.26 * z}, {0, 0, -0.4 * z}};
 			for (std::size_t i = 0; i < std::size(rays); ++i) {
 				scene.addLine(corner, corner + rays[i], color, 1.2);
@@ -1661,27 +1661,35 @@ void sinkFigures(std::vector<Figure>& figures, const Session& session) {
 	}
 }
 
-// Quien va por un pasadizo bajo, o está a punto de entrar, se encoge. Y quien no cabe de pie sobre un suelo elevado, un poco.
+// Quien va por un pasadizo bajo, o está a punto de entrar, se encoge. Y quien no cabe de pie entre el suelo y el techo, un poco.
 void stoopFigures(std::vector<Figure>& figures, const Session& session) {
 	constexpr double kLowRoom = 0.42;
 	constexpr double kStart = 0.3; // a qué distancia de la boca empieza a agacharse
 	const Maze& maze = session.layout();
 	for (Figure& figure : figures) {
-		if ((maze.lows.empty() && maze.raises.empty()) || figure.isFloating || figure.isOnFace || figure.kind == FigureKind::Item || figure.kind == FigureKind::Player) {
+		if ((maze.lows.empty() && maze.raises.empty() && maze.drops.empty()) || figure.isFloating || figure.isOnFace || figure.kind == FigureKind::Item || figure.kind == FigureKind::Player) {
 			continue;
 		}
 		const int here = maze.indexAt(figure.stance.position);
 		const Vec3 place = maze.unbent(figure.stance.position);
 		double closeness = maze.isLow(here) ? 1 : 0;
+		double ceiling = maze.isLow(here) ? 1 : maze.ceilingOf(here);
 		for (const int direction : {East, West, South, North}) {
 			const int axis = axisOf(direction);
-			if (maze.hasLink(here, direction) && maze.isLow(maze.neighborOf(here, direction))) {
-				const double along = place[axis] - std::floor(place[axis]);
-				closeness = std::max(closeness, 1 - (signOf(direction) > 0 ? 1 - along : along) / kStart);
+			if (!maze.hasLink(here, direction)) {
+				continue;
+			}
+			const int beyond = maze.neighborOf(here, direction);
+			const double along = place[axis] - std::floor(place[axis]);
+			const double nearness = 1 - (signOf(direction) > 0 ? 1 - along : along) / kStart;
+			if (maze.isLow(beyond)) {
+				closeness = std::max(closeness, nearness);
+			} else {
+				ceiling = std::min(ceiling, maze.ceilingOf(here) - (maze.ceilingOf(here) - maze.ceilingOf(beyond)) * std::max(0.0, nearness));
 			}
 		}
 		const bool hasCeiling = !session.walls().hasAir(here, Up); // sobre una tarima, a los más altos les falta algo
-		figure.headroom = std::min(1 - (1 - kLowRoom) * closeness, hasCeiling ? 1 - maze.raiseUnder(figure.stance.position) : 1);
+		figure.headroom = std::min(1 - (1 - kLowRoom) * closeness, hasCeiling ? ceiling - maze.raiseUnder(figure.stance.position) : 1);
 	}
 }
 
@@ -2030,6 +2038,12 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
 		if (maze.raiseAt(cell) > 0 && (showAll || discovery.knows(cell))) {
 			scene.addBox(centerOf(maze.cellOf(cell)) + Vec3{0, maze.raiseOf(cell) - 0.5, 0}, {0.44, 0, 0.44}, palette::kRaises[maze.raiseAt(cell) - 1], 2.5);
+		}
+	}
+	// Y los techos que han bajado, lo mismo.
+	for (int cell = 0; cell < maze.cellCount(); ++cell) {
+		if (maze.dropAt(cell) > 0 && (showAll || discovery.knows(cell))) {
+			scene.addBox(centerOf(maze.cellOf(cell)) + Vec3{0, maze.ceilingOf(cell) - 0.5, 0}, {0.4, 0, 0.4}, palette::kDrops[maze.dropAt(cell) - 1], 2.5);
 		}
 	}
 	// Las salas altas, el borde de su hueco a la altura de cada planta.

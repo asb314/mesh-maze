@@ -470,7 +470,7 @@ void App::buildFreeMazeMenu() {
 		{tr("Gravity"), {}, yesOrNo(level.gravity), apply([](Level& l, int) {
 			 l.gravity = !l.gravity;
 			 if (!l.gravity) { // sin ella no hay ascensores, montacargas, plataformas, estanques ni pasadizos bajos, ni nadie se cae
-				 l.lifts = l.hoists = l.rafts = l.ponds = l.toxicPonds = l.lows = 0;
+				 l.lifts = l.hoists = l.rafts = l.ponds = l.toxicPonds = l.lows = l.heights = 0;
 				 l.hardFalls = false;
 			 }
 		 })},
@@ -498,6 +498,10 @@ void App::buildFreeMazeMenu() {
 		 })},
 		{tr("Crooked walls"), {}, level.bends == 0 ? tr("No") : level.bends < kMaxBends ? tr("A little") : tr("A lot"), apply([](Level& l, int step) {
 			 l.bends = cycle(l.bends, step, kMaxBends + 1);
+		 })},
+		{tr("Uneven floors and ceilings"), {}, level.heights == 0 ? tr("No") : level.heights < kMaxHeights ? tr("A little") : tr("A lot"), apply([](Level& l, int step) {
+			 l.heights = cycle(l.heights, step, kMaxHeights + 1);
+			 l.gravity = l.gravity || l.heights > 0;
 		 })},
 		{tr("Wall"), {}, nameMaterial(level.material), apply([](Level& l, int step) {
 			 l.material = cycle(l.material, step, kWallChoiceCount);

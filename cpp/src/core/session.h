@@ -309,7 +309,7 @@ public:
 	// ¿Tiene cerca y a la vista un lanzaclavos?
 	bool isByTrap() const;
 	bool isByCrusher() const; // y una prensa
-	bool isByLow() const;	  // ¿Tiene al lado un pasadizo bajo?
+	bool isByLow() const;	  // ¿Tiene al lado un pasadizo bajo, u otro sitio por el que haya que agacharse?
 	bool isByPlatform() const; // ¿Y una tarima, a la que hay que saltar?
 	bool isByCamera() const;  // y una cámara de seguridad
 	// Las rotas también están: siguen colgando.

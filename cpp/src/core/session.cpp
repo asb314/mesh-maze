@@ -343,7 +343,7 @@ void Session::standAtStart() {
 }
 
 void Session::placeAt(const Vec3& position, const Look& look, bool hasLight) {
-	me().cell = m_maze.indexAt(position);
+	me().cell = m_maze.standingAt(position);
 	me().position = me().previous = position;
 	me().look = look;
 	me().isFlashlightOn = hasLight;
@@ -558,7 +558,7 @@ void Session::move(const PlayerInput& input, double seconds) {
 // Lo que hay donde está ahora: otra celda, agua, fuego, gas, cosas que coger...
 void Session::touchPlace(double seconds) {
 	const bool wasInWater = isInWater();
-	enterCell(m_maze.indexAt(me().position));
+	enterCell(m_maze.standingAt(me().position));
 	if (isInWater() != wasInWater) {
 		crossSurface();
 	}
@@ -1104,8 +1104,8 @@ bool Session::isByCrusher() const {
 }
 
 bool Session::isByLow() const {
-	const auto leadsToLow = [&](int direction) { return m_walls.hasLink(me().cell, direction) && m_walls.isLow(m_walls.neighborOf(me().cell, direction)); };
-	return isWalking() && !m_walls.isLow(me().cell) && (leadsToLow(East) || leadsToLow(West) || leadsToLow(South) || leadsToLow(North));
+	const auto leadsToLow = [&](int direction) { return m_walls.hasLink(me().cell, direction) && m_walls.needsCrouch(me().cell, m_walls.neighborOf(me().cell, direction)); };
+	return isWalking() && !m_walls.needsCrouch(me().cell) && (leadsToLow(East) || leadsToLow(West) || leadsToLow(South) || leadsToLow(North));
 }
 
 bool Session::isByPlatform() const {
@@ -2659,7 +2659,7 @@ void Session::takeIdol() {
 	Maze fromHere = m_maze;
 	fromHere.start = m_idol;
 	const std::vector<int> path = findWay([&](const std::vector<Lock>& locks) { return findWayOut(fromHere, locks, -1, listMissing(), listArms()); });
-	const auto slowCells = std::count_if(path.begin(), path.end(), [&](int cell) { return m_blueprint.crushers[cell] || m_blueprint.lows[cell] || m_layout.isInShaft(cell); });
+	const auto slowCells = std::count_if(path.begin(), path.end(), [&](int cell) { return m_blueprint.crushers[cell] || m_layout.needsCrouch(cell) || m_layout.isInShaft(cell); });
 	m_escapeLeft = m_blueprint.escapeSeconds > 0 ? m_blueprint.escapeSeconds : secondsToEscape(static_cast<int>(path.size())) + 2.0 * static_cast<double>(slowCells) + std::ceil(waitAlong(m_rafts, path)); // a una prensa o a un montacargas puede que haya que esperarlos, y agachado se va despacio
 	tellAll(GameEvent::IdolTaken);
 }

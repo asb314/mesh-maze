@@ -802,13 +802,13 @@ void drawKeyLights(Canvas& canvas, const Session& session, const std::vector<int
 				background = palette::lockRgba(lock.color);
 			}
 		}
-		// La de agacharse, si al lado hay un pasadizo bajo.
+		// La de agacharse, si al lado hay un sitio bajo.
 		const bool isToCrouch = key.direction == Down && !isOpen && session.isByLow();
 		background = isToCrouch ? Rgba{palette::kLow[0], palette::kLow[1], palette::kLow[2]} : background;
 		// Y la de saltar, si hay una tarima.
 		const bool isToJump = key.direction == Up && !isOpen && session.isByPlatform();
 		background = isToJump ? Rgba{palette::kRaises[1][0], palette::kRaises[1][1], palette::kRaises[1][2]} : background;
-		if (next >= 0 && (neighbor == next || (isToCrouch && maze.isLow(next)) || (isToJump && maze.raiseAt(next) - maze.raiseAt(current) > 1))) {
+		if (next >= 0 && (neighbor == next || (isToCrouch && maze.needsCrouch(current, next)) || (isToJump && maze.raiseAt(next) - maze.raiseAt(current) > 1))) {
 			background = palette::kGold;
 		}
 		const Rect box = {x, y, key.width, 36};

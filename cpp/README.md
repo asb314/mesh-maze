@@ -115,7 +115,7 @@ and the white arrow is you.
 - Guards appear, in red, when they pass where you have already been.
 - `V` (`X` on the gamepad) changes to the whole maze in 3D, which you turn with the mouse; there you do not walk. A
   yellow square between two floors is a lift, an orange one, a [freight lift](#freight-lifts), and one the color of sand, a [moving platform](#moving-platforms). The choice is remembered.
-- A [raised floor](#steps-and-platforms) has an orange frame: one if it is a step, and two, one inside the other, if it is a platform.
+- A [raised floor](#steps-and-platforms) has an orange frame for each step it goes up, one inside the other. A [lower ceiling](#lower-ceilings) has gray corners, also one for each step.
 - The upper part of a [tall room](#tall-rooms) is marked in blue: a cross where there is only air, and a frame on the balconies.
 - The [stairs](#stairs-and-ramps) are a line for each step, with an arrow to where they go up or, on the floor above, down. A ramp is just the arrow.
 - To see everything, type `IDDT`, one of the [cheats](#cheats): what you have not discovered comes out in gray, with every
@@ -573,7 +573,7 @@ the maze is 2D.
 | Key | Tool | Left button | Right button |
 |---|---|---|---|
 | `1` | Passages | dragging opens a corridor; a click next to a wall removes it or puts it back | dragging closes it |
-| `2` | Ways up, floor | opens the way to the floor above, with a ladder, a lift, [stairs, a ramp](#stairs-and-ramps) or a [freight lift](#freight-lifts); or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers) or lowers it, for a [low passage](#crouching-and-low-passages); or puts a [moving platform](#moving-platforms) over the fire or the water; or makes the room below a [tall one](#tall-rooms); or [raises the floor](#steps-and-platforms), one step or two. With "Current", dragging makes the water [flow](#currents) that way, and a click turns it | closes the way; removes the teleporter, the fire, the water, the crusher, the low passage, the platform or the tall room, or stops the current; lowers the floor again |
+| `2` | Ways up, floor | opens the way to the floor above, with a ladder, a lift, [stairs, a ramp](#stairs-and-ramps) or a [freight lift](#freight-lifts); or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers) or lowers it, for a [low passage](#crouching-and-low-passages); or puts a [moving platform](#moving-platforms) over the fire or the water; or makes the room below a [tall one](#tall-rooms); or [raises the floor](#steps-and-platforms) or [lowers the ceiling](#lower-ceilings), from one step to three. With "Current", dragging makes the water [flow](#currents) that way, and a click turns it | closes the way; removes the teleporter, the fire, the water, the crusher, the low passage, the platform or the tall room, or stops the current; puts the floor or the ceiling back |
 | `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
 | `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend), someone to [rescue](#people-to-rescue), a [security camera](#security-cameras), a [gas mask](#toxic-gas) or a [broken cable](#broken-cables): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round and its kind: common, spider, shooter, hunter, boss, wraith or flyer; explorers, robots and critters: adds or drags one | removes it |
@@ -854,7 +854,8 @@ floor 2
   floor: `v` is a crusher, `n` is low, `h` is the upper part of a tall room and `.` is none of them.
 - For the [stairs](#stairs-and-ramps), a `stairs 1` block per floor, and for the ramps, a `ramps 1` one: `>`, `<`, `^` and `v` are where they go up as you look at the drawing, and `.` is
   none. In the drawing of the floors, that cell has its `^` too.
-- For the [raised floors](#steps-and-platforms), a `raised 1` block per floor: `1` is a step, `2` is a platform and `.` is neither.
+- For the [raised floors](#steps-and-platforms), a `raised 1` block per floor, with the steps each one goes up: `1`, `2` or `3`, and `.` is none. For the
+  [lower ceilings](#lower-ceilings), a `lowered 1` one, with the steps each one comes down.
 - For the [shaped ceilings](#shaped-ceilings), a `vaults 1` block per floor: `b` has beams, `a` arches, `v` is a vault and `.` is flat.
 - For the [crooked walls](#crooked-walls), a single `corners` block for all the floors, with a row for each line of the grid and two letters for each corner: how far it is
   to the east and to the south, from `a` (0.3 cells the other way) to `y`. `m` is in its place, and `..` has not moved.
@@ -1570,17 +1571,37 @@ Some floors are higher than the ones around them. The stage of L10M07 is like th
 
 - **A step** is as high as a real one: you walk up onto it without touching any other key.
 - **A platform** is twice as high: you jump onto it (`Space`), or walk up from a step. The first time you are next to one, a notice tells you, and the key lights up.
-- You step off both without getting hurt, and you still fit standing under the ceiling.
-- Guards, spiders and friends go up both without slowing down: being up there does not keep you safe.
+- **There can be one step more**, but you only get onto it from a lower one. In a [tall room](#tall-rooms) you stand on it; under a normal ceiling you have to [crouch](#lower-ceilings).
+- You step off them without getting hurt, and on the first two you still fit standing under the ceiling.
+- Guards, spiders and friends go up without slowing down: being up there does not keep you safe.
 - They stop shots and balls of fire that come in low, and whatever is behind them on the floor is hidden from sight.
 - What there is on them goes up too: crystals, barrels, objects, characters. What hangs on the walls stays where it was.
 - When the [water rises](#triggers), it takes longer to cover them.
 
-In the editor, choose one of the two colors of "Raised floor" in the tool `2`, and click or drag. They need gravity and a floor that is not grass, burning or under water,
+In the editor, choose one of the three colors of "Raised floor" in the tool `2`, one for each height, and click or drag. They need gravity and a floor that is not grass, burning or under water,
 with no way up or down, teleporter, crusher, fountain or broken cable; and no stairs, freight lift or low passage beside them. If you put one of those there later, the floor goes
-down again. Doors, windows and [low walls](#low-walls) can go beside them.
+down again. Doors, windows and [low walls](#low-walls) can go beside them. From one cell to the next, the floor goes up two steps at most.
 
-Where they fit is in `src/core/raised_floor.cpp`, and how you walk up, in `stepWalk` (`src/core/movement.cpp`). Random mazes do not have them.
+Where they fit is in `src/core/raised_floor.cpp`, and how you walk up, in `stepWalk` (`src/core/movement.cpp`). Random mazes only have them if you choose
+"Uneven floors and ceilings" in "Custom": "A little" or "A lot".
+
+### Lower ceilings
+
+Ceilings can come down too, one, two or three steps like the ones of the [floor](#steps-and-platforms), so each cell can have its own height. The rock of L9M10 is like that. They are optional: everywhere else the
+ceiling is where it always was, and in random mazes they come with "Uneven floors and ceilings".
+
+- What counts is what is left between the floor and the ceiling. If they take one or two steps between them, you fit standing. **If they take three, you have to
+  [crouch](#crouching-and-low-passages)**, as in a low passage: the `Shift` key lights up when you are next to one.
+- Where you have to crouch, guards don't fit, and spiders do.
+- To jump onto a platform you need the ceiling in its place, both over it and in front of it. So the editor does not let you make one that nobody can get onto.
+- The lamps and the vines come down with the ceiling. What hangs on the walls stays where it was, so the pieces that would not fit are not there.
+
+In the editor, choose one of the three colors of "Lower ceiling" in the tool `2`, and click or drag. If it does not fit that low, it stays as low as it can, and what you
+change later can make it go up. They need gravity and a ceiling, so they can't be outdoors or below a way up or a tall room; nor with a crusher, a [camera](#security-cameras), a fountain, a broken
+cable, a teleporter, a moving platform or water up to the ceiling; nor in a low passage or beside stairs or a freight lift. By a window the ceiling comes down one step, and over a way down, one too. Where you have to crouch
+there can't be things, levers, signs, nails, the start or the exit.
+
+Where they fit, what is drawn and how they are placed at random is in `src/core/cell_height.cpp`.
 
 ### Shaped ceilings
 
@@ -1593,7 +1614,7 @@ Not every ceiling is flat. They are only for looks: they do not change where you
 
 In the editor, choose one of the three drawings of "Ceiling" in the tool `8`, and click or drag; the right button leaves the ceiling flat. The plan marks them with the same drawing. You do not have to turn anything: they follow
 the walls around, and change with them. They are made of the same thing as the walls; the beams are of wood, or of iron where the walls are. They need a
-ceiling, so they do not fit outdoors, below a way up or a tall room, with a crusher or in a low passage; but they do on top of a tall room, also over the part that
+ceiling in its place, so they do not fit outdoors, below a way up or a tall room, with a crusher, in a low passage or where the ceiling is [lower](#lower-ceilings); but they do on top of a tall room, also over the part that
 is just air. In the mesh view you only see the ribs of a vault, so as not to hide what is behind it.
 
 What goes where is in `src/core/ceiling_shape.cpp`, and the drawing, in `src/render/ceiling_maker.cpp`. Random mazes do not have them.

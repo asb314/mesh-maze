@@ -48,7 +48,7 @@ void followGlance(const Maze& walls, bool gravity, const Vec3& eye, const Vec3& 
 		const int direction = axis * 2 + (aim[axis] > 0 ? 0 : 1);
 		const Vec3 point = eye + aim * distance;
 		if (aim[1] > 0 && walls.isOverhead(cell, point)) { // antes de salir da en el techo, que está más bajo
-			cross(cell, Up, (walls.cellOf(cell)[1] + kLowHeight - eye[1]) / aim[1], -1);
+			cross(cell, Up, (walls.cellOf(cell)[1] + walls.ceilingOf(cell) - eye[1]) / aim[1], -1);
 			return;
 		}
 		if (!walls.platforms.empty() && std::abs(aim[1]) > 1e-9) { // o en la plataforma de un montacargas
@@ -75,7 +75,7 @@ void followGlance(const Maze& walls, bool gravity, const Vec3& eye, const Vec3& 
 			beyond = walls.beyondWindow(cell, direction);
 		}
 		if (beyond >= 0 && walls.isOverhead(beyond, point)) {
-			beyond = -1; // da en la pared que hay sobre la boca de un pasadizo bajo
+			beyond = -1; // da en la pared que hay sobre la boca de un pasadizo bajo, o en el canto de un techo
 		}
 		if (beyond >= 0 && walls.raiseAt(beyond) > 0 && point[1] < walls.floorIn(beyond, point)) {
 			beyond = -1; // o en el canto de un suelo elevado

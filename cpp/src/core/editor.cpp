@@ -16,6 +16,7 @@
 #include "core/low_wall.h"
 #include "core/outdoors.h"
 #include "core/raft.h"
+#include "core/cell_height.h"
 #include "core/raised_floor.h"
 #include "core/teleport.h"
 #include "core/trap.h"
@@ -41,7 +42,7 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 		return -1;
 	}
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
-		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.gases[cell] != after.gases[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell] || before.lows[cell] != after.lows[cell] || before.ceilings[cell] != after.ceilings[cell] || before.layout.isHall(cell) != maze.isHall(cell) || before.layout.stairAt(cell) != maze.stairAt(cell) || before.layout.isRamp(cell) != maze.isRamp(cell) || before.layout.raiseAt(cell) != maze.raiseAt(cell) || (before.layout.hasLowWall(cell, East) != maze.hasLowWall(cell, East)) || (before.layout.hasLowWall(cell, South) != maze.hasLowWall(cell, South)) || before.tunes[cell] != after.tunes[cell] || before.ambiences[cell] != after.ambiences[cell]) {
+		if (before.layout.links[cell] != maze.links[cell] || before.materials[cell] != after.materials[cell] || before.lights[cell] != after.lights[cell] || before.burning[cell] != after.burning[cell] || before.foggy[cell] != after.foggy[cell] || before.gases[cell] != after.gases[cell] || before.waters[cell] != after.waters[cell] || before.currents[cell] != after.currents[cell] || before.crushers[cell] != after.crushers[cell] || before.lows[cell] != after.lows[cell] || before.ceilings[cell] != after.ceilings[cell] || before.layout.isHall(cell) != maze.isHall(cell) || before.layout.stairAt(cell) != maze.stairAt(cell) || before.layout.isRamp(cell) != maze.isRamp(cell) || before.layout.raiseAt(cell) != maze.raiseAt(cell) || before.layout.dropAt(cell) != maze.dropAt(cell) || (before.layout.hasLowWall(cell, East) != maze.hasLowWall(cell, East)) || (before.layout.hasLowWall(cell, South) != maze.hasLowWall(cell, South)) || before.tunes[cell] != after.tunes[cell] || before.ambiences[cell] != after.ambiences[cell]) {
 			return cell;
 		}
 	}
@@ -234,16 +235,14 @@ void dropMisfits(Blueprint& plan) {
 		plan.currents[cell] = isDeep(plan.waters[cell]) ? plan.currents[cell] : -1;
 		plan.crushers[cell] = plan.crushers[cell] && fitsCrusher(plan, cell);
 		plan.lows[cell] = plan.lows[cell] && fitsLow(plan, cell);
-		plan.ceilings[cell] = fitsCeilingShape(plan, cell) ? plan.ceilings[cell] : CeilingShape::Flat;
 	}
 	std::erase_if(plan.rafts, [&](const RaftPlan& other) { return !fitsRaft(plan, other); });
 	std::erase_if(plan.items, [&](const ItemPlan& other) {
 		return (other.kind == ItemKind::Fountain && wallOfFountain(plan, other.cell) < 0) || (other.kind == ItemKind::Camera && !fitsCamera(plan, other.cell)) || (other.kind == ItemKind::Cable && !fitsCable(plan, other.cell));
 	});
-	for (int cell = 0; cell < plan.layout.cellCount() && !plan.layout.raises.empty(); ++cell) {
-		if (plan.layout.raiseAt(cell) > 0 && !fitsRaise(plan, cell)) {
-			setRaise(plan.layout, cell, 0);
-		}
+	settleHeights(plan);
+	for (int cell = 0; cell < plan.layout.cellCount(); ++cell) {
+		plan.ceilings[cell] = fitsCeilingShape(plan, cell) ? plan.ceilings[cell] : CeilingShape::Flat;
 	}
 	dropBends(plan);
 	if (plan.props) {
@@ -763,8 +762,10 @@ void Editor::applyWay(int cell) {
 		plan.lows[cell] = !m_isErasing && fitsLow(plan, cell);
 	} else if (way == kHallWay) {
 		setHall(plan.layout, cell, !m_isErasing && fitsHall(plan, cell));
-	} else if (way == kStepWay || way == kPlatformWay) {
-		setRaise(plan.layout, cell, m_isErasing || !fitsRaise(plan, cell) ? 0 : way == kStepWay ? 1 : 2);
+	} else if (way >= kDropWay) {
+		setDrop(plan.layout, cell, m_isErasing ? 0 : way - kDropWay + 1); // si no cabe tanto, después se queda en lo que quepa
+	} else if (way >= kRaiseWay) {
+		setRaise(plan.layout, cell, m_isErasing ? 0 : way - kRaiseWay + 1);
 	} else if (way == kStairWay || way == kRampWay) {
 		applyStair(cell);
 	} else if (way == kHoistWay) {
@@ -1556,6 +1557,7 @@ void Editor::resize(const Cell& size) {
 		plan.ceilings[index] = near == cell ? old.ceilings[from.indexOf(near)] : CeilingShape::Flat;
 		setHall(to, index, near == cell && from.isHall(from.indexOf(near)));
 		setRaise(to, index, near == cell ? from.raiseAt(from.indexOf(near)) : 0);
+		setDrop(to, index, near == cell ? from.dropAt(from.indexOf(near)) : 0);
 		setStair(to, index, near == cell ? from.stairAt(from.indexOf(near)) : -1, from.isRamp(from.indexOf(near)));
 	}
 	for (int z = 0; z <= std::min(size[2], from.size[2]); ++z) {

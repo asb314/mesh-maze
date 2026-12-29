@@ -31,9 +31,9 @@ inline constexpr int kRaftWay = kHoistWay + 1;
 inline constexpr int kHallWay = kRaftWay + 1;
 inline constexpr int kStairWay = kHallWay + 1;
 inline constexpr int kRampWay = kStairWay + 1;
-inline constexpr int kStepWay = kRampWay + 1; // un suelo elevado: un escalón o, con la siguiente, una tarima
-inline constexpr int kPlatformWay = kStepWay + 1;
-inline constexpr int kWayOptionCount = kPlatformWay + 1;
+inline constexpr int kRaiseWay = kRampWay + 1; // un suelo elevado: un escalón, dos o tres
+inline constexpr int kDropWay = kRaiseWay + kTallestRaise; // y un techo más bajo, lo mismo
+inline constexpr int kWayOptionCount = kDropWay + kDeepestDrop;
 
 // Lo que pone Tool::Light: más o menos luz, niebla, gas de un color, la linterna, o una lámpara o un aplique, encendidos, apagados o flojos.
 enum class LightOption { Lit, Dim, Dark, Flickering, Fog, GreenGas, YellowGas, VioletGas, Flashlight, Lamp, LampOff, LooseLamp, Sconce, SconceOff, LooseSconce };

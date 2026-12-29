@@ -91,6 +91,7 @@ int fixedWallOf(PropKind kind);
 
 // ¿Se puede poner ahí? Hace falta la pared y, según la clase, el suelo en el que se apoya o el techo del que cuelga. `airs` son los
 // lados que dan al aire libre (listAirs, en outdoors.h): de ellos no se cuelga nada.
+bool fitsHeight(const Maze& layout, const Prop& prop); // ¿cabe entre el suelo y el techo, si han subido o bajado?
 bool fitsProp(const Maze& layout, const Prop& prop, const std::vector<std::uint8_t>& airs = {});
 
 // En qué punto de su pared va, contando desde su centro (+ hacia +x o +z): sus esquinas quedan a ±0,5, si no está torcida. Cada pared tiene su esquina:

@@ -25,7 +25,7 @@ Vec3 floorOf(const Maze& maze, int cell) {
 bool fitsHere(const Blueprint& blueprint, int cell) {
 	const Maze& maze = blueprint.layout;
 	const bool isOver = blueprint.burning[cell] || isShallow(blueprint.waters[cell]);
-	const bool isTall = !blueprint.lows[cell] && !blueprint.crushers[cell] && !maze.hasLink(cell, Up) && !maze.hasLink(cell, Down);
+	const bool isTall = !blueprint.lows[cell] && !blueprint.crushers[cell] && maze.dropAt(cell) == 0 && !maze.hasLink(cell, Up) && !maze.hasLink(cell, Down);
 	return isOver && isTall && !blueprint.hasTeleport(cell) && std::none_of(blueprint.items.begin(), blueprint.items.end(), [&](const ItemPlan& item) {
 		return item.cell == cell && (item.kind == ItemKind::Barrel || item.kind == ItemKind::Friend || item.kind == ItemKind::Survivor);
 	});

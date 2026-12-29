@@ -26,19 +26,21 @@ constexpr float kOwnLight = 2; // en vez de la luz de la celda: la superficie br
 // Los objetos no llegan a tocar la pared, el suelo ni el techo: a ras, su cara de detrás asomaría por el otro lado.
 constexpr double kPropGap = 0.002;
 
-// Lo que sube un objeto con el suelo de su celda. Los más altos, un escalón como mucho: hasta el techo no queda más. Lo que cuelga, nada.
+// Lo que sube un objeto con el suelo de su celda. Los más altos, un escalón como mucho: hasta el techo no queda más. Lo que cuelga de una pared,
+// nada, y lo que cuelga del techo baja con él.
 double raiseUnder(const Maze& maze, const Prop& prop) {
 	switch (prop.kind) {
 	case PropKind::Picture:
 	case PropKind::Mirror:
 	case PropKind::Banner:
-	case PropKind::Lamp:
 	case PropKind::Sconce:
-	case PropKind::Vine:
 	case PropKind::Outlet:
 	case PropKind::Prow:
 	case PropKind::Sails:
 		return 0;
+	case PropKind::Lamp:
+	case PropKind::Vine:
+		return -maze.dropAt(prop.cell) * kRaiseStep;
 	case PropKind::Shelf:
 	case PropKind::SuitOfArmor:
 	case PropKind::Statue:

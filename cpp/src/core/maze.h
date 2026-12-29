@@ -87,6 +87,8 @@ struct Maze {
 	std::vector<bool> ramps;
 	// Lo que se eleva el suelo de cada una, en escalones de kRaiseStep (raised_floor.h). Vacío, si todos están abajo.
 	std::vector<std::uint8_t> raises;
+	// Y lo que baja el techo, en los mismos escalones (cell_height.h). Vacío, si todos están arriba.
+	std::vector<std::uint8_t> drops;
 	// Lo que se aparta de su sitio cada esquina de la cuadrícula, la misma en todas las plantas: con ellas las paredes van en cualquier ángulo
 	// (bent_wall.h). Son size[0] + 1 por fila. Vacío, si todas están en el suyo, que es lo normal.
 	std::vector<Bend> bends;
@@ -161,6 +163,16 @@ struct Maze {
 	int raiseAt(int index) const { return raises.empty() ? 0 : raises[index]; }
 	// Lo mismo, en celdas.
 	double raiseOf(int index) const;
+	int dropAt(int index) const { return drops.empty() ? 0 : drops[index]; }
+	// A qué altura está el techo, desde el suelo de la planta.
+	double ceilingOf(int index) const;
+	// Los escalones que quitan, entre dos celdas vecinas o en una sola, el suelo más alto y el techo más bajo. Donde no hay techo, ninguno.
+	int squeezeBetween(int one, int other) const;
+	// ¿Hay que agacharse para pasar de una a otra? Con la misma dos veces, para estar en ella.
+	bool needsCrouch(int from, int to) const;
+	bool needsCrouch(int index) const { return needsCrouch(index, index); }
+	// La celda en la que está alguien con los ojos ahí. En una sala alta, de pie sobre un suelo a tres escalones, ya asoman a la planta de arriba.
+	int standingAt(const Vec3& eyes) const;
 	// ¿Tiene algo encima del suelo de la planta: unos peldaños, o un suelo elevado?
 	bool hasRelief(int index) const { return hasStair(index) || raiseAt(index) > 0; }
 	// La altura de lo que se pisa en ese punto de una celda así.
@@ -231,9 +243,12 @@ inline bool isInWindow(const Vec3& point, int axis) {
 	return along > kWindowFrom && along < kWindowTo && height > kWindowLow && height < kWindowHigh;
 }
 
-// Lo que se eleva un suelo: un escalón, que se sube andando, o dos, que hay que saltar. Con dos, de pie aún se cabe bajo el techo.
+// Lo que se eleva un suelo, en escalones: uno se sube andando, y dos, de un salto. Un techo baja lo mismo. Entre el suelo y el techo, con dos aún se
+// cabe de pie; con tres, agachado.
 inline constexpr double kRaiseStep = 0.15;
-inline constexpr int kTallestRaise = 2;
+inline constexpr int kTallestRaise = 3;
+inline constexpr int kDeepestDrop = 3;
+inline constexpr int kCrouchSqueeze = 3;
 
 // El hueco que deja un pasadizo bajo. Agachado se cabe; de pie, no.
 inline constexpr double kLowHeight = 0.45;

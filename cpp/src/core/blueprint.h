@@ -241,6 +241,7 @@ Maze layoutWithoutSecrets(const Blueprint& blueprint);
 // ¿No hay en esa celda nada que necesite el suelo, el techo o el aire? Un cristal o una llave, que flotan en medio, no cuentan. Los
 // vigilantes los mira quien lo pregunta.
 bool isClear(const Blueprint& blueprint, int cell);
+bool isSwept(const Blueprint& blueprint, int cell); // ¿vuelan clavos por ella?
 
 // Los objetos del nivel: los puestos a mano o, si no, los que reparten placeProps y placeFixtures.
 std::vector<Prop> propsOf(const Blueprint& blueprint);

@@ -3,6 +3,7 @@
 #include "core/bent_wall.h"
 #include "core/hall.h"
 #include "core/raft.h"
+#include "core/cell_height.h"
 #include "core/raised_floor.h"
 
 #include <algorithm>
@@ -69,6 +70,7 @@ void emptyCell(Blueprint& plan, int cell) {
 	plan.ceilings[cell] = CeilingShape::Flat;
 	setHall(plan.layout, cell, false);
 	setRaise(plan.layout, cell, 0);
+	setDrop(plan.layout, cell, 0);
 	plan.tunes[cell] = Tune::Usual;
 	plan.ambiences[cell] = Noise::None;
 	std::erase_if(plan.sounds, isHere);
@@ -146,6 +148,7 @@ void transfer(const Blueprint& from, Blueprint& to, const Placement& place) {
 		to.ceilings[there] = from.ceilings[cell];
 		setHall(to.layout, there, maze.isHall(cell));
 		setRaise(to.layout, there, maze.raiseAt(cell));
+		setDrop(to.layout, there, maze.dropAt(cell));
 		to.tunes[there] = from.tunes[cell];
 		to.ambiences[there] = from.ambiences[cell];
 	}

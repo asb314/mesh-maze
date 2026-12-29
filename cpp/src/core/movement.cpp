@@ -59,7 +59,7 @@ Body Walker::body() const {
 Walker walkerAt(const Maze& maze, const Vec3& position) {
 	Walker walker;
 	walker.position = position;
-	walker.crouch = maze.isLow(maze.indexAt(position)) || (hitsWall(maze, position, bodyOn(maze, position, kWalkBody)) && !hitsWall(maze, position, kCrouchBody)) ? 1 : 0;
+	walker.crouch = maze.needsCrouch(maze.indexAt(position)) || (hitsWall(maze, position, bodyOn(maze, position, kWalkBody)) && !hitsWall(maze, position, kCrouchBody)) ? 1 : 0;
 	return walker;
 }
 
@@ -71,7 +71,7 @@ Vec3 standIn(const Maze& maze, int index) {
 	}
 	const bool isTaken = !maze.isInShaft(index) && (maze.hasLink(index, Down) || maze.hasLift(index)); // ni sobre la trampilla ni sobre el ascensor
 	const double side = !isTaken ? 0.5 : maze.isBentCell(index) ? 0.3 : 0.2; // las paredes torcidas se pueden meter un poco
-	return {cell[0] + side, cell[1] + maze.raiseOf(index) + (maze.isLow(index) ? kCrouchBody : kWalkBody).below + kSkin, cell[2] + side};
+	return {cell[0] + side, cell[1] + maze.raiseOf(index) + (maze.needsCrouch(index) ? kCrouchBody : kWalkBody).below + kSkin, cell[2] + side};
 }
 
 bool isOnLadder(const Maze& maze, const Walker& walker) {
@@ -93,10 +93,18 @@ bool isOnLadder(const Maze& maze, const Walker& walker) {
 	return false;
 }
 
+// ¿Tiene los pies en el suelo del que arranca la escalera? Ahí ya no se puede bajar más: esa tecla sirve para agacharse.
+bool isAtFoot(const Maze& maze, const Walker& walker) {
+	const Cell cell = {static_cast<int>(walker.position[0]), static_cast<int>(walker.feet() + kGrip), static_cast<int>(walker.position[2])};
+	return walker.grounded && !maze.hasLink(maze.indexOf(cell), Down);
+}
+
 Walker stepWalk(const Maze& maze, const Walker& before, double walkX, double walkZ, bool up, bool down, double seconds, double platform) {
 	Walker walker = before;
 	// Se agarra a la escalera al subir o bajar por ella, y sigue agarrado al soltar las teclas.
-	const bool climbing = isOnLadder(maze, walker) && (up || down || walker.climbing);
+	const std::optional<double> under = maze.shelfUnder(walker.position, walker.body().side);
+	const bool isMounting = under && walker.feet() < *under; // ya ha pasado de la escalera a un suelo elevado: le falta subir los pies
+	const bool climbing = !isMounting && isOnLadder(maze, walker) && (up || (down && !isAtFoot(maze, walker)) || walker.climbing);
 	// En un ascensor, esa tecla lo manda abajo.
 	const bool isOnPlatform = isInHatch(walker.position) && std::abs(walker.feet() - platform) < kGrip;
 	const bool isCrouching = down && !climbing && !isOnPlatform && (walker.grounded || walker.crouch > 0);
@@ -123,13 +131,16 @@ Walker stepWalk(const Maze& maze, const Walker& before, double walkX, double wal
 		}
 	}
 	Vec3 moved = moveBody(maze, walker.position, walk, body);
-	if (!maze.raises.empty() && !isOnStairs && !climbing) {
+	bool isStepping = false;
+	if (!maze.raises.empty() && !isOnStairs && (!climbing || walkX != 0 || walkZ != 0)) {
 		// Un escalón no lo para: pasa por encima, y los pies suben luego, abajo.
 		Body high = body;
 		high.below -= kStepUp;
 		const Vec3 over = moveBody(maze, walker.position, walk, high);
 		const std::optional<double> shelf = maze.shelfUnder(over, body.side);
-		moved = shelf && *shelf > over[1] - body.below ? over : moved;
+		// Arriba también tiene que caber: bajo un techo que ha bajado, puede que solo agachado.
+		isStepping = shelf && *shelf > over[1] - body.below && !hitsWall(maze, {over[0], *shelf + kSkin + body.below, over[2]}, body);
+		moved = isStepping ? over : moved;
 	}
 	const Vec3 missing = walker.position + walk - moved;
 	if (climbing && !up && !down && std::abs(missing[0]) + std::abs(missing[2]) > 1e-9) {
@@ -154,8 +165,9 @@ Walker stepWalk(const Maze& maze, const Walker& before, double walkX, double wal
 			return next;
 		}
 	}
-	if (const std::optional<double> shelf = maze.shelfUnder(moved, body.side); shelf && feet < *shelf && !climbing) {
+	if (const std::optional<double> shelf = maze.shelfUnder(moved, body.side); shelf && feet < *shelf && (!climbing || isStepping)) {
 		Walker next = walker; // está subiendo un escalón
+		next.climbing = false;
 		next.position = moved + Vec3{0, std::min(*shelf + kSkin - feet, kStepUpSpeed * seconds), 0};
 		next.fallSpeed = 0;
 		next.grounded = true;

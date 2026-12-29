@@ -55,6 +55,7 @@ inline constexpr int kMaxCables = 5;
 inline constexpr int kMaxGases = 4;
 inline constexpr int kMaxLows = 5;
 inline constexpr int kMaxBends = 2; // un poco torcidas, o mucho
+inline constexpr int kMaxHeights = 2; // lo mismo, con los suelos y los techos
 inline constexpr int kMostWeapons = 3; // ver Level::weapons
 
 // Los vigilantes que van al azar no hacen la ronda tan cerca del inicio.
@@ -108,6 +109,7 @@ struct Level {
 	int cables = 0;			   // cables rotos (cable.h)
 	int lows = 0;			   // pasadizos bajos; solo con gravedad (low_passage.h)
 	int bends = 0;			   // cuánto se tuercen las paredes (bent_wall.h)
+	int heights = 0;		   // y cuánto suben los suelos y bajan los techos (cell_height.h). Con gravedad
 	int hoists = 0;			   // y montacargas (hoist.h)
 	int rafts = 0;			   // y plataformas que van y vienen, sobre fuego o agua tóxica (raft.h)
 	int flyers = 0;			   // cuántos de los `guards` vuelan (guard.h)

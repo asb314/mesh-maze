@@ -277,7 +277,14 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		addSample(tr("Current"), {palette::kBubble[0], palette::kBubble[1], palette::kBubble[2]}, m_editor.way == kCurrentWay, [this] { m_editor.way = kCurrentWay; });
 		addSample(tr("Low passage"), {palette::kLow[0], palette::kLow[1], palette::kLow[2]}, m_editor.way == kLowWay, [this] { m_editor.way = kLowWay; });
 		addSample(tr("Tall room"), {palette::kHall[0], palette::kHall[1], palette::kHall[2]}, m_editor.way == kHallWay, [this] { m_editor.way = kHallWay; });
-		addColors(tr("Raised floor"), {{kStepWay, palette::kRaises[0]}, {kPlatformWay, palette::kRaises[1]}});
+		std::vector<std::pair<int, Color3>> raises;
+		std::vector<std::pair<int, Color3>> drops;
+		for (int i = 0; i < kTallestRaise; ++i) {
+			raises.push_back({kRaiseWay + i, palette::kRaises[i]});
+			drops.push_back({kDropWay + i, palette::kDrops[i]});
+		}
+		addColors(tr("Raised floor"), raises);
+		addColors(tr("Lower ceiling"), drops);
 	} else if (m_editor.tool == Tool::Exit) {
 		addSample(tr("The exit"), palette::kGold, !m_editor.putsSecretExit, [this] { m_editor.putsSecretExit = false; });
 		addSample(tr("Secret exit"), {palette::kSecret[0], palette::kSecret[1], palette::kSecret[2]}, m_editor.putsSecretExit, [this] { m_editor.putsSecretExit = true; });
@@ -1197,7 +1204,7 @@ Scene EditorScreen::buildInside(double time, const Settings& settings) const {
 	Vec3 half = {0.44, 0.44, 0.44};
 	center[axisOf(side)] += 0.47 * signOf(side);
 	half[axisOf(side)] = 0;
-	center[1] += side == Down ? blueprint().layout.raiseOf(spot.cell) : 0;
+	center[1] += side == Down ? blueprint().layout.raiseOf(spot.cell) : side == Up ? blueprint().layout.ceilingOf(spot.cell) - 1 : 0;
 	scene.addBox(center, half, {m_marks.hoverColor.r, m_marks.hoverColor.g, m_marks.hoverColor.b}, 4);
 	return scene;
 }
@@ -1539,11 +1546,17 @@ std::string EditorScreen::helpText() const {
 	if (m_editor.tool == Tool::Hatch && m_editor.way == kRampWay) {
 		return tr("Click: a ramp that comes out one cell further on, or stairs into a ramp · Another click turns it · Side by side, a wider one. It needs gravity · Right button: remove");
 	}
-	if (m_editor.tool == Tool::Hatch && m_editor.way == kStepWay) {
+	if (m_editor.tool == Tool::Hatch && m_editor.way == kRaiseWay) {
 		return tr("Click, or drag: a step: the floor is a little higher, and you walk up onto it. It needs gravity · Right button: remove");
 	}
-	if (m_editor.tool == Tool::Hatch && m_editor.way == kPlatformWay) {
+	if (m_editor.tool == Tool::Hatch && m_editor.way == kRaiseWay + 1) {
 		return tr("Click, or drag: a platform, twice as high as a step: you jump onto it, or go up from a step. It needs gravity · Right button: remove");
+	}
+	if (m_editor.tool == Tool::Hatch && m_editor.way >= kRaiseWay && m_editor.way < kDropWay) {
+		return tr("Click, or drag: a floor three steps up: put a lower one beside it first, to get onto it. Under a ceiling you crouch · Right button: remove");
+	}
+	if (m_editor.tool == Tool::Hatch && m_editor.way >= kDropWay) {
+		return tr("Click, or drag: the ceiling comes down, one, two or three steps. With three, counting those of the floor, you crouch · Right button: remove");
 	}
 	if (m_editor.tool == Tool::Hatch && m_editor.way == kHallWay) {
 		return tr("Drag over the floor above a room: the room goes on up there. A cell with no way in is just air; the others are a balcony. It needs gravity · Right button: remove");

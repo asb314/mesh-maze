@@ -57,6 +57,15 @@ bool waitsForRaft(const Session& session, int current, int next) {
 	});
 }
 
+// A qué altura se vuela de una celda a otra: a la mitad, si ni el suelo ni el techo lo impiden.
+double heightFor(const Maze& maze, int from, int to) {
+	constexpr double kRoom = 0.2; // lo que hace falta por debajo y por encima
+	const bool isOpen = maze.opensHall(from, Up) && maze.opensHall(to, Up);
+	const double floor = std::max(maze.raiseOf(from), maze.raiseOf(to));
+	const double ceiling = isOpen ? 2 : std::min(maze.ceilingOf(from), maze.ceilingOf(to));
+	return std::min(std::max(0.5, floor + kRoom), ceiling - kRoom);
+}
+
 Vec3 unit(const Vec3& arrow) {
 	const double size = length(arrow);
 	return size < 0.05 ? Vec3{0, 0, 0} : arrow * (1 / size);
@@ -69,7 +78,7 @@ Steering steer(const Session& session, const std::vector<int>& path) {
 	const int current = session.currentCell();
 	// En un pasadizo bajo, y al entrar en él, todo va más abajo.
 	const bool isLow = maze.isLow(current) || (path.size() > 1 && maze.isLow(path[1]));
-	const Vec3 drop = {0, isLow ? -kLowDrop : 0, 0};
+	const Vec3 drop = {0, isLow ? -kLowDrop : heightFor(maze, current, path.size() > 1 ? path[1] : current) - 0.5, 0};
 	const Vec3 center = centerOf(maze.cellOf(current)) + drop;
 	Steering steering;
 	steering.target = center;
@@ -136,10 +145,16 @@ Vec3 pointAlong(const Session& session, const std::vector<int>& path) {
 	}
 	if (isWalking && way[1] != 0) {
 		const Vec3 side = towards(hatchOf(center));
+		if (const std::optional<double> shelf = maze.shelfUnder(here, kWalkBody.side); way[1] < 0 && shelf && here[1] - session.walker().body().below > *shelf) {
+			return unit(side); // está de pie en el borde de un suelo elevado: antes tiene que bajarse de él
+		}
 		// Para subir, a la vez hacia la escalera y hacia arriba: debajo puede haber otra trampilla.
 		return length(side) < kUnderHatch ? way : unit(way[1] > 0 ? unit(side) + way : side);
 	}
-	if (const double rise = standIn(maze, current)[1] - here[1]; isWalking && isOnLadder(maze, session.walker()) && (rise > 0.03 || rise < -0.1)) {
+	const double step = isWalking && !isArriving ? std::max(0.0, maze.raiseOf(path[1]) - maze.raiseOf(current)) : 0; // lo que hay que subir para pasar
+	const double ceiling = isArriving || maze.needsCrouch(current, path[1]) ? 1 : maze.ceilingOf(path[1]);
+	const double spare = ceiling - maze.raiseOf(current) - kWalkBody.below - kWalkBody.above; // y lo que se puede, sin dar en el techo
+	if (const double rise = standIn(maze, current)[1] - kWalkBody.below - session.walker().feet(); isWalking && !session.walker().grounded && isOnLadder(maze, session.walker()) && (rise > 0.03 || rise < -std::min(0.1 + step, spare - 0.01))) {
 		return {0, rise > 0 ? 1.0 : -1.0, 0}; // aún está en la escalera: primero, al suelo
 	}
 	if (isArriving) {
@@ -156,7 +171,7 @@ Vec3 pointAlong(const Session& session, const std::vector<int>& path) {
 	Vec3 aside = towards(lane);
 	aside = aside - way * dot(aside, way);
 	const bool isOff = length(aside) > (hasHole(current) ? kOffLaneByHole : kOffLane);
-	const bool isToJump = isWalking && maze.raiseAt(path[1]) - maze.raiseAt(current) > 1; // a una tarima: hacia ella y hacia arriba
+	const bool isToJump = step > 1.5 * kRaiseStep; // a una tarima: hacia ella y hacia arriba
 	return unit(isOff ? aside : way + aside * 3 + Vec3{0, isToJump ? 1.0 : 0.0, 0});
 }
 

@@ -369,10 +369,10 @@ TEST_CASE("El editor eleva el suelo con un clic o arrastrando, y lo copia") {
 		editor.drag({beside, -1});
 		editor.release();
 	};
-	stroke(kStepWay, false);
+	stroke(kRaiseWay, false);
 	CHECK(maze.raiseAt(here) == 1);
 	CHECK(maze.raiseAt(beside) == 1);
-	stroke(kPlatformWay, false);
+	stroke(kRaiseWay + 1, false);
 	CHECK(maze.raiseAt(here) == 2);
 	CHECK(editor.undo() == here);
 	CHECK(maze.raiseAt(here) == 1);
@@ -392,7 +392,7 @@ TEST_CASE("El editor eleva el suelo con un clic o arrastrando, y lo copia") {
 
 	editor.resize({7, 1, 4});
 	CHECK(maze.raiseAt(maze.indexOf({2, 0, 1})) == 2);
-	stroke(kStepWay, true);
+	stroke(kRaiseWay, true);
 	editor.setGravity(false);
 	CHECK(maze.raises.empty());
 }

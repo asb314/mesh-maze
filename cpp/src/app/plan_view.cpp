@@ -203,6 +203,9 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 		if (maze.raiseAt(cell) > 0 && maze.cellOf(cell)[1] == floor && knowsCell(marks, cell)) {
 			drawRaise(canvas, rectOf(maze.cellOf(cell)), maze.raiseAt(cell));
 		}
+		if (maze.dropAt(cell) > 0 && maze.cellOf(cell)[1] == floor && knowsCell(marks, cell)) {
+			drawDrop(canvas, rectOf(maze.cellOf(cell)), maze.dropAt(cell));
+		}
 		if (ceilings && plan.ceilings[cell] != CeilingShape::Flat && maze.cellOf(cell)[1] == floor) {
 			drawCeilingMark(canvas, rectOf(maze.cellOf(cell)), plan.ceilings[cell], ceilings->runOf(cell), toRgba(palette::kCeiling, 1, 0.6f));
 		}
@@ -366,6 +369,25 @@ void PlanView::drawRaise(Canvas& canvas, const Rect& cell, int raise) const {
 		for (const float across : {inset, m_side - inset - thickness}) {
 			canvas.fillRect({cell.x + inset, cell.y + across, length, thickness}, {color[0], color[1], color[2], 0.8f});
 			canvas.fillRect({cell.x + across, cell.y + inset, thickness, length}, {color[0], color[1], color[2], 0.8f});
+		}
+	}
+}
+
+// Un techo que ha bajado: las esquinas de un marco por cada escalón. Así se distingue de un suelo, y se ven los dos.
+void PlanView::drawDrop(Canvas& canvas, const Rect& cell, int drop) const {
+	const float thickness = std::max(1.0f, 0.045f * m_side);
+	const Color3& color = palette::kDrops[drop - 1];
+	const Rgba ink = {color[0], color[1], color[2], 0.9f};
+	for (int step = 0; step < drop; ++step) {
+		const float inset = (0.11f + 0.09f * static_cast<float>(step)) * m_side;
+		const float arm = 0.2f * m_side;
+		for (const bool isEast : {false, true}) {
+			for (const bool isSouth : {false, true}) {
+				const float left = isEast ? m_side - inset - arm : inset;
+				const float top = isSouth ? m_side - inset - arm : inset;
+				canvas.fillRect({cell.x + left, cell.y + (isSouth ? m_side - inset - thickness : inset), arm, thickness}, ink);
+				canvas.fillRect({cell.x + (isEast ? m_side - inset - thickness : inset), cell.y + top, thickness, arm}, ink);
+			}
 		}
 	}
 }

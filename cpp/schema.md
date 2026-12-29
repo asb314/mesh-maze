@@ -43,7 +43,8 @@ cpp/
 | `secret.h` | `Secret`: una puerta secreta durante la partida, y cómo se reparten solas (`placeSecrets`) |
 | `ambush.h` | Las emboscadas: qué abre cada una (`triggerOf`) y cómo se reparten solas, con su vigilante (`placeAmbushes`) |
 | `barrel.h` | `Barrel`: un barril que explota durante la partida, a qué celdas llega (`listBlastCells`), en qué esquina se pone (`standInCorner`, que también usan las palancas), y cómo se reparten solos, con la pared agrietada que tiran (`placeBarrels`) |
-| `raised_floor.h` | los suelos elevados, de uno o dos escalones: dónde caben (`fitsRaise`), cómo se ponen (`setRaise`) y lo que se dibuja (`listRaisePanels`) |
+| `cell_height.h` | la altura de cada celda, entre su suelo y su techo: dónde puede bajar el techo (`fitsDrop`, `setDrop`), qué cabe y por dónde se pasa (`fitsHeights`, `hasOpenWays`), cómo se arregla lo que no puede ser (`settleHeights`), cómo se reparte al azar (`placeHeights`) y lo que se dibuja (`listDropPanels`) |
+| `raised_floor.h` | los suelos elevados, de uno a tres escalones: dónde caben (`fitsRaise`), cómo se ponen (`setRaise`) y lo que se dibuja (`listRaisePanels`) |
 | `ceiling_shape.h` | los techos con vigas, arcos o bóveda (`Blueprint::ceilings`), que solo adornan: dónde caben (`fitsCeilingShape`) y, en `CeilingPlan`, hacia dónde cruzan, dónde va cada arco (`listArches`) y qué altura tienen en cada punto |
 | `bent_wall.h` | las paredes torcidas (`Maze::bends`): a dónde puede ir cada esquina de la cuadrícula (`fitsBend`), y cómo se redondea una sala (`roundRoom`), se endereza un zigzag (`alignCorners`) o se tuercen al azar (`bendWalls`). También, dónde queda cada pared (`Maze::lineOf`) y en qué celda se está (`Maze::placeOf`) |
 | `low_wall.h` | los muros bajos: dónde caben (`fitsLowWall`) y si tapan a quien se agacha detrás (`isBehindLowWall`) |
@@ -263,6 +264,9 @@ cpp/
 - `Maze::raises` dice cuántos escalones (de `kRaiseStep`) se eleva el suelo de cada celda; vacío, ninguno. Quien juega choca con el canto (`hitsWall`), salvo que sea
 	bajo: `stepWalk` lo pasa por encima y le sube los pies poco a poco. Los que van de celda en celda suben por una cuesta corta (`raiseUnder`), que
 	`Traveler::moveTo` suma al final: sus cuentas van como si todo estuviera a la altura de la planta. Lo que flota o se coge está en `middleOf`.
+- `Maze::drops` dice cuántos escalones baja el techo de cada celda; vacío, ninguno. `squeezeBetween` cuenta lo que ocupan entre el suelo más alto y el techo más bajo de dos
+	celdas: con `kCrouchSqueeze` hay que agacharse (`needsCrouch`), y más no puede ser. Por todos los pasos se va en los dos sentidos, así que los caminos no cambian; para los
+	vigilantes, `closeLows` cierra los estrechos. En una sala alta, quien está sobre un suelo a tres escalones tiene los ojos en la celda de aire de encima: `standingAt` da la suya.
 - `Maze::halls` marca la parte alta de las salas de varias plantas. Una celda marcada sin pasos es solo aire (`isHollow`), y con ellos, una galería.
   `opensHall` dice qué lados dan al hueco: `listWalls` no dibuja ahí nada, `listAirs` los añade a `Maze::airs`, y `listRailings` pone la barandilla. Lo
   demás ya lo hace el aire: ver, disparar y no pasar. Hay que preguntárselo al plano y no a `walls()`, donde una puerta cerrada quita pasos.

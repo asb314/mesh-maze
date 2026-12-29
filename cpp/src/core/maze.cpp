@@ -69,6 +69,16 @@ bool hasWall(const Maze& maze, int axis, int plane, Cell cell) {
 	return !maze.hasLink(maze.indexOf(cell), axis * 2);
 }
 
+// ¿Es el aire de una sala alta, por el que pasa la cabeza de quien está de pie arriba del todo? A una galería no: hay una barandilla.
+bool isHallAir(const Maze& maze, int axis, int plane, Cell cell) {
+	if (maze.halls.empty() || plane <= 0 || plane >= maze.size[axis]) {
+		return false;
+	}
+	cell[axis] = plane - 1;
+	const int index = maze.indexOf(cell);
+	return maze.opensHall(index, axis * 2) && (axis == 1 || (maze.isHollow(index) && maze.isHollow(maze.neighborOf(index, axis * 2))));
+}
+
 // ¿Está torcida esa pared?
 bool isBentAt(const Maze& maze, int axis, int plane, const Cell& cell) {
 	return maze.bendAt(axis == 0 ? plane : cell[0], axis == 0 ? cell[2] : plane) != Bend{} || maze.bendAt(axis == 0 ? plane : cell[0] + 1, axis == 0 ? cell[2] + 1 : plane) != Bend{};
@@ -130,7 +140,7 @@ bool Maze::areLinked(int one, int other) const {
 }
 
 bool Maze::isOverhead(int index, const Vec3& point) const {
-	return isLow(index) && point[1] - cellOf(index)[1] > kLowHeight;
+	return (isLow(index) || dropAt(index) > 0) && point[1] - cellOf(index)[1] > ceilingOf(index);
 }
 
 bool Maze::isInOpening(int index, int direction, const Vec3& point) const {
@@ -146,6 +156,27 @@ double Maze::slopeIn(int index, const Vec3& point) const {
 
 double Maze::raiseOf(int index) const {
 	return raiseAt(index) * kRaiseStep;
+}
+
+double Maze::ceilingOf(int index) const {
+	return isLow(index) ? kLowHeight : 1 - dropAt(index) * kRaiseStep;
+}
+
+int Maze::squeezeBetween(int one, int other) const {
+	if ((raises.empty() && drops.empty()) || (opensHall(one, Up) && opensHall(other, Up))) {
+		return 0;
+	}
+	return std::max(raiseAt(one), raiseAt(other)) + std::max(dropAt(one), dropAt(other));
+}
+
+bool Maze::needsCrouch(int from, int to) const {
+	return isLow(to) || squeezeBetween(from, to) >= kCrouchSqueeze;
+}
+
+int Maze::standingAt(const Vec3& eyes) const {
+	const int index = indexAt(eyes);
+	const int below = raises.empty() || !isHollow(index) ? -1 : neighborOf(index, Down);
+	return below >= 0 && raiseAt(below) == kTallestRaise ? below : index;
 }
 
 double Maze::floorIn(int index, const Vec3& point) const {
@@ -167,8 +198,10 @@ std::optional<double> Maze::shelfUnder(const Vec3& point, double side) const {
 	const double reach = side + (bends.empty() ? 0 : kMostBend * kBendStep); // con las paredes torcidas, puede ser una de más allá
 	for (int x = std::max(0, static_cast<int>(std::floor(point[0] - reach))); x < std::min<double>(size[0], point[0] + reach); ++x) {
 		for (int z = std::max(0, static_cast<int>(std::floor(point[2] - reach))); z < std::min<double>(size[2], point[2] + reach); ++z) {
-			if (const int index = indexOf({x, level, z}); raises[index] > 0 && (bends.empty() || touches(x, z, point, side))) {
-				highest = std::max(highest.value_or(level), level + raiseOf(index));
+			int index = indexOf({x, level, z});
+			index = level > 0 && isHollow(index) ? neighborOf(index, Down) : index; // los ojos asoman por encima de su planta
+			if (raises[index] > 0 && (bends.empty() || touches(x, z, point, side))) {
+				highest = std::max(highest.value_or(0), cellOf(index)[1] + raiseOf(index));
 			}
 		}
 	}
@@ -554,7 +587,8 @@ bool visitBentWalls(const Maze& maze, const Vec3& position, const Body& body, Vi
 				const int index = maze.indexOf({x, y, z});
 				for (const int direction : kSideWays) {
 					const bool isMine = signOf(direction) > 0 || maze.neighborOf(index, direction) < 0; // las demás son de la celda de antes
-					if (isMine && !maze.hasLink(index, direction) && maze.isBentWall(index, direction) && visit(maze.lineOf(index, direction))) {
+					const bool isAir = body.hatches && maze.isHollow(index) && maze.opensHall(index, direction) && maze.isHollow(maze.neighborOf(index, direction));
+					if (isMine && !isAir && !maze.hasLink(index, direction) && maze.isBentWall(index, direction) && visit(maze.lineOf(index, direction))) {
 						return true;
 					}
 				}
@@ -569,7 +603,7 @@ bool hitsBentWall(const Maze& maze, const Vec3& position, const Body& body) {
 	return visitBentWalls(maze, position, body, [&](const WallLine& line) { return line.distanceTo(position) < body.side; });
 }
 
-// ¿Se mete la caja en lo que hay encima de un pasadizo bajo?
+// ¿Se mete la caja en lo que hay encima de un pasadizo bajo, o de un techo que ha bajado?
 bool hitsLowCeiling(const Maze& maze, const Vec3& position, double side, const Vec3& low, const Vec3& high) {
 	if (!maze.bends.empty()) {
 		const double reach = side + kMostBend * kBendStep;
@@ -603,7 +637,7 @@ bool hitsLowCeiling(const Maze& maze, const Vec3& position, double side, const V
 bool hitsWall(const Maze& maze, const Vec3& position, const Body& body) {
 	const Vec3 low = {position[0] - body.side, position[1] - body.below, position[2] - body.side};
 	const Vec3 high = {position[0] + body.side, position[1] + body.above, position[2] + body.side};
-	if (!maze.lows.empty() && hitsLowCeiling(maze, position, body.side, low, high)) {
+	if ((!maze.lows.empty() || !maze.drops.empty()) && hitsLowCeiling(maze, position, body.side, low, high)) {
 		return true;
 	}
 	const bool isBent = !maze.bends.empty();
@@ -637,6 +671,9 @@ bool hitsWall(const Maze& maze, const Vec3& position, const Body& body) {
 					cell[v] = j;
 					if (isBent && (axis == 1 ? !maze.touches(cell[0], cell[2], position, body.side) : isBentAt(maze, axis, plane, cell))) {
 						continue; // ni la toca, o ya se ha mirado
+					}
+					if (body.hatches && isHallAir(maze, axis, plane, cell)) {
+						continue;
 					}
 					if (hasWall(maze, axis, plane, cell)) {
 						return true;

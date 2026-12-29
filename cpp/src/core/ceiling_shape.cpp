@@ -30,7 +30,7 @@ bool fitsCeilingShape(const Blueprint& blueprint, int cell) {
 	const Maze& maze = blueprint.layout;
 	const bool isOutdoors = blueprint.materials[cell] == Material::Field || blueprint.materials[cell] == Material::OpenAir;
 	const bool isOpen = maze.hasLink(cell, Up) || maze.opensHall(cell, Up);
-	return (maze.isInUse(cell) || maze.isHollow(cell)) && !isOutdoors && !isOpen && !blueprint.crushers[cell] && !blueprint.lows[cell];
+	return (maze.isInUse(cell) || maze.isHollow(cell)) && !isOutdoors && !isOpen && !blueprint.crushers[cell] && !blueprint.lows[cell] && maze.dropAt(cell) == 0;
 }
 
 bool hasCeilingShapes(const Blueprint& blueprint) {
@@ -41,7 +41,8 @@ CeilingPlan::CeilingPlan(const Blueprint& plan) : m_plan(plan), m_airs(listAirs(
 
 bool CeilingPlan::isPassage(int cell, int direction) const {
 	const Maze& maze = m_plan.layout;
-	if (maze.neighborOf(cell, direction) < 0) {
+	const int beyond = maze.neighborOf(cell, direction);
+	if (beyond < 0 || maze.dropAt(cell) != maze.dropAt(beyond)) { // ahí hay un canto: arriba, es como una pared
 		return false;
 	}
 	const DoorPlan* door = m_plan.findDoor(cell, direction);

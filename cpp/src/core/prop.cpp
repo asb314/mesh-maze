@@ -216,12 +216,48 @@ bool isOutward(PropKind kind) {
 	return kind == PropKind::Prow || kind == PropKind::Sails;
 }
 
+bool fitsHeight(const Maze& layout, const Prop& prop) {
+	const int raise = layout.raiseAt(prop.cell);
+	const int drop = layout.dropAt(prop.cell);
+	if (drop == 0 && raise < kTallestRaise) {
+		return true; // a los más altos el suelo les tapa un poco los pies
+	}
+	const double floor = raise * kRaiseStep;
+	const double ceiling = 1 - drop * kRaiseStep;
+	switch (prop.kind) {
+	case PropKind::Lamp: // cuelga del techo, y no puede quedar a la altura de los ojos
+		return raise + drop < 2;
+	case PropKind::Vine:
+		return ceiling - floor > 0.66;
+	case PropKind::Picture: // a media altura
+	case PropKind::Mirror:
+		return raise < 2 && ceiling > 0.73;
+	case PropKind::Banner:
+		return raise < 2 && ceiling > 0.9;
+	case PropKind::Sconce:
+		return ceiling > 0.81;
+	case PropKind::Outlet:
+		return raise < 2 && ceiling > 0.39;
+	case PropKind::Shelf:
+	case PropKind::Statue:
+		return raise < 2 && ceiling - floor > 0.699;
+	case PropKind::SuitOfArmor:
+		return raise < 2 && ceiling - floor > 0.84;
+	case PropKind::Tree:
+		return raise < 2 && ceiling - floor > 0.96;
+	case PropKind::Plant:
+		return ceiling - floor > 0.58;
+	default: // lo que se deja en el suelo
+		return ceiling - floor > 0.5;
+	}
+}
+
 bool fitsProp(const Maze& layout, const Prop& prop, const std::vector<std::uint8_t>& airs) {
 	const bool isStanding = prop.kind == PropKind::Barrel || prop.kind == PropKind::Crate || prop.kind == PropKind::Plant || prop.kind == PropKind::Vase || prop.kind == PropKind::Tree || prop.kind == PropKind::Bush || prop.kind == PropKind::SuitOfArmor || prop.kind == PropKind::Hay || prop.kind == PropKind::Statue || prop.kind == PropKind::Snowman;
 	if (!airs.empty() && !isStanding && (airs[prop.cell] >> prop.wall & 1) != 0) {
 		return false;
 	}
-	if (layout.hasStair(prop.cell) || (!layout.bends.empty() && !fitsBentCell(layout, prop))) {
+	if (layout.hasStair(prop.cell) || !fitsHeight(layout, prop) || (!layout.bends.empty() && !fitsBentCell(layout, prop))) {
 		return false; // no hay sitio: lo ocupan los peldaños, o la pared está torcida
 	}
 	if (isOutward(prop.kind)) {

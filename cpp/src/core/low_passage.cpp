@@ -37,13 +37,18 @@ void markLows(Maze& maze, const Blueprint& blueprint) {
 }
 
 Vec3 middleOf(const Maze& maze, int cell) {
-	return centerOf(maze.cellOf(cell)) + Vec3{0, maze.isLow(cell) ? -kLowDrop : maze.raiseOf(cell), 0};
+	return centerOf(maze.cellOf(cell)) + Vec3{0, maze.raiseOf(cell) - (maze.needsCrouch(cell) ? kLowDrop : 0), 0};
 }
 
 void closeLows(Maze& maze, const Blueprint& blueprint) {
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
 		if (blueprint.lows[cell]) {
 			sealCell(maze, cell);
+		}
+		for (const int side : {East, South}) { // y donde hay que agacharse por los suelos y los techos
+			if (maze.hasLink(cell, side) && maze.squeezeBetween(cell, maze.neighborOf(cell, side)) >= kCrouchSqueeze) {
+				setLink(maze, cell, side, false);
+			}
 		}
 	}
 }

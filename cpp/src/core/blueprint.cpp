@@ -4,6 +4,7 @@
 #include "core/cable.h"
 #include "core/barrel.h"
 #include "core/bent_wall.h"
+#include "core/cell_height.h"
 #include "core/blueprint_text.h"
 #include "core/decor.h"
 #include "core/door.h"
@@ -380,16 +381,19 @@ Maze layoutWithoutSecrets(const Blueprint& blueprint) {
 	return maze;
 }
 
+bool isSwept(const Blueprint& blueprint, int cell) {
+	return std::any_of(blueprint.traps.begin(), blueprint.traps.end(), [&](const TrapPlan& trap) {
+		const std::vector<int> line = listTrapLine(blueprint.layout, trap.cell, trap.direction);
+		return std::find(line.begin(), line.end(), cell) != line.end();
+	});
+}
+
 bool isClear(const Blueprint& blueprint, int cell) {
 	const Maze& maze = blueprint.layout;
 	const bool isSpecial = cell == maze.start || cell == maze.exit || cell == blueprint.secretExit || cell == blueprint.flashlight || blueprint.hasTeleport(cell);
-	const bool isSwept = std::any_of(blueprint.traps.begin(), blueprint.traps.end(), [&](const TrapPlan& trap) {
-		const std::vector<int> line = listTrapLine(maze, trap.cell, trap.direction);
-		return std::find(line.begin(), line.end(), cell) != line.end();
-	});
 	const bool hasLever = std::any_of(blueprint.locks.begin(), blueprint.locks.end(), [&](const LockPlan& lock) { return lock.isLever && lock.keyCell == cell; });
 	const bool hasItem = std::any_of(blueprint.items.begin(), blueprint.items.end(), [&](const ItemPlan& item) { return item.cell == cell; });
-	return !isSpecial && !isSwept && !hasLever && !hasItem && !blueprint.crushers[cell] && blueprint.waters[cell] == Water::None;
+	return !isSpecial && !isSwept(blueprint, cell) && !hasLever && !hasItem && !blueprint.crushers[cell] && blueprint.waters[cell] == Water::None;
 }
 
 std::vector<Prop> propsOf(const Blueprint& blueprint) {
@@ -397,7 +401,7 @@ std::vector<Prop> propsOf(const Blueprint& blueprint) {
 	// se tapa un cartel.
 	const auto isLost = [&](const Prop& prop) {
 		const auto isHanging = [&](const ItemPlan& item) { return (item.kind == ItemKind::Camera || item.kind == ItemKind::Cable) && item.cell == prop.cell; };
-		return findSign(blueprint, prop.cell, prop.wall) || blueprint.crushers[prop.cell] || blueprint.lows[prop.cell] || blueprint.isInShaft(prop.cell) || blueprint.layout.hasStair(prop.cell) || (prop.wall == Up && std::any_of(blueprint.items.begin(), blueprint.items.end(), isHanging));
+		return findSign(blueprint, prop.cell, prop.wall) || blueprint.crushers[prop.cell] || blueprint.lows[prop.cell] || blueprint.isInShaft(prop.cell) || blueprint.layout.hasStair(prop.cell) || !fitsHeight(blueprint.layout, prop) || (prop.wall == Up && std::any_of(blueprint.items.begin(), blueprint.items.end(), isHanging));
 	};
 	if (blueprint.props) {
 		std::vector<Prop> props = *blueprint.props;
@@ -486,7 +490,7 @@ std::vector<CharacterPlan> charactersOf(const Blueprint& blueprint) {
 }
 
 bool fitsCharacter(const Blueprint& blueprint, int cell) {
-	return !blueprint.isTaken(cell) && !blueprint.burning[cell] && !blueprint.crushers[cell] && !blueprint.lows[cell] && !blueprint.isInShaft(cell) && !blueprint.layout.isInStair(cell) && blueprint.waters[cell] == Water::None && !(blueprint.gravity && blueprint.layout.hasLink(cell, Down));
+	return !blueprint.isTaken(cell) && !blueprint.burning[cell] && !blueprint.crushers[cell] && !blueprint.lows[cell] && !blueprint.layout.needsCrouch(cell) && !blueprint.isInShaft(cell) && !blueprint.layout.isInStair(cell) && blueprint.waters[cell] == Water::None && !(blueprint.gravity && blueprint.layout.hasLink(cell, Down));
 }
 
 Maze groundOf(const Blueprint& blueprint, const CharacterPlan& character) {
@@ -645,6 +649,7 @@ Blueprint createBlueprint(const Level& level) {
 	placeLows(blueprint, level.lows);
 	placeHoists(blueprint, level.hoists);
 	placeRafts(blueprint, level.rafts);
+	placeHeights(blueprint, level.heights, level.seed);
 	bendWalls(blueprint, level.bends, level.seed);
 	return blueprint;
 }

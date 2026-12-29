@@ -1,10 +1,12 @@
 #include "core/raised_floor.h"
 
+#include "core/cell_height.h"
+
 #include <algorithm>
 
 namespace meshmaze {
 
-bool fitsRaise(const Blueprint& blueprint, int cell) {
+bool fitsRaise(const Blueprint& blueprint, int cell, int raise) {
 	const Maze& maze = blueprint.layout;
 	const auto startsBelow = [&](int at) { return maze.isInStair(at) || blueprint.isInShaft(at) || blueprint.lows[at]; };
 	const bool isBusy = startsBelow(cell) || maze.hasLink(cell, Up) || maze.hasLink(cell, Down) || blueprint.burning[cell] || blueprint.crushers[cell] || blueprint.waters[cell] != Water::None || blueprint.hasTeleport(cell);
@@ -16,9 +18,10 @@ bool fitsRaise(const Blueprint& blueprint, int cell) {
 			return false;
 		}
 	}
-	return std::none_of(blueprint.items.begin(), blueprint.items.end(), [&](const ItemPlan& item) { // van del suelo a la pared, o al techo
+	const bool hasTallThing = std::any_of(blueprint.items.begin(), blueprint.items.end(), [&](const ItemPlan& item) { // van del suelo a la pared, o al techo
 		return item.cell == cell && (item.kind == ItemKind::Fountain || item.kind == ItemKind::Cable);
 	});
+	return !hasTallThing && fitsHeights(blueprint, cell, raise, maze.dropAt(cell));
 }
 
 void setRaise(Maze& maze, int cell, int raise) {
