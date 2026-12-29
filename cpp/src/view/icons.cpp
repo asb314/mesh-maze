@@ -185,6 +185,25 @@ void drawItemIcon(Canvas& canvas, float x, float y, ItemKind kind, const Rgba& c
 		fill(8, 0, 5, 9, 1.5f);
 		fill(16, 0, 4, 6, 1.5f);
 		break;
+	case ItemKind::Pistols: // dos, una encima de la otra y mirando cada una a un lado
+		fill(9, -12, 20, 5, 1.5f);
+		fill(9, -8, 6, 8, 1.5f);
+		fill(1, 1, 20, 5, 1.5f);
+		fill(15, 4, 6, 8, 1.5f);
+		break;
+	case ItemKind::Knife: // la hoja, que acaba en punta, la guarda y el mango
+		fill(1, -1, 5, 2, 1);
+		fill(3, -3, 6, 4, 1);
+		fill(6, -4, 13, 6, 1);
+		fill(18, -7, 3, 12, 1);
+		fill(20, -3, 10, 5, 2);
+		break;
+	case ItemKind::DoubleShotgun: // los dos cañones, el cajón y la culata
+		fill(9, -8, 21, 3.5f, 1);
+		fill(9, -3.5f, 21, 3.5f, 1);
+		fill(6, -7, 8, 9, 1);
+		fill(0, -2.5f, 8, 9, 2);
+		break;
 	case ItemKind::Bottles: // dos: el corcho, el cuello, el cuerpo y la etiqueta
 		for (const float left : {3.0f, 17.0f}) {
 			fill(left + 3, -14, 4, 9, 1);

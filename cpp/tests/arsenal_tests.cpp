@@ -141,6 +141,19 @@ TEST_CASE("Las armas se cambian en rueda, hacia los dos lados, y también se eli
 	run(session, {.fire = true}, 0.2 * traitsOf(Weapon::Plasma).loaded);
 	CHECK(session.weapon() == Weapon::Axe);
 	CHECK(session.ammoOf(Weapon::Launcher) == traitsOf(Weapon::Launcher).loaded);
+
+	// Con las teclas. Tres de ellas valen para dos armas.
+	walkTo(session, 8.5);
+	session.takeOut(Weapon::Plasma);
+	CHECK(session.weaponOfKey(0) == Weapon::Pistol);
+	session.takeOut(Weapon::Pistol);
+	CHECK(session.weaponOfKey(0) == Weapon::Pistols);
+	session.takeOut(Weapon::Pistols);
+	CHECK(session.weaponOfKey(0) == Weapon::Pistol);
+	CHECK(session.weaponOfKey(1) == Weapon::DoubleShotgun); // la otra no la tiene
+	CHECK(session.weaponOfKey(2) == Weapon::Axe);
+	CHECK(session.weaponOfKey(3) == Weapon::Plasma);
+	CHECK(session.weaponOfKey(4) == Weapon::Launcher);
 }
 
 TEST_CASE("El plasma tarda en llegar, y cada descarga quita un punto; con fuerza, cuatro") {
@@ -248,7 +261,7 @@ TEST_CASE("Un cohete enciende los barriles, y si sale por una ventana se pierde"
 	CHECK(open.missiles().empty());
 }
 
-TEST_CASE("Con todas las armas, un laberinto al azar las trae las cinco, y lo demás no cambia") {
+TEST_CASE("Con todas las armas, un laberinto al azar las trae todas, y lo demás no cambia") {
 	for (int i = 0; i < 24; ++i) {
 		Level level;
 		level.id = "prueba";

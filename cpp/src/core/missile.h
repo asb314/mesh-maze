@@ -12,8 +12,9 @@ enum class MissileKind {
 	Plasma,	  // una descarga del rifle del jugador
 	Rocket,	  // su cohete, que explota como un barril
 	Bottle,	  // una botella que lanza el jugador. No hace daño: el ruido se lleva a los vigilantes a donde se rompe
+	Knife,	  // su puñal. Se queda en el suelo donde cae, para volver a cogerlo
 };
-inline constexpr int kMissileKindCount = 4;
+inline constexpr int kMissileKindCount = 5;
 
 // Va recto hasta dar en algo. Lo mueve Session::stepMissiles.
 struct Missile {
@@ -21,6 +22,7 @@ struct Missile {
 	std::optional<int> thrower; // qué vigilante lo ha lanzado; si ha sido el jugador, nada
 	int shooter = 0;			// y entonces, qué persona
 	int damage = 1;
+	int lastCell = -1; // la última celda por la que ha pasado de las que se puede ir andando
 	Vec3 position;
 	Vec3 previous; // la de un instante antes, para dibujarlo sin tirones
 	Vec3 direction;		  // mide 1
@@ -34,12 +36,14 @@ struct Missile {
 // están en weapon.cpp.
 inline constexpr double kFireballSpeed = 2.6;
 inline constexpr double kBottleSpeed = 6;
+inline constexpr double kKnifeSpeed = 9;
 // A esta distancia de su línea, da al jugador. En un pasillo queda sitio para apartarse.
 inline constexpr double kFireballReach = 0.22;
 // Las botellas que hay en cada sitio, a cuántos pasos se oye una al romperse y lo que se tarda en poder lanzar otra.
 inline constexpr int kBottlesFound = 2;
 inline constexpr int kBottleNoise = 9;
 inline constexpr double kThrowSeconds = 0.5;
+inline constexpr int kKnifeDamage = 2; // lanzado hace más daño que pinchando
 // Lo que se los ve reventar.
 inline constexpr double kBurstSeconds = 0.3;
 inline constexpr double kBlastSeconds = 0.45; // una explosión: la de un barril y la de un cohete

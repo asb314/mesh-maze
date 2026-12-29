@@ -51,7 +51,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `movement.h` | un instante de movimiento, volando (`stepFlight`) o andando (`stepWalk`) |
 | `traveler.h` | `Traveler`: quien se mueve solo de celda en celda, y en qué postura va; lo usan vigilantes, arañas pequeñas y personajes. Se para delante de una prensa (`Maze::perils`), y si cierran el paso que iba a coger, busca otro. `setClimb` dice lo deprisa que sube y baja |
 | `guard.h` | `Guard`: un vigilante de cualquiera de las clases de `GuardKind` (normal, araña grande, tirador, cazador, jefe, espectro o volador), con su ronda, lo que ve y oye, cómo persigue, cómo se pelea con otro (`duel`) y los tiros que aguanta |
-| `missile.h` | `Missile`: algo que vuela y revienta: la bola de fuego de un tirador o de un jefe, o el plasma, los cohetes y las botellas del jugador. Los mueve `Session::stepMissiles` |
+| `missile.h` | `Missile`: algo que vuela y revienta: la bola de fuego de un tirador o de un jefe, o el plasma, los cohetes, las botellas y el puñal del jugador. Los mueve `Session::stepMissiles` |
 | `weapon.h` | `Weapon`: las armas y sus números, lo que se encuentra por el suelo (`ItemPlan`) y hasta dónde llega una bala (`traceShot`) |
 | `spiderling.h` | `Spiderling`: una araña pequeña: cómo sigue a su madre, se sube al jugador y huye de la linterna |
 | `character.h` | `Character`: un explorador, un robot o un bicho: por dónde pasea, cómo se aparta y, si es un bicho, a dónde huye |
@@ -308,7 +308,9 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 - El plasma y los cohetes no: `Session::launch` los pone en la lista de `Missile`, con las bolas de fuego, y `stepMissiles` los mueve
   hasta que dan en algo. Un cohete acaba en `explode`, como un barril. El hacha va como una bala que solo llega a `reach`, y
   `Guard::isUnready` dice si pilla a alguien desprevenido.
-- Una botella es otro `Missile`, que lanza `Session::throwBottle` con una orden suya (`Order::Kind::Throw`). Donde se rompe,
+- El puñal lanzado también es un `Missile`. Al dar en algo, `Session::dropKnife` lo deja en el suelo como una cosa más de `Session::items()`
+  (`Item::isThrown`), siempre en una celda a la que se puede ir.
+- Una botella es otro `Missile`, que lanza `Session::throwBottle` con una orden suya (`Order::Kind::Throw`, que con el puñal en la mano lo lanza). Donde se rompe,
   `Session::smash` llama a los vigilantes con `makeNoise`, igual que un disparo. Si atrapan al jugador, vuelven a su sitio.
 - `Blueprint::currents` dice hacia dónde corre el agua en cada celda inundada (una dirección, o -1). Al final de `Session::swim` empuja
   al jugador (`pushAt`), y solo a él. `Session` la copia en `maze().currents`: con ella `findPath` busca el camino que menos cuesta
@@ -506,7 +508,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 - **SDL3_ttf**: convertir texto en imágenes.
 - **libpng**: leer los dibujos de las figuras; SDL3_ttf ya la necesitaba.
 - **zlib**: comprimir los niveles que se mandan en un mensaje, y los ZIP de los paquetes; ya la necesitaba libpng.
-- **Freedoom**: esos dibujos, libres (licencia BSD). El corazón, el hacha, las botellas y la careta son nuestros: los dibuja `make_sprites.py`.
+- **Freedoom**: esos dibujos, libres (licencia BSD). El corazón, el hacha, el puñal, las botellas y la careta son nuestros: los dibuja `make_sprites.py`.
 - **ENet** (MIT): mandar y recibir por UDP. Hace lo que le falta a UDP y siempre hay que escribir: saber si la otra persona sigue ahí, y que lo
   que tiene que llegar (el saludo, el laberinto) llegue, aunque sea grande. Va dentro del exe. SDL no trae red.
 - **Media Foundation**: los codificadores de vídeo y de sonido que trae Windows. Se carga al hacer un vídeo: las ediciones «N» no la tienen.

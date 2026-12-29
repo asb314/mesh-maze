@@ -42,15 +42,17 @@ void drawSight(Canvas& canvas, const Session& session, Weapon weapon, const Came
 	paint(0, 0, 3, 3, color);
 	const WeaponTraits& traits = traitsOf(weapon);
 	const double halfFan = traits.spread * (traits.pellets - 1) / 2;
-	const auto reach = static_cast<float>(std::tan(halfFan) / halfViewOf(camera) * Canvas::kHeight / 2);
+	const auto spanOf = [&](double angle) { return static_cast<float>(std::tan(angle) / halfViewOf(camera) * Canvas::kHeight / 2); };
+	const float reach = spanOf(halfFan);
+	const float gap = std::max(12.0f, spanOf(traits.sway)); // con dos pistolas, más abierto: es lo que se desvían
 	for (const float side : {-1.0f, 1.0f}) {
 		if (reach > 0) {
 			paint(side * (reach + kick), 0, 2.5f, 44, color);
 			paint(side * (reach + kick - 5), -21, 10, 2.5f, color);
 			paint(side * (reach + kick - 5), 21, 10, 2.5f, color);
 		} else {
-			paint(side * (12 + kick), 0, 10, 2.5f, color);
-			paint(0, side * (12 + kick), 2.5f, 10, color);
+			paint(side * (gap + kick), 0, 10, 2.5f, color);
+			paint(0, side * (gap + kick), 2.5f, 10, color);
 		}
 	}
 	const std::vector<Impact>& impacts = session.impacts();
@@ -730,13 +732,30 @@ void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::s
 			weapons.push_back(static_cast<Weapon>(i));
 		}
 	}
-	const auto others = static_cast<float>(weapons.size() - 1);
-	const float room = others > 0 ? std::min(kSlot, kSpare / others - 5) : 0;
+	// Si son muchas, van en dos filas detrás de la que lleva, y de cada una solo cabe el dibujo: en rojo, la que no tiene munición.
+	constexpr int kMostInRow = 4;
+	const auto others = static_cast<int>(weapons.size()) - 1;
+	const int rows = others > kMostInRow ? 2 : 1;
+	if (rows == 2) {
+		std::erase(weapons, *held);
+		weapons.insert(weapons.begin(), *held);
+	}
+	const auto columns = static_cast<float>((others + rows - 1) / rows);
+	const float room = others > 0 ? std::min(kSlot, kSpare / columns - 5) : 0;
 	const float top = Canvas::kHeight - 66;
-	canvas.fillRect({14, top, kSlot + others * (room + 5) + 12, 60}, palette::kPanel, 12);
+	canvas.fillRect({14, top, kSlot + columns * (room + 5) + 12, 60}, palette::kPanel, 12);
 	float left = 20;
+	int place = 0; // de las que no lleva en la mano
 	for (const Weapon weapon : weapons) {
 		const bool isHeld = weapon == *held;
+		if (rows == 2 && !isHeld) {
+			const Rect slot = {left, top + 6 + 26 * static_cast<float>(place % 2), room, 22};
+			canvas.fillRect(slot, palette::kButton, 5);
+			drawItemIcon(canvas, slot.x + (slot.w - 21) / 2, slot.y + 11, itemOf(weapon), session.isLoaded(weapon) ? palette::kText : palette::kRed, 0.7f);
+			left += place % 2 == 1 ? room + 5 : 0;
+			++place;
+			continue;
+		}
 		const Rect slot = {left, top + 6, isHeld ? kSlot : room, 48};
 		left += slot.w + 5;
 		canvas.fillRect(slot, isHeld ? palette::kGold : palette::kButton, 7);
@@ -751,6 +770,9 @@ void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::s
 		}
 		drawItemIcon(canvas, slot.x + 8, slot.y + 17, itemOf(weapon), ink);
 		canvas.drawText(ammo, 22, slot.x + slot.w - 9, slot.y + 2, count, Align::Right);
+		if (isHeld && weapon == Weapon::Knife) { // la tecla de lanzarlo
+			canvas.drawTextIn({slot.x + 40, slot.y + 6, slot.w - 42, 18}, canvas.shorten(labels[2], 14, slot.w - 44), 14, palette::kDark);
+		}
 		canvas.drawTextIn({slot.x, slot.y + 29, slot.w, 18}, canvas.shorten(labels[isHeld ? 0 : 1], 14, slot.w - 4), 14, isHeld ? palette::kDark : palette::kTextDim);
 	}
 }

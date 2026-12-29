@@ -8,14 +8,17 @@
 namespace meshmaze {
 
 // Las armas. Cuál es cada una lo dice kTraits, en weapon.cpp.
-enum class Weapon { Pistol, Shotgun, Axe, Plasma, Launcher };
-inline constexpr int kWeaponCount = 5;
+enum class Weapon { Pistol, Shotgun, Axe, Plasma, Launcher, Pistols, Knife, DoubleShotgun };
+inline constexpr int kWeaponCount = 8;
 const char* nameWeapon(Weapon weapon); // en el idioma del jugador
 
 struct WeaponTraits {
 	int pellets = 1;	 // lo que sale en cada disparo
 	int damage = 1;		 // los puntos de vida que quita cada uno que da
+	int surprise = 1;	 // y por cuánto se multiplican si coge por sorpresa (ver Guard::isUnready)
+	int each = 1;		 // la munición que gasta un disparo
 	double spread = 0;	 // ángulo entre uno y el siguiente, en radianes
+	double sway = 0;	 // lo que se desvía cada disparo, en radianes: uno a la derecha y el siguiente a la izquierda
 	double help = 0;	 // lo que perdona al apuntar: ensancha el blanco esto por cada celda de distancia
 	double seconds = 0;	 // lo que tarda en poder disparar otra vez
 	int noise = 0;		 // a cuántos pasos se oye; con 0, nadie lo oye
@@ -28,20 +31,18 @@ struct WeaponTraits {
 };
 const WeaponTraits& traitsOf(Weapon weapon);
 
-// El golpe de un hacha vale por tres si coge por sorpresa (ver Guard::isUnready).
-inline constexpr int kSurprise = 3;
-
 // Lo que hay por el suelo. Una caja lleva munición para todas las armas; y los barriles no se cogen: explotan (barrel.h).
 // Después, el ídolo que abre la salida (escape.h), dos poderes que duran un rato (power.h) y el plano, que enseña el mapa
 // entero. Y un amigo, que espera ahí a que el jugador lo recoja (friend.h). Las botellas van de dos en dos y se lanzan, para que
 // los vigilantes vayan a ver qué se ha roto (missile.h). Las fuentes tampoco se cogen: se bebe de ellas (fountain.h). Y las
 // personas atrapadas, a las que hay que sacar de allí (survivor.h). Las cámaras de seguridad cuelgan del techo (security_camera.h).
-// La careta se pone y se quita, para respirar en el gas (gas.h).
+// La careta se pone y se quita, para respirar en el gas (gas.h). El puñal, además de pinchar, se lanza, y se queda en el suelo donde cae.
 enum class ItemKind {
 	Pistol, Shotgun, Ammo, Barrel, Idol, Invisibility, NightVision, Plan, Friend, Medikit, Heart, Armor, Suit, Strength,
 	Axe, Plasma, Launcher, Bottles, Fountain, Survivor, Camera, Mask, Cable,
+	Pistols, Knife, DoubleShotgun,
 };
-inline constexpr int kItemKindCount = 23;
+inline constexpr int kItemKindCount = 26;
 ItemKind itemOf(Weapon weapon);
 std::optional<Weapon> weaponOf(ItemKind kind); // vacío si no es un arma
 inline bool isWeapon(ItemKind kind) {

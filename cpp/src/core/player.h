@@ -104,6 +104,8 @@ struct Player {
 	double reload = 0;				// segundos hasta que pueda volver a disparar
 	double shotAge = 1e6;
 	double drawAge = 1e6;
+	bool isLeftNext = false; // con dos pistolas, si el próximo disparo es de la izquierda
+	bool isKnifeAway = false; // ha lanzado el puñal y aún no ha usado otra arma: al recogerlo, vuelve a su mano
 
 	// Lo que tiene delante.
 	int blockingLock = -1; // una puerta cerrada, sin su llave

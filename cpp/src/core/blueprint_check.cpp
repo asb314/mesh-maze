@@ -466,9 +466,9 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		}
 	}
 
-	// A uno quieto en medio del paso se lo puede apartar con una botella. Con un hacha, que no se gasta, siempre se puede con él. Y si
+	// A uno quieto en medio del paso se lo puede apartar con una botella. Con un hacha o un puñal, que no se gastan, siempre se puede con él. Y si
 	// uno lanza bolas y hay otro de distinta clase, se los puede hacer pelear, y entonces dejan pasar.
-	const bool canFight = blueprint.hasItem(ItemKind::Axe) || std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [&](const GuardPlan& thrower) {
+	const bool canFight = blueprint.hasItem(ItemKind::Axe) || blueprint.hasItem(ItemKind::Knife) || std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [&](const GuardPlan& thrower) {
 		const bool isThrower = thrower.kind == GuardKind::Shooter || thrower.kind == GuardKind::Boss || thrower.kind == GuardKind::Flyer;
 		return isThrower && std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [&](const GuardPlan& other) { return other.kind != thrower.kind; });
 	});

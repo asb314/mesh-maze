@@ -98,6 +98,9 @@ std::vector<ToolOption> listItems() {
 		{tr("Security camera"), tr("Click: a camera on the ceiling. It looks down one corridor after another, and calls every guard if it sees the player · Right button: remove")},
 		{tr("Gas mask"), tr("Click: a gas mask, to breathe in the gas. If there is gas and no mask, the player carries it from the start · Right button: remove")},
 		{tr("Broken cable"), tr("Click: a broken cable on the ceiling. Every few seconds it gives a shock; over a pond, to all the water · Right button: remove")},
+		{nameWeapon(Weapon::Pistols), tr("Click: two pistols, one in each hand. Twice as fast as one, but less precise · Right button: remove")},
+		{nameWeapon(Weapon::Knife), tr("Click: a knife, to stab or to throw. It makes no noise, and stays where it falls · Right button: remove")},
+		{nameWeapon(Weapon::DoubleShotgun), tr("Click: a double-barreled shotgun. Two shells in each shot, and it takes long to reload · Right button: remove")},
 	};
 	static_assert(std::size(texts) == kItemKindCount);
 	std::vector<ToolOption> options = {{kNoItem, tr("Crystal"), palette::kCyan}};

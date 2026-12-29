@@ -154,7 +154,7 @@ bool giveOrder(Session& session, const Order& order) {
 		break;
 	}
 	case Order::Kind::Throw:
-		session.throwBottle();
+		session.throwHeld();
 		break;
 	case Order::Kind::Map:
 		session.noteMap();

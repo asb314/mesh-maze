@@ -286,12 +286,26 @@ void addItemMark(Scene& scene, const Vec3& center, ItemKind kind, double time, d
 		}
 		return;
 	}
-	const bool isLong = kind == ItemKind::Shotgun;
+	if (kind == ItemKind::Knife) { // la hoja, la guarda y el mango
+		trace({{0.04, 0.03}, {0.2, 0.03}, {0.27, -0.01}, {0.04, -0.02}, {0.04, 0.03}}, color);
+		trace({{0.04, 0.06}, {0.04, -0.05}}, color);
+		scene.addLine(at(0.03, 0.005), at(-0.12, 0.005), color, 8);
+		return;
+	}
+	if (kind == ItemKind::Pistols) { // una mirando a cada lado
+		for (const double way : {-1.0, 1.0}) {
+			const double height = 0.05 - 0.05 * way;
+			scene.addLine(at(-0.06 * way, height), at(0.17 * way, height), color, 7);
+			scene.addLine(at(-0.03 * way, height - 0.01), at(-0.06 * way, height - 0.13), color, 9);
+		}
+		return;
+	}
+	const bool isLong = kind == ItemKind::Shotgun || kind == ItemKind::DoubleShotgun;
 	const double tip = isLong ? 0.28 : 0.15;
 	const double back = isLong ? -0.12 : -0.1;
 	scene.addLine(at(back, 0.05), at(tip, 0.05), color, 7); // el cañón
 	if (isLong) {
-		scene.addLine(at(0.02, 0.01), at(0.2, 0.01), color, 6);
+		scene.addLine(at(0.02, 0.01), at(kind == ItemKind::DoubleShotgun ? tip : 0.2, 0.01), color, kind == ItemKind::DoubleShotgun ? 7 : 6); // la corredera, o el otro cañón
 		scene.addLine(at(back, 0.04), at(-0.28, -0.05), color, 9); // la culata
 	} else {
 		scene.addLine(at(-0.07, 0.04), at(-0.1, -0.11), color, 9); // la empuñadura
@@ -481,7 +495,10 @@ void addMissiles(Scene& scene, const Session& session, double blend) {
 	for (const Missile& missile : session.missiles()) {
 		const bool isPlasma = missile.kind == MissileKind::Plasma;
 		const bool isRocket = missile.kind == MissileKind::Rocket;
-		const bool isBottle = missile.kind == MissileKind::Bottle;
+		const bool isDull = missile.kind == MissileKind::Bottle || missile.kind == MissileKind::Knife; // no alumbra
+		if (missile.kind == MissileKind::Knife && !missile.isFlying()) {
+			continue; // ya está en el suelo, con las demás cosas
+		}
 		Vec3 position = missile.previous + (missile.position - missile.previous) * blend;
 		if (isRocket && !missile.isFlying()) {
 			// La explosión llena el pasillo: junto a una pared, la cortaría. De cerca no se aparta tanto, que se vería a un lado.
@@ -504,11 +521,11 @@ void addMissiles(Scene& scene, const Session& session, double blend) {
 			.variant = static_cast<int>(missile.kind),
 			.isFloating = true,
 			.stance = {.position = position, .yaw = std::atan2(missile.direction[0], -missile.direction[2])},
-			.light = isBottle ? std::max(brightnessAt(session, session.walls().indexAt(position)), 0.25) : 1,
+			.light = isDull ? std::max(brightnessAt(session, session.walls().indexAt(position)), 0.25) : 1,
 			.age = missile.burstAge,
 		});
-		if (isBottle) {
-			continue; // no alumbra
+		if (isDull) {
+			continue;
 		}
 		const double strength = 1.2 * (1 - std::max(0.0, missile.burstAge) / kBurstSeconds);
 		if (!isPlasma) {
@@ -596,6 +613,7 @@ void addShooting(Scene& scene, const Session& session) {
 		.kind = FigureKind::Held,
 		.variant = static_cast<int>(*weapon),
 		.stance = {.position = {0.035 * std::sin(sway), -0.03 * std::abs(std::cos(sway)) - 0.8 * lower, 0}},
+		.isLeftHand = !session.player(session.watched()).isLeftNext,
 		.light = session.isFlashing() ? 1 : std::max(roomLightAt(session, session.position()), 0.12), // el fogonazo se ve igual a oscuras
 		.opacity = session.hasPower(Power::Invisibility) ? 0.35 : 1,
 		.isOnFace = true,

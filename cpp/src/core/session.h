@@ -65,10 +65,12 @@ struct Item {
 	int cell = 0;
 	Vec3 position; // en medio de su celda o, si estaba dentro de una caja, donde ha caído
 	unsigned takenBy = 0; // quién lo ha cogido ya, un bit cada persona (ver Session::hasTaken)
-	bool isLoose = false; // estaba dentro de una caja, o la ha soltado alguien: en una arena, no vuelve a salir
+	bool isLoose = false; // estaba dentro de una caja, o la ha soltado o lanzado alguien: en una arena, no vuelve a salir
 	bool isSealed = false; // la guarda un coloso: hasta que caiga, no está (horde.h)
 	bool isHalf = false;  // munición de un vigilante: media caja
 	double returnLeft = 0; // y lo demás, sí: los segundos que faltan
+
+	bool isThrown() const { return isLoose && kind == ItemKind::Knife; }
 };
 
 // Donde acaba de dar una bala: una chispa o, si ha dado a alguien, sangre. También, el polvo de una pared que cae.
@@ -152,7 +154,10 @@ public:
 	void changeWeapon(int step = 1);
 	// Coge esa, si la tiene.
 	void takeOut(Weapon weapon);
-	// Lanza una botella hacia donde mira, si le queda alguna.
+	// La de cada tecla, de 0 a 4. Las tres primeras valen para dos, como en DOOM: con la primera ya en la mano, o si no la tiene, la segunda.
+	Weapon weaponOfKey(int key) const;
+	// Lanza hacia donde mira el puñal, si es lo que tiene en la mano; si no, una botella.
+	void throwHeld();
 	void throwBottle();
 	// Se pueden poner y quitar a media partida.
 	void setCheats(const Cheats& cheats);
@@ -325,7 +330,7 @@ public:
 	bool hasWeapon(Weapon weapon) const { return me().hasWeapon[static_cast<int>(weapon)] || hasEndlessAmmo(); }
 	int ammoOf(Weapon weapon) const { return me().ammo[static_cast<int>(weapon)]; }
 	bool hasEndlessAmmo() const { return m_cheats.has(Cheat::Ammo); }
-	bool isLoaded(Weapon weapon) const { return ammoOf(weapon) > 0 || hasEndlessAmmo() || !traitsOf(weapon).needsAmmo(); }
+	bool isLoaded(Weapon weapon) const { return ammoOf(weapon) >= traitsOf(weapon).each || hasEndlessAmmo() || !traitsOf(weapon).needsAmmo(); }
 	int bottles() const { return me().bottles; }
 	bool hasBottle() const { return me().bottles > 0 || hasEndlessAmmo(); }
 	// Segundos desde el último disparo y desde que ha sacado el arma: con ellos se dibuja lo que hace.
@@ -508,8 +513,10 @@ private:
 	void shoot();
 	void launch(Weapon weapon);
 	void smash(const Missile& bottle, int target);
+	void throwKnife();
+	void dropKnife(const Missile& knife, bool isOutside);
 	bool strikeWith(Weapon weapon);
-	std::optional<GameEvent> hurtTarget(int target, int damage, bool isBlow, int shooter);
+	std::optional<GameEvent> hurtTarget(int target, int damage, int surprise, int shooter);
 	int playerAt(int target) const;
 	bool canShoot(int shooter, int number) const;
 	void shootPartner(int number, int shooter, int damage, ItemKind weapon);

@@ -44,6 +44,9 @@ constexpr double kBallFrame = 0.1;
 // Una botella va dando vueltas y, al romperse, saltan sus trozos.
 constexpr int kBottleFrames = 4;
 constexpr double kBottleFrame = 0.075;
+// Y un puñal, más deprisa.
+constexpr int kKnifeFrames = 8;
+constexpr double kKnifeFrame = 0.03;
 
 // Lo que hace el arma al disparar: qué dibujo toca hasta que han pasado esos segundos. Después, el primero.
 struct HeldFrame {
@@ -55,6 +58,12 @@ constexpr HeldFrame kShotgunFrames[] = {{1, 0.05}, {2, 0.11}, {0, 0.24}, {3, 0.3
 constexpr HeldFrame kAxeFrames[] = {{1, 0.05}, {2, 0.13}, {3, 0.25}, {4, 0.4}};
 constexpr HeldFrame kPlasmaFrames[] = {{1, 0.05}, {2, 0.1}, {0, 0.2}, {3, 0.5}}; // al soltar el gatillo, se inclina para enfriarse
 constexpr HeldFrame kLauncherFrames[] = {{1, 0.06}, {2, 0.14}, {3, 0.22}, {4, 0.3}};
+// La que dispara de las dos. Estos son los de la derecha; los de la izquierda van detrás, en el mismo orden.
+constexpr HeldFrame kPistolsFrames[] = {{1, 0.06}, {2, 0.11}, {3, 0.16}, {4, 0.2}};
+constexpr int kPistolsShift = 4;
+constexpr HeldFrame kStabFrames[] = {{1, 0.04}, {2, 0.14}, {1, 0.2}, {3, 0.26}};
+// Dispara, se abre, entran los dos cartuchos y se cierra.
+constexpr HeldFrame kDoubleFrames[] = {{1, 0.06}, {2, 0.12}, {0, 0.4}, {3, 0.55}, {4, 0.7}, {5, 0.85}, {6, 1}, {7, 1.15}, {8, 1.3}, {9, 1.42}};
 
 std::span<const HeldFrame> framesOf(Sheet sheet) {
 	switch (sheet) {
@@ -68,6 +77,12 @@ std::span<const HeldFrame> framesOf(Sheet sheet) {
 		return kPlasmaFrames;
 	case Sheet::Launcher:
 		return kLauncherFrames;
+	case Sheet::Pistols:
+		return kPistolsFrames;
+	case Sheet::Knife:
+		return kStabFrames;
+	case Sheet::DoubleShotgun:
+		return kDoubleFrames;
 	default:
 		return {};
 	}
@@ -110,7 +125,7 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"monster_trilobite_death", 6, 1, 0, 0.89},
 		{"monster_soldier_death", 5, 1, 0, 0.7},
 		{"monster_spider_death", 9, 1, 0, 0.59},
-		{"items", 16, 1, 0, 0.752},
+		{"items", 19, 1, 0, 0.752},
 		{"impacts", 7, 1, 0, 0.19},
 		{"barrel", 6, 1, 0, 0.79},
 		{"shot_fireball", 5, 1, 0, 0.48},
@@ -131,6 +146,10 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"monster_flyer_death", 6, 1, 0, 0.62},
 		{"character_explorer_death", 7, 1, 0, 0.7},
 		{"character_explorer_burst", 9, 1, 0, 0.7},
+		{"weapon_pistols", 9, 1, 0, 1.07},
+		{"weapon_knife", 4, 1, 0, 1.42},
+		{"weapon_shotgun_double", 10, 1, 0, 0.89},
+		{"shot_knife", 8, 1, 0, 0.48},
 	};
 	static_assert(std::size(kPlans) == kSheetCount);
 	return kPlans[static_cast<int>(sheet)];
@@ -158,7 +177,7 @@ Sheet sheetOf(const Figure& figure) {
 	case FigureKind::Flyer:
 		return isDead(figure) ? Sheet::FlyerDeath : Sheet::Flyer;
 	case FigureKind::Missile: {
-		constexpr Sheet kMissiles[] = {Sheet::Fireball, Sheet::PlasmaBolt, Sheet::Rocket, Sheet::Bottle}; // en el orden de MissileKind
+		constexpr Sheet kMissiles[] = {Sheet::Fireball, Sheet::PlasmaBolt, Sheet::Rocket, Sheet::Bottle, Sheet::ThrownKnife}; // en el orden de MissileKind
 		static_assert(std::size(kMissiles) == kMissileKindCount);
 		return kMissiles[figure.variant];
 	}
@@ -182,7 +201,7 @@ Sheet sheetOf(const Figure& figure) {
 	case FigureKind::Barrel:
 		return Sheet::Barrel;
 	case FigureKind::Held: {
-		constexpr Sheet kWeapons[] = {Sheet::Pistol, Sheet::Shotgun, Sheet::Axe, Sheet::Plasma, Sheet::Launcher}; // en el de Weapon
+		constexpr Sheet kWeapons[] = {Sheet::Pistol, Sheet::Shotgun, Sheet::Axe, Sheet::Plasma, Sheet::Launcher, Sheet::Pistols, Sheet::Knife, Sheet::DoubleShotgun}; // en el de Weapon
 		static_assert(std::size(kWeapons) == kWeaponCount);
 		return kWeapons[figure.variant];
 	}
@@ -201,10 +220,10 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 	Board board;
 
 	if (figure.kind == FigureKind::Item) {
-		// Están en el orden de ItemKind, pero sin lo que se dibuja de otra forma: el barril, el ídolo, el amigo y, al final, las
-		// fuentes, las personas atrapadas y las cámaras.
+		// Están en el orden de ItemKind, pero sin lo que se dibuja de otra forma: el barril, el ídolo, el amigo, las fuentes, las
+		// personas atrapadas, las cámaras y los cables.
 		const auto kind = static_cast<ItemKind>(figure.variant);
-		board.column = figure.variant - (kind > ItemKind::Camera ? 6 : kind > ItemKind::Friend ? 3 : kind > ItemKind::Idol ? 2 : 0);
+		board.column = figure.variant - (kind > ItemKind::Cable ? 7 : kind > ItemKind::Camera ? 6 : kind > ItemKind::Friend ? 3 : kind > ItemKind::Idol ? 2 : 0);
 	} else if (figure.kind == FigureKind::Barrel) {
 		// Sus luces parpadean: despacio y, cuando arde, muy deprisa.
 		const int blink = static_cast<int>(time * (figure.isInPain ? 24 : 1.5)) % kBarrelFrames;
@@ -212,12 +231,13 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 		const int burst = first + static_cast<int>(figure.age / kBlastSeconds * (plan.columns - first));
 		board.column = isDead(figure) ? std::min(burst, plan.columns - 1) : blink;
 	} else if (figure.kind == FigureKind::Missile && !isCreature) {
-		const int flying = sheet == Sheet::Bottle ? kBottleFrames : kBallFrames;
-		const double frame = sheet == Sheet::Bottle ? kBottleFrame : kBallFrame;
+		const int flying = sheet == Sheet::Bottle ? kBottleFrames : sheet == Sheet::ThrownKnife ? kKnifeFrames : kBallFrames;
+		const double frame = sheet == Sheet::Bottle ? kBottleFrame : sheet == Sheet::ThrownKnife ? kKnifeFrame : kBallFrame;
 		const int burst = flying + static_cast<int>(figure.age / frame);
 		board.column = isDead(figure) ? std::min(burst, plan.columns - 1) : static_cast<int>(time / frame) % flying;
 	} else if (figure.kind == FigureKind::Held) {
 		board.column = heldColumnAt(sheet, figure.age);
+		board.column += figure.isLeftHand && sheet == Sheet::Pistols && board.column > 0 ? kPistolsShift : 0;
 	} else if (figure.kind == FigureKind::Impact) {
 		const int first = figure.variant == 0 ? 0 : kPuffFrames;
 		const int last = (figure.variant == 0 ? kPuffFrames : plan.columns) - 1;

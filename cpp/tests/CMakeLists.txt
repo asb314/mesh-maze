@@ -69,6 +69,7 @@ add_executable(mesh_maze_tests
 	teleport_tests.cpp
 	ambush_tests.cpp
 	arsenal_tests.cpp
+	sidearm_tests.cpp
 	barrel_tests.cpp
 	block_tests.cpp
 	blueprint_tests.cpp

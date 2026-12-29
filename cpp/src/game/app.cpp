@@ -552,6 +552,9 @@ void App::playEvents(double seconds) {
 		case GameEvent::AxeStuck:
 		case GameEvent::PlasmaFired:
 		case GameEvent::RocketFired:
+		case GameEvent::DoubleShotgunFired:
+		case GameEvent::KnifeLanded:
+		case GameEvent::KnifeStuck:
 		case GameEvent::BottleThrown:
 		case GameEvent::BottleBroken:
 			break; // esto solo suena (playRecordings) o ya está hecho
@@ -870,6 +873,9 @@ void App::playRecordings(const std::vector<GameEvent>& events, double seconds) {
 	}
 	if (has({GameEvent::ShotgunFired})) {
 		m_sounds.playRecording("shotgun", kOwn);
+	}
+	if (has({GameEvent::DoubleShotgunFired})) {
+		m_sounds.playRecording("shotgun_double", kOwn); // también se oye cómo se recarga
 	}
 	if (has({GameEvent::PlasmaFired})) {
 		m_sounds.playRecording("plasma", kOwn);
@@ -1208,7 +1214,7 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 	if (m_progress.settings.controls.actionOf(control)) {
 		press(control);
 	} else if (key >= SDL_SCANCODE_5 && key <= SDL_SCANCODE_9 && isInControl()) { // las armas, detrás de las herramientas
-		command({Order::Kind::Weapon, key - SDL_SCANCODE_5 + 1});
+		command({Order::Kind::Weapon, static_cast<int>(m_session->weaponOfKey(key - SDL_SCANCODE_5)) + 1});
 	} else if ((key == SDL_SCANCODE_PAGEUP || key == SDL_SCANCODE_PAGEDOWN) && m_screen == Screen::Map && isInControl()) {
 		m_floorMap.changeFloor(*m_session, key == SDL_SCANCODE_PAGEUP ? 1 : -1);
 	}

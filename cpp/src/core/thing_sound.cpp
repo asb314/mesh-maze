@@ -200,7 +200,10 @@ std::vector<HeardThing> ThingListener::listen(const Session& session, const std:
 	};
 	const auto burstAgeOf = [](const Missile& missile) { return missile.isFlying() ? kNever : missile.burstAge; };
 	addMissile(GameEvent::FireballThrown, ThingSound::FireballThrow, kBreakRange, [](const Missile& missile) { return missile.isFlying() && missile.thrower ? missile.age : kNever; });
-	addMissile(GameEvent::FireballBurst, ThingSound::FireballBurst, kBreakRange, [&](const Missile& missile) { return missile.kind == MissileKind::Rocket ? kNever : burstAgeOf(missile); });
+	addMissile(GameEvent::FireballBurst, ThingSound::FireballBurst, kBreakRange, [&](const Missile& missile) { return missile.kind == MissileKind::Rocket || missile.kind == MissileKind::Knife ? kNever : burstAgeOf(missile); });
+	const auto knifeAgeOf = [&](const Missile& missile) { return missile.kind == MissileKind::Knife ? burstAgeOf(missile) : kNever; };
+	addMissile(GameEvent::KnifeLanded, ThingSound::NailsHit, kDoorRange, knifeAgeOf);
+	addMissile(GameEvent::KnifeStuck, ThingSound::Blow, kDoorRange, knifeAgeOf);
 	// Un cohete recién reventado; si la explosión es de un barril, ya ha sonado.
 	addMissile(GameEvent::Exploded, ThingSound::Explosion, kBlastRange, [&](const Missile& missile) {
 		return missile.kind == MissileKind::Rocket && burstAgeOf(missile) < 0.1 ? missile.burstAge : kNever;

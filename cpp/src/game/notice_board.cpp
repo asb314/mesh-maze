@@ -108,6 +108,12 @@ std::string describeWeapon(Weapon weapon) {
 		return tr("A plasma rifle · {fire}: keep it pressed · Aim a little ahead of whoever moves");
 	case Weapon::Launcher:
 		return tr("A rocket launcher · {fire}: shoot · Never up close: it also hurts you");
+	case Weapon::Pistols:
+		return tr("Two pistols · {fire}: keep it pressed · Twice as fast, but from afar they miss");
+	case Weapon::Knife:
+		return tr("A knife · {fire}: stab · {throw}: throw it. Then go and pick it up");
+	case Weapon::DoubleShotgun:
+		return tr("A double shotgun · {fire}: shoot · Nobody stands it up close, but it takes long to reload");
 	default:
 		return tr("A pistol · {fire}: shoot · The guards who hear it will come");
 	}

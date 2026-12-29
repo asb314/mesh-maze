@@ -59,7 +59,7 @@ struct Arms {
 	bool isArmed = false;
 	std::vector<int> cells = {};
 };
-bool canHitFromAfar(ItemKind kind); // un arma de fuego o unas botellas
+bool canHitFromAfar(ItemKind kind); // un arma de fuego, el puñal o unas botellas
 Arms armsOf(const Blueprint& blueprint); // antes de empezar
 
 // El camino de `from` a lo próximo que hace falta para llegar a `goal`, que es la salida o el ídolo que la abre: una llave,

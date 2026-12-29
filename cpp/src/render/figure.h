@@ -32,6 +32,7 @@ struct Figure {
 	bool isGesturing = false; // un vigilante que acaba de ver al jugador, un explorador que señala...
 	bool isInPain = false;	  // le acaban de dar
 	bool isBurst = false;	  // una persona que ha muerto reventada
+	bool isLeftHand = false;  // de las dos pistolas, la que ha disparado es la izquierda
 	double light = 1;		  // la que hay donde está
 	double opacity = 1;		  // menos de 1, se ve a través
 	double headroom = 1;	  // el hueco que tiene, desde el suelo: en un pasadizo bajo va encogida
@@ -57,8 +58,9 @@ enum class Sheet {
 	SerpentDeath, WormDeath, BruteDeath, TrilobiteDeath, SoldierDeath, SpiderDeath,
 	Items, Impacts, Barrel, Fireball, Pistol, Shotgun, Colossus, ColossusDeath, Axe, Plasma, Launcher, PlasmaBolt, Rocket,
 	Wraith, WraithDeath, Bottle, Survivor, Flyer, FlyerDeath, ExplorerDeath, ExplorerBurst,
+	Pistols, Knife, DoubleShotgun, ThrownKnife,
 };
-inline constexpr int kSheetCount = 37;
+inline constexpr int kSheetCount = 41;
 struct SheetPlan {
 	const char* file;
 	int columns;

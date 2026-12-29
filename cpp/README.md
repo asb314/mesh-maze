@@ -22,8 +22,8 @@ crystals and beating the target time. They can be won in different runs.
 | `E` | right stick, pressed in | pull a [lever](#levers), or push the wall in front of you: some are [secret doors](#secret-doors) |
 | Left button or `Ctrl` | `RT` | shoot, once you find a [weapon](#weapons) |
 | Right button or `Z`, held | D-pad up, held | look closer: things look three times nearer, and you aim more slowly. For what is far away, like a [camera](#security-cameras) |
-| `Q` or the wheel | `LT` | change weapon; `5` to `9` pick one: pistol, shotgun, axe, plasma rifle and rocket launcher |
-| `R` | left stick, pressed in | throw a [bottle](#bottles), if you have any |
+| `Q` or the wheel | `LT` | change weapon; `5` to `9` pick one: pistol, shotgun, axe, plasma rifle and rocket launcher. The first three, pressed again, pick the two pistols, the double shotgun and the knife |
+| `R` | left stick, pressed in | throw the [knife](#the-knife), if it is in your hand, or a [bottle](#bottles), if you have any |
 | `F` or `1` | `RB` | flashlight, on and off |
 | `Tab` or `2` | `LB` | [map](#the-map) of what you have seen; you can keep walking with it open |
 | `H` or `3` | `Y` | hint: shows the way for 8 seconds and adds 15 to the clock |
@@ -316,7 +316,7 @@ You get a different one each time. You choose the difficulty:
 Except in the easy ones, there are also doors without a key, two or three for each guard, spider or locked door, and
 from one to three secret doors. Gravity and long corridors are left to chance and, except in the easy ones, so are
 the dark areas: half of the mazes have them. Where there are guards or spiders, chance also decides whether there
-are no weapons, only a pistol, a shotgun too, or all five; with weapons come [barrels that
+are no weapons, only a pistol, a shotgun too, or all eight; with weapons come [barrels that
 explode](#barrels-and-cracked-walls), and one of the secret doors is a cracked wall. The times are the median of a
 simulated player who does not know the maze: the shortest and the longest runs are quite far from it. Chance also
 decides how many of the locked doors open with a [lever](#levers) instead of a key, how many of the levers are [timed](#timed-doors), how many doors open when you shoot a [target](#targets), whether the [lamps fail](#failing-lamps) and, except in the easy ones, how
@@ -821,6 +821,7 @@ floor 2
   line, the game works them out from the distance.
 - `I` invisibility, `N` night vision and `M` a map of the level: the [powers](#powers).
 - `K` a medikit, `H` an extra heart, `V` an armor, `U` a protective suit and `Q` strength: [what helps you](#medikits-armor-and-strength).
+- `p` two pistols, one in each hand, `n` a [knife](#the-knife), `g` a double shotgun
 - `T` two [bottles](#bottles) to throw.
 - `W` a [fountain](#fountains). It hangs on one of the walls of its cell, so it needs one that is whole, and it cannot be under water.
 - `@` a [friend](#a-friend), only one. And `Y` each person to [rescue](#people-to-rescue).
@@ -1197,7 +1198,7 @@ The bites are in `src/core/session.cpp`, and how the little ones move, in `src/c
 ### Weapons
 
 There is a pistol in L3M06, L3M07, L3M10, L4M10, L5M06, L7M01 and from L8M01 on, except in L9M07; a pistol and a shotgun in L3M09, an axe in L5M09, a rocket launcher in
-L5M10, and a pistol, a shotgun and a plasma rifle in L7M10. In L8M01 there are also a shotgun and an axe, in L8M06, a shotgun and a rocket launcher, and in L9M10 and L10M10, a rocket launcher. Random mazes have one, two or all five. You pick them up, and the
+L5M10, and a pistol, a shotgun and a plasma rifle in L7M10. In L8M01 there are also a shotgun and an axe, in L8M06, a shotgun and a rocket launcher, and in L9M10 and L10M10, a rocket launcher. Random mazes have one, two or all eight. The two pistols, the knife and the double shotgun are only in those with all of them, in the [arenas](#deathmatch), also in [horde mode](#horde), and in the levels you make. You pick weapons up, and the
 boxes of ammunition, by passing over them. Wherever there is a gun there is at least one box, except in L5M06, where making do with ten
 bullets is the challenge. You never need a weapon to finish a level, except in L5M09 and where [the colossus](#the-colossus) is.
 
@@ -1208,6 +1209,9 @@ bullets is the challenge. You never need a weapon to finish a level, except in L
 | Axe | 2 hits, only next to you; 6 to whoever is not ready | 0.55 s | nowhere | it needs no ammunition | |
 | Plasma rifle | 1 hit; hold the button for a burst | 0.14 s | 10 steps | 40 shots | 15 |
 | Rocket launcher | explodes like a [barrel](#barrels-and-cracked-walls), and hurts you too | 1.1 s | 6 steps, and the blast 20 | 3 rockets | 1 |
+| Two pistols | 1 hit; right and left in turn, and from afar they miss | 0.2 s | 9 steps | 20 shots | 12 |
+| Knife | 1 hit, only next to you; 4 to whoever is not ready | 0.3 s | nowhere | it needs no ammunition | |
+| Double shotgun | up to 14 hits up close, with two shells | 1.6 s | 18 steps | 8 shells | 4 |
 
 - A guard goes down with 4 hits, a big spider with 8 and a little one with 1. The ones on your face are too close to hit.
 - **The axe** makes no noise and no flash. A guard is not ready while it has not seen you, and for the 0.6 s it takes to
@@ -1216,7 +1220,10 @@ bullets is the challenge. You never need a weapon to finish a level, except in L
   the first one breaks the glass.
 - **The rocket** goes off where it hits, and brings down cracked walls. From less than a cell and a half away it hurts you as
   well, up to two hearts. The [strength](#medikits-armor-and-strength) does not make it stronger.
-- **The crosshair** turns red when the shot would hit someone, and an X shows that it did. With the shotgun, its two
+- **The two pistols** fire twice as fast as one, but each shot goes a little to its side: up close it does not matter, and from
+  about nine cells away they miss. The crosshair is open by what they miss.
+- **The double shotgun** brings down a big spider in one shot up close, and then you have to open it and load it again.
+- **The crosshair** turns red when the shot would hit someone, and an X shows that it did. With the shotguns, its two
   brackets cover what the shot spreads over. It is gray when there is no ammunition left.
 - A shot counts anywhere between the floor and the ceiling of the cell they are in: as in DOOM, you hardly have to aim up
   or down.
@@ -1233,6 +1240,21 @@ bullets is the challenge. You never need a weapon to finish a level, except in L
 
 The numbers of each weapon are in `src/core/weapon.cpp`; what a shot does, in `shoot` and `stepMissiles`
 (`src/core/session.cpp`).
+
+### The knife
+
+It stabs faster than the axe but not as hard, and it can also be thrown, with the same key as the bottles. It is the only weapon
+that reaches far without making any noise.
+
+- Thrown, it takes 2 hits, or 8 if the one it hits is not ready: a guard who has not seen you falls, however far it is.
+- It stays on the floor, next to whoever it hit or below the wall it struck. Until you go and pick it up, you do not have it.
+  If you have not used any other weapon meanwhile, it goes back to your hand.
+- You cannot lose it. It never falls where you cannot go: if it goes out through a window, breaking the glass, or over a gap, it
+  drops on the last cell you can reach. And if someone catches you while it is in the air, it falls there.
+- It hits [targets](#targets), but does not set off barrels.
+- In company, anyone can pick it up. It belongs to whoever does.
+
+How fast it flies is in `src/core/missile.h`; where it falls, in `dropKnife` (`src/core/session.cpp`).
 
 ### Bottles
 
@@ -1324,7 +1346,7 @@ How they behave is in `src/core/survivor.cpp`; how they walk behind you, as your
 
 Guards, spiders, characters, weapons and barrels are drawn as in DOOM: flat pictures that always face you, with each
 creature drawn from eight sides. The drawings are not the ones from DOOM, which are not free, but the ones from
-[Freedoom](https://freedoom.github.io), its free replacement. Only the axe and the extra heart are our own.
+[Freedoom](https://freedoom.github.io), its free replacement. Only the axe, the knife and the extra heart are our own.
 
 They are in `assets/sprites`, and go inside the program when you build it. The name of each file starts with what it is:
 
@@ -1332,7 +1354,7 @@ They are in `assets/sprites`, and go inside the program when you build it. The n
 - `character_`: the explorer, the robot, the critter, the friend and the people to rescue. The explorer is also the one that
   [plays with you](#playing-together), and that is why it has a `_death`, and a `_burst` for when something blows it up.
 - `weapon_`: a weapon in your hand.
-- `shot_`: what flies: a fireball, plasma, a rocket or a bottle.
+- `shot_`: what flies: a fireball, plasma, a rocket, a bottle or a knife.
 - `barrel.png` is the barrel and its explosion; `items.png`, everything you pick up; and `impacts.png`, sparks and blood.
 
 You can change them with any image editor that keeps the grid; `tools/make_sprites.py` explains it, and makes the sheets
@@ -1458,7 +1480,7 @@ A lever is a `Lock` with `isLever` (`src/core/lock.h`); `push` (`src/core/sessio
 A target is a lever that you can shoot: a round thing on a post, in the color of its door. They are in L10M01 and L10M02 and in some random mazes, and you can put
 them in your own levels.
 
-- Any gun does it, a [bottle](#bottles) too, and so does a [barrel](#barrels-and-cracked-walls) that explodes nearby. An axe does not
+- Any gun does it, a [bottle](#bottles) or a thrown [knife](#the-knife) too, and so does a [barrel](#barrels-and-cracked-walls) that explodes nearby. An axe does not
   reach. The shot can go through a [window](#windows), so the target may be somewhere you cannot get to.
 - If you can get to it, `E` works as well.
 - The door says it with a target drawn on it. When you hit one, it falls over and its door opens for good.
@@ -2065,5 +2087,5 @@ commands are in `src/base/script.h`. A script makes no noise and does not touch 
 ## License
 
 [MIT](../LICENSE). `third_party/doctest` has its own, also MIT, next to it, and so does ENet, which plays over the network, in `third_party/enet`. The drawings in
-`assets/sprites` are from the Freedoom project, all but the heart, the axe, the bottles and the gas mask, under a BSD license that is in the same folder. Those in `assets/sounds` also
+`assets/sprites` are from the Freedoom project, all but the heart, the axe, the knife, the bottles and the gas mask, under a BSD license that is in the same folder. Those in `assets/sounds` also
 have their own licenses, all of them free, in that folder.

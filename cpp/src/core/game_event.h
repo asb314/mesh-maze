@@ -11,7 +11,7 @@ enum class GameEvent {
 	AmbushSprung, WallOpened, WallClosing, FloodStarted, DrainStarted, WaterMoved, LightsSwitched, GuardCame, PropBroken, FireballThrown, FireballBurst, Scorched, ShotDown, FriendJoined, FriendFired,
 	MedikitTaken, HeartTaken, ArmorTaken, SuitTaken, StrengthTaken, ItemLeft, ArmorBroken,
 	GuardsFighting, GuardStruck, NailsStuck, Nailed, NailedDown, FallHurt, FallEnded, Mauled, BossFallen,
-	AxeSwung, AxeStuck, PlasmaFired, RocketFired, Clawed, Gnawed,
+	AxeSwung, AxeStuck, PlasmaFired, RocketFired, DoubleShotgunFired, KnifeLanded, KnifeStuck, Clawed, Gnawed,
 	Splashed, Surfaced, Drowning, Drowned, Waded, Poisoned, Dissolved,
 	ArmsBack, BottlesTaken, BottleThrown, BottleBroken, Drank, DoorTick, LightsChanged, Crushed,
 	SurvivorJoined, SurvivorScared, CameraSpotted, CameraAlarm,

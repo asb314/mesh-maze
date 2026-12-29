@@ -57,13 +57,13 @@ DEATHS = {
 # Dibujos sueltos: lo que se coge, en el orden de ItemKind (core/weapon.h) y sin lo que se dibuja aparte; los de una chispa y los de la sangre; un
 # barril, con sus luces encendidas y apagadas, y cómo explota; y una bola de fuego, volando y al reventar.
 THINGS = {
-	"items": ["pista0", "shota0", "ammoa0", "pinsa0", "pvisa0", "pmapa0", "media0", "heart", "arm1a0", "suita0", "pinva0", "axe", "plasa0", "launa0", "bottles", "mask"],
+	"items": ["pista0", "shota0", "ammoa0", "pinsa0", "pvisa0", "pmapa0", "media0", "heart", "arm1a0", "suita0", "pinva0", "axe", "plasa0", "launa0", "bottles", "mask", "pistols", "knife", "sgn2a0"],
 	"impacts": ["puffa0", "puffb0", "puffc0", "puffd0", "bludc0", "bludb0", "bluda0"],
 	"barrel": ["bar1a0", "bar1b0", "bexpc0", "mislb0", "mislc0", "misld0"],
 	"shot_fireball": ["bal1a0", "bal1b0", "bal1c0", "bal1d0", "bal1e0"],
 	"shot_plasma": ["plssa0", "plssb0", "plsea0", "plseb0", "plsec0", "plsed0", "plsee0"],
 }
-# Cuatro cosas no son de Freedoom. Un corazón, del rojo más oscuro al blanco del brillo...
+# Cinco cosas no son de Freedoom. Un corazón, del rojo más oscuro al blanco del brillo...
 HEART = """
 ...22222.....22222...
 ..2333332...2333332..
@@ -98,6 +98,22 @@ AXE = [
 	((58, 63, 73), [(-9, -93), (7, -93), (7, -69), (-9, -69)]),  # donde entra el mango
 	((112, 119, 131), [(-7, -92), (5, -92), (5, -89), (-7, -89)]),
 ]
+# ...un puñal, dibujado igual que el hacha...
+KNIFE = [
+	((26, 20, 18), [(-6, 20), (6, 20), (6, -12), (-6, -12)]),  # el mango, con sus vueltas de cuero
+	((78, 50, 34), [(-4, 18), (4, 18), (4, -12), (-4, -12)]),
+	*[((46, 30, 22), [(-4, y), (4, y - 3), (4, y), (-4, y + 3)]) for y in (12, 4, -4)],
+	((40, 42, 48), [(-15, -10), (15, -10), (15, -17), (-15, -17)]),  # la guarda
+	((150, 132, 84), [(-13, -11), (13, -11), (13, -16), (-13, -16)]),
+	((206, 188, 128), [(-13, -14), (13, -14), (13, -16), (-13, -16)]),
+	((34, 37, 44), [(-8, -17), (8, -17), (8, -64), (2, -88), (0, -92), (-8, -66)]),  # la hoja
+	((128, 136, 150), [(-6, -17), (6, -17), (6, -64), (1, -86), (-6, -65)]),
+	((178, 186, 200), [(-6, -17), (0, -17), (0, -84), (-6, -65)]),
+	((230, 236, 244), [(-6, -17), (-4, -17), (-4, -69), (-1, -82), (-6, -65)]),  # el filo
+]
+KNIFE_MIDDLE = -34  # lo que queda su centro por encima de la mano: al volar, gira alrededor de él
+KNIFE_TURNS = range(0, 360, 45)
+KNIFE_CANVAS = 48
 # ...y una botella, alrededor de su centro.
 BOTTLE = [
 	((10, 44, 24), [(-3, -16), (3, -16), (3, -8), (7, -3), (7, 15), (5, 16), (-5, 16), (-7, 15), (-7, -3), (-3, -8)]),
@@ -149,7 +165,9 @@ HELD = {
 	"weapon_shotgun": ["shtga0", "shtga0+shtfa0", "shtga0+shtfb0", "shtgb0", "shtgc0", "shtgd0"],
 	"weapon_plasma": ["plsga0", "plsfa0", "plsfb0", "plsgb0"],
 	"weapon_launcher": ["misga0", "misgb0+misfa0", "misgb0+misfb0", "misgb0+misfc0", "misgb0+misfd0"],
+	"weapon_shotgun_double": ["sht2a0", "sht2a0+sht2i0", "sht2a0+sht2j0", "sht2b0", "sht2c0", "sht2d0", "sht2e0", "sht2f0", "sht2g0", "sht2h0"],
 }
+PISTOLS_APART = 52  # con dos pistolas, a cuánto del centro va cada una
 # El hacha, en cada fotograma: dónde está la mano, cuánto se inclina, en grados, y qué puño la coge.
 SWINGS = [
 	((232, 158), -6, "fist"),
@@ -157,6 +175,13 @@ SWINGS = [
 	((178, 146), -78, "arm"),
 	((150, 172), -112, "arm"),
 	((236, 196), -14, "fist"),
+]
+# Y el puñal: la guardia y la puñalada, de abajo a la derecha hacia el medio.
+STABS = [
+	((226, 152), -24, "fist"),
+	((206, 138), -34, "arm"),
+	((182, 116), -30, "arm"),
+	((220, 164), -28, "fist"),
 ]
 # En la pantalla de DOOM, de 320 de ancho, las armas van en medio y las tapa por debajo la barra de estado.
 SCREEN_MIDDLE = 160
@@ -167,7 +192,7 @@ def read_anchors(path):
 	"""Dónde se apoya cada dibujo: a cuántos píxeles de su izquierda y de su borde de arriba."""
 	anchors = {}
 	for line in path.read_text(encoding="utf-8").splitlines():
-		words = re.match(r"([A-Za-z]{4}[A-Za-z\[\]\\]\d(?:[A-Za-z]\d)?)\s+(-?\d+)\s+(-?\d+)", line)
+		words = re.match(r"([A-Za-z][A-Za-z0-9]{3}[A-Za-z\[\]\\]\d(?:[A-Za-z]\d)?)\s+(-?\d+)\s+(-?\d+)", line)
 		if words:
 			anchors[words[1].lower()] = (int(words[2]), int(words[3]))
 	return anchors
@@ -222,6 +247,16 @@ def cut_thing(folder, name):
 		image = draw_shape(AXE, (160, 160), (28, 90), 78, 0.42)
 		image = image.crop(image.getchannel("A").getbbox())
 		return image, -(image.width // 2)
+	if name == "knife":
+		image = draw_shape(KNIFE, (80, 80), (24, 54), 66, 0.42)
+		image = image.crop(image.getchannel("A").getbbox())
+		return image, -(image.width // 2)
+	if name == "pistols":  # una mirando a cada lado
+		one = cut_thing(folder, "pista0")[0]
+		image = Image.new("RGBA", (one.width + 14, one.height + 9))
+		image.alpha_composite(one.transpose(Image.Transpose.FLIP_LEFT_RIGHT), (0, 0))
+		image.alpha_composite(one, (14, 9))
+		return image, -(image.width // 2)
 	if name == "bottles":  # van de dos en dos
 		image = draw_shape(BOTTLE, (64, 64), (26, 30), -6, 0.75)
 		image.alpha_composite(draw_shape(BOTTLE, (64, 64), (37, 33), 8, 0.75))
@@ -243,7 +278,7 @@ def cut_thing(folder, name):
 
 
 def draw_shape(parts, size, middle, angle, scale):
-	"""El hacha, la botella o la careta, con su (0, 0) en ese punto e inclinada esos grados a la derecha."""
+	"""Un dibujo hecho de piezas, como el hacha o la botella, con su (0, 0) en ese punto e inclinada esos grados a la derecha."""
 	detail = 4  # se dibuja más grande y se encoge: así los bordes inclinados salen limpios
 	image = Image.new("RGBA", (size[0] * detail, size[1] * detail))
 	pen = ImageDraw.Draw(image)
@@ -274,9 +309,9 @@ def draw_burst(step):
 	return draw_shape(parts, (BOTTLE_CANVAS, BOTTLE_CANVAS), (BOTTLE_CANVAS / 2, BOTTLE_CANVAS / 2), 0, 1)
 
 
-def cut_swing(folder, hand, angle, grip):
-	"""El hacha en la mano, tal como sale en la pantalla."""
-	screen = draw_shape(AXE, (2 * SCREEN_MIDDLE, SCREEN_BOTTOM), hand, angle, 0.9)
+def cut_swing(folder, shape, hand, angle, grip):
+	"""El hacha o el puñal en la mano, tal como sale en la pantalla."""
+	screen = draw_shape(shape, (2 * SCREEN_MIDDLE, SCREEN_BOTTOM), hand, angle, 0.9)
 	if grip == "fist":  # el derecho, de los dos que hay en el dibujo
 		both = Image.open(folder / "pungb0.png").convert("RGBA")
 		fist, middle = both.crop((both.width // 2, 0, both.width, both.height)), (44, 24)
@@ -297,6 +332,23 @@ def cut_held(folder, anchors, names):
 		screen.alpha_composite(image.crop((0, 0, image.width, min(image.height, SCREEN_BOTTOM + top))), (-left, -top))
 	box = screen.getchannel("A").getbbox()
 	return screen.crop(box), box[0] - SCREEN_MIDDLE
+
+
+def join_pistols(folder, anchors):
+	"""Las dos en alto y, después, cómo dispara la derecha y cómo dispara la izquierda, que es la misma en espejo."""
+	shots = [cut_held(folder, anchors, name) for name in HELD["weapon_pistol"]]
+	rest = shots[0]
+
+	def join(right, left):
+		tall = max(right[0].height, left[0].height)
+		image = Image.new("RGBA", (2 * SCREEN_MIDDLE, tall))
+		mirrored = left[0].transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+		image.alpha_composite(right[0], (SCREEN_MIDDLE + PISTOLS_APART + right[1], tall - right[0].height))
+		image.alpha_composite(mirrored, (SCREEN_MIDDLE - PISTOLS_APART - left[1] - mirrored.width, tall - mirrored.height))
+		box = image.getchannel("A").getbbox()
+		return image.crop(box), box[0] - SCREEN_MIDDLE
+
+	return [join(rest, rest)] + [join(shot, rest) for shot in shots[1:]] + [join(rest, shot) for shot in shots[1:]]
 
 
 def shrink(cell, widest):
@@ -344,7 +396,11 @@ def main():
 		sheets[name] = [[cut_thing(folder, file) for file in files]]
 	for name, files in HELD.items():
 		sheets[name] = [[cut_held(folder, anchors, file) for file in files]]
-	sheets["weapon_axe"] = [[cut_swing(folder, *swing) for swing in SWINGS]]
+	sheets["weapon_axe"] = [[cut_swing(folder, AXE, *swing) for swing in SWINGS]]
+	sheets["weapon_knife"] = [[cut_swing(folder, KNIFE, *stab) for stab in STABS]]
+	sheets["weapon_pistols"] = [join_pistols(folder, anchors)]
+	center = [(color, [(x, y - KNIFE_MIDDLE) for x, y in corners]) for color, corners in KNIFE]
+	sheets["shot_knife"] = [[(draw_shape(center, (KNIFE_CANVAS, KNIFE_CANVAS), (KNIFE_CANVAS / 2, KNIFE_CANVAS / 2), turn, 0.4), -KNIFE_CANVAS // 2) for turn in KNIFE_TURNS]]
 	middle = BOTTLE_CANVAS // 2
 	flying = [draw_shape(BOTTLE, (BOTTLE_CANVAS, BOTTLE_CANVAS), (middle, middle), turn, 0.95) for turn in BOTTLE_TURNS]
 	sheets["shot_bottle"] = [[(image, -middle) for image in flying + [draw_burst(step) for step in range(BOTTLE_BURSTS)]]]

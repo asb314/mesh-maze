@@ -109,10 +109,13 @@ std::vector<ItemPlan> placeItems(Blueprint blueprint, int weapons) {
 	if (weapons > 1 && !place(ItemKind::Shotgun, 2 * kSafeSteps, 4 * kSafeSteps, true)) {
 		place(ItemKind::Shotgun, 1, kUnreachable - 1, true); // si hay una puerta cerca, no queda nada tan lejos
 	}
-	if (weapons > 2) { // el hacha, cerca; las otras dos, bien adentro
+	if (weapons > 2) { // el hacha, cerca; las otras dos, bien adentro. Y las últimas, donde quepan
 		place(ItemKind::Axe, 1, 2 * kSafeSteps, true);
 		for (const ItemKind kind : {ItemKind::Plasma, ItemKind::Launcher}) {
 			place(kind, 3 * kSafeSteps, kUnreachable - 1, true) || place(kind, 1, kUnreachable - 1, true);
+		}
+		for (const ItemKind kind : {ItemKind::DoubleShotgun, ItemKind::Pistols, ItemKind::Knife}) {
+			place(kind, 1, kUnreachable - 1, true);
 		}
 	}
 	return blueprint.items;

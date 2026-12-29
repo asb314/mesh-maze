@@ -1014,7 +1014,7 @@ void App::drawHelp() {
 		{"{light}", tr("Flashlight. In the dark, with it off, guards only see you up close")},
 		{"{push}", tr("Pull a lever, or push the wall in front of you: some are secret doors")},
 		{"{fire} · {weapon}", tr("With a weapon: shoot, and change it (or 5 to 9). The noise attracts guards")},
-		{"{throw}", tr("Throw a bottle, if you have any: the guards go to see what broke")},
+		{"{throw}", tr("Throw the knife, if you have it in your hand, or a bottle: the guards go to see what broke")},
 		{"{mask}", tr("Put the gas mask on, or take it off: you can breathe in the gas, but you see worse")},
 		{"{map}", tr("Map of what you have seen. You can walk with it open")},
 		{"{hint}", tr("Hint: shows the way for 8 seconds and adds 15 to the clock")},
