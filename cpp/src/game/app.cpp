@@ -183,8 +183,19 @@ void App::startOwnLevel() {
 		m_origin = Origin::Own;
 		m_levelIndex = -1;
 		m_packIndex = -1;
-		startSession(file->blueprint);
+		startSession(atChosenSkill(file->blueprint));
 	}
+}
+
+// Un nivel propio se juega con la dificultad del menú, salvo que en su fichero ponga otra.
+Blueprint App::atChosenSkill(Blueprint level) const {
+	level.skill = level.skill == Skill::Normal ? m_progress.skill : level.skill;
+	return level;
+}
+
+// Lo hecho en él con esa dificultad. `id` es su levelIdOf, que ya está calculado.
+LevelRecord App::ownRecordOf(const std::string& id, const Blueprint& level) const {
+	return m_progress.recordOf(recordIdOf(id, level.skill == Skill::Normal ? m_progress.skill : level.skill));
 }
 
 void App::startTest(const std::string& path, bool isFlying) {
@@ -195,7 +206,9 @@ void App::startTest(const std::string& path, bool isFlying) {
 	}
 	m_origin = Origin::Test;
 	m_levelIndex = -1;
-	startSession(*blueprint);
+	const Blueprint level = atChosenSkill(*blueprint);
+	m_progress.skill = level.skill; // no se guarda: es para el menú de pausa, donde se puede cambiar
+	startSession(level);
 	if (isFlying) {
 		m_cheats.set(Cheat::Flight, true);
 		command(cheatsOrder(m_cheats));
@@ -229,6 +242,7 @@ void App::startSession(const Blueprint& blueprint) {
 // Lo que hace falta para jugar un laberinto y también para ver una grabación. Si juegan varias personas, `me` es la que se maneja aquí.
 void App::prepareSession(const Blueprint& blueprint, int players, int me, const PartyRules& rules) {
 	m_session = std::make_unique<Session>(blueprint, players, rules);
+	m_maze = blueprint;
 	m_session->watch(me);
 	m_song = blueprint.seed;
 	m_tune = blueprint.tuneAt(m_session->currentCell());
@@ -307,9 +321,9 @@ void App::applyTurn() {
 }
 
 void App::restartSession() {
-	Blueprint blueprint = m_session->blueprint(); // copia: startSession borra la partida actual
-	if (m_session->isHorde()) {
-		blueprint.guards.clear(); // los pone la partida
+	Blueprint blueprint = m_maze;
+	if (m_origin == Origin::Test) {
+		blueprint.skill = m_progress.skill;
 	}
 	startSession(blueprint);
 }
@@ -324,19 +338,19 @@ std::string App::ghostPath() const {
 	if (m_savePath.empty() || m_origin == Origin::Random || m_origin == Origin::Test || m_origin == Origin::Horde) {
 		return "";
 	}
-	const std::string name = m_origin == Origin::Campaign ? campaignId() : m_origin == Origin::Daily ? "daily" : levelIdOf(m_session->blueprint());
+	const std::string name = m_origin == Origin::Campaign ? campaignId() : m_origin == Origin::Daily ? "daily" : recordIdOf(levelIdOf(m_maze), m_maze.skill);
 	return folderOf(m_savePath) + "ghosts/" + name + ".txt";
 }
 
 void App::loadGhost() {
 	const std::string path = ghostPath();
-	m_ghost = path.empty() ? std::nullopt : GhostTrack::fromText(loadText(path).value_or(""), levelIdOf(m_session->blueprint()));
+	m_ghost = path.empty() ? std::nullopt : GhostTrack::fromText(loadText(path).value_or(""), levelIdOf(m_maze));
 }
 
 void App::saveGhost() const {
 	if (const std::string path = ghostPath(); !path.empty() && !m_track.isTooLong()) {
 		SDL_CreateDirectory((folderOf(m_savePath) + "ghosts").c_str());
-		saveText(path, m_track.toText(levelIdOf(m_session->blueprint())));
+		saveText(path, m_track.toText(levelIdOf(m_maze)));
 	}
 }
 
@@ -362,7 +376,7 @@ void App::finishSession() {
 	}
 	if (m_origin == Origin::Campaign || m_origin == Origin::Own) {
 		const bool isOwn = m_origin == Origin::Own;
-		const std::string id = isOwn ? levelIdOf(m_session->blueprint()) : campaignId();
+		const std::string id = isOwn ? recordIdOf(levelIdOf(m_maze), m_maze.skill) : campaignId();
 		if (m_session->hasCheated()) {
 			m_progress.markFinished(id);
 		} else {
@@ -406,7 +420,7 @@ std::string App::sessionTitle() const {
 // El marcador lleva la dificultad en otra línea; en las grabaciones y al terminar, va con el título.
 std::string App::titleWithSkill() const {
 	const Skill skill = m_session->blueprint().skill;
-	return sessionTitle() + (m_replay || skill == Skill::Normal ? "" : std::string(" · ") + nameSkill(skill));
+	return sessionTitle() + (m_replay ? "" : skillSuffix(skill));
 }
 
 // Convierte lo que ha pasado en la partida en sonidos.
@@ -1391,11 +1405,7 @@ void App::goBack() {
 		break; // se sale con «Salir», no por pulsar Esc de más
 	case Screen::Playing:
 	case Screen::Map:
-		if (m_origin == Origin::Test) {
-			m_isRunning = false; // de vuelta al editor
-		} else {
-			openScreen(Screen::Paused);
-		}
+		openScreen(Screen::Paused);
 		break;
 	case Screen::Paused:
 		openScreen(Screen::Playing);

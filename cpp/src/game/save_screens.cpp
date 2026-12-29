@@ -70,7 +70,7 @@ std::string App::sourceOf() const {
 	case Origin::Daily:
 		return "daily " + m_day;
 	case Origin::Own:
-		return (packInPlay() ? "pack " : "own ") + levelIdOf(m_session->blueprint());
+		return (packInPlay() ? "pack " : "own ") + levelIdOf(m_maze);
 	case Origin::Test:
 	case Origin::Arena:
 	case Origin::Horde:

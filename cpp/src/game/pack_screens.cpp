@@ -28,8 +28,9 @@ int indexOf(const std::string& key) {
 
 std::string App::describePack(const LevelPack& pack) const {
 	int stars = 0;
-	for (const std::string& id : mazeIdsOf(pack)) {
-		stars += std::popcount(m_progress.recordOf(id).stars);
+	const std::vector<std::string> ids = mazeIdsOf(pack);
+	for (std::size_t i = 0; i < ids.size(); ++i) {
+		stars += std::popcount(ownRecordOf(ids[i], pack.mazes[i]).stars);
 	}
 	const auto count = static_cast<int>(pack.mazes.size());
 	return (pack.author.empty() ? "" : tr("By {}", pack.author) + " · ") + trCount(count, "1 maze", "{} mazes") + " · ★ " + std::to_string(stars) + " / " + std::to_string(3 * count);
@@ -80,7 +81,7 @@ void App::startPackMaze(int index) {
 	m_origin = Origin::Own;
 	m_levelIndex = -1;
 	m_packIndex = index;
-	startSession(file->pack->mazes[index]);
+	startSession(atChosenSkill(file->pack->mazes[index]));
 }
 
 // El paquete del laberinto que se está jugando, o nullptr si va suelto.
@@ -104,7 +105,7 @@ void App::drawPack() {
 	}
 	const float width = m_canvas.width() - 60;
 	const std::string title = file->pack ? file->pack->title : file->path.substr(m_library.folder().size());
-	m_canvas.drawText(m_canvas.shorten(title, 40, width), 40, middle, 30, palette::kText, Align::Center);
+	m_canvas.drawText(m_canvas.shorten(title + skillSuffix(m_progress.skill), 40, width), 40, middle, 30, palette::kText, Align::Center);
 	if (file->pack) {
 		m_canvas.drawText(m_canvas.shorten(describePack(*file->pack), 18, width), 18, middle, 86, palette::kTextDim, Align::Center);
 	} else {
@@ -124,7 +125,7 @@ void App::drawPack() {
 			m_canvas.drawText(tr("Locked"), 15, cardMiddle, rect.y + 66, palette::kTextOff, Align::Center);
 			return true;
 		}
-		const LevelRecord record = m_progress.recordOf(file->mazeIds[index]);
+		const LevelRecord record = ownRecordOf(file->mazeIds[index], file->pack->mazes[index]);
 		drawStars(m_canvas, record.stars, 20, cardMiddle, rect.y + 54);
 		drawMedals(m_canvas, record.medals, 8, rect.x + rect.w - 14, rect.y + 54);
 		m_canvas.drawText(describeRecord(record), 14, cardMiddle, rect.y + 88, palette::kTextDim, Align::Center);

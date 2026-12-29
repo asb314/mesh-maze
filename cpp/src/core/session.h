@@ -506,6 +506,7 @@ private:
 	void duel(std::size_t number, double seconds);
 	void strike(int struck, int striker, int damage);
 	void throwFireball(int thrower, const Vec3& target);
+	Vec3 aimFrom(const Vec3& from, double seconds) const;
 	void stepMissiles(double seconds);
 	bool stepLobbed(Missile& missile, double seconds);
 	void stepSmoke(double seconds);

@@ -48,7 +48,7 @@ std::optional<Blueprint> readBlueprint(const std::string& text, std::string& err
 // Un nombre de fichero para un nivel: letras sin acentos, números y guiones.
 std::string makeFileName(const std::string& levelName);
 
-// Identifica un nivel por lo que tiene dentro, sin contar el nombre, ni quién lo ha hecho, ni el consejo: si se cambia algo, es
+// Identifica un nivel por lo que tiene dentro, sin contar el nombre, ni quién lo ha hecho, ni el consejo, ni la dificultad: si se cambia algo, es
 // otro nivel y su récord empieza de cero.
 std::string levelIdOf(const Blueprint& blueprint);
 

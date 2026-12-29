@@ -89,7 +89,7 @@ struct DailyRecord {
 	int bestStreak = 0;
 };
 
-// Con qué nombre se guarda lo hecho en un nivel de la campaña: `n01`, o `n01-nightmare` si no es la dificultad normal.
+// Con qué nombre se guarda lo hecho en un nivel: `n01`, o `n01-nightmare` si no es la dificultad normal. En los propios, en vez de `n01` va levelIdOf.
 std::string recordIdOf(const std::string& levelId, Skill skill);
 
 // Lo que se guarda entre partidas. Es un texto con una cosa por línea, fácil de leer y de arreglar:
@@ -125,12 +125,14 @@ struct Progress {
 	void markFinished(const std::string& levelId);
 	// Ha llegado a la salida secreta que lleva a ese nivel oculto: desde ahora sale en la lista.
 	void markFound(const std::string& levelId);
+	bool isFinished(const std::string& levelId) const; // en cualquier dificultad
 	// ¿Sale en la lista? Los ocultos, cuando se han encontrado, en cualquier dificultad.
 	bool isListed(int levelIndex) const;
 	// El primer nivel está siempre abierto; los demás, al terminar el anterior o uno posterior, en cualquier dificultad. Los
 	// hechos a mano no cierran el paso: con terminar el generado de antes, basta.
 	bool isUnlocked(int levelIndex) const;
-	// En un paquete (level_pack.h), dados sus laberintos en orden: hasta cuál se puede llegar. Se abren igual, al terminar el anterior o uno posterior.
+	// En un paquete (level_pack.h), dados sus laberintos en orden: hasta cuál se puede llegar. Se abren igual, al terminar el anterior o uno posterior, en
+	// cualquier dificultad.
 	int lastOpenOf(const std::vector<std::string>& mazeIds) const;
 	// Primer nivel sin terminar en la dificultad elegida, o el último si están todos. Los ocultos no cuentan.
 	int nextLevel() const;

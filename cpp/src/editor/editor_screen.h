@@ -99,6 +99,7 @@ private:
 	void placeBlockOptions(float x, float y, float width);
 	void placeGuardOptions(float x, float y, float width);
 	void placeGuardTraits(const GuardPlan& guard, float x, float y, float width);
+	static const char* namePresence(const GuardPlan& guard);
 	std::string nameWits(const GuardPlan& guard) const;
 	std::string nameEyes(const GuardPlan& guard) const;
 	std::string nameToughness(const GuardPlan& guard) const;

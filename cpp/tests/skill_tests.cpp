@@ -4,6 +4,8 @@
 #include "core/cry.h"
 #include "core/progress.h"
 #include "core/recording.h"
+#include "core/trigger.h"
+#include "editor/editor.h"
 
 #include <doctest/doctest.h>
 
@@ -100,6 +102,154 @@ TEST_CASE("Cada dificultad cambia lo que corren los vigilantes, pero siempre se 
 	CHECK(walked[2] < 1.65); // el jugador anda a 1,7
 	CHECK(traitsOf(Skill::Normal).speed == 1);
 	CHECK(traitsOf(Skill::Normal).sight == 1);
+}
+
+// Cuánto tarda en arrancar desde que ve al jugador.
+double measurePause(Skill skill) {
+	Session session(createCorridor(5, skill));
+	const Vec3 home = session.guards()[0].position();
+	while (!session.isChased() && session.currentCell() < 2) {
+		session.step({1, 0, false, false}, kFrame);
+	}
+	double seconds = 0;
+	for (; session.guards()[0].position() == home && seconds < 3; seconds += kFrame) {
+		session.step(kStay, kFrame);
+	}
+	return seconds;
+}
+
+TEST_CASE("En Pesadilla reaccionan antes, y en la tranquila, más tarde") {
+	CHECK(measurePause(Skill::Calm) == doctest::Approx(0.9).epsilon(0.05));
+	CHECK(measurePause(Skill::Normal) == doctest::Approx(0.6).epsilon(0.05));
+	CHECK(measurePause(Skill::Nightmare) == doctest::Approx(0.3).epsilon(0.1));
+}
+
+// Un tirador apunta al jugador, que echa a andar de lado justo antes del disparo. Después sigue igual o, con `turnsBack`, da la vuelta.
+int countHits(Skill skill, bool turnsBack) {
+	Session session(createCorridor(5, skill, GuardKind::Shooter));
+	REQUIRE(Bot(session).stepTo(1));
+	session.turn(std::numbers::pi / 2 - session.look().yaw, 0);
+	int frames = 0; // las que faltan para el disparo, en una copia de la partida
+	for (Session trial = session; trial.missiles().empty() && frames < 600; ++frames) {
+		trial.step(kStay, kFrame);
+	}
+	for (int frame = 0; frame < frames - 3; ++frame) {
+		session.step(kStay, kFrame);
+	}
+	const PlayerInput aside = {0, -1, false, false}; // hacia el norte, que es pared
+	for (int frame = 0; frame < 5; ++frame) {
+		session.step(aside, kFrame);
+	}
+	REQUIRE(session.missiles().size() == 1);
+	session.takeEvents();
+	int hits = 0;
+	for (int frame = 0; frame < 2 * 120 && !session.missiles().empty(); ++frame) {
+		session.step(turnsBack ? PlayerInput{0, 1, false, false} : aside, kFrame);
+		const std::vector<GameEvent> events = session.takeEvents();
+		hits += static_cast<int>(std::count(events.begin(), events.end(), GameEvent::Scorched));
+	}
+	return hits;
+}
+
+TEST_CASE("En Pesadilla disparan adonde se va: se esquiva cambiando de dirección") {
+	CHECK(countHits(Skill::Normal, false) == 0);
+	CHECK(countHits(Skill::Nightmare, false) == 1);
+	CHECK(countHits(Skill::Nightmare, true) == 0);
+}
+
+TEST_CASE("En Pesadilla siguen más tiempo a quien dejan de ver") {
+	double followed[kSkillCount] = {};
+	for (const Skill skill : kSkills) {
+		// Lo ve por una ventana desde otro pasillo, del que no puede salir.
+		Blueprint plan = createCorridor(0, skill);
+		const int beyond = 14 + 4;
+		setLink(plan.layout, beyond, East, true);
+		plan.windows = {windowAt(plan.layout, 4, South, false)};
+		plan.guards = {{beyond, Patrol::Still}};
+		Session session(plan);
+		REQUIRE(Bot(session).goTo(4));
+		wait(session, 0.2);
+		REQUIRE(session.isChased());
+		REQUIRE(Bot(session).goTo(1));
+		double& seconds = followed[static_cast<int>(skill)];
+		for (; session.isChased() && seconds < 10; seconds += kFrame) {
+			session.step(kStay, kFrame);
+		}
+	}
+	CHECK(followed[0] == doctest::Approx(followed[1]).epsilon(0.1));
+	CHECK(followed[2] - followed[1] == doctest::Approx(1.5).epsilon(0.1));
+}
+
+TEST_CASE("Un vigilante puede estar solo en algunas dificultades") {
+	const bool expected[kPresenceCount][kSkillCount] = {{true, true, true, false}, {false, true, true, false}, {false, false, true, false}};
+	for (int presence = 0; presence < kPresenceCount; ++presence) {
+		for (int skill = 0; skill < kSkillCount; ++skill) {
+			CAPTURE(presence);
+			CAPTURE(skill);
+			const bool isHere = expected[presence][skill];
+			CHECK(isPresent(static_cast<Presence>(presence), static_cast<Skill>(skill)) == isHere);
+			Blueprint plan = createCorridor(6, static_cast<Skill>(skill));
+			plan.guards.push_back({.cell = 9, .patrol = Patrol::Still, .presence = static_cast<Presence>(presence)});
+			const Session session(plan);
+			CHECK(session.guards().size() == (skill == static_cast<int>(Skill::Stroll) ? 0u : 1u + isHere));
+			CHECK(planToPlay(session.blueprint()) == session.blueprint());
+		}
+	}
+	// Si no queda ninguno, tampoco está lo que solo sirve contra ellos; si queda alguno, sí.
+	Blueprint plan = createCorridor(6, Skill::Normal, GuardKind::Spider);
+	plan.guards[0].presence = Presence::OnlyNightmare;
+	plan.items = {{ItemKind::Pistol, 1}, {ItemKind::Camera, 2}, {ItemKind::Medikit, 4}};
+	plan.triggers = {{.cause = Cause::Step, .cell = 2, .effect = Effect::Appear, .target = 6}};
+	CHECK(planToPlay(plan).items == std::vector<ItemPlan>{{ItemKind::Pistol, 1}});
+	CHECK(planToPlay(plan).triggers.empty());
+	plan.guards.push_back({9});
+	CHECK(planToPlay(plan).items.size() == 3);
+	CHECK(planToPlay(plan).triggers.empty());
+	plan.skill = Skill::Nightmare;
+	CHECK(planToPlay(plan) == plan);
+}
+
+TEST_CASE("En qué dificultades está cada vigilante se escribe en el fichero, si no es en todas") {
+	Blueprint plan = createCorridor(3, Skill::Normal);
+	const std::string id = levelIdOf(plan);
+	CHECK(writeBlueprint(plan).find("nightmare") == std::string::npos);
+	for (int cell = 4; cell < 9; ++cell) {
+		plan.guards.push_back({.cell = cell, .patrol = Patrol::Still});
+	}
+	plan.guards[1].presence = Presence::FromNormal;
+	plan.guards[5].presence = Presence::OnlyNightmare;
+	plan.guards[5].traits.pace = Pace::Slow;
+	const std::string text = writeBlueprint(plan);
+	CHECK(text.find("guard 2: still from-normal\n") != std::string::npos);
+	CHECK(text.find("guard 6: still slow only-nightmare\n") != std::string::npos);
+	CHECK(levelIdOf(plan) != id);
+	std::string error;
+	const std::optional<Blueprint> read = readBlueprint(text, error);
+	CAPTURE(error);
+	REQUIRE(read);
+	CHECK(read->guards == plan.guards);
+	CHECK(writeBlueprint(*read) == text);
+}
+
+TEST_CASE("En el editor se elige en qué dificultades está cada vigilante") {
+	const Blueprint plan = createCorridor(6, Skill::Normal);
+	Editor editor(plan);
+	editor.selectGuard(0);
+	editor.setGuardPresence(Presence::OnlyNightmare);
+	CHECK(editor.blueprint().guards[0].presence == Presence::OnlyNightmare);
+	editor.undo();
+	CHECK(editor.blueprint() == plan);
+	editor.selectGuard(1); // aún no está puesto
+	editor.setGuardPresence(Presence::FromNormal);
+	CHECK(editor.blueprint() == plan);
+	// Caben seis.
+	editor.tool = Tool::Guard;
+	for (int cell = 7; cell < 14; ++cell) {
+		editor.selectGuard(static_cast<int>(editor.blueprint().guards.size()));
+		editor.press({cell, -1}, false);
+		editor.release();
+	}
+	CHECK(editor.blueprint().guards.size() == static_cast<std::size_t>(kMaxPlacedGuards));
 }
 
 TEST_CASE("En la más tranquila se empieza con un corazón más") {
@@ -221,7 +371,7 @@ TEST_CASE("La dificultad va en el fichero, y la normal no se escribe") {
 		REQUIRE(read);
 		CHECK(read->skill == skill);
 		CHECK_FALSE(read->cleverGuards);
-		CHECK((levelIdOf(plan) == levelIdOf(createCorridor(6, Skill::Normal))) == (skill == Skill::Normal));
+		CHECK(levelIdOf(plan) == levelIdOf(createCorridor(6, Skill::Normal))); // es el mismo laberinto
 
 		// Y con él, en las grabaciones.
 		Recording recording;

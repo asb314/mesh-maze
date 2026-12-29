@@ -42,6 +42,7 @@ struct GuardPlan {
 	std::vector<int> route = {}; // las celdas de la ronda, sin contar su sitio
 	GuardKind kind = GuardKind::Plain;
 	GuardTraits traits = {}; // en qué no es como los de su clase
+	Presence presence = Presence::Always; // en qué dificultades está
 
 	bool operator==(const GuardPlan&) const = default;
 };
@@ -230,8 +231,8 @@ struct Blueprint {
 // Sigue la receta de un nivel: genera el laberinto y reparte todo lo demás.
 Blueprint createBlueprint(const Level& level);
 
-// El plano tal como se juega con su dificultad: de paseo, sin vigilantes, arañas ni emboscadas, y sin lo que solo sirve contra ellos o de nada
-// si no hay quien quite corazones. Lo demás es igual. Lo pide Session, y hacerlo dos veces no cambia nada.
+// El plano tal como se juega con su dificultad: sin los vigilantes que no están en ella. Si no queda ninguno, como de paseo, tampoco está lo que
+// solo sirve contra ellos ni, si no hay quien quite corazones, lo que los da. Lo demás es igual. Lo pide Session, y hacerlo dos veces no cambia nada.
 Blueprint planToPlay(Blueprint blueprint);
 
 // Un plano vacío de esas medidas: todo paredes, con el inicio en una esquina y la salida en la contraria.

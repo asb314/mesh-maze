@@ -317,7 +317,7 @@ void EditorScreen::placeOptionList(float x, float y, float width) {
 // Las cosas y las armas son muchas para una lista: van en una rejilla, con su dibujo.
 void EditorScreen::placeItemOptions(float x, float y, float width) {
 	constexpr int kColumns = 5;
-	constexpr float kIconRow = 36;
+	constexpr float kIconRow = 32;
 	const float size = (width - (kColumns - 1) * kGap) / kColumns;
 	const std::vector<ToolOption> options = optionsOf(Tool::Crystal);
 	const int chosen = chosenOption(m_editor);
@@ -392,7 +392,13 @@ std::string EditorScreen::namePace(const GuardPlan& guard) const {
 	return names[static_cast<int>(guard.traits.pace)];
 }
 
-// Cuatro botones, de dos en dos: cada clic pasa a lo siguiente. Encendidos, los que no son como los de su clase.
+const char* EditorScreen::namePresence(const GuardPlan& guard) {
+	const char* names[] = {tr("In every difficulty"), tr("From Normal up"), tr("Only in Nightmare")};
+	static_assert(std::size(names) == kPresenceCount);
+	return names[static_cast<int>(guard.presence)];
+}
+
+// Cuatro botones, de dos en dos, y otro debajo: cada clic pasa a lo siguiente. Encendidos, los que no son como los de su clase.
 void EditorScreen::placeGuardTraits(const GuardPlan& guard, float x, float y, float width) {
 	const float half = (width - kSmallGap) / 2;
 	int count = 0;
@@ -419,6 +425,10 @@ void EditorScreen::placeGuardTraits(const GuardPlan& guard, float x, float y, fl
 	next = traits;
 	next.pace = nextOf(traits.pace, kPaceCount);
 	addTrait(namePace(guard), tr("How fast it goes. You can hardly get away from a fast one by running"), traits.pace != Pace::Usual, next);
+
+	const Presence presence = nextOf(guard.presence, kPresenceCount);
+	addButton({x, y + 2 * (kSmallRow + kSmallGap), width, kSmallRow}, namePresence(guard), [this, presence] { m_editor.setGuardPresence(presence); }, guard.presence != Presence::Always);
+	m_buttons.back().help = tr("In which difficulties this guard is there. To see them all, test the level in Nightmare");
 }
 
 // Dos listas en una: los vigilantes, con la ronda del elegido, y los inofensivos. Va más apretada, para que quepa.
@@ -435,8 +445,9 @@ void EditorScreen::placeGuardOptions(float x, float y, float width) {
 	const int count = static_cast<int>(plan.guards.size());
 	const float size = (width - 2 * kGap) / 3;
 	addTitle(tr("Guards"));
-	for (int i = 0; i < std::min(count + 1, kMaxGuards); ++i) {
-		const Rect rect = {x + static_cast<float>(i) * (size + kGap), y, size, kSmallRow};
+	const float number = (width - (kMaxPlacedGuards - 1) * kSmallGap) / kMaxPlacedGuards;
+	for (int i = 0; i < std::min(count + 1, kMaxPlacedGuards); ++i) {
+		const Rect rect = {x + static_cast<float>(i) * (number + kSmallGap), y, number, kSmallRow};
 		const auto choose = [this, i] {
 			m_editor.character.reset();
 			m_editor.selectGuard(i);
@@ -462,11 +473,14 @@ void EditorScreen::placeGuardOptions(float x, float y, float width) {
 			y += i % 3 == 2 || i == kGuardKindCount - 1 ? kSmallRow + kSmallGap : 0;
 		}
 		placeGuardTraits(guard, x, y, width);
-		y += 2 * (kSmallRow + kSmallGap);
+		y += 3 * (kSmallRow + kSmallGap);
 	}
-	addTitle(tr("Harmless"));
+	// Para que quepa todo, en la misma fila que su título.
 	const bool isAutomatic = !plan.characters;
-	addRow(tr("Automatic"), isAutomatic, [this, isAutomatic] { m_editor.setOwnCharacters(isAutomatic); });
+	const float half = (width - kSmallGap) / 2;
+	m_labels.push_back({{x, y, half, 22}, tr("Harmless")});
+	addButton({x + half + kSmallGap, y, half, kSmallRow}, tr("Automatic"), [this, isAutomatic] { m_editor.setOwnCharacters(isAutomatic); }, isAutomatic);
+	y += kSmallRow + kSmallGap;
 	const float sizes[] = {size + 20, size - 10, size - 10}; // el primer nombre es más largo
 	static_assert(std::size(sizes) == kCharacterKindCount);
 	for (int i = 0; i < kCharacterKindCount; ++i) {
@@ -1520,7 +1534,7 @@ std::string EditorScreen::helpText() const {
 	}
 	const auto hovered = std::find_if(guards.begin(), guards.end(), [&](const GuardPlan& guard) { return guard.cell == m_marks.hover.cell; });
 	if (m_editor.tool == Tool::Guard && hovered != guards.end()) {
-		return std::string(nameGuard(hovered->kind)) + " · " + nameWits(*hovered) + " · " + nameEyes(*hovered) + " · " + nameToughness(*hovered) + " · " + namePace(*hovered) + " · " + tr("Drag: move it · Right button: remove");
+		return std::string(nameGuard(hovered->kind)) + " · " + nameWits(*hovered) + " · " + nameEyes(*hovered) + " · " + nameToughness(*hovered) + " · " + namePace(*hovered) + (hovered->presence == Presence::Always ? "" : std::string(" · ") + namePresence(*hovered)) + " · " + tr("Drag: move it · Right button: remove");
 	}
 	if (m_editor.tool == Tool::Guard && !m_editor.character && m_editor.guard() < static_cast<int>(blueprint().guards.size())) {
 		const GuardKind kind = blueprint().guards[m_editor.guard()].kind;

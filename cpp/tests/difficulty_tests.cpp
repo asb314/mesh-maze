@@ -40,6 +40,7 @@ TEST_CASE("Cada dificultad es más grande y trae más peligros que la anterior")
 			CHECK((level.guards + level.spiders == 0 || level.doors == 0)); // una cosa o la otra
 			CHECK(level.guards + level.spiders <= kMaxGuards);
 			CHECK(level.doors <= kMaxDoors);
+			CHECK((level.cleverGuards || difficulty != Difficulty::Extreme));
 			CHECK((hazards < 0 || level.guards + level.spiders + level.doors == hazards));
 			hazards = level.guards + level.spiders + level.doors;
 			CHECK((level.plainDoors > 0) == (hazards > 0));

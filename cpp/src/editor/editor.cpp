@@ -845,7 +845,7 @@ void Editor::applyGuard(int cell) {
 		return; // en el inicio no: atraparía nada más empezar
 	}
 	if (m_guard == static_cast<int>(guards.size())) {
-		if (m_guard < kMaxGuards) {
+		if (m_guard < kMaxPlacedGuards) {
 			guards.push_back({cell});
 		}
 	} else if (m_isMovingGuard) {
@@ -1220,6 +1220,14 @@ void Editor::setGuardTraits(const GuardTraits& traits) {
 	}
 }
 
+void Editor::setGuardPresence(Presence presence) {
+	if (m_guard < static_cast<int>(m_blueprint.guards.size())) {
+		begin();
+		m_blueprint.guards[m_guard].presence = presence;
+		commit();
+	}
+}
+
 void Editor::setCleverGuards(bool areClever) {
 	begin();
 	m_blueprint.cleverGuards = areClever;
@@ -1385,7 +1393,7 @@ void Editor::chooseNextOption(int step) {
 	}
 	case Tool::Guard: {
 		// Los vigilantes que haya, uno nuevo y cada clase de personaje.
-		const int guards = std::min(static_cast<int>(m_blueprint.guards.size()) + 1, kMaxGuards);
+		const int guards = std::min(static_cast<int>(m_blueprint.guards.size()) + 1, kMaxPlacedGuards);
 		const int current = character ? guards + static_cast<int>(*character) : m_guard;
 		const int chosen = next(current, guards + kCharacterKindCount);
 		if (chosen < guards) {

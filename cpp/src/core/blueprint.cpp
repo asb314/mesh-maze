@@ -260,13 +260,17 @@ bool Blueprint::takesHearts() const {
 }
 
 Blueprint planToPlay(Blueprint blueprint) {
-	if (traitsOf(blueprint.skill).hasGuards) {
+	const auto gone = std::erase_if(blueprint.guards, [&](const GuardPlan& guard) { return !isPresent(guard.presence, blueprint.skill); });
+	if (gone == 0 && traitsOf(blueprint.skill).hasGuards) {
 		return blueprint;
 	}
-	blueprint.guards.clear();
-	blueprint.cleverGuards = false;
+	const bool isEmpty = blueprint.guards.empty();
+	blueprint.cleverGuards = blueprint.cleverGuards && !isEmpty;
 	const bool takesHearts = blueprint.takesHearts();
 	std::erase_if(blueprint.items, [&](const ItemPlan& item) {
+		if (!isEmpty) {
+			return false;
+		}
 		switch (item.kind) {
 		case ItemKind::Camera:
 		case ItemKind::Invisibility:

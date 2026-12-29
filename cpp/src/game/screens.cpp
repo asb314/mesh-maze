@@ -313,6 +313,10 @@ void App::buildPausedMenu() {
 		{tr("Restart"), [this] { restartSession(); }},
 	};
 	if (m_origin == Origin::Test) {
+		if (m_progress.skill != m_maze.skill) { // la acaba de cambiar en la opción de abajo
+			items.back().label += std::string(" · ") + nameSkill(m_progress.skill);
+		}
+		items.push_back(skillItem());
 		items.push_back({tr("Back to the editor"), [this] { m_isRunning = false; }});
 		m_menu.setItems(items);
 		return;
@@ -965,8 +969,7 @@ bool App::moveInLevels(int columns, int rows) {
 
 void App::drawLevels() {
 	const float middle = m_canvas.width() / 2;
-	const std::string skill = m_progress.skill == Skill::Normal ? "" : std::string(" · ") + nameSkill(m_progress.skill);
-	m_canvas.drawText(tr("Choose level") + skill, 44, middle, 40, palette::kText, Align::Center);
+	m_canvas.drawText(tr("Choose level") + skillSuffix(m_progress.skill), 44, middle, 40, palette::kText, Align::Center);
 	constexpr float kCardWidth = 178;
 	constexpr float kCardHeight = 184;
 	constexpr float kTabGap = 8;

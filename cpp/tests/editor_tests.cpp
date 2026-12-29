@@ -102,7 +102,7 @@ bool isSound(const Blueprint& plan) {
 	}
 	std::sort(homes.begin(), homes.end());
 	isRight = isRight && std::adjacent_find(homes.begin(), homes.end()) == homes.end() &&
-			  homes.size() <= static_cast<std::size_t>(kMaxGuards);
+			  homes.size() <= static_cast<std::size_t>(kMaxPlacedGuards);
 	// Los objetos, cada uno en una pared en la que quepa.
 	const std::vector<Prop> props = propsOf(plan);
 	const std::vector<std::uint8_t> airs = listAirs(maze, plan.materials);
@@ -261,13 +261,15 @@ TEST_CASE("Vigilantes: se ponen, se eligen, se mueven y se les marca la ronda") 
 	desk.click(Tool::Guard, {desk.maze().start, -1}); // y en el inicio tampoco
 	CHECK(desk.plan().guards[0].cell == desk.at(2, 0, 3));
 
-	editor.selectGuard(2);
-	desk.click(Tool::Guard, {desk.at(4, 0, 0), -1});
-	editor.selectGuard(3); // no hay más sitio
-	desk.click(Tool::Guard, {desk.at(4, 0, 1), -1});
-	CHECK(desk.plan().guards.size() == 3);
+	for (int number = 2; number < kMaxPlacedGuards; ++number) {
+		editor.selectGuard(number);
+		desk.click(Tool::Guard, {desk.at(4, 0, number - 2), -1});
+	}
+	editor.selectGuard(kMaxPlacedGuards); // no hay más sitio
+	desk.click(Tool::Guard, {desk.at(1, 0, 2), -1});
+	CHECK(desk.plan().guards.size() == static_cast<std::size_t>(kMaxPlacedGuards));
 	desk.click(Tool::Guard, {desk.at(2, 0, 3), -1}, true);
-	CHECK(desk.plan().guards.size() == 2);
+	CHECK(desk.plan().guards.size() == static_cast<std::size_t>(kMaxPlacedGuards) - 1);
 	CHECK(isSound(desk.plan()));
 }
 
@@ -679,8 +681,9 @@ TEST_CASE("Miles de órdenes al azar nunca dejan un plano imposible") {
 				if (random.below(3) > 0) {
 					editor.item = static_cast<ItemKind>(random.below(kItemKindCount));
 				}
-				editor.selectGuard(random.below(kMaxGuards + 1));
+				editor.selectGuard(random.below(kMaxPlacedGuards + 1));
 				editor.setGuardKind(static_cast<GuardKind>(random.below(kGuardKindCount)));
+				editor.setGuardPresence(static_cast<Presence>(random.below(kPresenceCount)));
 				editor.character.reset();
 				if (random.below(2) == 0) {
 					editor.character = static_cast<CharacterKind>(random.below(kCharacterKindCount));

@@ -27,7 +27,7 @@ inline constexpr double kGuardRest = 2.5;
 class Guard {
 public:
 	// `home` es su sitio y `zone`, las celdas entre las que patrulla. Con `inOrder` las recorre una detrás de
-	// otra; si no, al azar, según `seed`. De `skill` depende lo que corre y lo lejos que ve, y `traits` dice en qué no es como los de su clase.
+	// otra; si no, al azar, según `seed`. De `skill` depende lo que corre, lo que ve y lo que tarda en reaccionar, y `traits` dice en qué no es como los de su clase.
 	Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed, bool inOrder = false, GuardKind kind = GuardKind::Plain, Skill skill = Skill::Normal, const GuardTraits& traits = {});
 
 	// Avanza un instante. Devuelve true si acaba de descubrir al jugador. `layout` es el laberinto con las
@@ -134,8 +134,7 @@ private:
 	double m_blow = 0;	// y los que faltan para su próximo golpe
 	GuardKind m_kind;
 	GuardTraits m_own;
-	double m_speed; // lo que corre, contando 1 como lo normal
-	double m_sight; // y lo lejos que ve
+	SkillTraits m_skill; // lo que cambia con la dificultad
 	bool m_isBlind = false;
 	int m_health;
 	double m_pain = 0; // segundos que le quedan parado por el último tiro

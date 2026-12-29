@@ -619,7 +619,7 @@ void Session::stepGuards(double seconds) {
 			searchFrom(guard, trail);
 		}
 		if (guard.takeShot()) {
-			throwFireball(static_cast<int>(i), me().position);
+			throwFireball(static_cast<int>(i), aimFrom(guard.position(), seconds));
 		}
 		m_wasSeen = m_wasSeen || (guard.isAlive() && guard.isChasing());
 		forEach([&] {
@@ -762,6 +762,31 @@ void Session::callHunters(double seconds) {
 			guard.intercept(m_roads, cell);
 		}
 	}
+}
+
+// Adónde hay que apuntar desde ahí para darle a quien se mira. En Pesadilla, adonde estará cuando llegue la bola si sigue andando igual, sin
+// pasar de la pared que tenga delante ni de la celda de al lado: se esquiva cambiando de dirección.
+Vec3 Session::aimFrom(const Vec3& from, double seconds) const {
+	constexpr double kFromWall = 0.2;
+	Vec3 target = me().position;
+	if (!m_traits.doLead) {
+		return target;
+	}
+	const Vec3 pace = (target - me().previous) * (1 / seconds);
+	const double flight = length(target - from) / kFireballSpeed;
+	const int cell = m_walls.indexAt(target);
+	const Vec3 middle = m_walls.middleOf(cell);
+	for (const int direction : {East, West, Up, Down, South, North}) {
+		const int axis = axisOf(direction);
+		const double sign = signOf(direction);
+		if (pace[axis] * sign <= 0 || (axis == 1 && hasGravity())) {
+			continue; // los saltos no cuentan
+		}
+		const double most = middle[axis] + sign * ((m_walls.hasLink(cell, direction) ? 1.5 : 0.5) - kFromWall);
+		const double ahead = target[axis] + pace[axis] * flight;
+		target[axis] = sign * std::max(sign * target[axis], std::min(sign * ahead, sign * most));
+	}
+	return target;
 }
 
 void Session::throwFireball(int thrower, const Vec3& target) {
@@ -2132,18 +2157,20 @@ bool Session::isOnTarget() const {
 	});
 }
 
-// Van a mirar los vigilantes que estén a esos pasos de la celda, o menos. Las puertas no paran el ruido.
+// Van a mirar los vigilantes que estén a esos pasos de la celda, o menos; en Pesadilla, también algunos de más lejos. Las puertas no paran
+// el ruido. Con `isCall` es la voz de uno de ellos, que solo atienden los astutos.
 void Session::makeNoise(int cell, int reach, bool isCall) {
 	if (isHorde()) {
 		return; // ya saben dónde está cada persona
 	}
+	const double heard = isCall ? reach : reach * m_traits.hearing;
 	const std::vector<int> steps = stepsFrom(m_roads, cell);
 	const std::vector<int> throughTunnels = stepsFrom(m_tunnels, cell);
 	const std::vector<int> throughSkies = stepsFrom(m_skies, cell);
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
 		const GuardKind kind = m_guards[i].kind();
 		const std::vector<int>& away = kind == GuardKind::Spider ? throughTunnels : kind == GuardKind::Flyer ? throughSkies : steps;
-		if (away[m_roads.indexAt(m_guards[i].position())] <= reach && (!isCall || isClever(m_guards[i]))) {
+		if (away[m_roads.indexAt(m_guards[i].position())] <= heard && (!isCall || isClever(m_guards[i]))) {
 			m_guards[i].hear(roadsOf(m_guards[i]), cell);
 		}
 	}

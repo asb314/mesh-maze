@@ -132,11 +132,12 @@ bool App::canKeepMaze() const {
 }
 
 MenuItem App::keepItem() {
-	return {m_library.findSame(m_session->blueprint()) ? tr("Saved to My levels") : tr("Save to My levels"), [this] { keepMaze(); }};
+	return {m_library.findSame(m_maze) ? tr("Saved to My levels") : tr("Save to My levels"), [this] { keepMaze(); }};
 }
 
 void App::keepMaze() {
-	Blueprint blueprint = m_session->blueprint();
+	Blueprint blueprint = m_maze;
+	blueprint.skill = Skill::Normal; // la de quien lo juegue
 	if (m_library.findSame(blueprint)) {
 		return;
 	}
@@ -287,7 +288,7 @@ void App::leaveReceived(const std::string& savedPath) {
 
 void App::drawOwnLevels() {
 	const float middle = m_canvas.width() / 2;
-	m_canvas.drawText(tr("My levels"), 44, middle, 40, palette::kText, Align::Center);
+	m_canvas.drawText(tr("My levels") + skillSuffix(m_progress.skill), 44, middle, 40, palette::kText, Align::Center);
 	drawFileCards([this](const std::string& path, const Rect& rect) {
 		if (const PackFile* file = m_library.packs().find(path)) {
 			drawPackCard(*file, rect);
@@ -304,7 +305,7 @@ void App::drawOwnLevels() {
 			m_canvas.drawText(file->isReadable ? tr("Incomplete") : tr("Can't be read"), 15, cardMiddle, rect.y + 56, palette::kRed, Align::Center);
 			return true;
 		}
-		const LevelRecord record = m_progress.recordOf(file->id);
+		const LevelRecord record = ownRecordOf(file->id, file->blueprint);
 		drawStars(m_canvas, record.stars, 20, cardMiddle, rect.y + 44);
 		drawMedals(m_canvas, record.medals, 8, rect.x + rect.w - 14, rect.y + 44);
 		m_canvas.drawText(describeRecord(record), 14, cardMiddle, rect.y + 82, palette::kTextDim, Align::Center);
@@ -327,7 +328,7 @@ void App::drawPackCard(const PackFile& file, const Rect& rect) {
 	const auto count = static_cast<int>(file.pack->mazes.size());
 	m_canvas.drawText(tr("Pack"), 14, middle, rect.y + 38, palette::kGold, Align::Center);
 	m_canvas.drawText(trCount(count, "1 maze", "{} mazes"), 15, middle, rect.y + 60, palette::kTextDim, Align::Center);
-	const auto done = std::count_if(file.mazeIds.begin(), file.mazeIds.end(), [&](const std::string& id) { return m_progress.recordOf(id).stars != 0; });
+	const auto done = std::count_if(file.mazeIds.begin(), file.mazeIds.end(), [&](const std::string& id) { return m_progress.isFinished(id); });
 	m_canvas.drawText(tr("{} finished", done), 14, middle, rect.y + 82, palette::kTextDim, Align::Center);
 }
 
@@ -340,10 +341,11 @@ void App::drawOwnLevel() {
 	const float width = m_canvas.width() - 60;
 	m_canvas.drawText(m_canvas.shorten(file->blueprint.name, 44, width), 44, middle, 80, palette::kText, Align::Center);
 	if (file->isReadable) {
-		m_canvas.drawText(m_canvas.shorten(describeLevel(file->blueprint), 19, width), 19, middle, 146, palette::kTextDim, Align::Center);
+		const Blueprint level = planToPlay(atChosenSkill(file->blueprint));
+		m_canvas.drawText(m_canvas.shorten(describeLevel(level) + skillSuffix(level.skill), 19, width), 19, middle, 146, palette::kTextDim, Align::Center);
 	}
 	if (file->isPlayable()) {
-		const LevelRecord record = m_progress.recordOf(file->id);
+		const LevelRecord record = ownRecordOf(file->id, file->blueprint);
 		drawStars(m_canvas, record.stars, 30, middle, 178);
 		const std::string best = record.bestSeconds > 0 ? tr("Best time: {}", describeRecord(record)) : describeRecord(record);
 		m_canvas.drawText(best, 17, middle, 226, palette::kTextDim, Align::Center);

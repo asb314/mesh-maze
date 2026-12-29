@@ -51,7 +51,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `movement.h` | un instante de movimiento, volando (`stepFlight`) o andando (`stepWalk`) |
 | `traveler.h` | `Traveler`: quien se mueve solo de celda en celda, y en qué postura va; lo usan vigilantes, arañas pequeñas y personajes. Se para delante de una prensa (`Maze::perils`), y si cierran el paso que iba a coger, busca otro. `setClimb` dice lo deprisa que sube y baja |
 | `guard.h` | `Guard`: un vigilante de cualquiera de las clases de `GuardKind` (normal, araña grande, tirador, cazador, jefe, espectro o volador), con su ronda, lo que ve y oye, cómo persigue, cómo se pelea con otro (`duel`) y los tiros que aguanta |
-| `guard_traits.h` | las clases de vigilante (`GuardKind`) y cómo es cada uno (`GuardTraits`): si es astuto, cómo ve a oscuras, lo que aguanta y lo que corre. `Usual` es lo de su clase; en el editor se cambia uno a uno |
+| `guard_traits.h` | las clases de vigilante (`GuardKind`) y cómo es cada uno (`GuardTraits`): si es astuto, cómo ve a oscuras, lo que aguanta y lo que corre. `Usual` es lo de su clase; en el editor se cambia uno a uno. En qué dificultades está es `Presence`, de `skill.h` |
 | `missile.h` | `Missile`: algo que vuela y revienta: la bola de fuego de un tirador o de un jefe, o el plasma, los cohetes, el puñal y lo demás que lanza el jugador. Los mueve `Session::stepMissiles` |
 | `throwable.h` | `Throwable`: lo que se recoge para lanzarlo (botellas, granadas y bombas de humo), y cómo vuela, rebota y rueda lo que va en arco (`stepLob`) |
 | `smoke.h` | `SmokeCloud`: el humo de una bomba: qué celdas llena (`listSmokeCells`), cuánto dura y lo espeso que es en cada momento |
@@ -107,7 +107,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `zip_file.h` | leer y escribir un ZIP en memoria (`readZip`, `writeZip`), con límites, porque lo que se lee puede venir de cualquiera |
 | `blueprint_check.h` | revisa un plano: si se puede terminar y qué sobra o falta |
 | `difficulty.h` | `Difficulty` y `createRandomLevel`: inventa un laberinto al azar de una dificultad |
-| `skill.h` | `Skill`: las cuatro dificultades de la campaña, y qué cambia en cada una (`traitsOf`). La lleva el plano (`Blueprint::skill`) |
+| `skill.h` | `Skill`: las cuatro dificultades de la campaña y de los niveles propios, y qué cambia en cada una (`traitsOf`): lo que ven, corren y oyen los vigilantes, lo que tardan en reaccionar y en olvidar, y si apuntan adonde se va. `Presence`: en cuáles está cada vigilante; los demás los quita `planToPlay`. La lleva el plano (`Blueprint::skill`) |
 | `daily.h` | el laberinto del día: la fecha como texto, qué dificultad toca (`difficultyOf`) y su receta (`createDailyLevel`) |
 | `ghost.h` | `GhostTrack`: el recorrido de una partida, diez puntos por segundo, para verlo después como un fantasma |
 | `recording.h` | `Recording`: una partida grabada, con su laberinto y todas las órdenes (`Order`) que se le dieron al jugador; `giveOrder` las cumple y `Playback` las repite. Todo lo que hace quien juega pasa por ahí |
@@ -508,7 +508,8 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
   entero los aplica `App`.
 - `progress.txt`: una línea por dato, por ejemplo `level n01 7 23.45` (estrellas y mejor tiempo). Van por nombre
   interno (`n01` a `n23`, generados; `h01` a `h58`, hechos a mano), así que se puede cambiar el orden, y con la dificultad detrás si no es la
-  normal (`n01-nightmare`). Los niveles propios van igual, con un número sacado de su contenido.
+  normal (`n01-nightmare`). Los niveles propios van igual, con un número sacado de su contenido (`levelIdOf`). Sale
+  de `App::m_maze`, el laberinto entero: al de la partida (`Session::blueprint`) le faltan los vigilantes que no están en esa dificultad.
 - `ghosts/*.txt`: la mejor partida de cada laberinto: de cuál es y, en cada línea, el sitio y el giro en centésimas.
 - `recordings/*.txt`: las partidas grabadas: título, fecha, tiempo y estrellas; una orden por línea (`s` pasos, `t` giros, `k` dónde
   tiene que estar...); y, desde `level`, el laberinto, escrito como los niveles.

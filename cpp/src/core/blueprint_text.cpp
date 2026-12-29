@@ -78,6 +78,8 @@ constexpr const char* kBossLegend = "# boss 1: like guard 1, but much tougher. T
 constexpr const char* kWraithLegend = "# wraith 1: like guard 1, but it can only be seen in the mirrors and the puddles.\n";
 constexpr const char* kFlyerLegend = "# flyer 1: like guard 1, but it also flies up and down the shaft of a freight lift, and shoots through it.\n";
 constexpr const char* kTraitLegend = "# After 'still', 'random' or the route, what makes a guard different from others of its kind: simple or clever; plain-eyes, flashlight or night-eyes, in the dark; weak or tough; slow or fast.\n";
+constexpr const char* kMoreGuardsLegend = "# 4 5 6 more guards.\n";
+constexpr const char* kPresenceLegend = "# After that, a guard who is not in every difficulty: from-normal, in normal and in nightmare; only-nightmare, just in that one.\n";
 constexpr const char* kSkillLegend = "# skill: stroll, calm or nightmare. Without it, normal.\n";
 constexpr const char* kFogLegend = "# fog: . clear, ~ foggy: nobody sees far through it.\n";
 constexpr const char* kGasLegend = "# gas: . clean air; g green, y yellow and v violet toxic gas: whoever breathes it without a mask loses hearts.\n";
@@ -144,10 +146,13 @@ constexpr const char* kWitNames[] = {"", "simple", "clever"};
 constexpr const char* kEyeNames[] = {"", "plain-eyes", "flashlight", "night-eyes"};
 constexpr const char* kToughnessNames[] = {"", "weak", "tough"};
 constexpr const char* kPaceNames[] = {"", "slow", "fast"};
+constexpr const char* kPresenceNames[] = {"", "from-normal", "only-nightmare"}; // en el orden de Presence
+static_assert(std::size(kPresenceNames) == kPresenceCount);
 static_assert(std::size(kWitNames) == kWitsCount && std::size(kEyeNames) == kEyesCount && std::size(kToughnessNames) == kToughnessCount && std::size(kPaceNames) == kPaceCount);
 
-// Si esa palabra dice cómo es un vigilante, lo apunta.
-bool readTrait(const std::string& word, GuardTraits& traits) {
+// Si esa palabra dice cómo es un vigilante, o en qué dificultades está, lo apunta.
+bool readTrait(const std::string& word, GuardPlan& guard) {
+	GuardTraits& traits = guard.traits;
 	const auto read = [&](const auto& names, auto& trait) {
 		const auto* const found = std::find(std::begin(names), std::end(names), word);
 		if (found == std::end(names)) {
@@ -156,11 +161,12 @@ bool readTrait(const std::string& word, GuardTraits& traits) {
 		trait = static_cast<std::remove_reference_t<decltype(trait)>>(found - std::begin(names));
 		return true;
 	};
-	return !word.empty() && (read(kWitNames, traits.wits) || read(kEyeNames, traits.eyes) || read(kToughnessNames, traits.toughness) || read(kPaceNames, traits.pace));
+	return !word.empty() && (read(kWitNames, traits.wits) || read(kEyeNames, traits.eyes) || read(kToughnessNames, traits.toughness) || read(kPaceNames, traits.pace) || read(kPresenceNames, guard.presence));
 }
 
-void writeTraits(std::ostream& text, const GuardTraits& traits) {
-	for (const char* name : {kWitNames[static_cast<int>(traits.wits)], kEyeNames[static_cast<int>(traits.eyes)], kToughnessNames[static_cast<int>(traits.toughness)], kPaceNames[static_cast<int>(traits.pace)]}) {
+void writeTraits(std::ostream& text, const GuardPlan& guard) {
+	const GuardTraits& traits = guard.traits;
+	for (const char* name : {kWitNames[static_cast<int>(traits.wits)], kEyeNames[static_cast<int>(traits.eyes)], kToughnessNames[static_cast<int>(traits.toughness)], kPaceNames[static_cast<int>(traits.pace)], kPresenceNames[static_cast<int>(guard.presence)]}) {
 		text << (*name ? " " : "") << name;
 	}
 }
@@ -780,7 +786,7 @@ void Reader::putThing(char letter, int cell, int line) {
 			fail(line, tr("the idol is there twice"));
 		}
 		blueprint.items.push_back({static_cast<ItemKind>(item - std::begin(kItemLetters)), cell});
-	} else if (letter >= '1' && letter < '1' + kMaxGuards) {
+	} else if (letter >= '1' && letter < '1' + kMaxPlacedGuards) {
 		if (!guardCells.emplace(letter - '0', cell).second) {
 			fail(line, tr("guard {} is there twice", letter));
 		}
@@ -1210,7 +1216,7 @@ void Reader::readGuards() {
 			}
 			guard.patrol = kind == "still" ? Patrol::Still : kind == "route" ? Patrol::Route : Patrol::Random;
 			for (std::string word; words >> word;) {
-				if (readTrait(word, guard.traits)) {
+				if (readTrait(word, guard)) {
 					continue;
 				}
 				if (guard.patrol != Patrol::Route) {
@@ -1489,6 +1495,7 @@ std::string levelIdOf(const Blueprint& blueprint) {
 	content.sounds.clear();
 	content.signs.clear();
 	std::erase_if(content.triggers, [](const TriggerPlan& trigger) { return trigger.effect == Effect::Ring || trigger.effect == Effect::Say; });
+	content.skill = Skill::Normal; // de eso se encarga recordIdOf
 	content.name.clear();
 	content.author.clear();
 	content.tip.clear();
@@ -1515,7 +1522,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 		return std::any_of(blueprint.doors.begin(), blueprint.doors.end(), [&](const DoorPlan& door) { return door.isSecret && door.isCracked == isCracked && door.isAmbush == isAmbush; });
 	};
 	text << (hasPlainDoors ? kDoorLegend : "") << (hasWall(false, false) ? kSecretLegend : "") << (hasWall(true, false) ? kCrackLegend : "") << (hasWall(false, true) ? kAmbushLegend : "");
-	text << (blueprint.windows.empty() ? "" : kWindowLegend) << (blueprint.layout.lowWalls.empty() ? "" : kLowWallLegend) << (blueprint.traps.empty() ? "" : kTrapLegend) << (blueprint.hasGuard(GuardKind::Spider) ? kSpiderLegend : "") << (blueprint.hasGuard(GuardKind::Shooter) ? kShooterLegend : "") << (blueprint.hasGuard(GuardKind::Hunter) ? kHunterLegend : "") << (blueprint.hasGuard(GuardKind::Boss) ? kBossLegend : "") << (blueprint.hasGuard(GuardKind::Wraith) ? kWraithLegend : "") << (blueprint.hasGuard(GuardKind::Flyer) ? kFlyerLegend : "") << (blueprint.flashlight >= 0 ? kFlashlightLegend : "") << (blueprint.secretExit >= 0 ? kSecretExitLegend : "");
+	text << (blueprint.windows.empty() ? "" : kWindowLegend) << (blueprint.layout.lowWalls.empty() ? "" : kLowWallLegend) << (blueprint.traps.empty() ? "" : kTrapLegend) << (blueprint.guards.size() > 3 ? kMoreGuardsLegend : "") << (blueprint.hasGuard(GuardKind::Spider) ? kSpiderLegend : "") << (blueprint.hasGuard(GuardKind::Shooter) ? kShooterLegend : "") << (blueprint.hasGuard(GuardKind::Hunter) ? kHunterLegend : "") << (blueprint.hasGuard(GuardKind::Boss) ? kBossLegend : "") << (blueprint.hasGuard(GuardKind::Wraith) ? kWraithLegend : "") << (blueprint.hasGuard(GuardKind::Flyer) ? kFlyerLegend : "") << (blueprint.flashlight >= 0 ? kFlashlightLegend : "") << (blueprint.secretExit >= 0 ? kSecretExitLegend : "");
 	const auto listLevers = [&](bool LockPlan::*mark) {
 		std::string levers;
 		for (int color = 0; color < kMaxDoors; ++color) {
@@ -1525,13 +1532,14 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	};
 	const std::string levers = listLevers(&LockPlan::isLever);
 	const bool hasTraits = std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [](const GuardPlan& guard) { return guard.traits != GuardTraits{}; });
+	const bool hasPresences = std::any_of(blueprint.guards.begin(), blueprint.guards.end(), [](const GuardPlan& guard) { return guard.presence != Presence::Always; });
 	const std::string timedLevers = listLevers(&LockPlan::isTimed);
 	const std::string targets = listLevers(&LockPlan::isTarget);
 	const bool hasTeleports = std::any_of(blueprint.teleports.begin(), blueprint.teleports.end(), [](const TeleportPlan& pair) { return pair != TeleportPlan{}; });
 	text << (levers.empty() ? "" : kLeverLegend) << (timedLevers.empty() ? "" : kTimedLegend) << (targets.empty() ? "" : kTargetLegend) << (hasTeleports ? kTeleportLegend : "") << (blueprint.lifts.empty() ? "" : kLiftLegend) << (blueprint.hoists.empty() ? "" : kHoistLegend) << (blueprint.rafts.empty() ? "" : kRaftLegend) << (blueprint.hasFires() ? kGroundLegend : "") << (blueprint.hasFog() ? kFogLegend : "") << (blueprint.hasGas() ? kGasLegend : "") << (blueprint.hasWater() ? kWaterLegend : "") << (blueprint.hasToxicWater() || std::any_of(blueprint.waters.begin(), blueprint.waters.end(), isShallow) ? kPondLegend : "");
 	const auto hasAny = [&](std::initializer_list<ItemKind> kinds) { return std::any_of(kinds.begin(), kinds.end(), [&](ItemKind kind) { return blueprint.hasItem(kind); }); };
 	text << (hasAny({ItemKind::Pistol, ItemKind::Shotgun, ItemKind::Ammo}) ? kItemLegend : "") << (hasAny({ItemKind::Axe, ItemKind::Plasma, ItemKind::Launcher}) ? kHeavyLegend : "") << (hasAny({ItemKind::Pistols, ItemKind::Knife, ItemKind::DoubleShotgun, ItemKind::Rifle}) ? kHandLegend : "") << (blueprint.hasItem(ItemKind::Barrel) ? kBarrelLegend : "");
-	text << (blueprint.hasItem(ItemKind::Friend) ? kFriendLegend : "") << (blueprint.hardFalls ? kFallsLegend : "") << (blueprint.cleverGuards ? kCleverLegend : "") << (hasTraits ? kTraitLegend : "") << (blueprint.skill != Skill::Normal ? kSkillLegend : "") << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasAny({ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Plan}) ? kPowerLegend : "");
+	text << (blueprint.hasItem(ItemKind::Friend) ? kFriendLegend : "") << (blueprint.hardFalls ? kFallsLegend : "") << (blueprint.cleverGuards ? kCleverLegend : "") << (hasTraits ? kTraitLegend : "") << (hasPresences ? kPresenceLegend : "") << (blueprint.skill != Skill::Normal ? kSkillLegend : "") << (blueprint.idolCell() >= 0 ? kIdolLegend : "") << (blueprint.escapeSeconds > 0 ? kEscapeLegend : "") << (hasAny({ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Plan}) ? kPowerLegend : "");
 	text << (hasAny({ItemKind::Medikit, ItemKind::Heart, ItemKind::Armor}) ? kMedicineLegend : "") << (hasAny({ItemKind::Suit, ItemKind::Strength}) ? kSuitLegend : "") << (blueprint.hasItem(ItemKind::Bottles) ? kBottleLegend : "") << (hasAny({ItemKind::Grenades, ItemKind::SmokeBombs}) ? kGrenadeLegend : "") << (blueprint.hasItem(ItemKind::Fountain) ? kFountainLegend : "") << (blueprint.hasItem(ItemKind::Survivor) ? kSurvivorLegend : "") << (blueprint.hasItem(ItemKind::Bystander) ? kBystanderLegend : "") << (blueprint.hasItem(ItemKind::Camera) ? kCameraLegend : "") << (blueprint.hasItem(ItemKind::Mask) ? kMaskLegend : "") << (blueprint.hasItem(ItemKind::Cable) ? kCableLegend : "");
 	const bool hasSteps = std::count_if(maze.stairs.begin(), maze.stairs.end(), [](int way) { return way >= 0; }) > std::count(maze.ramps.begin(), maze.ramps.end(), true);
 	const bool hasFlicker = std::find(blueprint.lights.begin(), blueprint.lights.end(), Light::Flickering) != blueprint.lights.end();
@@ -1588,7 +1596,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 				text << ' ' << nameCell(maze, cell);
 			}
 		}
-		writeTraits(text, guard.traits);
+		writeTraits(text, guard);
 		text << '\n';
 	}
 	for (const RaftPlan& raft : blueprint.rafts) {

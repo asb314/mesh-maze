@@ -159,7 +159,8 @@ violet dots to the right of the time, always in that order. They can be won in d
 With [cheats](#cheats) there are none.
 
 The first one is only offered where it can be done. A search over thousands of runs found a way in all the levels with guards but
-ten: L4M02, L5M01, L5M04, L5M08, L5M09, L6M01, L6M05, L9M05, L10M01 and L10M09. In the four of [the colossus](#the-colossus) there is none either. In Nightmare it did not find one in L2M09, L5M03 and L7M09 either.
+ten: L4M02, L5M01, L5M04, L5M08, L5M09, L6M01, L6M05, L9M05, L10M01 and L10M09. In the four of [the colossus](#the-colossus) there is none either. In Nightmare it did not find one in L2M09, L5M03, L6M09, L7M09, L8M10 and L10M05
+either.
 
 ### Names and scores
 
@@ -192,13 +193,17 @@ screens, in `src/game/score_screens.cpp`.
 
 ### Difficulty
 
-The main menu has four difficulties for the levels of the game. The mazes are the same; what changes is who is in them. In **Stroll**
+The main menu has four difficulties, for the levels of the game and for [your own](#my-levels). The mazes are the same; what changes is who is in them. In **Stroll**
 there is nobody, for whoever only wants to explore; and in the other three:
 
 | | Calm | Normal | Nightmare |
 |---|---|---|---|
 | How far guards see, with light | 4 cells | 5 | 7 |
 | How fast they are | 15 % slower | | 15 % faster: you still outrun them, but barely |
+| How long they take to react when they see you | 0.9 seconds | 0.6 | 0.3 |
+| Where they shoot | where you are | where you are | where you are going |
+| How long they follow you out of sight | 2.5 seconds | 2.5 | 4 |
+| How far they hear a noise | | | half as far again |
 | Hearts, where you can lose them | 4 | 3 | 3 |
 | [Clever](#clever-guards) guards | in the last levels | in the last levels | in all of them |
 | The ones you bring down | stay down | stay down | get up after 20 seconds |
@@ -209,12 +214,17 @@ there is nobody, for whoever only wants to explore; and in the other three:
 - Each difficulty has its own stars, times and [ghosts](#the-ghost). A level you finish in one is open in all of them.
 - The sign at the top left says which one you are playing, unless it is Normal. You can change it whenever you want: it
   applies from the next level you start.
+- In Nightmare, a ball of fire goes to where you will be if you keep on walking the same way: change direction to dodge it. They glow for as
+  long as always before they shoot, so there is time.
+- In some mazes there is one guard more in Nightmare, near a key, a lever, the idol or the exit: L6M09, L7M02, L7M08, L8M10, L9M01,
+  L10M05 and L10M09. In your own, you [choose it guard by guard](#what-each-guard-is-like).
 - In Nightmare they get up at their place, and not while you are less than three cells away from it.
   [The colossus](#the-colossus) stays down.
-- [Random mazes](#random-mazes) and the maze of the day have their own difficulties, and your own levels are played as Normal,
-  unless their [file](#my-levels) says otherwise.
+- [Random mazes](#random-mazes) and the maze of the day have their own difficulties. If the [file](#my-levels) of a level says which one is
+  its own, it is always played in that one.
 
-The numbers are in `src/core/skill.cpp`, and what Stroll takes away, in `planToPlay` (`src/core/blueprint.cpp`). A simulated player finishes
+The numbers are in `src/core/skill.cpp`; who is not there in each one, and what Stroll takes away, in `planToPlay` (`src/core/blueprint.cpp`);
+and where they aim, in `aimFrom` (`src/core/session.cpp`). A simulated player finishes
 all the levels in the four of them.
 
 ### The levels drawn by hand
@@ -326,7 +336,7 @@ many pairs of [teleporters](#teleporters), how many cells with a [burning floor]
 [lifts](#lifts), [freight lifts](#freight-lifts), [moving platforms](#moving-platforms), [low passages](#crouching-and-low-passages), banks of [fog](#fog), clouds of [toxic gas](#toxic-gas), [flooded corners](#water), with or without a [current](#currents), [ponds](#ponds), [toxic ponds](#toxic-water) and [fountains](#fountains) there are, whether there are [bottles](#bottles), [grenades and smoke bombs](#grenades-and-smoke-bombs) to throw, how many of the guards are [shooters or
 hunters](#shooters-and-hunters) or [fly](#flyers), whether you have to escape with the [idol](#the-idol-and-the-escape) or find some
 [powers](#powers) or [medikits and the like](#medikits-armor-and-strength), and whether someone waits for you in an
-[ambush](#ambushes). In half of the hard and extreme ones, the guards are [clever](#clever-guards), in some of them [falling hurts](#dangerous-falls), and sometimes a
+[ambush](#ambushes). In the extreme ones, and in half of the hard ones, the guards are [clever](#clever-guards), in some of them [falling hurts](#dangerous-falls), and sometimes a
 [friend](#a-friend) waits for you, or there are [people to rescue](#people-to-rescue) or [innocent people](#innocent-people) in hiding. With "Custom" you choose everything by hand, from size 3 to 12.
 
 The difficulties are in `src/core/difficulty.cpp`.
@@ -612,9 +622,9 @@ Pressing the key of the current tool again goes to its next option: the next wal
 - **Guards**: "Clever, as a team" makes all of them [clever](#clever-guards). Selecting one shows where it walks,
   and lets you choose whether it moves at random, stands still or follows a route. With "Route", each click adds a
   stop; at the end it starts again. "Spider" turns it into a big spider, with its little ones.
-- **What each guard is like**: the four buttons under its kind say whether it is clever, how it sees in the dark, how many hits it takes
-  and how fast it goes. They start with what is usual for its kind. Each click changes to the next option, and the ones you have
-  changed are lit. Point at a guard on the plan to read all four in the help line. [More about it](#what-each-guard-is-like).
+- **What each guard is like**: the buttons under its kind say whether it is clever, how it sees in the dark, how many hits it takes,
+  how fast it goes and in which [difficulties](#difficulty) it is there. They start with what is usual for its kind. Each click changes to the next option, and the ones you have
+  changed are lit. Point at a guard on the plan to read them all in the help line. There can be up to six. [More about it](#what-each-guard-is-like).
 - **Harmless characters**: like the objects, they are placed by themselves until you touch them; "Automatic" goes
   back. A click on one with another kind chosen changes it. There can be up to 12.
 - **Objects**: until you touch them, they are placed by themselves, and follow the walls you choose. The first
@@ -633,8 +643,9 @@ Pressing the key of the current tool again goes to its next option: the next wal
 - **Way out**: the "Way out · 32 steps" button draws it, passing by any keys it needs and anyone to rescue. You can see at a
   glance whether the crystals are off the path and the guards are on it.
 - **Test**: `F5` plays the level from the start and `F6`, from the cell under the mouse. `F7` flies through it by itself, with
-  the [guided flight](#cheats): a quick way to see that it can be finished. In the game, `F5` or `Esc` close it and go back to the editor. You can
-  also leave it open and go on editing in the other window. A test doesn't count for your progress.
+  the [guided flight](#cheats): a quick way to see that it can be finished. In the game, `F5` closes it and goes back to the editor. You can
+  also leave it open and go on editing in the other window. A test doesn't count for your progress. It starts in the
+  [difficulty](#difficulty) of the main menu; to try another one, press `Esc`.
 - **From inside**: `F8` puts you in the cell under the mouse, to [edit it from there](#editing-from-inside).
 - **Problems**: the bottom line says whether the level can be finished and what is missing or left over.
   Click on it to see where. An unfinished level can be saved, but not played.
@@ -751,7 +762,8 @@ and what it does in the game, in `fire` and `stepTriggers` (`src/core/session.cp
 ### My levels
 
 Each level of your own is a text file in `%APPDATA%\Mesh Maze\levels`. The first time, there is an example. If
-you like a random maze, you can save it there from the pause menu or when you finish it.
+you like a random maze, you can save it there from the pause menu or when you finish it. They are played in the
+[difficulty](#difficulty) of the main menu, and have their own records in each one.
 
 To share them there are four ways:
 
@@ -861,7 +873,8 @@ floor 2
   one that [only the mirrors show](#wraiths), and `flyer 1:` for [one that flies](#flyers). Only this one can have stops in the shaft of
   a freight lift.
 - After that, on the same line, [what makes it different](#what-each-guard-is-like) from the rest of its kind, if anything: `clever` or
-  `simple`; `plain-eyes`, `flashlight` or `night-eyes`; `weak` or `tough`; `slow` or `fast`. For example, `guard 1: random night-eyes tough`.
+  `simple`; `plain-eyes`, `flashlight` or `night-eyes`; `weak` or `tough`; `slow` or `fast`. And if it is not in every
+  [difficulty](#difficulty), `from-normal` or `only-nightmare`. For example, `guard 1: random night-eyes tough only-nightmare`.
 - Optional lines: `author:`, who made it; `tip:`, the tip shown at the start; `seed:`, which decides the cracks, the objects, the harmless
   characters and the random walks; and one `walls 1` block per floor, with one letter per cell: `B` brick, `S`
   stone, `M` metal, `W` wood, `T` tile, `C` castle and `.` plain; and, [outdoors](#outdoors), `F` field and `A` open air.
@@ -1099,6 +1112,11 @@ Each kind has its own way of being, and in the editor you can change it guard by
 | In the dark | it depends on the kind | normal eyes, a flashlight or night vision |
 | Hits it takes | 4; a flyer, 6; a big spider, 8; the colossus, 30 | half or twice as many |
 | Speed | a little slower than you | slow, or fast: you can hardly get away from it by running |
+| When it is there | in every [difficulty](#difficulty) with guards | from Normal up, or only in Nightmare |
+
+With the last one, a level can have more guards the harder it is played, and you decide where: one asleep in front of a key, for example. On the
+plan of the editor, the ones that are not in every difficulty are dimmer. If in one difficulty there are none left, what is only of use against them
+goes away too, as in Stroll.
 
 How they see in the dark, when your flashlight is off:
 
@@ -1116,7 +1134,7 @@ What is usual for each kind is in `src/core/guard_traits.cpp`; how far each one 
 
 ### Clever guards
 
-From L6M01 to the end, except in L6M05 and L9M07, in half of the hard and extreme random mazes, and in all the levels in
+From L6M01 to the end, except in L6M05 and L9M07, in the extreme random mazes and half of the hard ones, and in all the levels in
 [Nightmare](#difficulty), the guards work as a team. The sign at the top
 left says so. It goes for every kind of guard, spiders too. In your own levels you can also make [only some of them](#what-each-guard-is-like)
 clever: they call each other, and the rest mind their own business.
@@ -1136,7 +1154,8 @@ Two other kinds of guard. They chase and catch you like the rest, and each one d
 L5M02, L5M06, L5M08, L7M04, L8M01, L8M02, L8M04, from L8M06 to L9M03 and from L9M08 to L9M10, and from L10M04 to L10M10, and in random mazes some of the guards are one or the other.
 
 - **Shooters** look like a big blue insect without legs. When they see you, they stop, glow for less than a second and
-  throw a ball of fire where you are. It is faster than you, but it goes straight: step aside, or turn a corner.
+  throw a ball of fire where you are. It is faster than you, but it goes straight: step aside, or turn a corner. In
+  [Nightmare](#difficulty) they throw it where you are going: change direction.
 - A ball takes one of your three hearts. With none left, you go back to the start, as with the [spiders](#spiders).
 - It breaks window glass and goes on, and sets off [barrels](#barrels-and-cracked-walls). A closed door stops it. Shooting
   them while they aim spoils their shot, and from very near they do not shoot: they come for you.

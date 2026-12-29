@@ -95,6 +95,7 @@ public:
 	void selectGuard(int guard);
 	void setGuardKind(GuardKind kind); // al elegido
 	void setGuardTraits(const GuardTraits& traits);
+	void setGuardPresence(Presence presence);
 	void setCleverGuards(bool areClever); // a todos
 
 	// Un trazo: pulsar, arrastrar y soltar. Con `isErasing` (el botón derecho) quita en vez de poner. Todo

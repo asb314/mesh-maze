@@ -220,6 +220,10 @@ const char* nameSkill(Skill skill) {
 	return names[static_cast<int>(skill)];
 }
 
+std::string skillSuffix(Skill skill) {
+	return skill == Skill::Normal ? "" : std::string(" · ") + nameSkill(skill);
+}
+
 std::string describeGuards(const Blueprint& blueprint) {
 	const std::vector<GuardPlan>& guards = blueprint.guards;
 	const auto count = [&](GuardKind kind) { return std::count_if(guards.begin(), guards.end(), [&](const GuardPlan& guard) { return guard.kind == kind; }); };

@@ -195,4 +195,7 @@ TEST_CASE("Los laberintos de un paquete se abren al terminar el anterior o uno p
 	CHECK(progress.lastOpenOf(ids) == 3);
 	progress.markFinished("d");
 	CHECK(progress.lastOpenOf(ids) == 3);
+	Progress other; // vale en cualquier dificultad
+	other.addResult(recordIdOf("b", Skill::Nightmare), StarExit, 30);
+	CHECK(other.lastOpenOf(ids) == 2);
 }

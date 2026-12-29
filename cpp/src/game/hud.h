@@ -27,6 +27,8 @@ void drawStars(Canvas& canvas, unsigned stars, float size, float x, float y);
 void drawMedals(Canvas& canvas, unsigned medals, float size, float x, float y);
 
 const char* nameSkill(Skill skill);
+// Para poner detrás de un título: « · Pesadilla», o nada con la normal.
+std::string skillSuffix(Skill skill);
 
 // «2 vigilantes · 1 araña», o vacío si no hay.
 std::string describeGuards(const Blueprint& blueprint);

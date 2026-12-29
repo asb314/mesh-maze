@@ -38,7 +38,7 @@ std::string App::scoreMaze() const {
 	case Origin::Daily:
 		return dailyMaze(m_day);
 	case Origin::Own:
-		return levelIdOf(m_session->blueprint());
+		return levelIdOf(m_maze);
 	case Origin::Horde:
 		return hordeTable();
 	case Origin::Random:

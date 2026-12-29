@@ -89,20 +89,21 @@ bool Progress::isUnlocked(int levelIndex) const {
 	while (previous >= 0 && all[previous].drawing) {
 		--previous;
 	}
-	const auto isFinished = [this](const Level& level) {
-		unsigned stars = 0;
-		for (int any = 0; any < kSkillCount; ++any) {
-			stars |= recordOf(recordIdOf(level.id, static_cast<Skill>(any))).stars;
-		}
-		return (stars & StarExit) != 0 && !level.isHidden();
-	};
-	return previous < 0 || std::any_of(all.begin() + previous, all.end(), isFinished);
+	return previous < 0 || std::any_of(all.begin() + previous, all.end(), [this](const Level& level) { return !level.isHidden() && isFinished(level.id); });
+}
+
+bool Progress::isFinished(const std::string& levelId) const {
+	unsigned stars = 0;
+	for (int skill = 0; skill < kSkillCount; ++skill) {
+		stars |= recordOf(recordIdOf(levelId, static_cast<Skill>(skill))).stars;
+	}
+	return (stars & StarExit) != 0;
 }
 
 int Progress::lastOpenOf(const std::vector<std::string>& mazeIds) const {
 	const int last = static_cast<int>(mazeIds.size()) - 1;
 	for (int i = last; i >= 0; --i) {
-		if ((recordOf(mazeIds[i]).stars & StarExit) != 0) {
+		if (isFinished(mazeIds[i])) {
 			return std::min(i + 1, last);
 		}
 	}

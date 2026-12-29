@@ -14,9 +14,9 @@ namespace {
 constexpr double kPatrolSpeed = 0.9;
 constexpr double kChaseSpeed = 1.4;
 constexpr double kClosest = 0.9 * kGuardReach; // hasta dónde se acerca a quien persigue
-// Al descubrir al jugador se queda quieto un momento: es la ocasión de echar a correr.
+// Al descubrir al jugador se queda quieto un momento, según la dificultad: es la ocasión de echar a correr.
 constexpr double kAlertPause = 0.6;
-// Al dejar de verlo aún lo sigue este tiempo: un par de esquinas.
+// Al dejar de verlo aún lo sigue este tiempo, también según ella: un par de esquinas.
 constexpr double kMemorySeconds = 2.5;
 constexpr double kPatrolPause = 0.8;
 constexpr double kPainSeconds = 0.25;
@@ -111,7 +111,7 @@ bool canSee(const Maze& maze, bool gravity, int from, int to, int sight, bool is
 }
 
 Guard::Guard(const Maze& maze, int home, std::vector<int> zone, const std::string& seed, bool inOrder, GuardKind kind, Skill skill, const GuardTraits& traits)
-	: m_home(home), m_zone(std::move(zone)), m_inOrder(inOrder), m_random(seed), m_kind(kind), m_own(traits), m_speed(traitsOf(skill).speed * speedOf(traits.pace)), m_sight(traitsOf(skill).sight), m_health(fullHealth()) {
+	: m_home(home), m_zone(std::move(zone)), m_inOrder(inOrder), m_random(seed), m_kind(kind), m_own(traits), m_skill(traitsOf(skill)), m_health(fullHealth()) {
 	if (kind == GuardKind::Flyer) {
 		m_traveler.setClimb(kFlyerClimb);
 	}
@@ -203,7 +203,7 @@ bool Guard::isStriking() const {
 
 // Lo que corre de verdad, si lo normal de su clase es eso.
 double Guard::paceOf(double speed) const {
-	return speed * m_speed * (m_isBlind ? kGropeShare : 1);
+	return speed * m_skill.speed * speedOf(m_own.pace) * (m_isBlind ? kGropeShare : 1);
 }
 
 double Guard::chaseSpeed() const {
@@ -252,7 +252,7 @@ void Guard::hurt(int damage) {
 		return;
 	}
 	m_health -= damage;
-	m_memory = isAlive() ? kMemorySeconds : 0;
+	m_memory = isAlive() ? kMemorySeconds * m_skill.memory : 0;
 	m_pain = isAlive() ? kPainSeconds : 0;
 	m_isSearching = false;
 	m_isCutting = false;
@@ -339,7 +339,7 @@ bool Guard::step(const Maze& layout, const Maze& maze, bool gravity, const Vec3&
 bool Guard::canSpot(const Maze& maze, bool gravity, const Vec3& player, int sight) const {
 	const int playerCell = maze.indexAt(player);
 	const int clear = m_kind == GuardKind::Boss && sight >= kGuardSight ? kBossSight : sight;
-	const auto reach = static_cast<int>(std::lround(clear * m_sight));
+	const auto reach = static_cast<int>(std::lround(clear * m_skill.sight));
 	return playerCell != maze.start && canSee(maze, gravity, maze.indexAt(position()), playerCell, reach, m_kind == GuardKind::Flyer);
 }
 
@@ -351,8 +351,8 @@ bool Guard::look(const Maze& maze, bool gravity, const Vec3& player, double seco
 	m_seesPlayer = canSpot(maze, gravity, player, sight);
 	if (m_seesPlayer) {
 		const bool isDiscovery = m_memory <= 0;
-		m_memory = kMemorySeconds;
-		m_pause = isDiscovery ? kAlertPause : m_pause;
+		m_memory = kMemorySeconds * m_skill.memory;
+		m_pause = isDiscovery ? kAlertPause * m_skill.pause : m_pause;
 		m_isSearching = false;
 		m_isCutting = false;
 		return isDiscovery;

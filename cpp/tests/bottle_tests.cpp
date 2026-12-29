@@ -87,6 +87,19 @@ TEST_CASE("Las botellas van de dos en dos, y no se lanza la que no se tiene") {
 	CHECK(session.countOf(Throwable::Bottle) == 0);
 }
 
+TEST_CASE("En Pesadilla, los vigilantes oyen una botella desde más lejos") {
+	for (const Skill skill : {Skill::Calm, Skill::Normal, Skill::Nightmare}) {
+		Blueprint plan = createCellar({3 + kBottleNoise + 2});
+		plan.skill = skill;
+		Session session(plan);
+		REQUIRE(Bot(session).play("1,0,0 3,0,0"));
+		session.turn(kPi - session.look().yaw, 0); // por la ventana
+		session.throwThing();
+		wait(session, 1);
+		CHECK(session.guards()[0].isSearching() == (skill == Skill::Nightmare));
+	}
+}
+
 TEST_CASE("Al romperse una botella, van a mirar los que la oyen, y luego vuelven") {
 	const int noise = kLength + 3;
 	Session session(createCellar({3 + kBottleNoise - 1, 3 + kBottleNoise + 1}));

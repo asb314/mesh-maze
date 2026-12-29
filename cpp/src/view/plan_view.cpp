@@ -963,7 +963,9 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor, cons
 				const Rgba& ring = kind == GuardKind::Shooter ? palette::kGold : kind == GuardKind::Hunter ? palette::kGreen : kind == GuardKind::Wraith ? palette::kProps[static_cast<int>(PropKind::Mirror)] : kind == GuardKind::Flyer ? palette::kCyan : palette::kText;
 				canvas.fillRect({box.x - edge, box.y - edge, box.w + 2 * edge, box.h + 2 * edge}, ring, box.w / 2 + edge);
 			}
-			canvas.fillRect(box, palette::kRed, box.w / 2);
+			Rgba color = palette::kRed; // más apagado, el que no está en todas las dificultades
+			color.a = plan.guards[i].presence == Presence::Always ? 1 : 0.55f;
+			canvas.fillRect(box, color, box.w / 2);
 			canvas.drawTextIn(box, std::to_string(i + 1), box.w * 0.72f, palette::kDark);
 		}
 	}

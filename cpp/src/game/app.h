@@ -149,6 +149,8 @@ private:
 	void startFreeMaze();
 	void startDailyMaze();
 	void startOwnLevel();
+	Blueprint atChosenSkill(Blueprint level) const;
+	LevelRecord ownRecordOf(const std::string& id, const Blueprint& level) const;
 	void startSession(const Blueprint& blueprint);
 	void prepareSession(const Blueprint& blueprint, int players = 1, int me = 0, const PartyRules& rules = {});
 	void listenAnew();
@@ -446,6 +448,7 @@ private:
 	double m_downfallAge = 0; // cuánto hacía de su última caída la última vez que se miró
 	double m_tuneSince = 0; // la última vez, en segundos de partida, que el sitio pedía la que suena
 	std::unique_ptr<Session> m_session;	 // la partida; vacía mientras no se juega
+	Blueprint m_maze;					 // su laberinto entero, con los vigilantes que no están en esta dificultad
 	std::unique_ptr<Session> m_backdrop; // el laberinto que gira detrás de los menús
 	GhostTrack m_track;					 // por dónde va la partida
 	std::vector<double> m_smoke;		 // el humo que tiene ya la tarjeta gráfica (Session::smoke)
