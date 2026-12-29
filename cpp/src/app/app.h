@@ -94,6 +94,10 @@ public:
 	// (ver Connection::host).
 	App(SDL_Window* window, const std::string& savePath, const std::string& videoFolder, bool isLocal = false);
 
+	// Para empezar en el editor, con un nivel nuevo o con el de ese fichero, que se crea si no existe. Al salir de uno nuevo se va a «Mis niveles»; al
+	// salir de un fichero se cierra el programa, como en cualquier otro editor. Si no se puede abrir, lanza una excepción que lo cuenta.
+	void startInEditor(const std::string& path);
+
 	// El bucle principal (main.cpp) llama a estas tres en cada fotograma, en este orden.
 	void handleEvent(const SDL_Event& event);
 	void update(double seconds);
@@ -488,6 +492,7 @@ private:
 	int m_raisedRevision = -1; // de qué cambio del nivel que se edita son las paredes subidas; -1, si son de una partida
 	std::optional<Blueprint> m_copiedBlock; // lo último que se copió en el editor: se puede pegar en otro nivel
 	bool m_isQuitting = false;			 // al salir del editor hay que cerrar el juego
+	bool m_isFileEdited = false;		 // lo mismo, porque se abrió para editar un fichero (startInEditor)
 	std::optional<Score> m_newScore;	 // la de la partida que se acaba de terminar, mientras se escribe el nombre
 	std::string m_typedName;
 	bool m_isNameFresh = false;			 // aún no se ha tocado: lo que se escriba lo sustituye

@@ -62,8 +62,8 @@ public:
 	const std::optional<Blueprint>& copiedBlock() const { return m_editor.copiedBlock(); }
 	// El nivel para probarlo; con F6, empezando en la celda que señalaba el ratón.
 	Blueprint testBlueprint() const;
-	// Avisa de cómo ha ido el guardado: dónde ha quedado, o vacío si no se ha podido.
-	void finishSave(const std::string& path);
+	// Avisa de cómo ha ido el guardado: dónde ha quedado, o vacío si no se ha podido, y lo que se dice si ha ido bien.
+	void finishSave(const std::string& path, const std::string& message);
 
 	// Primero se colocan las piezas, con todo ya al día; luego se dibuja el 3D en viewRect() y, encima, lo demás.
 	void place(float width);

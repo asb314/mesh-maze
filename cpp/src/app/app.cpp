@@ -193,7 +193,7 @@ bool App::saveEditor() {
 		blueprint.author = m_progress.player;
 	}
 	const std::string path = m_library.save(blueprint, m_editor->path());
-	m_editor->finishSave(path);
+	m_editor->finishSave(path, m_isFileEdited ? tr("Saved") : tr("Saved to My levels"));
 	return !path.empty();
 }
 
@@ -202,7 +202,7 @@ void App::closeEditor() {
 	m_ownPath = m_editor->path();
 	m_copiedBlock = m_editor->copiedBlock();
 	m_editor.reset();
-	if (m_isQuitting) {
+	if (m_isQuitting || m_isFileEdited) {
 		m_isRunning = false;
 	}
 	openScreen(m_library.find(m_ownPath) ? Screen::OwnLevel : Screen::OwnLevels);

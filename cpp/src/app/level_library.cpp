@@ -45,11 +45,13 @@ void LevelLibrary::refresh() {
 }
 
 std::string LevelLibrary::save(const Blueprint& blueprint, const std::string& path) {
-	if (m_folder.empty()) {
+	if (m_folder.empty() && path.empty()) {
 		return "";
 	}
 	const std::string target = path.empty() ? findFreePath(m_folder, makeFileName(blueprint.name)) : path;
-	SDL_CreateDirectory(m_folder.c_str()); // por si la han borrado con el juego abierto
+	if (path.empty()) {
+		SDL_CreateDirectory(m_folder.c_str()); // por si la han borrado con el juego abierto
+	}
 	if (!saveText(target, writeBlueprint(blueprint))) {
 		return "";
 	}

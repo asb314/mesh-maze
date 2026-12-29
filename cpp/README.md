@@ -566,6 +566,13 @@ The nine waves take about five minutes. In Normal, a simulated player with an or
 
 "My levels" → "New level", or "Edit" on an existing one. You use it with mouse and keyboard.
 
+It also opens by itself, without going through the menus:
+
+- `mesh_maze.exe --edit` starts with a new level. It is saved to "My levels", and closing the editor takes you there.
+- `mesh_maze.exe --edit level.txt` starts with the level in that file, in any folder, and creates it if it doesn't exist. It is saved in the same
+  file, and closing the editor closes the game. If the file is wrong, a message says in which line.
+- In the [package to share](#share-the-game), `Level editor.cmd` does the same: opened, a new level; with a level dropped on it, that one.
+
 In the middle is the plan of one floor and, on the right, the whole level in 3D; `Tab` swaps them. Editing
 works the same in both: in 3D you click on the dot of each cell. A new level has three floors; with only one,
 the maze is 2D.
@@ -1981,8 +1988,8 @@ To debug, the same with `debug`.
 ### Share the game
 
 `cpack --preset release`, after building, makes `build/release/package/Mesh Maze <version>.zip`: the game, its
-DLLs, their licenses and a short `README.txt`. The other person unzips it and opens `mesh_maze.exe`; nothing has
-to be installed. The version is in the first lines of `CMakeLists.txt`.
+DLLs, their licenses, a short `README.txt` and `Level editor.cmd`, which opens the [editor](#the-level-editor) directly. The other
+person unzips it and opens `mesh_maze.exe`; nothing has to be installed. The version is in the first lines of `CMakeLists.txt`.
 
 - The program is not signed, so Windows warns about it the first time: "More info" → "Run anyway".
 - It needs a real graphics driver. In a virtual machine or in Windows Sandbox, a message says that OpenGL 3.3 is

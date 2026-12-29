@@ -2,6 +2,8 @@
 // leer el teclado, el ratón y el mando, avanzar el juego y dibujar.
 //
 //     mesh_maze                          jugar
+//     mesh_maze --edit                   empezar en el editor, con un nivel nuevo
+//     mesh_maze --edit level.txt         editar ese fichero, y cerrar al terminar; si no existe, lo crea
 //     mesh_maze --data progress.txt      guardar el progreso en ese fichero, y lo demás, también los vídeos, a su lado
 //     mesh_maze --script script.txt      probar el juego con un guion (ver app/script.h)
 //     mesh_maze --local                  jugar en compañía solo dentro de este ordenador, con dos ventanas: así no pregunta el cortafuegos
@@ -39,6 +41,7 @@ struct Arguments {
 	std::string dataPath;
 	std::string videoFolder;
 	std::string scriptPath;
+	std::optional<std::string> editedPath; // vacío, un nivel nuevo
 	bool isLocal = false;
 };
 
@@ -51,6 +54,9 @@ Arguments readArguments(int argc, char* argv[]) {
 			arguments.dataPath = argv[++i];
 		} else if (name == "--script" && hasValue) {
 			arguments.scriptPath = argv[++i];
+		} else if (name == "--edit") {
+			const bool hasFile = hasValue && std::string(argv[i + 1]).rfind("--", 0) != 0;
+			arguments.editedPath = hasFile ? argv[++i] : "";
 		} else if (name == "--local") {
 			arguments.isLocal = true;
 		}
@@ -102,6 +108,9 @@ void waitForFrame(Uint64& next, double frameSeconds) {
 
 void runGame(SDL_Window* window, const Arguments& arguments) {
 	App app(window, arguments.dataPath, arguments.videoFolder, arguments.isLocal);
+	if (arguments.editedPath) {
+		app.startInEditor(*arguments.editedPath);
+	}
 	Uint64 next = 0;
 	Uint64 previous = SDL_GetTicksNS();
 	while (app.isRunning()) {
@@ -133,6 +142,9 @@ void runScript(SDL_Window* window, const Arguments& arguments) {
 		fail("Cannot read " + arguments.scriptPath);
 	}
 	App app(window, arguments.dataPath, arguments.videoFolder, arguments.isLocal);
+	if (arguments.editedPath) {
+		app.startInEditor(*arguments.editedPath);
+	}
 	Script script(*commands);
 	const Script::Actions actions = {
 		[&](const std::string& path) { saveShot(window, path); },
@@ -206,11 +218,14 @@ void run(const Arguments& arguments) {
 
 int main(int argc, char* argv[]) {
 	int result = 0;
+	const Arguments arguments = readArguments(argc, argv);
 	try {
-		run(readArguments(argc, argv));
+		run(arguments);
 	} catch (const std::exception& error) {
 		SDL_Log("%s", error.what());
-		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Mesh Maze", error.what(), nullptr);
+		if (arguments.scriptPath.empty()) { // un guion no espera a que alguien cierre el aviso
+			SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Mesh Maze", error.what(), nullptr);
+		}
 		result = 1;
 	}
 	TTF_Quit();

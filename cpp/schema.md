@@ -7,7 +7,7 @@ cpp/
 ├── assets/             icono del ejecutable y, en `sprites/`, los dibujos de las criaturas, las armas y los barriles (de Freedoom) y, en `sounds/`, las grabaciones: las voces (sintéticas), los gritos, los disparos, las puertas y los ascensores (de Freedoom) y lo que se rompe (de rubberduck)
 ├── cmake/              copia las DLL junto al exe y mete los dibujos dentro del programa
 ├── tools/              `make_sprites.py` y `make_sounds.py`: preparan `assets/sprites` y `assets/sounds` a partir de Freedoom y de las voces de Piper
-├── package/            el README.txt que va en el ZIP para compartir el juego
+├── package/            lo que va en el ZIP para compartir el juego: su README.txt y el que abre directamente el editor
 ├── src/
 │   ├── main.cpp        abre la ventana y lleva el bucle principal
 │   ├── core/           las reglas del juego; sin ventana, gráficos ni sonido
@@ -204,6 +204,8 @@ cpp/
 
 ## El editor
 
+- Con `--edit`, `App::startInEditor` abre el editor nada más arrancar, con un nivel nuevo o con el de un fichero de cualquier carpeta. En el paquete lo
+  hace `Level editor.cmd` (`package/`).
 - `EditorScreen` pasa del ratón a un `Spot` (una celda o uno de sus lados), en el plano o en el 3D, y se lo da
   a `Editor` como un trazo: `press`, `drag` y `release`. `Editor` no sabe de ventanas; por eso se prueba solo.
 - Para deshacer se guarda el plano entero antes de cada trazo. Ocupa unos pocos kilobytes.

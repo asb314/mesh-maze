@@ -186,7 +186,8 @@ void EditorScreen::place(float width) {
 	const float sideWidth = std::clamp(width * 0.24f, 232.0f, 340.0f);
 	const float sideLeft = width - kMargin - sideWidth;
 	const float floorsLeft = kMargin + kToolWidth + 14;
-	const Rect small = {sideLeft, kTop, sideWidth, std::min(sideWidth * 0.8f, 240.0f)};
+	const float viewHeight = blueprint().gravity ? 212.0f : 240.0f; // con gravedad hay un ajuste más, y el consejo no tiene que llegar a la línea de abajo
+	const Rect small = {sideLeft, kTop, sideWidth, std::min(sideWidth * 0.8f, viewHeight)};
 	const Rect large = {floorsLeft + 38, kTop, sideLeft - 14 - floorsLeft - 38, kBottom - kTop - 4};
 	m_plan.place(m_isViewLarge ? small : large, maze);
 	m_view = m_isViewLarge ? large : small;
@@ -669,14 +670,14 @@ Blueprint EditorScreen::testBlueprint() const {
 	return plan;
 }
 
-void EditorScreen::finishSave(const std::string& path) {
+void EditorScreen::finishSave(const std::string& path, const std::string& message) {
 	if (path.empty()) {
 		notify(tr("It could not be saved"), palette::kRed);
 		return;
 	}
 	m_path = path;
 	m_editor.markSaved();
-	notify(tr("Saved to My levels"), palette::kGreen);
+	notify(message, palette::kGreen);
 }
 
 void EditorScreen::notify(const std::string& text, const Rgba& color) {

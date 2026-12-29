@@ -5,11 +5,13 @@
 #include "app/palette.h"
 #include "app/text_file.h"
 #include "core/blueprint_check.h"
+#include "core/blueprint_text.h"
 #include "core/language.h"
 #include "core/letters.h"
 #include "core/level_code.h"
 
 #include <algorithm>
+#include <stdexcept>
 
 namespace meshmaze {
 
@@ -102,11 +104,43 @@ void App::buildOwnLevelMenu() {
 	m_menu.setItems(items);
 }
 
-void App::createLevel() {
+namespace {
+
+Blueprint createNewLevel() {
 	Blueprint blueprint = createEmptyBlueprint({6, 3, 6});
 	blueprint.name = tr("New level");
 	blueprint.seed = std::to_string(SDL_rand(1'000'000)); // cada nivel, con sus grietas y lámparas
-	openEditor(blueprint, "");
+	return blueprint;
+}
+
+} // namespace
+
+void App::createLevel() {
+	openEditor(createNewLevel(), "");
+}
+
+void App::startInEditor(const std::string& path) {
+	if (path.empty()) {
+		createLevel();
+		return;
+	}
+	std::string error;
+	std::optional<Blueprint> blueprint;
+	if (!SDL_GetPathInfo(path.c_str(), nullptr)) {
+		blueprint = createNewLevel();
+		if (m_library.save(*blueprint, path).empty()) {
+			throw std::runtime_error(path + "\n" + tr("It could not be saved"));
+		}
+	} else if (const std::optional<std::string> text = loadText(path, kLongestLevelText)) {
+		blueprint = readBlueprint(*text, error);
+	} else {
+		error = tr("This file can't be read, or is too big");
+	}
+	if (!blueprint) {
+		throw std::runtime_error(path + "\n" + error);
+	}
+	m_isFileEdited = true;
+	openEditor(*blueprint, path);
 }
 
 void App::buildEditorExitMenu() {

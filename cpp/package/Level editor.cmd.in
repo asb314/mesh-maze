@@ -1,0 +1,7 @@
+@echo off
+rem Opens Mesh Maze straight in the level editor. Drop a level on this file to edit that one.
+if "%~1"=="" (
+	start "" "%~dp0mesh_maze.exe" --edit
+) else (
+	start "" "%~dp0mesh_maze.exe" --edit "%~1"
+)
