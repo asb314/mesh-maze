@@ -6,6 +6,7 @@
 #include "editor/block.h"
 
 #include <array>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -146,6 +147,7 @@ public:
 	TriggerPlan messageAt(int cell) const;
 	void writeMessage(const TriggerPlan& message);
 	// Pasa al siguiente tiempo para salir con el ídolo, de unos cuantos; el primero, 0, es el automático.
+	void change(const std::function<void(Blueprint&)>& change); // cualquier otro cambio, que también se deshace
 	void changeEscape();
 	// Objetos puestos a mano o repartidos solos. Al pasar a mano se empieza con los que hubiera.
 	void setOwnProps(bool isOwn);

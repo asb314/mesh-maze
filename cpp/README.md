@@ -768,7 +768,10 @@ Pressing the key of the current tool again goes to its next option: the next wal
   also leave it open and go on editing in the other window. A test doesn't count for your progress. It starts in the
   [difficulty](#difficulty) of the main menu; to try another one, press `Esc`.
 - **From inside**: `F8` puts you in the cell under the mouse, to [edit it from there](#editing-from-inside).
-- **Problems**: the bottom line says whether the level can be finished and what is missing or left over.
+- **Problems**: the bottom line says whether the level can be finished and what is missing or left over. `F3` lists every problem on the right:
+  a click takes you to it and, when something just has to go, "Remove" takes it away.
+- **Find**: below the problems, the same list has everything there is in the level: doors, keys, guards, crystals... A click takes you to the
+  first one, and another click, to the next.
   Click on it to see where. An unfinished level can be saved, but not played.
 - `Ctrl+Z` and `Ctrl+Y` undo and redo up to 200 steps.
 - "Random passages" makes a new maze without touching the rest: a good starting point.

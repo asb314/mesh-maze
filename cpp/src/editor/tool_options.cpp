@@ -163,6 +163,12 @@ std::vector<ToolOption> listLights() {
 
 } // namespace
 
+const char* nameGuard(GuardKind kind) {
+	const char* names[] = {tr("Common"), tr("Spider"), tr("Shooter"), tr("Hunter"), tr("Boss"), tr("Wraith"), tr("Flyer"), tr("Pursuer")};
+	static_assert(std::size(names) == kGuardKindCount);
+	return names[static_cast<int>(kind)];
+}
+
 ToolText textOf(Tool tool) {
 	const ToolText texts[] = {
 		{tr("Passages"), tr("Drag to open a corridor; with the right button, to close it. A click next to a wall removes it or puts it back")},

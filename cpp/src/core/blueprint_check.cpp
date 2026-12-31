@@ -153,6 +153,25 @@ bool canAvoid(Maze maze, int cell) {
 	return !findPath(maze, maze.start, maze.exit).empty();
 }
 
+using Fix = std::function<void(Blueprint&)>;
+
+template <typename Thing>
+Fix removeFrom(std::vector<Thing> Blueprint::*list, const Thing& thing) {
+	return [list, thing](Blueprint& plan) { std::erase(plan.*list, thing); };
+}
+
+Fix removeItems(ItemKind kind) {
+	return [kind](Blueprint& plan) { std::erase_if(plan.items, [&](const ItemPlan& item) { return item.kind == kind; }); };
+}
+
+// Una pared que no se abre nunca: queda la pared.
+Fix removeSecret(const DoorPlan& door) {
+	return [door](Blueprint& plan) {
+		std::erase(plan.doors, door);
+		setLink(plan.layout, door.cell, door.direction, false);
+	};
+}
+
 } // namespace
 
 std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
@@ -207,12 +226,12 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	}
 	const auto lonely = std::find_if(blueprint.triggers.begin(), blueprint.triggers.end(), [&](const TriggerPlan& trigger) { return withLuck[trigger.cell] == kUnreachable; });
 	if (lonely != blueprint.triggers.end()) {
-		minor.push_back({false, tr("There is a trigger that nobody can set off: its cell can't be reached"), lonely->cell});
+		minor.push_back({false, tr("There is a trigger that nobody can set off: its cell can't be reached"), lonely->cell, removeFrom(&Blueprint::triggers, *lonely)});
 	}
 
 	if (const int secret = blueprint.secretExit; secret >= 0) {
 		if (withLuck[secret] == kUnreachable) {
-			minor.push_back({false, tr("The secret exit can't be reached"), secret});
+			minor.push_back({false, tr("The secret exit can't be reached"), secret, [](Blueprint& plan) { plan.secretExit = -1; }});
 		} else if (steps[layout.exit] < kUnreachable && !canAvoid(layout, secret)) {
 			minor.push_back({false, tr("The secret exit is in the only way to the other one"), secret});
 		}
@@ -223,9 +242,9 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		const char* name = nameLock(color);
 		const auto choose = [&](const char* key, const char* lever, const char* target) { return lock.isTarget ? target : lock.isLever ? lever : key; };
 		if (lock.hasDoor() && !lock.hasKey()) {
-			serious.push_back({true, tr("The {} door has no key", name), lock.cell});
+			serious.push_back({true, tr("The {} door has no key", name), lock.cell, [color](Blueprint& plan) { plan.locks[color].cell = -1; }});
 		} else if (!lock.hasDoor() && lock.hasKey()) {
-			minor.push_back({false, tr(choose("The {} key opens no door", "The {} lever opens no door", "The {} target opens no door"), name), lock.keyCell});
+			minor.push_back({false, tr(choose("The {} key opens no door", "The {} lever opens no door", "The {} target opens no door"), name), lock.keyCell, [color](Blueprint& plan) { plan.locks[color].removeKey(); }});
 		} else if (lock.hasDoor() && !canOpen(blueprint, withKeys, reachable, lock)) {
 			// Si impide terminar es grave; si no, solo sobra.
 			const bool isNeeded = reachable[layout.exit] == kUnreachable;
@@ -245,13 +264,15 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		const int cell = *std::find_if(blueprint.crystals.begin(), blueprint.crystals.end(), [&](int crystal) {
 			return withLuck[crystal] == kUnreachable;
 		});
-		minor.push_back({false, trCount(lost, "There is a crystal that can't be reached", "There are {} crystals that can't be reached"), cell});
+		minor.push_back({false, trCount(lost, "There is a crystal that can't be reached", "There are {} crystals that can't be reached"), cell, [withLuck](Blueprint& plan) {
+			std::erase_if(plan.crystals, [&](int crystal) { return withLuck[crystal] == kUnreachable; });
+		}});
 	}
 
 	for (int color = 0; color < kMaxTeleports; ++color) {
 		const TeleportPlan& pair = blueprint.teleports[color];
 		if (!pair.isWhole() && pair != TeleportPlan{}) {
-			minor.push_back({false, tr("The {} teleporter leads nowhere: it needs its pair", nameTeleport(color)), std::max(pair.one, pair.other)});
+			minor.push_back({false, tr("The {} teleporter leads nowhere: it needs its pair", nameTeleport(color)), std::max(pair.one, pair.other), [color](Blueprint& plan) { plan.teleports[color] = {}; }});
 		}
 		for (const int cell : {pair.one, pair.other}) {
 			if (pair.isWhole() && withPlainDoors.linkCount(cell) == 0) {
@@ -331,7 +352,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			return other.effect == Effect::Light && other.light != trigger.light && std::find(cells.begin(), cells.end(), other.target) != cells.end();
 		});
 		if (!isUndone) {
-			minor.push_back({false, tr("This light would not change: it is like that from the start"), trigger.target});
+			minor.push_back({false, tr("This light would not change: it is like that from the start"), trigger.target, removeFrom(&Blueprint::triggers, trigger)});
 		}
 	}
 	for (const TriggerPlan& trigger : blueprint.triggers) {
@@ -341,12 +362,12 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		Maze closed = withKeys;
 		setLink(closed, trigger.target, trigger.direction, false);
 		if (stepsFrom(closed, trigger.cell)[layout.exit] == kUnreachable) {
-			minor.push_back({false, tr("This wall would never come down: from the cell of its trigger there is no other way out"), trigger.target});
+			minor.push_back({false, tr("This wall would never come down: from the cell of its trigger there is no other way out"), trigger.target, removeFrom(&Blueprint::triggers, trigger)});
 		}
 	}
 
 	if (blueprint.flashlight >= 0 && withLuck[blueprint.flashlight] == kUnreachable) {
-		minor.push_back({false, tr("The flashlight can't be reached"), blueprint.flashlight});
+		minor.push_back({false, tr("The flashlight can't be reached"), blueprint.flashlight, [](Blueprint& plan) { plan.flashlight = -1; }});
 	}
 
 	if (const int idol = blueprint.idolCell(); idol >= 0) {
@@ -390,13 +411,13 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	};
 	for (const ItemPlan& item : blueprint.items) {
 		if (item.kind != ItemKind::Barrel && item.kind != ItemKind::Idol && item.kind != ItemKind::Survivor && item.kind != ItemKind::Bystander && item.kind != ItemKind::Camera && item.kind != ItemKind::Cable && withLuck[item.cell] == kUnreachable) {
-			minor.push_back({false, describeUnreachable(item.kind), item.cell});
+			minor.push_back({false, describeUnreachable(item.kind), item.cell, removeFrom(&Blueprint::items, item)});
 			break; // con una basta: al arreglarla se verá la siguiente
 		}
 	}
 	for (const ItemPlan& item : blueprint.items) {
 		if ((item.kind == ItemKind::Barrel && !blueprint.hasWeapons()) || (item.kind == ItemKind::Ammo && !blueprint.usesAmmo())) {
-			minor.push_back({false, item.kind == ItemKind::Barrel ? tr("There are barrels, but no weapon to shoot them") : tr("There is ammunition, but no weapon that uses it"), item.cell});
+			minor.push_back({false, item.kind == ItemKind::Barrel ? tr("There are barrels, but no weapon to shoot them") : tr("There is ammunition, but no weapon that uses it"), item.cell, removeItems(item.kind)});
 			break;
 		}
 	}
@@ -426,7 +447,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	};
 	for (const ItemPlan& item : blueprint.items) {
 		if (const char* complaint = findUse(item.kind)) {
-			minor.push_back({false, complaint, item.cell});
+			minor.push_back({false, complaint, item.cell, removeItems(item.kind)});
 			break;
 		}
 	}
@@ -435,7 +456,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			return item.kind == ItemKind::Barrel && isInBlast(closed, listBlastCells(closed, item.cell), door.cell, door.direction);
 		});
 		if (door.isCracked && !isDoomed && !blueprint.hasItem(ItemKind::Launcher) && !blueprint.hasItem(ItemKind::Grenades)) {
-			minor.push_back({false, tr("There is a cracked wall, but no barrel next to it, no rocket launcher and no grenades"), door.cell});
+			minor.push_back({false, tr("There is a cracked wall, but no barrel next to it, no rocket launcher and no grenades"), door.cell, removeSecret(door)});
 			break;
 		}
 	}
@@ -444,7 +465,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	if (unexplained != stuckAmbushes.end()) {
 		const DoorPlan& door = *unexplained;
 		const char* reason = triggerOf(blueprint, door) < 0 ? tr("There is an ambush wall, but nothing to take that would open it") : tr("There is an ambush wall that never opens: what would open it can't be reached");
-		minor.push_back({false, reason, door.cell});
+		minor.push_back({false, reason, door.cell, removeSecret(door)});
 	}
 
 	const auto boss = std::find_if(blueprint.guards.begin(), blueprint.guards.end(), [](const GuardPlan& guard) { return guard.kind == GuardKind::Boss; });
@@ -479,7 +500,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 	}
 	for (const TrapPlan& trap : blueprint.traps) {
 		if (trap.cell == layout.start) {
-			minor.push_back({false, tr("There is a nail trap at the start: nothing hurts the player there"), trap.cell});
+			minor.push_back({false, tr("There is a nail trap at the start: nothing hurts the player there"), trap.cell, removeFrom(&Blueprint::traps, trap)});
 			break;
 		}
 	}
@@ -494,7 +515,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		const GuardPlan& guard = blueprint.guards[i];
 		const std::size_t number = i + 1;
 		if (guard.cell == layout.start) {
-			serious.push_back({true, tr("Guard {} is at the start", number), guard.cell});
+			serious.push_back({true, tr("Guard {} is at the start", number), guard.cell, removeFrom(&Blueprint::guards, guard)});
 			continue;
 		}
 		if (isDeep(blueprint.waters[guard.cell])) {
@@ -505,7 +526,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			if (isDrained && isAwaited(blueprint, guard.cell)) { // sale cuando se vaya el agua
 				continue;
 			}
-			minor.push_back({false, tr("Guard {} is under water, and guards don't swim", number), guard.cell});
+			minor.push_back({false, tr("Guard {} is under water, and guards don't swim", number), guard.cell, removeFrom(&Blueprint::guards, guard)});
 			continue;
 		}
 		if (steps[guard.cell] <= 2 && !isAwaited(blueprint, guard.cell)) {
@@ -521,7 +542,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			if (guard.route.empty()) {
 				minor.push_back({false, tr("Guard {} has no stops in its route", number), guard.cell});
 			} else if (point != guard.route.end()) {
-				minor.push_back({false, tr("Guard {} can't reach a stop of its route", number), *point});
+				minor.push_back({false, tr("Guard {} can't reach a stop of its route", number), *point, [i, stop = *point](Blueprint& plan) { std::erase(plan.guards[i].route, stop); }});
 			}
 		}
 	}

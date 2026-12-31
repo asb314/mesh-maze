@@ -106,7 +106,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `level_code.h` | un nivel en una línea de letras, para mandarlo en un mensaje: el texto del plano, comprimido. Lee también el de un fichero, y dice por qué no se entiende lo que llega |
 | `level_pack.h` | `LevelPack`, un paquete: título, quién lo ha hecho y varios laberintos en orden. Se guarda como un ZIP normal, con un fichero de texto por laberinto; al leerlo se comprueban todos (`readPack`). Hasta cuál se puede jugar lo dice `Progress::lastOpenOf` |
 | `zip_file.h` | leer y escribir un ZIP en memoria (`readZip`, `writeZip`), con límites, porque lo que se lee puede venir de cualquiera |
-| `blueprint_check.h` | revisa un plano: si se puede terminar y qué sobra o falta |
+| `blueprint_check.h` | revisa un plano: si se puede terminar, qué sobra o falta y, si basta con quitar algo, cómo se quita |
 | `difficulty.h` | `Difficulty` y `createRandomLevel`: inventa un laberinto al azar de una dificultad. `createDescentLevel`: el de un piso de un descenso |
 | `skill.h` | `Skill`: las cuatro dificultades de la campaña y de los niveles propios, y qué cambia en cada una (`traitsOf`): lo que ven, corren y oyen los vigilantes, lo que tardan en reaccionar y en olvidar, y si apuntan adonde se va. `Presence`: en cuáles está cada vigilante; los demás los quita `planToPlay`. La lleva el plano (`Blueprint::skill`) |
 | `daily.h` | el laberinto del día: la fecha como texto, qué dificultad toca (`difficultyOf`) y su receta (`createDailyLevel`) |
@@ -232,6 +232,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `editor.h` | `Editor`: lo que hace cada herramienta del editor de niveles, deshacer y rehacer |
 | `block.h` | Un trozo de una planta: copiarlo, girarlo, reflejarlo, pegarlo y vaciarlo. Es un `Blueprint` pequeño, sin inicio ni salida |
 | `editor_screen.h` | `EditorScreen`: la pantalla del editor, con sus botones (las cosas del suelo, en una rejilla de dibujos), el ratón y el teclado |
+| `contents.h` | lo que hay puesto en un nivel, por clases y con sus celdas: la lista para buscarlo (`F3`) |
 | `tool_options.h` | lo que se puede elegir en cada herramienta del editor, en tablas: el nombre, el color y la ayuda de cada opción. De ahí salen sus botones |
 | `help_sheet.h` | la hoja de ayuda del editor (`F1` o el botón «?»): los seis pasos para hacer un nivel, cada uno con su dibujo, y las teclas |
 

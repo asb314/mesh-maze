@@ -1397,6 +1397,13 @@ void Editor::writeMessage(const TriggerPlan& message) {
 	commit();
 }
 
+void Editor::change(const std::function<void(Blueprint&)>& change) {
+	begin();
+	change(m_blueprint);
+	m_guard = std::min(m_guard, static_cast<int>(m_blueprint.guards.size()));
+	commit();
+}
+
 void Editor::changeEscape() {
 	begin();
 	const auto next = std::upper_bound(std::begin(kEscapeTimes), std::end(kEscapeTimes), m_blueprint.escapeSeconds);

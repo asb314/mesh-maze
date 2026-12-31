@@ -30,6 +30,14 @@ int playFirst(Skill skill, double wait) {
 
 } // namespace
 
+TEST_CASE("Un texto se parte en líneas por las palabras, contando letras y no bytes") {
+	CHECK(wrapText("", 10) == std::vector<std::string>{""});
+	CHECK(wrapText("uno dos tres", 7) == std::vector<std::string>{"uno dos", "tres"});
+	CHECK(wrapText("ñoño añil", 9) == std::vector<std::string>{"ñoño añil"});
+	CHECK(wrapText("ñoño añil", 8) == std::vector<std::string>{"ñoño", "añil"});
+	CHECK(wrapText("a larguísima b", 4) == std::vector<std::string>{"a", "larguísima", "b"});
+}
+
 TEST_CASE("Cuanto más rápido y más difícil, más puntos") {
 	const int fast = playFirst(Skill::Normal, 0);
 	CHECK(fast > playFirst(Skill::Normal, 30));

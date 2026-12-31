@@ -18,12 +18,6 @@ namespace meshmaze {
 
 namespace {
 
-const char* nameGuard(GuardKind kind) {
-	const char* names[] = {tr("Common"), tr("Spider"), tr("Shooter"), tr("Hunter"), tr("Boss"), tr("Wraith"), tr("Flyer"), tr("Pursuer")};
-	static_assert(std::size(names) == kGuardKindCount);
-	return names[static_cast<int>(kind)];
-}
-
 constexpr float kMargin = 12;
 constexpr float kGap = 4;
 constexpr float kRow = 30;
@@ -34,6 +28,8 @@ constexpr float kSmallRow = 23; // en las listas más largas
 constexpr float kPropRow = 21; // y en la de los objetos, la más larga
 constexpr float kTriggerRow = 19; // los disparadores, con sus dos listas
 constexpr float kSmallGap = 2;
+constexpr float kLineRow = 18; // un texto de varias líneas
+constexpr float kLineSize = 15;
 constexpr float kTop = 54;		// donde acaba la barra de arriba
 constexpr float kBottom = 664; // y donde empieza la de abajo
 constexpr double kNoticeSeconds = 4;
@@ -88,6 +84,8 @@ void EditorScreen::refresh() {
 		m_preview->gatherGuards();
 		m_problems = checkBlueprint(plan);
 		m_problem = 0;
+		m_found = -1;
+		m_contents = listContents(plan);
 		const bool isPlayable = m_problems.empty() || !m_problems[0].isSerious;
 		m_wayOut = isPlayable ? m_preview->wayOut() : std::vector<int>{};
 		m_floor = std::clamp(m_floor, 0, plan.layout.size[1] - 1);
@@ -103,6 +101,9 @@ void EditorScreen::refresh() {
 	m_marks.wayOut = m_isWayShown ? m_wayOut : std::vector<int>{};
 	m_marks.hoverColor = m_editor.tool == Tool::Lock ? palette::lockRgba(m_editor.lock) : palette::kText;
 	m_marks.selection = isPlacingBlock() ? m_editor.pasteArea(m_marks.hover.cell) : m_editor.isPasting() ? std::nullopt : m_editor.tool == Tool::Corner ? m_editor.roundArea() : m_editor.tool == Tool::Passage ? m_editor.roomArea() : m_editor.selection();
+	if (!m_marks.selection && m_found >= 0) {
+		m_marks.selection = areaBetween(plan.layout.cellOf(m_found), plan.layout.cellOf(m_found));
+	}
 	m_marks.areCornersShown = m_editor.tool == Tool::Corner;
 	m_marks.corner = m_marks.areCornersShown && m_marks.hover.cell >= 0 && m_editor.corner == CornerOption::Move ? std::optional(m_editor.cornerNear(m_marks.hover.point)) : std::nullopt;
 	m_marks.guide = m_editor.guide();
@@ -218,7 +219,10 @@ void EditorScreen::place(float width) {
 		addButton({floorsLeft, floorTop, 32, floorHeight}, std::to_string(floor + 1), [this, floor] { selectFloor(floor); }, floor == m_floor);
 		floorTop += floorHeight + kGap;
 	}
-	placeSettings(sideLeft, small.y + small.h + 8, sideWidth);
+	m_listRect = {};
+	m_listBar = {};
+	m_tipRect = {};
+	m_isListOpen ? placeList(sideLeft, small.y + small.h + 8, sideWidth) : placeSettings(sideLeft, small.y + small.h + 8, sideWidth);
 
 	m_problemRect = {kMargin, kBottom + 26, width - 2 * kMargin, 26};
 }
@@ -608,7 +612,10 @@ void EditorScreen::placeTriggerOptions(float x, float y, float width) {
 
 void EditorScreen::placeSettings(float x, float y, float width) {
 	const Blueprint& plan = blueprint();
-	addButton({x, y, width, kRow}, m_isViewLarge ? tr("Larger plan · Tab") : tr("Larger 3D · Tab"), [this] { m_isViewLarge = !m_isViewLarge; });
+	const float half = (width - kGap) / 2;
+	addButton({x, y, half, kRow}, m_isViewLarge ? tr("Larger plan · Tab") : tr("Larger 3D · Tab"), [this] { m_isViewLarge = !m_isViewLarge; });
+	addButton({x + half + kGap, y, half, kRow}, tr("Find · F3"), [this] { m_isListOpen = true; });
+	m_buttons.back().help = tr("All the problems, and everything there is in the level: a click takes you there");
 	y += kRow + 10;
 	const std::pair<const char*, int> sizes[] = {{tr("Width"), 0}, {tr("Depth"), 2}, {tr("Floors"), 1}};
 	for (const auto& [name, axis] : sizes) {
@@ -651,6 +658,75 @@ void EditorScreen::placeSettings(float x, float y, float width) {
 	m_tipRect = {x, y + 28, width, kRow};
 }
 
+// Todos los fallos y, debajo, lo que hay en el nivel: con un clic se va a donde está. Lo que no cabe se ve con la rueda.
+void EditorScreen::placeList(float x, float y, float width) {
+	addButton({x, y, width, kRow}, tr("Settings · F3"), [this] { m_isListOpen = false; });
+	y += kRow + 8;
+	m_listRect = {x, y, width, kBottom - 8 - y};
+
+	struct Row {
+		float height;
+		std::function<void(float)> place; // a esa altura
+	};
+	std::vector<Row> rows;
+	const auto addTitle = [&](const std::string& title) {
+		rows.push_back({24, [=, this](float top) { m_labels.push_back({{x, top, width, 22}, title}); }});
+	};
+	const std::string count = m_problems.empty() ? "" : " · " + std::to_string(m_problems.size());
+	addTitle(m_problems.empty() ? tr("No problems") : tr("Problems") + count);
+	for (std::size_t i = 0; i < m_problems.size(); ++i) {
+		const Problem& problem = m_problems[i];
+		constexpr float kRemove = 62;
+		constexpr float kLetter = 7.4f; // lo que ocupa una, más o menos
+		const float room = problem.fix ? width - kRemove - kGap : width;
+		const std::vector<std::string> lines = wrapText(problem.text, static_cast<int>((room - 34) / kLetter));
+		const float height = static_cast<float>(lines.size()) * kLineRow + 8;
+		rows.push_back({height, [=, this](float top) {
+			const Problem& shown = m_problems[i];
+			addButton({x, top, room, height}, shown.text, [this, i] {
+				m_problem = i;
+				find(m_problems[i].cell);
+			}, m_problem == i && m_found >= 0 && m_found == shown.cell);
+			m_buttons.back().lines = lines;
+			m_buttons.back().color = shown.isSerious ? palette::kRed : palette::kGold;
+			if (shown.fix) {
+				addButton({x + room + kGap, top, kRemove, height}, tr("Remove"), [this, i] {
+					const std::function<void(Blueprint&)> fix = m_problems[i].fix; // copia: al cambiar el plano se rehacen
+					m_editor.change(fix);
+					notify(tr("Removed. Ctrl+Z puts it back"), palette::kGreen);
+				});
+			}
+		}});
+	}
+	addTitle(tr("What there is in the level"));
+	for (const Content& content : m_contents) {
+		const std::string name = content.cells.size() == 1 ? content.name : content.name + " · " + std::to_string(content.cells.size());
+		rows.push_back({kSmallRow, [=, this](float top) {
+			const auto found = std::find(content.cells.begin(), content.cells.end(), m_found);
+			const bool isLast = found == content.cells.end() || found + 1 == content.cells.end();
+			const int next = isLast ? content.cells.front() : found[1];
+			addButton({x, top, width, kSmallRow}, name, [this, next] { find(next); }, found != content.cells.end());
+			m_buttons.back().color = content.color;
+			m_buttons.back().help = tr("Click: show where it is; again, the next one");
+		}});
+	}
+
+	// Como mucho, hasta que se vea la última.
+	int last = static_cast<int>(rows.size());
+	for (float height = 0; last > 0 && height + rows[last - 1].height + kGap <= m_listRect.h + kGap; --last) {
+		height += rows[last - 1].height + kGap;
+	}
+	m_listFirst = std::clamp(m_listFirst, 0, last);
+	if (last > 0) {
+		const float size = m_listRect.h * static_cast<float>(rows.size() - last) / static_cast<float>(rows.size());
+		m_listBar = {x + width + 4, y + (m_listRect.h - size) * static_cast<float>(m_listFirst) / static_cast<float>(last), 4, size};
+	}
+	for (std::size_t i = m_listFirst; i < rows.size() && y + rows[i].height <= m_listRect.y + m_listRect.h; ++i) {
+		rows[i].place(y);
+		y += rows[i].height + kGap;
+	}
+}
+
 // ---------------------------------------------------------------------------------------------
 // Órdenes
 // ---------------------------------------------------------------------------------------------
@@ -662,6 +738,7 @@ void EditorScreen::selectTool(int tool) {
 	m_editor.triggerCell = -1;
 	m_isTuneHeard = false;
 	m_noiseUntil = 0;
+	m_found = -1;
 }
 
 const SoundPlan* EditorScreen::findSound(int cell) const {
@@ -725,10 +802,16 @@ void EditorScreen::showNextProblem() {
 	}
 	// El primer clic enseña dónde está el que se lee; los siguientes, los demás.
 	const int cell = m_problems[m_problem].cell;
-	if (m_marks.hover.cell == cell && m_problems.size() > 1) {
+	if (m_found == cell && m_problems.size() > 1) {
 		m_problem = (m_problem + 1) % m_problems.size();
 	}
-	showCell(m_problems[m_problem].cell);
+	find(m_problems[m_problem].cell);
+}
+
+// Va a esa celda y la deja marcada.
+void EditorScreen::find(int cell) {
+	showCell(cell);
+	m_found = cell;
 }
 
 void EditorScreen::requestTest(bool isFromHere) {
@@ -946,6 +1029,9 @@ void EditorScreen::handleKey(SDL_Scancode key, bool isCtrl, bool isShift) {
 		m_editor.release();
 		m_isHelpOpen = true;
 		break;
+	case SDL_SCANCODE_F3:
+		m_isListOpen = !m_isListOpen;
+		break;
 	case SDL_SCANCODE_F5:
 		requestTest(false);
 		break;
@@ -1087,6 +1173,7 @@ void EditorScreen::pressMouse(float x, float y, bool isRight) {
 	}
 	const Spot spot = spotAt(x, y);
 	if (spot.cell >= 0) {
+		m_found = -1;
 		m_marks.hover = spot;
 		m_floor = blueprint().layout.cellOf(spot.cell)[1]; // en el 3D se puede pinchar en cualquier planta
 		if (isRight || !click(spot)) {
@@ -1137,6 +1224,8 @@ void EditorScreen::turnWheel(double steps) {
 		m_zoom = std::clamp(m_zoom * std::exp(-0.12 * steps), 0.2, 2.5);
 	} else if (m_plan.area().contains(m_mouseX, m_mouseY)) {
 		selectFloor(m_floor + (steps > 0) - (steps < 0)); // con 0 es que la ha movido hacia un lado
+	} else if (m_listRect.contains(m_mouseX, m_mouseY)) {
+		m_listFirst += 2 * ((steps < 0) - (steps > 0));
 	}
 }
 
@@ -1373,7 +1462,10 @@ void EditorScreen::draw(Canvas& canvas, double time) {
 	}
 	drawButtons(canvas);
 	drawField(canvas, m_nameRect, Field::Name, blueprint().name, tr("Type a name here"), time);
-	drawField(canvas, m_tipRect, Field::Tip, blueprint().tip, tr("None"), time);
+	if (!m_isListOpen) {
+		drawField(canvas, m_tipRect, Field::Tip, blueprint().tip, tr("None"), time);
+	}
+	canvas.fillRect(m_listBar, palette::kTextOff, 2);
 	drawOpenSign(canvas, time);
 	drawStatus(canvas, time);
 	if (m_isHelpOpen) {
@@ -1388,7 +1480,13 @@ void EditorScreen::drawButtons(Canvas& canvas) const {
 		canvas.fillRect(button.rect, button.isOn ? palette::kButtonSelected : palette::kButton, 7);
 		const Rgba& color = button.isEnabled ? palette::kText : palette::kTextOff;
 		const float size = std::min(17.0f, button.rect.h * 0.7f);
-		if (button.icon) {
+		if (!button.lines.empty()) {
+			canvas.fillRect({button.rect.x + 9, button.rect.y + 9, 9, 9}, button.color, 5);
+			for (std::size_t i = 0; i < button.lines.size(); ++i) { // si una no cabe, más pequeña
+				const float fit = kLineSize * std::min(1.0f, (button.rect.w - 34) / canvas.textWidth(button.lines[i], kLineSize));
+				canvas.drawText(button.lines[i], fit, button.rect.x + 26, button.rect.y + 4 + kLineRow * static_cast<float>(i), color);
+			}
+		} else if (button.icon) {
 			button.icon(canvas, button.rect);
 			const bool isHovered = button.rect.contains(m_mouseX, m_mouseY);
 			named = isHovered || (button.isOn && !named) ? &button : named;
@@ -1585,7 +1683,7 @@ void EditorScreen::drawStatus(Canvas& canvas, double time) {
 	const char* keys = m_isInside	   ? tr("Wheel: next option · F: flashlight · V: view · F6: test from here · F8: back to the plan")
 					   : isInView	   ? tr("Drag the background: turn · Wheel: zoom")
 					   : hasOptions ? tr("Same key again: next option · Wheel: floor · F6: test from here")
-									: tr("Wheel: floor · F6: test from here · F1: help");
+									: tr("Wheel: floor · F3: find · F6: test from here · F1: help");
 	if (canvas.textWidth(text, 17) + canvas.textWidth(keys, 15) + 44 < room) { // si no caben los dos, importa más el fallo
 		canvas.drawText(keys, 15, m_width - kMargin, m_problemRect.y + 2, palette::kTextOff, Align::Right);
 	}
@@ -1606,7 +1704,7 @@ std::string EditorScreen::describe() const {
 	text += " puertas=" + std::to_string(plan.doors.size()) + " oscuras=" + std::to_string(std::count(plan.lights.begin(), plan.lights.end(), Light::Dark)) + " linterna=" + std::to_string(plan.flashlight) + " niebla=" + std::to_string(std::count(plan.foggy.begin(), plan.foggy.end(), true)) + " gas=" + std::to_string(std::count_if(plan.gases.begin(), plan.gases.end(), [](Gas gas) { return gas != Gas::None; })) + " agua=" + std::to_string(std::count_if(plan.waters.begin(), plan.waters.end(), [](Water water) { return water != Water::None; }));
 	text += " sonidos=" + std::to_string(plan.sounds.size()) + " musica=" + std::to_string(static_cast<int>(plan.music)) + "/" + std::to_string(plan.song);
 	text += " carteles=" + std::to_string(plan.signs.size()) + " disparadores=" + std::to_string(plan.triggers.size());
-	text += " cambios=" + std::to_string(hasChanges()) + " fallos=" + std::to_string(m_problems.size()) + " nombre=" + plan.name;
+	text += " cambios=" + std::to_string(hasChanges()) + " fallos=" + std::to_string(m_problems.size()) + " lista=" + std::to_string(m_isListOpen) + " buscado=" + std::to_string(m_found) + " nombre=" + plan.name;
 	return text;
 }
 

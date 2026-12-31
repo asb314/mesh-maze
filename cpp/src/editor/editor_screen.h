@@ -5,6 +5,7 @@
 #include "core/hearing.h"
 #include "core/progress.h"
 #include "core/session.h"
+#include "editor/contents.h"
 #include "editor/editor.h"
 #include "render/renderer.h"
 #include "view/plan_view.h"
@@ -90,6 +91,7 @@ private:
 		bool keepsText = false; // se puede pulsar mientras se escribe un cartel, sin darlo por terminado
 		std::function<void(Canvas&, const Rect&)> icon = {}; // en vez del nombre, un dibujo; el nombre sale en m_iconName
 		std::string help = {}; // sale abajo al señalarlo
+		std::vector<std::string> lines = {}; // en vez del nombre, un texto de varias líneas
 	};
 
 	void addButton(const Rect& rect, const std::string& label, std::function<void()> press, bool isOn = false, bool isEnabled = true);
@@ -109,6 +111,7 @@ private:
 	void placeSoundOptions(float x, float y, float width);
 	void placeTriggerOptions(float x, float y, float width);
 	void placeSettings(float x, float y, float width);
+	void placeList(float x, float y, float width);
 	void selectTool(int tool);
 	void selectFloor(int floor);
 	void copySelection(bool isCut);
@@ -124,6 +127,7 @@ private:
 	const SoundPlan* findSound(int cell) const; // el de esa celda, o nullptr
 	void showCell(int cell);
 	void showNextProblem();
+	void find(int cell);
 	void requestTest(bool isFromHere);
 	void requestFlight();
 	void startTyping(Field field);
@@ -155,14 +159,18 @@ private:
 	std::unique_ptr<Session> m_preview;
 	std::vector<Problem> m_problems;
 	std::vector<int> m_wayOut; // vacío si no se puede terminar
+	std::vector<Content> m_contents;
 	PlanView::Marks m_marks;
 	std::size_t m_problem = 0; // el que se enseña abajo
+	int m_found = -1;		   // la celda que se ha buscado, marcada hasta que se haga otra cosa
 
 	int m_floor = 0;
 	bool m_isViewLarge = false; // el 3D en medio y el plano a la derecha
 	Look m_look = {0.55, -0.6};
 	double m_zoom = 1;
 	bool m_isWayShown = false;	// se enseña el camino a la salida
+	bool m_isListOpen = false;	// a la derecha, los fallos y lo que hay, en vez de los ajustes
+	int m_listFirst = 0;		// por qué fila se ha bajado
 	bool m_isTurning = false; // se arrastra el 3D para girarlo
 	bool m_isHelpOpen = false; // la hoja de ayuda, encima de todo (help_sheet.h)
 	bool m_isInside = false;
@@ -190,6 +198,8 @@ private:
 	Rect m_nameRect;
 	Rect m_tipRect;
 	Rect m_problemRect;
+	Rect m_listRect = {};
+	Rect m_listBar = {}; // y su barra, si no cabe entera
 	std::vector<Button> m_buttons;
 	struct Label {
 		Rect rect;

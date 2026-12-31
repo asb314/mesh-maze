@@ -17,6 +17,7 @@ struct ToolText {
 };
 
 ToolText textOf(Tool tool);
+const char* nameGuard(GuardKind kind);
 
 struct ToolOption {
 	int value = 0;		   // lo que se elige: Editor::way, Editor::lock...

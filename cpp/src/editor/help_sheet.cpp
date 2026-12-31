@@ -91,7 +91,7 @@ void drawHelpSheet(Canvas& canvas, float width) {
 		{tr("Open the way"), tr("Key 1. Drag: it opens a corridor."), tr("Key 1 again: a whole room."), drawDigging},
 		{tr("Start and exit"), tr("Keys 3 and 4, and a click."), tr("Green: start. Gold: exit."), drawEnds},
 		{tr("Fill it"), tr("Choose on the left, and click."), tr("Right button: it removes it."), drawThings},
-		{tr("Look at the bottom line"), tr("Green: it can be finished."), tr("If not, click on it: it shows where."), drawChecks},
+		{tr("Look at the bottom line"), tr("Green: it can be finished."), tr("If not, F3: all of them, and where."), drawChecks},
 		{tr("Test it"), tr("F5: from the start. F6: from the mouse."), tr("Esc: difficulty. F5: back."), drawPlay},
 		{tr("Save it"), tr("Ctrl+S. It is then in the game,"), tr("in “My levels”."), drawSaving},
 	};

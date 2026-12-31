@@ -675,6 +675,49 @@ TEST_CASE("Personajes: se ponen, se cambian, se arrastran y se quitan") {
 	CHECK_FALSE(desk.editor.character);
 }
 
+TEST_CASE("Lo que sobra se quita con un clic desde la lista de fallos, y se puede deshacer") {
+	Desk desk({5, 1, 5});
+	desk.draw(Tool::Passage, {desk.at(0, 0, 0), desk.at(4, 0, 0), desk.at(4, 0, 4)});
+	REQUIRE(checkBlueprint(desk.plan()).empty());
+	const auto fixAll = [&] { // devuelve cuántos clics han hecho falta
+		for (int clicks = 0;; ++clicks) {
+			REQUIRE(clicks < 100);
+			const std::vector<Problem> problems = checkBlueprint(desk.plan());
+			const auto found = std::find_if(problems.begin(), problems.end(), [](const Problem& problem) { return problem.fix != nullptr; });
+			if (found == problems.end()) {
+				return clicks;
+			}
+			desk.editor.change(found->fix);
+			REQUIRE(isSound(desk.plan()));
+		}
+	};
+	const Blueprint before = desk.plan();
+	desk.editor.lock = 0;
+	desk.click(Tool::Lock, {desk.at(3, 0, 0), East}); // una puerta sin llave: es grave
+	desk.editor.lock = 1;
+	desk.click(Tool::Lock, {desk.at(2, 0, 0), -1}); // una llave sin puerta
+	desk.click(Tool::Crystal, {desk.at(0, 0, 4), -1}); // dos cristales a los que no se llega: se quitan a la vez
+	desk.click(Tool::Crystal, {desk.at(1, 0, 4), -1});
+	desk.editor.item = ItemKind::Mask; // y dos caretas sin gas, que también
+	desk.click(Tool::Crystal, {desk.at(1, 0, 0), -1});
+	desk.click(Tool::Crystal, {desk.at(3, 0, 0), -1}); // antes de la puerta: si no, tampoco se llega
+	REQUIRE(checkBlueprint(desk.plan()).size() == 4);
+	CHECK(checkBlueprint(desk.plan())[0].isSerious);
+	CHECK(fixAll() == 4);
+	CHECK(checkBlueprint(desk.plan()).empty());
+	CHECK(desk.plan() == before);
+	desk.editor.undo();
+	CHECK(checkBlueprint(desk.plan()).size() == 1);
+
+	// Con vigilantes, el elegido sigue siendo uno de los que hay, o el siguiente.
+	desk.editor.tool = Tool::Guard;
+	desk.editor.selectGuard(0);
+	desk.click(Tool::Guard, {desk.at(4, 0, 4), -1});
+	desk.editor.selectGuard(desk.editor.guard() + 1);
+	desk.editor.change([](Blueprint& plan) { plan.guards.clear(); });
+	CHECK(desk.editor.guard() == 0);
+}
+
 TEST_CASE("Miles de órdenes al azar nunca dejan un plano imposible") {
 	for (const char* seed : {"uno", "dos", "tres"}) {
 		Random random(seed);
@@ -744,7 +787,19 @@ TEST_CASE("Miles de órdenes al azar nunca dejan un plano imposible") {
 				CAPTURE(error);
 				REQUIRE(copy);
 				CHECK(writeBlueprint(*copy) == writeBlueprint(editor.blueprint()));
-				checkBlueprint(*copy);
+				Editor fixed(*copy); // y todo lo que se puede quitar de un clic se acaba quitando
+				for (int click = 0; click < 200; ++click) {
+					const std::vector<Problem> problems = checkBlueprint(fixed.blueprint());
+					const auto found = std::find_if(problems.begin(), problems.end(), [](const Problem& problem) { return problem.fix != nullptr; });
+					if (found == problems.end()) {
+						break;
+					}
+					REQUIRE(click < 199);
+					const Blueprint old = fixed.blueprint();
+					fixed.change(found->fix);
+					CHECK_FALSE(fixed.blueprint() == old);
+					REQUIRE(isSound(fixed.blueprint()));
+				}
 				Session session(*copy);
 				session.step({1, 0, false, false}, 1.0 / 120);
 			}
