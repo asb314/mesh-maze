@@ -127,6 +127,8 @@ const std::vector<Level>& campaignLevels() {
 		{.id = "h76", .name = "The hospital", .tip = "Nobody has worked here for years, and there is light. The ambulance is at the back, but its door is electric.", .drawing = kHospitalDrawing},
 		{.id = "h77", .name = "The space station", .tip = "Nobody answers on the radio. The escape pod is under the hub, but it needs power. Start in the laboratory.", .drawing = kStationDrawing, .exposedFrom = Skill::Calm},
 		{.id = "h78", .name = "The fortress", .tip = "The gate only opens inwards. Start with the pump, in the tower on the right, and remember: what is too big does not fit through low places.", .drawing = kFortressDrawing},
+		{.id = "h79", .name = "The police station", .tip = "Somebody bent the bars of cell two, from the inside. It walks slowly, but nothing stops it. It does not fit through the ducts.", .drawing = kPoliceDrawing, .exposedFrom = Skill::Calm},
+		{.id = "h80", .name = "The hotel", .tip = "Room 207 is ready, but nobody has come out of it. If something heavy walks down the corridor, go through the rooms: they are joined by the service ducts.", .drawing = kHotelDrawing, .exposedFrom = Skill::Calm},
 		{.id = "h38", .name = "The screen saver", .tip = "Bricks, one floor and a rat, like on the computers of 1995. Nobody is after you here.", .drawing = kSaverDrawing, .hiddenBehind = "h36"},
 	};
 	return levels;

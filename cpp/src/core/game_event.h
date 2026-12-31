@@ -22,6 +22,7 @@ enum class GameEvent {
 	MatchOver, // ha terminado lo que se jugaba en una arena
 	Struck, WaveStarted, WaveCleared, // aguantando oleadas: un vigilante le ha pegado, empieza una y no queda nadie de ella
 	Returned, // ha vuelto al inicio porque ha querido (Session::returnToStart)
+	EnemyUnharmed, // le ha dado a uno al que nada le hace daño
 	Chalked, ChalkErased, ChalkMissed, PartnerChalked, // ha hecho una marca, la ha borrado, no tiene pared cerca, o la ha hecho otra persona
 };
 

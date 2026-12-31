@@ -19,7 +19,7 @@ namespace meshmaze {
 namespace {
 
 const char* nameGuard(GuardKind kind) {
-	const char* names[] = {tr("Common"), tr("Spider"), tr("Shooter"), tr("Hunter"), tr("Boss"), tr("Wraith"), tr("Flyer")};
+	const char* names[] = {tr("Common"), tr("Spider"), tr("Shooter"), tr("Hunter"), tr("Boss"), tr("Wraith"), tr("Flyer"), tr("Pursuer")};
 	static_assert(std::size(names) == kGuardKindCount);
 	return names[static_cast<int>(kind)];
 }
@@ -422,6 +422,7 @@ void EditorScreen::placeGuardTraits(const GuardPlan& guard, float x, float y, fl
 	next = traits;
 	next.toughness = nextOf(traits.toughness, kToughnessCount);
 	addTrait(nameToughness(guard), tr("The hits it takes: the usual ones for its kind, half or twice as many"), traits.toughness != Toughness::Usual, next);
+	m_buttons.back().isEnabled = !isInvincible(guard.kind);
 	next = traits;
 	next.pace = nextOf(traits.pace, kPaceCount);
 	addTrait(namePace(guard), tr("How fast it goes. You can hardly get away from a fast one by running"), traits.pace != Pace::Usual, next);
@@ -459,7 +460,7 @@ void EditorScreen::placeGuardOptions(float x, float y, float width) {
 		addRow(tr("Clever, as a team"), plan.cleverGuards, [this] { m_editor.setCleverGuards(!blueprint().cleverGuards); });
 	}
 	if (!m_editor.character && m_editor.guard() < count) {
-		// Su ronda, en una fila, y su clase, de tres en tres.
+		// Su ronda, en una fila, y su clase, de tres en tres; la última ocupa lo que queda de su fila.
 		const GuardPlan& guard = plan.guards[m_editor.guard()];
 		const char* patrols[] = {tr("Random"), tr("Still"), tr("Route")};
 		for (int i = 0; i < 3; ++i) {
@@ -469,8 +470,10 @@ void EditorScreen::placeGuardOptions(float x, float y, float width) {
 		y += kSmallRow + kSmallGap;
 		for (int i = 0; i < kGuardKindCount; ++i) {
 			const auto kind = static_cast<GuardKind>(i);
-			addButton({x + static_cast<float>(i % 3) * (size + kGap), y, size, kSmallRow}, nameGuard(kind), [this, kind] { m_editor.setGuardKind(kind); }, guard.kind == kind);
-			y += i % 3 == 2 || i == kGuardKindCount - 1 ? kSmallRow + kSmallGap : 0;
+			const bool isLast = i == kGuardKindCount - 1;
+			const float space = isLast ? static_cast<float>(3 - i % 3) * (size + kGap) - kGap : size;
+			addButton({x + static_cast<float>(i % 3) * (size + kGap), y, space, kSmallRow}, nameGuard(kind), [this, kind] { m_editor.setGuardKind(kind); }, guard.kind == kind);
+			y += i % 3 == 2 || isLast ? kSmallRow + kSmallGap : 0;
 		}
 		placeGuardTraits(guard, x, y, width);
 		y += 3 * (kSmallRow + kSmallGap);
@@ -1549,6 +1552,9 @@ std::string EditorScreen::helpText() const {
 		}
 		if (kind == GuardKind::Flyer) {
 			return tr("A flyer: the shaft of a freight lift is one more way for it, and it shoots balls of fire up and down it · Right button: remove");
+		}
+		if (kind == GuardKind::Pursuer) {
+			return tr("A pursuer: slow, but nothing brings it down, and it is always near. Leave a way around it, and places to hide · Right button: remove");
 		}
 	}
 	return helpOf(m_editor);

@@ -49,6 +49,7 @@ CRIES = {
 	"colossus_sight": ("dscybsit", 1), "colossus_idle": ("dsdmact", 0.6), "colossus_pain": ("dsdmpain", 0.6), "colossus_death": ("dscybdth", 1.1),
 	"wraith_sight": ("dskntsit", 0.8), "wraith_idle": ("dsvilact", 1), "wraith_pain": ("dspopain", 0.65), "wraith_death": ("dspedth", 0.9),
 	"flyer_sight": ("dspesit", 1), "flyer_idle": ("dsdmact", 1.3), "flyer_pain": ("dspepain", 1), "flyer_death": ("dspedth", 1.25),
+	"pursuer_sight": ("dsmansit", 0.75), "pursuer_idle": ("dsdmact", 0.7),
 	"player_hurt": ("dsplpain", 1), "player_caught": ("dspldeth", 1), "bystander_death": ("dspldeth", 1.18),
 }
 # Lo mismo con el ruido de las cosas, más lo fuerte que suena cada uno. Un nombre repetido se toca varias veces seguidas.
@@ -61,7 +62,7 @@ NOISES = {
 	"glass_break": ("bfh1_glass_breaking_06", 1, 0.28),
 	"trap_click": ("dstink dstink", 0.8, 0.14), "nails_fly": ("dsskeswg", 0.9, 0.2), "nails_hit": ("dstink dstink dstink", 1.5, 0.16),
 	"blow": ("dspunch", 1, 0.3), "crusher_shake": ("dspstart", 0.7, 0.14), "crusher_fall": ("dspstop", 0.6, 0.4),
-	"grenade_bounce": ("dsmetal", 1.5, 0.2),
+	"grenade_bounce": ("dsmetal", 1.5, 0.2), "heavy_step": ("dshoof", 0.85, 0.32),
 	"axe_swing": ("dsskeswg", 1.25, 0.16), "axe_hit": ("dstink dstink", 0.55, 0.2),
 	"plasma": ("dsplasma", 1.15, 0.2), "rocket": ("dsrlaunc", 1, 0.34),
 	"fireball_throw": ("dsfirsht", 1.2, 0.2), "fireball_burst": ("dsfirxpl", 1, 0.25), "flame": ("dsflamst", 1, 0.25),

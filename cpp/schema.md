@@ -50,7 +50,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `maze.h` | `Maze`: crear el laberinto, buscar caminos, listar paredes y chocar con ellas |
 | `movement.h` | un instante de movimiento, volando (`stepFlight`) o andando (`stepWalk`) |
 | `traveler.h` | `Traveler`: quien se mueve solo de celda en celda, y en qué postura va; lo usan vigilantes, arañas pequeñas y personajes. Se para delante de una prensa (`Maze::perils`), y si cierran el paso que iba a coger, busca otro. `setClimb` dice lo deprisa que sube y baja |
-| `guard.h` | `Guard`: un vigilante de cualquiera de las clases de `GuardKind` (normal, araña grande, tirador, cazador, jefe, espectro o volador), con su ronda, lo que ve y oye, cómo persigue, cómo se pelea con otro (`duel`) y los tiros que aguanta |
+| `guard.h` | `Guard`: un vigilante de cualquiera de las clases de `GuardKind` (normal, araña grande, tirador, cazador, jefe, espectro, volador o perseguidor), con su ronda, lo que ve y oye, cómo persigue, cómo se pelea con otro (`duel`) y los tiros que aguanta |
 | `guard_traits.h` | las clases de vigilante (`GuardKind`) y cómo es cada uno (`GuardTraits`): si es astuto, cómo ve a oscuras, lo que aguanta y lo que corre. `Usual` es lo de su clase; en el editor se cambia uno a uno. En qué dificultades está es `Presence`, de `skill.h` |
 | `missile.h` | `Missile`: algo que vuela y revienta: la bola de fuego de un tirador o de un jefe, o el plasma, los cohetes, el puñal y lo demás que lanza el jugador. Los mueve `Session::stepMissiles` |
 | `throwable.h` | `Throwable`: lo que se recoge para lanzarlo (botellas, granadas y bombas de humo), y cómo vuela, rebota y rueda lo que va en arco (`stepLob`) |
@@ -339,6 +339,9 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 - Una prensa abajo es una pared más: `Session::stepCrushers` cierra su celda en `walls()` y la abre al subir. Antes de caer lo avisa en
   `Maze::perils`, y por ahí se guían quienes esperan delante: `Traveler`, el vuelo guiado (`steer`) y el robot de las pruebas.
   `Session::crush` dice qué le pasa a quien esté debajo.
+- A un perseguidor no lo derriba nada (`isInvincible`, de `guard_traits.h`): `Guard::hurt` solo le dice por dónde anda quien le ha dado, y el disparo
+  avisa con `GameEvent::EnemyUnharmed`. `Session::sendPursuers` lo manda cada pocos segundos cerca de la persona más próxima (`Guard::track`), y sus
+  pisadas las cuenta `ThingListener`, por lo que ha andado. Al añadir algo que hiera, hay que mirar `isInvincible`.
 - `Maze::lows` dice qué celdas tienen el techo bajo. Lo miran `hitsWall` (de pie no se cabe), `canSee` e `isInSight` (por la boca solo ve
   quien está delante) y `traceShot`. Los vigilantes andan por `m_roads`, que no pasa por ellas, y las arañas por `m_tunnels`, que sí
   (`Session::roadsOf`). Los voladores, por `m_skies`, que tampoco, pero sí por los huecos de los montacargas: `Session::blockShaft` les

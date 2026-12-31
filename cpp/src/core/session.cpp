@@ -552,6 +552,7 @@ void Session::stepAll(std::span<const PlayerInput> inputs, double seconds) {
 	if (m_started && !m_finished) {
 		stepCameras(seconds);
 		callHunters(seconds);
+		sendPursuers(seconds);
 		stepGuards(seconds);
 		stepFriend(seconds);
 		stepSurvivors(seconds);
@@ -713,6 +714,10 @@ void Session::duel(std::size_t number, double seconds) {
 // Uno le da a otro, a propósito o sin querer: se enfada con él.
 void Session::strike(int struck, int striker, int damage) {
 	Guard& guard = m_guards[struck];
+	if (isInvincible(guard.kind())) {
+		m_impacts.push_back({guard.position()});
+		return;
+	}
 	const bool isNews = guard.rival() != striker && m_guards[striker].rival() != struck;
 	guard.hurt(damage);
 	m_impacts.push_back({guard.position(), true});
@@ -781,6 +786,23 @@ void Session::callHunters(double seconds) {
 	for (Guard& guard : m_guards) {
 		if (guard.kind() == GuardKind::Hunter) {
 			guard.intercept(m_roads, cell);
+		}
+	}
+}
+
+// Un perseguidor siempre anda cerca: de ronda, cada poco va hacia donde está la persona más próxima. Si está en el inicio, o donde él no
+// cabe, no sabe por dónde anda.
+void Session::sendPursuers(double seconds) {
+	constexpr double kTrackSeconds = 9;
+	m_trackWait += seconds;
+	if (m_trackWait < kTrackSeconds || isArena()) {
+		return;
+	}
+	m_trackWait = 0;
+	for (Guard& guard : m_guards) {
+		const int cell = m_players[nearestTo(guard.position())].cell;
+		if (guard.kind() == GuardKind::Pursuer && !guard.isSearching() && cell != m_maze.start) {
+			guard.track(m_roads, cell);
 		}
 	}
 }
@@ -920,10 +942,10 @@ void Session::stepMissiles(double seconds) {
 				tellAll(*event);
 			}
 			if (partner >= 0 || event) {
-				m_impacts.push_back({missile.position, true});
+				m_impacts.push_back({missile.position, partner >= 0 || isBleeding(hit.target)});
 			}
 			if (isKnife) {
-				tellAll(partner >= 0 || event ? GameEvent::KnifeStuck : GameEvent::KnifeLanded);
+				tellAll(partner >= 0 || isBleeding(hit.target) ? GameEvent::KnifeStuck : GameEvent::KnifeLanded);
 				dropKnife(missile, hit.isOutside);
 			}
 		} else if (hit.target >= barrels) {
@@ -1187,7 +1209,7 @@ void Session::crush(Crusher& crusher) {
 	bool isWound = false;
 	bool isKill = false;
 	for (Guard& guard : m_guards) {
-		if (guard.isAlive() && isUnder(guard)) {
+		if (guard.isAlive() && !isInvincible(guard.kind()) && isUnder(guard)) {
 			guard.hurt(guard.kind() == GuardKind::Boss ? kCrusherDamage : guard.health());
 			(guard.isAlive() ? isWound : isKill) = true;
 			m_impacts.push_back({guard.position(), true});
@@ -1812,7 +1834,7 @@ bool Session::strikeWith(Weapon weapon) {
 		if (partner >= 0) {
 			wounds[partner] += damageOf(weapon);
 		}
-		m_impacts.push_back({hit.position, isSpiderling || partner >= 0 || (hit.target >= 0 && hit.target < guards)});
+		m_impacts.push_back({hit.position, partner >= 0 || isBleeding(hit.target)});
 		if (hit.target < 0) {
 			breakMirrorAt(hit.position);
 		}
@@ -1864,7 +1886,7 @@ std::optional<GameEvent> Session::hurtTarget(int target, int damage, int surpris
 		const bool wasAlive = guard.isAlive();
 		guard.hurt(damage * (guard.isUnready() ? surprise : 1));
 		noteWound(number, shooter);
-		return wasAlive && !guard.isAlive() ? GameEvent::EnemyKilled : GameEvent::EnemyHurt;
+		return isInvincible(guard.kind()) ? GameEvent::EnemyUnharmed : wasAlive && !guard.isAlive() ? GameEvent::EnemyKilled : GameEvent::EnemyHurt;
 	}
 	number -= m_guards.size();
 	if (number < m_spiderlings.size()) {
@@ -1888,6 +1910,12 @@ std::optional<GameEvent> Session::hurtTarget(int target, int damage, int surpris
 		pullLever(static_cast<int>(number));
 	}
 	return std::nullopt;
+}
+
+// ¿Es una criatura a la que se puede herir? Un perseguidor solo echa chispas.
+bool Session::isBleeding(int target) const {
+	const int guards = static_cast<int>(m_guards.size());
+	return target >= 0 && target < guards + static_cast<int>(m_spiderlings.size()) && (target >= guards || !isInvincible(m_guards[target].kind()));
 }
 
 // Qué persona es ese blanco, o -1 si no lo es.
@@ -1995,7 +2023,9 @@ void Session::explode(const Vec3& position, int culprit, ItemKind weapon) {
 		if (Guard& guard = m_guards[i]; guard.isAlive() && isReached(guard.position())) {
 			guard.hurt(kBlastDamage);
 			noteWound(i, culprit);
-			(guard.isAlive() ? isWound : isKill) = true;
+			if (!isInvincible(guard.kind())) {
+				(guard.isAlive() ? isWound : isKill) = true;
+			}
 		}
 	}
 	for (Spiderling& spiderling : m_spiderlings) {
@@ -2291,7 +2321,7 @@ void Session::stepFriend(double seconds) {
 	Guard* nearest = nullptr;
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
 		Guard& guard = m_guards[i];
-		const bool isThreat = guard.isAlive() && guard.isChasing() && m_preys[i] == m_who && canSee(m_walls, hasGravity(), cell, layout().indexAt(guard.position()), kFriendSight);
+		const bool isThreat = guard.isAlive() && !isInvincible(guard.kind()) && guard.isChasing() && m_preys[i] == m_who && canSee(m_walls, hasGravity(), cell, layout().indexAt(guard.position()), kFriendSight);
 		if (isThreat && (!nearest || distanceTo(guard) < distanceTo(*nearest))) {
 			nearest = &guard;
 		}
@@ -3611,7 +3641,7 @@ void Session::stepFloods() {
 	const auto isUnder = [&](const Vec3& place) { return m_rises[m_maze.indexAt(place)] > 0 && isDeep(m_now.waters[m_maze.indexAt(place)]); };
 	bool isKill = false;
 	for (Guard& guard : m_guards) {
-		if (guard.isAlive() && isUnder(guard.position())) {
+		if (guard.isAlive() && !isInvincible(guard.kind()) && isUnder(guard.position())) {
 			guard.hurt(guard.health());
 			isKill = true;
 		}

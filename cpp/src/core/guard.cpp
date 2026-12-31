@@ -43,6 +43,11 @@ constexpr int kBossSight = 9;
 // Un volador es algo más lento por los pasillos, pero sube y baja casi igual de deprisa.
 constexpr double kFlyerSpeed = 1.2;
 constexpr double kFlyerClimb = 0.8;
+// Un perseguidor anda sin prisa, pero tarda el doble en olvidarse de alguien. De ronda, se acerca a estos pasos de donde hay alguien.
+constexpr double kPursuerSpeed = 1.1;
+constexpr double kPursuerMemory = 2;
+constexpr int kNearestTrack = 2;
+constexpr int kFarthestTrack = 4;
 // Una pelea entre dos: desde dónde se pegan, cada cuánto y lo que les dura el enfado.
 constexpr double kBlowReach = 0.8;
 constexpr double kBlowSeconds = 0.8;
@@ -189,6 +194,19 @@ void Guard::seek(const Maze& layout, int cell) {
 	}
 }
 
+void Guard::track(const Maze& layout, int cell) {
+	const std::vector<int> steps = stepsFrom(layout, cell);
+	std::vector<int> spots;
+	for (int spot = 0; spot < layout.cellCount(); ++spot) {
+		if (steps[spot] >= kNearestTrack && steps[spot] <= kFarthestTrack && spot != layout.start) {
+			spots.push_back(spot);
+		}
+	}
+	if (!spots.empty()) {
+		seek(layout, spots[m_random.below(static_cast<int>(spots.size()))]);
+	}
+}
+
 void Guard::intercept(const Maze& layout, int cell) {
 	if (goTo(layout, cell)) {
 		m_isCutting = true;
@@ -207,7 +225,12 @@ double Guard::paceOf(double speed) const {
 }
 
 double Guard::chaseSpeed() const {
-	return paceOf(m_kind == GuardKind::Boss ? kBossSpeed : m_kind == GuardKind::Flyer ? kFlyerSpeed : kChaseSpeed);
+	return paceOf(m_kind == GuardKind::Boss ? kBossSpeed : m_kind == GuardKind::Flyer ? kFlyerSpeed : m_kind == GuardKind::Pursuer ? kPursuerSpeed : kChaseSpeed);
+}
+
+// Lo que sigue a alguien sin verlo.
+double Guard::memorySeconds() const {
+	return kMemorySeconds * m_skill.memory * (m_kind == GuardKind::Pursuer ? kPursuerMemory : 1);
 }
 
 int Guard::takeTrail() {
@@ -251,8 +274,13 @@ void Guard::hurt(int damage) {
 	if (!isAlive()) {
 		return;
 	}
+	if (isInvincible(m_kind)) {
+		m_memory = memorySeconds();
+		m_isSearching = false;
+		return;
+	}
 	m_health -= damage;
-	m_memory = isAlive() ? kMemorySeconds * m_skill.memory : 0;
+	m_memory = isAlive() ? memorySeconds() : 0;
 	m_pain = isAlive() ? kPainSeconds : 0;
 	m_isSearching = false;
 	m_isCutting = false;
@@ -265,7 +293,7 @@ void Guard::hurt(int damage) {
 }
 
 void Guard::fight(int rival) {
-	if (!isAlive()) {
+	if (!isAlive() || isInvincible(m_kind)) { // ni caso
 		return;
 	}
 	const bool isNew = m_rival != rival;
@@ -351,7 +379,7 @@ bool Guard::look(const Maze& maze, bool gravity, const Vec3& player, double seco
 	m_seesPlayer = canSpot(maze, gravity, player, sight);
 	if (m_seesPlayer) {
 		const bool isDiscovery = m_memory <= 0;
-		m_memory = kMemorySeconds * m_skill.memory;
+		m_memory = memorySeconds();
 		m_pause = isDiscovery ? kAlertPause * m_skill.pause : m_pause;
 		m_isSearching = false;
 		m_isCutting = false;
@@ -401,7 +429,7 @@ void Guard::move(const Maze& layout, bool gravity, const Vec3& player, double se
 		return;
 	}
 	const Vec3 goal = layout.middleOf(m_target);
-	const double speed = m_isCutting ? chaseSpeed() : paceOf(m_isSearching ? kSearchSpeed : kPatrolSpeed);
+	const double speed = m_isCutting ? chaseSpeed() : m_isSearching ? std::min(paceOf(kSearchSpeed), chaseSpeed()) : paceOf(kPatrolSpeed);
 	const int before = layout.indexAt(position());
 	const bool hasWay = m_traveler.moveTo(layout, gravity, m_target, goal, speed * seconds);
 	if (m_isBlind && layout.indexAt(position()) != before) {

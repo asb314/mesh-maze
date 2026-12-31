@@ -12,6 +12,8 @@ namespace {
 // Hasta dónde se oyen. Una puerta o un ascensor, por los pasillos; un golpe fuerte llega en línea recta, aunque haya paredes.
 constexpr double kDoorRange = 8;
 constexpr double kBreakRange = 10;
+constexpr double kStepRange = 14; // las pisadas de un perseguidor, también por los pasillos: se tiene que oír antes de verlo
+constexpr double kStride = 0.6;
 constexpr double kBlastRange = 16;
 constexpr double kNever = std::numeric_limits<double>::infinity();
 
@@ -28,6 +30,16 @@ std::vector<double> listWaits(const Session& session) {
 	return waits;
 }
 
+std::vector<Vec3> listPursuers(const Session& session) {
+	std::vector<Vec3> places;
+	for (const Guard& guard : session.guards()) {
+		if (guard.kind() == GuardKind::Pursuer) {
+			places.push_back(guard.position());
+		}
+	}
+	return places;
+}
+
 template <typename Things, typename Test>
 std::vector<bool> check(const Things& things, Test test) {
 	std::vector<bool> marks;
@@ -40,7 +52,7 @@ std::vector<bool> check(const Things& things, Test test) {
 const char* thingFile(ThingSound sound) {
 	static constexpr const char* kFiles[] = {
 		"door_open", "door_close", "gate_open", "door_close", "lift_start", "lift_stop", "wall_slide", "wall_fall", "wood_break", "vase_break", "glass_break",
-		"explosion", "fireball_throw", "fireball_burst", "trap_click", "nails_fly", "nails_hit", "blow", "crusher_shake", "crusher_fall", "grenade_bounce", "smoke_hiss",
+		"explosion", "fireball_throw", "fireball_burst", "trap_click", "nails_fly", "nails_hit", "blow", "crusher_shake", "crusher_fall", "grenade_bounce", "smoke_hiss", "heavy_step",
 	};
 	static_assert(std::size(kFiles) == kThingSoundCount);
 	return kFiles[static_cast<int>(sound)];
@@ -63,6 +75,7 @@ ThingListener::Known ThingListener::look(const Session& session) {
 		.shakingCrushers = check(session.crushers(), [](const Crusher& crusher) { return crusher.isShaking(); }),
 		.lowCrushers = check(session.crushers(), [](const Crusher& crusher) { return crusher.isLow(); }),
 		.brokenCameras = check(session.cameras(), [](const SecurityCamera& camera) { return camera.isBroken(); }),
+		.pursuers = listPursuers(session),
 	};
 }
 
@@ -163,6 +176,15 @@ std::vector<HeardThing> ThingListener::listen(const Session& session, const std:
 	for (std::size_t i = 0; i < before.brokenCameras.size(); ++i) {
 		if (!before.brokenCameras[i] && m_known.brokenCameras[i]) {
 			addLoud(ThingSound::GlassBreak, session.cameras()[i].position(), kBreakRange);
+		}
+	}
+	m_strides.resize(m_known.pursuers.size());
+	for (std::size_t i = 0; i < before.pursuers.size(); ++i) {
+		const double way = length(m_known.pursuers[i] - before.pursuers[i]);
+		m_strides[i] += way < 1 ? way : 0; // al volver a su sitio no anda
+		if (m_strides[i] >= kStride) {
+			m_strides[i] = 0;
+			add(ThingSound::HeavyStep, hearPoint(session, session.layout(), m_known.pursuers[i], kStepRange));
 		}
 	}
 	const auto has = [&](GameEvent event) { return std::find(events.begin(), events.end(), event) != events.end(); };

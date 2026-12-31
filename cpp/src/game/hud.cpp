@@ -249,8 +249,9 @@ std::string describeGuards(const Blueprint& blueprint) {
 	const auto bosses = count(GuardKind::Boss);
 	const auto wraiths = count(GuardKind::Wraith);
 	const auto flyers = count(GuardKind::Flyer);
-	const auto others = static_cast<long long>(guards.size()) - spiders - bosses - wraiths - flyers;
-	const bool areClever = std::all_of(guards.begin(), guards.end(), [&](const GuardPlan& guard) { return blueprint.isClever(guard.traits.wits); });
+	const auto pursuers = count(GuardKind::Pursuer);
+	const auto others = static_cast<long long>(guards.size()) - spiders - bosses - wraiths - flyers - pursuers;
+	const bool areClever = std::all_of(guards.begin(), guards.end(), [&](const GuardPlan& guard) { return isInvincible(guard.kind) || blueprint.isClever(guard.traits.wits); });
 	std::string text;
 	if (others > 0) {
 		text = areClever ? trCount(others, "1 clever guard", "{} clever guards") : trCount(others, "1 guard", "{} guards");
@@ -267,6 +268,9 @@ std::string describeGuards(const Blueprint& blueprint) {
 	}
 	if (flyers > 0) {
 		text += (text.empty() ? "" : " · ") + trCount(flyers, "1 flyer", "{} flyers");
+	}
+	if (pursuers > 0) {
+		text += (text.empty() ? "" : " · ") + trCount(pursuers, "1 pursuer", "{} pursuers");
 	}
 	return text;
 }

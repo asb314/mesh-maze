@@ -35,6 +35,8 @@ const char* nameSource(Beast beast) {
 		return tr("Wraith");
 	case Beast::Flyer:
 		return tr("Flyer");
+	case Beast::Pursuer:
+		return tr("Pursuer");
 	}
 	return "";
 }
@@ -102,6 +104,8 @@ const char* captionOf(ThingSound sound) {
 		return tr("Something bounces");
 	case ThingSound::SmokeHiss:
 		return tr("Smoke hisses");
+	case ThingSound::HeavyStep:
+		return tr("Heavy steps");
 	}
 	return "";
 }

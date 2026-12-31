@@ -995,10 +995,10 @@ void PlanView::drawThings(Canvas& canvas, const Blueprint& plan, int floor, cons
 					canvas.fillRect({box.x - 0.16f * box.w, box.y + place * box.h, 1.32f * box.w, 0.12f * box.h}, palette::kRed);
 				}
 			}
-			// Un aro: dorado, el de un tirador; verde, el de un cazador; blanco y grueso, el de un jefe; de cristal, el de un espectro; azul, el de un volador.
+			// Un aro: dorado, el de un tirador; verde, el de un cazador; blanco y grueso, el de un jefe; de cristal, el de un espectro; azul, el de un volador; negro y grueso, el de un perseguidor.
 			if (const GuardKind kind = plan.guards[i].kind; kind != GuardKind::Plain && kind != GuardKind::Spider) {
-				const float edge = (kind == GuardKind::Boss ? 0.24f : 0.13f) * box.w;
-				const Rgba& ring = kind == GuardKind::Shooter ? palette::kGold : kind == GuardKind::Hunter ? palette::kGreen : kind == GuardKind::Wraith ? palette::kProps[static_cast<int>(PropKind::Mirror)] : kind == GuardKind::Flyer ? palette::kCyan : palette::kText;
+				const float edge = (kind == GuardKind::Boss || kind == GuardKind::Pursuer ? 0.24f : 0.13f) * box.w;
+				const Rgba& ring = kind == GuardKind::Shooter ? palette::kGold : kind == GuardKind::Hunter ? palette::kGreen : kind == GuardKind::Wraith ? palette::kProps[static_cast<int>(PropKind::Mirror)] : kind == GuardKind::Flyer ? palette::kCyan : kind == GuardKind::Pursuer ? palette::kDark : palette::kText;
 				canvas.fillRect({box.x - edge, box.y - edge, box.w + 2 * edge, box.h + 2 * edge}, ring, box.w / 2 + edge);
 			}
 			Rgba color = palette::kRed; // más apagado, el que no está en todas las dificultades

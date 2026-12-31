@@ -28,6 +28,8 @@ Beast beastOf(const Session& session, std::size_t guard) {
 		return Beast::Wraith;
 	case GuardKind::Flyer:
 		return Beast::Flyer;
+	case GuardKind::Pursuer:
+		return Beast::Pursuer;
 	case GuardKind::Plain:
 		break;
 	}
@@ -35,7 +37,7 @@ Beast beastOf(const Session& session, std::size_t guard) {
 }
 
 const char* nameBeast(Beast beast) {
-	static constexpr const char* kNames[] = {"serpent", "worm", "brute", "trilobite", "soldier", "spider", "spiderling", "colossus", "wraith", "flyer"};
+	static constexpr const char* kNames[] = {"serpent", "worm", "brute", "trilobite", "soldier", "spider", "spiderling", "colossus", "wraith", "flyer", "pursuer"};
 	static_assert(std::size(kNames) == kBeastCount);
 	return kNames[static_cast<int>(beast)];
 }
@@ -46,7 +48,7 @@ std::string cryFile(Beast beast, Cry cry) {
 }
 
 bool hasCry(Beast beast, Cry cry) {
-	return beast != Beast::Spiderling || cry == Cry::Death;
+	return beast == Beast::Spiderling ? cry == Cry::Death : beast != Beast::Pursuer || cry == Cry::Sight || cry == Cry::Idle;
 }
 
 CryListener::CryListener(const Session& session) : m_random("gritos:" + session.blueprint().seed) {
@@ -70,8 +72,8 @@ std::vector<HeardCry> CryListener::listen(const Session& session, double seconds
 	};
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
 		const Guard& guard = session.guards()[i];
-		// Al que atonta el amigo le duele; una araña, un jefe, un espectro o un volador que descansan después de dar, no.
-		const bool isBiter = guard.kind() == GuardKind::Spider || guard.kind() == GuardKind::Boss || guard.kind() == GuardKind::Wraith || guard.kind() == GuardKind::Flyer;
+		// Al que atonta el amigo le duele; una araña, un jefe, un espectro o un volador que descansan después de dar, no. Ni un perseguidor.
+		const bool isBiter = guard.kind() == GuardKind::Spider || guard.kind() == GuardKind::Boss || guard.kind() == GuardKind::Wraith || guard.kind() == GuardKind::Flyer || isInvincible(guard.kind());
 		const bool isStunned = guard.isResting() && !isBiter;
 		Known& known = m_guards[i];
 		const Known before = known;

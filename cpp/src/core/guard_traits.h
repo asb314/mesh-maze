@@ -11,8 +11,12 @@ enum class GuardKind {
 	Boss,	 // un jefe: aguanta mucho, ve de más lejos y lanza las bolas de tres en tres. Mientras vive, la salida está cerrada
 	Wraith,	 // un espectro: solo se le ve en los espejos y en los charcos. Quita un corazón
 	Flyer,	 // un volador: también va por el hueco de un montacargas, y por él ve y dispara arriba y abajo. Quita un corazón
+	Pursuer, // un perseguidor: lento, pero no se lo puede derribar y siempre anda cerca. Hay que oírlo, esconderse o entretenerlo con ruido
 };
-inline constexpr int kGuardKindCount = 7;
+inline constexpr int kGuardKindCount = 8;
+inline constexpr bool isInvincible(GuardKind kind) { // nada le hace daño: ni los tiros, ni el fuego, ni una prensa
+	return kind == GuardKind::Pursuer;
+}
 
 // Cómo es uno de ellos. En todo, `Usual` es lo suyo: lo de su clase o, en el ingenio, lo que diga el nivel. Lo demás se elige en el editor.
 enum class Wits { Usual, Simple, Clever };			 // los astutos trabajan en equipo (search.h)

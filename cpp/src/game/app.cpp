@@ -586,6 +586,9 @@ void App::playEvents(double seconds) {
 		case GameEvent::GrenadeBounced:
 		case GameEvent::SmokeReleased:
 			break; // esto solo suena (playRecordings) o ya está hecho
+		case GameEvent::EnemyUnharmed:
+			m_notices.showNews(tr("Nothing hurts it. Run, hide, or make noise somewhere else"));
+			break;
 		case GameEvent::GuardAlerted:
 			m_sounds.play(Sound::Alert);
 			break;

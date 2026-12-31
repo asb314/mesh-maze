@@ -464,6 +464,19 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 			minor.push_back({false, tr("There is a wraith, but no mirror or puddle to see it in"), wraith->cell});
 		}
 	}
+	// A un perseguidor no se lo puede apartar: si no hay ni una vuelta por la que rodearlo, puede tapar el único camino.
+	const auto pursuer = std::find_if(blueprint.guards.begin(), blueprint.guards.end(), [](const GuardPlan& guard) { return guard.kind == GuardKind::Pursuer; });
+	if (pursuer != blueprint.guards.end()) {
+		int cells = 0;
+		int links = 0;
+		for (int cell = 0; cell < layout.cellCount(); ++cell) {
+			cells += steps[cell] < kUnreachable ? 1 : 0;
+			links += steps[cell] < kUnreachable ? layout.linkCount(cell) : 0;
+		}
+		if (links / 2 < cells) {
+			minor.push_back({false, tr("There is a pursuer, but no way around: nobody could get past them"), pursuer->cell});
+		}
+	}
 	for (const TrapPlan& trap : blueprint.traps) {
 		if (trap.cell == layout.start) {
 			minor.push_back({false, tr("There is a nail trap at the start: nothing hurts the player there"), trap.cell});
@@ -498,7 +511,7 @@ std::vector<Problem> checkBlueprint(const Blueprint& blueprint) {
 		if (steps[guard.cell] <= 2 && !isAwaited(blueprint, guard.cell)) {
 			minor.push_back({false, tr("Guard {} is too close to the start", number), guard.cell});
 		}
-		if (guard.patrol == Patrol::Still && !canFight && !blueprint.hasItem(ItemKind::Bottles) && !blueprint.hasItem(ItemKind::Grenades) && steps[layout.exit] < kUnreachable && guard.cell != layout.exit && !canAvoid(layout, guard.cell)) {
+		if (guard.patrol == Patrol::Still && !isInvincible(guard.kind) && !canFight && !blueprint.hasItem(ItemKind::Bottles) && !blueprint.hasItem(ItemKind::Grenades) && steps[layout.exit] < kUnreachable && guard.cell != layout.exit && !canAvoid(layout, guard.cell)) {
 			minor.push_back({false, tr("Guard {} stands still in the only way to the exit", number), guard.cell});
 		}
 		if (guard.patrol == Patrol::Route) {

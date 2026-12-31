@@ -34,6 +34,7 @@ CAST = {
 	"monster_colossus": ("cybr", "abcd" "f" "g"),
 	"monster_wraith": ("vile", "abcdef" "g" "q"),
 	"monster_flyer": ("pain", "abcd" "f" "g"),
+	"monster_pursuer": ("bos2", "abcd" "e"),  # de negro (CLOTHES), y sin dolor: nada le hace daño
 	"shot_rocket": ("misl", "a"),
 	"character_survivor": ("play", "abcd" "i"),  # con otra ropa (CLOTHES); el gesto es de miedo, encogido
 	"character_bystander": ("play", "abcd" "i"),  # e igual, vestido de calle
@@ -344,8 +345,29 @@ def dress_plain(cell):
 	return image.crop((0, 0, image.width, image.getchannel("A").getbbox()[3])), left  # si se ha quitado algo de abajo, que no flote
 
 
+def dress_dark(cell):
+	"""El mismo dibujo con la armadura negra, el rojo encendido y lo demás, apagado."""
+	image, left = cell
+	image = image.copy()
+	for y in range(image.height):
+		for x in range(image.width):
+			red, green, blue, alpha = image.getpixel((x, y))
+			if alpha < 128:
+				continue
+			hue, strength, light = colorsys.rgb_to_hsv(red / 255, green / 255, blue / 255)
+			if strength < 0.25:
+				dark = 0.62 * light * light
+				parts = (0.92 * dark, 0.97 * dark, 1.12 * dark)
+			elif hue < 0.05 or hue > 0.93:
+				parts = colorsys.hsv_to_rgb(0.01, min(1, 1.1 * strength), min(1, 1.35 * light))
+			else:
+				parts = colorsys.hsv_to_rgb(0.05, 0.35 * strength, 0.5 * light)
+			image.putpixel((x, y), (*(min(255, round(255 * part)) for part in parts), alpha))
+	return image, left
+
+
 # Las láminas que llevan otra ropa.
-CLOTHES = {"character_survivor": dress_worker, "character_bystander": dress_plain, "character_bystander_death": dress_plain}
+CLOTHES = {"monster_pursuer": dress_dark, "character_survivor": dress_worker, "character_bystander": dress_plain, "character_bystander_death": dress_plain}
 
 
 def paint_green(image):

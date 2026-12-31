@@ -515,6 +515,7 @@ private:
 	std::vector<int> findWay(const std::function<std::vector<int>(const std::vector<Lock>&)>& find) const;
 	void stepGuards(double seconds);
 	void callHunters(double seconds);
+	void sendPursuers(double seconds);
 	int choosePrey(std::size_t number);
 	void searchFrom(Guard& guard, int trail);
 	void dropAmmo();
@@ -582,6 +583,7 @@ private:
 	bool isBlind(const Guard& guard) const;
 	int sightOf(const Guard& guard) const;
 	bool isClever(const Guard& guard) const { return m_blueprint.isClever(guard.wits()); }
+	bool isBleeding(int target) const;
 	double pace() const;
 	void stepCharacters(double seconds);
 	void stepFriend(double seconds);
@@ -649,6 +651,7 @@ private:
 	std::vector<Raft> m_rafts;
 	bool m_hasHearts = false; // hay algo que quita corazones
 	double m_callWait = 0;	  // lo que falta para volver a avisar a los cazadores
+	double m_trackWait = 0;	  // y para que los perseguidores vuelvan a acercarse
 	int m_idol = -1; // la celda en la que está, o -1 si no lo hay
 	bool m_hasIdol = false;
 	int m_idolBearer = 0; // quién lo lleva

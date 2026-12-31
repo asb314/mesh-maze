@@ -1206,7 +1206,8 @@ void App::drawWon() {
 	if (const int secrets = session.secretCount(); secrets > 0) {
 		addCount(tr("Secrets: {} of {}", session.foundSecrets(), secrets), session.foundSecrets(), secrets);
 	}
-	if (const std::size_t guards = session.guards().size(); guards > 0 && (session.blueprint().hasWeapons() || session.killCount() > 0)) {
+	const auto canFall = [](const Guard& guard) { return !isInvincible(guard.kind()); };
+	if (const auto guards = static_cast<std::size_t>(std::count_if(session.guards().begin(), session.guards().end(), canFall)); guards > 0 && (session.blueprint().hasWeapons() || session.killCount() > 0)) {
 		addCount(tr("Guards down: {} of {}", session.killCount(), guards), session.killCount(), guards);
 	}
 	if (const std::size_t people = session.bystanders().size(); people > 0) {

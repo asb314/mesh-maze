@@ -1,7 +1,7 @@
 The drawings in this folder come from Freedoom (https://freedoom.github.io), commit cf61a52. They have been cut and
 arranged in sheets by tools/make_sprites.py, with nothing redrawn: only the flash of a shot has been joined to its weapon,
-the widest drawings of a fall, made smaller, and the clothes of character_survivor.png and character_bystander.png,
-painted in other colors. The rifle, in
+the widest drawings of a fall, made smaller, and the clothes of character_survivor.png and character_bystander.png and
+the armor of monster_pursuer.png, painted in other colors. The rifle, in
 weapon_rifle.png and items.png, is their shotgun, painted green, with a longer barrel on the floor. Its telescopic sight, the
 heart, the bottles and the gas mask in items.png, the axe, in weapon_axe.png and items.png, the knife, in weapon_knife.png,
 shot_knife.png and items.png, the grenades, in shot_grenade.png and items.png, and the smoke bombs, in shot_smoke.png and

@@ -19,7 +19,7 @@ inline constexpr double kGuardReach = 0.4;
 // Los segundos que descansa una araña después de picar.
 inline constexpr double kGuardRest = 2.5;
 
-// Un vigilante: un monstruo con una luz roja que patrulla cerca de su sitio y persigue al jugador si lo ve. Hay siete
+// Un vigilante: un monstruo con una luz roja que patrulla cerca de su sitio y persigue al jugador si lo ve. Hay ocho
 // clases; lo que pasa al tocarlos lo decide Session::stepGuards.
 // Va por los mismos pasos que el jugador, trampillas incluidas, pero flota: ni cae ni choca. Las puertas
 // no lo paran, aunque cerradas sí le tapan la vista. Si oye un disparo, va a mirar. Si le da otro monstruo, se pelea con él y se
@@ -55,6 +55,8 @@ public:
 	void hear(const Maze& layout, int cell);
 	// Sabe que hay alguien en esa celda y va hacia allí, sin pararse a escuchar.
 	void seek(const Maze& layout, int cell);
+	// Un perseguidor sabe que hay alguien por ahí, pero no dónde: va a una celda de los alrededores. Si no puede llegar cerca, ni se mueve.
+	void track(const Maze& layout, int cell);
 	// Un cazador va a esa celda, a esperar al jugador. Si ya lo ve, prefiere ir a por él.
 	void intercept(const Maze& layout, int cell);
 	// ¿Acaba de perder al jugador, o de llegar a donde lo oyó y no lo ha visto? Devuelve en qué celda, o -1. Solo lo dice una vez.
@@ -63,7 +65,8 @@ public:
 	void search(const Maze& layout, const std::vector<int>& spots);
 	// ¿Acaba de lanzar una bola de fuego? Solo lo dice una vez.
 	bool takeShot();
-	// Le dan. Se para un instante, deja de apuntar y sabe de dónde ha venido. A un jefe no lo para nada.
+	// Le dan. Se para un instante, deja de apuntar y sabe de dónde ha venido. A un jefe no lo para nada, y un perseguidor ni lo nota: solo se entera
+	// de dónde está quien le ha dado.
 	void hurt(int damage);
 	// Se enfada con otro vigilante, el que tenga ese número. Se le pasa al cabo de un rato, si no le vuelve a dar.
 	void fight(int rival);
@@ -106,6 +109,7 @@ private:
 	void calmDown();
 	double paceOf(double speed) const;
 	double chaseSpeed() const;
+	double memorySeconds() const;
 	void fall(const Maze& layout, bool gravity, double seconds);
 
 	int m_home;

@@ -10,8 +10,8 @@
 namespace meshmaze {
 
 // Los monstruos, por su aspecto: cada uno tiene su voz. Los tres primeros son vigilantes corrientes, y el coloso, un jefe.
-enum class Beast { Serpent, Worm, Brute, Trilobite, Soldier, Spider, Spiderling, Colossus, Wraith, Flyer };
-inline constexpr int kBeastCount = 10;
+enum class Beast { Serpent, Worm, Brute, Trilobite, Soldier, Spider, Spiderling, Colossus, Wraith, Flyer, Pursuer };
+inline constexpr int kBeastCount = 11;
 inline constexpr int kPlainBeasts = 3;
 // El de un vigilante de la partida. El dibujo que le toca es el mismo (render/figure.h).
 Beast beastOf(const Session& session, std::size_t guard);
@@ -27,7 +27,7 @@ struct HeardCry {
 	Hearing hearing;
 };
 std::string cryFile(Beast beast, Cry cry); // su grabación: "serpent_sight"
-bool hasCry(Beast beast, Cry cry);		   // una araña pequeña solo se oye al morir
+bool hasCry(Beast beast, Cry cry);		   // una araña pequeña solo se oye al morir, y a un perseguidor nada le duele
 
 // Escucha a los monstruos: compara cómo están ahora con cómo estaban, y no cambia nada de la partida.
 class CryListener {

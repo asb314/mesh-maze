@@ -19,8 +19,9 @@ enum class ThingSound {
 	Blow,						   // un monstruo pega a otro
 	CrusherShake, CrusherFall,
 	GrenadeBounce, SmokeHiss,
+	HeavyStep, // un perseguidor, al andar: es lo que avisa de por dónde viene
 };
-inline constexpr int kThingSoundCount = 22;
+inline constexpr int kThingSoundCount = 23;
 const char* thingFile(ThingSound sound);
 
 struct HeardThing {
@@ -54,10 +55,12 @@ private:
 		std::vector<bool> shakingCrushers;
 		std::vector<bool> lowCrushers;
 		std::vector<bool> brokenCameras;
+		std::vector<Vec3> pursuers; // por dónde van
 	};
 	static Known look(const Session& session);
 
 	Known m_known;
+	std::vector<double> m_strides; // lo que ha andado cada perseguidor desde su última pisada
 };
 
 } // namespace meshmaze
