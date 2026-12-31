@@ -1,5 +1,6 @@
 // Opciones, Gráficos, en App: la ventana, a cuántos píxeles se dibuja, los fotogramas por segundo...
 #include "game/app.h"
+#include "game/menu_values.h"
 
 #include "base/window_size.h"
 #include "core/language.h"
@@ -82,7 +83,6 @@ void App::buildGraphicsMenu() {
 			buildMenu();
 		};
 	};
-	const auto yesOrNo = [](bool value) { return value ? tr("Yes") : tr("No"); };
 	int width = 0;
 	int height = 0;
 	SDL_GetWindowSizeInPixels(m_window, &width, &height);

@@ -1,5 +1,6 @@
 // Opciones, Sonido, en App: el volumen de cada cosa, la música y lo que se escribe para quien no lo oye.
 #include "game/app.h"
+#include "game/menu_values.h"
 
 #include "core/language.h"
 #include "view/palette.h"
@@ -30,7 +31,6 @@ void App::applySound() {
 
 void App::buildSoundMenu() {
 	const Settings& settings = m_progress.settings;
-	const auto yesOrNo = [](bool value) { return value ? tr("Yes") : tr("No"); };
 	const auto nameVolume = [](int volume) { return volume == 0 ? std::string(tr("Off")) : std::to_string(volume); };
 	const auto volumeOf = [this](int Settings::* volume) {
 		return changeSetting([volume](Settings& s, int step) { s.*volume = std::clamp(s.*volume + step, 0, 10); });
@@ -46,7 +46,7 @@ void App::buildSoundMenu() {
 		 }},
 		{tr("Music"), {}, nameVolume(settings.music), volumeOf(&Settings::music)},
 		{tr("Music style"), {}, nameStyle(settings.musicStyle), changeSetting([](Settings& s, int step) {
-			 s.musicStyle = static_cast<MusicStyle>((static_cast<int>(s.musicStyle) + step + kMusicStyleCount) % kMusicStyleCount);
+			 s.musicStyle = cycle(s.musicStyle, step, kMusicStyleCount);
 		 })},
 		{tr("Music chosen by each level"), {}, yesOrNo(settings.levelMusic), changeSetting([](Settings& s, int) { s.levelMusic = !s.levelMusic; })},
 		{tr("Written sounds"), {}, yesOrNo(settings.soundCaptions), changeSetting([](Settings& s, int) { s.soundCaptions = !s.soundCaptions; })},

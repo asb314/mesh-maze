@@ -12,6 +12,7 @@ add_program(mesh_maze "${CMAKE_SOURCE_DIR}/assets/mesh_maze.rc"
 	graphics_screen.cpp
 	horde_screens.cpp
 	hud.cpp
+	hud_screen.cpp
 	level_library.cpp
 	level_screens.cpp
 	main.cpp
@@ -20,6 +21,7 @@ add_program(mesh_maze "${CMAKE_SOURCE_DIR}/assets/mesh_maze.rc"
 	notice_board.cpp
 	pack_library.cpp
 	pack_screens.cpp
+	photo_screen.cpp
 	recording_library.cpp
 	replay_screens.cpp
 	save_screens.cpp

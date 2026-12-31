@@ -24,6 +24,14 @@ enum class TextSize { Normal, Large, VeryLarge };
 inline constexpr int kTextSizeCount = 3;
 double scaleOf(TextSize size); // cuántas veces más grande que lo normal
 
+// El punto de mira. Cuando el tiro va a dar se pone rojo, y por eso ese no se puede elegir.
+enum class SightSize { Small, Normal, Large, VeryLarge };
+inline constexpr int kSightSizeCount = 4;
+double scaleOf(SightSize size);
+enum class SightColor { White, Green, Blue, Yellow, Pink };
+inline constexpr int kSightColorCount = 5;
+inline constexpr int kFaintestSight = 25; // de cien; y de cuánto en cuánto se cambia
+
 struct Settings {
 	int volume = 7;		  // de todo el sonido, de 0 a 10
 	int music = 5;		  // de 0 a 10; 0, sin música
@@ -38,6 +46,9 @@ struct Settings {
 	// Señalar con una etiqueta y una flecha, aunque haya paredes en medio (marks.h). A las personas con las que se juega, siempre.
 	bool exitLabel = false;	  // la salida o, mientras falten, el ídolo y las personas a las que hay que rescatar
 	bool guardLabels = false; // los vigilantes que van a por el jugador
+	SightSize sightSize = SightSize::Normal;
+	SightColor sightColor = SightColor::White;
+	int sightOpacity = 100;
 	WallView view = WallView::Mesh;
 	bool wallTextures = true; // ladrillos, juntas, grietas...; si no, cada pared lleva solo el color de su material
 	bool cellGrid = false; // en las paredes, el borde de cada celda; si no, solo el de las esquinas. En la malla sale siempre
@@ -66,6 +77,7 @@ struct Settings {
 	bool swapSticks = false; // en el mando, andar con la palanca derecha y mirar con la izquierda
 	bool crouchToggle = false; // agacharse con una pulsación y levantarse con otra; si no, mientras se tenga la tecla apretada
 	bool aimToggle = false;	   // y lo mismo al mirar de cerca o por la mira
+	bool rumble = true;		   // el mando vibra al disparar y con los golpes (rumble.h)
 	bool levelMusic = true;	 // si un nivel pide una música, o silencio, hacerle caso; si no, siempre la del estilo elegido
 };
 // Lo que se puede elegir de lo que no vale cualquier número.

@@ -43,6 +43,26 @@ Picture readPng(std::span<const unsigned char> bytes) {
 	return picture;
 }
 
+std::vector<std::uint8_t> writePng(const Picture& picture) {
+	std::vector<std::uint8_t> colors; // sin la opacidad: en lo dibujado por la tarjeta gráfica no siempre es uno
+	colors.reserve(picture.pixels.size() / 4 * 3);
+	for (std::size_t i = 0; i + 3 < picture.pixels.size(); i += 4) {
+		colors.insert(colors.end(), {picture.pixels[i], picture.pixels[i + 1], picture.pixels[i + 2]});
+	}
+	png_image image = {};
+	image.version = PNG_IMAGE_VERSION;
+	image.width = static_cast<png_uint_32>(picture.width);
+	image.height = static_cast<png_uint_32>(picture.height);
+	image.format = PNG_FORMAT_RGB;
+	png_alloc_size_t size = PNG_IMAGE_PNG_SIZE_MAX(image); // lo más que puede ocupar
+	std::vector<std::uint8_t> bytes(size);
+	if (png_image_write_to_memory(&image, bytes.data(), &size, 0, colors.data(), 0, nullptr) == 0) {
+		return {};
+	}
+	bytes.resize(size);
+	return bytes;
+}
+
 // El método se llama EPX: cada píxel se parte en cuatro y, si los dos vecinos de una esquina se parecen entre sí pero
 // no a los otros dos, por ahí pasa una diagonal y el trozo toma su color.
 Picture enlarge(const Picture& picture) {

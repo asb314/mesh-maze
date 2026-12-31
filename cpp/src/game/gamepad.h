@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/rumble.h"
+
 #include <SDL3/SDL.h>
 
 #include <string>
@@ -11,6 +13,9 @@ struct Stick {
 	double x = 0;
 	double y = 0;
 };
+
+// La tecla con la que se abre el modo foto al ver una grabación.
+inline constexpr SDL_Scancode kPhotoKey = SDL_SCANCODE_C;
 
 // El mando. Se puede enchufar y quitar en cualquier momento; sin él, todo devuelve cero.
 class Gamepad {
@@ -29,6 +34,8 @@ public:
 	Stick lookStick() const { return m_areSwapped ? leftStick() : rightStick(); }
 	std::string nameMoveStick() const;
 	std::string nameLookStick() const;
+	// Lo sacude, si tiene motores. Una sacudida nueva sustituye a la de antes.
+	void shake(const Rumble& rumble);
 	bool isTriggerHeld(SDL_GamepadAxis trigger) const { return readAxis(trigger) > 0.3; }
 
 	// Lo que pone en ese botón o gatillo, que aquí se llama como en controls.h: con «Pad a», «A» en un mando de Xbox y «✕» en uno

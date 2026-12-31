@@ -120,7 +120,9 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `discovery.h` | `Discovery`: lo que el jugador ha descubierto, pisándolo o viéndolo; es lo que sale en el mapa. También si se ve un punto desde otro (`isInSight`), o algo de una persona (`isPersonInSight`) |
 | `player.h` | `Player`: lo que es de quien juega: dónde está, cómo se mueve, cómo se encuentra (corazones, calor, aire, poderes) y lo que lleva; y `Downfall`, dónde ha caído por última vez y si ha reventado, que es solo para verlo (`addDownfalls`, en `scene_builder.cpp`) |
 | `trig.h` | seno, coseno y arco tangente propios: dan lo mismo en cualquier ordenador, y por eso las reglas del juego no usan los de `<cmath>` |
-| `game_event.h` | `GameEvent`: lo que acaba de pasar, para que la app lo haga sonar o lo cuente |
+| `game_event.h` | `GameEvent`: lo que acaba de pasar, para que la app lo haga sonar o lo cuente; y cuáles son heridas (`isWound`) o la muerte de alguien (`isDowning`) |
+| `rumble.h` | `Rumble`: cuánto vibra el mando con cada cosa que pasa (`rumbleOf`) y con cada explosión, según lo cerca que esté (`rumbleOfBlast`) |
+| `photo_camera.h` | `PhotoCamera`: la cámara del modo foto: vuela sin atravesar paredes ni alejarse más de la cuenta, y acerca lo que se ve |
 | `stair.h` | Las escaleras de peldaños y las rampas: dónde caben (`fitsStair`), cómo se marcan en `Maze::stairs` con sus pasos (`buildStair`), cómo se cambia una por otra (`remakeStair`) y los paneles con los que se dibujan (`listStairPanels`) |
 | `session.h` | `Session`: una partida, con un `Player` por persona y lo que es del laberinto: cristales, llaves, puertas, secretos, ventanas, vigilantes, arañas, personajes, barriles, reloj, pista, estrellas y medallas (`challenges`, los retos que hay; `medals`, los que no ha perdido) |
 | `versus.h` | cómo juegan varias personas (`PartyMode`), las reglas que elige quien crea la partida (`PartyRules`, que también lleva el fuego amigo y las oleadas), las caídas (`Fall`) y lo que tarda en volver cada cosa (`secondsToReturn`) |
@@ -135,7 +137,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `score.h` | los puntos de una partida (`pointsOf`) y `ScoreTable`: los diez mejores de cada laberinto, con su nombre |
 | `controls.h` | con qué tecla y con qué botón del mando se hace cada cosa (`Action`): las de siempre, las elegidas, y las fijas que también valen mientras no se elijan para otra cosa. Cada una se llama como en SDL (`Left Shift`, `Mouse left`, `Pad a`) |
 | `letters.h` | lo que se escribe con el teclado: limpiar un nombre (`cleanName`) y borrar la última letra |
-| `progress.h` | `Progress`: lo que se guarda entre partidas. Las estrellas, las medallas y los tiempos de la campaña, por dificultad (`recordIdOf`), y qué niveles ocultos se han encontrado (`isListed`). También los ajustes (`Settings`), con el tamaño del texto (`TextSize`), y la calidad de los gráficos (`Quality`), que cambia varios de una vez |
+| `progress.h` | `Progress`: lo que se guarda entre partidas. Las estrellas, las medallas y los tiempos de la campaña, por dificultad (`recordIdOf`), y qué niveles ocultos se han encontrado (`isListed`). También los ajustes (`Settings`), con el tamaño del texto (`TextSize`) y cómo es el punto de mira (`SightSize`, `SightColor`), y la calidad de los gráficos (`Quality`), que cambia varios de una vez |
 
 ## net: jugar en red
 
@@ -164,8 +166,8 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `window_frame.h` | `WindowFrame`: el trozo de la ventana en el que se dibuja, y pasar de un punto suyo a las unidades de `Canvas` |
 | `window_size.h` | cuánto mide la ventana, cuánto puede medir y cambiarlo |
 | `child_program.h` | `ChildProgram`: abrir otro programa de la misma carpeta |
-| `text_file.h` | leer y guardar ficheros de texto, y lo que comparten esas dos carpetas |
-| `script.h` | `Script`: manejar un programa con un guion, para probarlo |
+| `text_file.h` | leer y guardar ficheros, casi siempre de texto, y lo que comparten esas dos carpetas |
+| `script.h` | `Script`: manejar un programa con un guion, para probarlo. Su mando de mentira escribe lo que vibra |
 
 ## render: el laberinto en 3D
 
@@ -181,7 +183,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `ceiling_maker.h` | los triángulos de los techos con forma: vigas, arcos y nervios, con los objetos (`addCeilings`), y las bóvedas, aparte (`buildVaults`) |
 | `outdoor_props.h` | lo mismo para el campo, las casas y los castillos: vallas, almenas, barandillas, tejados, setos, hierba, árboles, arbustos, lápidas, paja, estandartes, armaduras, antorchas y lámparas de velas; muelles, murallas en ruinas, maíz, palmeras, nieve, estatuas, muñecos de nieve, mástiles, proas y el eje del molino; en el espacio, peñas, pasamanos, y las antenas y los paneles solares de una estación (`addStationGear`); y los árboles y rocas de más allá de la valla (`addScenery`) |
 | `figure.h` | los vigilantes, las arañas, los personajes, las armas, los barriles y las chispas: qué hoja de dibujos usa cada uno, y qué dibujo toca y dónde se pone (`placeBoard`) |
-| `picture.h` | `Picture`: leer un PNG y agrandarlo sin que se noten los píxeles |
+| `picture.h` | `Picture`: leer un PNG, escribirlo y agrandarlo sin que se noten los píxeles |
 | `image_loader.h` | `ImageLoader`: prepara todas las imágenes, cada una en un hilo. `main` lo crea antes que la ventana, y así se arranca antes |
 | `sprite_files.h` | los PNG de `assets/sprites`, que van dentro del programa |
 | `shape.h` | `Shape`: cajas, bolas y figuras de torno con triángulos, para los objetos |
@@ -210,7 +212,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 
 | Fichero | Qué hay |
 |---|---|
-| `scene_builder.h` | convierte la partida en una `Scene`, desde dentro o como mapa |
+| `scene_builder.h` | convierte la partida en una `Scene`, desde los ojos de quien juega, con una cámara suelta (el modo foto) o como mapa |
 | `world_setup.h` | lo que se le da a `Renderer` antes de dibujar: la calidad de los ajustes (`drawQualityOf`), las paredes (`raiseWalls`) y los objetos (`showProps`) |
 | `plan_view.h` | `PlanView`: el plano de una planta, y qué celda hay bajo el ratón; lo usan el editor y el mapa |
 | `icons.h` | los dibujos pequeños de las llaves y de lo que se recoge, para el marcador, el plano y el editor |
@@ -235,14 +237,17 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | Fichero | Qué hay |
 |---|---|
 | `app.h` | `App`: pantalla actual, entrada, partida y ajustes |
-| `gamepad.h` | `Gamepad`: el mando, con qué palanca se anda y cómo se llama cada botón según la marca |
+| `gamepad.h` | `Gamepad`: el mando, con qué palanca se anda, cómo se llama cada botón según la marca y hacerlo vibrar |
 | `control_names.h` | `ControlNames`: cómo se llama en los textos la tecla o el botón de cada cosa (`{light}`, `{map}`), según lo que se esté usando |
 | `screens.cpp` | los menús de `App` |
-| `controls_screen.cpp` | Opciones, Controles, en `App`: elegir con qué se hace cada cosa |
+| `controls_screen.cpp` | Opciones, Controles, en `App`: elegir con qué se hace cada cosa, y si el mando vibra |
+| `hud_screen.cpp` | Opciones, En pantalla, en `App`: el tamaño del texto, las teclas encendidas, las etiquetas y el punto de mira, con su muestra |
+| `menu_values.h` | lo que comparten los menús de opciones: «Sí» o «No» (`yesOrNo`) y pasar de un valor al siguiente (`cycle`) |
 | `graphics_screen.cpp` | Opciones, Gráficos, en `App`: la calidad, la ventana, la resolución, los fotogramas por segundo... |
 | `sound_screen.cpp` | Opciones, Sonido, en `App`: los cuatro volúmenes, la música y los sonidos escritos |
 | `level_screens.cpp` | «Mis niveles», en `App`: la lista, la ficha de cada uno, copiarlo y pegarlo como texto, y mirar los que llegan de fuera antes de guardarlos (`receiveLevel`) |
 | `replay_screens.cpp` | las grabaciones, en `App`: guardarlas, la lista y verlas |
+| `photo_screen.cpp` | el modo foto, en `App`: la cámara suelta con la partida parada, y guardar lo que se ve en un PNG |
 | `video_screens.cpp` | hacer un vídeo de una grabación, en `App`: jugarla otra vez sin mirar el reloj y enseñar por dónde va. Lo que hace falta mientras tanto está en `VideoMaking` (`game/video_making.h`) |
 | `pack_screens.cpp` | los paquetes, en `App`: sus laberintos (`openPack`), jugarlos en orden (`startPackMaze`, `addNextInPack`) y hacerlos o cambiarlos (`openPackMaking`, `savePack`) |
 | `score_screens.cpp` | los nombres y las puntuaciones, en `App`: pedir el nombre al acabar (`openResult`, `acceptName`) y ver las tablas |
@@ -255,7 +260,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `level_library.h` | `LevelLibrary`: la carpeta de «Mis niveles», con sus paquetes |
 | `pack_library.h` | `PackLibrary`: los paquetes de esa misma carpeta, que son sus «.zip». Al mirar otra vez, los que no han cambiado no se vuelven a leer |
 | `recording_library.h` | `RecordingLibrary`: una carpeta de partidas, la de «Grabaciones» o la de las guardadas |
-| `hud.h` | marcador, teclas encendidas, barra de herramientas, armas y mira, y las etiquetas que señalan (`drawLabels`): la salida y los vigilantes, solo si se piden en las opciones, y las demás personas |
+| `hud.h` | marcador, teclas encendidas, barra de herramientas, armas y mira (con el tamaño, el color y la opacidad de `SightStyle`), y las etiquetas que señalan (`drawLabels`): la salida y los vigilantes, solo si se piden en las opciones, y las demás personas |
 | `caption_view.h` | los sonidos escritos, con su flecha (`drawCaptions`) |
 | `mask_view.h` | `MaskView`: lo que tapa la careta antigás, vista desde dentro |
 | `scope_view.h` | `ScopeView`: la mira telescópica del rifle, con su cruz |

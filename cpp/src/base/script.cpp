@@ -1,6 +1,7 @@
 #include "base/script.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <numbers>
 #include <sstream>
@@ -62,6 +63,10 @@ void Script::connectGamepad() {
 	description.type = SDL_JOYSTICK_TYPE_GAMEPAD;
 	description.naxes = SDL_GAMEPAD_AXIS_COUNT;
 	description.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+	description.Rumble = [](void*, Uint16 heavy, Uint16 light) { // no hay nada que mover: se escribe, para poder comprobarlo
+		std::printf("vibra %.2f %.2f\n", heavy / 65535.0, light / 65535.0);
+		return true;
+	};
 	m_joystick = SDL_OpenJoystick(SDL_AttachVirtualJoystick(&description));
 	// Un gatillo suelto está en su mínimo, no en el centro.
 	SDL_SetJoystickVirtualAxis(m_joystick, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_JOYSTICK_AXIS_MIN);

@@ -1838,7 +1838,8 @@ int directionOf(const Vec3& way) {
 
 // Las personas que juegan. A la que mira, solo en los espejos. A quien nadie puede ver tampoco se le ve el reflejo, pero las demás sí la
 // adivinan.
-void addPlayers(Scene& scene, const Session& session, double blend) {
+// Con `isOutside` no se mira por los ojos de quien juega: se le ve como a las demás personas, salvo desde muy cerca.
+void addPlayers(Scene& scene, const Session& session, double blend, bool isOutside) {
 	constexpr double kStrideSpeed = 1.2; // celdas por segundo a las que ya da pasos enteros
 	constexpr double kTooClose = 0.3;	 // al empezar están casi en el mismo sitio, y taparía toda la vista
 	constexpr double kPainSeconds = 0.3;
@@ -1847,7 +1848,9 @@ void addPlayers(Scene& scene, const Session& session, double blend) {
 		const bool isSelf = number == session.watched();
 		const bool isUnseen = isSelf ? session.isUnseen() : player.powerLeft[static_cast<int>(Power::Invisibility)] > 0;
 		const Vec3 position = session.bodyAt(number, blend);
-		if (player.isAway() || (isSelf ? isUnseen : length(player.positionAt(blend) - scene.camera.eye) < kTooClose)) {
+		const bool isTooClose = length(player.positionAt(blend) - scene.camera.eye) < kTooClose;
+		const bool isMirrored = isSelf && (!isOutside || isTooClose); // solo sale en los espejos
+		if (player.isAway() || (isSelf ? isUnseen : isTooClose)) {
 			continue;
 		}
 		if (!isSelf && session.isVersus() && scene.walls == WallView::Mesh && !isPersonInSight(session.walls(), session.hasGravity(), scene.camera.eye, player.positionAt(blend))) {
@@ -1856,10 +1859,11 @@ void addPlayers(Scene& scene, const Session& session, double blend) {
 		const double speed = length(player.positionAt(1) - player.positionAt(0)) / kStepSeconds;
 		const bool isShooting = player.shotAge < kFlashSeconds && traitsOf(player.weapon).reach == 0;
 		const double glow = player.isFlashlightOn ? 0.45 : 0.12; // con la linterna encendida se ve de lejos
-		if (!isSelf && player.isFlashlightOn) {
+		if (!isMirrored && player.isFlashlightOn) {
+			scene.flashlight = isSelf ? 0 : scene.flashlight; // la suya ya no alumbra desde la cámara
 			addBeam(scene, session, session.listBeam(player.cell, directionOf(basisOf(player.look).forward)), position, player.look);
 		}
-		(isSelf ? scene.reflectedFigures : scene.figures).push_back({
+		(isMirrored ? scene.reflectedFigures : scene.figures).push_back({
 			.kind = FigureKind::Player,
 			.variant = number + (session.playerCount() > 1 ? 1 : 0),
 			.isFloating = !session.hasGravity(),
@@ -1956,7 +1960,8 @@ Scene buildPlayScene(
 	bool hasReflections,
 	double blend,
 	double time,
-	const std::optional<Stance>& ghost
+	const std::optional<Stance>& ghost,
+	const std::optional<Camera>& outside
 ) {
 	const Maze& maze = session.maze();
 	Scene scene;
@@ -1965,6 +1970,7 @@ Scene buildPlayScene(
 	if (const double rise = session.waterRise(session.currentCell()); rise > 0 && session.isWading()) { // agachado, la cabeza fuera del agua
 		scene.camera.eye[1] = std::max(scene.camera.eye[1], session.maze().cellOf(session.currentCell())[1] + rise + 0.04);
 	}
+	scene.camera = outside.value_or(scene.camera);
 	scene.walls = view;
 	scene.mazeSize = maze.size;
 	scene.exitCell = session.isArena() ? Cell{-9, -9, -9} : maze.cellOf(maze.exit); // en una arena no hay salida
@@ -1972,7 +1978,7 @@ Scene buildPlayScene(
 	scene.nightVision = session.seesInDark() ? 0.9 : 0;
 	const double battery = session.powerLeft(Power::NightVision);
 	scene.goggles = session.seesInDark() && (battery > 4 || std::fmod(battery, 0.5) > 0.2) ? 1 : 0; // al acabarse la batería, parpadean
-	scene.dizziness = session.dizziness();
+	scene.dizziness = outside ? 0 : session.dizziness();
 	scene.power = powerAt(session.flicker());
 	addLooseLamps(scene, session);
 	scene.exitLight = session.isExitClosed() ? 0.25 : 1.5 + 0.25 * std::sin(time * 3); // late despacio, para llamar la atención
@@ -1983,7 +1989,7 @@ Scene buildPlayScene(
 	addDoors(scene, session);
 	addWindows(scene, session);
 	addMirrors(scene, session);
-	addPlayers(scene, session, blend);
+	addPlayers(scene, session, blend, outside.has_value());
 	std::sort(scene.beams.begin(), scene.beams.end(), [&](const Scene::Beam& a, const Scene::Beam& b) { return length(a.from - scene.camera.eye) < length(b.from - scene.camera.eye); });
 	addDownfalls(scene, session);
 	addKeys(scene, session, time, showEveryCell);
@@ -1995,7 +2001,7 @@ Scene buildPlayScene(
 	addBarrels(scene, session);
 	scene.time = time;
 	addFigures(scene, session, blend, time);
-	if (ghost) {
+	if (ghost && !outside) {
 		addGhost(scene, session, *ghost);
 	}
 	addMissiles(scene, session, blend);
@@ -2008,6 +2014,9 @@ Scene buildPlayScene(
 	sinkFigures(scene.figures, session);
 	sinkFigures(scene.reflectedFigures, session);
 	stoopFigures(scene.figures, session);
+	if (outside) {
+		std::erase_if(scene.figures, [](const Figure& figure) { return figure.isOnFace; });
+	}
 	if (!session.hasGravity()) {
 		addThreads(scene, session, blend);
 	}
@@ -2016,8 +2025,8 @@ Scene buildPlayScene(
 			addWebs(scene, session, session.blueprint().guards[i].cell);
 		}
 	}
-	// La estela: por dónde se ha pasado ya.
-	for (int index = 0; index < maze.cellCount(); ++index) {
+	// La estela: por dónde se ha pasado ya. En una foto sobra.
+	for (int index = 0; index < maze.cellCount() && !outside; ++index) {
 		for (const int direction : {East, Up, South}) { // las otras tres son las mismas, vistas al revés
 			if (session.hasCrossed(index, direction)) {
 				const Vec3 from = maze.middleOf(index) + kGuideOffset;

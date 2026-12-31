@@ -94,6 +94,8 @@ add_executable(mesh_maze_tests
 	cry_tests.cpp
 	thing_sound_tests.cpp
 	caption_tests.cpp
+	photo_tests.cpp
+	rumble_tests.cpp
 	throwable_tests.cpp
 	fragile_tests.cpp
 	music_tests.cpp

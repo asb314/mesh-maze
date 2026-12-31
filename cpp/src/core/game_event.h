@@ -24,4 +24,46 @@ enum class GameEvent {
 	Returned, // ha vuelto al inicio porque ha querido (Session::returnToStart)
 };
 
+// ¿Lo ha derribado? No cuenta quedarse sin tiempo.
+constexpr bool isDowning(GameEvent event) {
+	switch (event) {
+	case GameEvent::Caught:
+	case GameEvent::BlownUp:
+	case GameEvent::BurnedUp:
+	case GameEvent::ShotDown:
+	case GameEvent::NailedDown:
+	case GameEvent::FallEnded:
+	case GameEvent::Drowned:
+	case GameEvent::Dissolved:
+	case GameEvent::Suffocated:
+	case GameEvent::Electrocuted:
+	case GameEvent::DownedByPartner:
+		return true;
+	default:
+		return false;
+	}
+}
+
+// ¿Le ha hecho daño, sin derribarlo?
+constexpr bool isWound(GameEvent event) {
+	switch (event) {
+	case GameEvent::Bitten:
+	case GameEvent::Blasted:
+	case GameEvent::Burned:
+	case GameEvent::Scorched:
+	case GameEvent::Nailed:
+	case GameEvent::FallHurt:
+	case GameEvent::Mauled:
+	case GameEvent::Clawed:
+	case GameEvent::Gnawed:
+	case GameEvent::Poisoned:
+	case GameEvent::Gassed:
+	case GameEvent::Shocked:
+	case GameEvent::HurtByPartner:
+		return true;
+	default:
+		return false;
+	}
+}
+
 } // namespace meshmaze

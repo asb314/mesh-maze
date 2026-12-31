@@ -13,6 +13,9 @@ std::optional<std::string> loadText(const std::string& path, std::uint64_t maxBy
 // Lo escribe aparte y luego le cambia el nombre: si se va la luz a medias, lo que había sigue entero.
 bool saveText(const std::string& path, const std::string& text);
 
+// Lo que no es texto. Si no hay nada que escribir, no lo crea.
+bool saveBytes(const std::string& path, const std::vector<std::uint8_t>& bytes);
+
 // La carpeta de un fichero, con su barra; vacía si es la actual.
 std::string folderOf(const std::string& path);
 

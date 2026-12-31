@@ -25,40 +25,57 @@ int nearestDirection(const Vec3& arrow) {
 	return axis * 2 + (arrow[axis] < 0 ? 1 : 0);
 }
 
+constexpr float kSightGap = 12; // del centro a sus rayas, como poco
+
+// Dibuja un trozo del punto de mira, con un borde oscuro para que se vea también sobre una pared clara. Las medidas, desde el centro de la mira.
+class SightPen {
+public:
+	SightPen(Canvas& canvas, float x, float y, const SightStyle& style, const Rgba& color) : m_canvas(canvas), m_x(x), m_y(y), m_opacity(style.opacity), m_color(color) {}
+
+	void paint(float x, float y, float width, float height) { paint(x, y, width, height, m_color); }
+	void paint(float x, float y, float width, float height, Rgba ink) {
+		constexpr float kEdge = 1.5f;
+		const Rect rect = {m_x + x - width / 2, m_y + y - height / 2, width, height};
+		ink.a *= m_opacity;
+		m_canvas.fillRect({rect.x - kEdge, rect.y - kEdge, width + 2 * kEdge, height + 2 * kEdge}, {0, 0, 0, 0.55f * m_opacity}, kEdge);
+		m_canvas.fillRect(rect, ink);
+	}
+
+private:
+	Canvas& m_canvas;
+	float m_x;
+	float m_y;
+	float m_opacity;
+	Rgba m_color;
+};
+
 // El punto de mira: un punto y, alrededor, cuatro rayas (la pistola) o dos corchetes que abarcan lo que abre el disparo
 // (la escopeta). Rojo, si ahora le daría a alguien; gris, sin munición. Al disparar se abre, y al acertar sale un aspa.
-void drawSight(Canvas& canvas, const Session& session, Weapon weapon, const Camera& camera) {
-	const float middleX = canvas.width() / 2;
-	const float middleY = canvas.height() / 2;
+void drawSight(Canvas& canvas, const Session& session, Weapon weapon, const Camera& camera, const SightStyle& style) {
 	const auto kick = static_cast<float>(10 * std::max(0.0, 1 - session.secondsSinceShot() / 0.25));
-	const Rgba color = !session.isLoaded(weapon) ? palette::kTextOff : session.isOnTarget() ? palette::kRed : palette::kText;
-	// Con un borde oscuro, para que se vea también sobre una pared clara. Las medidas, desde el centro.
-	const auto paint = [&](float x, float y, float width, float height, const Rgba& ink) {
-		constexpr float kEdge = 1.5f;
-		const Rect rect = {middleX + x - width / 2, middleY + y - height / 2, width, height};
-		canvas.fillRect({rect.x - kEdge, rect.y - kEdge, width + 2 * kEdge, height + 2 * kEdge}, {0, 0, 0, 0.55f}, kEdge);
-		canvas.fillRect(rect, ink);
-	};
+	const Rgba color = !session.isLoaded(weapon) ? palette::kTextOff : session.isOnTarget() ? palette::kRed : style.color;
+	SightPen pen(canvas, canvas.width() / 2, canvas.height() / 2, style, color);
+	const float size = style.scale;
 	const WeaponTraits& traits = traitsOf(weapon);
 	const bool isScoped = traits.hasScope && session.isAiming(); // tiene la suya: ScopeView
 	if (!isScoped) {
-		paint(0, 0, 3, 3, color);
+		pen.paint(0, 0, 3 * size, 3 * size);
 	}
 	const double halfFan = traits.spread * (traits.pellets - 1) / 2;
 	const auto spanOf = [&](double angle) { return static_cast<float>(std::tan(angle) / halfViewOf(camera) * canvas.height() / 2); };
 	const float reach = spanOf(halfFan);
-	const float gap = std::max(12.0f, spanOf(session.swayOf(weapon))); // con dos pistolas, más abierto: es lo que se desvían
+	const float gap = std::max(kSightGap * size, spanOf(session.swayOf(weapon))); // con dos pistolas, más abierto: es lo que se desvían
 	for (const float side : {-1.0f, 1.0f}) {
 		if (isScoped) {
 			break;
 		}
 		if (reach > 0) {
-			paint(side * (reach + kick), 0, 2.5f, 44, color);
-			paint(side * (reach + kick - 5), -21, 10, 2.5f, color);
-			paint(side * (reach + kick - 5), 21, 10, 2.5f, color);
+			pen.paint(side * (reach + kick), 0, 2.5f * size, 44 * size);
+			pen.paint(side * (reach + kick - 5 * size), -21 * size, 10 * size, 2.5f * size);
+			pen.paint(side * (reach + kick - 5 * size), 21 * size, 10 * size, 2.5f * size);
 		} else {
-			paint(side * (gap + kick), 0, 10, 2.5f, color);
-			paint(0, side * (gap + kick), 2.5f, 10, color);
+			pen.paint(side * (gap + kick), 0, 10 * size, 2.5f * size);
+			pen.paint(0, side * (gap + kick), 2.5f * size, 10 * size);
 		}
 	}
 	const std::vector<Impact>& impacts = session.impacts();
@@ -66,8 +83,8 @@ void drawSight(Canvas& canvas, const Session& session, Weapon weapon, const Came
 		for (const float x : {-1.0f, 1.0f}) {
 			for (const float y : {-1.0f, 1.0f}) {
 				for (int step = 0; step < 4; ++step) {
-					const float away = 9 + 2.5f * static_cast<float>(step);
-					paint(x * away, y * away, 3, 3, {1, 1, 1});
+					const float away = (9 + 2.5f * static_cast<float>(step)) * size;
+					pen.paint(x * away, y * away, 3 * size, 3 * size, {1, 1, 1});
 				}
 			}
 		}
@@ -763,7 +780,17 @@ std::array<std::string, 4> weaponLabels(const ControlNames& names) {
 	return {names.of(Action::Fire), names.of(Action::Weapon), names.of(Action::Throw), names.of(Action::Pick)};
 }
 
-void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::string, 4>& labels, const Camera& camera) {
+void drawCross(Canvas& canvas, float x, float y, const SightStyle& style, const Rgba& color) {
+	SightPen pen(canvas, x, y, style, color);
+	const float size = style.scale;
+	pen.paint(0, 0, 3 * size, 3 * size);
+	for (const float side : {-1.0f, 1.0f}) {
+		pen.paint(side * kSightGap * size, 0, 10 * size, 2.5f * size);
+		pen.paint(0, side * kSightGap * size, 2.5f * size, 10 * size);
+	}
+}
+
+void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::string, 4>& labels, const Camera& camera, const SightStyle& sight) {
 	if (session.throwable()) {
 		drawThrowables(canvas, session, labels[2], labels[3]);
 	}
@@ -771,7 +798,7 @@ void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::s
 	if (!held) {
 		return;
 	}
-	drawSight(canvas, session, *held, camera);
+	drawSight(canvas, session, *held, camera, sight);
 
 	// La que lleva en la mano, a lo ancho; las demás se reparten el resto del sitio, que en una ventana estrecha no hay más.
 	constexpr float kSlot = 84;

@@ -36,9 +36,14 @@ void App::buildControlsMenu() {
 	const Settings& now = m_progress.settings;
 	items.push_back({now.crouchToggle ? tr("Crouch: one press") : tr("Crouch: hold"), change([](Settings& settings) { settings.crouchToggle = !settings.crouchToggle; })});
 	items.push_back({now.aimToggle ? tr("Look closer: one press") : tr("Look closer: hold"), change([](Settings& settings) { settings.aimToggle = !settings.aimToggle; })});
+	items.push_back({now.rumble ? tr("Vibration: yes") : tr("Vibration: no"), [this, turn = change([](Settings& settings) { settings.rumble = !settings.rumble; })] {
+						 turn();
+						 shake({0.6, 0.6, 0.25}); // para notar cómo es
+					 }});
 	items.push_back({tr("Usual controls"), change([](Settings& settings) {
 						 settings.controls = {};
 						 settings.swapSticks = settings.crouchToggle = settings.aimToggle = false;
+						 settings.rumble = true;
 					 })});
 	items.push_back({now.swapSticks ? tr("Swapped sticks: yes") : tr("Swapped sticks: no"), change([](Settings& settings) { settings.swapSticks = !settings.swapSticks; })});
 	items.push_back({tr("Back"), [this] { goBack(); }});
@@ -82,12 +87,9 @@ void App::drawControls() {
 		m_canvas.drawText(nameAction(static_cast<Action>(i)), kSize, keys - 18, y + 1, isHere ? palette::kGold : palette::kText, Align::Right);
 	}
 	const float bottom = kTop + kStep * kActionCount + 8;
-	constexpr float kWide = 300;
-	constexpr float kThird = 250;
-	m_menu.place(2 * kActionCount, {middle - kWide - kGap / 2, bottom, kWide, 34});
-	m_menu.place(2 * kActionCount + 1, {middle + kGap / 2, bottom, kWide, 34});
-	for (int i = 0; i < 3; ++i) {
-		m_menu.place(2 * kActionCount + 2 + i, {middle - 1.5f * kThird - kGap + static_cast<float>(i) * (kThird + kGap), bottom + 42, kThird, 34});
+	constexpr float kThird = 270;
+	for (int i = 0; i < 6; ++i) { // en dos filas de tres
+		m_menu.place(2 * kActionCount + i, {middle - 1.5f * kThird - kGap + static_cast<float>(i % 3) * (kThird + kGap), bottom + 42 * static_cast<float>(i / 3), kThird, 34});
 	}
 	m_menu.drawRows(m_canvas);
 }

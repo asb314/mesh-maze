@@ -9,6 +9,7 @@
 #include "core/cheats.h"
 #include "core/cry.h"
 #include "core/ghost.h"
+#include "core/photo_camera.h"
 #include "core/progress.h"
 #include "core/recording.h"
 #include "core/score.h"
@@ -41,6 +42,14 @@
 
 namespace meshmaze {
 
+struct SightStyle; // game/hud.h
+
+// Donde se guarda lo que se saca del juego para enseñarlo. Acaban en barra.
+struct OutputFolders {
+	std::string videos;
+	std::string photos;
+};
+
 // En qué parte del juego se está. Solo hay una pantalla activa a la vez.
 enum class Screen {
 	Title,
@@ -60,6 +69,8 @@ enum class Screen {
 	Graphics, // la ventana, la resolución... Se abre desde Options, como los trucos
 	Sound,	  // los volúmenes, la música...
 	Controls, // y con qué tecla o con qué botón se hace cada cosa
+	Photo,	  // el modo foto: la partida, parada, y la cámara suelta
+	Hud,	  // lo que se ve encima de la partida: el tamaño del texto, las etiquetas, el punto de mira
 	Recordings,	  // la lista de partidas grabadas
 	OneRecording, // una de ellas: verla o borrarla
 	Saves,		  // las partidas guardadas: seguir una o, si no caben más, elegir cuál se sustituye
@@ -89,15 +100,15 @@ enum class Origin {
 };
 
 // Junta todas las piezas: recibe el teclado, el ratón y el mando, avanza la partida y manda dibujar.
-// Está en quince ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), level_screens.cpp («Mis niveles»), pack_screens.cpp (sus paquetes), replay_screens.cpp (las
+// Está en diecisiete ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), level_screens.cpp («Mis niveles»), pack_screens.cpp (sus paquetes), replay_screens.cpp (las
 // grabaciones), video_screens.cpp (pasarlas a vídeo), save_screens.cpp (las partidas guardadas), score_screens.cpp (los nombres y las puntuaciones) company_screens.cpp (jugar
-// con otras personas), exchange_screens.cpp (intercambiar niveles con ellas), versus_screens.cpp (jugar contra ellas), horde_screens.cpp (aguantar oleadas), graphics_screen.cpp (los ajustes de la pantalla), sound_screen.cpp (los del sonido) y controls_screen.cpp (con qué se maneja). El editor de niveles es otro programa: editor/editor_app.h.
+// con otras personas), exchange_screens.cpp (intercambiar niveles con ellas), versus_screens.cpp (jugar contra ellas), horde_screens.cpp (aguantar oleadas), graphics_screen.cpp (los ajustes de la pantalla), sound_screen.cpp (los del sonido), hud_screen.cpp (los de lo que se dibuja encima), controls_screen.cpp (con qué se maneja) y photo_screen.cpp (el modo foto). El editor de niveles es otro programa: editor/editor_app.h.
 class App : public Program {
 public:
 	// `savePath` es el fichero del progreso; los niveles propios van en una carpeta a su lado. Vacío, no se
-	// guarda nada. Los vídeos van en `videoFolder`, que acaba en barra. Con `isLocal`, solo se juega en compañía dentro de este ordenador
+	// guarda nada. Con `isLocal`, solo se juega en compañía dentro de este ordenador
 	// (ver Connection::host).
-	App(SDL_Window* window, ImageLoader images, const std::string& savePath, const std::string& videoFolder, bool isLocal = false);
+	App(SDL_Window* window, ImageLoader images, const std::string& savePath, const OutputFolders& folders, bool isLocal = false);
 
 	// Para probar el nivel de ese fichero, sin pasar por los menús: así lo abre el editor. Al salir de la partida se cierra el programa. Con
 	// `isFlying`, con el vuelo guiado. Si no se puede leer, lanza una excepción que lo cuenta.
@@ -351,6 +362,18 @@ private:
 	void applySound();
 	void buildSoundMenu();
 	void drawSound();
+	void buildHudMenu();
+	void drawHudOptions();
+	SightStyle sightStyle() const;
+	bool canTakePhotos() const;
+	MenuItem photoItem();
+	void openPhotoMode();
+	void leavePhotoMode();
+	void updatePhotoMode(double seconds);
+	void pressInPhotoMode(Action action);
+	void savePhoto(int width, int height);
+	void drawPhotoMode();
+	void shake(const Rumble& rumble);
 
 	// company_screens.cpp
 	bool isTogether() const;
@@ -434,7 +457,17 @@ private:
 
 	SDL_Window* m_window;
 	std::string m_savePath;
-	std::string m_videoFolder;
+	OutputFolders m_folders;
+	// El modo foto, mientras está abierto (photo_screen.cpp).
+	struct PhotoMode {
+		PhotoCamera camera;
+		bool isAsked = false; // guardar lo próximo que se dibuje
+		bool hasHelp = true;
+		std::string news = {};
+		double newsLeft = 0; // segundos que les quedan a la noticia y al destello
+		double flashLeft = 0;
+	};
+	std::optional<PhotoMode> m_photo;
 	Renderer m_renderer;
 	Canvas m_canvas;
 	MaskView m_mask;

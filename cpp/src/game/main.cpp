@@ -3,7 +3,7 @@
 //     mesh_maze                          jugar
 //     mesh_maze --test level.txt         probar ese nivel, y cerrar al terminar: así lo abre el editor
 //     mesh_maze --test level.txt --fly   lo mismo, con el vuelo guiado
-//     mesh_maze --data progress.txt      guardar el progreso en ese fichero, y lo demás, también los vídeos, a su lado
+//     mesh_maze --data progress.txt      guardar el progreso en ese fichero, y lo demás, también los vídeos y las fotos, a su lado
 //     mesh_maze --script script.txt      probar el juego con un guion (ver base/script.h)
 //     mesh_maze --local                  jugar en compañía solo dentro de este ordenador, con dos ventanas: así no pregunta el cortafuegos
 #include "base/program.h"
@@ -24,7 +24,7 @@ using namespace meshmaze;
 
 struct Arguments {
 	std::string dataPath;
-	std::string videoFolder;
+	OutputFolders folders;
 	std::string scriptPath;
 	std::string testPath;
 	bool isFlying = false;
@@ -51,12 +51,19 @@ Arguments readArguments(int argc, char* argv[]) {
 	// Un guion no toca el progreso de verdad: solo guarda si se le dice dónde.
 	if (arguments.dataPath.empty() && arguments.scriptPath.empty()) {
 		arguments.dataPath = findProgressFile();
-		if (const char* videos = SDL_GetUserFolder(SDL_FOLDER_VIDEOS)) { // donde los busca todo el mundo
-			arguments.videoFolder = std::string(videos) + "Mesh Maze/";
+		// Donde los busca todo el mundo.
+		if (const char* videos = SDL_GetUserFolder(SDL_FOLDER_VIDEOS)) {
+			arguments.folders.videos = std::string(videos) + "Mesh Maze/";
+		}
+		if (const char* pictures = SDL_GetUserFolder(SDL_FOLDER_PICTURES)) {
+			arguments.folders.photos = std::string(pictures) + "Mesh Maze/";
 		}
 	}
-	if (arguments.videoFolder.empty()) {
-		arguments.videoFolder = folderOf(arguments.dataPath) + "videos/";
+	if (arguments.folders.videos.empty()) {
+		arguments.folders.videos = folderOf(arguments.dataPath) + "videos/";
+	}
+	if (arguments.folders.photos.empty()) {
+		arguments.folders.photos = folderOf(arguments.dataPath) + "photos/";
 	}
 	return arguments;
 }
@@ -67,7 +74,7 @@ int main(int argc, char* argv[]) {
 	const Arguments arguments = readArguments(argc, argv);
 	ImageLoader images; // antes que la ventana: mientras se abre, se van preparando
 	return runProgram({"Mesh Maze", arguments.scriptPath}, [&](SDL_Window* window) {
-		auto app = std::make_unique<App>(window, std::move(images), arguments.dataPath, arguments.videoFolder, arguments.isLocal);
+		auto app = std::make_unique<App>(window, std::move(images), arguments.dataPath, arguments.folders, arguments.isLocal);
 		if (!arguments.testPath.empty()) {
 			app->startTest(arguments.testPath, arguments.isFlying);
 		}

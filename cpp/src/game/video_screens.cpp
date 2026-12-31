@@ -30,8 +30,8 @@ std::string nameOf(const std::string& path) {
 } // namespace
 
 void App::makeVideo() {
-	SDL_CreateDirectory(m_videoFolder.c_str());
-	const std::string path = findFreePath(m_videoFolder, nameOf(m_tapePath), ".mp4");
+	SDL_CreateDirectory(m_folders.videos.c_str());
+	const std::string path = findFreePath(m_folders.videos, nameOf(m_tapePath), ".mp4");
 	std::unique_ptr<VideoFile> file = VideoFile::create(path, kAudioRate);
 	if (!file) {
 		m_videoNews = tr("The video could not be made");

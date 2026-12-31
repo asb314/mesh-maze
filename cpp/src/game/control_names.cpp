@@ -49,6 +49,7 @@ std::string ControlNames::fill(std::string text) const {
 		{"{previous}", tr("Page Up"), "Pad leftshoulder"},
 		{"{next}", tr("Page Down"), "Pad rightshoulder"},
 		{"{stop}", tr("Space"), "Pad a"}, // al ver una grabación
+		{"{photo}", "C", "Pad y"},
 		{"{look}", tr("Mouse"), ""},
 	};
 	const auto put = [&](const std::string& mark, const std::string& name) {

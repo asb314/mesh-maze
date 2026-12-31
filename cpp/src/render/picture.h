@@ -20,6 +20,9 @@ struct Picture {
 // Lee un PNG. Lanza std::runtime_error si no puede.
 Picture readPng(std::span<const unsigned char> bytes);
 
+// Los bytes de un PNG con lo que se ve, sin transparencias. Vacío, si no se ha podido.
+std::vector<std::uint8_t> writePng(const Picture& picture);
+
 // La imagen al doble de tamaño, con los escalones de los bordes convertidos en diagonales. Es para dibujos pequeños
 // que se van a ver de cerca: que no se les noten los píxeles.
 Picture enlarge(const Picture& picture);

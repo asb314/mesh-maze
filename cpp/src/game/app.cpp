@@ -76,8 +76,8 @@ int countKnown(const Session& session) {
 
 } // namespace
 
-App::App(SDL_Window* window, ImageLoader images, const std::string& savePath, const std::string& videoFolder, bool isLocal)
-	: m_window(window), m_savePath(savePath), m_videoFolder(videoFolder), m_renderer(std::move(images)), m_library(levelFolderOf(savePath)),
+App::App(SDL_Window* window, ImageLoader images, const std::string& savePath, const OutputFolders& folders, bool isLocal)
+	: m_window(window), m_savePath(savePath), m_folders(folders), m_renderer(std::move(images)), m_library(levelFolderOf(savePath)),
 	  m_recordings(savePath.empty() ? "" : folderOf(savePath) + "recordings/"), m_saves(savePath.empty() ? "" : folderOf(savePath) + "saves/"), m_isLocal(isLocal) {
 	if (!savePath.empty()) {
 		m_progress = Progress::fromText(loadText(savePath).value_or(""));
@@ -909,10 +909,15 @@ void App::playRecordings(const std::vector<GameEvent>& events, double seconds) {
 		m_sounds.playRecording(cryFile(cry.beast, cry.cry), cry.hearing);
 		hear(captionOf(cry.beast, cry.cry), cry.hearing);
 	}
+	Rumble rumble = rumbleOf(events);
 	for (const HeardThing& thing : m_things->listen(*m_session, events)) {
 		m_sounds.playRecording(thingFile(thing.sound), thing.hearing);
 		hear(captionOf(thing.sound), thing.hearing);
+		if (const Rumble blast = rumbleOfBlast(strengthOf(thing.hearing)); thing.sound == ThingSound::Explosion && blast.strength() > rumble.strength()) {
+			rumble = blast;
+		}
 	}
+	shake(rumble);
 	if (std::find(events.begin(), events.end(), GameEvent::BystanderKilled) != events.end()) {
 		const std::vector<Bystander>& people = m_session->bystanders();
 		const auto last = std::min_element(people.begin(), people.end(), [](const Bystander& one, const Bystander& other) { // la que acaba de caer
@@ -959,13 +964,20 @@ void App::playRecordings(const std::vector<GameEvent>& events, double seconds) {
 	if (has({GameEvent::Burned, GameEvent::BurnedUp, GameEvent::Poisoned, GameEvent::Dissolved, GameEvent::Scorched, GameEvent::ShotDown})) {
 		m_sounds.playRecording("flame", kOwn);
 	}
-	if (has({GameEvent::Caught, GameEvent::BlownUp, GameEvent::BurnedUp, GameEvent::ShotDown, GameEvent::NailedDown, GameEvent::FallEnded, GameEvent::Drowned, GameEvent::Dissolved, GameEvent::Suffocated, GameEvent::Electrocuted, GameEvent::DownedByPartner})) {
+	if (std::any_of(events.begin(), events.end(), isDowning)) {
 		m_sounds.playRecording("player_caught", kOwn);
-	} else if (has({GameEvent::Bitten, GameEvent::Blasted, GameEvent::Burned, GameEvent::Scorched, GameEvent::Nailed, GameEvent::FallHurt, GameEvent::Mauled, GameEvent::Clawed, GameEvent::Gnawed, GameEvent::Poisoned, GameEvent::Gassed, GameEvent::Shocked, GameEvent::HurtByPartner})) {
+	} else if (std::any_of(events.begin(), events.end(), isWound)) {
 		m_sounds.playRecording("player_hurt", kOwn);
 	}
 	if (has({GameEvent::PartnerHurt, GameEvent::PartnerDowned})) { // el quejido de la otra persona
 		m_sounds.playRecording("player_hurt", {0.35, 0.35});
+	}
+}
+
+// El mando solo vibra si se está jugando con él, y al ver una grabación, no.
+void App::shake(const Rumble& rumble) {
+	if (m_progress.settings.rumble && m_usesGamepad && !m_replay) {
+		m_gamepad.shake(rumble);
 	}
 }
 
@@ -1076,7 +1088,7 @@ void App::drawHeard(float left, float top) {
 // ---------------------------------------------------------------------------------------------
 
 bool App::isMenuScreen() const {
-	return m_screen != Screen::Playing && m_screen != Screen::Map && m_screen != Screen::Review;
+	return m_screen != Screen::Playing && m_screen != Screen::Map && m_screen != Screen::Review && m_screen != Screen::Photo;
 }
 
 // ¿Maneja al jugador? También con el mapa por plantas abierto, como en DOOM. El mapa en 3D, en cambio, se gira.
@@ -1108,7 +1120,11 @@ void App::press(const std::string& control) {
 		return;
 	}
 	const std::optional<Action> action = m_progress.settings.controls.actionOf(control);
-	if (action == Action::Fire && isInControl()) {
+	if (m_screen == Screen::Photo) {
+		if (action) {
+			pressInPhotoMode(*action);
+		}
+	} else if (action == Action::Fire && isInControl()) {
 		m_isFirePending = true;
 	} else if (action) {
 		start(*action);
@@ -1218,6 +1234,8 @@ void App::handleEvent(const SDL_Event& event) {
 	case SDL_EVENT_MOUSE_WHEEL:
 		if (m_screen == Screen::Map && isInControl()) {
 			m_floorMap.changeFloor(*m_session, (event.wheel.y > 0) - (event.wheel.y < 0)); // con 0 es que la ha movido hacia un lado
+		} else if (m_screen == Screen::Photo) {
+			m_photo->camera.zoomBy(event.wheel.y);
 		} else if (m_screen == Screen::Map || m_screen == Screen::Review) {
 			zoomMap(event.wheel.y);
 		} else if (m_screen == Screen::Playing && m_session->secondsSinceDraw() > kDrawSeconds) {
@@ -1242,7 +1260,7 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 	if (isRepeat && isSwitch) {
 		return;
 	}
-	if (m_replay && !isRepeat && handleReplayKey(key)) {
+	if (m_replay && m_screen != Screen::Photo && !isRepeat && handleReplayKey(key)) {
 		return;
 	}
 	if (key == SDL_SCANCODE_F5 && m_origin == Origin::Test && m_session && !m_replay) {
@@ -1309,6 +1327,10 @@ void App::handleKey(SDL_Scancode key, bool isRepeat) {
 	}
 
 	if (isRepeat) {
+		return;
+	}
+	if (m_screen == Screen::Photo && (key == SDL_SCANCODE_PAGEUP || key == SDL_SCANCODE_PAGEDOWN)) {
+		m_photo->camera.zoomBy(key == SDL_SCANCODE_PAGEUP ? 1 : -1);
 		return;
 	}
 	if (m_screen == Screen::Review) {
@@ -1477,6 +1499,9 @@ void App::goBack() {
 	case Screen::Review:
 		openScreen(Screen::Won);
 		break;
+	case Screen::Photo:
+		leavePhotoMode();
+		break;
 	case Screen::Options:
 	case Screen::Help:
 	case Screen::Saves:
@@ -1494,6 +1519,7 @@ void App::goBack() {
 	case Screen::Graphics:
 	case Screen::Sound:
 	case Screen::Controls:
+	case Screen::Hud:
 		openScreen(Screen::Options);
 		break;
 	case Screen::OwnLevel:
@@ -1581,7 +1607,7 @@ void App::handleMouseMove(const SDL_MouseMotionEvent& motion) {
 		return;
 	}
 	const Look turn = readMouseTurn(motion, m_progress.settings);
-	const double boost = isInControl() ? 1 : 2; // el mapa se gira más deprisa
+	const double boost = isInControl() || m_screen == Screen::Photo ? 1 : 2; // el mapa se gira más deprisa
 	look(turn.yaw * boost, turn.pitch * boost);
 }
 
@@ -1595,7 +1621,9 @@ void App::look(double yaw, double pitch) {
 	if (m_downfall.isActive() && m_screen == Screen::Playing) {
 		return; // desde el suelo no se mira a ningún lado
 	}
-	if (isInControl()) {
+	if (m_screen == Screen::Photo) {
+		m_photo->camera.turn(yaw / m_photo->camera.zoom(), pitch / m_photo->camera.zoom());
+	} else if (isInControl()) {
 		m_turn.yaw += yaw / zoomFactor(); // de cerca se apunta más despacio
 		m_turn.pitch += pitch / zoomFactor();
 	} else {
@@ -1633,6 +1661,11 @@ void App::handleButton(SDL_GamepadButton button, bool isDown) {
 		m_floorMap.changeFloor(*m_session, button == SDL_GAMEPAD_BUTTON_DPAD_UP ? 1 : -1);
 		return;
 	}
+	if (m_screen == Screen::Photo && (button == SDL_GAMEPAD_BUTTON_DPAD_UP || button == SDL_GAMEPAD_BUTTON_DPAD_DOWN)) {
+		m_photo->camera.zoomBy(button == SDL_GAMEPAD_BUTTON_DPAD_UP ? 1 : -1);
+		return;
+	}
+	const bool isWatching = m_replay && m_screen != Screen::Photo;
 	const bool isPad = button >= SDL_GAMEPAD_BUTTON_DPAD_UP && button <= SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
 	if (m_screen == Screen::Levels && (button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER || button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) {
 		handleKey(button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ? SDL_SCANCODE_PAGEUP : SDL_SCANCODE_PAGEDOWN, false);
@@ -1642,12 +1675,14 @@ void App::handleButton(SDL_GamepadButton button, bool isDown) {
 		handleKey(SDL_SCANCODE_DELETE, false);
 		return;
 	}
-	if (isMenuScreen() || m_screen == Screen::Review || (m_replay && isPad)) { // al ver una grabación, la cruceta cambia la velocidad
+	if (isMenuScreen() || m_screen == Screen::Review || (isWatching && isPad)) { // al ver una grabación, la cruceta cambia la velocidad
 		handleKey(menuKeyOf(button), false);
 	} else if (button == SDL_GAMEPAD_BUTTON_START && !skipDownfall()) {
 		handleKey(SDL_SCANCODE_ESCAPE, false);
-	} else if (m_replay && button == SDL_GAMEPAD_BUTTON_SOUTH) {
+	} else if (isWatching && button == SDL_GAMEPAD_BUTTON_SOUTH) {
 		handleKey(SDL_SCANCODE_SPACE, false);
+	} else if (isWatching && button == SDL_GAMEPAD_BUTTON_NORTH) {
+		handleKey(kPhotoKey, false);
 	} else {
 		press(control);
 	}
@@ -1708,7 +1743,7 @@ void App::readSticks(double seconds) {
 	const double speed = kStickTurn * settings.mouseSpeed / 5 * seconds;
 	const double pitch = right.y * std::abs(right.y) * (settings.invertMouse ? 1 : -1);
 	look(right.x * std::abs(right.x) * speed, pitch * speed);
-	if (!isInControl()) {
+	if (!isInControl() && m_screen != Screen::Photo) {
 		zoomMap(-left.y * 10 * seconds);
 	}
 }
@@ -1771,6 +1806,10 @@ void App::play(double seconds) {
 		updateTyping();
 	}
 	if (isMenuScreen() && (!isInCompany() || isLeftAlone())) { // en compañía no se para nunca, salvo que ya se hayan ido todas
+		return;
+	}
+	if (m_screen == Screen::Photo) {
+		updatePhotoMode(seconds);
 		return;
 	}
 	// En una grabación, también cuando miraba de cerca quien jugaba.
@@ -1864,6 +1903,9 @@ void App::drawGame(int width, int height) {
 
 	// Primero el mundo en 3D y, encima, el marcador y los menús.
 	const Camera camera = drawWorld(width, height, hint);
+	if (m_photo && m_photo->isAsked) {
+		savePhoto(width, height);
+	}
 	glViewport(0, m_frame.band, width, height);
 	m_canvas.begin(width, height);
 	if (!isMenuScreen()) {
@@ -1883,6 +1925,8 @@ void App::drawGame(int width, int height) {
 		if (hasArrow) {
 			drawArrowLabel(m_canvas, *m_session, way, m_arrow);
 		}
+	} else if (m_screen == Screen::Photo) {
+		drawPhotoMode();
 	} else if (m_screen == Screen::Map) {
 		drawMap(hint);
 	} else if (m_screen == Screen::Review) {
@@ -1919,12 +1963,16 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 	} else {
 		const double clock = m_session->seconds() > 0 ? m_session->seconds() + m_pending : 0; // el fantasma sale a la vez que el jugador
 		const std::optional<Stance> ghost = m_ghost && m_progress.settings.showGhost && !m_replay ? m_ghost->stanceAt(clock) : std::nullopt;
-		scene = buildPlayScene(*m_session, hint, m_progress.settings.view, m_progress.settings.reflections, m_pending / kStepSeconds, m_time, ghost);
+		const double widening = std::tan(kFieldOfView / 2) / std::tan(m_progress.settings.fieldOfView * std::numbers::pi / 360);
+		const std::optional<Camera> outside = m_photo ? std::optional(Camera{m_photo->camera.eye(), m_photo->camera.look(), m_photo->camera.zoom() * widening}) : std::nullopt;
+		scene = buildPlayScene(*m_session, hint, m_progress.settings.view, m_progress.settings.reflections, m_pending / kStepSeconds, m_time, ghost, outside);
 		if (m_progress.settings.softFlashes) {
 			softenFlashes(scene, *m_session);
 		}
-		scene.camera.look = shownLook();
-		scene.camera.zoom = zoomFactor() * std::tan(kFieldOfView / 2) / std::tan(m_progress.settings.fieldOfView * std::numbers::pi / 360);
+		if (!outside) {
+			scene.camera.look = shownLook();
+			scene.camera.zoom = zoomFactor() * widening;
+		}
 		scene.scope = holdsScope() ? m_zoom : 0;
 		for (Figure& figure : scene.figures) {
 			figure.stance.position[1] -= figure.kind == FigureKind::Held ? 0.8 * m_zoom : 0; // el arma se baja, para que no tape
@@ -1932,7 +1980,7 @@ Camera App::drawWorld(int width, int height, const std::vector<int>& hint) {
 		if (length(m_arrow) > 0) {
 			scene.addArrow(m_arrow, m_arrowColor);
 		}
-		scene.wound = m_wound.strength(m_progress.settings.softFlashes);
+		scene.wound = outside ? 0 : m_wound.strength(m_progress.settings.softFlashes);
 	}
 	if (isMap) {
 		// Dónde está cada persona. Todos contra todos, solo quien mira.
@@ -2003,6 +2051,13 @@ void App::drawScope() {
 constexpr float kHeardRoom = 430;
 
 // Lo que se ve encima del laberinto mientras se juega.
+SightStyle App::sightStyle() const {
+	constexpr Rgba kColors[] = {palette::kText, {0.35f, 1.0f, 0.45f}, {0.3f, 0.85f, 1.0f}, {1.0f, 0.92f, 0.25f}, {1.0f, 0.45f, 0.95f}};
+	static_assert(std::size(kColors) == kSightColorCount);
+	const Settings& settings = m_progress.settings;
+	return {static_cast<float>(scaleOf(settings.sightSize)), static_cast<float>(settings.sightOpacity) / 100, kColors[static_cast<int>(settings.sightColor)]};
+}
+
 void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 	drawScope();
 	m_mask.draw(m_canvas, static_cast<float>(m_session->maskShare()), m_time);
@@ -2035,7 +2090,7 @@ void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 		drawKeyLights(m_canvas, *m_session, hint, moveLabels(controlNames()));
 		drawTools(m_canvas, *m_session, m_progress.settings.view, toolLabels(controlNames()));
 	}
-	drawWeapons(m_canvas, *m_session, weaponLabels(controlNames()), camera);
+	drawWeapons(m_canvas, *m_session, weaponLabels(controlNames()), camera, sightStyle());
 	drawHeard(14, std::max(underPowers + 4, m_canvas.height() - kHeardRoom));
 	drawNotices();
 }
@@ -2083,7 +2138,7 @@ void App::updateSign(double seconds) {
 
 // ¿Está la partida en pausa, o la grabación parada?
 bool App::isStill() const {
-	return (isMenuScreen() && !isInCompany()) || (m_replay && (m_isReplayPaused || m_replay->isOver()));
+	return m_screen == Screen::Photo || (isMenuScreen() && !isInCompany()) || (m_replay && (m_isReplayPaused || m_replay->isOver()));
 }
 
 // Con un solo corazón: la sangre de los bordes, y su latido.

@@ -61,6 +61,8 @@ add_part(mesh_maze_core
 	raised_floor.cpp
 	random.cpp
 	recording.cpp
+	photo_camera.cpp
+	rumble.cpp
 	score.cpp
 	search.cpp
 	secret.cpp

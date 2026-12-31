@@ -30,6 +30,14 @@ bool saveText(const std::string& path, const std::string& text) {
 	return true;
 }
 
+bool saveBytes(const std::string& path, const std::vector<std::uint8_t>& bytes) {
+	if (bytes.empty() || !SDL_SaveFile(path.c_str(), bytes.data(), bytes.size())) {
+		SDL_Log("Cannot save %s: %s", path.c_str(), SDL_GetError());
+		return false;
+	}
+	return true;
+}
+
 std::string folderOf(const std::string& path) {
 	const std::size_t slash = path.find_last_of("/\\");
 	return slash == std::string::npos ? "" : path.substr(0, slash + 1);

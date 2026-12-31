@@ -90,9 +90,18 @@ std::array<std::string, 6> moveLabels(const ControlNames& names);
 void drawTools(Canvas& canvas, const Session& session, WallView view, const std::array<std::string, 6>& labels);
 std::array<std::string, 6> toolLabels(const ControlNames& names);
 
+// Cómo es el punto de mira: lo que se ha elegido en las opciones.
+struct SightStyle {
+	float scale = 1;
+	float opacity = 1;
+	Rgba color; // cuando el tiro no va a darle a nadie
+};
+// Uno de muestra, con el centro ahí.
+void drawCross(Canvas& canvas, float x, float y, const SightStyle& style, const Rgba& color);
+
 // Las armas que lleva y su munición, abajo a la izquierda, con la que tiene en la mano encendida; a su lado, las botellas. Y el
 // punto de mira, que con la vista acercada abarca más. `labels` son las teclas de disparar, de cambiar de arma y de lanzar una botella.
-void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::string, 4>& labels, const Camera& camera);
+void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::string, 4>& labels, const Camera& camera, const SightStyle& sight);
 std::array<std::string, 4> weaponLabels(const ControlNames& names);
 
 // Una frase en una caja, centrada. `y` es su borde de arriba y `opacity` va de 0 a 1.

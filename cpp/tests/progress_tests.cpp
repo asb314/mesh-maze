@@ -21,6 +21,10 @@ TEST_CASE("Lo guardado se lee igual") {
 	progress.settings.keyLights = false;
 	progress.settings.crouchToggle = true;
 	progress.settings.aimToggle = true;
+	progress.settings.rumble = false;
+	progress.settings.sightSize = SightSize::Large;
+	progress.settings.sightColor = SightColor::Pink;
+	progress.settings.sightOpacity = 50;
 	progress.settings.view = WallView::Doom;
 	progress.settings.exitLabel = true;
 	progress.settings.guardLabels = true;
@@ -75,6 +79,12 @@ TEST_CASE("Lo guardado se lee igual") {
 	CHECK(loaded.settings.textSize == TextSize::VeryLarge);
 	CHECK(loaded.settings.crouchToggle);
 	CHECK(loaded.settings.aimToggle);
+	CHECK_FALSE(loaded.settings.rumble);
+	CHECK(loaded.settings.sightSize == SightSize::Large);
+	CHECK(loaded.settings.sightColor == SightColor::Pink);
+	CHECK(loaded.settings.sightOpacity == 50);
+	CHECK(Progress::fromText("sightopacity 0\n").settings.sightOpacity == kFaintestSight); // siempre se ve algo
+	CHECK(Progress::fromText("sightsize 9\n").settings.sightSize == SightSize::VeryLarge);
 	// En los ficheros de antes, las voces solo podían estar puestas o quitadas.
 	CHECK(Progress::fromText("voices 0\n").settings.voices == 0);
 	CHECK(Progress::fromText("voices 1\n").settings.voices == 10);

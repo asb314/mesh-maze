@@ -38,6 +38,13 @@ bool Gamepad::handleConnection(const SDL_Event& event) {
 	return false;
 }
 
+void Gamepad::shake(const Rumble& rumble) {
+	const auto powerOf = [](double share) { return static_cast<Uint16>(std::clamp(share, 0.0, 1.0) * 65535); };
+	if (m_pad && rumble.strength() > 0) {
+		SDL_RumbleGamepad(m_pad, powerOf(rumble.heavy), powerOf(rumble.light), static_cast<Uint32>(rumble.seconds * 1000));
+	}
+}
+
 double Gamepad::readAxis(SDL_GamepadAxis axis) const {
 	return m_pad ? std::max(-1.0, SDL_GetGamepadAxis(m_pad, axis) / 32767.0) : 0;
 }

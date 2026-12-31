@@ -4,6 +4,7 @@
 #include "base/text_file.h"
 #include "core/language.h"
 #include "game/hud.h"
+#include "game/menu_values.h"
 #include "game/versus_hud.h"
 #include "view/palette.h"
 
@@ -18,10 +19,6 @@ namespace {
 constexpr const char* kLanguageNames[] = {"English", "Español"}; // cada uno en el suyo, para encontrarlo
 static_assert(std::size(kLanguageNames) == kLanguageCount);
 constexpr int kLevelColumns = 5;
-
-std::string yesOrNo(bool value) {
-	return value ? tr("Yes") : tr("No");
-}
 
 const char* nameView(WallView view) {
 	const char* names[] = {tr("Mesh"), tr("Solid"), tr("DOOM")};
@@ -58,12 +55,6 @@ const char* describeSkill(Skill skill) {
 	return texts[static_cast<int>(skill)];
 }
 
-// Pasa al valor siguiente o al anterior, y del último vuelve al primero.
-template <typename Enum>
-Enum cycle(Enum value, int step, int count) {
-	return static_cast<Enum>((static_cast<int>(value) + step + count) % count);
-}
-
 std::string describeWeapons(int weapons) {
 	const char* names[] = {tr("No weapons"), tr("Pistol"), tr("Pistol and shotgun"), tr("All the weapons")};
 	static_assert(std::size(names) == kMostWeapons + 1);
@@ -75,10 +66,13 @@ std::string describeWeapons(int weapons) {
 void App::openScreen(Screen screen) {
 	const bool isFromReview = m_screen == Screen::Review;
 	m_screen = screen;
+	if (screen != Screen::Photo) {
+		m_photo.reset();
+	}
 	if (!isFromReview) {
 		m_screenTime = 0; // al volver del recorrido no se repite la animación de victoria
 	}
-	if (screen != Screen::Playing && screen != Screen::Map) {
+	if (screen != Screen::Playing && screen != Screen::Map && screen != Screen::Photo) {
 		m_replay.reset();
 	}
 	const Screen withoutSession[] = {Screen::Title, Screen::OwnLevels, Screen::OwnLevel, Screen::Received, Screen::Recordings, Screen::OneRecording, Screen::Company, Screen::Join, Screen::Address, Screen::NetworkTest, Screen::Lobby, Screen::Exchange, Screen::Offering, Screen::Arenas, Screen::Pack, Screen::PackMaking};
@@ -258,12 +252,16 @@ void App::buildMenu() {
 	case Screen::Controls:
 		buildControlsMenu();
 		break;
+	case Screen::Hud:
+		buildHudMenu();
+		break;
 	case Screen::Won:
 		buildWonMenu();
 		break;
 	case Screen::Playing:
 	case Screen::Map:
 	case Screen::Review:
+	case Screen::Photo:
 		m_menu.setItems({});
 		break;
 	}
@@ -325,6 +323,7 @@ void App::buildPausedMenu() {
 		if (m_session->canReturn()) {
 			items.push_back(returnItem());
 		}
+		items.push_back(photoItem());
 		items.push_back({tr("Back to the editor"), [this] { m_isRunning = false; }});
 		m_menu.setItems(items);
 		return;
@@ -338,6 +337,7 @@ void App::buildPausedMenu() {
 		items.push_back(keepItem());
 	}
 	items.push_back(recordingItem());
+	items.push_back(photoItem());
 	items.push_back({tr("Options"), [this] { openAside(Screen::Options); }});
 	items.push_back({tr("How to play"), [this] { openAside(Screen::Help); }});
 	items.push_back({canKeepSession() ? tr("Save and exit") : tr("Main menu"), [this] {
@@ -371,8 +371,6 @@ void App::placeSettings(float top, float width) {
 
 void App::buildOptionsMenu() {
 	const Settings& settings = m_progress.settings;
-	const char* sizes[] = {tr("Normal"), tr("Large"), tr("Very large")};
-	static_assert(std::size(sizes) == kTextSizeCount);
 	std::vector<MenuItem> items = {
 		{tr("Language"), {}, kLanguageNames[static_cast<int>(settings.language)], changeSetting([](Settings& s, int step) {
 			 s.language = cycle(s.language, step, kLanguageCount);
@@ -380,9 +378,7 @@ void App::buildOptionsMenu() {
 		{tr("Graphics"), [this] { openScreen(Screen::Graphics); }},
 		{tr("Sound"), [this] { openScreen(Screen::Sound); }},
 		{tr("Controls"), [this] { openScreen(Screen::Controls); }},
-		{tr("Text size"), {}, sizes[static_cast<int>(settings.textSize)], changeSetting([](Settings& s, int step) {
-			 s.textSize = cycle(s.textSize, step, kTextSizeCount);
-		 })},
+		{tr("On screen"), [this] { openScreen(Screen::Hud); }},
 		{tr("Look speed"), {}, std::to_string(settings.mouseSpeed), changeSetting([](Settings& s, int step) {
 			 s.mouseSpeed = std::clamp(s.mouseSpeed + step, 1, 10);
 		 })},
@@ -395,15 +391,6 @@ void App::buildOptionsMenu() {
 		 })},
 		{tr("Cell grid"), {}, yesOrNo(settings.cellGrid), changeSetting([](Settings& s, int) {
 			 s.cellGrid = !s.cellGrid;
-		 })},
-		{tr("Key lights"), {}, yesOrNo(settings.keyLights), changeSetting([](Settings& s, int) {
-			 s.keyLights = !s.keyLights;
-		 })},
-		{tr("Exit label"), {}, yesOrNo(settings.exitLabel), changeSetting([](Settings& s, int) {
-			 s.exitLabel = !s.exitLabel;
-		 })},
-		{tr("Guard labels"), {}, yesOrNo(settings.guardLabels), changeSetting([](Settings& s, int) {
-			 s.guardLabels = !s.guardLabels;
 		 })},
 		{tr("Ghost of your best run"), {}, yesOrNo(settings.showGhost), changeSetting([](Settings& s, int) {
 			 s.showGhost = !s.showGhost;
@@ -859,8 +846,9 @@ void App::drawScreen() {
 	case Screen::Arenas:
 		drawArenas();
 		break;
-	case Screen::Paused:
-		m_canvas.drawText(tr("Paused"), 48, middle, 120, palette::kText, Align::Center);
+	case Screen::Paused: {
+		const float top = isInCompany() ? 120 : 84; // a solas no hay nada escrito debajo, y salen más opciones
+		m_canvas.drawText(tr("Paused"), 48, middle, top, palette::kText, Align::Center);
 		if (isInCompany() && !isLeftAlone()) {
 			m_canvas.drawText(tr("The game goes on. Still playing: {}", listOthers()), 19, middle, 178, palette::kTextDim, Align::Center);
 		}
@@ -869,10 +857,11 @@ void App::drawScreen() {
 			m_menu.drawRows(m_canvas);
 			break;
 		}
-		m_menu.placeRows(middle, 206, 360, 616);
+		m_menu.placeRows(middle, top + 86, 360, 610);
 		m_menu.drawRows(m_canvas);
 		drawChallenges(620);
 		break;
+	}
 	case Screen::Options:
 		m_canvas.drawText(tr("Options"), 44, middle, 44, palette::kText, Align::Center);
 		placeSettings(124, 560);
@@ -889,6 +878,9 @@ void App::drawScreen() {
 		break;
 	case Screen::Sound:
 		drawSound();
+		break;
+	case Screen::Hud:
+		drawHudOptions();
 		break;
 	case Screen::FreeMaze:
 		m_canvas.drawText(tr("Random maze"), 44, middle, 34, palette::kText, Align::Center);

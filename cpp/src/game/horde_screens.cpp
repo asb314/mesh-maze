@@ -76,6 +76,7 @@ void App::buildHordePausedMenu() {
 		{tr("Restart"), [this] { restartSession(); }},
 		{tr("Finish here"), [this] { finishSession(); }},
 		recordingItem(),
+		photoItem(),
 		{tr("Options"), [this] { openAside(Screen::Options); }},
 		{tr("How to play"), [this] { openAside(Screen::Help); }},
 		{tr("Main menu"), [this] { openScreen(Screen::Title); }},

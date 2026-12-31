@@ -74,7 +74,7 @@ A few are [stairs or ramps](#stairs-and-ramps), which you just walk up and down.
 
 ### Changing the controls
 
-"Options" → "Controls" lists the seventeen things you can do, each with its key and its gamepad button. Choose one and press the new
+"Options" → "Controls" lists the eighteen things you can do, each with its key and its gamepad button. Choose one and press the new
 one: any key, a mouse button or, in the gamepad column, any button or trigger.
 
 - If the new one was already taken, the two are swapped, so nothing is ever left without a key.
@@ -87,13 +87,23 @@ one: any key, a mouse button or, in the gamepad column, any button or trigger.
 - "Usual controls" puts them all back.
 - "Crouch" and "Look closer", below the list, start as "hold". With "one press" you press once to start and again to stop. Jumping
   also makes you stand up.
+- "Vibration" shakes the gamepad when you shoot, when you are hurt and when something blows up nearby, if it can. Not with the keyboard, nor in a
+  recording.
 
 They are saved in `progress.txt`, only the ones you have changed: `key light G`, `button fire Pad a`. The rules are in
 `src/core/controls.cpp`; the screen, in `src/game/controls_screen.cpp`.
 
+### Crosshair
+
+"Options" → "On screen" has its size (small, normal, large or very large), its color (white, green, blue, yellow or pink) and its opacity, from
+25 to 100 %. Below, you see how it looks in the dark, in the light and when the shot would hit someone.
+
+It still turns red when it would hit and gray without ammunition, whatever its color. The one of the [precision rifle](#the-precision-rifle), when you
+look through it, does not change.
+
 ### Text size
 
-"Options" → "Text size": normal, large or very large.
+"Options" → "On screen" → "Text size": normal, large or very large.
 
 - **While you play**, everything on the screen grows, not only the letters: the clock, the hearts, the notices, the tools and the map. It grows as
   far as it fits: up to 1.3 times in a 16:9 window, 1.2 in a 16:10 one and nothing in a 4:3 one.
@@ -103,8 +113,8 @@ They are saved in `progress.txt`, only the ones you have changed: `key light G`,
 ### Levels and mazes
 
 As DOOM had episodes of nine maps, the mazes of the game are in levels of ten. Each maze has its name: `L3M06` is the sixth
-maze of level 3 (in Spanish, `N3L06`: nivel 3, laberinto 6). Levels 8 and 9 are [outdoors](#outdoors), and level
-10 has just begun: it has two, and the [hidden one](#the-secret-exit), which shows up when you find it.
+maze of level 3 (in Spanish, `N3L06`: nivel 3, laberinto 6). Levels 8 and 9 are [outdoors](#outdoors). After
+level 10 comes a [hidden maze](#the-secret-exit), which shows up when you find it.
 In the rest of this page, "level" also means just one of those mazes.
 
 "Choose level" shows one level at a time: `Page Up` and `Page Down` change it (on the gamepad, `LB` and `RB`), and so do the arrows
@@ -139,7 +149,7 @@ What you have seen is worked out in `src/core/discovery.cpp`, and the floors are
 ### Labels
 
 A label with an arrowhead can point at things, even if there are walls in between. There are two kinds, and both are off until you turn them on
-in "Options":
+in "Options" → "On screen":
 
 - **Exit label**, in gold: the exit or, if you have to get them first, the [idol](#the-idol-and-the-escape) or the nearest
   [person to rescue](#people-to-rescue).
@@ -392,6 +402,7 @@ While you watch one:
 | `←` `→` | D-pad | 10 seconds back or forward |
 | `↑` `↓` | D-pad | speed, from ¼ to 8 times |
 | `Tab`, `V` | `LB`, `X` | the map and the view of the walls, as when you play |
+| `C` | `Y` | stops it and opens the [photo mode](#photo-mode) |
 | `Esc` | `Start` | leaves |
 
 - A recording is not a [video](#videos): like the demos of DOOM, it holds the maze and what you did at each moment, and the game plays
@@ -422,6 +433,29 @@ and 60 frames per second, with the music, the voices and the noises.
 - Games played with other people are not recorded, so there is no video of them. For those, Windows can record the screen: `Win + Alt + R`.
 
 The file is written by `src/video/video_file.cpp`, with Media Foundation (H.264 and AAC); the screen is in `src/game/video_screens.cpp`.
+
+### Photo mode
+
+"Photo mode", in the pause menu, or `C` (`Y` on the gamepad) while you watch a [recording](#recordings). The run stops, and the camera
+comes out of your eyes: you can turn round and see yourself.
+
+| Keyboard and mouse | Gamepad | What it does |
+|---|---|---|
+| click | `RT` | takes the photo |
+| the keys you walk with, `Space` and `Shift` | stick, `A` and `B` | move the camera |
+| wheel, `Page Up` and `Page Down` | D-pad | closer or further |
+| `H` | `Y` | hides the help, or shows it |
+| `Tab` | `LB` | opens the folder of the photos |
+| `Esc` | `Start` | goes back |
+
+- The photo is a PNG as big as the window, without the clock, the hearts, the weapon in your hand or the help. The green trail and the ghost do not
+  come out either.
+- The photos go to the `Mesh Maze` folder, inside your Pictures folder, with the name of the maze and the date.
+- The camera does not go through walls. In the middle of a run it goes no further than a cell and a half from you, so that it is no use for looking
+  round corners; in a recording it goes wherever you want, as far as the doors let it.
+- Not when you play with other people: there the game does not stop. You can't take photos of someone falling either.
+
+The camera is in `src/core/photo_camera.cpp`; the screen, in `src/game/photo_screen.cpp`.
 
 ### Saved games
 
@@ -2229,7 +2263,7 @@ commands are in `src/base/script.h`. A script makes no noise and does not touch 
 
 - Progress and options are saved in `%APPDATA%\Mesh Maze\progress.txt`, as text. Deleting it starts from
   zero; your own levels, the ghosts and the recordings are separate, in the `levels`, `ghosts` and `recordings` folders next to it. With
-  `--data other/progress.txt`, everything goes to that folder, also the videos. The file used to be called `progreso.txt`: the
+  `--data other/progress.txt`, everything goes to that folder, also the videos and the photos. The file used to be called `progreso.txt`: the
   game renames it by itself when it opens.
 - The same seed gives the same maze as in the web version. A test guards this: if the generator changes, all
   the levels change. With guards or doors they do not match, because passages are opened and closed.

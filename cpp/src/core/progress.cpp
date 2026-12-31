@@ -151,6 +151,12 @@ double scaleOf(TextSize size) {
 	return kScales[static_cast<int>(size)];
 }
 
+double scaleOf(SightSize size) {
+	constexpr double kScales[] = {0.7, 1, 1.5, 2.2};
+	static_assert(std::size(kScales) == kSightSizeCount);
+	return kScales[static_cast<int>(size)];
+}
+
 int stepIn(std::span<const int> choices, int value, int step) {
 	const auto nearest = std::min_element(choices.begin(), choices.end(), [value](int one, int other) { return std::abs(one - value) < std::abs(other - value); });
 	const auto place = nearest - choices.begin() + step;
@@ -237,6 +243,9 @@ std::string Progress::toText() const {
 	text << "keylights " << settings.keyLights << '\n';
 	text << "exitlabel " << settings.exitLabel << '\n';
 	text << "guardlabels " << settings.guardLabels << '\n';
+	text << "sightsize " << static_cast<int>(settings.sightSize) << '\n';
+	text << "sightcolor " << static_cast<int>(settings.sightColor) << '\n';
+	text << "sightopacity " << settings.sightOpacity << '\n';
 	text << "view " << static_cast<int>(settings.view) << '\n';
 	text << "walltextures " << settings.wallTextures << '\n';
 	text << "cellgrid " << settings.cellGrid << '\n';
@@ -259,6 +268,7 @@ std::string Progress::toText() const {
 	text << "swapsticks " << settings.swapSticks << '\n';
 	text << "crouchtoggle " << settings.crouchToggle << '\n';
 	text << "aimtoggle " << settings.aimToggle << '\n';
+	text << "rumble " << settings.rumble << '\n';
 	text << settings.controls.toText();
 	text << "skill " << static_cast<int>(skill) << '\n';
 	text << "difficulty " << static_cast<int>(difficulty) << '\n';
@@ -422,6 +432,14 @@ Progress Progress::fromText(const std::string& text) {
 			settings.crouchToggle = value != 0;
 		} else if (name == "aimtoggle") {
 			settings.aimToggle = value != 0;
+		} else if (name == "rumble") {
+			settings.rumble = value != 0;
+		} else if (name == "sightsize") {
+			settings.sightSize = static_cast<SightSize>(std::clamp(value, 0, kSightSizeCount - 1));
+		} else if (name == "sightcolor") {
+			settings.sightColor = static_cast<SightColor>(std::clamp(value, 0, kSightColorCount - 1));
+		} else if (name == "sightopacity") {
+			settings.sightOpacity = std::clamp(value, kFaintestSight, 100);
 		} else if (name == "skill") {
 			progress.skill = value >= 0 && value < kSkillCount ? static_cast<Skill>(value) : Skill::Normal;
 		} else if (name == "difficulty") {
