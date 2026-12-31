@@ -51,6 +51,11 @@ constexpr double kBlastLight = 0.4;
 constexpr double kMuzzle = 0.3; // más cerca de los ojos que esto, no se dibuja lo que sale del arma
 constexpr double kBlastLightRange = 7;
 
+// ¿Queda ese punto demasiado lejos para dibujar lo que hay en él? En una maqueta, donde se ve todo a la vez, solo lo que se ha cortado.
+bool isFar(const Scene& scene, const Vec3& point, double range) {
+	return scene.cut ? point[1] > *scene.cut : length(point - scene.camera.eye) > range;
+}
+
 // Qué celdas se enseñan. En la partida, todas; en el mapa, las que se han visto.
 using CellFilter = std::function<bool(int cell)>;
 bool showEveryCell(int) {
@@ -448,7 +453,7 @@ void addPointer(Scene& scene, const Vec3& from, const Vec3& way, double time) {
 // Unas telas en los rincones del techo de una celda: avisan de que ahí hay un nido.
 void addWebs(Scene& scene, const Session& session, int cell) {
 	const Vec3 center = centerOf(session.layout().cellOf(cell));
-	if (length(center - scene.camera.eye) > kWebRange) {
+	if (isFar(scene, center, kWebRange)) {
 		return;
 	}
 	const Color3 color = scale(palette::kWeb, std::max(roomLightAt(session, center), 0.15));
@@ -482,7 +487,7 @@ void addTraps(Scene& scene, const Session& session, double blend) {
 	for (const Trap& trap : session.traps()) {
 		Vec3 wall = centerOf(session.layout().cellOf(trap.cell));
 		wall[axisOf(trap.direction)] -= 0.5 * signOf(trap.direction);
-		if (length(wall - scene.camera.eye) > kTrapRange) {
+		if (isFar(scene, wall, kTrapRange)) {
 			continue;
 		}
 		const double light = lightAt(scene, session, trap.cell, wall);
@@ -812,7 +817,7 @@ void addLadders(Scene& scene, const Session& session, double range) {
 		const double y = cell[1];
 		const double left = cell[2] + 0.54;
 		const double right = cell[2] + 0.82;
-		if (length(Vec3{x, y + 0.5, (left + right) / 2} - scene.camera.eye) > range) {
+		if (isFar(scene, {x, y + 0.5, (left + right) / 2}, range)) {
 			continue;
 		}
 		const auto colorAt = [&](double from) {
@@ -834,7 +839,7 @@ void addStairEdges(Scene& scene, const Session& session, double range) {
 	const Maze& maze = session.layout();
 	for (int index = 0; index < maze.cellCount() && !maze.stairs.empty(); ++index) {
 		const int way = maze.stairAt(index);
-		if (way < 0 || length(centerOf(maze.cellOf(index)) - scene.camera.eye) > range) {
+		if (way < 0 || isFar(scene, centerOf(maze.cellOf(index)), range)) {
 			continue;
 		}
 		Vec3 ahead = {0, 0, 0};
@@ -859,7 +864,7 @@ void addStairEdges(Scene& scene, const Session& session, double range) {
 void addRaiseEdges(Scene& scene, const Session& session, double range) {
 	const Maze& maze = session.walls();
 	for (int index = 0; index < maze.cellCount() && !maze.raises.empty(); ++index) {
-		if (maze.raiseAt(index) == 0 || length(centerOf(maze.cellOf(index)) - scene.camera.eye) > range) {
+		if (maze.raiseAt(index) == 0 || isFar(scene, centerOf(maze.cellOf(index)), range)) {
 			continue;
 		}
 		for (const int side : {East, West, South, North}) {
@@ -882,7 +887,7 @@ void addCameras(Scene& scene, const Session& session, double range, double time)
 	constexpr double kLane = 0.24;	  // y del medio del pasillo a cada fila
 	for (const SecurityCamera& camera : session.cameras()) {
 		const Vec3& center = camera.position();
-		if (length(center - scene.camera.eye) > range) {
+		if (isFar(scene, center, range)) {
 			continue;
 		}
 		const double light = std::clamp(lightAt(scene, session, camera.cell(), center), 0.15, 1.0);
@@ -926,7 +931,7 @@ void addLooseLamps(Scene& scene, const Session& session) {
 	const Maze& walls = session.walls();
 	for (const int cell : session.looseLamps()) {
 		const Vec3 center = centerOf(walls.cellOf(cell));
-		if (length(center - scene.camera.eye) > kLooseRange) {
+		if (isFar(scene, center, kLooseRange)) {
 			continue;
 		}
 		int ways = 0;
@@ -985,7 +990,7 @@ void addCables(Scene& scene, const Session& session, double range) {
 	const Maze& maze = session.layout();
 	for (const Cable& cable : session.cables()) {
 		const Vec3 center = centerOf(maze.cellOf(cable.cell));
-		if (length(center - scene.camera.eye) > range + (cable.reach.size() > 1 ? 4 : 0)) {
+		if (isFar(scene, center, range + (cable.reach.size() > 1 ? 4 : 0))) {
 			continue;
 		}
 		const double time = cable.time;
@@ -1085,7 +1090,7 @@ void addCrushers(Scene& scene, const Session& session, double range, double time
 	const Maze& maze = session.layout();
 	for (const Crusher& crusher : session.crushers()) {
 		const Vec3 floor = centerOf(maze.cellOf(crusher.cell)) - Vec3{0, 0.5, 0};
-		if (length(floor + Vec3{0, 0.5, 0} - scene.camera.eye) > range) {
+		if (isFar(scene, floor + Vec3{0, 0.5, 0}, range)) {
 			continue;
 		}
 		const double shake = crusher.isShaking() ? 0.012 * std::sin(70 * time) - 0.02 : 0;
@@ -1137,7 +1142,7 @@ void addLifts(Scene& scene, const Session& session, double range) {
 	for (const Lift& lift : session.lifts()) {
 		const Cell cell = maze.cellOf(lift.cell);
 		const Vec3 base = {cell[0] + kHatchCenter, static_cast<double>(cell[1]), cell[2] + kHatchCenter};
-		if (length(base + Vec3{0, 0.5, 0} - scene.camera.eye) > range) {
+		if (isFar(scene, base + Vec3{0, 0.5, 0}, range)) {
 			continue;
 		}
 		const double half = (kHatchTo - kHatchFrom) / 2 - 0.01;
@@ -1276,7 +1281,7 @@ void addRafts(Scene& scene, const Session& session, double range) {
 void addSparks(Scene& scene, const Session& session, double time) {
 	for (int cell = 0; cell < session.layout().cellCount(); ++cell) {
 		const Vec3 floor = centerOf(session.layout().cellOf(cell)) - Vec3{0, 0.5, 0};
-		if (!session.now().burning[cell] || length(floor - scene.camera.eye) > kSparkRange) {
+		if (!session.now().burning[cell] || isFar(scene, floor, kSparkRange)) {
 			continue;
 		}
 		for (int spark = 0; spark < 9; ++spark) {
@@ -1329,7 +1334,7 @@ void addWindmills(Scene& scene, const Session& session, double time) {
 // La nieve que cae alrededor de los ojos, solo donde hay cielo encima. Cada copo cae siempre por el mismo sitio y vuelve a salir por arriba; al
 // andar, el que se queda atrás aparece por delante.
 void addSnowfall(Scene& scene, const Session& session, double time) {
-	if (session.blueprint().land != Land::Snow || !scene.hasOutdoors) {
+	if (session.blueprint().land != Land::Snow || !scene.hasOutdoors || scene.cut) { // cae alrededor de quien mira
 		return;
 	}
 	constexpr int kFlakes = 700;
@@ -1364,7 +1369,7 @@ void addBubbles(Scene& scene, const Session& session, double time) {
 	for (int cell = 0; cell < session.layout().cellCount(); ++cell) {
 		const Water water = session.now().waters[cell];
 		const Vec3 floor = centerOf(session.layout().cellOf(cell)) - Vec3{0, 0.5, 0};
-		if (water == Water::None || water == Water::Pond || length(floor - scene.camera.eye) > kSparkRange) {
+		if (water == Water::None || water == Water::Pond || isFar(scene, floor, kSparkRange)) {
 			continue;
 		}
 		if (water == Water::ToxicPond) {
@@ -1409,7 +1414,7 @@ void addCurrents(Scene& scene, const Session& session, double time) {
 	for (int cell = 0; cell < session.layout().cellCount(); ++cell) {
 		const int direction = plan.currents[cell];
 		const Vec3 center = centerOf(session.layout().cellOf(cell));
-		if (direction < 0 || length(center - scene.camera.eye) > kSparkRange) {
+		if (direction < 0 || isFar(scene, center, kSparkRange)) {
 			continue;
 		}
 		const int axis = axisOf(direction);
@@ -1446,7 +1451,7 @@ void addTorches(Scene& scene, const Session& session, double time) {
 		flame[axis] += signOf(prop.wall) * (0.5 - kTorchOut);
 		flame[axis == 0 ? 2 : 0] += placeAlong(session.layout(), prop);
 		flame = session.layout().isBentWall(prop.cell, prop.wall) ? session.layout().pointOnWall(prop.cell, prop.wall, placeAlong(session.layout(), prop), kSconceHeight, kTorchOut) : flame;
-		if (length(flame - scene.camera.eye) > kSparkRange) {
+		if (isFar(scene, flame, kSparkRange)) {
 			continue;
 		}
 		for (int spark = 0; spark < 7; ++spark) {
@@ -1462,7 +1467,7 @@ void addTorches(Scene& scene, const Session& session, double time) {
 void addFountains(Scene& scene, const Session& session, double time) {
 	for (const Item& item : session.items()) {
 		const Vec3 center = centerOf(session.layout().cellOf(item.cell));
-		if (item.kind != ItemKind::Fountain || length(center - scene.camera.eye) > kSparkRange) {
+		if (item.kind != ItemKind::Fountain || isFar(scene, center, kSparkRange)) {
 			continue;
 		}
 		const int wall = wallOfFountain(session.blueprint(), item.cell);
@@ -1760,7 +1765,7 @@ void addMirrors(Scene& scene, const Session& session) {
 	const Vec3& eye = scene.camera.eye;
 	const auto add = [&](Mirror mirror, int cell) {
 		const double range = length(mirror.center - eye);
-		if (range > kMirrorRange || distanceTo(mirror, eye) <= 0) {
+		if (isFar(scene, mirror.center, kMirrorRange) || distanceTo(mirror, eye) <= 0) {
 			return;
 		}
 		mirror.light = brightnessAt(session, cell);
@@ -1985,7 +1990,41 @@ void addGhost(Scene& scene, const Session& session, const Stance& stance) {
 	}
 }
 
+// En la maqueta: el canto de las paredes que se han cortado y, donde no se puede estar, la roca.
+void addCutWalls(Scene& scene, const Session& session) {
+	const Maze& maze = session.walls();
+	const int floor = static_cast<int>(*scene.cut);
+	const double height = *scene.cut - 0.004; // justo por debajo, para que no se corte también
+	const auto isRock = [&](int cell) { return cell < 0 || isSolidRock(session, cell); };
+	for (int z = 0; z < maze.size[2]; ++z) {
+		for (int x = 0; x < maze.size[0]; ++x) {
+			const int cell = maze.indexOf({x, floor, z});
+			for (const auto& [right, down] : {std::pair{0, 0}, {1, 0}, {1, 1}, {0, 0}, {1, 1}, {0, 1}}) { // dos triángulos
+				if (isRock(cell)) {
+					const Vec3 corner = maze.cornerAt(x + right, z + down);
+					const Color3& color = palette::kCutRock;
+					scene.solids.insert(scene.solids.end(), {static_cast<float>(corner[0]), static_cast<float>(*scene.cut - 0.012), static_cast<float>(corner[2]), color[0], color[1], color[2]});
+				}
+			}
+			for (const int direction : kSideWays) {
+				const int next = maze.neighborOf(cell, direction);
+				const bool isRepeated = next >= 0 && signOf(direction) < 0; // ya la ha puesto la celda de al lado
+				const bool isOpen = session.layout().hasLink(cell, direction) || maze.hasLowWall(cell, direction) || maze.hasAir(cell, direction) || maze.opensHall(cell, direction);
+				if (!isRepeated && !isOpen && !(isRock(cell) && isRock(next))) {
+					WallLine line = maze.lineOf(cell, direction);
+					line.from[1] = line.to[1] = height;
+					scene.addLine(line.from, line.to, palette::kCutWall, 2.5);
+				}
+			}
+		}
+	}
+}
+
 } // namespace
+
+bool isSolidRock(const Session& session, int cell) {
+	return !session.layout().isInUse(cell) && !session.layout().isHall(cell) && !session.isOutdoors(cell);
+}
 
 Scene buildPlayScene(
 	const Session& session,
@@ -1995,10 +2034,12 @@ Scene buildPlayScene(
 	double blend,
 	double time,
 	const std::optional<Stance>& ghost,
-	const std::optional<Camera>& outside
+	const std::optional<Camera>& outside,
+	const std::optional<double>& cut
 ) {
 	const Maze& maze = session.maze();
 	Scene scene;
+	scene.cut = cut;
 	scene.hasReflections = hasReflections;
 	scene.camera = {session.positionAt(blend), session.look()};
 	if (const double rise = session.waterRise(session.currentCell()); rise > 0 && session.isWading()) { // agachado, la cabeza fuera del agua
@@ -2096,6 +2137,14 @@ Scene buildPlayScene(
 		addRafts(scene, session, kLadderRange); // a través de la malla también: solo está en el suelo
 	}
 	lightOutdoors(scene, session);
+	if (cut) {
+		addCutWalls(scene, session);
+		std::erase_if(scene.panes, [](const Scene::Pane& pane) { return pane.isOutside; });
+		scene.nightVision = std::max(scene.nightVision, 0.4); // que lo que está a oscuras también se vea
+		scene.scope = 1.25; // y que lo que está lejos no se apague nada
+		scene.fade = 0.02;
+		scene.mirrorPlane = {0, -1, 0, static_cast<float>(*cut)}; // la niebla empieza por debajo del corte
+	}
 	return scene;
 }
 

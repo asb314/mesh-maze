@@ -36,6 +36,19 @@ Matrix viewProjectionOf(const Camera& camera, double aspect) {
 	return matrix;
 }
 
+void clipAt(Matrix& matrix, const Camera& camera, double aspect, int axis, int side, double place) {
+	// Se cambia la fila de la profundidad. Hace falta saber cuánto se alejan del plano los puntos del fondo de la vista: el que más, en una
+	// de sus esquinas.
+	const Basis basis = axesOf(camera);
+	const double tall = halfViewOf(camera);
+	const double deepest = kFar * (side * basis.forward[axis] + std::abs(basis.right[axis]) * tall * aspect + std::abs(basis.up[axis]) * tall) + side * (camera.eye[axis] - place);
+	const double scale = 2 * kFar / std::max(deepest, 1e-3);
+	for (int column = 0; column < 4; ++column) {
+		const double plane = column == 3 ? -side * place : column == axis ? side : 0;
+		matrix[column * 4 + 2] = static_cast<float>(scale * plane - matrix[column * 4 + 3]);
+	}
+}
+
 Vec3 projectPoint(const Matrix& viewProjection, const Vec3& point) {
 	const auto project = [&](int row) {
 		return viewProjection[row] * point[0] + viewProjection[row + 4] * point[1] + viewProjection[row + 8] * point[2] + viewProjection[row + 12];

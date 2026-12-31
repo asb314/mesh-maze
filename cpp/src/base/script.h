@@ -14,7 +14,7 @@ namespace meshmaze {
 //     hold W 0.8        la mantiene 0,8 segundos
 //     turn 90 -20       gira la vista esos grados (derecha y arriba)
 //     move 640 300      mueve el ratón a ese punto de la ventana
-//     click 640 300     y pincha; con «right» al final, con el botón derecho
+//     click 640 300     y pincha; con «right» al final, con el botón derecho, y con «middle», con el de en medio
 //     press left        pulsa un botón del ratón sin soltarlo, donde esté el ratón
 //     release left      y lo suelta
 //     wheel 1           gira la rueda

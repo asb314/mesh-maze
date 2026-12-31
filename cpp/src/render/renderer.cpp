@@ -622,7 +622,7 @@ void Renderer::drawFigures(const Scene& scene, const Matrix& matrix, bool isOnFa
 	std::vector<const Figure*> figures;
 	const auto distanceTo = [&](const Figure* figure) { return isOnFace ? 0 : length(figure->stance.position - scene.camera.eye); };
 	for (const Figure& figure : scene.figures) {
-		if (figure.isOnFace == isOnFace && distanceTo(&figure) < kFigureRange) {
+		if (figure.isOnFace == isOnFace && (scene.cut || distanceTo(&figure) < kFigureRange)) {
 			figures.push_back(&figure);
 		}
 	}
@@ -881,7 +881,11 @@ void Renderer::draw(const Scene& scene, const Viewport& place, float lineScale) 
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	glScissor(left, bottom, width, height); // nada se sale del trozo
 	glEnable(GL_SCISSOR_TEST);
-	const Matrix matrix = viewProjectionOf(scene.camera, static_cast<double>(width) / height);
+	const double aspect = static_cast<double>(width) / height;
+	Matrix matrix = viewProjectionOf(scene.camera, aspect);
+	if (scene.cut && scene.camera.eye[1] > *scene.cut) {
+		clipAt(matrix, scene.camera, aspect, 1, -1, *scene.cut);
+	}
 	const Matrix plainMatrix = plainMatrixOf(scene.camera, view);
 	drawWorld(scene, matrix, view, lineScale, reflections);
 	if (!scene.front.empty()) {

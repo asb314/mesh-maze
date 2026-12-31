@@ -717,9 +717,10 @@ editor makes no noise, except inside the level or with the tool for sounds, and 
 While you edit, a copy is saved on its own every ten seconds, next to your progress (`autosave-1.txt`). If the editor or the computer goes down, the
 next time you open the editor it offers to recover the level. The copy goes away when you save or close. It is in `src/editor/autosave.cpp`.
 
-In the middle is the plan of one floor and, on the right, the whole level in 3D; `Tab` swaps them. Editing
-works the same in both: in 3D you click on the dot of each cell. A new level has three floors; with only one,
-the maze is 2D.
+In the middle is the plan of one floor and, on the right, the level in 3D; `Tab` swaps them. The 3D is a model of the level as it will
+look, cut just below the ceiling of the floor on the plan, and it changes as you draw. Every tool works on it as on the plan: you click
+on the floor, next to a wall or on the rock. `V` changes it for the whole level in lines, with all its floors, where you click on the
+dot of each cell. A new level has three floors; with only one, the maze is 2D.
 
 | Key | Tool | Left button | Right button |
 |---|---|---|---|
@@ -759,8 +760,9 @@ Pressing the key of the current tool again goes to its next option: the next wal
   the player carries one from the start.
 - **Floors**: the wheel, `Page Up` and `Page Down`, or the numbers on the left. If you change floor while
   dragging a corridor, the corridor goes up or down.
-- **3D**: dragging the background turns it and the wheel zooms. The floor shown on the plan is bright and
-  the others are dimmed.
+- **3D**: dragging with the middle button turns it and, with `Shift`, moves it; dragging the background with the left one turns it too. The
+  arrows turn it, `W` `A` `S` `D` move it, the wheel zooms and `Home` puts it back as it was. In the model, low and shaped ceilings are left
+  out, because they would hide what is below. In lines, the floor shown on the plan is bright and the others are dimmed.
 - **Way out**: the "Way out · 32 steps" button draws it, passing by any keys it needs and anyone to rescue. You can see at a
   glance whether the crystals are off the path and the guards are on it.
 - **Test**: `F5` plays the level from the start and `F6`, from the cell under the mouse. `F7` flies through it by itself, with
@@ -768,11 +770,11 @@ Pressing the key of the current tool again goes to its next option: the next wal
   also leave it open and go on editing in the other window. A test doesn't count for your progress. It starts in the
   [difficulty](#difficulty) of the main menu; to try another one, press `Esc`.
 - **From inside**: `F8` puts you in the cell under the mouse, to [edit it from there](#editing-from-inside).
-- **Problems**: the bottom line says whether the level can be finished and what is missing or left over. `F3` lists every problem on the right:
-  a click takes you to it and, when something just has to go, "Remove" takes it away.
+- **Problems**: the bottom line says whether the level can be finished and what is missing or left over. Click on it to see where. `F3` lists
+  every problem on the right: a click takes you to it and, when something just has to go, "Remove" takes it away. An unfinished level can be
+  saved, but not played.
 - **Find**: below the problems, the same list has everything there is in the level: doors, keys, guards, crystals... A click takes you to the
   first one, and another click, to the next.
-  Click on it to see where. An unfinished level can be saved, but not played.
 - `Ctrl+Z` and `Ctrl+Y` undo and redo up to 200 steps.
 - "Random passages" makes a new maze without touching the rest: a good starting point.
 

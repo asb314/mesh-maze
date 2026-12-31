@@ -79,7 +79,7 @@ std::string habitsPathOf(const std::string& progressPath) {
 
 // Una por línea, como «window 1280 720». La primera vez, las del juego.
 void EditorApp::readHabits() {
-	m_habits = {{m_settings.windowWidth, m_settings.windowHeight}, false, m_settings.view};
+	m_habits = {{m_settings.windowWidth, m_settings.windowHeight}, false, m_settings.view, true};
 	if (m_progressPath.empty()) {
 		return;
 	}
@@ -93,6 +93,8 @@ void EditorApp::readHabits() {
 			m_habits.isFullscreen = value != 0;
 		} else if (word == "view" && words >> value) {
 			m_habits.view = static_cast<WallView>(std::clamp(value, 0, kWallViewCount - 1));
+		} else if (word == "model" && words >> value) {
+			m_habits.hasModel = value != 0;
 		}
 	}
 	m_habits.size = {std::max(m_habits.size.width, 960), std::max(m_habits.size.height, 540)};
@@ -110,7 +112,8 @@ void EditorApp::finish() {
 	m_habits.size = readWindowSize(m_window).value_or(m_habits.size);
 	if (!m_progressPath.empty()) {
 		std::ostringstream text;
-		text << "window " << m_habits.size.width << ' ' << m_habits.size.height << "\nfullscreen " << m_habits.isFullscreen << "\nview " << static_cast<int>(m_habits.view) << '\n';
+		text << "window " << m_habits.size.width << ' ' << m_habits.size.height << "\nfullscreen " << m_habits.isFullscreen << "\nview " << static_cast<int>(m_habits.view)
+			 << "\nmodel " << m_screen->isModel() << '\n';
 		saveText(habitsPathOf(m_progressPath), text.str());
 	}
 }
@@ -121,7 +124,9 @@ void EditorApp::finish() {
 
 void EditorApp::open(const Blueprint& blueprint, const std::string& path) {
 	const std::optional<Blueprint> copied = m_screen ? m_screen->copiedBlock() : std::nullopt; // se puede pegar en otro nivel
+	const bool isModel = m_screen ? m_screen->isModel() : m_habits.hasModel;
 	m_screen = std::make_unique<EditorScreen>(blueprint, path, copied);
+	m_screen->setModel(isModel);
 	m_raisedRevision = -1;
 	m_autosave.clear();
 	m_copiedRevision = m_screen->revision();
@@ -383,7 +388,10 @@ void EditorApp::handleMouse(const SDL_Event& event) {
 	} else if (event.type == SDL_EVENT_MOUSE_MOTION) {
 		const auto [x, y] = m_frame.toCanvas(m_window, event.motion.x, event.motion.y);
 		m_screen->moveMouse(x, y);
-	} else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button != SDL_BUTTON_MIDDLE) {
+	} else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_MIDDLE) {
+		const auto [x, y] = m_frame.toCanvas(m_window, event.button.x, event.button.y);
+		m_screen->grabView(x, y, isShiftHeld());
+	} else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
 		const auto [x, y] = m_frame.toCanvas(m_window, event.button.x, event.button.y);
 		m_screen->pressMouse(x, y, event.button.button == SDL_BUTTON_RIGHT);
 	} else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
@@ -462,6 +470,9 @@ void EditorApp::update(double seconds) {
 		const Look turn = readKeyTurn(m_held, m_settings.controls, seconds);
 		m_screen->turnInside(turn.yaw, turn.pitch);
 		m_screen->moveInside(isCtrlHeld() ? PlayerInput{} : readMove(m_held, m_settings.controls), seconds); // con Control, las letras son órdenes
+	} else if (!m_screen->isInside() && !m_screen->isTyping() && !isAsking() && !isCtrlHeld()) {
+		const auto between = [&](const char* less, const char* more) { return static_cast<double>(m_held.contains(more)) - static_cast<double>(m_held.contains(less)); };
+		m_screen->handleView({between("Left", "Right"), between("Up", "Down")}, between("A", "D"), between("S", "W"), seconds);
 	}
 	saveCopy(false);
 	updateSounds();
@@ -494,9 +505,10 @@ void EditorApp::draw() {
 	const Rect& rect = m_screen->viewRect();
 	const auto toPixels = [&](float units) { return static_cast<int>(std::lround(units * scale)); };
 	const Viewport view = {toPixels(rect.x), m_frame.band + m_frame.height - toPixels(rect.y + rect.h), toPixels(rect.w), toPixels(rect.h)};
-	if (m_screen->isInside() && m_raisedRevision != m_screen->revision()) { // el plano no las usa
-		raiseWalls(m_renderer, m_screen->preview());
+	if (const Session* const walls = m_screen->shownWalls(); walls && (m_raisedRevision != m_screen->revision() || m_isRaisedInside != m_screen->isInside())) {
+		raiseWalls(m_renderer, *walls);
 		m_raisedRevision = m_screen->revision();
+		m_isRaisedInside = m_screen->isInside();
 	}
 	Settings settings = m_settings;
 	settings.view = m_habits.view;

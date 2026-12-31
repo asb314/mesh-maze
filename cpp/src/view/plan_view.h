@@ -69,10 +69,11 @@ public:
 	// Lo mismo, con el punto exacto. Vale también un poco más allá del borde.
 	Spot pointAt(float x, float y, const Maze& maze, int floor) const;
 
+	std::array<float, 2> placeOf(const Vec3& point) const; // dónde cae en la pantalla un punto, que va en celdas
+
 	void draw(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
 
 private:
-	std::array<float, 2> placeOf(const Vec3& point) const; // dónde cae en la pantalla un punto, que va en celdas
 	void fillCell(Canvas& canvas, const Maze& maze, const Cell& cell, const Rgba& color) const; // entera, sea recta o torcida
 	void fillWall(Canvas& canvas, const Maze& maze, const Cell& cell, int direction, float length, float thickness, const Rgba& color) const;
 	void bendCell(Canvas& canvas, const Maze& maze, const Cell& cell) const; // lo que se dibuje después se tuerce como ella

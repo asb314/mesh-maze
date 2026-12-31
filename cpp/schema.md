@@ -175,7 +175,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 
 | Fichero | Qué hay |
 |---|---|
-| `camera.h` | `Camera`: desde dónde se mira y cuánto se inclina, y en qué punto de la pantalla cae cada cosa (`viewProjectionOf`) |
+| `camera.h` | `Camera`: desde dónde se mira y cuánto se inclina, y en qué punto de la pantalla cae cada cosa (`viewProjectionOf`); `clipAt` corta lo que se dibuja por un plano, para los reflejos y la maqueta |
 | `reflection.h` | los reflejos: dónde está cada espejo y cada charco (`Mirror`), la cámara al otro lado (`reflectedViewProjection`) y cuáles se dibujan (`listReflections`) |
 | `shaders.h` | los programas de la tarjeta gráfica (GLSL) |
 | `renderer.h` | `Scene`, lo que hay que dibujar, y `Renderer`, que lo dibuja en 3D: primero en una imagen aparte, según `DrawQuality`, y luego en la ventana |
@@ -214,7 +214,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 
 | Fichero | Qué hay |
 |---|---|
-| `scene_builder.h` | convierte la partida en una `Scene`, desde los ojos de quien juega, con una cámara suelta (el modo foto) o como mapa |
+| `scene_builder.h` | convierte la partida en una `Scene`, desde los ojos de quien juega, con una cámara suelta (el modo foto), como maqueta cortada por una planta (la del editor, con `Scene::cut`) o como mapa |
 | `world_setup.h` | lo que se le da a `Renderer` antes de dibujar: la calidad de los ajustes (`drawQualityOf`), las paredes (`raiseWalls`) y los objetos (`showProps`) |
 | `plan_view.h` | `PlanView`: el plano de una planta, y qué celda hay bajo el ratón; lo usan el editor y el mapa |
 | `icons.h` | los dibujos pequeños de las llaves y de lo que se recoge, para el marcador, el plano y el editor |
@@ -292,7 +292,11 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
   `mesh_maze --test test.txt` (`App::startTest`). Mientras se prueba no se guarda el progreso, solo los ajustes (`App::save`), porque puede haber otro
   juego abierto. El juego abre el editor con la ruta del nivel (`App::openEditor`) y, al volver a su ventana, mira otra vez la carpeta.
 - Los ajustes son los del juego: `EditorApp` los lee de su progreso al empezar y cada vez que se vuelve a su ventana. Lo que es solo suyo (la medida de la
-  ventana y la vista de las paredes) va en `editor.txt`.
+  ventana, la vista de las paredes y si el 3D es una maqueta) va en `editor.txt`.
+- El 3D de fuera es una maqueta (`EditorScreen::buildModel`) o solo líneas (`buildLines`). La maqueta es la escena del juego vista desde arriba:
+  `Scene::cut` es la altura por la que se corta, y `isFar`, en `scene_builder.cpp`, deja de mirar la distancia. Sale de otra `Session`, `m_model`, sin los
+  techos que bajan (`withoutCeilings`), porque taparían lo de debajo; `addCutWalls` dibuja el canto de las paredes y tapa la roca. Para saber
+  qué se señala, `spotOnModel` lleva la mirada hasta el suelo, o hasta lo alto de la roca, y pregunta al plano.
 - `EditorScreen` pasa del ratón a un `Spot` (una celda o uno de sus lados), en el plano o en el 3D, y se lo da
   a `Editor` como un trazo: `press`, `drag` y `release`. `Editor` no sabe de ventanas; por eso se prueba solo.
 - Para deshacer se guarda el plano entero antes de cada trazo. Ocupa unos pocos kilobytes.

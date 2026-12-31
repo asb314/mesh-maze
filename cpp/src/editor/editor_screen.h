@@ -36,6 +36,7 @@ public:
 	void handleKey(SDL_Scancode key, bool isCtrl, bool isShift);
 	void handleText(const std::string& text);
 	void pressMouse(float x, float y, bool isRight);
+	void grabView(float x, float y, bool isMoving); // con el botón de en medio, desde cualquier sitio: gira el 3D o lo lleva a un lado
 	void moveMouse(float x, float y);
 	void releaseMouse();
 	// Termina el trazo y da por bueno el texto a medias. Antes de guardar, de probar o de dejar el nivel.
@@ -49,6 +50,14 @@ public:
 	void moveInside(const PlayerInput& input, double seconds);
 	int revision() const { return m_editor.revision(); }
 	const Session& preview() const { return *m_preview; } // el nivel tal como está, sin empezar a jugarlo
+
+	// Lo mismo con el teclado: cuánto se gira y hacia dónde se va, de -1 a 1.
+	void handleView(const Look& turn, double right, double forward, double seconds);
+	// El 3D del nivel puede ser una maqueta, con sus paredes y sus cosas, cortada por la planta del plano; o solo líneas.
+	bool isModel() const { return m_isModel; }
+	void setModel(bool isModel);
+	// El laberinto cuyas paredes hay que levantar para dibujar lo que se ve ahora, o nullptr si no hacen falta.
+	const Session* shownWalls() const { return m_isInside ? m_preview.get() : m_isModel ? m_model.get() : nullptr; }
 
 	// Lo que se oye: dentro, lo que haya donde se está; en el plano, solo con la herramienta de los sonidos.
 	Tune tune() const;
@@ -120,6 +129,11 @@ private:
 	int cellInside() const;
 	Spot spotInside(bool isErasing) const;
 	Scene buildInside(double time, const Settings& settings) const;
+	Scene buildModel(double time) const;
+	Scene buildLines(double time) const;
+	void markEdits(Scene& scene) const;
+	void markHover(Scene& scene) const;
+	void markTrail(Scene& scene, const std::vector<int>& cells, const Color3& color) const;
 	void markUnfinished(Scene& scene) const;
 	void markSounds(Scene& scene) const;
 	void markSigns(Scene& scene) const;
@@ -136,6 +150,13 @@ private:
 	bool click(const Spot& spot);
 	void finishTyping(bool isKept);
 	Camera viewCamera() const;
+	double viewDistance() const;
+	double cutHeight() const { return m_floor + 0.96; } // por dónde se corta la maqueta: justo por debajo del techo
+	void turnView(double yaw, double pitch);
+	void slideView(double right, double forward);
+	void resetView();
+	bool isRockOnModel(int cell) const;
+	Spot spotOnModel(float x, float y) const;
 	Spot spotAt(float x, float y) const;
 	int pickCell(float x, float y) const;
 	void refresh();
@@ -157,6 +178,7 @@ private:
 	// Lo que se calcula a partir del plano. Se rehace cuando cambia.
 	int m_revision = -1;
 	std::unique_ptr<Session> m_preview;
+	std::unique_ptr<Session> m_model; // el mismo nivel, sin los techos que taparían la maqueta; vacío si no se enseña
 	std::vector<Problem> m_problems;
 	std::vector<int> m_wayOut; // vacío si no se puede terminar
 	std::vector<Content> m_contents;
@@ -166,12 +188,15 @@ private:
 
 	int m_floor = 0;
 	bool m_isViewLarge = false; // el 3D en medio y el plano a la derecha
-	Look m_look = {0.55, -0.6};
+	bool m_isModel = true;
+	Look m_look = {};
 	double m_zoom = 1;
+	Vec3 m_slide = {0, 0, 0}; // lo que se ha llevado a un lado, desde el centro
 	bool m_isWayShown = false;	// se enseña el camino a la salida
 	bool m_isListOpen = false;	// a la derecha, los fallos y lo que hay, en vez de los ajustes
 	int m_listFirst = 0;		// por qué fila se ha bajado
-	bool m_isTurning = false; // se arrastra el 3D para girarlo
+	enum class Grab { None, Turn, Slide };
+	Grab m_grab = Grab::None; // qué se hace con el 3D al mover el ratón
 	bool m_isHelpOpen = false; // la hoja de ayuda, encima de todo (help_sheet.h)
 	bool m_isInside = false;
 	Vec3 m_eye = {0, 0, 0};	  // dentro, desde dónde se mira

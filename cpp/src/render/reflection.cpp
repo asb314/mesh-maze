@@ -133,16 +133,7 @@ Matrix reflectedViewProjection(const Mirror& mirror, const Camera& camera, doubl
 	for (int column = 0; column < 4; ++column) {
 		matrix[column * 4 + flipped] *= -1;
 	}
-	// La fila de la profundidad se cambia para que lo más cercano que se dibuja sea el propio espejo. Hace falta saber cuánto se
-	// alejan de él los puntos del fondo de la vista: el que más, en una de sus esquinas.
-	const Basis basis = axesOf(other);
-	const double tall = halfViewOf(camera);
-	const double deepest = kFar * (mirror.side * basis.forward[mirror.axis] + std::abs(basis.right[mirror.axis]) * tall * aspect + std::abs(basis.up[mirror.axis]) * tall) + distanceTo(mirror, other.eye);
-	const double scale = 2 * kFar / std::max(deepest, 1e-3);
-	for (int column = 0; column < 4; ++column) {
-		const double plane = column == 3 ? -mirror.side * mirror.center[mirror.axis] : column == mirror.axis ? mirror.side : 0;
-		matrix[column * 4 + 2] = static_cast<float>(scale * plane - matrix[column * 4 + 3]);
-	}
+	clipAt(matrix, other, aspect, mirror.axis, mirror.side, mirror.center[mirror.axis]);
 	return matrix;
 }
 

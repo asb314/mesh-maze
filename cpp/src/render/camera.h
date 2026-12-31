@@ -31,6 +31,10 @@ using Matrix = std::array<float, 16>;
 // respecto a lo alta.
 Matrix viewProjectionOf(const Camera& camera, double aspect);
 
+// La cambia para que lo más cercano que se dibuje sea ese plano: de lo que hay en esa cámara, solo lo que queda al lado `side` (1 o -1) de
+// `place`, en ese eje. La cámara tiene que estar al otro lado.
+void clipAt(Matrix& matrix, const Camera& camera, double aspect, int axis, int side, double place);
+
 // En qué punto de la pantalla cae un punto del laberinto: x e y, de -1 a 1, y la distancia hacia delante,
 // que es negativa si está detrás de la cámara.
 Vec3 projectPoint(const Matrix& viewProjection, const Vec3& point);

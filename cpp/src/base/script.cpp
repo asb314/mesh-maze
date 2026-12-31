@@ -22,7 +22,7 @@ void pushKey(SDL_Scancode key, bool isDown) {
 void pushMouseButton(const std::string& name, bool isDown, float x, float y) {
 	SDL_Event event{};
 	event.type = isDown ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
-	event.button.button = name == "right" ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
+	event.button.button = name == "right" ? SDL_BUTTON_RIGHT : name == "middle" ? SDL_BUTTON_MIDDLE : SDL_BUTTON_LEFT;
 	event.button.down = isDown;
 	event.button.x = x;
 	event.button.y = y;
