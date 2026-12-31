@@ -1,11 +1,9 @@
 #include "render/texture_maker.h"
 
-#include "core/random.h"
-#include "core/vec3.h"
+#include "render/room_textures.h"
 
 #include <algorithm>
 #include <cmath>
-#include <functional>
 #include <iterator>
 #include <limits>
 #include <numbers>
@@ -13,93 +11,9 @@
 
 namespace meshmaze {
 
+using namespace surface;
+
 namespace {
-
-// Color con las tres componentes de 0 a 1.
-using Color = Vec3;
-
-// Cómo es el material en un punto. Todo va de 0 a 1.
-struct Surface {
-	double height = 0;
-	Color color = {0, 0, 0};
-	double gloss = 0;
-	double joint = 0; // distancia a la junta más cercana, en anchos de panel
-};
-
-// Un material es una función: dado un punto (u, v) de la imagen, dice cómo es ahí la superficie.
-using SurfaceFunction = std::function<Surface(double u, double v)>;
-
-double mix(double a, double b, double t) {
-	return a + (b - a) * t;
-}
-
-Color mixColor(const Color& a, const Color& b, double t) {
-	return a + (b - a) * t;
-}
-
-// Pasa de 0 a 1 con suavidad mientras `value` va de `from` a `to`.
-double smooth(double from, double to, double value) {
-	const double t = std::clamp((value - from) / (to - from), 0.0, 1.0);
-	return t * t * (3 - 2 * t);
-}
-
-std::vector<double> randomValues(Random& random, int count) {
-	std::vector<double> values(static_cast<std::size_t>(count));
-	std::generate(values.begin(), values.end(), [&] { return random.next(); });
-	return values;
-}
-
-// Ruido suave: valores al azar en los nudos de una rejilla y transición suave entre ellos.
-// Se repite por los bordes, y por eso la textura casa consigo misma.
-class Noise {
-public:
-	Noise(Random& random, int columns, int rows)
-		: m_columns(columns), m_rows(rows), m_knots(randomValues(random, columns * rows)) {}
-
-	double operator()(double u, double v) const {
-		const double x = u * m_columns;
-		const double y = v * m_rows;
-		const int column = static_cast<int>(x);
-		const int row = static_cast<int>(y);
-		const double tx = smooth(0, 1, x - column);
-		const double ty = smooth(0, 1, y - row);
-		const double bottom = mix(knot(column, row), knot(column + 1, row), tx);
-		const double top = mix(knot(column, row + 1), knot(column + 1, row + 1), tx);
-		return mix(bottom, top, ty);
-	}
-
-private:
-	double knot(int column, int row) const { return m_knots[column % m_columns + row % m_rows * m_columns]; }
-
-	int m_columns;
-	int m_rows;
-	std::vector<double> m_knots;
-};
-
-// Suma de ruidos cada vez más finos y más débiles: da un aspecto natural, como de piedra o manchas.
-class FractalNoise {
-public:
-	FractalNoise(Random& random, int period, int octaves) {
-		for (int i = 0; i < octaves; ++i) {
-			m_layers.emplace_back(random, period << i, period << i);
-		}
-	}
-
-	double operator()(double u, double v) const {
-		double sum = 0;
-		double total = 0;
-		double weight = 1;
-		for (const Noise& layer : m_layers) {
-			sum += layer(u, v) * weight;
-			total += weight;
-			weight /= 2;
-		}
-		return sum / total;
-	}
-
-private:
-	std::vector<Noise> m_layers;
-};
 
 SurfaceFunction makeBrick(Random& random) {
 	constexpr int columns = 4;
@@ -624,8 +538,21 @@ SurfaceFunction makeHull(Random& random) {
 
 } // namespace
 
-int patternOf(Material material, int axis, Land land) {
+int patternOf(Material material, int axis, Land land, bool isCeiling) {
+	const auto pick = [&](Pattern wall, Pattern floor, Pattern ceiling) { return static_cast<int>(axis != 1 ? wall : isCeiling ? ceiling : floor); };
 	switch (material) {
+	case Material::Hotel:
+		return pick(Pattern::Wallpaper, Pattern::Carpet, Pattern::Plaster);
+	case Material::Marble:
+		return pick(Pattern::MarbleWall, Pattern::MarbleFloor, Pattern::Coffer);
+	case Material::Kitchen:
+		return pick(Pattern::KitchenWall, Pattern::KitchenFloor, Pattern::OfficeCeiling);
+	case Material::Pool:
+		return pick(Pattern::PoolWall, Pattern::PoolFloor, Pattern::OfficeCeiling);
+	case Material::Garage:
+		return pick(Pattern::GarageWall, Pattern::Concrete, Pattern::Concrete);
+	case Material::Gym:
+		return pick(Pattern::GymWall, Pattern::Parquet, Pattern::OfficeCeiling);
 	case Material::Brick:
 		return static_cast<int>(Pattern::Brick);
 	case Material::Stone:
@@ -660,6 +587,12 @@ TextureImage makeTexture(Pattern pattern, int size) {
 		{"tile", makeTile, 0.012}, {"castle", makeCastle, 0.03}, {"grass", makeGrass, 0.012}, {"hedge", makeHedge, 0.03},
 		{"corn", makeCorn, 0.03}, {"fronds", makeFronds, 0.035}, {"ice", makeIce, 0.02},
 		{"hull", makeHull, 0.012},
+		{"wallpaper", makeWallpaper, 0.014}, {"carpet", makeCarpet, 0.006}, {"plaster", makePlaster, 0.016},
+		{"marble-wall", makeMarbleWall, 0.014}, {"marble-floor", makeMarbleFloor, 0.004}, {"coffer", makeCoffer, 0.03},
+		{"kitchen-wall", makeKitchenWall, 0.01}, {"kitchen-floor", makeKitchenFloor, 0.008}, {"office-ceiling", makeOfficeCeiling, 0.008},
+		{"pool-wall", makePoolWall, 0.01}, {"pool-floor", makePoolFloor, 0.008},
+		{"garage-wall", makeGarageWall, 0.012}, {"concrete", makeConcrete, 0.008},
+		{"gym-wall", makeGymWall, 0.02}, {"parquet", makeParquet, 0.004},
 	};
 	static_assert(std::size(kRecipes) == kPatternCount);
 	const Recipe& recipe = kRecipes[static_cast<int>(pattern)];

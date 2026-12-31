@@ -21,6 +21,8 @@ constexpr float kGlowStrength = 2.0f; // cuánto se nota el resplandor
 // El material de cada dibujo de la pila, para pintarlo de su color.
 constexpr Material kPatternMaterials[] = {
 	Material::Brick, Material::Stone, Material::Metal, Material::Wood, Material::Tile, Material::Castle, Material::Field, Material::Field, Material::Field, Material::Field, Material::Tile, Material::Tile,
+	Material::Hotel, Material::Hotel, Material::Hotel, Material::Marble, Material::Marble, Material::Marble, Material::Kitchen, Material::Kitchen, Material::Kitchen,
+	Material::Pool, Material::Pool, Material::Garage, Material::Garage, Material::Gym, Material::Gym,
 };
 static_assert(std::size(kPatternMaterials) == kPatternCount);
 constexpr double kSkySide = 100; // la mitad del cubo en el que se pinta el cielo; menos de kFar, contando las esquinas
@@ -32,8 +34,8 @@ Matrix plainMatrixOf(Camera camera, const Viewport& view) {
 	return viewProjectionOf(camera, static_cast<double>(view.width) / view.height);
 }
 
-float layerOf(Material material, int axis, Land land, bool isOutside) {
-	return static_cast<float>(patternOf(material, axis, land) + (isOutside ? 100 : 0)); // lo deshace el sombreador de paredes
+float layerOf(Material material, int axis, Land land, bool isOutside, bool isCeiling = false) {
+	return static_cast<float>(patternOf(material, axis, land, isCeiling) + (isOutside ? 100 : 0)); // lo deshace el sombreador de paredes
 }
 
 // Los mismos números que en el sombreador de paredes.
@@ -49,10 +51,35 @@ void append(std::vector<float>& values, const Color3& color) {
 	values.insert(values.end(), color.begin(), color.end());
 }
 
+// Una lámina, en dos triángulos. `frame` es su dibujo en la hoja, y lo demás, lo que pide el sombreador de figuras (shaders.h).
+void addBoard(
+	std::vector<float>& values, const std::array<Vec3, 4>& corners, bool isMirrored, const std::array<double, 4>& frame,
+	double light, double opacity, const Color3& dye, const Vec3& right, const Vec3& body
+) {
+	for (const int corner : {0, 1, 2, 0, 2, 3}) {
+		const bool isRight = (corner == 1 || corner == 2) != isMirrored;
+		append(values, corners[corner]);
+		values.push_back(isRight ? 1.0f : 0.0f);
+		values.push_back(corner < 2 ? 1.0f : 0.0f);
+		for (const double number : frame) {
+			values.push_back(static_cast<float>(number));
+		}
+		values.push_back(static_cast<float>(light));
+		values.push_back(static_cast<float>(opacity));
+		append(values, dye);
+		append(values, right);
+		append(values, body);
+	}
+}
+
 // Los que están más lejos no se dibujan: no se distinguen.
 constexpr double kFigureRange = 16;
 // Y al meterse en uno se va deshaciendo, para que no tape la vista.
 constexpr float kFigureMelt = 0.22f;
+// La sombra de una figura: lo que mide respecto a su altura, lo oscura que es y lo que se separa del suelo, para que no se mezcle con él.
+constexpr double kShadowSize = 0.36;
+constexpr double kShadowDarkness = 0.6;
+constexpr double kShadowLift = 0.006;
 // De qué color se tiñe lo verde de cada una, para que no salgan todas iguales. Es el truco de DOOM para distinguir a los
 // jugadores.
 constexpr Color3 kDyes[kFigureVariants] = {{0, 1, 0}, {0.2f, 0.45f, 1.1f}, {1, 0.6f, 0.1f}};
@@ -243,7 +270,7 @@ Renderer::Renderer(ImageLoader images)
 	  m_vaults(m_propProgram, {{"position", 3}, {"normal", 3}, {"color", 3}, {"light", 1}}),
 	  m_panes(m_paneProgram, {{"position", 3}, {"place", 2}, {"kind", 2}, {"light", 1}}),
 	  m_mirrors(m_mirrorProgram, {{"position", 3}, {"place", 2}}),
-	  m_boards(m_figureProgram, {{"position", 3}, {"uv", 2}, {"light", 2}, {"dye", 3}}) {
+	  m_boards(m_figureProgram, {{"position", 3}, {"place", 2}, {"frame", 4}, {"light", 2}, {"dye", 3}, {"right", 3}, {"body", 3}}) {
 	glEnable(GL_PROGRAM_POINT_SIZE); // deja que el sombreador elija el tamaño de cada punto
 	createTextures(images);
 	createSheets(images);
@@ -273,7 +300,7 @@ void Renderer::createTextures(ImageLoader& images) {
 // Las hojas con los dibujos de las figuras.
 void Renderer::createSheets(ImageLoader& images) {
 	for (int i = 0; i < kSheetCount; ++i) {
-		const Picture picture = images.sheets[i].get();
+		const auto [picture, relief] = images.sheets[i].get();
 		SheetTexture& sheet = m_sheets[i];
 		const SheetPlan& plan = planOf(static_cast<Sheet>(i));
 		sheet.aspect = static_cast<double>(picture.width) / plan.columns / (static_cast<double>(picture.height) / plan.rows);
@@ -284,6 +311,12 @@ void Renderer::createSheets(ImageLoader& images) {
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 3);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
 		glGenerateMipmap(GL_TEXTURE_2D);
+		if (relief.width > 0) {
+			glGenTextures(1, &sheet.relief);
+			glBindTexture(GL_TEXTURE_2D, sheet.relief);
+			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, relief.width, relief.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, relief.pixels.data());
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+		}
 	}
 }
 
@@ -342,7 +375,7 @@ void Renderer::setPanels(
 			values.push_back(static_cast<float>(uv[0]));
 			values.push_back(static_cast<float>(uv[1]));
 			values.push_back(static_cast<float>(panel.slope >= 0 && panel.axis == 1 ? 3 + panel.slope : panel.axis));
-			values.push_back(layerOf(looks[i].low, panel.axis, land, looks[i].isLowOutside));
+			values.push_back(layerOf(looks[i].low, panel.axis, land, looks[i].isLowOutside, true));
 			values.push_back(layerOf(looks[i].high, panel.axis, land, looks[i].isHighOutside));
 			values.push_back(static_cast<float>(looks[i].detail));
 			values.push_back(static_cast<float>(looks[i].lowJoins));
@@ -640,16 +673,24 @@ void Renderer::drawFigures(const Scene& scene, const Matrix& matrix, bool isOnFa
 		const Board board = placeBoard(*figure, m_sheets[static_cast<int>(sheet)].aspect, eye, look, scene.time);
 		const bool isDyed = figure->kind != FigureKind::Guard && figure->kind < FigureKind::Item;
 		const Color3 dye = figure->kind == FigureKind::Player ? kPlayerDyes[figure->variant] : figure->kind == FigureKind::Ghost ? kGhostDye : isDyed ? kDyes[figure->variant % kFigureVariants] : kDyes[0];
-		const auto rows = static_cast<float>(planOf(sheet).rows);
-		const auto columns = static_cast<float>(planOf(sheet).columns);
-		for (const int corner : {0, 1, 2, 0, 2, 3}) {
-			const bool isRight = (corner == 1 || corner == 2) != board.isMirrored;
-			append(values, board.corners[corner]);
-			values.push_back(static_cast<float>(board.column + isRight) / columns);
-			values.push_back(static_cast<float>(board.row + (corner < 2)) / rows); // las filas se cuentan desde arriba
-			values.push_back(static_cast<float>(figure->light));
-			values.push_back(static_cast<float>(figure->opacity));
-			append(values, dye);
+		const Vec3 across = board.corners[1] - board.corners[0];
+		const Vec3 right = across * ((board.isMirrored ? -1 : 1) / length(across));
+		const double columns = planOf(sheet).columns;
+		const double rows = planOf(sheet).rows; // se cuentan desde arriba
+		const double aspect = m_sheets[static_cast<int>(sheet)].aspect;
+		addBoard(values, board.corners, board.isMirrored, {board.column / columns, board.row / rows, 1 / columns, 1 / rows}, figure->light, figure->opacity, dye, right, {board.turn, aspect, isRound(sheet) ? 1.0 : 0.0});
+	}
+	// Y sus sombras en el suelo. En la malla y en los mapas no hay suelo en el que caigan.
+	const int boardCount = static_cast<int>(figures.size());
+	int shadowCount = 0;
+	for (const Figure* figure : figures) {
+		if (!isOnFace && !figure->isFloating && isRound(sheetOf(*figure)) && scene.walls && scene.walls != WallView::Mesh) {
+			const SheetPlan& plan = planOf(sheetOf(*figure));
+			const double reach = kShadowSize * plan.height * (figure->kind == FigureKind::Spiderling ? 0.4 : 1);
+			const Vec3 floor = figure->stance.position - Vec3{0, 0.5 - kShadowLift, 0};
+			const std::array<Vec3, 4> corners = {floor + Vec3{-reach, 0, reach}, floor + Vec3{reach, 0, reach}, floor + Vec3{reach, 0, -reach}, floor + Vec3{-reach, 0, -reach}};
+			addBoard(values, corners, false, {0, 0, 1, 1}, 0, kShadowDarkness * figure->opacity * (figure->kind == FigureKind::Flyer ? 0.6 : 1), kDyes[0], {1, 0, 0}, {0, 1, 2});
+			++shadowCount;
 		}
 	}
 	m_boards.setData(values.data(), values.size());
@@ -658,6 +699,7 @@ void Renderer::drawFigures(const Scene& scene, const Matrix& matrix, bool isOnFa
 	m_figureProgram.setMatrix("viewProjection", matrix.data());
 	m_figureProgram.set("melt", kFigureMelt);
 	m_figureProgram.set("sheet", 0);
+	m_figureProgram.set("relief", 1);
 	setLights(m_figureProgram, scene);
 	m_boards.bind();
 	glActiveTexture(GL_TEXTURE0);
@@ -666,9 +708,16 @@ void Renderer::drawFigures(const Scene& scene, const Matrix& matrix, bool isOnFa
 	if (isOnFace) {
 		glDisable(GL_DEPTH_TEST);
 	}
-	for (std::size_t i = 0; i < figures.size(); ++i) {
-		glBindTexture(GL_TEXTURE_2D, m_sheets[static_cast<int>(sheetOf(*figures[i]))].texture);
-		glDrawArrays(GL_TRIANGLES, static_cast<GLint>(6 * i), 6);
+	glDepthMask(GL_FALSE);
+	glDrawArrays(GL_TRIANGLES, 6 * boardCount, 6 * shadowCount);
+	glDepthMask(GL_TRUE);
+	for (int i = 0; i < boardCount; ++i) {
+		const SheetTexture& sheet = m_sheets[static_cast<int>(sheetOf(*figures[i]))];
+		glActiveTexture(GL_TEXTURE1);
+		glBindTexture(GL_TEXTURE_2D, sheet.relief);
+		glActiveTexture(GL_TEXTURE0);
+		glBindTexture(GL_TEXTURE_2D, sheet.texture);
+		glDrawArrays(GL_TRIANGLES, 6 * i, 6);
 	}
 	glEnable(GL_DEPTH_TEST);
 	glDisable(GL_BLEND);

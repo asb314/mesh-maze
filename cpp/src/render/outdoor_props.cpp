@@ -219,6 +219,17 @@ Color stoneOf(Material material) {
 		return {0.48, 0.32, 0.17};
 	case Material::Tile:
 		return {0.42, 0.6, 0.57};
+	case Material::Hotel:
+		return {0.34, 0.18, 0.1};
+	case Material::Marble:
+		return {0.72, 0.65, 0.53};
+	case Material::Kitchen:
+	case Material::Pool:
+		return {0.72, 0.76, 0.76};
+	case Material::Garage:
+		return {0.5, 0.5, 0.48};
+	case Material::Gym:
+		return {0.62, 0.42, 0.22};
 	default:
 		return {0.55, 0.51, 0.44};
 	}
@@ -419,7 +430,7 @@ struct RoofPlan {
 	const std::vector<Space>& spaces;
 
 	bool has(int cell) const {
-		const Material material = materials[cell];
+		const Material material = facadeOf(materials[cell]);
 		const bool isHouse = material == Material::Brick || material == Material::Stone || material == Material::Wood || material == Material::Tile || material == Material::Plain;
 		const int above = maze.neighborOf(cell, Up);
 		return isHouse && spaces[cell] == Space::Inside && (maze.isInUse(cell) || maze.isHollow(cell)) && (above < 0 || (spaces[above] == Space::Open && !maze.isInUse(above)));
@@ -427,7 +438,13 @@ struct RoofPlan {
 	// ¿Sigue por ese lado el mismo tejado?
 	bool goesOn(int cell, int direction) const {
 		const int beyond = maze.neighborOf(cell, direction);
-		return beyond >= 0 && has(beyond) && materials[beyond] == materials[cell];
+		return beyond >= 0 && has(beyond) && facadeOf(materials[beyond]) == facadeOf(materials[cell]);
+	}
+	// ¿Da por ese lado contra la pared de un edificio más alto? Ahí el tejado no asoma: se metería dentro.
+	bool isAgainstWall(int cell, int direction) const {
+		const int above = maze.neighborOf(cell, Up);
+		const int beside = above < 0 ? -1 : maze.neighborOf(above, direction);
+		return beside >= 0 && spaces[beside] == Space::Inside && (maze.isInUse(beside) || maze.isHollow(beside));
 	}
 	// Cuántas celdas le quedan por ese lado.
 	int countPast(int cell, int direction) const {
@@ -445,7 +462,7 @@ void addRoof(Shape& shape, const RoofPlan& plan, int cell, Random& random) {
 	constexpr double kTallest = 0.93; // sin llegar a la planta siguiente
 	constexpr int kRows = 6; // las hiladas de tejas de cada celda
 	constexpr int kTiles = 6;
-	const Material material = plan.materials[cell];
+	const Material material = facadeOf(plan.materials[cell]);
 	const Color cover = material == Material::Brick ? Color{0.62, 0.27, 0.16} : material == Material::Stone ? Color{0.3, 0.34, 0.41} : material == Material::Wood ? Color{0.62, 0.5, 0.27} : material == Material::Tile ? Color{0.24, 0.42, 0.38} : Color{0.42, 0.3, 0.19};
 	const Cell place = plan.maze.cellOf(cell);
 	const int counts[] = {plan.countPast(cell, East), plan.countPast(cell, West), plan.countPast(cell, South), plan.countPast(cell, North)};
@@ -496,13 +513,14 @@ void addRoof(Shape& shape, const RoofPlan& plan, int cell, Random& random) {
 	};
 	const bool isFirst = isEnd(ahead + 1);
 	const bool isLast = isEnd(ahead);
-	const double start = u0 - (isFirst ? kEaves : 0);
-	const double stop = u0 + 1 + (isLast ? kEaves : 0);
-	std::vector<double> edges = {v0 - (before == 0 ? kEaves : 0)};
+	const auto eavesAt = [&](bool isEdge, int direction) { return isEdge && !plan.isAgainstWall(cell, direction) ? kEaves : 0; };
+	const double start = u0 - eavesAt(isFirst, ahead + 1);
+	const double stop = u0 + 1 + eavesAt(isLast, ahead);
+	std::vector<double> edges = {v0 - eavesAt(before == 0, aside + 1)};
 	for (int row = 1; row < kRows; ++row) {
 		edges.push_back(v0 + static_cast<double>(row) / kRows);
 	}
-	edges.push_back(v0 + 1 + (after == 0 ? kEaves : 0));
+	edges.push_back(v0 + 1 + eavesAt(after == 0, aside));
 	for (std::size_t row = 1; row < edges.size(); ++row) {
 		// Una hilada, que con la casa de ancho impar parte por la mitad el caballete.
 		const double low = edges[row - 1];
@@ -529,7 +547,7 @@ void addRoof(Shape& shape, const RoofPlan& plan, int cell, Random& random) {
 		for (int part = 0; part < kRows; ++part) {
 			const double a = v0 + static_cast<double>(part) / kRows;
 			const double b = v0 + static_cast<double>(part + 1) / kRows;
-			const auto footAt = [&](double v) { return isAlongX ? Vec3{u, base - 0.01, v} : Vec3{v, base - 0.01, u}; };
+			const auto footAt = [&](double v) { return isAlongX ? Vec3{u, base, v} : Vec3{v, base, u}; };
 			const bool isTurned = isFarEnd == isAlongX;
 			shape.quad(footAt(isTurned ? b : a), footAt(isTurned ? a : b), at(u, isTurned ? a : b, 0.005), at(u, isTurned ? b : a, 0.005), shade(wall, 0.9 + 0.12 * (part % 2)));
 		}
@@ -761,9 +779,13 @@ void addScenery(std::vector<float>& values, const Blueprint& plan) {
 	};
 	const std::vector<std::uint8_t> airs = listAirs(maze, plan.materials);
 	const auto isWhole = [&](int cell, int direction) { return cell >= 0 && !maze.hasLink(cell, direction) && (airs[cell] >> direction & 1) == 0; };
+	const std::vector<Prop> props = propsOf(plan);
 	for (const Railing& railing : listRailings(maze, plan.materials)) {
 		if (isDeep(plan.waters[railing.cell])) {
 			continue; // en el fondo del agua no hay vallas
+		}
+		if (railing.isLowWall && replacesLowWall(props, maze, railing.cell, railing.direction)) {
+			continue; // ahí está el mueble
 		}
 		const bool isIndoors = spaces[railing.cell] == Space::Inside; // la galería de una sala alta
 		Frame rail = frameAt(railing.cell, railing.direction);

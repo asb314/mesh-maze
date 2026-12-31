@@ -291,6 +291,12 @@ void chooseOption(Editor& editor, int value) {
 }
 
 const char* helpOf(const Editor& editor) {
+	if (editor.tool == Tool::Prop && fillsCell(editor.prop)) {
+		return tr("Click a cell: it fills it, and nobody can walk through · Another click: the next model; near another side, turned that way. It needs gravity · Right button: remove");
+	}
+	if (editor.tool == Tool::Prop && editor.prop == PropKind::Barrier) {
+		return tr("Click near a low wall: a net, a counter or a row of seats takes its place · Another click: the next one · Right button: remove");
+	}
 	const std::vector<ToolOption> options = optionsOf(editor.tool);
 	const int chosen = chosenOption(editor);
 	const auto found = std::find_if(options.begin(), options.end(), [&](const ToolOption& option) { return option.value == chosen; });

@@ -67,7 +67,7 @@ TEST_CASE("Hay de todo, los mismos con la misma semilla, y los cuadros tardan en
 			CHECK(pictures.insert(prop.variant).second);
 		}
 	}
-	CHECK(static_cast<int>(counts.size()) == kPropKindCount - 18); // lámparas, alcantarillas y reflejos van aparte, y los del castillo, el campo y cada paisaje no salen en estas zonas; ni las camas
+	CHECK(static_cast<int>(counts.size()) == kPropKindCount - 29); // lámparas, alcantarillas y reflejos van aparte, y los del castillo, el campo, cada paisaje y las habitaciones no salen en estas zonas
 	CHECK(static_cast<int>(pictures.size()) > kPictureCount);
 	CHECK(props.size() * 2 < plan.layout.links.size()); // sin llenarlo todo: dejarían de servir de referencia
 
@@ -86,8 +86,9 @@ TEST_CASE("Ningún objeto sobresale tanto como para que el jugador se meta dentr
 	const int cell = plan.layout.indexOf({1, 0, 1});
 	for (int kind = 0; kind < kPropKindCount; ++kind) {
 		for (const int wall : {East, West, South, North}) {
-			if (fixedWallOf(static_cast<PropKind>(kind)) >= 0 || isOutward(static_cast<PropKind>(kind))) {
-				continue; // los del techo y el suelo, en la prueba siguiente; y los de fuera no estorban a nadie
+			const auto mine = static_cast<PropKind>(kind);
+			if (fixedWallOf(mine) >= 0 || isOutward(mine) || fillsCell(mine) || mine == PropKind::Barrier) {
+				continue; // los del techo, los del suelo y los grandes, en las pruebas siguientes; y los de fuera no estorban a nadie
 			}
 			for (int variant = 0; variant < countVariants(static_cast<PropKind>(kind)); ++variant) {
 				CAPTURE(kind);
@@ -113,6 +114,93 @@ TEST_CASE("Ningún objeto sobresale tanto como para que el jugador se meta dentr
 			}
 		}
 	}
+}
+
+TEST_CASE("Los muebles grandes y los de un muro bajo no se salen de su sitio") {
+	Blueprint plan = createEmptyBlueprint({3, 1, 3});
+	const int cell = plan.layout.indexOf({1, 0, 1});
+	for (const PropKind kind : {PropKind::Car, PropKind::Furniture, PropKind::Machine, PropKind::Barrier}) {
+		for (const int wall : {East, West, South, North}) {
+			for (int variant = 0; variant < countVariants(kind); ++variant) {
+				CAPTURE(static_cast<int>(kind));
+				CAPTURE(wall);
+				CAPTURE(variant);
+				plan.props = {{kind, cell, wall, variant}};
+				const std::vector<float> values = buildProps(plan);
+				REQUIRE(!values.empty());
+				const int axis = axisOf(wall);
+				const double face = 1.0 + (signOf(wall) > 0 ? 1 : 0);
+				constexpr double kNothing = 0.003; // el último hilo de una red va justo en el borde
+				double nearest = 9;
+				double farthest = -9;
+				double top = 0;
+				bool isOut = true;
+				for (std::size_t i = 0; i < values.size(); i += kPropVertexSize) {
+					const double depth = (face - values[i + axis]) * signOf(wall);
+					nearest = std::min(nearest, depth);
+					farthest = std::max(farthest, depth);
+					top = std::max<double>(top, values[i + 1]);
+					const double side = values[i + (axis == 0 ? 2 : 0)];
+					isOut = isOut && side >= 1 - kNothing && side <= 2 + kNothing && values[i + 1] >= 0;
+				}
+				CHECK(isOut);
+				CHECK(top < 1);
+				if (kind == PropKind::Barrier) { // a los dos lados de su muro, sin que nadie meta en él los ojos
+					CHECK(nearest >= -kPropDepth);
+					CHECK(farthest <= kPropDepth);
+				} else {
+					CHECK(nearest >= 0);
+					CHECK(farthest <= 1);
+				}
+			}
+		}
+	}
+}
+
+TEST_CASE("Un mueble grande va en una celda cerrada, y se ve en lugar de sus muros bajos") {
+	Blueprint plan = createEmptyBlueprint({3, 1, 1});
+	const int cell = 1;
+	const std::vector<Prop> props = {{PropKind::Car, cell, East, 0}};
+	setLink(plan.layout, 0, East, true);
+	CHECK_FALSE(fitsProp(plan.layout, props[0])); // se puede entrar
+	setLink(plan.layout, 0, East, false);
+	CHECK_FALSE(fitsProp(plan.layout, props[0])); // es piedra: no se vería
+	setLowWall(plan.layout, 0, East, true);
+	setLowWall(plan.layout, cell, East, true);
+	CHECK(fitsProp(plan.layout, props[0]));
+	CHECK(replacesLowWall(props, plan.layout, 0, East));
+	CHECK(replacesLowWall(props, plan.layout, cell, East));
+	CHECK_FALSE(replacesLowWall({}, plan.layout, 0, East));
+	// Una red, solo el suyo.
+	const std::vector<Prop> net = {{PropKind::Barrier, 0, East, 0}};
+	CHECK(fitsProp(plan.layout, net[0]));
+	CHECK(replacesLowWall(net, plan.layout, cell, West));
+	CHECK_FALSE(replacesLowWall(net, plan.layout, cell, East));
+	CHECK_FALSE(fitsProp(plan.layout, {PropKind::Barrier, 0, North, 0})); // hace falta el muro
+}
+
+TEST_CASE("Las rayas del suelo giran con su trozo de plano") {
+	std::array<int, kDirectionCount> quarter = {}; // un cuarto de vuelta
+	quarter[East] = South;
+	quarter[South] = West;
+	quarter[West] = North;
+	quarter[North] = East;
+	quarter[Up] = Up;
+	quarter[Down] = Down;
+	std::set<int> turned;
+	for (int variant = 0; variant < countVariants(PropKind::Marking); ++variant) {
+		CAPTURE(variant);
+		int now = variant;
+		for (int i = 0; i < 4; ++i) {
+			now = turnMarking(now, quarter);
+			CHECK(now >= 0);
+			CHECK(now < countVariants(PropKind::Marking));
+		}
+		CHECK(now == variant); // cuatro veces, y como estaba
+		turned.insert(turnMarking(variant, quarter));
+	}
+	CHECK(static_cast<int>(turned.size()) == countVariants(PropKind::Marking));
+	CHECK(turnMarking(0, quarter) != 0);
 }
 
 TEST_CASE("Las lámparas del techo y las alcantarillas no llegan a donde llegan los ojos") {

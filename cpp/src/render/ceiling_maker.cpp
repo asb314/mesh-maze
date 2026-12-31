@@ -38,6 +38,13 @@ Color masonryOf(Material material, Land land) {
 		return {0.22, 0.28, 0.42};
 	case Material::Castle:
 		return {0.36, 0.31, 0.25};
+	case Material::Hotel:
+	case Material::Marble:
+		return {0.62, 0.56, 0.45};
+	case Material::Kitchen:
+	case Material::Pool:
+	case Material::Gym:
+		return {0.55, 0.57, 0.55};
 	default:
 		return {0.38, 0.34, 0.3};
 	}

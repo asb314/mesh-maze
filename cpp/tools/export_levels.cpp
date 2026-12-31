@@ -7,6 +7,7 @@
 #include "core/level_pack.h"
 #include "core/zip_file.h"
 
+#include <cctype>
 #include <cstdio>
 #include <filesystem>
 #include <format>
@@ -41,6 +42,21 @@ bool exportCampaign(const fs::path& folder) {
 	return true;
 }
 
+// Quita las copias de otras veces: si un laberinto cambia de número o de nombre, la suya se quedaría ahí. Lo demás que haya no lo toca.
+void removeCopies(const fs::path& folder, const std::string& pack) {
+	std::vector<fs::path> copies;
+	for (const auto& file : fs::directory_iterator(folder)) {
+		const std::string name = file.path().filename().string();
+		const std::size_t at = pack.size(); // detrás van un guion, dos cifras y otro guion
+		if (name.starts_with(pack + "-") && name.size() > at + 4 && std::isdigit(name[at + 1]) && std::isdigit(name[at + 2]) && name[at + 3] == '-') {
+			copies.push_back(file.path());
+		}
+	}
+	for (const fs::path& copy : copies) {
+		fs::remove(copy);
+	}
+}
+
 // Si alguno de sus laberintos no se puede leer o terminar, no sigue: así no llega a nadie.
 bool exportPack(const fs::path& source, const fs::path& levels) {
 	const std::string name = source.filename().string();
@@ -55,6 +71,7 @@ bool exportPack(const fs::path& source, const fs::path& levels) {
 		std::printf("%s: %s\n", name.c_str(), error.c_str());
 		return false;
 	}
+	removeCopies(levels / "campaign", name);
 	for (std::size_t i = 0; i < pack->mazes.size(); ++i) { // hotel-of-the-dead-01-late-arrival.txt
 		if (!writeFile(levels / "campaign" / std::format("{}-{:02}-{}.txt", name, i + 1, makeFileName(pack->mazes[i].name)), writeBlueprint(pack->mazes[i]))) {
 			return false;

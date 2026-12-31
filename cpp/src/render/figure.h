@@ -73,6 +73,7 @@ struct SheetPlan {
 };
 const SheetPlan& planOf(Sheet sheet);
 bool isHeld(Sheet sheet); // ¿es un arma en la mano?
+bool isRound(Sheet sheet); // ¿se le da volumen (render/relief.h)? A las criaturas, a las personas y a los barriles
 
 Sheet sheetOf(const Figure& figure);
 
@@ -82,6 +83,8 @@ struct Board {
 	int column = 0;
 	int row = 0;
 	bool isMirrored = false; // los otros tres lados son los mismos dibujos, en espejo
+	// Lo que falta por girar el dibujo, en radianes: hay uno cada 45 grados, y el volumen (render/relief.h) pone lo que queda entre dos.
+	double turn = 0;
 };
 // Vista desde `eye`, mirando hacia `look`. `aspect` es lo ancho que es un dibujo de su hoja respecto a lo alto.
 Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Look& look, double time);

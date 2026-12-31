@@ -145,7 +145,7 @@ int findChange(const Blueprint& before, const Blueprint& after) {
 
 // ¿Cabe ese objeto, contando con las ventanas, los lanzaclavos y los carteles?
 bool fitsHere(const Blueprint& plan, const Prop& other) {
-	return !findSign(plan, other.cell, other.wall) && fitsProp(plan.layout, other, listAirs(plan.layout, plan.materials)) && !plan.findWindow(other.cell, other.wall) && !plan.findTrap(other.cell, other.wall);
+	return !findSign(plan, other.cell, other.wall) && fitsProp(plan.layout, other, listAirs(plan.layout, plan.materials)) && (other.kind == PropKind::Curtain || !plan.findWindow(other.cell, other.wall)) && !plan.findTrap(other.cell, other.wall);
 }
 
 // El plano con una pared entera en ese lado, para saber qué cabría en ella.
@@ -1052,6 +1052,11 @@ int Editor::nextVariantOf(const Prop& other) const {
 // el mismo sitio, se señale lo que se señale.
 void Editor::applyProp(const Spot& spot) {
 	std::vector<Prop> props = propsOf(m_blueprint);
+	const bool isBigHere = std::any_of(props.begin(), props.end(), [&](const Prop& other) { return other.cell == spot.cell && fillsCell(other.kind); });
+	if (tool == Tool::Prop && (m_isErasing ? isBigHere : fillsCell(prop))) {
+		applyBigProp(spot);
+		return;
+	}
 	Prop mine = chosenProp();
 	mine.cell = spot.cell;
 	const int side = fixedWallOf(mine.kind) >= 0 ? fixedWallOf(mine.kind) : spot.direction;
@@ -1095,6 +1100,68 @@ void Editor::applyProp(const Spot& spot) {
 			return;
 		}
 	}
+}
+
+// Un mueble grande llena su celda (ver fillsCell): al ponerlo, la cierra; al quitarlo, vuelve a abrirla. Otro clic lo cambia por el siguiente modelo o, junto
+// a otra pared, lo gira.
+void Editor::applyBigProp(const Spot& spot) {
+	const Blueprint before = m_blueprint;
+	std::vector<Prop> props = propsOf(m_blueprint);
+	const auto found = std::find_if(props.begin(), props.end(), [&](const Prop& other) { return other.cell == spot.cell && fillsCell(other.kind); });
+	if (m_isErasing) {
+		props.erase(found);
+		m_blueprint.props = props;
+		for (const int direction : kSideWays) {
+			if (m_blueprint.layout.hasLowWall(spot.cell, direction)) {
+				setLowWall(m_blueprint.layout, spot.cell, direction, false);
+				setPassage(spot.cell, direction, true);
+			}
+		}
+		return;
+	}
+	Prop mine = {prop, spot.cell, spot.direction >= 0 && axisOf(spot.direction) != 1 ? spot.direction : North};
+	if (found != props.end()) {
+		const bool isSame = found->kind == prop;
+		if (isSame && m_hasMoved) {
+			return; // al arrastrar por encima se queda como está
+		}
+		const bool isTurned = spot.direction >= 0 && spot.direction != found->wall;
+		mine.wall = isTurned ? mine.wall : found->wall;
+		mine.variant = !isSame ? 0 : isTurned ? found->variant : nextVariantOf(*found);
+	} else {
+		if (!closeAround(spot.cell)) {
+			m_blueprint = before;
+			return;
+		}
+		const auto last = std::find_if(props.rbegin(), props.rend(), [&](const Prop& other) { return other.kind == prop; });
+		mine.variant = last == props.rend() ? 0 : nextVariantOf(*last);
+	}
+	std::erase_if(props, [&](const Prop& other) { return other.cell == spot.cell && other.wall != Up; }); // las lámparas del techo se quedan
+	props.push_back(mine);
+	m_blueprint.props = props;
+	if (!fitsHere(m_blueprint, mine)) {
+		m_blueprint = before;
+	}
+}
+
+// Cierra todos los pasos de una celda y deja, en su lugar, muros bajos. Una que ya estaba cerrada se abre así hacia las de al lado. Devuelve false si no puede ser.
+bool Editor::closeAround(int cell) {
+	const Maze& maze = m_blueprint.layout;
+	const bool isBusy = std::any_of(m_blueprint.guards.begin(), m_blueprint.guards.end(), [&](const GuardPlan& guard) { return guard.cell == cell; });
+	if (isBusy || maze.hasLink(cell, Up) || maze.hasLink(cell, Down) || !makeRoom(cell)) {
+		return false;
+	}
+	if (m_blueprint.characters) {
+		std::erase_if(*m_blueprint.characters, [&](const CharacterPlan& other) { return other.cell == cell; });
+	}
+	const bool wasClosed = maze.linkCount(cell) == 0;
+	for (const int direction : kSideWays) {
+		const int beyond = maze.neighborOf(cell, direction);
+		if (maze.hasLink(cell, direction) || (wasClosed && beyond >= 0 && maze.linkCount(beyond) > 0)) {
+			applyLowWall({cell, direction});
+		}
+	}
+	return maze.linkCount(cell) == 0 && maze.isInUse(cell);
 }
 
 // Abre o cierra un paso. Si se cierra uno con puerta, la puerta desaparece.

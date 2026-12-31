@@ -40,7 +40,7 @@ struct Railing {
 std::vector<Railing> listRailings(const Maze& layout, const std::vector<Material>& materials);
 Panel lowWallAt(const Maze& layout, const Railing& railing); // el murete de unas almenas: una pared cortada a la altura de kRailHeight, desde su suelo
 
-// De qué es el edificio en el que está esa celda: en una azotea, el que hay debajo; en un balcón o una pasarela sobre el campo, el de al lado.
+// De qué es, por fuera (facadeOf), el edificio en el que está esa celda: en una azotea, el que hay debajo; en un balcón o una pasarela sobre el campo, el de al lado.
 // Un puente entre dos prados es de madera, y en el propio campo todo es como en un castillo.
 Material materialUnder(const Maze& layout, const std::vector<Material>& materials, int cell);
 // Y de qué es una escalera de peldaños: al aire libre, de lo mismo que el edificio al que sube, o de madera.

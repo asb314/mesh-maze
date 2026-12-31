@@ -4,6 +4,7 @@
 #include "core/light.h"
 #include "core/maze.h"
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -13,8 +14,13 @@ namespace meshmaze {
 // Los objetos que adornan el laberinto. Como el resto de la decoración (decor.h), sirven de referencia: «he pasado
 // por el cuadro del barco» se recuerda mejor que un pasillo de ladrillo. Solo cambian algo las lámparas y los
 // apliques encendidos, que alumbran los sitios a oscuras (ver lightsOf, en blueprint.h).
-enum class PropKind { Barrel, Crate, Plant, Vine, Vase, Shelf, Picture, Mirror, Puddle, Drain, Outlet, Tree, Bush, Banner, SuitOfArmor, Tombstone, Hay, Statue, Snowman, Mast, Prow, Sails, Bed, Lamp, Sconce };
-inline constexpr int kPropKindCount = 25;
+enum class PropKind { Barrel, Crate, Plant, Vine, Vase, Shelf, Picture, Mirror, Puddle, Drain, Outlet, Tree, Bush, Banner, SuitOfArmor, Tombstone, Hay, Statue, Snowman, Mast, Prow, Sails, Bed,
+	Sofa, Cabinet, Curtain, Cooker, Rack, // muebles pegados a la pared; una cortina puede ir en una ventana
+	Rug, Marking,						  // por el suelo: una alfombra y las rayas de una pista o de un garaje
+	Barrier,							  // en un muro bajo, en vez de él: una red, un mostrador o una fila de butacas
+	Car, Furniture, Machine,			  // llenan su celda (fillsCell)
+	Lamp, Sconce };
+inline constexpr int kPropKindCount = 36;
 inline constexpr int kLampKindCount = 2; // las lámparas, que van las últimas
 const char* nameProp(PropKind kind); // en el idioma del jugador
 
@@ -65,6 +71,10 @@ inline constexpr int kDeadTree = 6;
 inline constexpr int kPalm = 7;
 inline constexpr int kBoulder = 8; // no es un árbol, sino una peña: lo que hay en su sitio en la Luna
 inline constexpr int kTreeCount = 9;
+// Los muebles: escritorio, armario, mueble bar, casillero de llaves, taquillas y botellero. Los de los cuartos son los primeros.
+inline constexpr int kRoomCabinets = 3;
+// Los de cocina: fogones con campana, fregadero, cámara, dos mesas de trabajo, más fogones y, para una lavandería, lavadoras.
+inline constexpr int kKitchenUnits = 6;
 int treeFor(Land land, int variant); // el que crece en ese paisaje en lugar del que saldría en un prado
 
 // En las zonas de metal, y en cualquiera de una nave, los barriles son bidones, y las cajas, de chapa.
@@ -72,6 +82,16 @@ bool hasMetalCrates(Material material, Land land);
 
 // ¿Se rompe de un tiro o con una explosión? Los jarrones y los espejos, siempre; los barriles y las cajas, solo si son de madera.
 bool isFragile(PropKind kind, Material material, Land land);
+
+// Un mueble grande llena su celda: nadie puede entrar en ella. Va en una sin ningún paso y con algún muro bajo (low_wall.h) alrededor, que deja de
+// dibujarse: se ve el mueble, y es él quien no deja pasar. Prop::wall es a lo que da la espalda.
+bool fillsCell(PropKind kind);
+// ¿Hay algo en lugar de ese muro bajo? Un mueble grande a alguno de los lados, o algo que va en él (PropKind::Barrier).
+bool replacesLowWall(const std::vector<Prop>& props, const Maze& layout, int cell, int direction);
+
+// Las rayas del suelo (PropKind::Marking) tienen su dirección en el modelo: el que les toca al girar o reflejar su trozo de plano. `directions` dice
+// hacia dónde queda cada una.
+int turnMarking(int variant, const std::array<int, kDirectionCount>& directions);
 
 bool isLamp(PropKind kind); // una lámpara o un aplique
 bool isLit(const Prop& prop); // y además encendido, aunque parpadee

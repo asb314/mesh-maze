@@ -183,7 +183,9 @@ TEST_CASE("Dónde cabe un muro bajo") {
 	CHECK(walled.layout.lowWalls.empty());
 	CHECK(fitsLowWall(walled, here, East)); // en una pared entera
 	sealCell(walled.layout, here);
-	CHECK_FALSE(fitsLowWall(walled, here, East)); // y si detrás hay piedra, no
+	CHECK(fitsLowWall(walled, here, East)); // basta con que se pueda estar a un lado: al otro puede haber un mueble
+	sealCell(walled.layout, cellAt(plan, 3, 1));
+	CHECK_FALSE(fitsLowWall(walled, here, East)); // entre piedra y piedra, no
 }
 
 TEST_CASE("El agua que sube pasa por encima de un muro bajo") {

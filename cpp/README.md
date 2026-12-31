@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
 The full game, for one person or [up to four over the network](#playing-together): 3D mazes with corridors in all six directions. It has 102 mazes in [levels](#levels-and-mazes) of ten, with three
-stars each, seventy-nine of them drawn by hand; [five more in a hotel full of zombies](#hotel-of-the-dead); four difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
+stars each, seventy-nine of them drawn by hand; [seven more in a hotel full of zombies](#hotel-of-the-dead); four difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
 [scores with your name](#names-and-scores), [waves of guards](#horde) to hold out against, a [descent](#descent) with a single life, up to four people on the same network,
 [together](#playing-together) or [against each other](#deathmatch), and [a level editor](#the-level-editor), which is a program of its own. It grew out of the [web version](../README.md), which stays separate as a prototype.
 
@@ -396,19 +396,21 @@ You can leave them for later: finishing the generated ones is enough to go on.
 
 ### Hotel of the dead
 
-A campaign apart from the levels, in the main menu: five mazes in the same hotel, one night, with nothing but [zombies](#zombies). They open one by
-one, and they have their own stars, medals and scores.
+A campaign apart from the levels, in the main menu: seven mazes in the same hotel, one night, with nothing but [zombies](#zombies). They open one by
+one, and they have their own stars, medals and scores. The hotel has the walls and the furniture of one: [rooms](#rooms) with wallpaper and carpet, a marble lobby, a kitchen, a swimming pool, a garage.
 
 | Maze | The idea |
 |---|---|
-| 1 · Late arrival | the lobby, the bar and the manager's office. There is no shotgun yet: walk around them, or finish them with the fire axe. When you take the key, the guests come down to dinner |
+| 1 · Late arrival | the lobby, the bar, the dining room and the kitchen. There is no shotgun yet: walk around them, or finish them with the fire axe. When you take the key, the guests come down to dinner |
 | 2 · Do not disturb | the corridor is blocked with furniture, and the rooms are joined by low ducts, where zombies do not fit |
 | 3 · Room service | a gas leak in the kitchen, barrels that explode, and two people in the cold store who trust you to close the door |
 | 4 · The boiler room | the exit is next to the start, without power. The lever that turns it on also floods the basement, which finishes whoever is down there, and turns the lights on |
-| 5 · Check-out time | three guests to rescue from the ballroom upwards, and out through the roof |
+| 5 · The health club | changing rooms, swimming pool, gym and tennis court. Taking the last key opens the way back through the steam bath, where nobody sees anybody |
+| 6 · Valet parking | a garage with rows of cars to hide behind, and so do they; upstairs, an assembly hall where the audience gets up when you take the key from the stage |
+| 7 · Check-out time | three guests to rescue from the ballroom upwards, and out through the roof |
 
 It is a [pack](#packs) like those that you can make, only that it comes with the game, so its texts are translated and it can't be deleted. Its mazes are text files in
-`packs/hotel-of-the-dead`, in this repository, and there is [a copy of them](#levels-that-come-with-the-game) to open in the editor. A simulated player finishes the five in the four
+`packs/hotel-of-the-dead`, in this repository, and there is [a copy of them](#levels-that-come-with-the-game) to open in the editor. A simulated player finishes the seven in the four
 difficulties, in `tests/hotel_tests.cpp`.
 
 ### Random mazes
@@ -747,7 +749,7 @@ dot of each cell. The buttons above the 3D look at it from [other sides](#views-
 | `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend), someone to [rescue](#people-to-rescue), an [innocent person](#innocent-people), a [security camera](#security-cameras), a [gas mask](#toxic-gas) or a [broken cable](#broken-cables): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
 | `6` | Characters | guards: adds, selects or drags one, and chooses its round, its kind (common, spider, shooter, hunter, boss, wraith, flyer, pursuer or zombie) and [what it is like](#what-each-guard-is-like); explorers, robots and critters: adds or drags one | removes it |
 | `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, another one for a [timed](#timed-doors) lever, another one for a [target](#targets), and another one back. With "no key", "secret", "cracked" and "ambush", as many as you like. "Window" and "no glass" put a window, also in the outer walls; "low wall", a [low wall](#low-walls); and "nail trap", a [nail trap](#nail-traps), which shoots from that wall towards the cell you click; the dashed line shows where the nails go | removes it; where there was a secret, a cracked one or an ambush, it leaves the wall |
-| `8` | Walls, outdoors | what the walls of that cell are made of, or "Field" and "Open air", to take it [outdoors](#outdoors); also by dragging. With one of the drawings of "Ceiling", it puts [beams, arches or a vault](#shaped-ceilings) over it | makes them plain; with "Ceiling", leaves it flat |
+| `8` | Walls, outdoors | what the walls of that cell are made of, those of a [room](#rooms) included, or "Field" and "Open air", to take it [outdoors](#outdoors); also by dragging. With one of the drawings of "Ceiling", it puts [beams, arches or a vault](#shaped-ceilings) over it | makes them plain; with "Ceiling", leaves it flat |
 | `9` | Objects | puts one against the wall you click next to; on one already there, changes the model | removes it |
 | `0` | Light | lit, dim, dark, [flickering](#failing-lamps), [fog](#fog) or [toxic gas](#toxic-gas) of one of three colors; also by dragging. With "Flashlight", the cell where the player finds it. Lamps and sconces, as the objects: on, off or [loose](#loose-lamps) | lit; removes the fog, the gas, the flashlight or the lamp |
 | `B` | Copy, paste | dragging chooses a [piece of the floor](#copying-and-pasting) | forgets it, or stops pasting |
@@ -768,7 +770,10 @@ Pressing the key of the current tool again goes to its next option: the next wal
   back. A click on one with another kind chosen changes it. There can be up to 12.
 - **Objects**: until you touch them, they are placed by themselves, and follow the walls you choose. The first
   change makes them yours; "Automatic" goes back. An object that loses its wall, its floor or its ceiling
-  disappears.
+  disappears. They are in three groups: "Basic", "Outdoors" and "Rooms".
+- **Big furniture**: "Car", "Big furniture" and "Machine" fill their cell. One click closes the cell and puts it there; another one changes the model, and
+  one near another side turns it that way. The right button takes it away and opens the cell again. They need gravity. "Counter" goes on a [low wall](#low-walls),
+  and takes its place: a net, a counter or a row of seats.
 - **Lamps**: a lit lamp or sconce in a dark cell lights it, and a little the ones next to it. Lamps hang from the
   ceiling and sewer covers go in the floor, wherever you click; the rest go on the wall you click next to.
 - **Outdoors**: with the `8`, paint the ground of "Field" and open passages in it; the cells you leave closed are woods. Then the roofs and
@@ -1048,7 +1053,7 @@ floor 2
   [difficulty](#difficulty), `from-normal` or `only-nightmare`. For example, `guard 1: random night-eyes tough only-nightmare`.
 - Optional lines: `author:`, who made it; `tip:`, the tip shown at the start; `seed:`, which decides the cracks, the objects, the harmless
   characters and the random walks; and one `walls 1` block per floor, with one letter per cell: `B` brick, `S`
-  stone, `M` metal, `W` wood, `T` tile, `C` castle and `.` plain; and, [outdoors](#outdoors), `F` field and `A` open air.
+  stone, `M` metal, `W` wood, `T` tile, `C` castle and `.` plain; for a [room](#rooms), `H` hotel, `L` marble, `K` kitchen, `P` swimming pool, `G` garage and `Y` gym; and, [outdoors](#outdoors), `F` field and `A` open air.
 - `land: coast`, `farm`, `jungle`, `snow` or `space` changes the [landscape](#outdoors). Without it, it is a meadow.
 - For the dark, a `lights 1` block per floor, also with one letter per cell: `.` lit, `-` dim, `x` dark and
   `~` where [the lamps fail](#failing-lamps). The floors without it are lit.
@@ -1072,8 +1077,8 @@ floor 2
   to the east and to the south, from `a` (0.3 cells the other way) to `y`. `m` is in its place, and `..` has not moved.
 - To place the objects yourself, an `objects` block with one per line: `picture 3,1,2 north 5` is the kind, the
   cell (column, floor and row), the wall and, if you want, the model. The kinds are `barrel`, `crate`, `plant`,
-  `vine`, `vase`, `shelf`, `picture`, `mirror`, `tree`, `bush`, `banner`, `armor`, `hay`, `bed`, `statue`, `snowman`, `prow`, `sails`, `outlet` (a drainpipe) and `sconce`; and, with `down` and `up` instead of a
-  wall, `drain` (a sewer cover), `puddle`, `tombstone`, `mast` and `lamp`. Models 1 to 3 of `sconce` and `lamp` are lit, 4 to 6 are off, and 7 to 9 are [loose](#loose-lamps). An
+  `vine`, `vase`, `shelf`, `picture`, `mirror`, `tree`, `bush`, `banner`, `armor`, `hay`, `bed`, `statue`, `snowman`, `prow`, `sails`, `outlet` (a drainpipe) and `sconce`; for a [room](#rooms), `sofa`, `cabinet`, `curtain`, `cooker`, `rack`, `barrier`, `car`, `furniture` and `machine`; and, with `down` and `up` instead of a
+  wall, `drain` (a sewer cover), `puddle`, `rug`, `marking`, `tombstone`, `mast` and `lamp`. Models 1 to 3 of `sconce` and `lamp` are lit, 4 to 6 are off, and 7 to 9 are [loose](#loose-lamps). An
   empty block means no objects; without the block, they are placed by themselves.
 - For the [sounds](#sounds-and-music), a `sounds` block with one per line: `bell 3,1,2 16 sometimes` is the kind, the cell, from how many steps it is
   heard (up to 40) and, if it only sounds now and then, `sometimes`. The kinds are `wind`, `rain`, `thunder`, `waves`, `dripping`, `machine`,
@@ -1667,8 +1672,18 @@ How they hide and run is in `src/core/bystander.cpp`; who goes after them, in `S
 
 ### What they look like
 
-Guards, spiders, characters, weapons and barrels are drawn as in DOOM: flat pictures that always face you, with each
-creature drawn from eight sides. The drawings are not the ones from DOOM, which are not free, but the ones from
+Guards, spiders, characters, weapons and barrels are drawn as in DOOM: pictures that always face you, with each
+creature drawn from eight sides. But they are not flat: the game works out how thick each part of a drawing is, as if it were a balloon, and
+
+- the light falls on them from where it comes: the lamps from above, your flashlight from where you are, the sun outdoors and the glow of another creature
+  from its side. What faces the other way is in shadow.
+- when one turns, or you walk around it, the body turns a little too, instead of jumping from one of the eight drawings to the next.
+- there is a soft shadow under their feet.
+
+What you hold in your hand, the things to pick up, the sparks and the blood are still flat. The thickness is made in `src/render/relief.cpp` when the game starts, from
+the same drawings: there are no more files.
+
+The drawings are not the ones from DOOM, which are not free, but the ones from
 [Freedoom](https://freedoom.github.io), its free replacement; the pursuer is its biggest monster, painted black, and the zombies, its undead soldiers, in other clothes. Only the axe, the knife, the grenades, the smoke bombs and the extra heart are our own.
 
 They are in `assets/sprites`, and go inside the program when you build it. The name of each file starts with what it is:
@@ -2165,12 +2180,41 @@ editor.
 - In a field, they are low hedges. When the [water rises](#triggers), it goes over them.
 - On the map they are thin, sand-colored lines.
 
-In the editor, choose "low wall" in the tool `7` and click near a side of the cell. It needs gravity and two cells you can stand in, and it does not fit beside
+In the editor, choose "low wall" in the tool `7` and click near a side of the cell. It needs gravity and a cell you can stand in at one side at least, and it does not fit beside
 stairs, the shaft of a freight lift, a crusher, a low passage or water up to the ceiling, nor in the outer walls. Removing it leaves a whole wall.
+With some of the [objects of a room](#rooms), it is a counter, a tennis net or a row of seats instead.
 
 If the floor is higher on one side, the wall starts from the lower one; at the edge of a platform, only a low edge shows from above, but it stops you all the same.
 
 Where they fit, and who they hide, is in `src/core/low_wall.cpp`. Random mazes do not have them.
+
+### Rooms
+
+Six kinds of wall are for the inside of a building, and each one brings its own floor and ceiling. In the tool `8` of the [editor](#the-level-editor):
+
+| Walls | What it looks like | What it gets by itself |
+|---|---|---|
+| Hotel | striped wallpaper over wooden panels, a patterned carpet and a plaster ceiling | sofas, a desk, a wardrobe, a minibar with a television, pictures, plants |
+| Marble | marble panels with gold edges, a checkered floor and a coffered ceiling, for a lobby or a hall | sofas, plants, vases, pictures |
+| Kitchen | white tiles, a red and white floor | cookers with their hood, sinks, a cold store, worktops, crates |
+| Swimming pool | white and blue tiles; for bathrooms and changing rooms too. The water is a [pond](#ponds) | plants, vases |
+| Garage | bare concrete, with a yellow and black stripe | drums and metal crates |
+| Gym | blue pads up to the waist and a wooden floor | wall bars, dumbbells, mats, a punching bag, plants |
+
+The lamps of the first two are of brass, with a big chandelier in a [tall room](#tall-rooms), and their doors are of wood; the others have fluorescent tubes. From outside, all of them are
+of brick.
+
+The objects that go with them are in "Rooms", in the tool `9`:
+
+- **Against a wall**: sofas, armchairs and benches; cabinets, which are desks, wardrobes, the key rack of a reception, lockers or the shelves of a bar; curtains, also on a
+  window; the units of a kitchen, and washing machines; and the equipment of a gym.
+- **On the floor**: rugs, and white lines to paint a tennis court, parking places or arrows. When you turn or mirror a [piece of the plan](#the-level-editor), the lines turn with it.
+- **Instead of a [low wall](#low-walls)**: a tennis net, a counter, of wood or of steel, or a row of theater seats.
+- **In a cell of their own**: cars of six colors, a table laid for dinner, a double bed, a grand piano, a billiard table, a kitchen table, a lounger with its parasol,
+  a treadmill, an exercise bike and a weight bench. Nobody gets through, but you see and shoot over them, and you can crouch behind them.
+
+[Hotel of the dead](#hotel-of-the-dead) has examples of everything. The textures are in `src/render/room_textures.cpp` and the furniture in `src/render/room_props.cpp`. Random mazes
+do not have them.
 
 ### Outdoors
 

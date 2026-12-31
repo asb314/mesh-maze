@@ -837,3 +837,81 @@ TEST_CASE("Pulsar un botón a mitad de un trazo lo termina, y se puede deshacer 
 		CHECK(desk.plan() == before);
 	}
 }
+
+TEST_CASE("Un mueble grande cierra su celda, y al quitarlo se vuelve a abrir") {
+	Desk desk({3, 1, 3});
+	desk.editor.setGravity(true); // hace falta suelo
+	desk.editor.tool = Tool::Passage;
+	desk.editor.digsRoom = true;
+	desk.editor.press({desk.at(0, 0, 0), -1}, false);
+	desk.editor.drag({desk.at(2, 0, 2), -1});
+	desk.editor.release();
+	const int cell = desk.at(1, 0, 1);
+	REQUIRE(desk.maze().linkCount(cell) == 4);
+	const auto findCar = [&] {
+		const std::vector<Prop> props = propsOf(desk.plan());
+		const auto found = std::find_if(props.begin(), props.end(), [&](const Prop& prop) { return prop.cell == cell && prop.kind == PropKind::Car; });
+		return found == props.end() ? std::nullopt : std::optional(*found);
+	};
+	desk.editor.prop = PropKind::Car;
+	desk.click(Tool::Prop, {cell, -1});
+	REQUIRE(findCar());
+	CHECK(desk.maze().linkCount(cell) == 0);
+	for (const int direction : {East, West, South, North}) {
+		CHECK(desk.maze().hasLowWall(cell, direction));
+	}
+	const Prop first = *findCar();
+	desk.click(Tool::Prop, {cell, -1}); // otro clic, el siguiente modelo
+	REQUIRE(findCar());
+	CHECK(findCar()->variant != first.variant);
+	CHECK(findCar()->wall == first.wall);
+	const Prop second = *findCar();
+	const int side = second.wall == East ? South : East;
+	desk.click(Tool::Prop, {cell, side}); // cerca de otra pared, lo gira
+	REQUIRE(findCar());
+	CHECK(findCar()->variant == second.variant);
+	CHECK(findCar()->wall == side);
+	desk.click(Tool::Prop, {desk.at(0, 0, 1), -1}); // y dos pueden ir juntos
+	CHECK(desk.maze().linkCount(desk.at(0, 0, 1)) == 0);
+	CHECK(isSound(desk.plan()));
+
+	// Se guarda y se lee igual.
+	std::string error;
+	const std::optional<Blueprint> copy = readBlueprint(writeBlueprint(desk.plan()), error);
+	INFO(error);
+	REQUIRE(copy);
+	CHECK(copy->layout.links == desk.maze().links);
+	CHECK(propsOf(*copy) == propsOf(desk.plan()));
+
+	desk.click(Tool::Prop, {cell, -1}, true);
+	CHECK_FALSE(findCar());
+	CHECK(desk.maze().hasLink(cell, East));
+	CHECK(desk.maze().hasLowWall(desk.at(0, 0, 1), South)); // el de al lado sigue ahí
+	desk.editor.undo();
+	CHECK(findCar());
+	CHECK(desk.maze().linkCount(cell) == 0);
+	// En el inicio no cabe.
+	const Blueprint before = desk.plan();
+	desk.click(Tool::Prop, {desk.maze().start, -1});
+	CHECK(propsOf(desk.plan()) == propsOf(before));
+	CHECK(desk.maze().links == before.layout.links);
+}
+
+TEST_CASE("Las paredes de habitación se pintan, se guardan y por fuera son de ladrillo") {
+	Desk desk({7, 1, 2});
+	const Material rooms[] = {Material::Hotel, Material::Marble, Material::Kitchen, Material::Pool, Material::Garage, Material::Gym};
+	for (int x = 0; x < 6; ++x) {
+		CHECK(isRoom(rooms[x]));
+		CHECK(facadeOf(rooms[x]) == Material::Brick);
+		desk.editor.material = rooms[x];
+		desk.click(Tool::Material, {desk.at(x, 0, 0), -1});
+		CHECK(desk.plan().materials[desk.at(x, 0, 0)] == rooms[x]);
+	}
+	CHECK_FALSE(isRoom(Material::Castle));
+	CHECK(facadeOf(Material::Stone) == Material::Stone);
+	std::string error;
+	const std::optional<Blueprint> copy = readBlueprint(writeBlueprint(desk.plan()), error);
+	INFO(error);
+	REQUIRE(copy);
+	CHECK(copy->materials == desk.plan().materials);
+}

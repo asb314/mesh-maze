@@ -1722,7 +1722,7 @@ void addDoors(Scene& scene, const Session& session) {
 		// De madera o de metal, según las paredes. Entre dos plantas es una tapa.
 		const Material material = session.blueprint().materials[door.cell];
 		const bool isLid = axisOf(door.direction) == 1;
-		const bool isWood = material == Material::Wood || material == Material::Plain || material == Material::Castle || material == Material::Field || (material == Material::Brick && !isLid);
+		const bool isWood = material == Material::Wood || material == Material::Plain || material == Material::Castle || material == Material::Field || material == Material::Hotel || material == Material::Marble || (material == Material::Brick && !isLid);
 		const Panel panel = panelOf(session, door.cell, door.direction);
 		// La luz, la del lado desde el que se mira.
 		const bool isBeyond = scene.camera.eye[panel.axis] > panel.corner[panel.axis]; // las direcciones de Door van a más

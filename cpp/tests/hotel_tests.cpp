@@ -3,6 +3,8 @@
 #include "core/blueprint_check.h"
 #include "core/language.h"
 #include "core/level_pack.h"
+#include "core/outdoors.h"
+#include "core/prop.h"
 #include "core/skill.h"
 #include "core/zip_file.h"
 
@@ -68,17 +70,41 @@ void checkHotel(Skill skill) {
 
 } // namespace
 
-TEST_CASE("El hotel son cinco laberintos sin fallos, y en todos hay zombis") {
+TEST_CASE("El hotel son siete laberintos sin fallos, y en todos hay zombis") {
 	const LevelPack hotel = readHotel();
 	CHECK(hotel.title == "Hotel of the dead");
-	REQUIRE(hotel.mazes.size() == 5);
+	REQUIRE(hotel.mazes.size() == 7);
 	CHECK(hotel.mazes.front().name == "Late arrival");
 	CHECK(hotel.mazes.back().name == "Check-out time");
 	for (const Blueprint& maze : hotel.mazes) {
 		CAPTURE(maze.name);
 		CHECK(checkBlueprint(maze).empty());
 		CHECK(std::any_of(maze.guards.begin(), maze.guards.end(), [](const GuardPlan& guard) { return guard.kind == GuardKind::Zombie; }));
+		CHECK(std::any_of(maze.materials.begin(), maze.materials.end(), isRoom));
 	}
+}
+
+TEST_CASE("Lo que hay en el hotel cabe donde está") {
+	std::set<PropKind> kinds;
+	std::set<Material> rooms;
+	for (const Blueprint& maze : readHotel().mazes) {
+		CAPTURE(maze.name);
+		const std::vector<std::uint8_t> airs = listAirs(maze.layout, maze.materials);
+		for (const Prop& prop : propsOf(maze)) {
+			CAPTURE(static_cast<int>(prop.kind));
+			CAPTURE(prop.cell);
+			CHECK(fitsProp(maze.layout, prop, airs));
+			kinds.insert(prop.kind);
+			if (isRoom(maze.materials[prop.cell])) {
+				rooms.insert(maze.materials[prop.cell]);
+			}
+		}
+	}
+	for (const PropKind kind : {PropKind::Bed, PropKind::Sofa, PropKind::Cabinet, PropKind::Curtain, PropKind::Cooker, PropKind::Rack, PropKind::Rug, PropKind::Marking, PropKind::Barrier, PropKind::Car, PropKind::Furniture, PropKind::Machine}) {
+		CAPTURE(static_cast<int>(kind));
+		CHECK(kinds.contains(kind));
+	}
+	CHECK(rooms.size() == 6); // de las seis clases de habitación
 }
 
 TEST_CASE("Los textos del hotel están traducidos") {

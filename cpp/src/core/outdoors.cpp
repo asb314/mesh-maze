@@ -171,7 +171,7 @@ Material materialUnder(const Maze& layout, const std::vector<Material>& material
 		return at;
 	};
 	if (isBuilding(firstBelow(cell))) {
-		return materials[firstBelow(cell)];
+		return facadeOf(materials[firstBelow(cell)]);
 	}
 	if (materials[cell] != Material::OpenAir) {
 		return Material::Castle;
@@ -185,7 +185,7 @@ Material materialUnder(const Maze& layout, const std::vector<Material>& material
 				continue;
 			}
 			if (isBuilding(firstBelow(beyond))) {
-				return materials[firstBelow(beyond)];
+				return facadeOf(materials[firstBelow(beyond)]);
 			}
 			if (materials[beyond] == Material::OpenAir) {
 				queue.push_back(beyond);

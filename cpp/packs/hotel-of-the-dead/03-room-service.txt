@@ -25,7 +25,10 @@ mesh-maze 1
 # objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
 # also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not and 7 to 9 flicker.
 # also mirror, and puddle (its wall is down).
+# also sofa, cabinet, curtain (a window can have one), cooker (a piece of a kitchen) and rack (of a gym); with down, rug and marking (lines on the floor); on a low wall, instead of it, barrier (a net, a counter or seats).
+# car, furniture and machine (of a gym) fill their cell: it has no way in, and a low wall around it.
 # characters: explorer, robot or critter; and its cell (column, floor, row).
+# walls: also H hotel (wallpaper and carpet), L marble, for a lobby, K kitchen, P swimming pool, G garage and Y gym.
 # music: silence, heavy, thrash, doom or calm, and which song of that style, from 1 to 9. Without it, the player's style.
 # sounds: wind, rain, thunder, waves, dripping, machine, clock, bell, birds or crickets; its cell (column, floor, row), from how many steps it is heard and, if it only sounds now and then, 'sometimes'.
 # signs: board, note or plaque; its cell (column, floor, row), its wall (north, south, east or west) and what it says.
@@ -94,28 +97,28 @@ floor 2
 +---+---+---+---+---+---+---+---+---+---+---+---+---+
 
 walls 1
-BBBBBBBBBBBBB
-BBBBBBBBBBBBB
-BBTTTTTTTBBBB
-BBTTTTTTTBBBB
-BBTTTTTTTBBBB
-BBTTTTTTTBBBB
-BBTTTTTTTBBBB
-BBTTTTTTTBBBB
-BBTTTTTTTBBBB
-BBBBBBBBBBBBB
+GGGGGGGGGGGGG
+GGGGGGGGGGGGG
+GGKKKKKKKGGGG
+GGKKKKKKKGGGG
+GGKKKKKKKGGGG
+GGKKKKKKKGGGG
+GGKKKKKKKGGGG
+GGKKKKKKKGGGG
+GGKKKKKKKGGGG
+GGGGGGGGGGGGG
 
 walls 2
-STTTTWWWWMMMM
-STTTTWWWWMMMM
-STTTTTTTTMMMM
-STTTTTTTTMMMM
-STTTTTTTTSSSS
-STTTTTTTTSSSS
-STTTTTTTTSSSS
-STTTTTTTTSSSS
-STTTTTTTTSSSS
-STTTTTTTTSSSS
+HKKKKHHHHMMMM
+HKKKKHHHHMMMM
+HKKKKKKKKMMMM
+HKKKKKKKKMMMM
+HKKKKKKKKGGGG
+HKKKKKKKKGGGG
+HKKKKKKKKGGGG
+HKKKKKKKKGGGG
+HKKKKKKKKGGGG
+HKKKKKKKKGGGG
 
 lights 1
 xx.......xxxx
@@ -236,153 +239,184 @@ step 10,1,7 light 6,1,7 failing
 step 10,1,7 say Somebody is walking among the sheets
 
 objects
+barrier 3,2,4 south 3
+barrier 4,2,4 south 3
+barrier 5,2,4 south 3
+barrier 6,2,4 south 3
+barrier 7,2,4 south 3
+barrier 3,2,6 south 3
+barrier 4,2,6 south 3
+barrier 5,2,6 south 3
+barrier 6,2,6 south 3
+barrier 7,2,6 south 3
+cooker 2,2,3 north 3
+cooker 4,2,3 north 1
+cooker 5,2,3 north 4
+cooker 6,2,3 north 6
+cooker 7,2,3 north 5
+cooker 2,2,8 south 4
+cooker 3,2,8 south 1
+cooker 4,2,8 south 5
+cooker 7,2,8 south 2
+cooker 8,2,8 south 6
+cooker 9,2,8 south 3
+cooker 2,2,5 west 5
+cooker 9,2,6 east 4
+cooker 3,2,10 south 2
+cooker 4,2,10 south 2
+cooker 5,2,10 south 5
+cooker 7,2,10 south 2
+cooker 8,2,10 south 4
+cooker 8,2,9 north 3
+shelf 2,2,2 west 2
+cooker 5,2,1 east 3
+crate 4,2,2 south 2
+cabinet 8,2,1 north 1
+sofa 7,2,2 south 3
+rug 7,2,2 down 2
+lamp 7,2,2 up 1
+sconce 1,2,3 west 1
+sconce 1,2,6 west 1
+sconce 1,2,9 west 1
+barrier 4,1,4 south 3
+barrier 5,1,4 south 3
+barrier 7,1,4 south 3
+barrier 8,1,4 south 3
+barrier 4,1,6 south 3
+barrier 5,1,6 south 3
+barrier 7,1,6 south 3
+barrier 8,1,6 south 3
+cooker 3,1,4 west 7
+cooker 3,1,5 west 7
+cooker 3,1,7 west 7
+cooker 4,1,9 south 7
+cooker 5,1,9 south 7
+cooker 7,1,9 south 2
+cooker 8,1,9 south 7
+cooker 7,1,3 north 7
+cooker 8,1,3 north 7
+cabinet 13,1,3 east 5
+cabinet 4,1,1 north 5
 barrel 1,1,1 east 3
-picture 5,1,1 north 5
+crate 5,1,1 north 1
 barrel 6,1,1 north 5
-crate 8,1,1 east 1
-barrel 11,1,1 north 1
-plant 4,2,1 north 3
-vase 5,2,1 east 5
-crate 11,2,1 north 1
-crate 1,1,2 west 2
-crate 3,1,2 south 6
-crate 6,1,2 south 5
-barrel 7,1,2 south 1
-picture 8,1,2 south 7
+barrel 7,1,1 north 1
+barrel 11,1,1 north 6
+crate 12,1,1 north 5
+cooker 4,2,1 north 5
+cabinet 6,2,1 west 3
+crate 10,2,1 north 1
+barrel 1,1,2 west 3
+barrel 2,1,2 north 6
+barrel 8,1,2 south 1
 barrel 13,1,2 east 1
-mirror 2,2,2 west 4
-plant 4,2,2 south 6
-shelf 7,2,2 south 3
-crate 10,2,2 west 1
-crate 13,2,2 east 2
-plant 4,1,3 north 5
-plant 6,1,3 north 3
-picture 7,1,3 north 6
-picture 8,1,3 north 8
-vase 9,1,3 east 6
-picture 10,1,3 west 3
-barrel 13,1,3 east 3
-vase 4,2,3 north 2
-vase 5,2,3 north 5
-plant 7,2,3 north 5
-picture 9,2,3 north 2
-crate 11,2,3 north 2
-crate 13,2,3 east 3
-vase 4,1,4 south 3
-vase 5,1,4 south 3
-barrel 13,1,4 south 1
-vine 1,2,4 west 5
-plant 3,2,4 south 6
-plant 5,2,4 south 2
-plant 6,2,4 south 2
-crate 10,2,4 west 1
-barrel 11,2,4 south 4
-plant 4,1,5 north 3
-plant 8,1,5 north 1
-barrel 1,2,5 west 5
-vase 2,2,5 west 5
-plant 5,2,5 north 5
-plant 6,2,5 north 3
-plant 5,1,6 south 1
-mirror 12,1,6 north 3
-plant 3,2,6 south 4
-plant 4,2,6 south 1
-vase 10,2,6 north 3
-vine 12,2,6 north 4
-barrel 1,1,7 north 2
-vase 5,1,7 north 2
-plant 7,1,7 north 6
-barrel 12,1,7 south 3
-barrel 1,2,7 east 1
-plant 3,2,7 north 6
-vase 5,2,7 north 2
-plant 6,2,7 north 4
-plant 7,2,7 north 3
-vine 12,2,7 south 4
-vine 13,2,7 east 5
-barrel 1,1,8 west 1
-crate 13,1,8 east 4
-picture 2,2,8 west 13
-picture 3,2,8 south 15
-picture 4,2,8 south 9
-picture 7,2,8 south 14
-plant 8,2,8 south 5
+mirror 9,2,2 south 2
+crate 10,2,2 west 2
+barrel 12,2,2 south 6
+barrel 13,2,2 east 5
+cooker 3,1,3 north 3
+crate 4,1,3 north 3
+cooker 6,1,3 north 4
+barrel 10,1,3 west 3
+cooker 9,2,3 north 4
+barrel 12,2,3 north 2
+crate 13,2,3 east 6
+barrel 10,1,4 south 1
+barrel 11,1,4 south 3
+mirror 1,2,4 west 3
+crate 12,2,4 south 3
+barrel 1,1,5 east 5
+crate 5,1,5 north 6
+cooker 9,1,5 east 5
+crate 4,2,5 north 5
+cooker 9,2,5 east 1
+barrel 1,1,6 south 3
+cooker 9,1,6 east 4
+crate 11,2,6 north 5
+crate 13,2,6 east 2
+crate 1,1,7 north 4
+crate 8,1,7 north 6
+crate 12,1,7 south 5
+barrel 13,1,7 east 2
+picture 1,2,7 east 1
+cooker 2,2,7 west 3
+crate 6,2,7 north 1
+barrel 12,2,7 south 1
+barrel 13,1,8 west 1
 barrel 1,1,9 east 2
-vase 5,1,9 south 2
-crate 11,1,9 south 4
+barrel 11,1,9 south 4
 barrel 12,1,9 north 1
 barrel 13,1,9 south 6
-vine 1,2,9 west 3
-plant 2,2,9 north 1
-vase 3,2,9 north 4
-plant 4,2,9 north 4
-plant 7,2,9 north 3
-vine 1,2,10 west 5
-plant 3,2,10 south 3
-picture 4,2,10 south 16
-plant 5,2,10 south 5
-plant 7,2,10 south 5
-mirror 8,2,10 south 1
+cooker 2,2,9 north 6
+cooker 3,2,9 north 5
+cooker 4,2,9 north 5
+cooker 5,2,9 north 1
+cooker 7,2,9 north 6
+barrel 10,2,9 west 3
+barrel 11,2,9 south 3
+crate 12,2,9 north 2
+barrel 13,2,9 south 6
+picture 1,2,10 south 8
+cooker 6,2,10 south 3
+crate 9,2,10 south 1
 outlet 3,1,1 north 5
 lamp 5,1,1 up 1
-lamp 8,1,1 up 1
+lamp 8,1,1 up 7
 drain 4,2,1 down 5
 outlet 10,2,1 west 3
 drain 12,2,1 down 6
 sconce 13,2,1 east 5
 lamp 2,1,2 up 6
+sconce 3,1,2 south 3
+sconce 6,1,2 south 6
+lamp 8,1,2 up 5
+drain 10,1,2 down 6
 lamp 11,1,2 up 6
-sconce 1,2,2 east 3
-sconce 2,2,2 south 1
-lamp 4,2,2 up 5
-drain 11,2,2 down 4
-sconce 1,1,3 east 6
-drain 5,1,3 down 3
-drain 6,1,3 down 1
-lamp 7,1,3 up 6
-lamp 9,1,3 up 4
-lamp 13,1,3 up 6
-lamp 1,2,3 up 2
-lamp 2,2,3 up 2
-drain 3,2,3 down 6
-drain 12,2,3 down 2
-sconce 3,1,4 west 5
-drain 11,1,4 down 3
-lamp 13,1,4 up 4
-drain 4,2,4 down 6
-lamp 5,2,4 up 2
-drain 6,2,4 down 3
-lamp 8,2,4 up 3
-lamp 12,2,4 up 6
-sconce 13,2,4 south 6
-lamp 7,1,5 up 6
-lamp 7,2,5 up 6
-lamp 8,2,5 up 4
-drain 9,2,5 down 1
-lamp 3,1,6 up 4
-lamp 5,1,6 up 6
-lamp 7,1,6 up 5
-lamp 9,1,6 up 5
-sconce 11,1,6 north 3
-outlet 13,1,6 east 3
-sconce 2,2,6 west 2
+lamp 1,2,2 up 4
+lamp 2,2,2 up 6
+drain 3,2,2 down 1
+lamp 4,2,2 up 6
+drain 10,2,2 down 4
+lamp 3,1,3 up 6
+drain 4,1,3 down 3
+drain 5,1,3 down 1
+lamp 6,1,3 up 6
+lamp 8,1,3 up 4
+lamp 12,1,3 up 6
+lamp 13,1,3 up 5
+lamp 1,2,3 up 8
+drain 2,2,3 down 6
+drain 11,2,3 down 2
+drain 10,1,4 down 3
+lamp 12,1,4 up 4
+drain 3,2,4 down 6
+lamp 4,2,4 up 8
+drain 5,2,4 down 3
+lamp 7,2,4 up 3
+lamp 11,2,4 up 6
+sconce 1,1,5 west 4
+lamp 6,1,5 up 6
+lamp 6,2,5 up 6
+lamp 7,2,5 up 4
+drain 8,2,5 down 1
+lamp 5,1,6 up 4
+drain 7,1,6 down 2
 drain 6,2,6 down 3
 drain 9,2,6 down 1
-sconce 13,2,6 east 2
+sconce 13,2,6 north 2
 drain 3,1,7 down 5
 lamp 4,1,7 up 5
 drain 8,1,7 down 5
-sconce 2,2,7 west 3
-lamp 4,2,7 up 7
+lamp 3,2,7 up 8
+lamp 4,2,7 up 1
 lamp 5,2,7 up 4
 lamp 8,2,7 up 3
 drain 9,2,7 down 3
-lamp 13,1,8 up 2
-sconce 1,2,8 west 1
-lamp 3,2,8 up 2
+sconce 1,1,8 west 2
+sconce 2,1,8 south 3
+lamp 11,1,8 up 2
 sconce 9,2,8 east 6
 sconce 10,2,8 west 2
-sconce 7,1,9 south 4
 lamp 8,1,9 up 4
 lamp 11,1,9 up 1
 lamp 12,1,9 up 2
@@ -390,20 +424,17 @@ sconce 13,1,9 east 2
 lamp 3,2,9 up 2
 lamp 5,2,9 up 2
 drain 9,2,9 down 1
-sconce 10,2,9 west 3
-outlet 12,2,9 north 4
+sconce 10,2,9 south 3
+outlet 12,2,9 south 4
 lamp 4,2,10 up 3
 lamp 9,2,10 up 2
-puddle 3,1,1 down 3
-puddle 4,1,1 down 5
-puddle 5,2,1 down 1
-puddle 6,1,2 down 4
-puddle 1,2,2 down 5
-puddle 8,1,3 down 1
-puddle 12,2,4 down 4
-puddle 1,2,5 down 3
-puddle 2,2,5 down 5
-puddle 13,1,6 down 5
-puddle 12,2,9 down 2
+puddle 3,1,1 down 5
+puddle 5,2,1 down 5
+puddle 5,1,2 down 4
+puddle 8,1,2 down 1
+puddle 7,1,3 down 1
+puddle 11,2,4 down 4
+puddle 1,1,7 down 5
+puddle 12,2,9 down 5
 
 characters

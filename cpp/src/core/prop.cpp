@@ -41,6 +41,18 @@ std::vector<PropKind> kindsOf(Material material) {
 		return {PropKind::Tree, PropKind::Tree, PropKind::Bush};
 	case Material::OpenAir:
 		return {PropKind::Barrel, PropKind::Crate};
+	case Material::Hotel:
+		return {PropKind::Picture, PropKind::Picture, PropKind::Cabinet, PropKind::Plant, PropKind::Sofa};
+	case Material::Marble:
+		return {PropKind::Plant, PropKind::Vase, PropKind::Sofa, PropKind::Picture};
+	case Material::Kitchen:
+		return {PropKind::Cooker, PropKind::Cooker, PropKind::Cooker, PropKind::Crate};
+	case Material::Pool:
+		return {PropKind::Plant, PropKind::Plant, PropKind::Vase};
+	case Material::Garage:
+		return {PropKind::Barrel, PropKind::Barrel, PropKind::Crate};
+	case Material::Gym:
+		return {PropKind::Rack, PropKind::Rack, PropKind::Plant};
 	case Material::Plain:
 	case Material::Mixed:
 		break;
@@ -55,7 +67,7 @@ double chanceIn(const Maze& layout, int cell) {
 
 // Los planos van en el centro de la pared; el resto, en una esquina.
 bool isCentered(PropKind kind) {
-	return kind == PropKind::Picture || kind == PropKind::Mirror || kind == PropKind::Shelf || kind == PropKind::Bed || kind == PropKind::Outlet || kind == PropKind::Banner || isLamp(kind) || isOutward(kind) || fixedWallOf(kind) >= 0;
+	return kind == PropKind::Picture || kind == PropKind::Mirror || kind == PropKind::Shelf || kind == PropKind::Bed || kind == PropKind::Outlet || kind == PropKind::Banner || (kind >= PropKind::Sofa && !isLamp(kind)) || isLamp(kind) || isOutward(kind) || fixedWallOf(kind) >= 0;
 }
 
 // Lo que ocupa cada uno: hacia cada lado, a lo largo de su pared, y lo que se separa de ella.
@@ -75,6 +87,15 @@ std::array<double, 2> spanOf(PropKind kind) {
 		return {0.38, kPropDepth};
 	case PropKind::Bed:
 		return {0.48, 0.3};
+	case PropKind::Curtain:
+		return {0.48, 0.08};
+	case PropKind::Sofa:
+	case PropKind::Cabinet:
+	case PropKind::Cooker:
+	case PropKind::Rack:
+		return {0.4, kPropDepth};
+	case PropKind::Barrier:
+		return {0.48, kPropDepth};
 	default:
 		return {0.1, 0.2};
 	}
@@ -127,14 +148,15 @@ void prefer(std::vector<int>& walls, Condition isGood) {
 const char* nameProp(PropKind kind) {
 	const char* names[] = {
 		tr("Barrels"), tr("Crates"), tr("Plant"), tr("Vines"), tr("Vase"), tr("Bookshelf"), tr("Picture"),
-		tr("Mirror"), tr("Puddle"), tr("Sewer cover"), tr("Drainpipe"), tr("Tree"), tr("Bush"), tr("Banner"), tr("Armor"), tr("Tombstones"), tr("Hay"), tr("Statue"), tr("Snowman"), tr("Mast"), tr("Prow"), tr("Windmill"), tr("Bed"), tr("Lamp"), tr("Sconce"),
+		tr("Mirror"), tr("Puddle"), tr("Sewer cover"), tr("Drainpipe"), tr("Tree"), tr("Bush"), tr("Banner"), tr("Armor"), tr("Tombstones"), tr("Hay"), tr("Statue"), tr("Snowman"), tr("Mast"), tr("Prow"), tr("Windmill"), tr("Bed"),
+		tr("Sofa"), tr("Cabinet"), tr("Curtain"), tr("Kitchen unit"), tr("Gym rack"), tr("Rug"), tr("Floor lines"), tr("Net or counter"), tr("Car"), tr("Big furniture"), tr("Gym machine"), tr("Lamp"), tr("Sconce"),
 	};
 	static_assert(std::size(names) == kPropKindCount);
 	return names[static_cast<int>(kind)];
 }
 
 int countVariants(PropKind kind) {
-	return kind == PropKind::Picture ? kPictureCount * kFrameCount : kind == PropKind::Mirror ? kWallMirror + 1 : kind == PropKind::Tree ? kTreeCount : kind == PropKind::Statue || kind == PropKind::Snowman || kind == PropKind::Sails ? 3 : isLamp(kind) ? 3 * kLampModels : 6;
+	return kind == PropKind::Picture ? kPictureCount * kFrameCount : kind == PropKind::Mirror ? kWallMirror + 1 : kind == PropKind::Tree ? kTreeCount : kind == PropKind::Statue || kind == PropKind::Snowman || kind == PropKind::Sails || kind == PropKind::Curtain || kind == PropKind::Machine ? 3 : kind == PropKind::Sofa || kind == PropKind::Rack || kind == PropKind::Rug || kind == PropKind::Barrier ? 4 : kind == PropKind::Marking ? 18 : kind == PropKind::Cooker ? kKitchenUnits + 1 : isLamp(kind) ? 3 * kLampModels : 6;
 }
 
 MirrorShape mirrorShapeOf(int variant) {
@@ -146,7 +168,7 @@ MirrorShape mirrorShapeOf(int variant) {
 }
 
 bool hasMetalCrates(Material material, Land land) {
-	return material == Material::Metal || land == Land::Space;
+	return material == Material::Metal || material == Material::Garage || land == Land::Space;
 }
 
 bool isFragile(PropKind kind, Material material, Land land) {
@@ -209,7 +231,36 @@ bool isReflective(PropKind kind) {
 }
 
 int fixedWallOf(PropKind kind) {
-	return kind == PropKind::Lamp ? Up : kind == PropKind::Drain || kind == PropKind::Puddle || kind == PropKind::Tombstone || kind == PropKind::Mast ? Down : -1;
+	return kind == PropKind::Lamp ? Up : kind == PropKind::Drain || kind == PropKind::Puddle || kind == PropKind::Tombstone || kind == PropKind::Mast || kind == PropKind::Rug || kind == PropKind::Marking ? Down : -1;
+}
+
+bool fillsCell(PropKind kind) {
+	return kind == PropKind::Car || kind == PropKind::Furniture || kind == PropKind::Machine;
+}
+
+int turnMarking(int variant, const std::array<int, kDirectionCount>& directions) {
+	constexpr std::array kWays = {North, South, West, East}; // los lados, las T y las flechas van en este orden; y las esquinas, primero norte o sur
+	const auto turn = [&](int index) { return static_cast<int>(std::find(kWays.begin(), kWays.end(), directions[kWays[index]]) - kWays.begin()); };
+	if (variant < 4) {
+		return turn(variant);
+	}
+	if (variant < 8) {
+		const int one = turn((variant - 4) / 2);
+		const int other = turn(2 + (variant - 4) % 2);
+		return 4 + 2 * std::min(one, other) + std::max(one, other) - 2;
+	}
+	if (variant < 10) {
+		return axisOf(directions[North]) == axisOf(North) ? variant : 17 - variant;
+	}
+	return variant < 14 ? 10 + turn(variant - 10) : 14 + turn(variant - 14);
+}
+
+bool replacesLowWall(const std::vector<Prop>& props, const Maze& layout, int cell, int direction) {
+	const int beyond = layout.neighborOf(cell, direction);
+	return std::any_of(props.begin(), props.end(), [&](const Prop& prop) {
+		const bool isHere = prop.cell == cell || prop.cell == beyond;
+		return isHere && (fillsCell(prop.kind) || (prop.kind == PropKind::Barrier && prop.wall == (prop.cell == cell ? direction : oppositeOf(direction))));
+	});
 }
 
 bool isOutward(PropKind kind) {
@@ -247,6 +298,16 @@ bool fitsHeight(const Maze& layout, const Prop& prop) {
 		return raise < 2 && ceiling - floor > 0.96;
 	case PropKind::Plant:
 		return ceiling - floor > 0.58;
+	case PropKind::Cabinet:
+	case PropKind::Cooker:
+	case PropKind::Curtain:
+	case PropKind::Rack:
+	case PropKind::Furniture:
+		return raise < 2 && ceiling - floor > 0.9;
+	case PropKind::Rug:
+	case PropKind::Marking:
+	case PropKind::Barrier:
+		return true;
 	default: // lo que se deja en el suelo
 		return ceiling - floor > 0.5;
 	}
@@ -254,6 +315,12 @@ bool fitsHeight(const Maze& layout, const Prop& prop) {
 
 bool fitsProp(const Maze& layout, const Prop& prop, const std::vector<std::uint8_t>& airs) {
 	const bool isStanding = prop.kind == PropKind::Barrel || prop.kind == PropKind::Crate || prop.kind == PropKind::Plant || prop.kind == PropKind::Vase || prop.kind == PropKind::Tree || prop.kind == PropKind::Bush || prop.kind == PropKind::SuitOfArmor || prop.kind == PropKind::Hay || prop.kind == PropKind::Statue || prop.kind == PropKind::Snowman;
+	if (prop.kind == PropKind::Barrier) {
+		return axisOf(prop.wall) != 1 && layout.hasLowWall(prop.cell, prop.wall) && !layout.isBentWall(prop.cell, prop.wall);
+	}
+	if (fillsCell(prop.kind)) {
+		return axisOf(prop.wall) != 1 && layout.linkCount(prop.cell) == 0 && prop.cell != layout.start && layout.isInUse(prop.cell) && fitsHeight(layout, prop) && !layout.isBentCell(prop.cell);
+	}
 	if (!airs.empty() && !isStanding && (airs[prop.cell] >> prop.wall & 1) != 0) {
 		return false;
 	}
@@ -285,6 +352,11 @@ bool fitsProp(const Maze& layout, const Prop& prop, const std::vector<std::uint8
 		return !hasLadder;
 	case PropKind::Shelf:
 	case PropKind::Bed:
+	case PropKind::Sofa:
+	case PropKind::Cabinet:
+	case PropKind::Curtain:
+	case PropKind::Cooker:
+	case PropKind::Rack:
 		return hasFloor && !hasLadder; // es demasiado ancha para ponerla junto a una escalera
 	default:
 		return hasFloor;
@@ -365,7 +437,7 @@ std::vector<Prop> placeProps(const Maze& layout, const std::vector<Material>& ce
 			prop.variant = pictures[pictureTurn % kPictureCount] + kPictureCount * (pictureTurn / kPictureCount % kFrameCount);
 			++pictureTurn;
 		} else {
-			prop.variant = random.below(prop.kind == PropKind::Tree ? kPalm : countVariants(prop.kind)); // las palmeras, solo donde alguien las pone
+			prop.variant = random.below(prop.kind == PropKind::Tree ? kPalm : prop.kind == PropKind::Cabinet ? kRoomCabinets : prop.kind == PropKind::Cooker ? kKitchenUnits : countVariants(prop.kind)); // las palmeras y los muebles de recepción, solo donde alguien los pone
 		}
 		props.push_back(prop);
 	}
@@ -413,7 +485,7 @@ void placeFixtures(
 		if (lampRoll < 0.3) {
 			const bool isOff = isBroken || lights[cell] == Light::Dim || lights[cell] == Light::Dark;
 			put(lampRoll < 0.14 ? PropKind::Lamp : PropKind::Sconce, cell, model + (isOff ? kLampModels : 0));
-		} else if (cells[cell] != Material::Wood && drainRoll < 0.18) {
+		} else if (cells[cell] != Material::Wood && cells[cell] != Material::Hotel && cells[cell] != Material::Marble && cells[cell] != Material::Gym && drainRoll < 0.18) {
 			put(drainRoll < 0.1 ? PropKind::Drain : PropKind::Outlet, cell, variant);
 		}
 	}
@@ -437,7 +509,7 @@ void placeReflections(std::vector<Prop>& props, const Maze& layout, const std::v
 	for (int cell = 0; cell < layout.cellCount() && gravity; ++cell) {
 		const double roll = random.next();
 		const int variant = random.below(countVariants(PropKind::Puddle));
-		const bool isPlain = layout.linkCount(cell) == 0 || cell == layout.start || cell == layout.exit || cells[cell] == Material::Plain || cells[cell] == Material::Wood;
+		const bool isPlain = layout.linkCount(cell) == 0 || cell == layout.start || cell == layout.exit || cells[cell] == Material::Plain || cells[cell] == Material::Wood || cells[cell] == Material::Hotel || cells[cell] == Material::Marble || cells[cell] == Material::Gym;
 		const double chance = isPlain ? 0 : isDripping[cell] ? 0.6 : cells[cell] == Material::Stone ? 0.12 : 0.05;
 		const Prop puddle = {PropKind::Puddle, cell, Down, variant};
 		if (roll < chance && !hasFloorProp[cell] && fitsProp(layout, puddle)) {

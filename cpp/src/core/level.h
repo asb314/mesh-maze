@@ -11,14 +11,18 @@ namespace meshmaze {
 
 // Mixed no es un material más: parte el laberinto en zonas, cada una del suyo (ver decor.h).
 // El orden se guarda en el progreso: los nuevos, al final.
-enum class Material { Plain, Brick, Stone, Metal, Wood, Tile, Mixed, Castle, Field, OpenAir };
-inline constexpr int kMaterialCount = 10;
-// Los que se pueden pedir para un laberinto entero al azar: los dos últimos son para pintar zonas al aire libre (outdoors.h).
-inline constexpr int kWallChoiceCount = kMaterialCount - 2;
+// Los seis últimos son habitaciones, como las de un hotel: cada una trae su pared, su suelo y su techo.
+enum class Material { Plain, Brick, Stone, Metal, Wood, Tile, Mixed, Castle, Field, OpenAir, Hotel, Marble, Kitchen, Pool, Garage, Gym };
+inline constexpr int kMaterialCount = 16;
+// Los que se pueden pedir para un laberinto entero al azar: los demás son para pintar zonas al aire libre (outdoors.h) o habitaciones.
+inline constexpr int kWallChoiceCount = static_cast<int>(Material::Castle) + 1;
 // Y los que puede llevar una celda.
 inline constexpr Material kCellMaterials[] = {
-	Material::Plain, Material::Brick, Material::Stone, Material::Metal, Material::Wood, Material::Tile, Material::Castle, Material::Field, Material::OpenAir,
+	Material::Plain, Material::Brick, Material::Stone, Material::Metal, Material::Wood, Material::Tile, Material::Castle,
+	Material::Hotel, Material::Marble, Material::Kitchen, Material::Pool, Material::Garage, Material::Gym, Material::Field, Material::OpenAir,
 };
+inline bool isRoom(Material material) { return material >= Material::Hotel; }
+Material facadeOf(Material material); // de qué se ve por fuera: las habitaciones, de ladrillo; lo demás, de lo mismo
 const char* nameMaterial(Material material); // en el idioma del jugador
 
 // Cómo es el campo, y el paisaje de alrededor: con él cambian la hierba, los setos y los árboles. La nieve lo cubre todo. En el

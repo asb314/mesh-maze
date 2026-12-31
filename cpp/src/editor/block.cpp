@@ -239,6 +239,7 @@ void transfer(const Blueprint& from, Blueprint& to, const Placement& place) {
 			if (placeOf(prop.cell) >= 0) {
 				prop.cell = cells[prop.cell];
 				prop.wall = place.directions[prop.wall];
+				prop.variant = prop.kind == PropKind::Marking ? turnMarking(prop.variant, place.directions) : prop.variant;
 				to.props->push_back(prop);
 			}
 		}

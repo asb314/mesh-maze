@@ -219,6 +219,7 @@ private:
 	VertexList m_boards; // las láminas de las figuras: seis vértices cada una
 	struct SheetTexture {
 		GLuint texture = 0;
+		GLuint relief = 0; // su volumen (render/relief.h); 0, si es plana
 		double aspect = 1; // lo ancho que es cada dibujo respecto a lo alto
 	};
 	std::array<SheetTexture, kSheetCount> m_sheets;

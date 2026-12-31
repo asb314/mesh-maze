@@ -36,6 +36,7 @@ add_executable(mesh_maze_tests
 	crusher_tests.cpp
 	low_passage_tests.cpp
 	low_wall_tests.cpp
+	relief_tests.cpp
 	raised_floor_tests.cpp
 	bent_wall_tests.cpp
 	cell_height_tests.cpp

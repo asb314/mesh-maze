@@ -41,8 +41,10 @@ void raiseWalls(Renderer& renderer, const Session& session) {
 		panels.insert(panels.end(), floors.begin(), floors.end());
 	}
 	panels = listOutdoorWalls(layout, panels, blueprint.materials);
+	const std::vector<Prop> props = propsOf(blueprint);
 	for (const Railing& railing : listRailings(layout, blueprint.materials)) {
-		if (railing.isBattlement) {
+		const bool isReplaced = railing.isLowWall && replacesLowWall(props, layout, railing.cell, railing.direction); // por un mueble
+		if (railing.isBattlement && !isReplaced) {
 			panels.push_back(lowWallAt(layout, railing));
 		}
 	}

@@ -25,7 +25,6 @@ constexpr float kToolWidth = 172; // las herramientas
 constexpr float kToolRow = 18;
 constexpr float kToolGap = 2;
 constexpr float kSmallRow = 23; // en las listas más largas
-constexpr float kPropRow = 21; // y en la de los objetos, la más larga
 constexpr float kTriggerRow = 19; // los disparadores, con sus dos listas
 constexpr float kSmallGap = 2;
 constexpr float kLineRow = 18; // un texto de varias líneas
@@ -353,7 +352,18 @@ void EditorScreen::placeOptionList(float x, float y, float width) {
 	const float size = (width - look.name - (kMostInRow - 1) * look.rowGap) / kMostInRow;
 	const std::vector<ToolOption> options = optionsOf(tool);
 	const int chosen = chosenOption(m_editor);
-	for (std::size_t first = 0, next = 0; first < options.size(); first = next) {
+	std::size_t start = 0;
+	if (tool == Tool::Material) { // las paredes son muchas: de dos en dos. Los techos, detrás
+		start = std::size(kCellMaterials);
+		const float half = (width - look.gap) / 2;
+		for (std::size_t i = 0; i < start; ++i) {
+			const Rect rect = {x + static_cast<float>(i % 2) * (half + look.gap), y + static_cast<float>(i / 2) * (look.height + look.gap), half, look.height};
+			addButton(rect, options[i].name, [this, value = options[i].value] { chooseOption(m_editor, value); }, options[i].value == chosen);
+			m_buttons.back().color = options[i].color;
+		}
+		y += static_cast<float>((start + 1) / 2) * (look.height + look.gap);
+	}
+	for (std::size_t first = start, next = start; first < options.size(); first = next) {
 		while (next < options.size() && std::string_view(options[next].name) == options[first].name) {
 			++next;
 		}
@@ -411,10 +421,28 @@ void EditorScreen::placePropOptions(float x, float y, float width) {
 	const bool isAutomatic = !blueprint().props;
 	addButton({x, y, width, kSmallRow}, tr("Automatic"), [this, isAutomatic] { m_editor.setOwnProps(isAutomatic); }, isAutomatic);
 	y += kSmallRow + 2 * kSmallGap;
-	const float half = (width - kSmallGap) / 2; // de dos en dos, que son muchos
-	for (int i = 0; i < kPropKindCount - kLampKindCount; ++i) {
+	// Son muchos: van en tres grupos, y se ve el del que está elegido.
+	const std::pair<const char*, PropKind> groups[] = {{tr("Basic"), PropKind::Barrel}, {tr("Outdoors"), PropKind::Tree}, {tr("Rooms"), PropKind::Bed}}; // y el primero de cada uno
+	constexpr int kGroups = static_cast<int>(std::size(groups));
+	const float third = (width - (kGroups - 1) * kSmallGap) / kGroups;
+	int first = 0;
+	int last = kPropKindCount - kLampKindCount;
+	for (int i = 0; i < kGroups; ++i) {
+		const PropKind start = groups[i].second;
+		const PropKind end = i + 1 < kGroups ? groups[i + 1].second : PropKind::Lamp;
+		const bool isMine = m_editor.prop >= start && m_editor.prop < end;
+		if (isMine) {
+			first = static_cast<int>(start);
+			last = static_cast<int>(end);
+		}
+		addButton({x + static_cast<float>(i) * (third + kSmallGap), y, third, kSmallRow}, groups[i].first, [this, start, isMine] { m_editor.prop = isMine ? m_editor.prop : start; }, isMine);
+	}
+	y += kSmallRow + 2 * kSmallGap;
+	const float half = (width - kSmallGap) / 2;
+	for (int i = first; i < last; ++i) {
 		const auto kind = static_cast<PropKind>(i);
-		const Rect rect = {x + static_cast<float>(i % 2) * (half + kSmallGap), y + static_cast<float>(i / 2) * (kPropRow + kSmallGap), half, kPropRow};
+		const int place = i - first;
+		const Rect rect = {x + static_cast<float>(place % 2) * (half + kSmallGap), y + static_cast<float>(place / 2) * (kSmallRow + kSmallGap), half, kSmallRow};
 		addButton(rect, nameProp(kind), [this, kind] { m_editor.prop = kind; }, m_editor.prop == kind);
 		m_buttons.back().color = palette::kProps[i];
 	}

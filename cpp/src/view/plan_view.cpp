@@ -585,7 +585,13 @@ void PlanView::drawProps(Canvas& canvas, const Maze& maze, int floor, const Mark
 			}
 			continue;
 		}
-		const bool isFlat = prop.kind == PropKind::Vine || prop.kind == PropKind::Shelf || prop.kind == PropKind::Picture || prop.kind == PropKind::Mirror || prop.kind == PropKind::Banner || prop.kind == PropKind::Outlet || isOutward(prop.kind);
+		if (fillsCell(prop.kind)) {
+			const Rect rect = rectOf(cell);
+			const float gap = m_side * 0.14f;
+			canvas.fillRect({rect.x + gap, rect.y + gap, m_side - 2 * gap, m_side - 2 * gap}, color, m_side * 0.1f);
+			continue;
+		}
+		const bool isFlat = prop.kind == PropKind::Vine || (prop.kind >= PropKind::Sofa && prop.kind <= PropKind::Barrier) || prop.kind == PropKind::Shelf || prop.kind == PropKind::Picture || prop.kind == PropKind::Mirror || prop.kind == PropKind::Banner || prop.kind == PropKind::Outlet || isOutward(prop.kind);
 		const float deep = m_side * (isFlat ? 0.09f : 0.17f);
 		const float wide = m_side * (isFlat || prop.kind == PropKind::Bed ? 0.38f : 0.17f);
 		const Rect rect = rectOf(cell);

@@ -9,9 +9,13 @@
 namespace meshmaze {
 
 const char* nameMaterial(Material material) {
-	const char* names[] = {tr("Plain"), tr("Brick"), tr("Stone"), tr("Metal"), tr("Wood"), tr("Tile"), tr("By zones"), tr("Castle"), tr("Field"), tr("Open air")};
+	const char* names[] = {tr("Plain"), tr("Brick"), tr("Stone"), tr("Metal"), tr("Wood"), tr("Tile"), tr("By zones"), tr("Castle"), tr("Field"), tr("Open air"), tr("Hotel"), tr("Marble"), tr("Kitchen"), tr("Pool"), tr("Garage"), tr("Gym")};
 	static_assert(std::size(names) == kMaterialCount);
 	return names[static_cast<int>(material)];
+}
+
+Material facadeOf(Material material) {
+	return isRoom(material) ? Material::Brick : material;
 }
 
 const char* nameLand(Land land) {

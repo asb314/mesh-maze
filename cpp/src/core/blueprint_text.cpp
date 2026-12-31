@@ -56,6 +56,7 @@ constexpr const char* kAmbushLegend = "# & an ambush: a wall that opens by itsel
 constexpr const char* kWindowLegend = "# = a window, : a window without glass. They also go in the outer walls, to look at the landscape.\n";
 constexpr const char* kLowWallLegend = "# _ a low wall: you see and shoot over it, and whoever crouches behind it is covered.\n";
 constexpr const char* kCastleLegend = "# walls: also C castle, F field (outdoors, with hedges; where there is no way in, trees) and A open air (a roof to walk on, or just air).\n";
+constexpr const char* kRoomLegend = "# walls: also H hotel (wallpaper and carpet), L marble, for a lobby, K kitchen, P swimming pool, G garage and Y gym.\n";
 constexpr const char* kTrapLegend = "# < > ^ v in a wall: a nail trap, and where it shoots.\n";
 constexpr const char* kSecretExitLegend = "# e another exit, a secret one: hide it well.\n";
 constexpr const char* kFlashlightLegend = "# F the flashlight; if it is not in the drawing, you carry it from the start.\n";
@@ -106,6 +107,9 @@ constexpr const char* kFixtureLegend =
 	"# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not and 7 to 9 flicker.\n";
 constexpr const char* kCastlePropLegend = "# also tree, bush, banner, armor (a suit of armor), hay and, with down, tombstone.\n";
 constexpr const char* kLandPropLegend = "# also bed, statue and snowman; mast (its wall is down, and it needs the sky above); and outside a wall, prow (of a ship) and sails (of a windmill).\n";
+constexpr const char* kRoomPropLegend =
+	"# also sofa, cabinet, curtain (a window can have one), cooker (a piece of a kitchen) and rack (of a gym); with down, rug and marking (lines on the floor); on a low wall, instead of it, barrier (a net, a counter or seats).\n"
+	"# car, furniture and machine (of a gym) fill their cell: it has no way in, and a low wall around it.\n";
 constexpr const char* kMirrorLegend = "# also mirror, and puddle (its wall is down).\n";
 constexpr const char* kCharacterLegend = "# characters: explorer, robot or critter; and its cell (column, floor, row).\n";
 constexpr const char* kIdolLegend = "# R the idol: the exit opens when someone takes it, and then the clock runs down.\n";
@@ -191,7 +195,8 @@ static_assert(std::size(kVaultLetters) == kCeilingShapeCount);
 constexpr char kRaiseLetters[] = {'.', '1', '2', '3'}; // cuántos escalones se eleva el suelo, o baja el techo
 static_assert(std::size(kRaiseLetters) == kTallestRaise + 1 && kDeepestDrop == kTallestRaise);
 constexpr char kCeilingLetters[] = {'.', 'v', 'n', 'h'}; // normal, una prensa, un pasadizo bajo o lo alto de una sala
-constexpr const char* kPropNames[] = {"barrel", "crate", "plant", "vine", "vase", "shelf", "picture", "mirror", "puddle", "drain", "outlet", "tree", "bush", "banner", "armor", "tombstone", "hay", "statue", "snowman", "mast", "prow", "sails", "bed", "lamp", "sconce"}; // en el de PropKind
+constexpr const char* kPropNames[] = {"barrel", "crate", "plant", "vine", "vase", "shelf", "picture", "mirror", "puddle", "drain", "outlet", "tree", "bush", "banner", "armor", "tombstone", "hay", "statue", "snowman", "mast", "prow", "sails", "bed",
+	"sofa", "cabinet", "curtain", "cooker", "rack", "rug", "marking", "barrier", "car", "furniture", "machine", "lamp", "sconce"}; // en el de PropKind
 static_assert(std::size(kPropNames) == kPropKindCount);
 constexpr const char* kCharacterNames[] = {"explorer", "robot", "critter"}; // en el de CharacterKind
 static_assert(std::size(kCharacterNames) == kCharacterKindCount);
@@ -227,7 +232,7 @@ constexpr char kOpenWindow = ':';
 constexpr char kLowWall = '_';
 constexpr char kTrapLetters[] = {'>', '<', '\0', '\0', 'v', '^'}; // hacia dónde dispara, en el orden de Direction
 
-constexpr char kMaterialLetters[] = {'.', 'B', 'S', 'M', 'W', 'T', '\n', 'C', 'F', 'A'}; // en el orden de Material; Mixed no sale en los dibujos, y ahí va algo que no se puede escribir
+constexpr char kMaterialLetters[] = {'.', 'B', 'S', 'M', 'W', 'T', '\n', 'C', 'F', 'A', 'H', 'L', 'K', 'P', 'G', 'Y'}; // en el orden de Material; Mixed no sale en los dibujos, y ahí va algo que no se puede escribir
 static_assert(std::size(kMaterialLetters) == kMaterialCount);
 
 // Los dibujos con una letra por celda, en una tabla: de ella salen el escribir y el leer. Una letra es su sitio entre las de su dibujo, y la primera
@@ -985,7 +990,7 @@ void Reader::readProps(const Block& block) {
 		if (!fitsProp(maze, prop, airs)) {
 			fail(number, tr("that object doesn't fit there: it needs a wall, and a floor or ceiling without a way"));
 		}
-		if (blueprint.findWindow(prop.cell, prop.wall)) {
+		if (blueprint.findWindow(prop.cell, prop.wall) && prop.kind != PropKind::Curtain) {
 			fail(number, tr("there is a window in that wall"));
 		}
 		const bool isTaken = std::any_of(props.begin(), props.end(), [&](const Prop& other) {
@@ -1339,7 +1344,7 @@ void Reader::checkPlaces() const {
 	for (int cell = 0; cell < blueprint.layout.cellCount(); ++cell) {
 		for (const int direction : {East, South}) {
 			if (blueprint.layout.hasLowWall(cell, direction) && !fitsLowWall(blueprint, cell, direction)) {
-				fail(lineOf("floor", cell), tr("a low wall needs gravity, and two cells you can stand in, with no stairs, lift shaft, crusher, low ceiling or deep water"));
+				fail(lineOf("floor", cell), tr("a low wall needs gravity, and a cell you can stand in at one side, with no stairs, lift shaft, crusher, low ceiling or deep water"));
 			}
 		}
 	}
@@ -1518,7 +1523,8 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	const bool isAllLit = std::all_of(blueprint.lights.begin(), blueprint.lights.end(), [](Light light) { return light == Light::Lit; });
 	const bool hasFixtures = blueprint.props && std::any_of(blueprint.props->begin(), blueprint.props->end(), [](const Prop& prop) { return prop.kind == PropKind::Drain || prop.kind == PropKind::Outlet || isLamp(prop.kind); });
 	const bool hasNewProps = blueprint.props && std::any_of(blueprint.props->begin(), blueprint.props->end(), [](const Prop& prop) { return prop.kind >= PropKind::Tree && prop.kind <= PropKind::Hay; });
-	const bool hasLandProps = blueprint.props && std::any_of(blueprint.props->begin(), blueprint.props->end(), [](const Prop& prop) { return prop.kind > PropKind::Hay && !isLamp(prop.kind); });
+	const bool hasLandProps = blueprint.props && std::any_of(blueprint.props->begin(), blueprint.props->end(), [](const Prop& prop) { return prop.kind > PropKind::Hay && prop.kind <= PropKind::Bed; });
+	const bool hasRoomProps = blueprint.props && std::any_of(blueprint.props->begin(), blueprint.props->end(), [](const Prop& prop) { return prop.kind > PropKind::Bed && !isLamp(prop.kind); });
 	const bool hasMirrors = blueprint.props && std::any_of(blueprint.props->begin(), blueprint.props->end(), [](const Prop& prop) { return isReflective(prop.kind); });
 	const bool hasPlainDoors = std::any_of(blueprint.doors.begin(), blueprint.doors.end(), [](const DoorPlan& door) { return !door.isSecret; });
 	const auto hasWall = [&](bool isCracked, bool isAmbush) {
@@ -1546,9 +1552,10 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 	text << (hasAny({ItemKind::Medikit, ItemKind::Heart, ItemKind::Armor}) ? kMedicineLegend : "") << (hasAny({ItemKind::Suit, ItemKind::Strength}) ? kSuitLegend : "") << (blueprint.hasItem(ItemKind::Bottles) ? kBottleLegend : "") << (hasAny({ItemKind::Grenades, ItemKind::SmokeBombs}) ? kGrenadeLegend : "") << (blueprint.hasItem(ItemKind::Fountain) ? kFountainLegend : "") << (blueprint.hasItem(ItemKind::Survivor) ? kSurvivorLegend : "") << (blueprint.hasItem(ItemKind::Bystander) ? kBystanderLegend : "") << (blueprint.hasItem(ItemKind::Camera) ? kCameraLegend : "") << (blueprint.hasItem(ItemKind::Mask) ? kMaskLegend : "") << (blueprint.hasItem(ItemKind::Cable) ? kCableLegend : "");
 	const bool hasSteps = std::count_if(maze.stairs.begin(), maze.stairs.end(), [](int way) { return way >= 0; }) > std::count(maze.ramps.begin(), maze.ramps.end(), true);
 	const bool hasFlicker = std::find(blueprint.lights.begin(), blueprint.lights.end(), Light::Flickering) != blueprint.lights.end();
-	text << (blueprint.hasCurrents() ? kCurrentLegend : "") << (blueprint.hasCrushers() ? kCeilingLegend : "") << (blueprint.hasLows() ? kLowLegend : "") << (maze.halls.empty() ? "" : kHallLegend) << (hasSteps ? kStairLegend : "") << (maze.ramps.empty() ? "" : kRampLegend) << (maze.raises.empty() ? "" : kRaiseLegend) << (maze.drops.empty() ? "" : kDropLegend) << (hasCeilingShapes(blueprint) ? kVaultLegend : "") << (maze.bends.empty() ? "" : kCornerLegend) << (isAllLit ? "" : kLightLegend) << (hasFlicker ? kFlickerLegend : "") << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (hasMirrors ? kMirrorLegend : "") << (hasNewProps ? kCastlePropLegend : "") << (hasLandProps ? kLandPropLegend : "") << (blueprint.characters ? kCharacterLegend : "");
-	const bool hasNewWalls = std::any_of(blueprint.materials.begin(), blueprint.materials.end(), [](Material material) { return material > Material::Mixed; });
-	text << (hasNewWalls ? kCastleLegend : "") << (blueprint.land != Land::Meadow ? kLandLegend : "");
+	text << (blueprint.hasCurrents() ? kCurrentLegend : "") << (blueprint.hasCrushers() ? kCeilingLegend : "") << (blueprint.hasLows() ? kLowLegend : "") << (maze.halls.empty() ? "" : kHallLegend) << (hasSteps ? kStairLegend : "") << (maze.ramps.empty() ? "" : kRampLegend) << (maze.raises.empty() ? "" : kRaiseLegend) << (maze.drops.empty() ? "" : kDropLegend) << (hasCeilingShapes(blueprint) ? kVaultLegend : "") << (maze.bends.empty() ? "" : kCornerLegend) << (isAllLit ? "" : kLightLegend) << (hasFlicker ? kFlickerLegend : "") << (blueprint.props ? kPropLegend : "") << (hasFixtures ? kFixtureLegend : "") << (hasMirrors ? kMirrorLegend : "") << (hasNewProps ? kCastlePropLegend : "") << (hasLandProps ? kLandPropLegend : "") << (hasRoomProps ? kRoomPropLegend : "") << (blueprint.characters ? kCharacterLegend : "");
+	const bool hasNewWalls = std::any_of(blueprint.materials.begin(), blueprint.materials.end(), [](Material material) { return material > Material::Mixed && !isRoom(material); });
+	const bool hasRooms = std::any_of(blueprint.materials.begin(), blueprint.materials.end(), isRoom);
+	text << (hasNewWalls ? kCastleLegend : "") << (hasRooms ? kRoomLegend : "") << (blueprint.land != Land::Meadow ? kLandLegend : "");
 	text << (blueprint.music != Tune::Usual ? kMusicLegend : "") << (blueprint.hasTunes() ? kTuneLegend : "") << (blueprint.sounds.empty() ? "" : kSoundLegend) << (blueprint.hasAmbiences() ? kAmbienceLegend : "") << (blueprint.signs.empty() ? "" : kSignLegend) << (blueprint.triggers.empty() ? "" : kTriggerLegend);
 	const auto hasEffect = [&](Effect effect) { return std::any_of(blueprint.triggers.begin(), blueprint.triggers.end(), [effect](const TriggerPlan& trigger) { return trigger.effect == effect; }); };
 	text << (hasEffect(Effect::Close) ? kShutterLegend : "") << (hasEffect(Effect::Flood) ? kFloodLegend : "") << (hasEffect(Effect::Drain) ? kDrainLegend : "") << (hasEffect(Effect::Light) ? kSwitchLegend : "");

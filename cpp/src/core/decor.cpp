@@ -131,7 +131,7 @@ std::vector<PanelLook> dressPanels(
 			return cells[cell] == Material::Field ? Material::Field : materialUnder(layout, cells, cell);
 		}
 		if (beyond != cell && spaces[beyond] == Space::Inside) {
-			return cells[beyond]; // la fachada de lo que hay al otro lado
+			return facadeOf(cells[beyond]); // la fachada de lo que hay al otro lado
 		}
 		// Entre dos al aire libre, un seto; pero en una azotea, el murete o la pared, que es de lo mismo que el edificio.
 		for (const int owner : {cell, beyond}) {
@@ -162,7 +162,10 @@ std::vector<PanelLook> dressPanels(
 		const bool isWhole = panel.from == Panel{}.from && panel.to == Panel{}.to && !panel.hasWindow && !isOutside;
 		const bool isMetal = look.low == Material::Metal || look.high == Material::Metal;
 		const bool isCastle = look.low == Material::Castle || look.high == Material::Castle;
-		if (isWhole && roll < 0.12) {
+		const bool isFine = (isRoom(look.low) && look.low != Material::Garage) || (isRoom(look.high) && look.high != Material::Garage); // ni en el papel pintado, ni en el mármol
+		if (isFine) {
+			look.detail = Detail::None;
+		} else if (isWhole && roll < 0.12) {
 			look.detail = panel.axis == 1 || isCastle ? Detail::None : Detail::Pipe; // en un castillo no había tuberías
 		} else if (isWhole && !isMetal && roll < 0.25) {
 			look.detail = Detail::Crack;

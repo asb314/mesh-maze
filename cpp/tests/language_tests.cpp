@@ -78,7 +78,7 @@ TEST_CASE("Todos los textos del juego están traducidos y con los mismos huecos"
 	texts.insert(kHordeTip);
 	texts.insert(createRandomArena(ArenaSize::Small, "a").name);
 	// Los que se escriben igual en los dos idiomas.
-	const std::set<std::string> same = {"No", "Normal", "DOOM", "Metal", "Robot", "Heavy metal", "Thrash metal", "Doom metal", "{} s", "Gas", "Arena"};
+	const std::set<std::string> same = {"No", "Normal", "DOOM", "Metal", "Robot", "Heavy metal", "Thrash metal", "Doom metal", "{} s", "Gas", "Arena", "Hotel"};
 	const InSpanish spanish;
 	for (const std::string& text : texts) {
 		CAPTURE(text);

@@ -10,6 +10,8 @@ add_part(mesh_maze_shapes
 	picture.cpp
 	prop_maker.cpp
 	reflection.cpp
+	relief.cpp
+	room_props.cpp
 	shape.cpp
 	sign_maker.cpp
 	${SPRITE_FILES}
@@ -21,6 +23,7 @@ if(MESH_MAZE_BUILD_APP)
 		bloom.cpp
 		image_loader.cpp
 		renderer.cpp
+		room_textures.cpp
 		texture_maker.cpp
 	)
 	target_link_libraries(mesh_maze_render PUBLIC mesh_maze_shapes mesh_maze_base)

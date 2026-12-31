@@ -403,6 +403,7 @@ void main() {
 	vec3 cell = floor(corner + 0.5) + 7.0 * axis;
 	vShift = fract(sin(vec2(dot(cell, vec3(12.99, 78.23, 37.72)), dot(cell, vec3(39.35, 11.14, 83.16)))) * 43.75);
 	vShift *= 1.0 - float(vIsOutside); // al aire libre, no: una fachada es una sola pared, y un prado, un solo prado
+	vShift *= vLayer >= 12 ? 0.0 : 1.0; // ni en una habitación (ROOM, más abajo): el zócalo va abajo, y el dibujo de la moqueta, de una celda a otra
 	gl_Position = viewProjection * vec4(place, 1.0);
 }
 )";
@@ -435,7 +436,7 @@ uniform sampler2DArray colorMap;  // color y brillo
 uniform sampler2DArray normalMap; // relieve y distancia a la junta más cercana
 uniform bool hasGrid;             // el borde de cada celda; si no, solo el de las esquinas
 uniform bool hasTextures;         // si no, cada pared va del color de su material, sin dibujo
-uniform vec4 wallColors[12];      // y son estos, uno por capa
+uniform vec4 wallColors[27];      // y son estos, uno por capa
 uniform float jointReach;         // la distancia que en normalMap vale 1
 uniform float lineWidth;          // los píxeles que mide aquí uno de la ventana (DrawQuality::scale)
 out vec4 fragment;
@@ -447,6 +448,7 @@ const int GRASS = 6;
 const int HEDGE = 7;
 const int ICE = 10;
 const int HULL = 11;
+const int ROOM = 12; // desde aquí, las de las habitaciones
 // Las clases de puerta: con cerradura, de madera, de metal o de las que abre una palanca o una diana.
 const float LOCKED = 1.0;
 const float METAL = 3.0;
@@ -666,7 +668,7 @@ vec3 lightFire() {
 // distingue una zona de otra.
 vec3 tintSkin(Skin skin) {
 	// En un castillo, también: por dentro es de la misma piedra que por fuera. Y el hielo, siempre azul, y una nave, casi blanca.
-	float share = !hasTextures || vLayer == CASTLE ? 0.2 : vLayer == ICE ? 0.08 : vLayer == HULL ? 0.16 : 0.45;
+	float share = !hasTextures || vLayer == CASTLE ? 0.2 : vLayer == ICE ? 0.08 : vLayer == HULL ? 0.16 : vLayer >= ROOM ? 0.1 : 0.45;
 	return skin.color * 1.6 * mix(vec3(dot(vColor, vec3(0.42))), vColor, share);
 }
 
@@ -683,7 +685,7 @@ vec3 getTextured(Skin skin, float range) {
 // Material con el relieve «pintado», como en DOOM: la luz viene siempre de arriba a la izquierda.
 vec3 getPainted(Skin skin) {
 	// Los colores solos son más claros que las texturas.
-	vec3 tint = (hasTextures ? 1.9 : 1.25) * mix(vec3(dot(vColor, vec3(0.42))), vColor, 0.25);
+	vec3 tint = (hasTextures ? 1.9 : 1.25) * mix(vec3(dot(vColor, vec3(0.42))), vColor, vLayer >= ROOM ? 0.08 : 0.25);
 	return skin.color * tint * (0.85 + dot(skin.relief.xy, vec2(-0.6, 0.8)));
 }
 
@@ -1515,44 +1517,112 @@ void main() {
 )";
 
 // ---------------------------------------------------------------------------------------------
-// Los vigilantes y los personajes: láminas planas con un dibujo
+// Los vigilantes y los personajes: láminas con un dibujo, al que se le da volumen
 // ---------------------------------------------------------------------------------------------
 
 inline constexpr const char* kFigureVertex = R"(
 in vec3 position;
-in vec2 uv;           // qué trozo de la hoja
+in vec2 place;        // el punto de su dibujo: (0,0) arriba a la izquierda y (1,1) abajo a la derecha
+in vec4 frame;        // qué trozo de la hoja es su dibujo: la esquina y el tamaño
 in vec2 light;        // la que hay donde está la figura, y lo opaca que es
 in vec3 dye;          // el color que sustituye a lo verde
+in vec3 right;        // en el laberinto, hacia dónde cae la derecha del dibujo
+in vec3 body;         // lo que le falta por girar, lo ancho que es respecto a lo alto, y qué es: 0 plana, 1 con volumen y 2 una sombra
 uniform mat4 viewProjection;
 uniform vec3 eye;
 out vec3 vOffset;
-out vec2 vUv;
+out vec2 vPlace;
+out vec4 vFrame;
 out vec2 vLight;
 out vec3 vDye;
+out vec3 vRight;
+out vec3 vBody;
 
 void main() {
 	vOffset = position - eye;
-	vUv = uv;
+	vPlace = place;
+	vFrame = frame;
 	vLight = light;
 	vDye = dye;
+	vRight = right;
+	vBody = body;
 	gl_Position = viewProjection * vec4(position, 1.0);
 }
 )";
 
 inline constexpr const char* kFigureFragment = R"(
 in vec3 vOffset;
-in vec2 vUv;
+in vec2 vPlace;
+in vec4 vFrame;
 in vec2 vLight;
 in vec3 vDye;
+in vec3 vRight;
+in vec3 vBody;
 uniform sampler2D sheet;
+uniform sampler2D relief; // el volumen de los dibujos: hacia dónde mira cada punto y medio grosor (render/relief.h)
 uniform float melt;   // más cerca del ojo que esto, se deshace en puntos
 out vec4 fragment;
 
+const float RELIEF_DEPTH = 0.35; // la de render/relief.h
+const int RELIEF_STEPS = 14;
+
+vec4 getRelief(float across) {
+	vec2 margin = 0.5 / vec2(textureSize(relief, 0)) / vFrame.zw; // sin tocar el dibujo de al lado
+	return textureLod(relief, vFrame.xy + vFrame.zw * clamp(vec2(across + 0.5, vPlace.y), margin, 1.0 - margin), 0.0);
+}
+
+// Qué punto del dibujo se ve en este de la lámina. La figura está algo girada respecto a como se pintó: se avanza por la línea de la
+// mirada, de delante atrás, hasta dar con su cuerpo. Todo, en anchos de dibujo y contado desde su eje.
+float findBody() {
+	float across = vPlace.x - 0.5;
+	float turn = vBody.x;
+	float deepest = RELIEF_DEPTH / vBody.y;
+	float missed = deepest; // lo más atrás que aún está fuera
+	float found = -deepest;
+	for (int i = 1; i <= RELIEF_STEPS; ++i) {
+		float away = deepest * (1.0 - 2.0 * float(i) / float(RELIEF_STEPS));
+		float depth = getRelief(across * cos(turn) + away * sin(turn)).a * deepest;
+		if (depth > 0.0 && away * cos(turn) - across * sin(turn) <= depth) {
+			found = away;
+			break;
+		}
+		missed = away;
+	}
+	if (found == -deepest) {
+		return across * cos(turn); // no da en ella: el borde del dibujo, que ya es transparente
+	}
+	for (int i = 0; i < 4; ++i) { // y se afina
+		float middle = 0.5 * (missed + found);
+		float depth = getRelief(across * cos(turn) + middle * sin(turn)).a * deepest;
+		if (depth > 0.0 && middle * cos(turn) - across * sin(turn) <= depth) {
+			found = middle;
+		} else {
+			missed = middle;
+		}
+	}
+	return across * cos(turn) + found * sin(turn);
+}
+
+// Una mancha oscura bajo los pies: así se ve que pisa el suelo y no que flota delante de él.
+float getShade() {
+	return 1.0 - smoothstep(0.15, 1.0, length(2.0 * vPlace - 1.0));
+}
+
 void main() {
 	float range = length(vOffset);
-	vec4 texel = texture(sheet, vUv);
+	if (vBody.z > 1.5) {
+		fragment = vec4(0.0, 0.0, 0.0, getShade() * vLight.y * getFog(vOffset).a / (1.0 + 0.01 * range * range)); // la niebla de delante también la tapa
+		return;
+	}
+	bool isRound = vBody.z > 0.5;
+	vec2 place = isRound ? vec2(clamp(findBody() + 0.5, 0.0, 1.0), vPlace.y) : vPlace;
+	vec2 acrossStep = dFdx(vPlace) * vFrame.zw;
+	vec2 downStep = dFdy(vPlace) * vFrame.zw;
+	vec2 uv = vFrame.xy + vFrame.zw * place;
+	vec4 texel = textureGrad(sheet, uv, acrossStep, downStep);
 	// El borde, nítido a cualquier distancia: pasa de dentro a fuera en un píxel de la pantalla.
-	float opacity = clamp((texel.a - 0.5) / max(fwidth(texel.a), 0.02) + 0.5, 0.0, 1.0);
+	float change = abs(textureGrad(sheet, uv + acrossStep, acrossStep, downStep).a - texel.a) + abs(textureGrad(sheet, uv + downStep, acrossStep, downStep).a - texel.a);
+	float opacity = clamp((texel.a - 0.5) / max(change, 0.02) + 0.5, 0.0, 1.0);
 	if (opacity < 0.05) discard;
 	if (range < melt && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) > range / melt) discard;
 
@@ -1560,15 +1630,39 @@ void main() {
 	float green = max(color.g - max(color.r, color.b), 0.0);
 	color += green * (vDye - vec3(0.0, 1.0, 0.0));
 
+	// Hacia dónde mira ese punto, y cuánto le da por eso cada luz. Una lámina plana recibe lo mismo en todas partes.
+	vec3 toEye = -vOffset / max(range, 1e-4);
+	vec3 normal = toEye;
+	float roomShare = 1.0;
+	float flashlightShare = 1.0;
+	float sunShare = 0.6;
+	float rim = 0.0;
+	if (isRound) {
+		vec3 bulge = normalize(2.0 * getRelief(place.x - 0.5).xyz - 1.0);
+		vec3 ahead = normalize(cross(vRight, vec3(0.0, 1.0, 0.0))); // de la lámina al ojo, a nivel
+		ahead *= dot(ahead, toEye) < 0.0 ? -1.0 : 1.0;
+		normal = normalize(vRight * (bulge.x * cos(vBody.x) - bulge.z * sin(vBody.x)) + vec3(0.0, bulge.y, 0.0) + ahead * (bulge.x * sin(vBody.x) + bulge.z * cos(vBody.x)));
+		vec3 screenRight = normalize(cross(vec3(0.0, 1.0, 0.0), ahead));
+		roomShare = 0.16 + 1.5 * max(dot(normal, normalize(vec3(0.0, 0.7, 0.0) + 0.45 * ahead - 0.55 * screenRight)), 0.0); // las lámparas están arriba
+		flashlightShare = 0.06 + 1.1 * pow(max(dot(normal, normalize(toEye + vec3(0.0, 0.35, 0.0) - 0.25 * screenRight)), 0.0), 1.4);
+		sunShare = max(dot(normal, getSunWay()), 0.0);
+		rim = pow(1.0 - max(dot(normal, toEye), 0.0), 3.0);
+	}
+
 	vec3 glow = vec3(0.0);
 	for (int i = 0; i < guardCount; ++i) {
-		glow += guardGlow(guards[i], length(guards[i].xyz - vOffset - eye));
+		vec3 way = guards[i].xyz - vOffset - eye;
+		float gap = length(way);
+		float share = isRound ? mix(1.0, 0.15 + 1.2 * max(dot(normal, way / max(gap, 1e-4)), 0.0), smoothstep(0.3, 0.6, gap)) : 1.0; // la suya le sale de dentro
+		glow += guardGlow(guards[i], gap) * share;
 	}
 	float room = roomLight(min(vLight.x, 1.0), vOffset);
 	float flashlight = flashlightAt(vOffset);
-	vec3 light = vec3(mode == DOOM ? fadeDoomLight(room, flashlight) : 1.2 * fadeLight(room, flashlight, range));
-	light = vLight.x > OUTDOORS ? 1.15 * getDaylight(0.6, 0.5) + flashlight + 0.6 * flash + nightVision : light;
-	fragment = addFog(vec4(color * (light + 0.5 * glow), 1.0) * opacity * vLight.y, vOffset, true);
+	vec3 light = vec3(mode == DOOM ? fadeDoomLight(room, 0.0) * roomShare + flashlight * flashlightShare : 1.2 * fadeLight(room * roomShare, flashlight * flashlightShare, range));
+	light = vLight.x > OUTDOORS ? 1.15 * getDaylight(sunShare, isRound ? normal.y : 0.5) + flashlight * flashlightShare + 0.6 * flash + nightVision : light;
+	color *= (1.0 + 0.35 * rim) * light + 0.5 * glow;
+	color = isRound ? 1.15 * (1.0 - exp(-1.1 * color)) : color; // que a plena luz lo blanco no se queme y pierda el bulto
+	fragment = addFog(vec4(color, 1.0) * opacity * vLight.y, vOffset, true);
 }
 )";
 

@@ -7,6 +7,7 @@
 #include <iterator>
 #include <numbers>
 #include <span>
+#include <string_view>
 
 namespace meshmaze {
 
@@ -180,6 +181,11 @@ bool isHeld(Sheet sheet) {
 	return !framesOf(sheet).empty();
 }
 
+bool isRound(Sheet sheet) {
+	const std::string_view file = planOf(sheet).file;
+	return file.starts_with("monster") || file.starts_with("character") || file == "barrel";
+}
+
 Sheet sheetOf(const Figure& figure) {
 	switch (figure.kind) {
 	case FigureKind::Guard: {
@@ -301,10 +307,12 @@ Board placeBoard(const Figure& figure, double aspect, const Vec3& eye, const Loo
 	// Y qué lado: de los ocho, contados desde el frente.
 	const Vec3 way = stance.position - eye;
 	const double sight = std::atan2(way[0], -way[2]);
-	const int side = static_cast<int>(std::lround((stance.yaw - sight - kPi) / (kPi / 4))) & 7;
+	const double sides = (stance.yaw - sight - kPi) / (kPi / 4);
+	const int side = static_cast<int>(std::lround(sides)) & 7;
 	if (isCreature) {
 		board.isMirrored = side > 4;
 		board.column = board.isMirrored ? 8 - side : side;
+		board.turn = (sides - std::round(sides)) * (kPi / 4) * (board.isMirrored ? -1 : 1);
 	}
 
 	const Vec3 right = {std::cos(sight), 0, std::sin(sight)};

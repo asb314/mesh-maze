@@ -192,6 +192,8 @@ private:
 	void applyLowWall(const Spot& spot);
 	void applyTrap(const Spot& spot);
 	void applyProp(const Spot& spot);
+	void applyBigProp(const Spot& spot);
+	bool closeAround(int cell);
 	void applyLight(const Spot& spot);
 	void applySound(int cell);
 	Prop chosenProp() const;

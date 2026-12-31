@@ -153,7 +153,7 @@ TEST_CASE("Luces, linterna y objetos se leen como están escritos, y si no se us
 	CHECK(read(writeBlueprint(bare)) == bare);
 
 	const std::string sample = std::string(kSample) + "\nobjects\n"; // la primera línea libre es la 25
-	CHECK(errorOf(sample + "sofa 1,1,1 north").find("'sofa'") != std::string::npos);
+	CHECK(errorOf(sample + "piano 1,1,1 north").find("'piano'") != std::string::npos);
 	CHECK(errorOf(sample + "vase 1,1,1 left").find("'north'") != std::string::npos);
 	CHECK(errorOf(sample + "vase 1,1,1 up").find("doesn't fit") != std::string::npos);
 	CHECK(errorOf(sample + "vase 1,9,1 north").find("outside") != std::string::npos);

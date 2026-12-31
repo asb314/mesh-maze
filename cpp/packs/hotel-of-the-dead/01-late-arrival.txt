@@ -21,8 +21,11 @@ mesh-maze 1
 # also mirror, and puddle (its wall is down).
 # also tree, bush, banner, armor (a suit of armor), hay and, with down, tombstone.
 # also bed, statue and snowman; mast (its wall is down, and it needs the sky above); and outside a wall, prow (of a ship) and sails (of a windmill).
+# also sofa, cabinet, curtain (a window can have one), cooker (a piece of a kitchen) and rack (of a gym); with down, rug and marking (lines on the floor); on a low wall, instead of it, barrier (a net, a counter or seats).
+# car, furniture and machine (of a gym) fill their cell: it has no way in, and a low wall around it.
 # characters: explorer, robot or critter; and its cell (column, floor, row).
 # walls: also C castle, F field (outdoors, with hedges; where there is no way in, trees) and A open air (a roof to walk on, or just air).
+# walls: also H hotel (wallpaper and carpet), L marble, for a lobby, K kitchen, P swimming pool, G garage and Y gym.
 # music: silence, heavy, thrash, doom or calm, and which song of that style, from 1 to 9. Without it, the player's style.
 # sounds: wind, rain, thunder, waves, dripping, machine, clock, bell, birds or crickets; its cell (column, floor, row), from how many steps it is heard and, if it only sounds now and then, 'sometimes'.
 # signs: board, note or plaque; its cell (column, floor, row), its wall (north, south, east or west) and what it says.
@@ -52,20 +55,20 @@ floor 1
 |   |   |   |   |   |   |   |   |   |   |               |
 +---+---+---+---+---+---+---+---+---+---+---+---+-D-+---+
 |   |   |   |   |   |   |   |   |   |   |               |
-+---+---+---+---+---+---+---+---+---+---+   +   +   +   +
-|*              |         2     |!      |         3  *  |
-+   +   +   +   +   +-_-+-_-+-_-+   +   +   +   +   +   +
-|               |                       |               =
-+   +-_-+-_-+   +   +   +   +   +---+---+   +-_-+-_-+   +
-=               D               |  ^   ^|               |
-+   +   +   +   +   +   +   +   +   +   +   +   +   +   +
-|               |     5       4         |     6   8     |
-+   +   +   +   +   +   +   +   +   +   +   +   +   +   +
++---+---+---+---+---+---+---+---+---+---+   +-_-+   +   +
+|*              |         2     |!      |   _   _ 3  *  |
++   +   +   +   +   +-_-+-_-+-_-+   +   +   +-_-+   +   +
+|               |                       |         6     =
++   +-_-+-_-+   +   +   +   +   +---+---+   +-_-+   +-_-+
+=               D               |  ^   ^|   _   _   _   |
++   +-_-+   +   +   +   +   +   +   +   +   +-_-+   +-_-+
+|   _   _       |     5       4         |         8     |
++   +-_-+   +   +   +   +   +   +   +   +   +   +   +   +
 |!    1         =    P                  A            K  |
 +---+---+---+---+---+---+-D-+---+---+---+---+---+---+---+
 |   |   |   |   |                   |   |   |   |   |   |
-+---+---+---+---+   +   +   +   +   +---+---+---+---+---+
-|   |   |   |   |        S          |   |   |   |   |   |
++---+---+---+---+-_-+   +   +   +-_-+---+---+---+---+---+
+|   |   |   |   |   _    S      _   |   |   |   |   |   |
 +---+---+---+---+---+---+---+---+---+---+---+---+---+---+
 
 floor 2
@@ -78,15 +81,15 @@ floor 2
 +---+---+---+---+---+   +   +   +   +---+---+---+---+---+
 |   |   |   |   |   |               |   |   |   |   |   |
 +---+---+---+---+---+---+-D-+---+---+---+---+---+---+---+
-|               |                       |            V  |
-+   +   +   +   +   +---+---+---+   +   +   +   +   +   +
+|   _   _       |                       |   _   _    V  |
++   +-_-+   +   +   +---+---+---+   +   +   +-_-+   +   +
 =     7         |   |   |   |   |       D               |
 +   +   +   +   +   +---+---+---+   +   +   +   +   +   +
 |               D   |   |   |   |       |               =
 +   +   +   +   +   +---+---+---+---+---+   +   +   +   +
 =               |   |   |   |   |   |   |               |
-+   +   +   +   +   +---+---+---+---+---+   +   +   +   +
-|*              |   |   |   |   |   |   |            !  |
++   +-_-+   +   +   +---+---+---+---+---+   +   +-_-+   +
+|*  _   _       |   |   |   |   |   |   |       _   _!  |
 +---+---+---+---+---+---+---+---+---+---+---+---+---+---+
 |   |   |   |   |   |   |   |   |   |   |   |   |   |   |
 +---+---+---+---+---+---+---+---+---+---+---+---+---+---+
@@ -94,28 +97,28 @@ floor 2
 +---+---+---+---+---+---+---+---+---+---+---+---+---+---+
 
 walls 1
-WWWWWWWWWWTTTT
-WWWWWWWWWWTTTT
-WWWWWWWWWWTTTT
-WWWWWWWWWWWWWW
-WWWWSSSSSSWWWW
-WWWWSSSSSSWWWW
-WWWWSSSSSSWWWW
-WWWWSSSSSSWWWW
-WWWWSSSSSSWWWW
+HHHHHHHHHHKKKK
+HHHHHHHHHHKKKK
+HHHHHHHHHHKKKK
+HHHHHHHHHHHHHH
+HHHHLLLLLLHHHH
+HHHHLLLLLLHHHH
+HHHHLLLLLLHHHH
+HHHHLLLLLLHHHH
+HHHHLLLLLLHHHH
 FFFFFFFFFFFFFF
 FFFFFFFFFFFFFF
 
 walls 2
-WWWWWWWWWWWWWW
-WWWWWWWWWWWWWW
-WWWWWWWWWWWWWW
-WWWWWWWWWWWWWW
-WWWWSSSSSSWWWW
-WWWWSSSSSSWWWW
-WWWWSSSSSSWWWW
-WWWWSSSSSSWWWW
-WWWWSSSSSSWWWW
+HHHHHHHHHHHHHH
+HHHHHHHHHHHHHH
+HHHHHHHHHHHHHH
+HHHHHHHHHHHHHH
+HHHHLLLLLLHHHH
+HHHHLLLLLLHHHH
+HHHHLLLLLLHHHH
+HHHHLLLLLLHHHH
+HHHHLLLLLLHHHH
 AAAAAAAAAAAAAA
 AAAAAAAAAAAAAA
 
@@ -218,98 +221,136 @@ take 9,2,2 light 7,1,8 failing
 take 9,2,2 say Somebody is ringing the bell at the front desk. The guests are coming down to dinner
 
 objects
-bed 2,2,5 north 4
-bed 12,2,5 north 5
-vase 12,1,1 north 1
-vase 14,1,2 east 1
-shelf 7,2,2 north 2
-mirror 11,1,3 west 5
-plant 12,1,3 north 1
-crate 6,2,3 west 4
-crate 9,2,3 east 3
-picture 11,1,4 north 5
-shelf 12,1,4 north 1
-shelf 14,1,4 east 5
-shelf 8,2,4 south 1
-shelf 9,2,4 east 5
-picture 4,1,5 north 2
-vase 5,1,5 north 4
-vine 8,1,5 east 6
-vine 9,1,5 north 5
-crate 11,1,5 west 5
-crate 14,1,5 east 2
-picture 1,2,5 north 8
-shelf 3,2,5 north 2
-vase 6,2,5 south 6
-vine 9,2,5 north 3
-crate 13,2,5 north 1
-shelf 1,1,6 west 5
-vase 5,1,6 west 4
-barrel 7,1,6 north 1
-crate 11,1,6 west 5
-picture 14,2,6 east 7
-crate 3,1,7 north 6
-shelf 1,2,7 west 1
-shelf 11,2,7 west 6
-mirror 1,1,8 west 1
-barrel 5,1,8 west 4
-shelf 11,1,8 west 2
-mirror 14,1,8 east 6
-crate 11,2,8 west 3
-shelf 14,2,8 east 4
-shelf 2,1,9 south 1
-shelf 3,1,9 south 3
-vine 6,1,9 south 3
-vine 8,1,9 south 6
-barrel 10,1,9 south 1
-crate 11,1,9 south 3
-shelf 14,1,9 south 1
-crate 2,2,9 south 1
-picture 3,2,9 south 10
-shelf 4,2,9 east 3
-vine 5,2,9 west 2
-crate 13,2,9 south 4
-tree 5,1,10 north 4
-bush 8,1,11 south 2
-sconce 13,1,1 north 3
+barrier 6,1,5 south 2
+barrier 7,1,5 south 2
+barrier 8,1,5 south 2
+cabinet 7,1,5 north 4
+cabinet 8,1,5 north 4
+lamp 7,2,7 up 1
+rug 7,1,7 down 4
+rug 7,1,9 down 1
+sofa 5,1,8 west 2
+sofa 10,1,9 south 4
+plant 5,1,6 west 1
+statue 5,1,9 south 1
+sconce 8,1,9 south 1
+sconce 6,1,9 south 1
+curtain 4,1,9 east 1
+barrier 2,1,6 south 2
+barrier 3,1,6 south 2
+cabinet 2,1,5 north 6
+cabinet 3,1,5 north 6
+furniture 2,1,8 west 4
+curtain 1,1,7 west 2
+sofa 3,1,9 south 3
+lamp 2,1,8 up 7
+rug 3,1,7 down 2
+furniture 12,1,5 north 1
+lamp 12,1,5 up 1
+furniture 12,1,7 north 1
+lamp 12,1,7 up 1
+furniture 14,1,7 north 1
+lamp 14,1,7 up 1
+curtain 14,1,6 east 1
+cabinet 11,1,4 north 3
+sconce 11,1,6 west 1
+sconce 11,1,8 west 7
+barrier 11,1,2 south 3
+barrier 12,1,2 south 3
+cooker 12,1,1 north 1
+cooker 13,1,1 north 2
+cooker 14,1,1 north 3
+cooker 14,1,2 east 4
+cooker 11,1,3 west 5
+cabinet 8,2,4 south 1
+curtain 7,2,2 north 2
+sofa 6,2,3 west 3
+shelf 9,2,3 east 1
+rug 8,2,3 down 3
+lamp 8,2,3 up 1
+furniture 2,2,5 north 2
+furniture 2,2,9 south 2
+curtain 1,2,6 west 1
+curtain 1,2,8 west 1
+cabinet 4,2,5 north 2
+cabinet 4,2,9 south 3
+rug 3,2,7 down 1
+sconce 4,2,6 east 1
+furniture 12,2,5 north 2
+furniture 13,2,9 south 2
+curtain 14,2,7 east 2
+cabinet 11,2,8 west 1
+cabinet 11,2,5 north 2
+rug 12,2,7 down 2
+lamp 13,2,7 up 1
+sconce 5,2,8 west 1
+sconce 5,2,6 west 1
+sconce 10,2,5 north 1
+car 5,1,11 west 6
+car 9,1,11 east 1
+crate 11,1,3 north 2
+cooker 12,1,3 south 5
+cabinet 12,1,4 north 1
+picture 14,1,4 east 5
+picture 6,2,4 west 2
+cabinet 9,2,4 south 1
+plant 1,1,5 north 5
+cabinet 4,1,5 north 3
+mirror 8,1,5 east 3
+plant 13,1,5 west 2
+sofa 1,2,5 north 2
+picture 3,2,5 north 7
+mirror 4,2,5 east 4
+plant 7,2,5 south 6
+sofa 8,2,5 north 4
+sofa 9,1,6 south 3
+picture 14,2,6 east 14
+plant 3,1,7 north 3
+cabinet 1,2,7 west 3
+cabinet 11,2,7 west 1
+picture 1,1,8 west 13
+cabinet 14,1,8 east 2
+mirror 4,2,8 east 6
+mirror 14,2,8 east 2
+vase 9,1,9 south 3
+cabinet 11,1,9 south 2
+picture 12,1,9 south 12
+plant 13,1,9 south 4
+vase 5,2,9 south 5
+cabinet 11,2,9 south 1
+sofa 14,2,9 south 1
+tree 5,1,10 west 2
+bush 8,1,10 north 1
+tree 6,1,11 west 2
 lamp 14,1,1 up 1
 lamp 13,1,2 up 3
 lamp 11,1,3 up 1
 lamp 9,2,3 up 1
 sconce 14,1,4 north 1
-sconce 6,2,4 west 4
-sconce 9,2,4 south 1
+sconce 6,2,4 south 4
+sconce 9,2,4 east 1
 lamp 2,1,5 up 4
 lamp 3,1,5 up 5
 sconce 4,1,5 east 6
 lamp 5,1,5 up 5
 sconce 5,2,5 west 3
-lamp 9,2,5 up 9
-lamp 10,1,6 up 6
-lamp 3,2,6 up 6
-lamp 9,2,6 up 1
-drain 10,2,6 down 2
-lamp 1,1,7 up 6
-lamp 2,1,8 up 5
-sconce 4,1,8 east 4
-lamp 4,2,8 up 4
-outlet 5,2,8 west 5
-lamp 12,2,8 up 1
-lamp 13,2,8 up 6
-lamp 2,1,9 up 4
-lamp 4,1,9 up 6
-sconce 9,1,9 south 1
-lamp 11,1,9 up 1
+lamp 9,2,5 up 3
+sconce 13,2,5 north 5
+lamp 1,1,6 up 4
+sconce 4,1,6 east 5
+lamp 10,1,6 up 2
+lamp 12,1,6 up 3
+lamp 14,2,6 up 6
+lamp 13,1,7 up 1
+lamp 3,2,7 up 5
+sconce 4,1,8 east 5
+lamp 12,2,8 up 3
+lamp 1,1,9 up 5
+lamp 11,1,9 up 4
+lamp 13,1,9 up 5
 lamp 3,2,9 up 4
 lamp 4,2,9 up 5
-sconce 5,2,9 south 1
+sconce 5,2,9 west 1
 lamp 11,2,9 up 1
-puddle 8,1,6 down 5
-puddle 9,1,6 down 1
-puddle 10,1,6 down 1
-puddle 10,1,8 down 6
-puddle 5,2,8 down 2
-puddle 9,1,9 down 1
-puddle 10,1,9 down 2
 
 characters

@@ -10,18 +10,24 @@ bool fitsLowWall(const Blueprint& blueprint, int cell, int direction) {
 	if (!blueprint.gravity || beyond < 0 || maze.hasLink(cell, direction) || blueprint.findWindow(cell, direction) || blueprint.findTrap(cell, direction)) {
 		return false;
 	}
+	Maze whole = maze; // como si no estuviera
+	setLowWall(whole, cell, direction, false);
+	if (!whole.isInUse(cell) && !whole.isInUse(beyond)) {
+		return false;
+	}
 	for (const int side : {cell, beyond}) {
 		const bool isBusy = maze.isInStair(side) || blueprint.isInShaft(side) || blueprint.lows[side] || blueprint.crushers[side] || isDeep(blueprint.waters[side]);
-		if (!maze.isInUse(side) || isBusy) {
+		if (maze.isHall(side) && !whole.isInUse(side)) {
+			return false; // es el aire de una sala alta
+		}
+		if (isBusy) {
 			return false;
 		}
 	}
 	if (maze.hasLink(signOf(direction) > 0 ? cell : beyond, Up) && axisOf(direction) == 0) {
 		return false; // ahí se apoya la escalera de mano
 	}
-	Maze whole = maze; // donde ya hay solo aire, no hay pared que cortar
-	setLowWall(whole, cell, direction, false);
-	return !isAirAt(whole, blueprint.materials, cell, direction);
+	return !isAirAt(whole, blueprint.materials, cell, direction); // donde ya hay solo aire, no hay pared que cortar
 }
 
 bool isBehindLowWall(const Maze& maze, int from, int to) {

@@ -205,7 +205,8 @@ struct Maze {
 	// ¿Queda ese punto, que está en esa celda, por encima de su techo?
 	bool isOverhead(int index, const Vec3& point) const;
 	// ¿Se puede estar en la celda? A una sin ningún paso no se llega: es como si fuera de piedra.
-	bool isInUse(int index) const { return links[index] != 0 || index == start; }
+	// También una celda sin pasos con un muro bajo al lado: no se entra, pero se ve (es donde van los muebles grandes de prop.h).
+	bool isInUse(int index) const { return links[index] != 0 || index == start || (!lowWalls.empty() && lowWalls[index] != 0); }
 	// ¿Une esas dos celdas el paso que sale de `index` en esa dirección? Da igual en qué orden se den.
 	bool joins(int index, int direction, int one, int other) const;
 	// Cuántos pasos salen de la celda. Con uno solo es un callejón sin salida.

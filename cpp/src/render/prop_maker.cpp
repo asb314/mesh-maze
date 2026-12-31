@@ -8,6 +8,7 @@
 #include "render/outdoor_props.h"
 #include "render/shape.h"
 #include "render/sign_maker.h"
+#include "render/room_props.h"
 
 #include <algorithm>
 #include <array>
@@ -33,6 +34,7 @@ double raiseUnder(const Maze& maze, const Prop& prop) {
 	case PropKind::Picture:
 	case PropKind::Mirror:
 	case PropKind::Banner:
+	case PropKind::Curtain:
 	case PropKind::Sconce:
 	case PropKind::Outlet:
 	case PropKind::Prow:
@@ -42,10 +44,15 @@ double raiseUnder(const Maze& maze, const Prop& prop) {
 	case PropKind::Vine:
 		return -maze.dropAt(prop.cell) * kRaiseStep;
 	case PropKind::Shelf:
+	case PropKind::Cabinet:
+	case PropKind::Cooker:
+	case PropKind::Rack:
 	case PropKind::SuitOfArmor:
 	case PropKind::Statue:
 	case PropKind::Tree:
 		return std::min(kRaiseStep, maze.raiseOf(prop.cell));
+	case PropKind::Barrier:
+		return maze.railBase(prop.cell, prop.wall) - maze.cellOf(prop.cell)[1];
 	default:
 		return maze.raiseOf(prop.cell);
 	}
@@ -67,7 +74,7 @@ Frame frameOf(const Maze& maze, const Prop& prop) {
 	frame.out[axis] = side * signOf(prop.wall);
 	frame.origin = centerOf(cell);
 	frame.origin[1] = cell[1] + raiseUnder(maze, prop) + (prop.kind == PropKind::Vine ? -kPropGap : kPropGap); // la enredadera cuelga del techo
-	frame.origin[axis] += signOf(prop.wall) * (0.5 + side * kPropGap);
+	frame.origin[axis] += fillsCell(prop.kind) ? 0 : signOf(prop.wall) * (0.5 + (prop.kind == PropKind::Barrier ? 0 : side * kPropGap)); // los grandes, en medio
 	frame.origin = frame.origin + frame.along * placeAlong(maze, prop);
 	if (maze.isBentWall(prop.cell, prop.wall)) { // se gira con su pared
 		frame.along = maze.lineOf(prop.cell, prop.wall).way();
@@ -796,7 +803,9 @@ std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& br
 		Shape shape(values, frameOf(plan.layout, prop), {light});
 		Shape glass(values, frameOf(plan.layout, prop), {isLit(prop) ? ownLight : light});
 		const bool isCastle = materialUnder(plan.layout, plan.materials, prop.cell) == Material::Castle; // antorchas en vez de apliques, y velas en vez de lámparas
-		const bool isMetal = hasMetalCrates(plan.materials[prop.cell], plan.land); // bidones en vez de barriles, y cajas de chapa
+		const Material material = plan.materials[prop.cell];
+		const bool isElegant = material == Material::Hotel || material == Material::Marble;
+		const bool isMetal = hasMetalCrates(material, plan.land); // bidones en vez de barriles, y cajas de chapa
 		Random random("objeto:" + std::to_string(prop.cell) + ":" + std::to_string(prop.variant)); // las hojas, distintas en cada uno
 		if (std::find(broken.begin(), broken.end(), prop) != broken.end()) {
 			if (prop.kind != PropKind::Mirror) {
@@ -828,6 +837,39 @@ std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& br
 			break;
 		case PropKind::Bed:
 			addBed(shape, prop.variant);
+			break;
+		case PropKind::Sofa:
+			addSofa(shape, prop.variant);
+			break;
+		case PropKind::Cabinet:
+			addCabinet(shape, prop.variant);
+			break;
+		case PropKind::Curtain:
+			addCurtain(shape, prop.variant, plan.findWindow(prop.cell, prop.wall) != nullptr);
+			break;
+		case PropKind::Cooker:
+			addCooker(shape, prop.variant);
+			break;
+		case PropKind::Rack:
+			addRack(shape, prop.variant);
+			break;
+		case PropKind::Rug:
+			addRug(shape, prop.variant);
+			break;
+		case PropKind::Marking:
+			addMarking(shape, prop.variant);
+			break;
+		case PropKind::Barrier:
+			addBarrier(shape, prop.variant);
+			break;
+		case PropKind::Car:
+			addCar(shape, prop.variant);
+			break;
+		case PropKind::Furniture:
+			addFurniture(shape, prop.variant);
+			break;
+		case PropKind::Machine:
+			addMachine(shape, prop.variant);
 			break;
 		case PropKind::Picture:
 			addPicture(shape, prop.variant);
@@ -890,15 +932,19 @@ std::vector<float> buildProps(const Blueprint& plan, const std::vector<Prop>& br
 		case PropKind::Lamp:
 			if (isCastle) {
 				addChandelier(shape, glass, isLit(prop));
+			} else if (isElegant) {
+				addHotelLamp(shape, glass, isLit(prop), plan.layout.isHollow(prop.cell));
 			} else {
-				addLamp(shape, glass, prop.variant % kLampModels, isLit(prop));
+				addLamp(shape, glass, isRoom(material) ? kLampModels - 1 : prop.variant % kLampModels, isLit(prop)); // en las demás habitaciones, tubos
 			}
 			break;
 		case PropKind::Sconce:
 			if (isCastle) {
 				addTorch(shape, glass, isLit(prop));
+			} else if (isElegant) {
+				addHotelSconce(shape, glass, prop.variant % kLampModels, isLit(prop));
 			} else {
-				addSconce(shape, glass, prop.variant % kLampModels, isLit(prop));
+				addSconce(shape, glass, isRoom(material) ? kLampModels - 1 : prop.variant % kLampModels, isLit(prop));
 			}
 			break;
 		}

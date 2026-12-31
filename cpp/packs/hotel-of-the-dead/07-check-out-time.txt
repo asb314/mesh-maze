@@ -5,6 +5,7 @@ mesh-maze 1
 # walls: B brick, S stone, M metal, W wood, T tile, . plain.
 # D a door without a key, or a lid in the way up: it opens by itself when anyone gets close.
 # = a window, : a window without glass. They also go in the outer walls, to look at the landscape.
+# _ a low wall: you see and shoot over it, and whoever crouches behind it is covered.
 # 4 to 9 more guards.
 # zombie 1: like guard 1, but very slow, and it gets up again unless it falls to something heavy: a shotgun, an axe, an explosion.
 # P a pistol, G a shotgun, ! a box of ammunition for both.
@@ -24,8 +25,11 @@ mesh-maze 1
 # also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not and 7 to 9 flicker.
 # also mirror, and puddle (its wall is down).
 # also bed, statue and snowman; mast (its wall is down, and it needs the sky above); and outside a wall, prow (of a ship) and sails (of a windmill).
+# also sofa, cabinet, curtain (a window can have one), cooker (a piece of a kitchen) and rack (of a gym); with down, rug and marking (lines on the floor); on a low wall, instead of it, barrier (a net, a counter or seats).
+# car, furniture and machine (of a gym) fill their cell: it has no way in, and a low wall around it.
 # characters: explorer, robot or critter; and its cell (column, floor, row).
 # walls: also C castle, F field (outdoors, with hedges; where there is no way in, trees) and A open air (a roof to walk on, or just air).
+# walls: also H hotel (wallpaper and carpet), L marble, for a lobby, K kitchen, P swimming pool, G garage and Y gym.
 # music: silence, heavy, thrash, doom or calm, and which song of that style, from 1 to 9. Without it, the player's style.
 # sounds: wind, rain, thunder, waves, dripping, machine, clock, bell, birds or crickets; its cell (column, floor, row), from how many steps it is heard and, if it only sounds now and then, 'sometimes'.
 # signs: board, note or plaque; its cell (column, floor, row), its wall (north, south, east or west) and what it says.
@@ -36,14 +40,12 @@ seed: hz5
 gravity: yes
 music: heavy
 zombie 1: random
-zombie 2: random
+zombie 2: random from-normal
 zombie 3: random
 zombie 4: random
 zombie 5: route 4,2,3 8,2,9
-zombie 6: random from-normal
-zombie 7: random
-zombie 8: random
-zombie 9: random only-nightmare
+zombie 6: random
+zombie 7: random only-nightmare
 
 floor 1
 +---+---+---+---+---+---+---+---+---+---+---+---+---+
@@ -51,19 +53,19 @@ floor 1
 +---+---+---+---+---+---+---+---+---+---+---+---+---+
 |   |   |   |   |   |   |   |   |   |   |   |   |   |
 +---+---+---+---+---+---+---+---+---+---+---+---+---+
-|*          |                           |        *  |
-+   +   +   +   +   +   +   +   +   +   +   +   +   +
-|    Y      |     1       6             D           =
+|*  _   _   |   _                       |        *  |
++   +-_-+   +-_-+   +   +   +   +   +   +   +   +   +
+|    Y      |     1                     D           =
 +   +   +   +   +   +   +   +   +   +   +   +   +   +
 |           D                 2         |           |
 +   +   +   +   +   +   +   +   +   +   +   +   +   +
 |   |       |                           |           |
 +   +---+---+   +   +   +   +   +---+---+---+-D-+---+
-|           |         3         |  ^   ^|           |
-+   +   +   +   +   +   +   +   +   +   +   +   +   +
+|           |             3     |  ^   ^|           |
++   +-_-+   +   +   +   +   +   +   +   +   +   +   +
 |           D                           |     4     =
-+   +   +   +   +   +   +   +   +   +   +   +   +   +
-|K       T  |                           |!       a  |
++   +   +   +   +   +   +   +   +   +-_-+   +   +   +
+|K       T  |                       _   |!       a  |
 +---+---+---+---+---+---+-D-+---+---+---+---+---+---+
 |   |   |   |   |   |           |   |   |   |   |   |
 +---+---+---+---+---+   +   +   +---+---+---+---+---+
@@ -106,62 +108,62 @@ floor 3
 |                                                K  |
 +   +   +   +   +   +   +   +   +   +   +   +   +   +
 |    E                                              |
-+   +   +   +   +   +   +   +   +   +   +   +   +   +
-|                                 7                 |
-+   +   +   +   +   +   +   +   +   +   +   +   +   +
++   +   +   +   +   +   +---+---+   +   +   +   +   +
+|                       |   |   | 6                 |
++   +   +   +---+   +   +---+---+   +   +   +   +   +
+|           |   |                                   |
++   +   +   +---+   +   +   +   +   +---+   +   +   +
+|           |   |                   |   |O          |
++   +   +   +---+   +   +   +   +   +---+   +   +   +
+|            O                      |   |           |
++   +   +   +   +   +   +   +   +   +---+   +   +   +
 |                                                   |
-+   +   +   +   +   +   +   +   +   +   +   +   +   +
-|                                        O          |
-+   +   +   +   +   +   +   +   +   +   +   +   +   +
-|            O                                      |
-+   +   +   +   +   +   +   +   +   +   +   +   +   +
-|                                         9         |
 +   +   +   +   +   +   +   +   +   +   +   +   +   +
 |                                                   |
 +   +   +   +   +   +---+-D-+---+   +   +   +   +   +
 |                   |           |    !              |
 +   +   +   +   +   +   +   +   +   +   +   +   +   +
-|                   |           |     8             |
+|                   |           |     7             |
 +   +   +   +   +   +   +   +   +   +   +   +   +   +
 |                   |           |                *  |
 +---+---+---+---+---+---+-=-+---+---+---+---+---+---+
 
 walls 1
-WWWWWWWWWWWWW
-WWWWWWWWWWWWW
-WWWSSSSSSSWWW
-WWWSSSSSSSWWW
-WWWSSSSSSSWWW
-WWWSSSSSSSWWW
-WWWSSSSSSSWWW
-WWWSSSSSSSWWW
-WWWSSSSSSSWWW
-WWWWWBBBWWWWW
-WWWWWBBBWWWWW
-WWWWWBBBWWWWW
+HHHHHHHHHHHHH
+HHHHHHHHHHHHH
+HHHLLLLLLLHHH
+HHHLLLLLLLHHH
+HHHLLLLLLLHHH
+HHHLLLLLLLHHH
+HHHLLLLLLLHHH
+HHHLLLLLLLHHH
+HHHLLLLLLLHHH
+HHHHHHHHHHHHH
+HHHHHHHHHHHHH
+HHHHHHHHHHHHH
 
 walls 2
-WWWWWWWWWWWWW
-WWWWWWWWWWWWW
-WWWSSSSSSSWWW
-WWWSSSSSSSWWW
-WWWSSSSSSSWWW
-WWWSSSSSSSWWW
-WWWSSSSSSSWWW
-WWWSSSSSSSWWW
-WWWSSSSSSSWWW
-WWWWWBBBWWWWW
-WWWWWBBBWWWWW
-WWWWWBBBWWWWW
+HHHHHHHHHHHHH
+HHHHHHHHHHHHH
+WWWLLLLLLLHHH
+WWWLLLLLLLHHH
+WWWLLLLLLLHHH
+WWWLLLLLLLHHH
+WWWLLLLLLLHHH
+WWWLLLLLLLHHH
+WWWLLLLLLLHHH
+HHHHHGGGHHHHH
+HHHHHGGGHHHHH
+HHHHHGGGHHHHH
 
 walls 3
 AAAAAAAAAAAAA
 AAAAAAAAAAAAA
 AAAAAAAAAAAAA
-AAAAAAAAAAAAA
-AAAAAAAAAAAAA
-AAAAAAAAAAAAA
-AAAAAAAAAAAAA
+AAAAAABBAAAAA
+AAABAAAAAAAAA
+AAABAAAAABAAA
+AAAAAAAAABAAA
 AAAAAAAAAAAAA
 AAAAAAAAAAAAA
 AAAAABBBAAAAA
@@ -315,8 +317,46 @@ step 7,3,9 say The helicopter will land where you see the golden light. But they
 
 objects
 mast 12,3,2 down 1
-bed 2,1,3 north 6
 bed 3,2,6 east 5
+lamp 7,2,6 up 7
+furniture 4,1,3 west 3
+furniture 10,1,9 north 1
+rug 7,1,6 down 4
+curtain 5,1,3 north 1
+curtain 5,2,3 north 1
+curtain 7,1,3 north 1
+curtain 7,2,3 north 1
+curtain 9,1,3 north 1
+curtain 9,2,3 north 1
+sconce 4,1,6 west 7
+sconce 4,1,7 west 7
+sconce 10,1,5 east 7
+sofa 10,1,3 east 1
+sofa 4,1,9 south 2
+sconce 4,2,5 west 7
+sconce 4,2,7 west 7
+furniture 2,1,3 north 2
+cabinet 3,1,6 south 3
+sofa 1,1,4 west 3
+rug 2,1,5 down 3
+lamp 2,1,5 up 1
+barrier 2,1,7 south 2
+cabinet 2,1,7 north 6
+cabinet 3,1,7 north 6
+lamp 2,1,8 up 7
+cabinet 11,1,3 north 2
+cabinet 12,1,3 north 2
+curtain 13,1,4 east 2
+sofa 11,1,6 west 4
+curtain 13,1,8 east 2
+cabinet 12,1,9 south 5
+mirror 11,1,8 west 1
+sofa 13,1,7 north 1
+cabinet 11,2,7 west 1
+sofa 6,1,11 west 2
+rug 7,1,11 down 1
+lamp 7,1,11 up 1
+cabinet 8,1,10 east 4
 crate 1,3,2 north 4
 crate 2,3,2 north 2
 barrel 3,3,2 north 6
@@ -326,123 +366,108 @@ barrel 7,3,2 north 3
 barrel 8,3,2 north 1
 barrel 11,3,2 north 5
 crate 12,3,2 north 4
-crate 3,1,3 east 6
-vase 5,1,3 north 6
-vine 7,1,3 north 5
-vine 9,1,3 north 1
-shelf 11,1,3 north 2
-shelf 12,1,3 north 2
-shelf 1,2,3 west 4
-vine 6,2,3 north 1
-shelf 12,2,3 north 3
-picture 13,2,3 north 6
-barrel 1,3,3 west 5
-picture 3,1,4 east 7
-crate 1,2,4 west 5
-vine 9,2,4 east 3
-shelf 11,2,4 west 4
+mirror 1,1,3 north 3
+picture 6,1,3 north 7
+vase 8,1,3 north 4
+crate 3,2,3 east 5
+sofa 6,2,3 north 2
+vase 10,2,3 east 1
+sofa 12,2,3 north 3
+cabinet 13,2,3 north 2
+barrel 1,3,3 west 3
+barrel 7,3,3 south 6
+crate 8,3,3 south 2
+plant 2,1,4 north 1
+sofa 3,1,4 east 2
+plant 9,2,4 west 3
+cabinet 11,2,4 west 2
 barrel 1,3,4 west 2
-crate 13,3,4 east 6
-crate 1,1,5 west 5
-vase 10,1,5 east 3
-crate 1,2,5 west 2
-shelf 13,2,5 east 5
+barrel 4,3,4 south 5
+cabinet 1,1,5 west 3
+plant 11,1,5 west 4
+crate 3,2,5 east 2
+picture 13,2,5 east 5
+crate 3,3,5 east 2
+barrel 5,3,5 west 4
 crate 13,3,5 east 2
-vine 4,1,6 west 4
-barrel 4,2,6 east 5
-vase 9,2,6 west 1
-shelf 11,2,6 west 4
-crate 1,3,6 west 2
-shelf 1,1,7 west 1
-shelf 2,1,7 north 2
-vine 4,1,7 west 3
-mirror 3,2,7 east 6
-picture 13,2,7 east 4
-crate 1,1,8 west 2
-shelf 11,1,8 west 1
-crate 3,2,8 east 3
-crate 13,2,8 east 2
-barrel 1,3,8 west 3
-crate 13,3,8 east 6
-vine 5,1,9 south 6
-vine 6,1,9 south 5
-vase 9,1,9 south 1
-shelf 13,1,9 south 4
-mirror 2,2,9 south 3
-mirror 3,2,9 south 6
-vine 8,2,9 south 5
-crate 13,3,9 east 1
-barrel 8,1,10 east 2
-barrel 8,2,10 east 6
-crate 1,3,10 west 1
-barrel 5,3,10 east 2
-crate 9,3,10 west 3
-barrel 6,2,11 west 6
-barrel 8,2,11 east 5
-crate 1,3,11 west 5
-picture 6,3,11 west 15
-barrel 8,3,11 east 4
-barrel 6,1,12 west 6
-barrel 7,2,12 south 5
-picture 8,2,12 south 13
-barrel 4,3,12 south 6
-barrel 6,3,12 west 6
-crate 11,3,12 south 2
-barrel 12,3,12 south 5
+mirror 4,2,6 west 6
+sofa 10,2,6 east 1
+plant 13,2,6 east 3
+barrel 3,3,6 east 1
+crate 5,3,6 west 1
+crate 9,3,6 east 6
+crate 11,3,6 west 2
+barrel 13,3,6 east 1
+picture 1,1,7 west 8
+plant 8,1,7 east 5
+mirror 1,2,7 west 5
+shelf 3,2,7 east 3
+cabinet 13,2,7 east 2
+crate 4,3,7 north 6
+barrel 9,3,7 east 3
+crate 11,3,7 west 2
+mirror 1,1,8 west 6
+plant 2,1,8 north 5
+shelf 1,2,8 west 3
+mirror 4,2,8 west 4
+picture 11,2,8 west 13
+barrel 13,3,8 east 5
+cabinet 1,1,9 south 2
+sofa 2,1,9 south 3
+sofa 5,1,9 south 3
+plant 9,1,9 south 3
+mirror 2,2,9 south 1
+vase 8,2,9 east 3
+cabinet 12,2,9 south 3
+crate 6,3,9 south 5
+barrel 8,3,9 south 2
+barrel 13,3,9 east 1
+barrel 8,2,10 east 1
+barrel 1,3,10 west 4
+crate 5,3,10 east 6
+crate 9,3,10 west 6
+barrel 13,3,10 east 1
+barrel 5,3,11 east 4
+barrel 9,3,11 west 1
+barrel 13,3,11 east 1
+sofa 8,1,12 east 2
+barrel 8,2,12 south 6
+barrel 2,3,12 south 6
+crate 4,3,12 south 5
+picture 8,3,12 south 16
+barrel 10,3,12 south 4
+crate 11,3,12 south 6
+barrel 12,3,12 south 6
 lamp 1,1,3 up 4
-drain 8,2,3 down 4
-lamp 9,2,3 up 2
-drain 10,2,3 down 1
-lamp 11,2,3 up 4
+sconce 3,2,3 north 5
+lamp 10,2,3 up 8
 lamp 10,1,4 up 1
-drain 9,2,4 down 4
-lamp 11,2,4 up 5
-lamp 2,1,5 up 6
-drain 10,1,5 down 4
-sconce 9,2,5 east 2
-sconce 10,2,5 west 8
-lamp 11,2,5 up 6
+lamp 4,1,5 up 2
+lamp 9,2,5 up 9
 lamp 12,2,5 up 4
-lamp 13,2,5 up 6
-lamp 4,1,6 up 1
-sconce 13,1,6 south 5
-lamp 2,2,6 up 5
-lamp 3,2,6 up 5
-lamp 12,2,6 up 5
-lamp 11,1,7 up 6
-lamp 12,1,7 up 4
-lamp 13,1,7 up 6
-lamp 2,2,7 up 4
-lamp 1,1,8 up 4
-lamp 3,1,8 up 5
-lamp 12,1,8 up 5
-lamp 2,1,9 up 6
-sconce 3,1,9 east 6
-lamp 6,1,9 up 1
-drain 7,1,9 down 6
-lamp 8,1,9 up 2
-lamp 13,1,9 up 4
-sconce 4,2,9 south 2
-sconce 5,2,9 south 8
-sconce 13,2,9 south 5
-drain 6,1,10 down 6
-sconce 8,1,12 east 1
-lamp 7,2,12 up 2
-puddle 4,3,2 down 1
-puddle 4,1,3 down 1
-puddle 5,2,3 down 4
-puddle 7,2,3 down 1
-puddle 6,1,4 down 5
-puddle 9,1,4 down 6
-puddle 4,2,5 down 6
-puddle 6,3,5 down 1
-puddle 7,1,6 down 1
-puddle 9,2,6 down 5
-puddle 3,3,6 down 1
-puddle 4,3,7 down 6
-puddle 4,2,8 down 2
-puddle 3,3,11 down 1
-puddle 1,3,12 down 1
-puddle 3,3,12 down 2
+sconce 2,1,6 south 6
+sconce 9,1,6 south 6
+sconce 13,1,7 east 4
+lamp 2,2,7 up 6
+lamp 4,2,7 up 7
+lamp 1,1,8 up 5
+lamp 11,1,8 up 4
+lamp 1,2,8 up 5
+lamp 4,1,9 up 6
+lamp 6,1,9 up 3
+lamp 8,1,9 up 1
+lamp 11,1,9 up 6
+lamp 13,1,9 up 6
+lamp 2,2,9 up 4
+sconce 6,2,9 south 2
+lamp 7,3,10 up 8
+lamp 6,2,11 up 4
+outlet 8,2,11 east 2
+lamp 6,3,12 up 3
+drain 7,3,12 down 6
+puddle 1,3,5 down 1
+puddle 9,3,10 down 5
+puddle 8,2,11 down 6
+puddle 8,2,12 down 1
 
 characters
