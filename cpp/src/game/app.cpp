@@ -77,7 +77,7 @@ int countKnown(const Session& session) {
 } // namespace
 
 App::App(SDL_Window* window, ImageLoader images, const std::string& savePath, const OutputFolders& folders, bool isLocal)
-	: m_window(window), m_savePath(savePath), m_folders(folders), m_renderer(std::move(images)), m_library(levelFolderOf(savePath)),
+	: m_window(window), m_savePath(savePath), m_folders(folders), m_renderer(std::move(images)), m_library(levelFolderOf(savePath), extraLevelFolder()),
 	  m_recordings(savePath.empty() ? "" : folderOf(savePath) + "recordings/"), m_saves(savePath.empty() ? "" : folderOf(savePath) + "saves/"), m_isLocal(isLocal) {
 	if (!savePath.empty()) {
 		m_progress = Progress::fromText(loadText(savePath).value_or(""));

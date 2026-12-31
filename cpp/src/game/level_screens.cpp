@@ -100,10 +100,12 @@ void App::buildOwnLevelMenu() {
 						 }});
 		items.push_back({m_isCopied ? tr("Copied: paste it in a message") : tr("Copy as text"), [this] { copyLevel(); }});
 	}
-	items.push_back(removeItem([this] {
-		m_library.remove(m_ownPath);
-		openScreen(Screen::OwnLevels);
-	}));
+	if (!file || !file->isExtra) {
+		items.push_back(removeItem([this] {
+			m_library.remove(m_ownPath);
+			openScreen(Screen::OwnLevels);
+		}));
+	}
 	items.push_back({tr("Back"), [this] { goBack(); }});
 	m_menu.setItems(items);
 }
@@ -306,6 +308,9 @@ void App::drawOwnLevels() {
 			return true;
 		}
 		const LevelRecord record = ownRecordOf(file->id, file->blueprint);
+		if (file->isExtra) {
+			m_canvas.drawText("Extra", 13, rect.x + 12, rect.y + 46, palette::kGold);
+		}
 		drawStars(m_canvas, record.stars, 20, cardMiddle, rect.y + 44);
 		drawMedals(m_canvas, record.medals, 8, rect.x + rect.w - 14, rect.y + 44);
 		m_canvas.drawText(describeRecord(record), 14, cardMiddle, rect.y + 82, palette::kTextDim, Align::Center);

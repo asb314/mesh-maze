@@ -15,6 +15,7 @@ struct LevelFile {
 	Blueprint blueprint;
 	std::string error; // por qué no se puede leer o jugar; vacío si está bien
 	bool isReadable = false;
+	bool isExtra = false; // viene con el juego: no se borra
 
 	bool isPlayable() const { return error.empty(); }
 };
@@ -22,8 +23,9 @@ struct LevelFile {
 // La carpeta de «Mis niveles»: un fichero de texto por nivel (ver blueprint_text.h) y un ZIP por paquete.
 class LevelLibrary {
 public:
-	// Con la carpeta vacía no hay niveles ni se guarda nada. Si aún no existe, la crea con un ejemplo dentro.
-	explicit LevelLibrary(const std::string& folder);
+	// Con la carpeta vacía no hay niveles ni se guarda nada. Si aún no existe, la crea con un ejemplo dentro. En la otra están los niveles
+	// de regalo, que se enseñan detrás de los propios.
+	LevelLibrary(const std::string& folder, const std::string& extraFolder);
 
 	const std::vector<LevelFile>& files() const { return m_files; }
 	// Vuelve a mirar qué hay: los ficheros se pueden copiar o cambiar desde fuera del juego.
@@ -43,8 +45,11 @@ public:
 	bool removePack(const std::string& path) { return m_packs.remove(path); }
 
 private:
-	std::string m_folder; // acaba en barra
-	std::vector<LevelFile> m_files; // por orden alfabético de su nombre
+	void addFiles(const std::string& folder);
+
+	std::string m_folder; // acaba en barra, como la otra
+	std::string m_extraFolder;
+	std::vector<LevelFile> m_files; // por orden alfabético de su nombre; primero, los propios
 	PackLibrary m_packs;
 };
 

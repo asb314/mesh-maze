@@ -11,7 +11,7 @@
 
 namespace meshmaze {
 
-LevelLibrary::LevelLibrary(const std::string& folder) : m_folder(folder), m_packs(folder) {
+LevelLibrary::LevelLibrary(const std::string& folder, const std::string& extraFolder) : m_folder(folder), m_extraFolder(extraFolder), m_packs(folder) {
 	if (m_folder.empty()) {
 		return;
 	}
@@ -25,9 +25,16 @@ LevelLibrary::LevelLibrary(const std::string& folder) : m_folder(folder), m_pack
 void LevelLibrary::refresh() {
 	m_packs.refresh();
 	m_files.clear();
-	for (const std::string& path : listFiles(m_folder)) {
+	addFiles(m_folder);
+	addFiles(m_extraFolder);
+}
+
+void LevelLibrary::addFiles(const std::string& folder) {
+	const auto first = static_cast<std::ptrdiff_t>(m_files.size());
+	for (const std::string& path : listFiles(folder)) {
 		LevelFile file;
 		file.path = path;
+		file.isExtra = folder == m_extraFolder;
 		if (const auto blueprint = loadLevel(path, file.error)) {
 			file.isReadable = true;
 			file.blueprint = *blueprint;
@@ -35,11 +42,11 @@ void LevelLibrary::refresh() {
 			file.error = findProblem(*blueprint);
 		}
 		if (file.blueprint.name.empty()) {
-			file.blueprint.name = path.substr(m_folder.size(), path.size() - m_folder.size() - 4); // el del fichero, sin «.txt»
+			file.blueprint.name = path.substr(folder.size(), path.size() - folder.size() - 4); // el del fichero, sin «.txt»
 		}
 		m_files.push_back(file);
 	}
-	std::stable_sort(m_files.begin(), m_files.end(), [](const LevelFile& a, const LevelFile& b) {
+	std::stable_sort(m_files.begin() + first, m_files.end(), [](const LevelFile& a, const LevelFile& b) {
 		return SDL_strcasecmp(a.blueprint.name.c_str(), b.blueprint.name.c_str()) < 0;
 	});
 }

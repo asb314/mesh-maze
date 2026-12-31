@@ -38,6 +38,7 @@ LEVELS FROM OTHER PEOPLE
 	mesh_maze_editor.exe is an editor to make your own. "My levels", in the game, opens it too, and if you drop a level on it, it opens that one.
 	To send a level, choose it in "My levels" and then "Copy as text", and paste it in a message. To get one, copy the message and choose
 	"Paste a level", or drop its file on the window. While you wait to play together, "Exchange levels" does it without messages.
+	The "levels" folder has a copy of all the mazes of the game, to open in the editor and see how they are made.
 
 LANGUAGE / IDIOMA
 	The game starts in English. Para ponerlo en español: Options, Language.

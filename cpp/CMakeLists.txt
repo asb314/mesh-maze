@@ -40,6 +40,7 @@ endif()
 add_subdirectory(src/editor)
 if(MESH_MAZE_BUILD_APP)
 	add_subdirectory(src/game)
+	include(cmake/levels.cmake)
 	include(cmake/package.cmake)
 endif()
 

@@ -7,6 +7,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
+
 namespace meshmaze {
 
 std::string findProgressFile() {
@@ -25,6 +27,28 @@ std::string findProgressFile() {
 
 std::string levelFolderOf(const std::string& progressPath) {
 	return progressPath.empty() ? "" : folderOf(progressPath) + "levels/";
+}
+
+namespace {
+
+std::string bundledFolder() {
+	const char* const folder = SDL_GetBasePath(); // la de este programa; acaba en barra
+	return (folder ? folder : std::string()) + "levels/";
+}
+
+} // namespace
+
+std::string extraLevelFolder() {
+	return bundledFolder() + "extra/";
+}
+
+bool isBundledLevel(const std::string& path) {
+	const auto withPlainBars = [](std::string text) {
+		std::replace(text.begin(), text.end(), '\\', '/');
+		return text;
+	};
+	const std::string folder = withPlainBars(bundledFolder());
+	return SDL_strncasecmp(withPlainBars(path).c_str(), folder.c_str(), folder.size()) == 0; // Windows no distingue las mayúsculas
 }
 
 std::optional<Blueprint> loadLevel(const std::string& path, std::string& error) {

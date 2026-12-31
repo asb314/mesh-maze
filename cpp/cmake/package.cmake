@@ -10,6 +10,8 @@ if(MINGW)
 	configure_file(package/README.txt.in package/README.txt @ONLY NEWLINE_STYLE CRLF)
 	install(FILES "${CMAKE_BINARY_DIR}/package/README.txt" DESTINATION .)
 	install(FILES ../LICENSE DESTINATION . RENAME LICENSE.txt)
+	install(DIRECTORY levels DESTINATION . PATTERN .gitkeep EXCLUDE)
+	install(CODE "execute_process(COMMAND \"$<TARGET_FILE:mesh_maze_export>\" \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/levels/campaign\" COMMAND_ERROR_IS_FATAL ANY)")
 	install(FILES assets/sprites/LICENSE.txt DESTINATION licenses/freedoom)
 	install(FILES assets/sounds/LICENSE.txt DESTINATION licenses/sounds)
 	install(FILES third_party/enet/LICENSE.txt DESTINATION licenses/enet) # va dentro del exe, y MSYS2 no la trae
