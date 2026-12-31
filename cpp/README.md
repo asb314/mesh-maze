@@ -2,7 +2,7 @@
 
 The full game, for one person or [up to four over the network](#playing-together): 3D mazes with corridors in all six directions. It has 100 mazes in [levels](#levels-and-mazes) of ten, with three
 stars each, seventy-seven of them drawn by hand; four difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
-[scores with your name](#names-and-scores), [waves of guards](#horde) to hold out against, up to four people on the same network,
+[scores with your name](#names-and-scores), [waves of guards](#horde) to hold out against, a [descent](#descent) with a single life, up to four people on the same network,
 [together](#playing-together) or [against each other](#deathmatch), and [a level editor](#the-level-editor), which is a program of its own. It grew out of the [web version](../README.md), which stays separate as a prototype.
 
 The game starts in English. For Spanish: "Options" → "Language".
@@ -199,6 +199,47 @@ The first one is only offered where it can be done. A search over thousands of r
 ten: L4M02, L5M01, L5M04, L5M08, L5M09, L6M01, L6M05, L9M05, L10M01 and L10M09. In the four of [the colossus](#the-colossus) there is none either. In Nightmare it did not find one in L2M09, L5M03, L6M09, L7M09, L8M10 and L10M05
 either.
 
+### Descent
+
+Random mazes, one below another, each harder than the last, and a single life, as in Spelunky or Hades. It is in the main menu, and it is
+for one person. It never ends: the point is how deep you get.
+
+- You start with a pistol. Your hearts, armor, weapons, ammunition, grenades and gas mask go down with you, and so does [the
+  friend](#a-friend) you find.
+- The start gives you no hearts back here. There are medikits in every maze.
+- A guard does not catch you: it takes one heart, or two if it is a colossus, and for a second nothing else can touch you. When you
+  lose the last heart, it is over. What kills at one blow, like [crushers](#crushers) or [very long falls](#dangerous-falls), still does.
+- After each maze you choose one improvement out of three.
+- The mazes grow until depth 9, and the dangers in them, until depth 8. From depth 10 on, all the guards are [clever](#clever-guards).
+
+| Improvement | What it does |
+|---|---|
+| One more heart | You can have one more from now on, up to three times |
+| Cure | All your hearts are full again. With one heart left it is always one of the three |
+| Armor | It takes one blow for you |
+| A weapon | One that you do not have. The plasma rifle, the rocket launcher and the precision rifle, from depth 4 |
+| Ammunition | Two more loads for each of your weapons |
+| Grenades | Three |
+| Light feet | You move 10% faster, up to three times |
+| Maps | You know every maze from the start |
+| A friend | Goes with you, and stuns whoever chases you |
+| Gas mask | To breathe in the [toxic gas](#toxic-gas) |
+| Treasure | No help, only points: 75 times the depth you are going to |
+
+| | Points |
+|---|---|
+| Finishing a maze | 100 for the first one, 200 for the second, 300 for the third... |
+| Beating its target time | 100 |
+| Each crystal | 25 |
+| Each guard brought down | The same as in [horde](#horde) |
+
+The run is kept between mazes, so you can leave it and go on another day. If you leave in the middle of a maze, that maze starts again, with what
+you had when you came in. "Finish here", in the pause menu, ends it and counts the points you have. The ten best are in "Best scores",
+and you can watch and save the recording of the last maze.
+
+The difficulty is the one you start with. Stroll would leave the mazes empty, so it is played as Calm. The rules are in
+`src/core/descent.h`.
+
 ### Names and scores
 
 As in an arcade machine, when you finish a maze the game counts your points and, if they are among the ten best of that maze, it asks
@@ -223,7 +264,7 @@ In Calm it all counts half; in Stroll, a quarter; and in Nightmare, half as much
 - The stars, the best times and the levels that are open belong to everyone who plays here, not to each name.
 - There are tables for the mazes of the game, the maze of the day (only the last day played) and your own levels. Random mazes give points, but
   they have no table, because each one is different. With [cheats](#cheats) there are no points.
-- [Horde](#horde) has a table for each arena, and counts its points in its own way.
+- [Horde](#horde) has a table for each arena, and [Descent](#descent), one for all of its runs. They count their points in their own way.
 
 They are in `scores.txt`, next to the progress, with one line for each score. How they are counted is in `src/core/score.cpp`, and the
 screens, in `src/game/score_screens.cpp`.
@@ -2256,6 +2297,7 @@ to be installed. The version is in the first lines of `CMakeLists.txt`.
 3. `src/core/session.cpp`: what happens during a run.
 4. `src/game/app.cpp`: how it all comes together in each frame.
 5. `src/net/lockstep.h`: how several computers play the same game. And `src/core/versus.h` and `src/core/horde.h`: how they play in the arenas.
+   `src/core/descent.h` is the descent, for one person.
 6. `src/editor/editor.cpp`: what each editor tool does. The program is `src/editor/editor_app.cpp`.
 7. `src/render/shaders.h`: how the walls are painted. It is the most technical part.
 

@@ -41,6 +41,8 @@ std::string App::scoreMaze() const {
 		return levelIdOf(m_maze);
 	case Origin::Horde:
 		return hordeTable();
+	case Origin::Descent:
+		return kDescentTable;
 	case Origin::Random:
 	case Origin::Test:
 	case Origin::Arena:
@@ -53,7 +55,7 @@ std::string App::scoreMaze() const {
 void App::openResult() {
 	m_newScore.reset();
 	if (const std::string maze = scoreMaze(); !maze.empty() && !m_session->hasCheated()) {
-		const Score score = {m_progress.player, pointsOf(*m_session, challengesHere() & m_session->medals()), m_session->seconds(), m_session->blueprint().skill, today()};
+		const Score score = {m_progress.player, pointsOf(*m_session, challengesHere() & m_session->medals()), m_session->seconds() + (m_session->isDescent() ? m_session->rules().kit->seconds : 0), m_session->blueprint().skill, today()};
 		if (score.points > 0 && m_scores.placeOf(maze, score) >= 0) {
 			m_newScore = score;
 		}
@@ -190,6 +192,7 @@ std::vector<std::string> App::listScoreMazes() const {
 		add(level.id);
 	}
 	add(dailyMaze(today()));
+	add(kDescentTable);
 	for (const auto& [table, name] : listHordeTables()) {
 		add(table);
 	}
@@ -207,6 +210,9 @@ std::string App::nameScoreMaze(const std::string& maze) const {
 	}
 	if (maze.empty()) {
 		return tr("All");
+	}
+	if (maze == kDescentTable) {
+		return tr("Descent");
 	}
 	for (const auto& [table, name] : listHordeTables()) {
 		if (table == maze) {

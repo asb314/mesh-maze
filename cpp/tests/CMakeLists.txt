@@ -56,6 +56,7 @@ add_executable(mesh_maze_tests
 	company_tests.cpp
 	versus_tests.cpp
 	horde_tests.cpp
+	descent_tests.cpp
 	arena_tests.cpp
 	lockstep_tests.cpp
 	connection_tests.cpp

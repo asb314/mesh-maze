@@ -159,7 +159,7 @@ Session::Session(const Blueprint& plan, int players, const PartyRules& rules)
 	m_tunnels = m_roads;
 	closeLows(m_roads, blueprint);
 	const bool hasWeapons = std::any_of(blueprint.items.begin(), blueprint.items.end(), [](const ItemPlan& item) { return isWeapon(item.kind); });
-	m_hasHearts = blueprint.takesHearts() || isArena() || (players > 1 && rules.hasFriendlyFire && hasWeapons);
+	m_hasHearts = blueprint.takesHearts() || isArena() || isDescent() || (players > 1 && rules.hasFriendlyFire && hasWeapons);
 	m_players.resize(players);
 	if (hasGravity()) {
 		for (Maze* maze : {&m_layout, &m_roads, &m_tunnels, &m_skies, &m_maze, &m_walls}) {
@@ -230,8 +230,16 @@ Session::Session(const Blueprint& plan, int players, const PartyRules& rules)
 		m_visited[m_maze.start] = true;
 		m_discovery.enter(m_maze.start);
 	}
+	if (isDescent() && rules.kit->knowsMazes) {
+		m_discovery.learn(m_layout);
+	}
+	m_hasCheated = isDescent() && rules.kit->hasCheated;
 	const CornerList corners = listTakenCorners(blueprint);
 	placeThings(corners);
+	if (isDescent() && rules.kit->hasFriend && !m_friend) {
+		m_friend.emplace(layout(), m_maze.start);
+		m_friend->join();
+	}
 	placeGuards();
 	placeCharacters(corners);
 	if (isArena()) {
@@ -256,6 +264,15 @@ Player Session::newcomer() const {
 		player.hasWeapon[kPistol] = true;
 		player.ammo[kPistol] = 2 * traitsOf(Weapon::Pistol).loaded;
 		player.shield = kShieldSeconds;
+	}
+	if (const std::optional<Kit>& kit = m_rules.kit) {
+		player.hearts = std::min(kit->hearts, mostHearts());
+		player.hasArmor = kit->hasArmor;
+		player.hasMask = player.hasMask || kit->hasMask;
+		player.hasWeapon = kit->hasWeapon;
+		player.ammo = kit->ammo;
+		player.weapon = kit->weapon;
+		player.throwables = kit->throwables;
 	}
 	return player;
 }
@@ -520,6 +537,7 @@ void Session::stepAll(std::span<const PlayerInput> inputs, double seconds) {
 		player.reload = std::max(0.0, player.reload - seconds);
 		player.truce = std::max(0.0, player.truce - seconds);
 		player.hurtAge += seconds;
+		player.mercy = isHorde() ? player.mercy : std::max(0.0, player.mercy - seconds); // en las oleadas, en horde.cpp
 		player.downfall.age += seconds;
 	}
 	for (Impact& impact : m_impacts) {
@@ -596,7 +614,7 @@ void Session::touchPlace(double seconds) {
 
 void Session::stepGuards(double seconds) {
 	std::vector<bool> isCaught(m_players.size(), false);
-	forEach([&] { me().hearts = me().cell == m_maze.start && !isArena() ? std::max(me().hearts, fullHearts()) : me().hearts; });
+	forEach([&] { me().hearts = me().cell == m_maze.start && !isArena() && !isDescent() ? std::max(me().hearts, fullHearts()) : me().hearts; });
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
 		Guard& guard = m_guards[i];
 		if (canRise(guard)) {
@@ -631,12 +649,12 @@ void Session::stepGuards(double seconds) {
 			}
 			const GuardKind kind = guard.kind();
 			const bool isBiter = kind == GuardKind::Spider || kind == GuardKind::Wraith || kind == GuardKind::Flyer;
-			const int bite = isHorde() ? biteOf(kind) : isBiter ? 1 : kind == GuardKind::Boss ? 2 : mostHearts(); // los demás lo atrapan
+			const int bite = areBlowsCounted() ? biteOf(kind) : isBiter ? 1 : kind == GuardKind::Boss ? 2 : mostHearts(); // los demás lo atrapan
 			if (me().hearts > bite) {
 				// Pica y se queda un momento quieta: da tiempo a escapar.
 				me().hearts -= bite;
 				me().hurtAge = 0;
-				me().mercy = isHorde() ? kMercySeconds : 0;
+				me().mercy = areBlowsCounted() ? kMercySeconds : 0;
 				m_wasHurt = true;
 				tell(kind == GuardKind::Spider ? GameEvent::Bitten : kind == GuardKind::Wraith ? GameEvent::Clawed : kind == GuardKind::Flyer ? GameEvent::Gnawed : kind == GuardKind::Boss ? GameEvent::Mauled : GameEvent::Struck);
 				guard.rest();
@@ -1243,7 +1261,7 @@ bool Session::isByPlatform() const {
 }
 
 bool Session::canReturn() const {
-	return playerCount() == 1 && !isArena() && !m_finished && me().cell != m_maze.start;
+	return playerCount() == 1 && !isArena() && !isDescent() && !m_finished && me().cell != m_maze.start;
 }
 
 double Session::returnPenalty() const {
@@ -1269,13 +1287,21 @@ void Session::sendToStart(GameEvent reason) {
 		isHorde() ? dropOut(reason) : fall(reason);
 		return;
 	}
+	if (isDescent() && isFall) { // aquí no se vuelve a empezar
+		if (!m_finished) {
+			m_finished = m_hasLost = true;
+			me().hearts = 0;
+			tell(reason);
+		}
+		return;
+	}
 	m_timesCaught += reason != GameEvent::Returned;
 	m_wasHurt = true;
 	tell(reason);
 	if (isFall) {
 		tellOthers(GameEvent::PartnerCaught);
 	}
-	me().hearts = std::max(me().hearts, fullHearts());
+	me().hearts = isDescent() ? me().hearts : std::max(me().hearts, fullHearts());
 	me().heat = 0;
 	me().dizziness = 0;
 	me().air = 1;
@@ -1291,11 +1317,13 @@ void Session::sendToStart(GameEvent reason) {
 	for (Item& item : m_items) {
 		if (item.kind == ItemKind::Idol && isBearer) {
 			item.takenBy = 0;
-		} else if (throwableOf(item.kind)) {
+		} else if (throwableOf(item.kind) && !isDescent()) {
 			item.takenBy &= ~(1u << m_who);
 		}
 	}
-	me().throwables = {}; // y las botellas y las granadas al suyo: puede que sin ellas no haya forma de pasar
+	if (!isDescent()) {
+		me().throwables = {}; // y las botellas y las granadas al suyo: puede que sin ellas no haya forma de pasar
+	}
 	standAtStart();
 	if (hasCompanion()) {
 		m_friend->comeTo(layout(), me().cell); // vuelve con él
@@ -2229,7 +2257,7 @@ int Session::clingingCount() const {
 
 // A qué parte de su velocidad normal va el jugador.
 double Session::pace() const {
-	return isUntouchable() ? 1 : std::max(0.6, 1 - kClingDrag * clingingCount());
+	return (isDescent() ? m_rules.kit->pace() : 1) * (isUntouchable() ? 1 : std::max(0.6, 1 - kClingDrag * clingingCount()));
 }
 
 void Session::stepCharacters(double seconds) {

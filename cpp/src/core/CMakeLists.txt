@@ -22,6 +22,7 @@ add_part(mesh_maze_core
 	cry.cpp
 	daily.cpp
 	decor.cpp
+	descent.cpp
 	difficulty.cpp
 	discovery.cpp
 	door.cpp

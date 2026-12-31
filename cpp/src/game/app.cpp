@@ -218,6 +218,7 @@ void App::startTest(const std::string& path, bool isFlying) {
 void App::startSession(const Blueprint& blueprint) {
 	PartyRules rules = m_progress.party;
 	rules.mode = m_origin == Origin::Arena ? PartyMode::Versus : m_origin == Origin::Horde ? PartyMode::Horde : PartyMode::Cooperative;
+	rules.kit = m_origin == Origin::Descent ? std::optional(m_progress.descent->kit) : std::nullopt;
 	if (isTogether() && m_origin != Origin::Test) { // en compañía, los empieza quien ha creado la partida, y para todas
 		const bool isRandom = m_origin == Origin::Random || m_origin == Origin::Daily;
 		if (const auto maze = m_company->start({m_origin == Origin::Campaign ? m_levelIndex : -1, blueprint, rules, isRandom})) {
@@ -337,7 +338,7 @@ std::string App::campaignId() const {
 
 // Dónde se guarda el recorrido de la mejor partida de este laberinto. Vacío si no se guarda: los del azar no se repiten.
 std::string App::ghostPath() const {
-	if (m_savePath.empty() || m_origin == Origin::Random || m_origin == Origin::Test || m_origin == Origin::Horde) {
+	if (m_savePath.empty() || m_origin == Origin::Random || m_origin == Origin::Test || m_origin == Origin::Horde || m_origin == Origin::Descent) {
 		return "";
 	}
 	const std::string name = m_origin == Origin::Campaign ? campaignId() : m_origin == Origin::Daily ? "daily" : recordIdOf(levelIdOf(m_maze), m_maze.skill);
@@ -360,6 +361,10 @@ void App::finishSession() {
 	m_isRecord = false;
 	if (isInCompany()) { // ni récords ni puntuaciones: los de siempre son de una persona sola
 		openScreen(Screen::Won);
+		return;
+	}
+	if (m_origin == Origin::Descent) {
+		finishFloor();
 		return;
 	}
 	readSavedGame();
@@ -406,6 +411,8 @@ std::string App::sessionTitle() const {
 		return tr(blueprint.name);
 	case Origin::Horde:
 		return tr("Horde") + std::string(" · ") + tr(blueprint.name);
+	case Origin::Descent:
+		return tr("Descent") + std::string(" · ") + tr("Depth {}", m_session->rules().kit->floor);
 	case Origin::Daily:
 		return tr("Maze of the day") + (" · " + m_day);
 	case Origin::Test:
@@ -1571,6 +1578,10 @@ void App::goBack() {
 			openScreen(Screen::Title);
 		}
 		break;
+	case Screen::Descent:
+	case Screen::Boons:
+		openScreen(Screen::Title);
+		break;
 	case Screen::Arenas:
 		save(); // lo elegido vale para la próxima vez
 		openScreen(isTogether() ? Screen::Lobby : Screen::Title);
@@ -2191,7 +2202,7 @@ bool App::updateDownfall(double seconds) {
 
 void App::drawNotices() {
 	const std::string& tip = m_session->blueprint().tip;
-	const bool isOurs = m_origin == Origin::Campaign || m_origin == Origin::Horde || m_replay || isInCompany(); // los de los niveles propios, tal como estén escritos
+	const bool isOurs = m_origin == Origin::Campaign || m_origin == Origin::Horde || m_origin == Origin::Descent || m_replay || isInCompany(); // los de los niveles propios, tal como estén escritos
 	float bottom = m_canvas.height() - 80; // hasta dónde pueden llegar los avisos: van encima de lo que se esté leyendo
 	if (const Trigger* const message = m_session->message()) { // tapa el cartel que se estuviera leyendo
 		constexpr double kFade = 0.3;

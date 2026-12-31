@@ -86,6 +86,8 @@ enum class Screen {
 	Arenas,		  // elegir dónde jugar todos contra todos o aguantar oleadas, y hasta cuándo
 	Pack,		  // los laberintos de un paquete, para jugarlos en orden
 	PackMaking,	  // y elegir los que lleva
+	Descent,	  // empezar un descenso, o seguir con el que está a medias
+	Boons,		  // elegir la mejora, entre un piso y el siguiente
 };
 
 // De dónde ha salido el laberinto que se está jugando.
@@ -97,12 +99,13 @@ enum class Origin {
 	Test, // probar el nivel del editor, que es quien ha abierto este programa
 	Arena, // todos contra todos, en red
 	Horde, // aguantar oleadas, a solas o en red
+	Descent, // laberintos al azar seguidos, con una sola vida
 };
 
 // Junta todas las piezas: recibe el teclado, el ratón y el mando, avanza la partida y manda dibujar.
-// Está en diecisiete ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), level_screens.cpp («Mis niveles»), pack_screens.cpp (sus paquetes), replay_screens.cpp (las
+// Está en dieciocho ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), level_screens.cpp («Mis niveles»), pack_screens.cpp (sus paquetes), replay_screens.cpp (las
 // grabaciones), video_screens.cpp (pasarlas a vídeo), save_screens.cpp (las partidas guardadas), score_screens.cpp (los nombres y las puntuaciones) company_screens.cpp (jugar
-// con otras personas), exchange_screens.cpp (intercambiar niveles con ellas), versus_screens.cpp (jugar contra ellas), horde_screens.cpp (aguantar oleadas), graphics_screen.cpp (los ajustes de la pantalla), sound_screen.cpp (los del sonido), hud_screen.cpp (los de lo que se dibuja encima), controls_screen.cpp (con qué se maneja) y photo_screen.cpp (el modo foto). El editor de niveles es otro programa: editor/editor_app.h.
+// con otras personas), exchange_screens.cpp (intercambiar niveles con ellas), versus_screens.cpp (jugar contra ellas), horde_screens.cpp (aguantar oleadas), descent_screens.cpp (el descenso), graphics_screen.cpp (los ajustes de la pantalla), sound_screen.cpp (los del sonido), hud_screen.cpp (los de lo que se dibuja encima), controls_screen.cpp (con qué se maneja) y photo_screen.cpp (el modo foto). El editor de niveles es otro programa: editor/editor_app.h.
 class App : public Program {
 public:
 	// `savePath` es el fichero del progreso; los niveles propios van en una carpeta a su lado. Vacío, no se
@@ -451,6 +454,20 @@ private:
 	void buildHordePausedMenu();
 	void buildHordeWonMenu();
 	void drawHordeResult();
+
+	// descent_screens.cpp
+	std::string describeDescent(const Descent& descent) const;
+	void startDescent();
+	void enterFloor();
+	void finishFloor();
+	void buildDescentMenu();
+	void drawDescent();
+	void buildBoonsMenu();
+	void drawBoons();
+	void buildDescentPausedMenu();
+	void buildDescentWonMenu();
+	void drawDescentResult();
+	static constexpr const char* kDescentTable = "descent"; // su tabla de puntuaciones: una para todos
 
 	static constexpr int kFileColumns = 5; // las casillas de «Mis niveles» y de «Grabaciones»
 	static constexpr int kFilesPerPage = 14; // caben veinte: las otras seis son botones

@@ -11,6 +11,7 @@ add_program(mesh_maze "${CMAKE_SOURCE_DIR}/assets/mesh_maze.rc"
 	gamepad.cpp
 	graphics_screen.cpp
 	horde_screens.cpp
+	descent_screens.cpp
 	hud.cpp
 	hud_screen.cpp
 	level_library.cpp

@@ -1,6 +1,9 @@
 #pragma once
 
+#include "core/descent.h"
 #include "core/weapon.h"
+
+#include <optional>
 
 namespace meshmaze {
 
@@ -20,6 +23,7 @@ struct PartyRules {
 	int minutes = 10;			 // ...o quien más tenga pasado este tiempo; 0, sin límite. Con un empate, se sigue hasta que alguien puntúe
 	int waves = 9;				 // las oleadas que hay que aguantar; 0, sin fin
 	int round = 0;				 // cuál de las partidas es: al repetir la misma arena, no se aparece donde la otra vez, ni vienen los mismos
+	std::optional<Kit> kit = {};	 // en un descenso (descent.h), con lo que se llega a ese piso
 
 	bool operator==(const PartyRules&) const = default;
 };

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/descent.h"
 #include "core/level.h"
 
 #include <string>
@@ -18,5 +19,8 @@ inline constexpr int kDifficultyCount = 5;
 
 // Inventa un laberinto de esa dificultad, que no puede ser Custom. La misma semilla da siempre el mismo.
 Level createRandomLevel(Difficulty difficulty, const std::string& seed);
+
+// El piso de un descenso al que se ha llegado: cada vez más grande y con más peligros. Nunca se acaban.
+Level createDescentLevel(const Descent& descent);
 
 } // namespace meshmaze

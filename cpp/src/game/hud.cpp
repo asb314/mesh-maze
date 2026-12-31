@@ -130,11 +130,12 @@ void drawThrowables(Canvas& canvas, const Session& session, const std::string& t
 void drawHearts(Canvas& canvas, const Session& session, float right) {
 	const int hearts = session.hasHearts() ? std::max(session.fullHearts(), session.hearts()) : 0;
 	if (hearts > 0 || session.hasArmor()) {
-		const float width = static_cast<float>(hearts) * 30 + (session.hasArmor() ? 38 : 0) + 14;
+		const float step = std::min(30.0f, 160.0f / static_cast<float>(std::max(1, hearts))); // en un descenso puede haber muchos: se tapan un poco
+		const float width = static_cast<float>(hearts) * step + (session.hasArmor() ? 38 : 0) + 14;
 		const float left = right - width;
 		canvas.fillRect({left, 12, width, 58}, palette::kPanel, 10);
 		for (int i = 0; i < hearts; ++i) {
-			canvas.drawText("♥", 26, left + 22 + static_cast<float>(i) * 30, 21, i < session.hearts() ? palette::kRed : palette::kTextOff, Align::Center);
+			canvas.drawText("♥", 26, left + 7 + step / 2 + static_cast<float>(i) * step, 21, i < session.hearts() ? palette::kRed : palette::kTextOff, Align::Center);
 		}
 		if (session.hasArmor()) {
 			drawItemIcon(canvas, left + width - 41, 41, ItemKind::Armor, palette::kItems[static_cast<int>(ItemKind::Armor)], 1);
@@ -277,6 +278,9 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 
 	const Skill skill = session.blueprint().skill;
 	std::string rules = skill == Skill::Normal ? "" : std::string(nameSkill(skill)) + " · ";
+	if (session.isDescent()) {
+		rules += tr("{} points", session.rules().kit->points + pointsOfFloor(session)) + " · ";
+	}
 	rules += session.hasGravity() ? tr("With gravity") : tr("Flying");
 	if (session.hasGravity() && session.blueprint().hardFalls) {
 		rules += std::string(" · ") + tr("dangerous falls");

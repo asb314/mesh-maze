@@ -107,7 +107,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `level_pack.h` | `LevelPack`, un paquete: título, quién lo ha hecho y varios laberintos en orden. Se guarda como un ZIP normal, con un fichero de texto por laberinto; al leerlo se comprueban todos (`readPack`). Hasta cuál se puede jugar lo dice `Progress::lastOpenOf` |
 | `zip_file.h` | leer y escribir un ZIP en memoria (`readZip`, `writeZip`), con límites, porque lo que se lee puede venir de cualquiera |
 | `blueprint_check.h` | revisa un plano: si se puede terminar y qué sobra o falta |
-| `difficulty.h` | `Difficulty` y `createRandomLevel`: inventa un laberinto al azar de una dificultad |
+| `difficulty.h` | `Difficulty` y `createRandomLevel`: inventa un laberinto al azar de una dificultad. `createDescentLevel`: el de un piso de un descenso |
 | `skill.h` | `Skill`: las cuatro dificultades de la campaña y de los niveles propios, y qué cambia en cada una (`traitsOf`): lo que ven, corren y oyen los vigilantes, lo que tardan en reaccionar y en olvidar, y si apuntan adonde se va. `Presence`: en cuáles está cada vigilante; los demás los quita `planToPlay`. La lleva el plano (`Blueprint::skill`) |
 | `daily.h` | el laberinto del día: la fecha como texto, qué dificultad toca (`difficultyOf`) y su receta (`createDailyLevel`) |
 | `ghost.h` | `GhostTrack`: el recorrido de una partida, diez puntos por segundo, para verlo después como un fantasma |
@@ -127,6 +127,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `session.h` | `Session`: una partida, con un `Player` por persona y lo que es del laberinto: cristales, llaves, puertas, secretos, ventanas, vigilantes, arañas, personajes, barriles, reloj, pista, estrellas y medallas (`challenges`, los retos que hay; `medals`, los que no ha perdido) |
 | `versus.h` | cómo juegan varias personas (`PartyMode`), las reglas que elige quien crea la partida (`PartyRules`, que también lleva el fuego amigo y las oleadas), las caídas (`Fall`) y lo que tarda en volver cada cosa (`secondsToReturn`) |
 | `horde.h` | aguantar oleadas: quiénes vienen en cada una (`listWave`), cuántos a la vez, qué puntos dan y cómo se prepara la arena (`planOfHorde`). En `horde.cpp` está también lo que hace la `Session` |
+| `descent.h` | el descenso: lo que pasa de un piso al siguiente (`Kit`, que va en `PartyRules`), los puntos de cada uno (`pointsOfFloor`), las mejoras entre las que se elige (`Offer`, `listOffers`, `accept`) y el que está a medias (`Descent`, en el progreso) |
 | `arena.h` | los laberintos para jugar todos contra todos y para aguantar oleadas: los hechos a mano (`listArenas`), al azar (`createRandomArena`) o a partir de cualquier nivel (`arenaOf`), y dónde se puede aparecer (`listSpots`) |
 | `arena_drawings.h` | los planos de las arenas hechas a mano, en el formato de los ficheros de nivel |
 | `soundscape.h` | lo que suena en un nivel porque lo ha puesto quien lo ha hecho: los estilos de música (`MusicStyle`), la que pide cada sitio (`Tune`), las clases de sonido (`Noise`) y los que están en una celda (`SoundPlan`) |
@@ -257,6 +258,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `exchange_screens.cpp` | intercambiar niveles con quienes están en la partida, en `App`: elegir cuáles se ofrecen y ver los de las demás |
 | `versus_screens.cpp` | jugar todos contra todos, en `App`: elegir la arena (también para las oleadas), los puntos y el tiempo, y cómo ha quedado |
 | `horde_screens.cpp` | aguantar oleadas, en `App`: la pausa, el final, en qué tabla van los puntos (`hordeTable`) y lo que ve quien ha caído (`watchPartner`) |
+| `descent_screens.cpp` | el descenso, en `App`: empezar o seguir (`enterFloor`), qué pasa al acabar un piso (`finishFloor`), elegir la mejora, la pausa y el final |
 | `floor_map.h` | `FloorMap`: el mapa por plantas de la partida, con lo que el jugador ha descubierto |
 | `level_library.h` | `LevelLibrary`: la carpeta de «Mis niveles», con sus paquetes |
 | `pack_library.h` | `PackLibrary`: los paquetes de esa misma carpeta, que son sus «.zip». Al mirar otra vez, los que no han cambiado no se vuelven a leer |
@@ -392,6 +394,9 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
   de las oleadas. No hay refugio: a los laberintos por los que andan se les quita el inicio. Quien cae (`Player::isDown`) sigue en la lista, como quien se va,
   hasta que acaba la oleada; las dos cosas se preguntan con `Player::isAway`. Cuántas oleadas son y el número de la partida van en la
   grabación (`Recording::rules`).
+- Un descenso (`Session::isDescent`) no es una arena: cada piso es un laberinto normal, con su inicio, su salida y su grabación. Solo cambia con
+  qué se empieza (`PartyRules::kit`, que va también en la grabación) y que no se vuelve al inicio: `sendToStart` acaba la partida
+  (`hasLost`). Pasar de un piso a otro es cosa de `App`, que guarda el `Descent` en el progreso.
 - `Session` tiene tres laberintos. `layout()`, con todas las puertas abiertas menos las secretas sin descubrir, que para
   todos son una pared: con él se mueven los vigilantes. `maze()`, por dónde puede pasar el jugador: faltan además los
   pasos cerrados con llave, y con él se buscan caminos. `walls()`, lo que hay en este instante: faltan también las

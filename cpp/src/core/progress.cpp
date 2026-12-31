@@ -228,6 +228,9 @@ std::string Progress::toText() const {
 	text << "versus " << static_cast<int>(party.mode) << ' ' << party.goal << ' ' << party.minutes << '\n'; // el primero, cómo se juega
 	text << "waves " << party.waves << '\n';
 	text << "arena " << static_cast<int>(arenaSize) << ' ' << arena << '\n';
+	if (descent) {
+		text << "descent " << descent->seed << ' ' << static_cast<int>(descent->skill) << ' ' << descent->isChoosing << ' ' << descent->kit.toText() << '\n';
+	}
 	text << "language " << static_cast<int>(settings.language) << '\n';
 	text << "volume " << settings.volume << '\n';
 	text << "music " << settings.music << '\n';
@@ -327,6 +330,19 @@ Progress Progress::fromText(const std::string& text) {
 		}
 		if (name == "partner") {
 			words >> progress.partnerAddress;
+			continue;
+		}
+		if (name == "descent") {
+			Descent descent;
+			int skill = 0;
+			std::string rest;
+			if (words >> descent.seed >> skill >> descent.isChoosing && std::getline(words >> std::ws, rest)) {
+				descent.skill = static_cast<Skill>(std::clamp(skill, 0, static_cast<int>(Skill::Nightmare)));
+				if (const std::optional<Kit> kit = Kit::fromText(rest)) {
+					descent.kit = *kit;
+					progress.descent = descent;
+				}
+			}
 			continue;
 		}
 		if (name == "arena") {

@@ -3,6 +3,8 @@
 #include "core/random.h"
 #include "core/weapon.h"
 
+#include <algorithm>
+
 namespace meshmaze {
 
 namespace {
@@ -12,21 +14,21 @@ struct Recipe {
 	int smallest; // tamaño
 	int largest;
 	int hazards; // vigilantes (o arañas) o puertas; y otros tantos secretos
+	double guardShare = 0.5; // cada cuántos llevan vigilantes, y no puertas
+	bool areClever = false;	 // los vigilantes, siempre
 };
 
 // Probado con un jugador simulado que no conoce el laberinto. Lo que más pesa es el tamaño.
 constexpr Recipe kRecipes[] = {
-	{"Easy", 4, 5, 0},
-	{"Medium", 5, 6, 1},
-	{"Hard", 7, 7, 2},
-	{"Extreme", 8, 9, 3},
+	{.name = "Easy", .smallest = 4, .largest = 5, .hazards = 0},
+	{.name = "Medium", .smallest = 5, .largest = 6, .hazards = 1},
+	{.name = "Hard", .smallest = 7, .largest = 7, .hazards = 2},
+	{.name = "Extreme", .smallest = 8, .largest = 9, .hazards = 3, .areClever = true},
 };
 static_assert(std::size(kRecipes) == kDifficultyCount - 1); // todas menos Custom
 
-} // namespace
-
-Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
-	const Recipe& recipe = kRecipes[static_cast<int>(difficulty) - 1];
+Level followRecipe(const Recipe& recipe, const std::string& seed) {
+	const bool isEasy = recipe.hazards == 0;
 	Random random("dificultad:" + seed);
 	Level level;
 	level.id = "libre";
@@ -39,13 +41,13 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 	level.crystals = level.size / 2 + 1;
 	// O vigilantes o puertas, nunca las dos cosas: entre puertas hay pocos rodeos, y al azar sale a menudo
 	// un vigilante en un sitio por el que no se puede pasar.
-	(random.next() < 0.5 ? level.guards : level.doors) = recipe.hazards;
-	if (difficulty != Difficulty::Easy && random.next() < 0.5) {
+	(random.next() < recipe.guardShare ? level.guards : level.doors) = recipe.hazards;
+	if (!isEasy && random.next() < 0.5) {
 		level.lighting = Lighting::Zones;
 	}
 	level.spiders = random.below(level.guards + 1); // algunos de los vigilantes, o todos, son arañas
 	level.guards -= level.spiders;
-	if (difficulty != Difficulty::Easy) {
+	if (!isEasy) {
 		level.plainDoors = 2 * recipe.hazards + random.below(recipe.hazards + 1);
 	}
 	level.secrets = recipe.hazards;
@@ -56,13 +58,13 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 	level.teleports = random.below(recipe.hazards + 1);
 	level.fires = random.below(2 * recipe.hazards + 1);
 	level.lifts = level.gravity ? random.below(recipe.hazards + 1) : 0;
-	level.hasIdol = difficulty != Difficulty::Easy && random.next() < 0.3;
+	level.hasIdol = !isEasy && random.next() < 0.3;
 	level.powers = random.below(recipe.hazards + 1);
 	level.ambushes = random.below(recipe.hazards + 1);
 	level.shooters = random.below(level.guards + 1);
 	level.hunters = random.below(level.guards - level.shooters + 1);
 	level.fogs = random.below(recipe.hazards + 1);
-	level.cleverGuards = (recipe.hazards > 1 && random.next() < 0.5) || difficulty == Difficulty::Extreme;
+	level.cleverGuards = (recipe.hazards > 1 && random.next() < 0.5) || recipe.areClever;
 	level.hasFriend = level.guards + level.spiders > 0 && random.next() < 0.4;
 	level.supplies = random.below(2 * recipe.hazards + 1);
 	level.traps = random.below(recipe.hazards + 1);
@@ -101,6 +103,27 @@ Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
 	level.rafts = level.gravity ? random.below(recipe.hazards + 1) : 0;
 	level.grenades = level.guards + level.spiders > 0 ? random.below(recipe.hazards + 2) : 0;
 	level.bystanders = level.guards + level.spiders > 0 ? random.below(recipe.hazards + 2) : 0;
+	return level;
+}
+
+} // namespace
+
+Level createRandomLevel(Difficulty difficulty, const std::string& seed) {
+	return followRecipe(kRecipes[static_cast<int>(difficulty) - 1], seed);
+}
+
+Level createDescentLevel(const Descent& descent) {
+	const int floor = descent.kit.floor;
+	const int size = 4 + std::min(4, (floor - 1) / 2);
+	const Recipe recipe = {.name = "Descent", .smallest = size, .largest = size, .hazards = std::min(3, 1 + floor / 4), .guardShare = 0.75, .areClever = floor > 9};
+	Level level = followRecipe(recipe, descent.seed + "-" + std::to_string(floor));
+	const bool hasEnemies = level.guards + level.spiders + level.ambushes > 0;
+	level.weapons = hasEnemies ? std::max(level.weapons, 1) : level.weapons; // con ellas viene la munición, que no se repone sola
+	level.supplies = std::max(level.supplies, 2);							 // y la vida, tampoco
+	level.hasFriend = level.hasFriend && !descent.kit.hasFriend;
+	if (floor == 1) {
+		level.tip = kDescentTip;
+	}
 	return level;
 }
 

@@ -75,7 +75,7 @@ void App::openScreen(Screen screen) {
 	if (screen != Screen::Playing && screen != Screen::Map && screen != Screen::Photo) {
 		m_replay.reset();
 	}
-	const Screen withoutSession[] = {Screen::Title, Screen::OwnLevels, Screen::OwnLevel, Screen::Received, Screen::Recordings, Screen::OneRecording, Screen::Company, Screen::Join, Screen::Address, Screen::NetworkTest, Screen::Lobby, Screen::Exchange, Screen::Offering, Screen::Arenas, Screen::Pack, Screen::PackMaking};
+	const Screen withoutSession[] = {Screen::Title, Screen::OwnLevels, Screen::OwnLevel, Screen::Received, Screen::Recordings, Screen::OneRecording, Screen::Company, Screen::Join, Screen::Address, Screen::NetworkTest, Screen::Lobby, Screen::Exchange, Screen::Offering, Screen::Arenas, Screen::Pack, Screen::PackMaking, Screen::Descent, Screen::Boons};
 	if (std::find(std::begin(withoutSession), std::end(withoutSession), screen) != std::end(withoutSession)) {
 		m_session.reset();
 		if (m_company) {
@@ -147,6 +147,7 @@ void App::buildMenu() {
 			{tr("Random maze"), open(Screen::FreeMaze)},
 			{tr("Maze of the day"), [this] { startDailyMaze(); }},
 			{tr("Horde"), [this] { openArenas(); }},
+			{tr("Descent"), open(Screen::Descent)},
 			{tr("Play together"), open(Screen::Company)},
 			ownLevelsItem(),
 			{tr("Recordings"), [this] {
@@ -230,6 +231,12 @@ void App::buildMenu() {
 	case Screen::Arenas:
 		buildArenasMenu();
 		break;
+	case Screen::Descent:
+		buildDescentMenu();
+		break;
+	case Screen::Boons:
+		buildBoonsMenu();
+		break;
 	case Screen::Help:
 	case Screen::NetworkTest:
 		m_menu.setItems({{tr("Back"), [this] { goBack(); }}});
@@ -309,6 +316,10 @@ void App::buildPausedMenu() {
 	}
 	if (m_origin == Origin::Horde) {
 		buildHordePausedMenu();
+		return;
+	}
+	if (m_origin == Origin::Descent) {
+		buildDescentPausedMenu();
 		return;
 	}
 	std::vector<MenuItem> items = {
@@ -649,6 +660,10 @@ void App::buildWonMenu() {
 		buildHordeWonMenu();
 		return;
 	}
+	if (m_origin == Origin::Descent) {
+		buildDescentWonMenu();
+		return;
+	}
 	std::vector<MenuItem> items;
 	if (m_origin == Origin::Test) {
 		items.push_back({tr("Back to the editor"), [this] { m_isRunning = false; }});
@@ -790,7 +805,7 @@ void App::drawScreen() {
 		drawHelp();
 		break;
 	case Screen::Won:
-		m_session->isHorde() ? drawHordeResult() : m_session->isVersus() ? drawVersusResult() : drawWon();
+		m_session->isHorde() ? drawHordeResult() : m_session->isDescent() ? drawDescentResult() : m_session->isVersus() ? drawVersusResult() : drawWon();
 		break;
 	case Screen::OwnLevels:
 		drawOwnLevels();
@@ -845,6 +860,12 @@ void App::drawScreen() {
 		break;
 	case Screen::Arenas:
 		drawArenas();
+		break;
+	case Screen::Descent:
+		drawDescent();
+		break;
+	case Screen::Boons:
+		drawBoons();
 		break;
 	case Screen::Paused: {
 		const float top = isInCompany() ? 120 : 84; // a solas no hay nada escrito debajo, y salen más opciones

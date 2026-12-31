@@ -136,6 +136,10 @@ public:
 	// De una manera o de la otra: ni inicio, ni salida, ni camino que buscar. El laberinto se conoce desde el principio, y lo que se coge vuelve.
 	bool isArena() const { return isVersus() || isHorde(); }
 
+	// Lo de un descenso (descent.h): un laberinto como los demás, pero con lo que se trae del anterior y sin volver a empezar.
+	bool isDescent() const { return m_rules.kit.has_value(); }
+	bool hasLost() const { return m_hasLost; } // ha acabado con una caída, y no en la salida
+
 	// ¿Está en la salida, esperando a que lleguen los demás? Ahí no le pasa nada.
 	bool isWaiting() const { return playerCount() > 1 && me().isAtExit && !isExitClosed(); }
 
@@ -210,7 +214,7 @@ public:
 	int hearts() const { return me().hearts; }
 	bool hasHearts() const { return m_hasHearts || me().hearts > fullHearts(); }
 	// Con los que empieza, según la dificultad, y los que puede llegar a tener.
-	int fullHearts() const { return isArena() ? kArenaHearts : m_traits.hearts; }
+	int fullHearts() const { return isArena() ? kArenaHearts : isDescent() ? m_rules.kit->fullHearts(m_blueprint.skill) : m_traits.hearts; }
 	int mostHearts() const { return fullHearts() + 1; }
 	bool isBadlyWounded() const { return hasHearts() && me().hearts == 1 && fullHearts() > 1 && !me().isAway(); } // el próximo golpe es el último
 	// Lleva una armadura: el próximo golpe se lo lleva ella.
@@ -545,6 +549,7 @@ private:
 	void dropOut(GameEvent reason);
 	void appearBeside(int partner);
 	std::size_t firstDaughterOf(std::size_t spider) const;
+	bool areBlowsCounted() const { return isHorde() || isDescent(); } // un vigilante quita corazones; si no, atrapa a la primera
 	bool isUntouchable() const { return m_cheats.has(Cheat::God) || m_cheats.has(Cheat::Flight); }
 	bool isSafe() const { return (!isArena() && me().cell == m_maze.start) || me().shield > 0 || me().mercy > 0 || isUntouchable() || isWaiting(); }
 	void shoot();
@@ -695,6 +700,7 @@ private:
 	double m_hintLeft = 0;
 	bool m_started = false;
 	bool m_finished = false;
+	bool m_hasLost = false;
 };
 
 } // namespace meshmaze

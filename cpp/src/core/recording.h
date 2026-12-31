@@ -68,7 +68,7 @@ struct Recording {
 	std::string player; // el nombre de quien juega; vacío, si no lo ha puesto
 	std::string source; // solo en una partida a medias: de qué nivel es (ver App::keepSession)
 	Blueprint blueprint;
-	PartyRules rules; // aguantando oleadas, cuántas y cuál de las partidas; en lo demás no hace falta: es de una persona sola
+	PartyRules rules; // aguantando oleadas, cuántas y cuál de las partidas; en un descenso, con qué se llegó; en lo demás no hace falta: es de una persona sola
 	std::vector<Order> orders;
 	int steps = 0; // los que suman todas las órdenes
 

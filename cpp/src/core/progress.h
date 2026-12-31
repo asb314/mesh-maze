@@ -2,6 +2,7 @@
 
 #include "core/arena.h"
 #include "core/controls.h"
+#include "core/descent.h"
 #include "core/difficulty.h"
 #include "core/language.h"
 #include "core/level.h"
@@ -10,6 +11,7 @@
 #include "core/versus.h"
 
 #include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -124,6 +126,7 @@ struct Progress {
 	PartyRules party; // cómo se juega en las partidas en compañía que cree
 	std::string arena = "ring"; // para jugar todos contra todos: su id (arena.h), kRandomArena o el nombre de uno de sus niveles
 	ArenaSize arenaSize = ArenaSize::Medium; // el de las que salen al azar
+	std::optional<Descent> descent; // el que está a medias
 	Settings settings;
 	Skill skill = Skill::Normal; // la de la campaña: cada una tiene sus propias estrellas y sus tiempos
 	Difficulty difficulty = Difficulty::Medium; // la de los laberintos al azar
