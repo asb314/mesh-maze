@@ -833,8 +833,7 @@ void EditorScreen::find(int cell) {
 	showCell(cell);
 	m_found = cell;
 	if (cell >= 0 && m_zoom < 0.8) { // el 3D se ha acercado: puede haber quedado fuera
-		const Maze& maze = blueprint().layout;
-		m_slide = centerOf(maze.cellOf(cell)) - Vec3{maze.size[0] / 2.0, maze.size[1] / 2.0, maze.size[2] / 2.0};
+		centerView(cell);
 	}
 }
 
@@ -1055,6 +1054,10 @@ void EditorScreen::handleKey(SDL_Scancode key, bool isCtrl, bool isShift) {
 	case SDL_SCANCODE_HOME:
 		resetView();
 		break;
+	case SDL_SCANCODE_F:
+		m_editor.release();
+		approachMouse();
+		break;
 	case SDL_SCANCODE_F1:
 		m_editor.release();
 		m_isHelpOpen = true;
@@ -1105,6 +1108,8 @@ void EditorScreen::handleKey(SDL_Scancode key, bool isCtrl, bool isShift) {
 // Ratón
 // ---------------------------------------------------------------------------------------------
 
+constexpr double kNearestZoom = 0.2; // la distancia, comparada con la de verlo entero
+constexpr double kFarthestZoom = 2.5;
 constexpr double kFlattest = -0.25; // lo más tumbada que se puede mirar la maqueta: por debajo del corte no se vería
 
 // A esta distancia se ve entero, se gire como se gire: `length` es medio laberinto en diagonal.
@@ -1148,6 +1153,23 @@ void EditorScreen::resetView() {
 	m_slide = {0, 0, 0};
 }
 
+void EditorScreen::centerView(int cell) {
+	const Maze& maze = blueprint().layout;
+	m_slide = centerOf(maze.cellOf(cell)) - Vec3{maze.size[0] / 2.0, maze.size[1] / 2.0, maze.size[2] / 2.0};
+}
+
+// Centra el 3D en la celda que está bajo el ratón, en el plano o en el propio 3D. Si se miraba desde lejos, se acerca.
+void EditorScreen::approachMouse() {
+	constexpr double kNear = 7; // en celdas
+	const int cell = spotAt(m_mouseX, m_mouseY).cell;
+	if (cell < 0 || m_isInside) {
+		return;
+	}
+	m_floor = blueprint().layout.cellOf(cell)[1];
+	centerView(cell);
+	m_zoom = std::clamp(m_zoom * std::min(1.0, kNear / viewDistance()), kNearestZoom, kFarthestZoom);
+}
+
 void EditorScreen::handleView(const Look& turn, double right, double forward, double seconds) {
 	constexpr double kTurnPace = 1.6;
 	turnView(turn.yaw * kTurnPace * seconds, turn.pitch * kTurnPace * seconds);
@@ -1158,6 +1180,7 @@ void EditorScreen::grabView(float x, float y, bool isMoving) {
 	m_mouseX = x;
 	m_mouseY = y;
 	m_grab = m_isInside || m_isHelpOpen || m_editor.isDrawing() ? Grab::None : isMoving ? Grab::Slide : Grab::Turn;
+	m_middleClick = m_grab == Grab::Turn ? std::optional(std::array{x, y}) : std::nullopt;
 }
 
 // La maqueta se rehace en cada imagen. El ratón puede llegar antes, con el nivel ya cambiado.
@@ -1293,6 +1316,12 @@ void EditorScreen::moveMouse(float x, float y) {
 	const float moveY = y - m_mouseY;
 	m_mouseX = x;
 	m_mouseY = y;
+	if (m_middleClick && std::hypot(x - (*m_middleClick)[0], y - (*m_middleClick)[1]) > 4) {
+		m_middleClick.reset(); // ya es arrastrar
+	}
+	if (m_middleClick) {
+		return;
+	}
 	if (m_grab == Grab::Turn) {
 		turnView(moveX * kTurnSpeed, -moveY * kTurnSpeed);
 		return;
@@ -1315,6 +1344,10 @@ void EditorScreen::moveMouse(float x, float y) {
 void EditorScreen::releaseMouse() {
 	m_grab = Grab::None;
 	m_editor.release();
+	if (m_middleClick) {
+		m_middleClick.reset();
+		approachMouse();
+	}
 }
 
 void EditorScreen::finishInput() {
@@ -1329,7 +1362,7 @@ void EditorScreen::turnWheel(double steps) {
 			m_editor.chooseNextOption(steps > 0 ? -1 : 1);
 		}
 	} else if (m_view.contains(m_mouseX, m_mouseY)) {
-		m_zoom = std::clamp(m_zoom * std::exp(-0.12 * steps), 0.2, 2.5);
+		m_zoom = std::clamp(m_zoom * std::exp(-0.12 * steps), kNearestZoom, kFarthestZoom);
 	} else if (m_plan.area().contains(m_mouseX, m_mouseY)) {
 		selectFloor(m_floor + (steps > 0) - (steps < 0)); // con 0 es que la ha movido hacia un lado
 	} else if (m_listRect.contains(m_mouseX, m_mouseY)) {
@@ -1831,9 +1864,9 @@ void EditorScreen::drawStatus(Canvas& canvas, double time) {
 	const bool isInView = m_view.contains(m_mouseX, m_mouseY);
 	const bool hasOptions = (m_editor.tool >= Tool::Exit && m_editor.tool != Tool::Block) || m_editor.tool == Tool::Hatch;
 	const char* keys = m_isInside	   ? tr("Wheel: next option · F: flashlight · V: view · F6: test from here · F8: back to the plan")
-					   : isInView	   ? tr("Middle button or arrows: turn · With Shift, or W A S D: move · Wheel: zoom · Home: as it was")
+					   : isInView	   ? tr("Middle button or arrows: turn · With Shift, or W A S D: move · F: center here · Wheel: zoom · Home: as it was")
 					   : hasOptions ? tr("Same key again: next option · Wheel: floor · F6: test from here")
-									: tr("Wheel: floor · F3: find · F6: test from here · F1: help");
+									: tr("Wheel: floor · F: see it in 3D · F3: find · F6: test from here · F1: help");
 	if (canvas.textWidth(text, 17) + canvas.textWidth(keys, 15) + 44 < room) { // si no caben los dos, importa más el fallo
 		canvas.drawText(keys, 15, m_width - kMargin, m_problemRect.y + 2, palette::kTextOff, Align::Right);
 	}

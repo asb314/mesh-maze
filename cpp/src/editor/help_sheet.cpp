@@ -117,7 +117,7 @@ void drawHelpSheet(Canvas& canvas, float width) {
 
 	const char* rows[] = {
 		tr("Wheel: change floor · Same key again: next option · Ctrl+Z: undo"),
-		tr("Tab: the 3D, large · Middle button: turn it · With Shift: move it · V: only lines"),
+		tr("Tab: the 3D, large · Middle button: turn it · With Shift: move it · A click with it, or F: center it there"),
 		tr("F7: watch it being solved · F8: go inside · Ctrl+C, Ctrl+V: copy and paste, with key B"),
 	};
 	const float top = 80 + 2 * (kCardHeight + kCardGap) + 6;

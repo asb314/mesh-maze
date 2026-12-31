@@ -36,7 +36,8 @@ public:
 	void handleKey(SDL_Scancode key, bool isCtrl, bool isShift);
 	void handleText(const std::string& text);
 	void pressMouse(float x, float y, bool isRight);
-	void grabView(float x, float y, bool isMoving); // con el botón de en medio, desde cualquier sitio: gira el 3D o lo lleva a un lado
+	// Con el botón de en medio, desde cualquier sitio: gira el 3D o lo lleva a un lado. Si se suelta sin moverlo, lo centra ahí.
+	void grabView(float x, float y, bool isMoving);
 	void moveMouse(float x, float y);
 	void releaseMouse();
 	// Termina el trazo y da por bueno el texto a medias. Antes de guardar, de probar o de dejar el nivel.
@@ -155,6 +156,8 @@ private:
 	void turnView(double yaw, double pitch);
 	void slideView(double right, double forward);
 	void resetView();
+	void centerView(int cell);
+	void approachMouse();
 	bool isRockOnModel(int cell) const;
 	Spot spotOnModel(float x, float y) const;
 	Spot spotAt(float x, float y) const;
@@ -197,6 +200,7 @@ private:
 	int m_listFirst = 0;		// por qué fila se ha bajado
 	enum class Grab { None, Turn, Slide };
 	Grab m_grab = Grab::None; // qué se hace con el 3D al mover el ratón
+	std::optional<std::array<float, 2>> m_middleClick; // dónde se ha pulsado el botón de en medio, mientras no se mueva de ahí
 	bool m_isHelpOpen = false; // la hoja de ayuda, encima de todo (help_sheet.h)
 	bool m_isInside = false;
 	Vec3 m_eye = {0, 0, 0};	  // dentro, desde dónde se mira

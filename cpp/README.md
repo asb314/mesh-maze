@@ -761,7 +761,9 @@ Pressing the key of the current tool again goes to its next option: the next wal
 - **Floors**: the wheel, `Page Up` and `Page Down`, or the numbers on the left. If you change floor while
   dragging a corridor, the corridor goes up or down.
 - **3D**: dragging with the middle button turns it and, with `Shift`, moves it; dragging the background with the left one turns it too. The
-  arrows turn it, `W` `A` `S` `D` move it, the wheel zooms and `Home` puts it back as it was. In the model, low and shaped ceilings are left
+  arrows turn it, `W` `A` `S` `D` move it, the wheel zooms and `Home` puts it back as it was. A click with the middle button, or `F`, on a
+  cell of the plan or of the 3D takes the view there. It isn't a double click because the left button edits: clicking again on a key, for
+  instance, changes it for a lever. In the model, low and shaped ceilings are left
   out, because they would hide what is below. In lines, the floor shown on the plan is bright and the others are dimmed.
 - **Way out**: the "Way out · 32 steps" button draws it, passing by any keys it needs and anyone to rescue. You can see at a
   glance whether the crystals are off the path and the guards are on it.
