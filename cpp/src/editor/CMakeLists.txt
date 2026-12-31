@@ -2,8 +2,9 @@
 add_part(mesh_maze_editing
 	block.cpp
 	editor.cpp
+	level_camera.cpp
 )
-target_link_libraries(mesh_maze_editing PUBLIC mesh_maze_core)
+target_link_libraries(mesh_maze_editing PUBLIC mesh_maze_core mesh_maze_shapes)
 
 if(MESH_MAZE_BUILD_APP)
 	add_program(mesh_maze_editor "${CMAKE_SOURCE_DIR}/assets/mesh_maze_editor.rc"

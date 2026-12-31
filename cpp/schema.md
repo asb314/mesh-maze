@@ -5,8 +5,9 @@ cpp/
 ├── CMakeLists.txt      las partes, en orden: cada carpeta de `src/` tiene el suyo, con una biblioteca o un programa
 ├── CMakePresets.json   configuraciones `debug` y `release`
 ├── assets/             los iconos de los dos programas y, en `sprites/`, los dibujos de las criaturas, las armas y los barriles (de Freedoom) y, en `sounds/`, las grabaciones: las voces (sintéticas), los gritos, los disparos, las puertas y los ascensores (de Freedoom) y lo que se rompe (de rubberduck)
-├── cmake/              cómo se hace una biblioteca o un programa (`parts.cmake`) y el ZIP para compartir el juego (`package.cmake`); copia las DLL junto al exe y mete los dibujos dentro
-├── tools/              `make_sprites.py` y `make_sounds.py`: preparan `assets/sprites` y `assets/sounds` a partir de Freedoom y de las voces de Piper
+├── cmake/              cómo se hace una biblioteca o un programa (`parts.cmake`), la carpeta de niveles que va con el juego (`levels.cmake`) y el ZIP para compartirlo (`package.cmake`); copia las DLL junto al exe y mete los dibujos dentro
+├── tools/              `make_sprites.py` y `make_sounds.py`: preparan `assets/sprites` y `assets/sounds` a partir de Freedoom y de las voces de Piper; `export_levels.cpp` escribe los laberintos de la campaña en ficheros, al compilar
+├── levels/             lo que va en la carpeta `levels` del juego, con esos ficheros: su README.txt y, en `extra/`, los niveles de regalo
 ├── package/            lo que va en el ZIP para compartir el juego: su README.txt
 ├── src/
 │   ├── core/           las reglas del juego, los niveles y sus ficheros; sin ventana, gráficos ni sonido
@@ -175,7 +176,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 
 | Fichero | Qué hay |
 |---|---|
-| `camera.h` | `Camera`: desde dónde se mira y cuánto se inclina, y en qué punto de la pantalla cae cada cosa (`viewProjectionOf`); `clipAt` corta lo que se dibuja por un plano, para los reflejos y la maqueta |
+| `camera.h` | `Camera`: desde dónde se mira y cuánto se inclina, y en qué punto de la pantalla cae cada cosa (`viewProjectionOf`); `clipAt` corta lo que se dibuja por un plano, para los reflejos y la maqueta; `Cut`, por dónde se corta esta |
 | `reflection.h` | los reflejos: dónde está cada espejo y cada charco (`Mirror`), la cámara al otro lado (`reflectedViewProjection`) y cuáles se dibujan (`listReflections`) |
 | `shaders.h` | los programas de la tarjeta gráfica (GLSL) |
 | `renderer.h` | `Scene`, lo que hay que dibujar, y `Renderer`, que lo dibuja en 3D: primero en una imagen aparte, según `DrawQuality`, y luego en la ventana |
@@ -214,14 +215,14 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 
 | Fichero | Qué hay |
 |---|---|
-| `scene_builder.h` | convierte la partida en una `Scene`, desde los ojos de quien juega, con una cámara suelta (el modo foto), como maqueta cortada por una planta (la del editor, con `Scene::cut`) o como mapa |
+| `scene_builder.h` | convierte la partida en una `Scene`, desde los ojos de quien juega, con una cámara suelta (el modo foto), como maqueta cortada por una planta, una fila o una columna (la del editor, con `Scene::cut`) o como mapa |
 | `world_setup.h` | lo que se le da a `Renderer` antes de dibujar: la calidad de los ajustes (`drawQualityOf`), las paredes (`raiseWalls`) y los objetos (`showProps`) |
 | `plan_view.h` | `PlanView`: el plano de una planta, y qué celda hay bajo el ratón; lo usan el editor y el mapa |
 | `icons.h` | los dibujos pequeños de las llaves y de lo que se recoge, para el marcador, el plano y el editor |
 | `sign_board.h` | un cartel o un mensaje, abierto para leerlo |
 | `palette.h` | los colores del laberinto y de lo que hay en él |
 | `steering.h` | moverse por un laberinto con el teclado y el ratón: la partida y el editor por dentro |
-| `player_files.h` | los ficheros de quien juega que usan el juego y el editor: dónde está el progreso, y leer y guardar un nivel |
+| `player_files.h` | los ficheros de quien juega que usan el juego y el editor: dónde está el progreso, leer y guardar un nivel, y cuáles vienen con el juego (`isBundledLevel`) |
 
 ## editor: el editor de niveles
 
@@ -231,6 +232,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `autosave.h` | `Autosave`: la copia que se guarda sola mientras se edita, y recuperarla si el editor se cerró de golpe |
 | `editor.h` | `Editor`: lo que hace cada herramienta del editor de niveles, deshacer y rehacer |
 | `block.h` | Un trozo de una planta: copiarlo, girarlo, reflejarlo, pegarlo y vaciarlo. Es un `Blueprint` pequeño, sin inicio ni salida |
+| `level_camera.h` | `LevelCamera`: desde dónde se mira el 3D del editor (entero, desde arriba, de frente o de lado), por dónde se corta y qué punto hay bajo el ratón |
 | `editor_screen.h` | `EditorScreen`: la pantalla del editor, con sus botones (las cosas del suelo, en una rejilla de dibujos), el ratón y el teclado |
 | `contents.h` | lo que hay puesto en un nivel, por clases y con sus celdas: la lista para buscarlo (`F3`) |
 | `tool_options.h` | lo que se puede elegir en cada herramienta del editor, en tablas: el nombre, el color y la ayuda de cada opción. De ahí salen sus botones |
@@ -262,7 +264,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `horde_screens.cpp` | aguantar oleadas, en `App`: la pausa, el final, en qué tabla van los puntos (`hordeTable`) y lo que ve quien ha caído (`watchPartner`) |
 | `descent_screens.cpp` | el descenso, en `App`: empezar o seguir (`enterFloor`), qué pasa al acabar un piso (`finishFloor`), elegir la mejora, la pausa y el final |
 | `floor_map.h` | `FloorMap`: el mapa por plantas de la partida, con lo que el jugador ha descubierto |
-| `level_library.h` | `LevelLibrary`: la carpeta de «Mis niveles», con sus paquetes |
+| `level_library.h` | `LevelLibrary`: la carpeta de «Mis niveles», con sus paquetes, y detrás los niveles de regalo |
 | `pack_library.h` | `PackLibrary`: los paquetes de esa misma carpeta, que son sus «.zip». Al mirar otra vez, los que no han cambiado no se vuelven a leer |
 | `recording_library.h` | `RecordingLibrary`: una carpeta de partidas, la de «Grabaciones» o la de las guardadas |
 | `hud.h` | marcador, teclas encendidas, barra de herramientas, armas y mira (con el tamaño, el color y la opacidad de `SightStyle`), y las etiquetas que señalan (`drawLabels`): la salida y los vigilantes, solo si se piden en las opciones, y las demás personas |
@@ -292,11 +294,14 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
   `mesh_maze --test test.txt` (`App::startTest`). Mientras se prueba no se guarda el progreso, solo los ajustes (`App::save`), porque puede haber otro
   juego abierto. El juego abre el editor con la ruta del nivel (`App::openEditor`) y, al volver a su ventana, mira otra vez la carpeta.
 - Los ajustes son los del juego: `EditorApp` los lee de su progreso al empezar y cada vez que se vuelve a su ventana. Lo que es solo suyo (la medida de la
-  ventana, la vista de las paredes y si el 3D es una maqueta) va en `editor.txt`.
+  ventana, la vista de las paredes, si el 3D es una maqueta y si un clic acerca) va en `editor.txt`.
+- Lo que se abre de la carpeta `levels` del juego queda sin ruta, como un nivel nuevo: al guardarlo va a «Mis niveles».
 - El 3D de fuera es una maqueta (`EditorScreen::buildModel`) o solo líneas (`buildLines`). La maqueta es la escena del juego vista desde arriba:
-  `Scene::cut` es la altura por la que se corta, y `isFar`, en `scene_builder.cpp`, deja de mirar la distancia. Sale de otra `Session`, `m_model`, sin los
+  `Scene::cut` dice por dónde se corta, y `isFar`, en `scene_builder.cpp`, deja de mirar la distancia. Sale de otra `Session`, `m_model`, sin los
   techos que bajan (`withoutCeilings`), porque taparían lo de debajo; `addCutWalls` dibuja el canto de las paredes y tapa la roca. Para saber
   qué se señala, `spotOnModel` lleva la mirada hasta el suelo, o hasta lo alto de la roca, y pregunta al plano.
+- «Frente» y «Lado» son la misma maqueta cortada de arriba abajo, con sus techos; ahí señala `spotOnSection`. Las vistas planas se miran desde lejos y con
+  aumento (`kLens`), para que lo de atrás salga casi igual de grande. La cámara queda siempre del lado que se ha quitado.
 - `EditorScreen` pasa del ratón a un `Spot` (una celda o uno de sus lados), en el plano o en el 3D, y se lo da
   a `Editor` como un trazo: `press`, `drag` y `release`. `Editor` no sabe de ventanas; por eso se prueba solo.
 - Para deshacer se guarda el plano entero antes de cada trazo. Ocupa unos pocos kilobytes.

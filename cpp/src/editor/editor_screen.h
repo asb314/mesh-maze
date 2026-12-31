@@ -7,6 +7,7 @@
 #include "core/session.h"
 #include "editor/contents.h"
 #include "editor/editor.h"
+#include "editor/level_camera.h"
 #include "render/renderer.h"
 #include "view/plan_view.h"
 
@@ -54,11 +55,15 @@ public:
 
 	// Lo mismo con el teclado: cuánto se gira y hacia dónde se va, de -1 a 1.
 	void handleView(const Look& turn, double right, double forward, double seconds);
-	// El 3D del nivel puede ser una maqueta, con sus paredes y sus cosas, cortada por la planta del plano; o solo líneas.
-	bool isModel() const { return m_isModel; }
-	void setModel(bool isModel);
+	// Cómo gusta ver el 3D. El programa se acuerda de una vez para otra.
+	struct ViewHabits {
+		bool hasModel = true;		 // una maqueta, con sus paredes y sus cosas; o solo líneas
+		bool zoomsOnClick = false; // con un clic se acerca, en vez de editar
+	};
+	ViewHabits viewHabits() const { return {m_camera.isModel(), m_zoomsOnClick}; }
+	void setViewHabits(const ViewHabits& habits);
 	// El laberinto cuyas paredes hay que levantar para dibujar lo que se ve ahora, o nullptr si no hacen falta.
-	const Session* shownWalls() const { return m_isInside ? m_preview.get() : m_isModel ? m_model.get() : nullptr; }
+	const Session* shownWalls() const;
 
 	// Lo que se oye: dentro, lo que haya donde se está; en el plano, solo con la herramienta de los sonidos.
 	Tune tune() const;
@@ -97,6 +102,7 @@ private:
 		std::function<void()> press;
 		bool isOn = false;
 		bool isEnabled = true;
+		bool isCheck = false; // una casilla: se marca o se quita
 		Rgba color = {0, 0, 0, 0}; // una muestra a la izquierda; transparente, sin ella
 		bool keepsText = false; // se puede pulsar mientras se escribe un cartel, sin darlo por terminado
 		std::function<void(Canvas&, const Rect&)> icon = {}; // en vez del nombre, un dibujo; el nombre sale en m_iconName
@@ -121,6 +127,7 @@ private:
 	void placeSoundOptions(float x, float y, float width);
 	void placeTriggerOptions(float x, float y, float width);
 	void placeSettings(float x, float y, float width);
+	void placeViewButtons();
 	void placeList(float x, float y, float width);
 	void selectTool(int tool);
 	void selectFloor(int floor);
@@ -134,6 +141,7 @@ private:
 	Scene buildLines(double time) const;
 	void markEdits(Scene& scene) const;
 	void markHover(Scene& scene) const;
+	void markSpotOnCut(Scene& scene, const Spot& spot, const Color3& color) const;
 	void markTrail(Scene& scene, const std::vector<int>& cells, const Color3& color) const;
 	void markUnfinished(Scene& scene) const;
 	void markSounds(Scene& scene) const;
@@ -150,16 +158,13 @@ private:
 	void clickTrigger(const Spot& spot);
 	bool click(const Spot& spot);
 	void finishTyping(bool isKept);
-	Camera viewCamera() const;
-	double viewDistance() const;
-	double cutHeight() const { return m_floor + 0.96; } // por dónde se corta la maqueta: justo por debajo del techo
-	void turnView(double yaw, double pitch);
-	void slideView(double right, double forward);
-	void resetView();
-	void centerView(int cell);
-	void approachMouse();
-	bool isRockOnModel(int cell) const;
+	int viewedCell() const;
+	void approachMouse(bool isStep);
+	double viewX(float x) const { return 2 * (x - m_view.x) / m_view.w - 1; } // ese punto de la pantalla, en el 3D: de -1 a 1
+	double viewY(float y) const { return 1 - 2 * (y - m_view.y) / m_view.h; }
+	bool isRock(int cell) const;
 	Spot spotOnModel(float x, float y) const;
+	Spot spotOnSection(float x, float y) const;
 	Spot spotAt(float x, float y) const;
 	int pickCell(float x, float y) const;
 	void refresh();
@@ -170,6 +175,7 @@ private:
 	std::string describeTriggers(int cell) const;
 	std::vector<int> listReached() const;
 	void drawButtons(Canvas& canvas) const;
+	void drawSlice(Canvas& canvas) const;
 	void drawStatus(Canvas& canvas, double time);
 	void drawOpenSign(Canvas& canvas, double time) const;
 	void drawField(Canvas& canvas, const Rect& rect, Field field, const std::string& value, const char* hint, double time);
@@ -191,16 +197,14 @@ private:
 
 	int m_floor = 0;
 	bool m_isViewLarge = false; // el 3D en medio y el plano a la derecha
-	bool m_isModel = true;
-	Look m_look = {};
-	double m_zoom = 1;
-	Vec3 m_slide = {0, 0, 0}; // lo que se ha llevado a un lado, desde el centro
+	LevelCamera m_camera; // desde dónde se mira el 3D
+	bool m_zoomsOnClick = false;
 	bool m_isWayShown = false;	// se enseña el camino a la salida
 	bool m_isListOpen = false;	// a la derecha, los fallos y lo que hay, en vez de los ajustes
 	int m_listFirst = 0;		// por qué fila se ha bajado
 	enum class Grab { None, Turn, Slide };
 	Grab m_grab = Grab::None; // qué se hace con el 3D al mover el ratón
-	std::optional<std::array<float, 2>> m_middleClick; // dónde se ha pulsado el botón de en medio, mientras no se mueva de ahí
+	std::optional<std::array<float, 2>> m_viewClick; // dónde se ha pulsado para centrar el 3D, mientras no se mueva el ratón de ahí
 	bool m_isHelpOpen = false; // la hoja de ayuda, encima de todo (help_sheet.h)
 	bool m_isInside = false;
 	Vec3 m_eye = {0, 0, 0};	  // dentro, desde dónde se mira

@@ -79,7 +79,7 @@ std::string habitsPathOf(const std::string& progressPath) {
 
 // Una por línea, como «window 1280 720». La primera vez, las del juego.
 void EditorApp::readHabits() {
-	m_habits = {{m_settings.windowWidth, m_settings.windowHeight}, false, m_settings.view, true};
+	m_habits = {{m_settings.windowWidth, m_settings.windowHeight}, false, m_settings.view, {}};
 	if (m_progressPath.empty()) {
 		return;
 	}
@@ -94,7 +94,9 @@ void EditorApp::readHabits() {
 		} else if (word == "view" && words >> value) {
 			m_habits.view = static_cast<WallView>(std::clamp(value, 0, kWallViewCount - 1));
 		} else if (word == "model" && words >> value) {
-			m_habits.hasModel = value != 0;
+			m_habits.outside.hasModel = value != 0;
+		} else if (word == "clickzoom" && words >> value) {
+			m_habits.outside.zoomsOnClick = value != 0;
 		}
 	}
 	m_habits.size = {std::max(m_habits.size.width, 960), std::max(m_habits.size.height, 540)};
@@ -113,7 +115,7 @@ void EditorApp::finish() {
 	if (!m_progressPath.empty()) {
 		std::ostringstream text;
 		text << "window " << m_habits.size.width << ' ' << m_habits.size.height << "\nfullscreen " << m_habits.isFullscreen << "\nview " << static_cast<int>(m_habits.view)
-			 << "\nmodel " << m_screen->isModel() << '\n';
+			 << "\nmodel " << m_screen->viewHabits().hasModel << "\nclickzoom " << m_screen->viewHabits().zoomsOnClick << '\n';
 		saveText(habitsPathOf(m_progressPath), text.str());
 	}
 }
@@ -124,9 +126,9 @@ void EditorApp::finish() {
 
 void EditorApp::open(const Blueprint& blueprint, const std::string& path) {
 	const std::optional<Blueprint> copied = m_screen ? m_screen->copiedBlock() : std::nullopt; // se puede pegar en otro nivel
-	const bool isModel = m_screen ? m_screen->isModel() : m_habits.hasModel;
+	const EditorScreen::ViewHabits outside = m_screen ? m_screen->viewHabits() : m_habits.outside;
 	m_screen = std::make_unique<EditorScreen>(blueprint, path, copied);
-	m_screen->setModel(isModel);
+	m_screen->setViewHabits(outside);
 	m_raisedRevision = -1;
 	m_autosave.clear();
 	m_copiedRevision = m_screen->revision();
@@ -143,7 +145,7 @@ void EditorApp::openFile(const std::string& path) {
 		if (blueprint->name.empty()) {
 			blueprint->name = nameOf(path).substr(0, nameOf(path).rfind('.'));
 		}
-		open(*blueprint, path);
+		open(*blueprint, isBundledLevel(path) ? "" : path); // de los que vienen con el juego se guarda una copia
 	} else {
 		ask(tr("{} can't be opened", nameOf(path)), error, {{tr("Back"), [this] { m_question.setItems({}); }}});
 	}
@@ -505,10 +507,10 @@ void EditorApp::draw() {
 	const Rect& rect = m_screen->viewRect();
 	const auto toPixels = [&](float units) { return static_cast<int>(std::lround(units * scale)); };
 	const Viewport view = {toPixels(rect.x), m_frame.band + m_frame.height - toPixels(rect.y + rect.h), toPixels(rect.w), toPixels(rect.h)};
-	if (const Session* const walls = m_screen->shownWalls(); walls && (m_raisedRevision != m_screen->revision() || m_isRaisedInside != m_screen->isInside())) {
+	if (const Session* const walls = m_screen->shownWalls(); walls && (m_raisedRevision != m_screen->revision() || m_raisedWalls != walls)) {
 		raiseWalls(m_renderer, *walls);
 		m_raisedRevision = m_screen->revision();
-		m_isRaisedInside = m_screen->isInside();
+		m_raisedWalls = walls;
 	}
 	Settings settings = m_settings;
 	settings.view = m_habits.view;

@@ -53,7 +53,7 @@ constexpr double kBlastLightRange = 7;
 
 // ¿Queda ese punto demasiado lejos para dibujar lo que hay en él? En una maqueta, donde se ve todo a la vez, solo lo que se ha cortado.
 bool isFar(const Scene& scene, const Vec3& point, double range) {
-	return scene.cut ? point[1] > *scene.cut : length(point - scene.camera.eye) > range;
+	return scene.cut ? point[scene.cut->axis] > scene.cut->place : length(point - scene.camera.eye) > range;
 }
 
 // Qué celdas se enseñan. En la partida, todas; en el mapa, las que se han visto.
@@ -1990,30 +1990,59 @@ void addGhost(Scene& scene, const Session& session, const Stance& stance) {
 	}
 }
 
-// En la maqueta: el canto de las paredes que se han cortado y, donde no se puede estar, la roca.
+// En la maqueta: el canto de las paredes, los suelos y los techos que se han cortado y, donde no se puede estar, la roca.
 void addCutWalls(Scene& scene, const Session& session) {
 	const Maze& maze = session.walls();
-	const int floor = static_cast<int>(*scene.cut);
-	const double height = *scene.cut - 0.004; // justo por debajo, para que no se corte también
+	const auto [axis, place] = *scene.cut;
+	const int slice = static_cast<int>(place);
+	const int wide = axis == 0 ? 2 : 0; // los dos ejes del corte
+	const int tall = axis == 1 ? 2 : 1;
+	// Una esquina de las celdas, en el corte o un poco por debajo, para que no se corte también. `up` es la parte de la celda que se sube.
+	const auto cornerOf = [&](int i, int j, double depth, double up = 0) {
+		Vec3 corner = maze.cornerAt(axis == 0 ? slice + 1 : i, axis == 1 ? j : axis == 2 ? slice + 1 : i);
+		corner[1] = j + up;
+		corner[axis] = place - depth;
+		return corner;
+	};
+	const auto fill = [&](int i, int j, double from, double to) { // de abajo arriba, esa parte de la celda
+		const Vec3 corners[] = {cornerOf(i, j, 0.012, from), cornerOf(i + 1, j, 0.012, from), cornerOf(i + 1, axis == 1 ? j + 1 : j, 0.012, to), cornerOf(i, axis == 1 ? j + 1 : j, 0.012, to)};
+		const Color3& color = palette::kCutRock;
+		for (const int corner : {0, 1, 2, 0, 2, 3}) { // dos triángulos
+			const Vec3& point = corners[corner];
+			scene.solids.insert(scene.solids.end(), {static_cast<float>(point[0]), static_cast<float>(point[1]), static_cast<float>(point[2]), color[0], color[1], color[2]});
+		}
+	};
 	const auto isRock = [&](int cell) { return cell < 0 || isSolidRock(session, cell); };
-	for (int z = 0; z < maze.size[2]; ++z) {
-		for (int x = 0; x < maze.size[0]; ++x) {
-			const int cell = maze.indexOf({x, floor, z});
-			for (const auto& [right, down] : {std::pair{0, 0}, {1, 0}, {1, 1}, {0, 0}, {1, 1}, {0, 1}}) { // dos triángulos
-				if (isRock(cell)) {
-					const Vec3 corner = maze.cornerAt(x + right, z + down);
-					const Color3& color = palette::kCutRock;
-					scene.solids.insert(scene.solids.end(), {static_cast<float>(corner[0]), static_cast<float>(*scene.cut - 0.012), static_cast<float>(corner[2]), color[0], color[1], color[2]});
+	for (int j = 0; j < maze.size[tall]; ++j) {
+		for (int i = 0; i < maze.size[wide]; ++i) {
+			Cell spot;
+			spot[axis] = slice;
+			spot[wide] = i;
+			spot[tall] = j;
+			const int cell = maze.indexOf(spot);
+			if (isRock(cell)) {
+				fill(i, j, 0, 1);
+			} else if (axis != 1) { // un suelo más alto, o un techo más bajo
+				const double floor = maze.raiseOf(cell);
+				const double ceiling = maze.ceilingOf(cell);
+				if (floor > 0) {
+					fill(i, j, 0, floor);
+					scene.addLine(cornerOf(i, j, 0.004, floor), cornerOf(i + 1, j, 0.004, floor), palette::kCutWall, 2.5);
+				}
+				if (ceiling < 1) {
+					fill(i, j, ceiling, 1);
+					scene.addLine(cornerOf(i, j, 0.004, ceiling), cornerOf(i + 1, j, 0.004, ceiling), palette::kCutWall, 2.5);
 				}
 			}
-			for (const int direction : kSideWays) {
+			for (const int direction : {2 * wide, 2 * wide + 1, 2 * tall, 2 * tall + 1}) {
 				const int next = maze.neighborOf(cell, direction);
-				const bool isRepeated = next >= 0 && signOf(direction) < 0; // ya la ha puesto la celda de al lado
+				const int sign = signOf(direction);
+				const bool isRepeated = next >= 0 && sign < 0; // ya la ha puesto la celda de al lado
 				const bool isOpen = session.layout().hasLink(cell, direction) || maze.hasLowWall(cell, direction) || maze.hasAir(cell, direction) || maze.opensHall(cell, direction);
 				if (!isRepeated && !isOpen && !(isRock(cell) && isRock(next))) {
-					WallLine line = maze.lineOf(cell, direction);
-					line.from[1] = line.to[1] = height;
-					scene.addLine(line.from, line.to, palette::kCutWall, 2.5);
+					const bool isWide = axisOf(direction) == wide;
+					const int edge = sign > 0 ? 1 : 0;
+					scene.addLine(cornerOf(i + (isWide ? edge : 0), j + (isWide ? 0 : edge), 0.004), cornerOf(i + (isWide ? edge : 1), j + (isWide ? 1 : edge), 0.004), palette::kCutWall, 2.5);
 				}
 			}
 		}
@@ -2035,7 +2064,7 @@ Scene buildPlayScene(
 	double time,
 	const std::optional<Stance>& ghost,
 	const std::optional<Camera>& outside,
-	const std::optional<double>& cut
+	const std::optional<Cut>& cut
 ) {
 	const Maze& maze = session.maze();
 	Scene scene;
@@ -2143,7 +2172,8 @@ Scene buildPlayScene(
 		scene.nightVision = std::max(scene.nightVision, 0.4); // que lo que está a oscuras también se vea
 		scene.scope = 1.25; // y que lo que está lejos no se apague nada
 		scene.fade = 0.02;
-		scene.mirrorPlane = {0, -1, 0, static_cast<float>(*cut)}; // la niebla empieza por debajo del corte
+		scene.mirrorPlane = {0, 0, 0, static_cast<float>(cut->place)}; // la niebla empieza en el corte
+		scene.mirrorPlane[cut->axis] = -1;
 	}
 	return scene;
 }

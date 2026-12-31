@@ -48,7 +48,7 @@ private:
 		WindowSize size;
 		bool isFullscreen;
 		WallView view; // cómo se ven las paredes dentro del nivel
-		bool hasModel; // y si el 3D de fuera es una maqueta, y no solo líneas
+		EditorScreen::ViewHabits outside; // y cómo es el 3D de fuera
 	};
 
 	void readSettings();
@@ -103,7 +103,7 @@ private:
 	int m_copiedRevision = 0; // hasta qué cambio del nivel llega la copia
 	double m_copiedTime = 0;
 	int m_raisedRevision = -1; // de qué cambio del nivel son las paredes subidas a la tarjeta gráfica; -1, de ninguno
-	bool m_isRaisedInside = false; // y si son las de verse por dentro, o las de la maqueta
+	const Session* m_raisedWalls = nullptr; // y de qué laberinto: con sus techos, o sin ellos para la maqueta
 	ChildProgram m_test; // el juego, abierto para probar el nivel
 
 	// Una pregunta o un aviso, encima de todo. Sin respuestas que elegir, no hay ninguna.

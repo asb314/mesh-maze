@@ -37,6 +37,8 @@ constexpr double kNoiseSeconds = 5; // lo que se oye un sonido al elegirlo
 constexpr double kInsidePace = 2; // dentro del nivel se vuela más deprisa que jugando
 constexpr double kTurnSpeed = 0.008; // radianes por unidad arrastrada
 constexpr float kPickReach = 18;	 // lo lejos que se puede pinchar del punto de una celda, en 3D
+constexpr double kEdgeReach = 0.28; // más cerca del borde que esto, se señala el lado y no la celda, como en el plano
+constexpr double kClickZoom = 0.6;	 // lo que se acerca el 3D con cada clic
 constexpr std::size_t kNameLimit = 60; // en bytes
 constexpr std::size_t kTipLimit = 110;
 
@@ -59,7 +61,8 @@ void drawOption(Canvas& canvas, const Rect& rect, Tool tool, const ToolOption& o
 EditorScreen::EditorScreen(const Blueprint& blueprint, const std::string& path, const std::optional<Blueprint>& copiedBlock) : m_editor(blueprint), m_path(path) {
 	m_editor.setCopiedBlock(copiedBlock);
 	m_floor = blueprint.layout.cellOf(blueprint.layout.start)[1];
-	resetView();
+	m_camera.place(blueprint.layout.size, 0, 1);
+	m_camera.reset();
 	refresh();
 }
 
@@ -109,7 +112,7 @@ void EditorScreen::refresh() {
 		fillMarks(m_marks, plan);
 		m_model.reset();
 	}
-	if (m_isModel && !m_model) {
+	if (m_camera.isModel() && !m_model) {
 		m_model = std::make_unique<Session>(withoutCeilings(plan));
 		m_model->gatherGuards();
 	}
@@ -225,9 +228,8 @@ void EditorScreen::place(float width) {
 	m_plan.place(m_isViewLarge ? small : large, maze);
 	m_view = m_isViewLarge ? large : small;
 
-	const char* const label = m_isModel ? tr("Lines · V") : tr("Model · V");
-	addButton({m_view.x + m_view.w - 104, m_view.y + m_view.h - 24, 104, kSmallRow}, label, [this] { setModel(!m_isModel); });
-	m_buttons.back().help = tr("The 3D: a model of the level, cut at the floor of the plan, or just its lines. The middle button turns it");
+	m_camera.place(maze.size, m_floor, m_view.w / m_view.h);
+	placeViewButtons();
 
 	// Las plantas, como los botones de un ascensor: la más alta, arriba.
 	const float floorHeight = std::min(34.0f, (large.h - 24) / static_cast<float>(maze.size[1]) - kGap);
@@ -245,6 +247,40 @@ void EditorScreen::place(float width) {
 	m_isListOpen ? placeList(sideLeft, small.y + small.h + 8, sideWidth) : placeSettings(sideLeft, small.y + small.h + 8, sideWidth);
 
 	m_problemRect = {kMargin, kBottom + 26, width - 2 * kMargin, 26};
+}
+
+// Encima del 3D: desde dónde se mira y, abajo, cómo se dibuja y qué hace un clic.
+void EditorScreen::placeViewButtons() {
+	const float left = m_view.x + 4;
+	float x = left;
+	float y = m_view.y + 4;
+	const float width = std::min(76.0f, (m_view.w - 8 - 4 * kToolGap) / 5);
+	const auto addViewButton = [&](const char* label, LevelView view, const char* help) {
+		addButton({x, y, width, kSmallRow}, label, [this, view] { m_camera.setView(view); }, m_camera.view() == view);
+		m_buttons.back().help = help;
+		x += width + kToolGap;
+	};
+	addViewButton("3D", LevelView::Free, tr("The whole level, from one side. The middle button turns it · Home"));
+	addViewButton(tr("Top"), LevelView::Top, tr("From above, like a floor plan but with everything in it"));
+	addViewButton(tr("Front"), LevelView::Front, tr("Cut along a row and seen from the south: all the floors at once, with their ladders and heights"));
+	addViewButton(tr("Side"), LevelView::Side, tr("The same, cut along a column and seen from the east"));
+	addButton({x, y, width, kSmallRow}, tr("First person"), [this] { toggleInside(); });
+	m_buttons.back().help = tr("Walk inside the level, as when you play, and edit from there. F8 comes back");
+	if (m_camera.isSection()) { // por dónde se corta
+		y += kSmallRow + kToolGap;
+		const int slice = m_camera.slice();
+		const int count = blueprint().layout.size[m_camera.view() == LevelView::Front ? 2 : 0];
+		addButton({left, y, 24, kSmallRow}, "−", [this] { m_camera.moveSlice(-1); }, false, slice > 0);
+		addButton({left + 24 + kToolGap, y, 104, kSmallRow}, m_camera.view() == LevelView::Front ? tr("Row {}", slice + 1) : tr("Column {}", slice + 1), [] {});
+		m_buttons.back().help = tr("Where the level is cut: the band on the plan. F on a cell of the plan takes it there");
+		addButton({left + 128 + 2 * kToolGap, y, 24, kSmallRow}, "+", [this] { m_camera.moveSlice(1); }, false, slice < count - 1);
+	}
+	const float bottom = m_view.y + m_view.h - kSmallRow - 4;
+	addButton({left, bottom, 118, kSmallRow}, tr("Click: zoom in"), [this] { m_zoomsOnClick = !m_zoomsOnClick; }, m_zoomsOnClick);
+	m_buttons.back().isCheck = true;
+	m_buttons.back().help = tr("In the 3D, a click gets closer to that point, the right button moves away and dragging turns. Nothing is edited");
+	addButton({m_view.x + m_view.w - 104, bottom, 100, kSmallRow}, m_camera.isModel() ? tr("Lines · V") : tr("Model · V"), [this] { m_camera.setModel(!m_camera.isModel()); });
+	m_buttons.back().help = tr("A model of the level, cut to see what is inside, or just its lines, with all its floors");
 }
 
 // A la izquierda: las herramientas y, debajo, las opciones de la elegida.
@@ -832,8 +868,8 @@ void EditorScreen::showNextProblem() {
 void EditorScreen::find(int cell) {
 	showCell(cell);
 	m_found = cell;
-	if (cell >= 0 && m_zoom < 0.8) { // el 3D se ha acercado: puede haber quedado fuera
-		centerView(cell);
+	if (cell >= 0 && (m_camera.isNear() || m_camera.isSection())) { // puede haber quedado fuera
+		m_camera.center(blueprint().layout.cellOf(cell));
 	}
 }
 
@@ -1049,14 +1085,14 @@ void EditorScreen::handleKey(SDL_Scancode key, bool isCtrl, bool isShift) {
 		m_isViewLarge = !m_isViewLarge;
 		break;
 	case SDL_SCANCODE_V:
-		setModel(!m_isModel);
+		m_camera.setModel(!m_camera.isModel());
 		break;
 	case SDL_SCANCODE_HOME:
-		resetView();
+		m_camera.reset();
 		break;
 	case SDL_SCANCODE_F:
 		m_editor.release();
-		approachMouse();
+		approachMouse(false);
 		break;
 	case SDL_SCANCODE_F1:
 		m_editor.release();
@@ -1108,112 +1144,111 @@ void EditorScreen::handleKey(SDL_Scancode key, bool isCtrl, bool isShift) {
 // Ratón
 // ---------------------------------------------------------------------------------------------
 
-constexpr double kNearestZoom = 0.2; // la distancia, comparada con la de verlo entero
-constexpr double kFarthestZoom = 2.5;
-constexpr double kFlattest = -0.25; // lo más tumbada que se puede mirar la maqueta: por debajo del corte no se vería
-
-// A esta distancia se ve entero, se gire como se gire: `length` es medio laberinto en diagonal.
-double EditorScreen::viewDistance() const {
-	const Cell& size = blueprint().layout.size;
-	const double narrowness = std::min(1.0f, m_view.w / m_view.h); // si es más alta que ancha, desde más lejos
-	return length(Vec3{size[0] / 2.0, m_isModel ? 0.5 : size[1] / 2.0, size[2] / 2.0}) * (m_isModel ? 1.45 : 1.65) / narrowness * m_zoom;
+void EditorScreen::setViewHabits(const ViewHabits& habits) {
+	m_camera.setModel(habits.hasModel);
+	m_zoomsOnClick = habits.zoomsOnClick;
 }
 
-Camera EditorScreen::viewCamera() const {
-	const Cell& size = blueprint().layout.size;
-	Vec3 center = Vec3{size[0] / 2.0, size[1] / 2.0, size[2] / 2.0} + m_slide;
-	center[1] = m_isModel ? m_floor + 0.3 : center[1];
-	Camera camera = {center - basisOf(m_look).forward * viewDistance(), m_look};
-	camera.eye[1] = m_isModel ? std::max(camera.eye[1], cutHeight() + 0.2) : camera.eye[1];
-	return camera;
-}
-
-void EditorScreen::turnView(double yaw, double pitch) {
-	m_look.yaw += yaw;
-	m_look.pitch = std::clamp(m_look.pitch + pitch, -1.55, m_isModel ? kFlattest : 1.55);
-}
-
-// Sin levantar el nivel del suelo, y sin perderlo de vista.
-void EditorScreen::slideView(double right, double forward) {
-	const Cell& size = blueprint().layout.size;
-	m_slide = m_slide + Vec3{std::cos(m_look.yaw), 0, std::sin(m_look.yaw)} * right + Vec3{std::sin(m_look.yaw), 0, -std::cos(m_look.yaw)} * forward;
-	for (const int axis : {0, 2}) {
-		m_slide[axis] = std::clamp(m_slide[axis], -size[axis] / 2.0, size[axis] / 2.0);
-	}
-}
-
-void EditorScreen::setModel(bool isModel) {
-	m_isModel = isModel;
-	turnView(0, 0); // una maqueta no se puede mirar desde tan abajo
-}
-
-void EditorScreen::resetView() {
-	m_look = {0.55, mapPitchFor(blueprint().layout) - 0.2};
-	m_zoom = 1;
-	m_slide = {0, 0, 0};
-}
-
-void EditorScreen::centerView(int cell) {
-	const Maze& maze = blueprint().layout;
-	m_slide = centerOf(maze.cellOf(cell)) - Vec3{maze.size[0] / 2.0, maze.size[1] / 2.0, maze.size[2] / 2.0};
-}
-
-// Centra el 3D en la celda que está bajo el ratón, en el plano o en el propio 3D. Si se miraba desde lejos, se acerca.
-void EditorScreen::approachMouse() {
-	constexpr double kNear = 7; // en celdas
-	const int cell = spotAt(m_mouseX, m_mouseY).cell;
-	if (cell < 0 || m_isInside) {
-		return;
-	}
-	m_floor = blueprint().layout.cellOf(cell)[1];
-	centerView(cell);
-	m_zoom = std::clamp(m_zoom * std::min(1.0, kNear / viewDistance()), kNearestZoom, kFarthestZoom);
+const Session* EditorScreen::shownWalls() const {
+	const bool hasCeilings = m_isInside || m_camera.isSection(); // en una sección no tapan nada
+	return hasCeilings ? m_preview.get() : m_camera.isModel() ? m_model.get() : nullptr;
 }
 
 void EditorScreen::handleView(const Look& turn, double right, double forward, double seconds) {
 	constexpr double kTurnPace = 1.6;
-	turnView(turn.yaw * kTurnPace * seconds, turn.pitch * kTurnPace * seconds);
-	slideView(right * viewDistance() * 0.6 * seconds, forward * viewDistance() * 0.6 * seconds);
+	constexpr double kSlidePace = 0.4;
+	m_camera.turn(turn.yaw * kTurnPace * seconds, turn.pitch * kTurnPace * seconds);
+	m_camera.slide(right * kSlidePace * seconds, forward * kSlidePace * seconds);
 }
 
 void EditorScreen::grabView(float x, float y, bool isMoving) {
 	m_mouseX = x;
 	m_mouseY = y;
 	m_grab = m_isInside || m_isHelpOpen || m_editor.isDrawing() ? Grab::None : isMoving ? Grab::Slide : Grab::Turn;
-	m_middleClick = m_grab == Grab::Turn ? std::optional(std::array{x, y}) : std::nullopt;
+	m_viewClick = m_grab == Grab::Turn ? std::optional(std::array{x, y}) : std::nullopt;
 }
 
-// La maqueta se rehace en cada imagen. El ratón puede llegar antes, con el nivel ya cambiado.
-bool EditorScreen::isRockOnModel(int cell) const {
-	return m_model && cell >= 0 && cell < m_model->layout().cellCount() && isSolidRock(*m_model, cell);
+// Centra el 3D en la celda que está bajo el ratón, en el plano o en el propio 3D. Paso a paso, cada vez se acerca más; si no, solo si se
+// miraba desde lejos.
+void EditorScreen::approachMouse(bool isStep) {
+	const int cell = m_isInside ? -1 : spotAt(m_mouseX, m_mouseY).cell;
+	if (cell < 0) {
+		return;
+	}
+	const Cell place = blueprint().layout.cellOf(cell);
+	m_floor = place[1];
+	m_camera.place(blueprint().layout.size, m_floor, m_view.w / m_view.h);
+	if (isStep) {
+		m_camera.center(place);
+		m_camera.zoom(kClickZoom);
+	} else {
+		m_camera.approach(place);
+	}
+}
+
+// La celda que está en medio del 3D, si se puede estar en ella; si no, la del inicio.
+int EditorScreen::viewedCell() const {
+	const Maze& maze = blueprint().layout;
+	const int cell = maze.indexOf(m_camera.pivot());
+	return m_camera.isNear() && maze.isInUse(cell) ? cell : maze.start;
+}
+
+// El 3D se prepara en cada imagen. El ratón puede llegar antes, con el nivel ya cambiado.
+bool EditorScreen::isRock(int cell) const {
+	return cell >= 0 && cell < m_preview->layout().cellCount() && isSolidRock(*m_preview, cell);
 }
 
 // Qué hay en ese punto de la maqueta: donde la mirada llega al suelo de la planta o, en la roca, a lo alto de ella. A partir de ahí es lo mismo
 // que pinchar en el plano.
 Spot EditorScreen::spotOnModel(float x, float y) const {
 	const Maze& maze = blueprint().layout;
-	const Camera camera = viewCamera();
-	const Basis basis = basisOf(camera.look);
-	const double tall = halfViewOf(camera);
-	const double right = (2 * (x - m_view.x) / m_view.w - 1) * tall * m_view.w / m_view.h;
-	const double up = (1 - 2 * (y - m_view.y) / m_view.h) * tall;
-	const Vec3 way = basis.forward + basis.right * right + basis.up * up;
-	if (way[1] > -1e-3) {
-		return {}; // por encima del horizonte
-	}
 	const auto spotAtHeight = [&](double height) {
-		const auto [left, top] = m_plan.placeOf(camera.eye + way * ((height - camera.eye[1]) / way[1]));
+		const std::optional<Vec3> point = m_camera.pointAt(viewX(x), viewY(y), 1, height);
+		if (!point) {
+			return Spot{};
+		}
+		const auto [left, top] = m_plan.placeOf(*point);
 		return m_editor.tool == Tool::Corner ? m_plan.pointAt(left, top, maze, m_floor) : m_plan.spotAt(left, top, maze, m_floor, false);
 	};
-	const Spot high = spotAtHeight(cutHeight()); // las esquinas también se ven arriba, donde acaban las paredes
-	return m_editor.tool == Tool::Corner || isRockOnModel(high.cell) ? high : spotAtHeight(m_floor);
+	const Spot high = spotAtHeight(m_camera.cut()->place); // las esquinas también se ven arriba, donde acaban las paredes
+	return m_editor.tool == Tool::Corner || isRock(high.cell) ? high : spotAtHeight(m_floor);
+}
+
+// Lo mismo en una sección, donde se ven todas las plantas: la celda de esa fila, o el lado, el suelo o el techo que se señala.
+Spot EditorScreen::spotOnSection(float x, float y) const {
+	const Maze& maze = blueprint().layout;
+	const Cut cut = *m_camera.cut();
+	const int wide = cut.axis == 2 ? 0 : 2;
+	const auto spotAtDepth = [&](double depth) {
+		const std::optional<Vec3> point = m_camera.pointAt(viewX(x), viewY(y), cut.axis, depth);
+		if (!point || (*point)[wide] < 0 || (*point)[1] < 0 || (*point)[wide] >= maze.size[wide] || (*point)[1] >= maze.size[1]) {
+			return Spot{};
+		}
+		Cell cell;
+		cell[cut.axis] = m_camera.slice();
+		cell[wide] = static_cast<int>((*point)[wide]);
+		cell[1] = static_cast<int>((*point)[1]);
+		Spot spot = {maze.indexOf(cell), -1};
+		double nearest = kEdgeReach;
+		for (const int direction : {2 * wide, 2 * wide + 1, static_cast<int>(Up), static_cast<int>(Down)}) {
+			const double along = (*point)[axisOf(direction)] - cell[axisOf(direction)];
+			const double distance = signOf(direction) > 0 ? 1 - along : along;
+			if (distance < nearest) {
+				nearest = distance;
+				spot.direction = direction;
+			}
+		}
+		return spot;
+	};
+	const Spot front = spotAtDepth(cut.place);
+	return isRock(front.cell) ? front : spotAtDepth(m_camera.slice());
 }
 
 // La celda cuyo punto cae bajo el ratón en el 3D, o -1. Durante un trazo solo valen la celda por la que va
 // y sus vecinas: así no salta a otra que esté detrás.
 int EditorScreen::pickCell(float x, float y) const {
 	const Maze& maze = blueprint().layout;
-	const Matrix matrix = viewProjectionOf(viewCamera(), m_view.w / m_view.h);
+	const Matrix matrix = viewProjectionOf(m_camera.camera(), m_view.w / m_view.h);
 	int best = -1;
 	double bestScore = 1e9;
 	for (int cell = 0; cell < maze.cellCount(); ++cell) {
@@ -1238,13 +1273,16 @@ int EditorScreen::pickCell(float x, float y) const {
 
 Spot EditorScreen::spotAt(float x, float y) const {
 	const bool isInView = m_view.contains(x, y);
-	if (isInView && !m_isModel) {
+	if (isInView && std::any_of(m_buttons.begin(), m_buttons.end(), [&](const Button& button) { return button.rect.contains(x, y); })) {
+		return {}; // se señala el botón, y no lo que hay detrás
+	}
+	if (isInView && !m_camera.isModel()) {
 		return {m_editor.tool == Tool::Corner ? -1 : pickCell(x, y), -1}; // con solo las líneas no se sabe qué esquina es
 	}
 	if (m_editor.tool == Tool::Corner) {
-		return isInView ? spotOnModel(x, y) : m_plan.pointAt(x, y, blueprint().layout, m_floor);
+		return !isInView ? m_plan.pointAt(x, y, blueprint().layout, m_floor) : m_camera.isSection() ? Spot{} : spotOnModel(x, y);
 	}
-	Spot spot = isInView ? spotOnModel(x, y) : m_plan.spotAt(x, y, blueprint().layout, m_floor, m_editor.tool == Tool::Lock);
+	Spot spot = isInView ? (m_camera.isSection() ? spotOnSection(x, y) : spotOnModel(x, y)) : m_plan.spotAt(x, y, blueprint().layout, m_floor, m_editor.tool == Tool::Lock);
 	if (!m_editor.usesSides()) {
 		spot.direction = -1; // solo le importa la celda
 	}
@@ -1298,6 +1336,14 @@ void EditorScreen::pressMouse(float x, float y, bool isRight) {
 			}
 		}
 	}
+	if (m_zoomsOnClick && m_view.contains(x, y)) {
+		if (isRight) {
+			m_camera.zoom(1 / kClickZoom);
+		} else {
+			grabView(x, y, false);
+		}
+		return;
+	}
 	const Spot spot = spotAt(x, y);
 	if (spot.cell >= 0) {
 		m_found = -1;
@@ -1316,19 +1362,19 @@ void EditorScreen::moveMouse(float x, float y) {
 	const float moveY = y - m_mouseY;
 	m_mouseX = x;
 	m_mouseY = y;
-	if (m_middleClick && std::hypot(x - (*m_middleClick)[0], y - (*m_middleClick)[1]) > 4) {
-		m_middleClick.reset(); // ya es arrastrar
+	if (m_viewClick && std::hypot(x - (*m_viewClick)[0], y - (*m_viewClick)[1]) > 4) {
+		m_viewClick.reset(); // ya es arrastrar
 	}
-	if (m_middleClick) {
+	if (m_viewClick) {
 		return;
 	}
 	if (m_grab == Grab::Turn) {
-		turnView(moveX * kTurnSpeed, -moveY * kTurnSpeed);
+		m_camera.turn(moveX * kTurnSpeed, -moveY * kTurnSpeed);
 		return;
 	}
 	if (m_grab == Grab::Slide) { // lo que está bajo el ratón va con él
-		const double size = 2 * viewDistance() * halfViewOf(viewCamera()) / m_view.h; // lo que mide ahí una unidad de la pantalla
-		slideView(-moveX * size, moveY * size / std::max(0.3, std::abs(std::sin(m_look.pitch))));
+		const double lean = m_camera.isSection() ? 1 : std::max(0.3, std::abs(std::sin(m_camera.camera().look.pitch))); // el suelo se ve tumbado
+		m_camera.slide(-moveX / m_view.h, moveY / m_view.h / lean);
 		return;
 	}
 	const Spot spot = spotAt(x, y);
@@ -1344,9 +1390,9 @@ void EditorScreen::moveMouse(float x, float y) {
 void EditorScreen::releaseMouse() {
 	m_grab = Grab::None;
 	m_editor.release();
-	if (m_middleClick) {
-		m_middleClick.reset();
-		approachMouse();
+	if (m_viewClick) {
+		m_viewClick.reset();
+		approachMouse(m_zoomsOnClick && m_view.contains(m_mouseX, m_mouseY));
 	}
 }
 
@@ -1362,7 +1408,7 @@ void EditorScreen::turnWheel(double steps) {
 			m_editor.chooseNextOption(steps > 0 ? -1 : 1);
 		}
 	} else if (m_view.contains(m_mouseX, m_mouseY)) {
-		m_zoom = std::clamp(m_zoom * std::exp(-0.12 * steps), kNearestZoom, kFarthestZoom);
+		m_camera.zoom(std::exp(-0.12 * steps));
 	} else if (m_plan.area().contains(m_mouseX, m_mouseY)) {
 		selectFloor(m_floor + (steps > 0) - (steps < 0)); // con 0 es que la ha movido hacia un lado
 	} else if (m_listRect.contains(m_mouseX, m_mouseY)) {
@@ -1384,7 +1430,7 @@ void EditorScreen::toggleInside() {
 		return;
 	}
 	const Maze& maze = blueprint().layout;
-	const int cell = m_marks.hover.cell >= 0 ? m_marks.hover.cell : maze.start;
+	const int cell = m_marks.hover.cell >= 0 ? m_marks.hover.cell : viewedCell();
 	m_mouseX = m_mouseY = -1; // el ratón ya no señala nada de la pantalla
 	for (const int direction : {West, East, South, North}) { // mirando hacia un paso, si lo hay
 		if (maze.hasLink(cell, direction)) {
@@ -1440,17 +1486,18 @@ void EditorScreen::markHover(Scene& scene) const {
 	if (m_marks.corner) {
 		const auto& [x, z] = *m_marks.corner;
 		const Vec3 corner = blueprint().layout.cornerAt(x, z);
-		scene.addPoint({corner[0], cutHeight() - 0.05, corner[2]}, palette::kNearby, 0.16);
+		scene.addPoint({corner[0], m_floor + 0.9, corner[2]}, palette::kNearby, 0.16);
 	}
 	if (m_editor.tool == Tool::Corner) {
 		return;
 	}
 	const Color3 color = {m_marks.hoverColor.r, m_marks.hoverColor.g, m_marks.hoverColor.b};
 	const int side = spot.direction < 0 ? static_cast<int>(Down) : spot.direction;
-	if (!m_isInside && m_isModel && axisOf(side) != 1) { // también por arriba, que es lo que se ve si detrás hay roca
-		WallLine line = blueprint().layout.lineOf(spot.cell, side);
-		line.from[1] = line.to[1] = cutHeight() - 0.004;
-		scene.addLine(line.from, line.to, color, 7);
+	if (!m_isInside) {
+		markSpotOnCut(scene, spot, color);
+	}
+	if (!m_isInside && m_camera.isSection()) {
+		return;
 	}
 	if (const Maze& maze = blueprint().layout; axisOf(side) != 1 && maze.isBentWall(spot.cell, side)) {
 		const double half = 0.44 * maze.lineOf(spot.cell, side).span();
@@ -1465,10 +1512,34 @@ void EditorScreen::markHover(Scene& scene) const {
 	center[axisOf(side)] += 0.47 * signOf(side);
 	half[axisOf(side)] = 0;
 	center[1] += side == Down ? blueprint().layout.raiseOf(spot.cell) : side == Up ? blueprint().layout.ceilingOf(spot.cell) - 1 : 0;
-	if (!m_isInside && spot.direction < 0 && isRockOnModel(spot.cell)) { // en la maqueta, a la roca se la ve por arriba
-		center[1] = cutHeight() - 0.004;
-	}
 	scene.addBox(center, half, color, 4);
+}
+
+// En la maqueta, lo que se señala se marca también en el propio corte: la pared por arriba o, si es roca, la celda entera.
+void EditorScreen::markSpotOnCut(Scene& scene, const Spot& spot, const Color3& color) const {
+	const Maze& maze = blueprint().layout;
+	const Cut cut = *m_camera.cut();
+	const double place = cut.place - 0.004; // justo por debajo, para que no se corte también
+	if (spot.direction >= 0 && cut.axis == 1) {
+		WallLine line = maze.lineOf(spot.cell, spot.direction);
+		line.from[1] = line.to[1] = place;
+		scene.addLine(line.from, line.to, color, 7);
+		return;
+	}
+	if (spot.direction < 0 && cut.axis == 1 && !isRock(spot.cell)) {
+		return; // se marca en el suelo
+	}
+	Vec3 center = centerOf(maze.cellOf(spot.cell));
+	Vec3 half = {0.46, 0.46, 0.46};
+	center[cut.axis] = place;
+	half[cut.axis] = 0;
+	if (spot.direction < 0) {
+		scene.addBox(center, half, color, 4);
+		return;
+	}
+	center[axisOf(spot.direction)] += 0.5 * signOf(spot.direction);
+	half[axisOf(spot.direction)] = 0;
+	scene.addLine(center - half, center + half, color, 7);
 }
 
 // Con su herramienta, un punto de su color donde hay un sonido: no se ven de otra manera.
@@ -1544,13 +1615,13 @@ void EditorScreen::markUnfinished(Scene& scene) const {
 // ---------------------------------------------------------------------------------------------
 
 Scene EditorScreen::buildScene(double time, const Settings& settings) const {
-	return m_isInside ? buildInside(time, settings) : m_isModel ? buildModel(time) : buildLines(time);
+	return m_isInside ? buildInside(time, settings) : m_camera.isModel() ? buildModel(time) : buildLines(time);
 }
 
-// El nivel como quedaría, cortado por la planta del plano.
+// El nivel como quedaría, cortado para verlo por dentro.
 Scene EditorScreen::buildModel(double time) const {
-	Scene scene = buildPlayScene(*m_model, m_marks.wayOut, WallView::Solid, false, 0, time, {}, viewCamera(), cutHeight());
-	scene.focus = viewDistance();
+	Scene scene = buildPlayScene(*shownWalls(), m_marks.wayOut, WallView::Solid, false, 0, time, {}, m_camera.camera(), m_camera.cut());
+	scene.focus = m_camera.distance();
 	if (const int secret = blueprint().secretExit; secret >= 0) {
 		scene.addCube(centerOf(blueprint().layout.cellOf(secret)), 0.3, 0, palette::kSecret, 3);
 	}
@@ -1562,9 +1633,9 @@ Scene EditorScreen::buildModel(double time) const {
 // El nivel entero, sin paredes: solo por dónde se puede ir y lo que hay.
 Scene EditorScreen::buildLines(double time) const {
 	const Maze& maze = blueprint().layout;
-	const Camera camera = viewCamera();
+	const Camera camera = m_camera.camera();
 	const Vec3 center = {maze.size[0] / 2.0, maze.size[1] / 2.0, maze.size[2] / 2.0};
-	Scene scene = buildMapScene(*m_preview, m_look, viewDistance(), MapScope::Everything, time, m_floor);
+	Scene scene = buildMapScene(*m_preview, camera.look, m_camera.distance(), MapScope::Everything, time, m_floor);
 	scene.camera = camera;
 
 	scene.addCube(centerOf(maze.cellOf(maze.start)), 0.26, 0, palette::kPlayer, 2);
@@ -1624,6 +1695,29 @@ void EditorScreen::markEdits(Scene& scene) const {
 	}
 }
 
+// En el plano, por dónde se corta la sección que se ve en el 3D y, con unas puntas, hacia dónde se mira.
+void EditorScreen::drawSlice(Canvas& canvas) const {
+	if (!m_camera.isSection()) {
+		return;
+	}
+	const Cell& size = blueprint().layout.size;
+	const bool isRow = m_camera.view() == LevelView::Front;
+	const double slice = m_camera.slice();
+	const auto from = m_plan.placeOf(isRow ? Vec3{0, 0, slice} : Vec3{slice, 0, 0});
+	const auto to = m_plan.placeOf(isRow ? Vec3{static_cast<double>(size[0]), 0, slice + 1} : Vec3{slice + 1, 0, static_cast<double>(size[2])});
+	const Rgba color = palette::kGold;
+	canvas.fillRect({from[0], from[1], to[0] - from[0], to[1] - from[1]}, {color.r, color.g, color.b, 0.1f});
+	canvas.fillBar({isRow ? from[0] : to[0], to[1]}, {to[0], isRow ? to[1] : from[1]}, 2, color);
+	const float reach = std::min(9.0f, (isRow ? to[1] - from[1] : to[0] - from[0]) / 3);
+	if (isRow) {
+		canvas.fillArrow(from[0], to[1] - reach, reach, 0, -1, color);
+		canvas.fillArrow(to[0], to[1] - reach, reach, 0, -1, color);
+	} else {
+		canvas.fillArrow(to[0] - reach, from[1], reach, -1, 0, color);
+		canvas.fillArrow(to[0] - reach, to[1], reach, -1, 0, color);
+	}
+}
+
 void EditorScreen::draw(Canvas& canvas, double time) {
 	m_time = time;
 	if (m_isInside) {
@@ -1643,6 +1737,7 @@ void EditorScreen::draw(Canvas& canvas, double time) {
 	} else {
 		m_plan.draw(canvas, blueprint(), m_floor, m_marks);
 	}
+	drawSlice(canvas);
 	drawButtons(canvas);
 	drawField(canvas, m_nameRect, Field::Name, blueprint().name, tr("Type a name here"), time);
 	if (!m_isListOpen) {
@@ -1669,6 +1764,13 @@ void EditorScreen::drawButtons(Canvas& canvas) const {
 				const float fit = kLineSize * std::min(1.0f, (button.rect.w - 34) / canvas.textWidth(button.lines[i], kLineSize));
 				canvas.drawText(button.lines[i], fit, button.rect.x + 26, button.rect.y + 4 + kLineRow * static_cast<float>(i), color);
 			}
+		} else if (button.isCheck) {
+			constexpr float kBox = 11;
+			const Rect box = {button.rect.x + 6, button.rect.y + (button.rect.h - kBox) / 2, kBox, kBox};
+			canvas.fillRect(box, palette::kText, 3);
+			canvas.fillRect({box.x + 1.5f, box.y + 1.5f, kBox - 3, kBox - 3}, button.isOn ? palette::kGold : palette::kButton, 2);
+			const float room = (button.rect.w - kBox - 14) / canvas.textWidth(button.label, size);
+			canvas.drawTextIn({box.x + kBox + 3, button.rect.y, button.rect.w - kBox - 12, button.rect.h}, button.label, std::floor(size * std::min(1.0f, room)), color);
 		} else if (button.icon) {
 			button.icon(canvas, button.rect);
 			const bool isHovered = button.rect.contains(m_mouseX, m_mouseY);
@@ -1864,6 +1966,7 @@ void EditorScreen::drawStatus(Canvas& canvas, double time) {
 	const bool isInView = m_view.contains(m_mouseX, m_mouseY);
 	const bool hasOptions = (m_editor.tool >= Tool::Exit && m_editor.tool != Tool::Block) || m_editor.tool == Tool::Hatch;
 	const char* keys = m_isInside	   ? tr("Wheel: next option · F: flashlight · V: view · F6: test from here · F8: back to the plan")
+					   : isInView && m_zoomsOnClick ? tr("Click: closer · Right button: away · Drag or arrows: turn · With Shift, or W A S D: move · Home: as it was")
 					   : isInView	   ? tr("Middle button or arrows: turn · With Shift, or W A S D: move · F: center here · Wheel: zoom · Home: as it was")
 					   : hasOptions ? tr("Same key again: next option · Wheel: floor · F6: test from here")
 									: tr("Wheel: floor · F: see it in 3D · F3: find · F6: test from here · F1: help");

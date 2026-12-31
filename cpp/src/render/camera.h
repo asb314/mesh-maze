@@ -35,6 +35,12 @@ Matrix viewProjectionOf(const Camera& camera, double aspect);
 // `place`, en ese eje. La cámara tiene que estar al otro lado.
 void clipAt(Matrix& matrix, const Camera& camera, double aspect, int axis, int side, double place);
 
+// Por dónde se corta lo que se dibuja, para ver lo que hay dentro: de ahí en adelante, en ese eje, no se dibuja nada.
+struct Cut {
+	int axis = 1;
+	double place = 0;
+};
+
 // En qué punto de la pantalla cae un punto del laberinto: x e y, de -1 a 1, y la distancia hacia delante,
 // que es negativa si está detrás de la cámara.
 Vec3 projectPoint(const Matrix& viewProjection, const Vec3& point);

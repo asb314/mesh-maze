@@ -630,10 +630,14 @@ void Renderer::drawFigures(const Scene& scene, const Matrix& matrix, bool isOnFa
 	// están a la misma distancia, en el orden en que vienen.
 	std::stable_sort(figures.begin(), figures.end(), [&](const Figure* a, const Figure* b) { return distanceTo(a) > distanceTo(b); });
 
+	// Los dibujos se tumban hacia quien mira. Desde arriba del todo saldrían cada uno hacia un lado: mejor todos con los pies hacia abajo.
+	const Look& look = scene.camera.look;
+	const bool isAbove = scene.cut && look.pitch < -1.3;
+	const Vec3 eye = scene.camera.eye - Vec3{std::sin(look.yaw), 0, -std::cos(look.yaw)} * (isAbove ? scene.focus * scene.camera.zoom : 0);
 	std::vector<float> values;
 	for (const Figure* figure : figures) {
 		const Sheet sheet = sheetOf(*figure);
-		const Board board = placeBoard(*figure, m_sheets[static_cast<int>(sheet)].aspect, scene.camera.eye, scene.camera.look, scene.time);
+		const Board board = placeBoard(*figure, m_sheets[static_cast<int>(sheet)].aspect, eye, look, scene.time);
 		const bool isDyed = figure->kind != FigureKind::Guard && figure->kind < FigureKind::Item;
 		const Color3 dye = figure->kind == FigureKind::Player ? kPlayerDyes[figure->variant] : figure->kind == FigureKind::Ghost ? kGhostDye : isDyed ? kDyes[figure->variant % kFigureVariants] : kDyes[0];
 		const auto rows = static_cast<float>(planOf(sheet).rows);
@@ -883,8 +887,8 @@ void Renderer::draw(const Scene& scene, const Viewport& place, float lineScale) 
 	glEnable(GL_SCISSOR_TEST);
 	const double aspect = static_cast<double>(width) / height;
 	Matrix matrix = viewProjectionOf(scene.camera, aspect);
-	if (scene.cut && scene.camera.eye[1] > *scene.cut) {
-		clipAt(matrix, scene.camera, aspect, 1, -1, *scene.cut);
+	if (scene.cut && scene.camera.eye[scene.cut->axis] > scene.cut->place) {
+		clipAt(matrix, scene.camera, aspect, scene.cut->axis, -1, scene.cut->place);
 	}
 	const Matrix plainMatrix = plainMatrixOf(scene.camera, view);
 	drawWorld(scene, matrix, view, lineScale, reflections);

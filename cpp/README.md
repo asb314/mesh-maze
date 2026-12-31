@@ -720,7 +720,7 @@ next time you open the editor it offers to recover the level. The copy goes away
 In the middle is the plan of one floor and, on the right, the level in 3D; `Tab` swaps them. The 3D is a model of the level as it will
 look, cut just below the ceiling of the floor on the plan, and it changes as you draw. Every tool works on it as on the plan: you click
 on the floor, next to a wall or on the rock. `V` changes it for the whole level in lines, with all its floors, where you click on the
-dot of each cell. A new level has three floors; with only one, the maze is 2D.
+dot of each cell. The buttons above the 3D look at it from [other sides](#views-of-the-level). A new level has three floors; with only one, the maze is 2D.
 
 | Key | Tool | Left button | Right button |
 |---|---|---|---|
@@ -763,8 +763,9 @@ Pressing the key of the current tool again goes to its next option: the next wal
 - **3D**: dragging with the middle button turns it and, with `Shift`, moves it; dragging the background with the left one turns it too. The
   arrows turn it, `W` `A` `S` `D` move it, the wheel zooms and `Home` puts it back as it was. A click with the middle button, or `F`, on a
   cell of the plan or of the 3D takes the view there. It isn't a double click because the left button edits: clicking again on a key, for
-  instance, changes it for a lever. In the model, low and shaped ceilings are left
+  instance, changes it for a lever. In the model seen from above, low and shaped ceilings are left
   out, because they would hide what is below. In lines, the floor shown on the plan is bright and the others are dimmed.
+  To look at it from the top, the front or the side, see [Views of the level](#views-of-the-level).
 - **Way out**: the "Way out · 32 steps" button draws it, passing by any keys it needs and anyone to rescue. You can see at a
   glance whether the crystals are off the path and the guards are on it.
 - **Test**: `F5` plays the level from the start and `F6`, from the cell under the mouse. `F7` flies through it by itself, with
@@ -887,11 +888,35 @@ said below, and there can be up to 40. When you move a guard or a key, its trigg
 Some of [the levels drawn by hand](#the-levels-drawn-by-hand) have one: a bell rings when you take a key, or a storm breaks. L10M03 is made with them from beginning to end: open it as text to see how. In L10M04 they close walls, and in L10M05, they also make the water rise. In L10M06 they pump it out, and in L10M07, they move the spotlights. In L10M08 the lights go out behind you, and in L10M10 the water goes down in one place and up in another. In L11M01 and L11M02 they let somebody out. What a trigger is, is in `src/core/trigger.h`,
 and what it does in the game, in `fire` and `stepTriggers` (`src/core/session.cpp`).
 
+### Views of the level
+
+The buttons above the 3D, large or small, choose where you look from:
+
+| Button | What you see | Good for |
+|---|---|---|
+| 3D | the whole level, from one side; you turn it as you like | seeing how it is turning out |
+| Top | one floor from above, flat, like the plan of a house but with everything in it | rooms, furniture, proportions |
+| Front | the level cut along a row, seen from the south | what the plan can't show: how the floors fit together, ladders, stairs, tall rooms, ceilings |
+| Side | the same, cut along a column and seen from the east | the same |
+| First person | the level from inside, as when you play, starting where the 3D is centered | whether it is dark, narrow or easy to get lost in |
+
+- **Cuts**: "Front" and "Side" have two more buttons, `−` and `+`, to go from row to row. A golden band on the plan shows where the cut is and which way you look. `F`, or a
+  click with the middle button, on a cell of the plan takes the cut there. The cut hides what is in front of it.
+- **Editing**: every tool works on them too. Only the one for bent walls is left out of the cuts, because it needs to see the corners from above. In a cut, the edges of a cell are its walls, its floor and its ceiling.
+- **Turning** "Top" goes back to the 3D. The cuts can be turned a little, without losing them.
+- **"Click: zoom in"**: with this box ticked, a click on the 3D gets closer to that point, the right button moves away and dragging turns it. Nothing is edited there, so
+  it is also the easy way with a touchpad. On the plan you keep editing. The editor remembers it.
+
+The camera is in `src/editor/level_camera.cpp`.
+
 ### My levels
 
 Each level of your own is a text file in `%APPDATA%\Mesh Maze\levels`. The first time, there is an example. If
 you like a random maze, you can save it there from the pause menu or when you finish it. They are played in the
 [difficulty](#difficulty) of the main menu, and have their own records in each one.
+
+They are not in the folder of the game because a new version comes with a new folder, and they would stay behind in the old one. The levels that come with the game are there, in
+[`levels`](#levels-that-come-with-the-game): those marked "Extra" are listed here after yours, and can't be deleted.
 
 To share them there are four ways:
 
@@ -2116,7 +2141,8 @@ Level 8 is outdoors: a castle, a village, a cemetery, a ravine, a monastery, a t
 in the tool `8` of the [editor](#the-level-editor):
 
 - **Field**: grass, with the sky above. Between two cells with no passage there is a hedge, and where the field ends, a fence. A cell with
-  no passages at all is a wood, which you can not enter or see through.
+  no passages at all is a wood, which you can not enter or see through. Paint the closed cells around the field too: without paint, they are
+  gray blocks as tall as the level.
 - **Open air**: a roof, a wall walk or a bridge, with battlements where it ends. With no passages, it is just air.
 
 What is above an open-air cell is air by itself: there is no need to paint it.
@@ -2308,10 +2334,21 @@ ctest --preset release
 
 To debug, the same with `debug`.
 
+### Levels that come with the game
+
+Next to the programs there is a `levels` folder, with two more inside:
+
+- `campaign`: a copy of every maze of the campaign, one per file, to open in the editor and see how it is made. `L08M01-the-castle.txt` is the first maze of level 8. The game doesn't
+  read them: its own are inside the program. When you build, `tools/export_levels.cpp` writes them.
+- `extra`: levels to give away with the game. They come from `levels/extra`, in this repository: copy there the file of a level of yours, and it goes in the next version. The game shows them
+  in [My levels](#my-levels).
+
+If you open one of them in the editor and save it, it is saved as a new one in "My levels", and the original stays as it was.
+
 ### Share the game
 
 `cpack --preset release`, after building, makes `build/release/package/Mesh Maze <version>.zip`: the game, the
-[editor](#the-level-editor), their DLLs and licenses, and a short `README.txt`. The other person unzips it and opens `mesh_maze.exe`; nothing has
+[editor](#the-level-editor), their DLLs and licenses, the [`levels`](#levels-that-come-with-the-game) folder and a short `README.txt`. The other person unzips it and opens `mesh_maze.exe`; nothing has
 to be installed. The version is in the first lines of `CMakeLists.txt`.
 
 - The program is not signed, so Windows warns about it the first time: "More info" → "Run anyway".

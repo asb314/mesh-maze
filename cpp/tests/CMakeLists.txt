@@ -80,6 +80,7 @@ add_executable(mesh_maze_tests
 	block_tests.cpp
 	blueprint_tests.cpp
 	editor_tests.cpp
+	level_camera_tests.cpp
 	daily_tests.cpp
 	decor_tests.cpp
 	prop_tests.cpp

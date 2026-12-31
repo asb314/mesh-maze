@@ -113,7 +113,7 @@ struct Scene {
 	std::vector<GuardLight> reflectedLights;
 	// Al dibujar un reflejo, el plano de su espejo: lo que se separa de él un punto es `x·a + y·b + z·c + d`. Si no, ceros.
 	std::array<float, 4> mirrorPlane = {0, 0, 0, 0};
-	std::optional<double> cut;	 // en una maqueta, la altura por la que se corta el laberinto: lo que hay por encima no se dibuja
+	std::optional<Cut> cut;		 // en una maqueta, por dónde se corta el laberinto
 	double time = 0;			 // segundos: mueve lo que flota
 
 	// Las doce aristas de una caja. `half` es la mitad de cada lado.
