@@ -1,0 +1,3 @@
+mesh-maze pack 1
+title: Hotel of the dead
+author:

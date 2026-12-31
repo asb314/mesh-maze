@@ -11,7 +11,7 @@
 
 namespace meshmaze {
 
-LevelLibrary::LevelLibrary(const std::string& folder, const std::string& extraFolder) : m_folder(folder), m_extraFolder(extraFolder), m_packs(folder) {
+LevelLibrary::LevelLibrary(const std::string& folder, const std::string& extraFolder) : m_folder(folder), m_extraFolder(extraFolder), m_packs(folder, extraFolder) {
 	if (m_folder.empty()) {
 		return;
 	}

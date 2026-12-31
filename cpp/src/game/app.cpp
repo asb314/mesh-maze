@@ -419,11 +419,23 @@ std::string App::sessionTitle() const {
 		return tr("Test · {}", blueprint.name);
 	case Origin::Own:
 		if (packInPlay()) {
-			return std::to_string(m_packIndex + 1) + " · " + blueprint.name;
+			return std::to_string(m_packIndex + 1) + " · " + nameText(blueprint.name);
 		}
 		break;
 	}
-	return isInCompany() ? tr(blueprint.name) : blueprint.name; // quien se une no sabe de dónde ha salido
+	return nameText(blueprint.name);
+}
+
+// ¿Son nuestros los textos del laberinto que se juega? Los que vienen con el juego están traducidos. En compañía y en una grabación
+// no se sabe de dónde ha salido, y se prueba.
+bool App::hasOurTexts() const {
+	const PackFile* const pack = packInPlay();
+	return m_origin == Origin::Campaign || m_origin == Origin::Horde || m_origin == Origin::Descent || (pack && pack->isExtra) || m_replay || isInCompany();
+}
+
+// Un texto de ese laberinto: su nombre, su consejo, un cartel... Los de los niveles propios se dejan tal como estén escritos.
+std::string App::nameText(const std::string& text) const {
+	return hasOurTexts() ? tr(text) : text;
 }
 
 // El marcador lleva la dificultad en otra línea; en las grabaciones y al terminar, va con el título.
@@ -1559,7 +1571,7 @@ void App::goBack() {
 		openScreen(Screen::OwnLevels);
 		break;
 	case Screen::Pack:
-		openOwnLevels();
+		m_packFrom == Screen::Title ? openScreen(Screen::Title) : openOwnLevels();
 		break;
 	case Screen::PackMaking:
 		leavePackMaking();
@@ -2209,17 +2221,16 @@ bool App::updateDownfall(double seconds) {
 
 void App::drawNotices() {
 	const std::string& tip = m_session->blueprint().tip;
-	const bool isOurs = m_origin == Origin::Campaign || m_origin == Origin::Horde || m_origin == Origin::Descent || m_replay || isInCompany(); // los de los niveles propios, tal como estén escritos
 	float bottom = m_canvas.height() - 80; // hasta dónde pueden llegar los avisos: van encima de lo que se esté leyendo
 	if (const Trigger* const message = m_session->message()) { // tapa el cartel que se estuviera leyendo
 		constexpr double kFade = 0.3;
 		const std::string& text = message->plan.text;
 		const double share = std::min(message->age, messageSeconds(text) - message->age) / kFade;
-		bottom = drawMessage(m_canvas, isOurs ? tr(text) : text, bottom, static_cast<float>(std::clamp(share, 0.0, 1.0)));
+		bottom = drawMessage(m_canvas, nameText(text), bottom, static_cast<float>(std::clamp(share, 0.0, 1.0)));
 	} else if (m_sign && m_signShare > 0) {
-		bottom = drawSign(m_canvas, m_sign->kind, isOurs ? tr(m_sign->text) : m_sign->text, bottom, static_cast<float>(m_signShare));
+		bottom = drawSign(m_canvas, m_sign->kind, nameText(m_sign->text), bottom, static_cast<float>(m_signShare));
 	}
-	m_notices.draw(m_canvas, *m_session, isOurs ? tr(tip) : tip, controlNames(), bottom);
+	m_notices.draw(m_canvas, *m_session, nameText(tip), controlNames(), bottom);
 	m_notices.drawNews(m_canvas);
 	if (isInCompany() && !m_session->isFinished() && m_session->watched() != m_company->game()->me()) {
 		drawNotice(m_canvas, tr("You are out until the next wave. This is what {} sees", nameInGame(m_session->watched())), 120);

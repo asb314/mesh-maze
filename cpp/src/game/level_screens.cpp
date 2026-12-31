@@ -55,6 +55,7 @@ std::string describeLevel(const Blueprint& blueprint) {
 void App::openOwnLevels() {
 	m_library.refresh();
 	m_page = 0;
+	m_packFrom = Screen::OwnLevels;
 	openScreen(Screen::OwnLevels);
 }
 
@@ -324,14 +325,13 @@ void App::drawOwnLevels() {
 void App::drawPackCard(const PackFile& file, const Rect& rect) {
 	const float middle = rect.x + rect.w / 2;
 	m_canvas.fillRect({rect.x + 14, rect.y + 4, rect.w - 28, 3}, palette::kGold, 1.5f);
-	const std::string title = file.pack ? file.pack->title : file.path.substr(m_library.folder().size());
-	m_canvas.drawText(m_canvas.shorten(title, 18, rect.w - 20), 18, middle, rect.y + 12, palette::kText, Align::Center);
+	m_canvas.drawText(m_canvas.shorten(file.nameTitle(), 18, rect.w - 20), 18, middle, rect.y + 12, palette::kText, Align::Center);
 	if (!file.pack) {
 		m_canvas.drawText(tr("Can't be read"), 15, middle, rect.y + 56, palette::kRed, Align::Center);
 		return;
 	}
 	const auto count = static_cast<int>(file.pack->mazes.size());
-	m_canvas.drawText(tr("Pack"), 14, middle, rect.y + 38, palette::kGold, Align::Center);
+	m_canvas.drawText(file.isExtra ? "Extra" : tr("Pack"), 14, middle, rect.y + 38, palette::kGold, Align::Center);
 	m_canvas.drawText(trCount(count, "1 maze", "{} mazes"), 15, middle, rect.y + 60, palette::kTextDim, Align::Center);
 	const auto done = std::count_if(file.mazeIds.begin(), file.mazeIds.end(), [&](const std::string& id) { return m_progress.isFinished(id); });
 	m_canvas.drawText(tr("{} finished", done), 14, middle, rect.y + 82, palette::kTextDim, Align::Center);

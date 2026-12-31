@@ -17,13 +17,18 @@ struct PackFile {
 	std::vector<std::string> mazeIds = {};
 	std::int64_t changedAt = 0;
 	std::uint64_t size = 0;
+	bool isExtra = false; // viene con el juego: no se borra ni se cambia, y sus textos están traducidos
+
+	// Si no se entiende, el título es el nombre del fichero.
+	std::string nameTitle() const;
+	std::string nameMaze(std::size_t index) const;
 };
 
-// Los paquetes de la carpeta de «Mis niveles»: cada «.zip» es uno.
+// Los paquetes de la carpeta de «Mis niveles» y los que vienen con el juego: cada «.zip» es uno.
 class PackLibrary {
 public:
-	// Con la carpeta vacía no hay ninguno ni se guarda nada.
-	explicit PackLibrary(const std::string& folder) : m_folder(folder) {}
+	// Con la carpeta vacía no hay ninguno propio ni se guarda nada. En la otra están los que vienen con el juego.
+	PackLibrary(const std::string& folder, const std::string& extraFolder) : m_folder(folder), m_extraFolder(extraFolder) {}
 
 	const std::vector<PackFile>& files() const { return m_files; }
 	// Vuelve a mirar qué hay. Los que no han cambiado no se leen otra vez: pueden llevar cien laberintos.
@@ -37,10 +42,15 @@ public:
 	const PackFile* findSame(const LevelPack& pack) const;
 	// El primero que lleva ese laberinto, o nullptr.
 	const PackFile* findWith(const std::string& mazeId) const;
+	// Uno de los que vienen con el juego, por el nombre de su fichero, o nullptr.
+	const PackFile* findExtra(const std::string& fileName) const { return find(m_extraFolder + fileName); }
 
 private:
-	std::string m_folder; // acaba en barra
-	std::vector<PackFile> m_files; // por orden alfabético de su título
+	std::vector<PackFile> readFolder(const std::string& folder) const;
+
+	std::string m_folder; // acaba en barra, como la otra
+	std::string m_extraFolder;
+	std::vector<PackFile> m_files; // por orden alfabético de su título; primero, los propios
 };
 
 } // namespace meshmaze

@@ -139,6 +139,7 @@ void App::buildMenu() {
 			{first, [this, next] { startLevel(next); }},
 			{tr("Choose level"), open(Screen::Levels)},
 		});
+		addHotelItem(items);
 		if (!m_saves.isEmpty()) {
 			items.push_back(loadItem());
 		}
@@ -286,6 +287,17 @@ MenuItem App::skillItem() {
 
 MenuItem App::ownLevelsItem() {
 	return {tr("My levels"), [this] { openOwnLevels(); }};
+}
+
+// La campaña del hotel, que es un paquete de los que vienen con el juego. Si no está su fichero, no sale.
+void App::addHotelItem(std::vector<MenuItem>& items) {
+	const PackFile* const file = m_library.packs().findExtra("hotel-of-the-dead.zip");
+	if (file && file->pack) {
+		items.push_back({file->nameTitle(), [this, path = file->path] {
+							 m_packFrom = Screen::Title;
+							 openPack(path);
+						 }});
+	}
 }
 
 MenuItem App::nameItem() {

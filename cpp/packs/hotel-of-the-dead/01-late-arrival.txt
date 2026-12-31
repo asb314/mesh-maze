@@ -1,0 +1,315 @@
+mesh-maze 1
+# S start, E exit, * crystal, 1 2 3 guards. North is up.
+# a b c keys and A B C their doors: violet, orange and white.
+# ^ there is a way to the floor above; A, B or C there is a door in that way.
+# walls: B brick, S stone, M metal, W wood, T tile, . plain.
+# D a door without a key, or a lid in the way up: it opens by itself when anyone gets close.
+# = a window, : a window without glass. They also go in the outer walls, to look at the landscape.
+# _ a low wall: you see and shoot over it, and whoever crouches behind it is covered.
+# 4 to 9 more guards.
+# zombie 1: like guard 1, but very slow, and it gets up again unless it falls to something heavy: a shotgun, an axe, an explosion.
+# P a pistol, G a shotgun, ! a box of ammunition for both.
+# X an axe, Z a plasma rifle, J a rocket launcher. The ammunition is for these too, and a rocket brings down cracked walls.
+# After that, a guard who is not in every difficulty: from-normal, in normal and in nightmare; only-nightmare, just in that one.
+# K a medikit, H an extra heart, V an armor that takes one hit.
+# ceiling: h is the upper part of a tall room: just air where there is no way in, and a balcony where there is.
+# stairs: which way they go up from that cell: > < ^ v as on the map. The cell above has no floor, and they come out beyond it.
+# lights: . lit, - dim, x dark.
+# lights: also ~ flickering: the lamps go out every few seconds, all at once.
+# objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
+# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not and 7 to 9 flicker.
+# also mirror, and puddle (its wall is down).
+# also tree, bush, banner, armor (a suit of armor), hay and, with down, tombstone.
+# also bed, statue and snowman; mast (its wall is down, and it needs the sky above); and outside a wall, prow (of a ship) and sails (of a windmill).
+# characters: explorer, robot or critter; and its cell (column, floor, row).
+# walls: also C castle, F field (outdoors, with hedges; where there is no way in, trees) and A open air (a roof to walk on, or just air).
+# music: silence, heavy, thrash, doom or calm, and which song of that style, from 1 to 9. Without it, the player's style.
+# sounds: wind, rain, thunder, waves, dripping, machine, clock, bell, birds or crickets; its cell (column, floor, row), from how many steps it is heard and, if it only sounds now and then, 'sometimes'.
+# signs: board, note or plaque; its cell (column, floor, row), its wall (north, south, east or west) and what it says.
+# triggers: step, take or fall, and in which cell (column, floor, row); then, once: 'open' a wall like & (its cell and its side), 'appear' the guard of a cell, 'sound' one of the sounds in a cell, or 'say' a message.
+# 'light': the light changes to on, dim, off or failing in the cells around that one, on its floor, that are lit like it and joined to it without a door.
+name: Late arrival
+tip: Nobody answers at the desk. Whoever falls here gets up again, so do not stand around: look for something heavy to finish them with.
+seed: hz1
+gravity: yes
+music: calm
+zombie 1: still
+zombie 2: still
+zombie 3: random
+zombie 4: random
+zombie 5: random from-normal
+zombie 6: random from-normal
+zombie 7: random
+zombie 8: random only-nightmare
+zombie 9: random only-nightmare
+
+floor 1
++---+---+---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |E              |
++---+---+---+---+---+---+---+---+---+---+   +   +   +   +
+|   |   |   |   |   |   |   |   |   |   |     9         |
++---+---+---+---+---+---+---+---+---+---+-_-+-_-+   +   +
+|   |   |   |   |   |   |   |   |   |   |               |
++---+---+---+---+---+---+---+---+---+---+---+---+-D-+---+
+|   |   |   |   |   |   |   |   |   |   |               |
++---+---+---+---+---+---+---+---+---+---+   +   +   +   +
+|*              |         2     |!      |         3  *  |
++   +   +   +   +   +-_-+-_-+-_-+   +   +   +   +   +   +
+|               |                       |               =
++   +-_-+-_-+   +   +   +   +   +---+---+   +-_-+-_-+   +
+=               D               |  ^   ^|               |
++   +   +   +   +   +   +   +   +   +   +   +   +   +   +
+|               |     5       4         |     6   8     |
++   +   +   +   +   +   +   +   +   +   +   +   +   +   +
+|!    1         =    P                  A            K  |
++---+---+---+---+---+---+-D-+---+---+---+---+---+---+---+
+|   |   |   |   |                   |   |   |   |   |   |
++---+---+---+---+   +   +   +   +   +---+---+---+---+---+
+|   |   |   |   |        S          |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+---+---+
+
+floor 2
++---+---+---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |X           a  |   |   |   |   |   |
++---+---+---+---+---+   +   +   +   +---+---+---+---+---+
+|   |   |   |   |   |               |   |   |   |   |   |
++---+---+---+---+---+   +   +   +   +---+---+---+---+---+
+|   |   |   |   |   |               |   |   |   |   |   |
++---+---+---+---+---+---+-D-+---+---+---+---+---+---+---+
+|               |                       |            V  |
++   +   +   +   +   +---+---+---+   +   +   +   +   +   +
+=     7         |   |   |   |   |       D               |
++   +   +   +   +   +---+---+---+   +   +   +   +   +   +
+|               D   |   |   |   |       |               =
++   +   +   +   +   +---+---+---+---+---+   +   +   +   +
+=               |   |   |   |   |   |   |               |
++   +   +   +   +   +---+---+---+---+---+   +   +   +   +
+|*              |   |   |   |   |   |   |            !  |
++---+---+---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+---+---+
+|   |   |   |   |   |   |   |   |   |   |   |   |   |   |
++---+---+---+---+---+---+---+---+---+---+---+---+---+---+
+
+walls 1
+WWWWWWWWWWTTTT
+WWWWWWWWWWTTTT
+WWWWWWWWWWTTTT
+WWWWWWWWWWWWWW
+WWWWSSSSSSWWWW
+WWWWSSSSSSWWWW
+WWWWSSSSSSWWWW
+WWWWSSSSSSWWWW
+WWWWSSSSSSWWWW
+FFFFFFFFFFFFFF
+FFFFFFFFFFFFFF
+
+walls 2
+WWWWWWWWWWWWWW
+WWWWWWWWWWWWWW
+WWWWWWWWWWWWWW
+WWWWWWWWWWWWWW
+WWWWSSSSSSWWWW
+WWWWSSSSSSWWWW
+WWWWSSSSSSWWWW
+WWWWSSSSSSWWWW
+WWWWSSSSSSWWWW
+AAAAAAAAAAAAAA
+AAAAAAAAAAAAAA
+
+lights 1
+..........~~~~
+..........~~~~
+..........~~~~
+..............
+----..........
+----..........
+----..........
+----..........
+----..........
+xxxxxxxxxxxxxx
+xxxxxxxxxxxxxx
+
+lights 2
+..............
+..............
+..............
+..............
+----..........
+----..........
+----..........
+----..........
+----..........
+..............
+..............
+
+ceiling 1
+..............
+..............
+..............
+..............
+..............
+..............
+..............
+..............
+..............
+..............
+..............
+
+ceiling 2
+..............
+..............
+..............
+..............
+....hhhhhh....
+....hhhhhh....
+....hhhhhh....
+....hhhhhh....
+....hhhhhh....
+..............
+..............
+
+stairs 1
+..............
+..............
+..............
+..............
+..............
+..............
+........^^....
+..............
+..............
+..............
+..............
+
+stairs 2
+..............
+..............
+..............
+..............
+..............
+..............
+..............
+..............
+..............
+..............
+..............
+
+sounds
+rain 7,1,11 12
+clock 5,1,6 8
+thunder 4,1,11 20 sometimes
+dripping 13,1,1 8
+
+signs
+board 6,1,10 north Grand Hotel. No vacancies
+note 6,1,5 north To the night shift: the ones who died on Friday are walking again. If one falls, finish it. If you do not, it gets up
+plaque 10,1,8 east Dining room. Dinner is at eight
+plaque 6,2,5 north Manager
+note 8,2,2 north The service stairs are in the kitchen, behind the dining room. The fire axe is for the ones on the floor
+
+triggers
+take 9,2,2 appear 8,1,8
+take 9,2,2 appear 6,1,8
+take 9,2,2 sound 7,1,6 bell
+take 9,2,2 light 7,1,8 failing
+take 9,2,2 say Somebody is ringing the bell at the front desk. The guests are coming down to dinner
+
+objects
+bed 2,2,5 north 4
+bed 12,2,5 north 5
+vase 12,1,1 north 1
+vase 14,1,2 east 1
+shelf 7,2,2 north 2
+mirror 11,1,3 west 5
+plant 12,1,3 north 1
+crate 6,2,3 west 4
+crate 9,2,3 east 3
+picture 11,1,4 north 5
+shelf 12,1,4 north 1
+shelf 14,1,4 east 5
+shelf 8,2,4 south 1
+shelf 9,2,4 east 5
+picture 4,1,5 north 2
+vase 5,1,5 north 4
+vine 8,1,5 east 6
+vine 9,1,5 north 5
+crate 11,1,5 west 5
+crate 14,1,5 east 2
+picture 1,2,5 north 8
+shelf 3,2,5 north 2
+vase 6,2,5 south 6
+vine 9,2,5 north 3
+crate 13,2,5 north 1
+shelf 1,1,6 west 5
+vase 5,1,6 west 4
+barrel 7,1,6 north 1
+crate 11,1,6 west 5
+picture 14,2,6 east 7
+crate 3,1,7 north 6
+shelf 1,2,7 west 1
+shelf 11,2,7 west 6
+mirror 1,1,8 west 1
+barrel 5,1,8 west 4
+shelf 11,1,8 west 2
+mirror 14,1,8 east 6
+crate 11,2,8 west 3
+shelf 14,2,8 east 4
+shelf 2,1,9 south 1
+shelf 3,1,9 south 3
+vine 6,1,9 south 3
+vine 8,1,9 south 6
+barrel 10,1,9 south 1
+crate 11,1,9 south 3
+shelf 14,1,9 south 1
+crate 2,2,9 south 1
+picture 3,2,9 south 10
+shelf 4,2,9 east 3
+vine 5,2,9 west 2
+crate 13,2,9 south 4
+tree 5,1,10 north 4
+bush 8,1,11 south 2
+sconce 13,1,1 north 3
+lamp 14,1,1 up 1
+lamp 13,1,2 up 3
+lamp 11,1,3 up 1
+lamp 9,2,3 up 1
+sconce 14,1,4 north 1
+sconce 6,2,4 west 4
+sconce 9,2,4 south 1
+lamp 2,1,5 up 4
+lamp 3,1,5 up 5
+sconce 4,1,5 east 6
+lamp 5,1,5 up 5
+sconce 5,2,5 west 3
+lamp 9,2,5 up 9
+lamp 10,1,6 up 6
+lamp 3,2,6 up 6
+lamp 9,2,6 up 1
+drain 10,2,6 down 2
+lamp 1,1,7 up 6
+lamp 2,1,8 up 5
+sconce 4,1,8 east 4
+lamp 4,2,8 up 4
+outlet 5,2,8 west 5
+lamp 12,2,8 up 1
+lamp 13,2,8 up 6
+lamp 2,1,9 up 4
+lamp 4,1,9 up 6
+sconce 9,1,9 south 1
+lamp 11,1,9 up 1
+lamp 3,2,9 up 4
+lamp 4,2,9 up 5
+sconce 5,2,9 south 1
+lamp 11,2,9 up 1
+puddle 8,1,6 down 5
+puddle 9,1,6 down 1
+puddle 10,1,6 down 1
+puddle 10,1,8 down 6
+puddle 5,2,8 down 2
+puddle 9,1,9 down 1
+puddle 10,1,9 down 2
+
+characters

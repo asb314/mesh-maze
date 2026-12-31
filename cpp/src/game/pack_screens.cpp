@@ -1,6 +1,7 @@
 // Los paquetes de «Mis niveles»: la lista de laberintos de cada uno, jugarlos en orden y hacerlos. Todo esto es de App.
 #include "game/app.h"
 
+#include "base/text_file.h"
 #include "core/blueprint_text.h"
 #include "core/language.h"
 #include "core/letters.h"
@@ -57,13 +58,17 @@ void App::buildPackMenu() {
 		for (std::size_t i = 0; i < file->pack->mazes.size(); ++i) {
 			keys.push_back(std::to_string(i));
 		}
-		addFileCards(items, keys, m_library.folder(), [this](const std::string& key) { startPackMaze(indexOf(key)); });
-		items.push_back({tr("Change the pack"), [this] { openPackMaking(m_packPath); }});
+		addFileCards(items, keys, folderOf(file->path), [this](const std::string& key) { startPackMaze(indexOf(key)); });
 	}
-	items.push_back(removeItem([this] {
-		m_library.removePack(m_packPath);
-		openOwnLevels();
-	}));
+	if (!file || !file->isExtra) {
+		if (file && file->pack) {
+			items.push_back({tr("Change the pack"), [this] { openPackMaking(m_packPath); }});
+		}
+		items.push_back(removeItem([this] {
+			m_library.removePack(m_packPath);
+			openOwnLevels();
+		}));
+	}
 	items.push_back({tr("Back"), [this] { goBack(); }});
 	m_menu.setItems(items, kFileColumns);
 }
@@ -104,8 +109,7 @@ void App::drawPack() {
 		return;
 	}
 	const float width = m_canvas.width() - 60;
-	const std::string title = file->pack ? file->pack->title : file->path.substr(m_library.folder().size());
-	m_canvas.drawText(m_canvas.shorten(title + skillSuffix(m_progress.skill), 40, width), 40, middle, 30, palette::kText, Align::Center);
+	m_canvas.drawText(m_canvas.shorten(file->nameTitle() + skillSuffix(m_progress.skill), 40, width), 40, middle, 30, palette::kText, Align::Center);
 	if (file->pack) {
 		m_canvas.drawText(m_canvas.shorten(describePack(*file->pack), 18, width), 18, middle, 86, palette::kTextDim, Align::Center);
 	} else {
@@ -119,7 +123,7 @@ void App::drawPack() {
 		const float cardMiddle = rect.x + rect.w / 2;
 		const bool isOpen = isPackMazeOpen(index);
 		m_canvas.drawText(std::to_string(index + 1), 15, cardMiddle, rect.y + 8, isOpen ? palette::kGold : palette::kTextOff, Align::Center);
-		const std::string name = m_canvas.shorten(file->pack->mazes[index].name, 18, rect.w - 20);
+		const std::string name = m_canvas.shorten(file->nameMaze(index), 18, rect.w - 20);
 		m_canvas.drawText(name, 18, cardMiddle, rect.y + 26, isOpen ? palette::kText : palette::kTextOff, Align::Center);
 		if (!isOpen) {
 			m_canvas.drawText(tr("Locked"), 15, cardMiddle, rect.y + 66, palette::kTextOff, Align::Center);

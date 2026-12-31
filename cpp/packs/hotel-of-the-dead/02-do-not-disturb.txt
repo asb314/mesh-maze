@@ -1,0 +1,318 @@
+mesh-maze 1
+# S start, E exit, * crystal, 1 2 3 guards. North is up.
+# a b c keys and A B C their doors: violet, orange and white.
+# ^ there is a way to the floor above; A, B or C there is a door in that way.
+# walls: B brick, S stone, M metal, W wood, T tile, . plain.
+# D a door without a key, or a lid in the way up: it opens by itself when anyone gets close.
+# & an ambush: a wall that opens by itself when the player takes the nearest thing. Put a guard behind it.
+# = a window, : a window without glass. They also go in the outer walls, to look at the landscape.
+# 4 to 9 more guards.
+# zombie 1: like guard 1, but very slow, and it gets up again unless it falls to something heavy: a shotgun, an axe, an explosion.
+# P a pistol, G a shotgun, ! a box of ammunition for both.
+# After that, a guard who is not in every difficulty: from-normal, in normal and in nightmare; only-nightmare, just in that one.
+# K a medikit, H an extra heart, V an armor that takes one hit.
+# T two bottles to throw: the guards go to see what broke.
+# o two grenades: they bounce, and go off after two seconds or against someone. s two smoke bombs: nobody sees far through the smoke.
+# ceiling: n is so low that you have to crouch to go under it, and big guards can't; . is not.
+# stairs: which way they go up from that cell: > < ^ v as on the map. The cell above has no floor, and they come out beyond it.
+# lights: . lit, - dim, x dark.
+# lights: also ~ flickering: the lamps go out every few seconds, all at once.
+# objects: barrel, crate, plant, vine, vase, shelf or picture; its cell (column, floor, row), its wall and which one.
+# also drain (its wall is down), outlet, lamp (its wall is up) and sconce. Lamps and sconces: 1 to 3 are lit, 4 to 6 are not and 7 to 9 flicker.
+# also mirror, and puddle (its wall is down).
+# also bed, statue and snowman; mast (its wall is down, and it needs the sky above); and outside a wall, prow (of a ship) and sails (of a windmill).
+# characters: explorer, robot or critter; and its cell (column, floor, row).
+# music: silence, heavy, thrash, doom or calm, and which song of that style, from 1 to 9. Without it, the player's style.
+# sounds: wind, rain, thunder, waves, dripping, machine, clock, bell, birds or crickets; its cell (column, floor, row), from how many steps it is heard and, if it only sounds now and then, 'sometimes'.
+# signs: board, note or plaque; its cell (column, floor, row), its wall (north, south, east or west) and what it says.
+# triggers: step, take or fall, and in which cell (column, floor, row); then, once: 'open' a wall like & (its cell and its side), 'appear' the guard of a cell, 'sound' one of the sounds in a cell, or 'say' a message.
+# 'light': the light changes to on, dim, off or failing in the cells around that one, on its floor, that are lit like it and joined to it without a door.
+name: Do not disturb
+tip: The corridor is blocked with furniture, but the rooms are joined by the service ducts. They do not know how to crouch.
+seed: hz2
+gravity: yes
+music: calm
+zombie 1: still
+zombie 2: route 8,1,5 12,1,5
+zombie 3: random
+zombie 4: random
+zombie 5: route 11,2,5 5,2,5
+zombie 6: random
+zombie 7: random from-normal
+zombie 8: random from-normal
+zombie 9: random only-nightmare
+
+floor 1
++---+-=-+---+---+---+---+---+-=-+---+---+-=-+---+---+---+
+|       |*      |           |    !  |       |a  |   |   |
++   +   +   +   +   +   +   +   +   +   +   +   +---+---+
+|           |           |           |           |   |   |
++---+   +   +   +   +   +   +   +   +---+   +   +---+---+
+|           |        P  |     3     &           |   |   |
++   +   +   +   +   +   +   +   +   +   +   +   +---+---+
+|           |           |           |           |   |   |
++---+-D-+---+---+-D-+---+---+-D-+---+---+-D-+---+---+---+
+|S                    1 |             2         A   |   |
++---+-D-+---+---+-D-+---+---+-D-+---+---+-D-+---+   +---+
+|           |           |        G  |           |  ^|   |
++   +   +   +   +   +   +   +   +   +   +   +   +---+---+
+|     8     |           |           |     4     |   |   |
++---+   +   +---+   +   +   +   +   +   +   +   +---+---+
+|K          D    !      |           D        *  |   |   |
++   +   +   +   +   +   +   +   +   +   +   +   +---+---+
+|       |   |       |       |       |!          |   |   |
++---+---+---+---+-=-+---+---+-=-+---+---+-=-+---+---+---+
+
+floor 2
++---+-=-+---+---+---+---+---+-=-+---+---+-=-+---+---+---+
+|E          |           |b      |       |    T  |   |   |
++   +   +   +   +   +   +   +   +   +   +   +   +---+---+
+|           |           |           |           |   |   |
++   +   +   +   +   +   +---+   +   +   +   +   +---+---+
+|           |     6     |           |           |   |   |
++   +   +   +   +   +   +   +   +   +   +   +   +---+---+
+|           |           |           |           |   |   |
++---+-B-+---+---+-D-+---+---+-&-+---+---+-D-+---+---+---+
+|V            7                       5                 |
++---+-D-+---+---+-D-+---+---+-D-+---+---+-D-+---+---+   +
+|           |        s  |           |           |   |   =
++   +   +   +   +   +   +   +   +   +   +   +   +   +   +
+|           |           |           |     9     |       |
++   +   +   +   +   +   +---+   +   +---+   +   +---+---+
+|    *      |           D    K      D           |   |   |
++   +   +   +   +   +   +   +   +   +   +   +   +---+---+
+|               |       |       |   |       |!  |   |   |
++---+---+---+---+-=-+---+---+-=-+---+---+-=-+---+---+---+
+
+walls 1
+TTWTTWTTWTTWWW
+TTWTTWWWWTTWWW
+WWWWWWWWWWWWWW
+WWWWWWWWWWWWWW
+WWWWWWWWWWWWWW
+WWWWWWWWWWWWWW
+WWWWWWWWWWWWWW
+WWWWWWWWWWWWWW
+WWWWWWWWWWWWWW
+
+walls 2
+TTWTTWTTWTTWWW
+TTWTTWWWWTTWWW
+WWWWWWWWWWWWWW
+WWWWWWWWWWWWWW
+WWWWWWWWWWWWWW
+WWWWWWWWWWWWWW
+WWWWWWWWWWWWWW
+WWWWWWWWWWWWWW
+WWWWWWWWWWWWWW
+
+lights 1
+.........---..
+.........---..
+.........---..
+.........---..
+......------..
+.........xxx..
+.........xxx..
+.........xxx..
+.........xxx..
+
+lights 2
+......xxx.....
+......xxx.....
+......xxx.....
+......xxx.....
+.~~~~~~~~~~~~~
+---xxx........
+---xxx........
+---xxx........
+---xxx........
+
+ceiling 1
+...n..n.......
+..............
+..............
+..............
+..............
+..............
+..............
+..............
+......n.......
+
+ceiling 2
+.........n....
+..............
+..............
+..............
+..............
+..............
+..............
+..............
+...n..........
+
+stairs 1
+..............
+..............
+..............
+..............
+..............
+............v.
+..............
+..............
+..............
+
+stairs 2
+..............
+..............
+..............
+..............
+..............
+..............
+..............
+..............
+..............
+
+sounds
+dripping 5,1,1 6
+clock 11,1,3 6
+rain 14,2,6 9
+dripping 10,2,1 6
+
+signs
+plaque 1,1,5 north 101. Do not disturb
+plaque 6,1,5 north 103 to 108: closed. Go through the rooms
+note 6,1,2 east We have piled up the furniture in the corridor. There is a duct behind the bathtub: they cannot get in there
+note 10,1,7 west The key of the stairs is in 107. My wife is in 107 too. Do not wake her up
+plaque 9,2,5 north 207. Closed for good
+plaque 3,2,5 north Lifts
+note 12,2,3 east Something is scratching in the duct behind the bathtub. The guest in 207 has the key of the lift
+
+triggers
+take 12,1,1 open 9,1,3 east
+take 12,1,1 light 11,1,5 off
+take 12,1,1 sound 11,1,5 thunder
+take 12,1,1 say The wardrobe opens from the other side. There was somebody in there
+take 7,2,1 open 8,2,4 south
+take 7,2,1 sound 6,2,5 bell
+take 7,2,1 light 6,2,5 off
+take 7,2,1 say They have broken down the door of 207. The whole corridor is coming in
+
+objects
+bed 3,1,4 east 4
+bed 3,1,7 east 6
+bed 6,1,4 east 5
+bed 6,1,7 east 5
+bed 9,1,4 east 6
+bed 9,1,7 east 4
+bed 12,1,4 south 4
+bed 12,1,7 east 6
+bed 3,2,7 east 6
+bed 6,2,4 east 5
+bed 6,2,7 east 5
+bed 9,2,4 east 6
+bed 9,2,7 east 4
+bed 12,2,4 south 4
+bed 12,2,7 east 6
+picture 6,1,1 north 5
+crate 9,1,1 east 3
+plant 10,1,1 north 4
+shelf 12,1,1 north 2
+plant 4,2,1 north 2
+plant 5,2,1 north 5
+plant 7,2,1 north 5
+shelf 3,1,2 east 2
+crate 9,1,2 east 5
+vase 10,1,2 west 1
+shelf 12,1,2 east 5
+crate 9,2,2 east 2
+crate 1,1,3 north 3
+picture 6,1,3 east 4
+crate 7,1,3 west 2
+crate 10,1,3 north 2
+shelf 12,1,3 east 2
+crate 3,2,3 east 6
+shelf 6,2,3 east 5
+shelf 7,2,3 north 6
+shelf 9,2,3 east 3
+picture 10,2,3 west 8
+shelf 1,2,4 west 4
+crate 4,2,4 west 2
+picture 7,2,4 south 1
+crate 3,1,5 north 3
+picture 4,1,5 south 7
+crate 6,1,5 east 5
+mirror 4,2,5 south 2
+picture 10,2,5 south 2
+crate 12,2,5 north 3
+crate 1,1,6 north 5
+shelf 9,1,6 north 2
+shelf 4,2,6 north 4
+shelf 9,2,6 east 6
+mirror 1,2,7 west 6
+shelf 4,2,7 west 1
+picture 4,1,8 north 13
+picture 7,1,8 west 12
+shelf 1,2,8 west 4
+shelf 3,2,8 east 1
+crate 7,2,8 north 6
+picture 12,2,8 east 16
+picture 2,1,9 east 9
+crate 6,1,9 west 3
+crate 1,2,9 west 2
+shelf 3,2,9 south 1
+shelf 8,2,9 east 1
+mirror 10,2,9 west 2
+shelf 12,2,9 south 1
+lamp 1,1,1 up 1
+lamp 4,2,1 up 3
+drain 7,2,1 down 6
+sconce 9,2,1 north 6
+lamp 11,2,1 up 8
+sconce 12,2,1 east 7
+lamp 2,1,2 up 3
+lamp 3,1,2 up 6
+lamp 5,1,2 up 1
+lamp 8,1,2 up 1
+lamp 10,1,2 up 6
+sconce 1,2,2 west 4
+lamp 3,2,2 up 3
+sconce 7,2,2 south 5
+lamp 9,2,2 up 4
+lamp 10,2,2 up 1
+lamp 3,2,3 up 7
+lamp 7,2,3 up 4
+lamp 12,2,3 up 2
+lamp 11,1,4 up 4
+lamp 5,2,4 up 7
+lamp 8,2,4 up 6
+lamp 9,2,4 up 4
+lamp 12,2,4 up 2
+lamp 11,1,5 up 5
+lamp 12,1,5 up 5
+sconce 1,2,5 west 2
+sconce 6,2,5 north 5
+lamp 7,2,5 up 1
+lamp 9,2,5 up 4
+lamp 11,2,5 up 3
+sconce 12,2,5 south 6
+sconce 10,1,6 north 6
+lamp 12,1,6 up 4
+lamp 7,1,7 up 7
+lamp 13,2,7 up 8
+lamp 1,1,8 up 6
+lamp 9,1,8 up 1
+sconce 12,1,8 east 6
+lamp 4,2,8 up 6
+lamp 5,2,8 up 5
+lamp 8,2,8 up 1
+sconce 1,1,9 south 9
+sconce 6,1,9 south 9
+lamp 1,2,9 up 4
+lamp 5,2,9 up 6
+sconce 6,2,9 south 6
+sconce 9,2,9 south 5
+puddle 11,2,1 down 6
+puddle 4,2,2 down 5
+puddle 10,2,2 down 4
+
+characters

@@ -191,6 +191,11 @@ std::vector<std::string> App::listScoreMazes() const {
 	for (const Level& level : campaignLevels()) {
 		add(level.id);
 	}
+	for (const PackFile& file : m_library.packs().files()) {
+		if (file.isExtra) {
+			std::for_each(file.mazeIds.begin(), file.mazeIds.end(), add);
+		}
+	}
 	add(dailyMaze(today()));
 	add(kDescentTable);
 	for (const auto& [table, name] : listHordeTables()) {
@@ -218,6 +223,9 @@ std::string App::nameScoreMaze(const std::string& maze) const {
 		if (table == maze) {
 			return name;
 		}
+	}
+	if (const PackFile* file = m_library.packs().findWith(maze); file && file->isExtra) {
+		return file->nameMaze(std::find(file->mazeIds.begin(), file->mazeIds.end(), maze) - file->mazeIds.begin());
 	}
 	const bool isOwn = m_session && (m_origin == Origin::Own || m_origin == Origin::Horde) && maze == scoreMaze();
 	return isOwn ? m_session->blueprint().name : tr("Maze of the day");

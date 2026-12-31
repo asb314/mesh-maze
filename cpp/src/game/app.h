@@ -199,6 +199,8 @@ private:
 	void loadGhost();
 	void saveGhost() const;
 	std::string sessionTitle() const;
+	bool hasOurTexts() const;
+	std::string nameText(const std::string& text) const;
 	std::string titleWithSkill() const;
 	std::string nameControls(const std::string& text) const;
 	ControlNames controlNames() const { return {m_progress.settings.controls, m_gamepad, m_usesGamepad}; }
@@ -231,6 +233,7 @@ private:
 	MenuItem returnItem();
 	MenuItem viewItem();
 	MenuItem ownLevelsItem();
+	void addHotelItem(std::vector<MenuItem>& items);
 	MenuItem nameItem();
 	MenuItem scoresItem();
 	void showBackdrop();
@@ -545,6 +548,7 @@ private:
 	std::string m_day;					 // con Origin::Daily, de qué día es
 	std::string m_ownPath;				 // el fichero del nivel propio elegido
 	std::string m_packPath;				 // el del paquete elegido
+	Screen m_packFrom = Screen::OwnLevels; // y desde dónde se ha abierto, para volver
 	int m_packIndex = -1;				 // con Origin::Own, cuál de sus laberintos es; o -1, si va suelto
 	// El paquete que se está haciendo.
 	struct PackDraft {

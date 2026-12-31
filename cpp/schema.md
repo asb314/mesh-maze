@@ -6,8 +6,9 @@ cpp/
 ├── CMakePresets.json   configuraciones `debug` y `release`
 ├── assets/             los iconos de los dos programas y, en `sprites/`, los dibujos de las criaturas, las armas y los barriles (de Freedoom) y, en `sounds/`, las grabaciones: las voces (sintéticas), los gritos, los disparos, las puertas y los ascensores (de Freedoom) y lo que se rompe (de rubberduck)
 ├── cmake/              cómo se hace una biblioteca o un programa (`parts.cmake`), la carpeta de niveles que va con el juego (`levels.cmake`) y el ZIP para compartirlo (`package.cmake`); copia las DLL junto al exe y mete los dibujos dentro
-├── tools/              `make_sprites.py` y `make_sounds.py`: preparan `assets/sprites` y `assets/sounds` a partir de Freedoom y de las voces de Piper; `export_levels.cpp` escribe los laberintos de la campaña en ficheros, al compilar
+├── tools/              `make_sprites.py` y `make_sounds.py`: preparan `assets/sprites` y `assets/sounds` a partir de Freedoom y de las voces de Piper; `export_levels.cpp` escribe los laberintos de la campaña en ficheros y hace los paquetes de `packs`, al compilar
 ├── levels/             lo que va en la carpeta `levels` del juego, con esos ficheros: su README.txt y, en `extra/`, los niveles de regalo
+├── packs/              los paquetes que vienen con el juego, uno por carpeta: sus laberintos y `pack.txt`. `hotel-of-the-dead/` es la campaña del hotel
 ├── package/            lo que va en el ZIP para compartir el juego: su README.txt
 ├── src/
 │   ├── core/           las reglas del juego, los niveles y sus ficheros; sin ventana, gráficos ni sonido
@@ -265,7 +266,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `descent_screens.cpp` | el descenso, en `App`: empezar o seguir (`enterFloor`), qué pasa al acabar un piso (`finishFloor`), elegir la mejora, la pausa y el final |
 | `floor_map.h` | `FloorMap`: el mapa por plantas de la partida, con lo que el jugador ha descubierto |
 | `level_library.h` | `LevelLibrary`: la carpeta de «Mis niveles», con sus paquetes, y detrás los niveles de regalo |
-| `pack_library.h` | `PackLibrary`: los paquetes de esa misma carpeta, que son sus «.zip». Al mirar otra vez, los que no han cambiado no se vuelven a leer |
+| `pack_library.h` | `PackLibrary`: los paquetes de esa misma carpeta, que son sus «.zip», y detrás los que vienen con el juego, que no se borran y tienen los textos traducidos. Al mirar otra vez, los que no han cambiado no se vuelven a leer |
 | `recording_library.h` | `RecordingLibrary`: una carpeta de partidas, la de «Grabaciones» o la de las guardadas |
 | `hud.h` | marcador, teclas encendidas, barra de herramientas, armas y mira (con el tamaño, el color y la opacidad de `SightStyle`), y las etiquetas que señalan (`drawLabels`): la salida y los vigilantes, solo si se piden en las opciones, y las demás personas |
 | `caption_view.h` | los sonidos escritos, con su flecha (`drawCaptions`) |

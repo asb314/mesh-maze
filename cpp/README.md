@@ -1,7 +1,7 @@
 # Mesh Maze (C++)
 
 The full game, for one person or [up to four over the network](#playing-together): 3D mazes with corridors in all six directions. It has 102 mazes in [levels](#levels-and-mazes) of ten, with three
-stars each, seventy-nine of them drawn by hand; four difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
+stars each, seventy-nine of them drawn by hand; [five more in a hotel full of zombies](#hotel-of-the-dead); four difficulties and [a hidden level](#the-secret-exit); random mazes, a maze of the day,
 [scores with your name](#names-and-scores), [waves of guards](#horde) to hold out against, a [descent](#descent) with a single life, up to four people on the same network,
 [together](#playing-together) or [against each other](#deathmatch), and [a level editor](#the-level-editor), which is a program of its own. It grew out of the [web version](../README.md), which stays separate as a prototype.
 
@@ -393,6 +393,23 @@ one is built around one idea:
 | L11M02 · The hotel | [the pursuer](#the-pursuer) comes down in the lift when you take the key of room 207. The rooms are joined by ducts, so you do not have to use the corridors. The lever of the suite opens the garden, three floors below, and wakes up somebody else in the kitchen |
 
 You can leave them for later: finishing the generated ones is enough to go on.
+
+### Hotel of the dead
+
+A campaign apart from the levels, in the main menu: five mazes in the same hotel, one night, with nothing but [zombies](#zombies). They open one by
+one, and they have their own stars, medals and scores.
+
+| Maze | The idea |
+|---|---|
+| 1 · Late arrival | the lobby, the bar and the manager's office. There is no shotgun yet: walk around them, or finish them with the fire axe. When you take the key, the guests come down to dinner |
+| 2 · Do not disturb | the corridor is blocked with furniture, and the rooms are joined by low ducts, where zombies do not fit |
+| 3 · Room service | a gas leak in the kitchen, barrels that explode, and two people in the cold store who trust you to close the door |
+| 4 · The boiler room | the exit is next to the start, without power. The lever that turns it on also floods the basement, which finishes whoever is down there, and turns the lights on |
+| 5 · Check-out time | three guests to rescue from the ballroom upwards, and out through the roof |
+
+It is a [pack](#packs) like those that you can make, only that it comes with the game, so its texts are translated and it can't be deleted. Its mazes are text files in
+`packs/hotel-of-the-dead`, in this repository, and there is [a copy of them](#levels-that-come-with-the-game) to open in the editor. A simulated player finishes the five in the four
+difficulties, in `tests/hotel_tests.cpp`.
 
 ### Random mazes
 
@@ -1415,7 +1432,7 @@ Slow, stubborn and never alone. One is easy to leave behind; the trouble is the 
 - They do not fit in the [low passages](#crouching-and-low-passages), and they drop no ammunition.
 - They come in three looks, one after another as you add them: a guest, a bellhop and a cook.
 
-They look best several at a time: there can be up to nine guards in a level. Random mazes, the [descent](#descent) and the [horde](#horde) do not
+They are in [Hotel of the dead](#hotel-of-the-dead), and you can put them in your levels. They look best several at a time: there can be up to nine guards in a level. Random mazes, the [descent](#descent) and the [horde](#horde) do not
 have them. When one gets up is in `Session::canStandUp`, and what finishes it, in `Guard::hurt` and `Session::findDowned`.
 
 ### Spiders
@@ -2358,10 +2375,13 @@ To debug, the same with `debug`.
 
 Next to the programs there is a `levels` folder, with two more inside:
 
-- `campaign`: a copy of every maze of the campaign, one per file, to open in the editor and see how it is made. `L08M01-the-castle.txt` is the first maze of level 8. The game doesn't
-  read them: its own are inside the program. When you build, `tools/export_levels.cpp` writes them.
-- `extra`: levels to give away with the game. They come from `levels/extra`, in this repository: copy there the file of a level of yours, and it goes in the next version. The game shows them
-  in [My levels](#my-levels).
+- `campaign`: a copy of every maze of the game, one per file, to open in the editor and see how it is made. `L08M01-the-castle.txt` is the first maze of level 8, and
+  `hotel-of-the-dead-01-late-arrival.txt`, the first one of [the hotel](#hotel-of-the-dead). The game doesn't read them.
+- `extra`: levels and [packs](#packs) to give away with the game. The levels come from `levels/extra`, in this repository: copy there the file of a level of yours, and it goes in the next
+  version. The packs are made from the folders in `packs`: each one becomes a ZIP, with its mazes in order of name and the title in `pack.txt`. If one of the mazes can't be finished, the
+  build stops and says which. The game shows them all in [My levels](#my-levels).
+
+When you build, `tools/export_levels.cpp` writes both.
 
 If you open one of them in the editor and save it, it is saved as a new one in "My levels", and the original stays as it was.
 

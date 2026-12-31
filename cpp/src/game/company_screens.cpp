@@ -317,9 +317,12 @@ void App::buildLobbyMenu() {
 // El menú principal de quien elige los laberintos: sin lo que es de una persona sola.
 void App::buildTogetherTitleMenu() {
 	const int next = m_progress.nextLevel();
-	m_menu.setItems({
+	std::vector<MenuItem> items = {
 		{tr("Play {}", numberOf(next)), [this, next] { startLevel(next); }},
 		{tr("Choose level"), [this] { openScreen(Screen::Levels); }},
+	};
+	addHotelItem(items);
+	items.insert(items.end(), {
 		skillItem(),
 		{tr("Random maze"), [this] { openScreen(Screen::FreeMaze); }},
 		{tr("Maze of the day"), [this] { startDailyMaze(); }},
@@ -330,6 +333,7 @@ void App::buildTogetherTitleMenu() {
 		nameItem(),
 		scoresItem(),
 	});
+	m_menu.setItems(items);
 }
 
 // La partida no se para: las demás siguen.
