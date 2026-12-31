@@ -1,4 +1,5 @@
 #include "core/blueprint_text.h"
+#include "core/decor.h"
 #include "core/guard.h"
 #include "core/outdoors.h"
 #include "core/session.h"
@@ -273,6 +274,25 @@ TEST_CASE("Desde el nivel 8, todos los laberintos son al aire libre, y ningún o
 		CHECK(hasOutdoors(plan.materials) == isLast);
 		CHECK((isLast && plan.materials[plan.layout.start] == Material::Field) == (isLast && level.id != "h73" && level.id != "h77"));
 		CHECK((skyOf(plan) == Sky::Night) == (isLast ? level.id == "h51" || level.id == "h63" || level.id == "h71" || level.id == "h72" || level.id == "h75" || level.id == "h76" || level.id == "h79" || level.id == "h80" : plan.hasDark()));
+	}
+}
+
+TEST_CASE("En la campaña, ninguna pared al aire libre se queda sin pintar") {
+	for (const Level& level : campaignLevels()) {
+		const Blueprint plan = createBlueprint(level);
+		if (!hasOutdoors(plan.materials)) {
+			continue;
+		}
+		CAPTURE(level.name);
+		const std::vector<Panel> walls = listOutdoorWalls(plan.layout, listWalls(plan.layout), plan.materials);
+		const std::vector<PanelLook> looks = dressPanels(plan.layout, walls, plan.materials, plan.seed);
+		int plain = 0;
+		for (std::size_t i = 0; i < walls.size(); ++i) {
+			if (walls[i].axis != 1) {
+				plain += (looks[i].isLowOutside && looks[i].low == Material::Plain) + (looks[i].isHighOutside && looks[i].high == Material::Plain);
+			}
+		}
+		CHECK(plain == 0);
 	}
 }
 
