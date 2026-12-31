@@ -9,7 +9,7 @@ namespace meshmaze {
 namespace {
 
 constexpr float kTop = 82;
-constexpr float kBottom = 648;
+constexpr float kUnder = 72; // lo que deja por debajo
 constexpr float kMargin = 18;
 constexpr float kFloorWidth = 40;
 constexpr Rgba kVeil = {0.008f, 0.012f, 0.028f, 0.88f}; // deja adivinar el laberinto por detrás
@@ -122,14 +122,18 @@ void FloorMap::changeFloor(const Session& session, int steps) {
 	m_floor = std::clamp(m_floor + steps, 0, session.maze().size[1] - 1);
 }
 
+float FloorMap::marginOf(const Maze& maze) {
+	return maze.size[1] > 1 ? kMargin + kFloorWidth + 10 : kMargin;
+}
+
 void FloorMap::draw(Canvas& canvas, const Session& session, const std::vector<int>& hint, bool showAll) {
 	if (floorOf(session, session.currentCell()) != m_playerFloor) {
 		open(session);
 	}
 	const Maze& maze = session.maze();
-	canvas.fillRect({0, 0, canvas.width(), Canvas::kHeight}, kVeil);
-	const float side = maze.size[1] > 1 ? kMargin + kFloorWidth + 10 : kMargin; // a los dos lados, para que quede centrado
-	m_plan.place({side, kTop, canvas.width() - 2 * side, kBottom - kTop}, maze);
+	canvas.fillRect({0, 0, canvas.width(), canvas.height()}, kVeil);
+	const float side = marginOf(maze); // a los dos lados, para que quede centrado
+	m_plan.place({side, kTop, canvas.width() - 2 * side, canvas.height() - kUnder - kTop}, maze);
 
 	PlanView::Marks marks;
 	marks.session = &session;
@@ -169,8 +173,9 @@ void FloorMap::drawFloors(Canvas& canvas, const Session& session, bool showAll) 
 	}
 	constexpr float kGap = 5;
 	const auto count = static_cast<float>(maze.size[1]);
-	const float height = std::min(36.0f, (kBottom - kTop) / count - kGap);
-	float y = (kTop + kBottom - count * (height + kGap) + kGap) / 2;
+	const float bottom = canvas.height() - kUnder;
+	const float height = std::min(36.0f, (bottom - kTop) / count - kGap);
+	float y = (kTop + bottom - count * (height + kGap) + kGap) / 2;
 	for (int floor = maze.size[1] - 1; floor >= 0; --floor) {
 		const Rect rect = {kMargin, y, kFloorWidth, height};
 		canvas.fillRect(rect, floor == m_floor ? palette::kButtonSelected : palette::kButton, 7);

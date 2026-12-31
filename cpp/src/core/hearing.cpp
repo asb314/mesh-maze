@@ -22,10 +22,11 @@ constexpr double kSideShare = 0.85;
 // Reparte un sonido que llega con esa fuerza y viene desde `source`.
 Hearing shareOut(const Session& session, double loudness, const Vec3& source) {
 	const Vec3 way = source - session.position();
+	const double distance = std::max(length(way), 0.3);
 	const Vec3 right = basisOf(session.look()).right;
-	const double side = kSideShare * dot(way, right) / std::max(length(way), 0.3); // -1 izquierda, 1 derecha
+	const double side = kSideShare * dot(way, right) / distance; // -1 izquierda, 1 derecha
 	// Con raíces, la fuerza total es la misma venga de donde venga.
-	return {loudness * std::sqrt((1 - side) / 2), loudness * std::sqrt((1 + side) / 2)};
+	return {loudness * std::sqrt((1 - side) / 2), loudness * std::sqrt((1 + side) / 2), way * (1 / distance)};
 }
 
 // Cómo se oye la celda más cercana de las que cumplen `isSource`. Tiene que haber alguna.
@@ -71,6 +72,7 @@ Hearing hearStraight(const Session& session, const Vec3& point, double range) {
 
 Hearing hearGuards(const Session& session) {
 	Hearing total;
+	double loudest = 0;
 	for (const Guard& guard : session.guards()) {
 		if (!guard.isAlive()) {
 			continue;
@@ -79,8 +81,12 @@ Hearing hearGuards(const Session& session) {
 		const Hearing one = hearPoint(session, session.layout(), guard.position(), kGuardRange);
 		total.left += one.left;
 		total.right += one.right;
+		if (strengthOf(one) > loudest) {
+			loudest = strengthOf(one);
+			total.way = one.way; // se señala el que más se oye
+		}
 	}
-	return {std::min(total.left, 1.0), std::min(total.right, 1.0)};
+	return {std::min(total.left, 1.0), std::min(total.right, 1.0), total.way};
 }
 
 Hearing hearExit(const Session& session) {
@@ -124,7 +130,7 @@ Hearing hearLooseLamps(const Session& session) {
 		const Hearing one = hearPoint(session, session.layout(), centerOf(session.layout().cellOf(cell)), kLampRange);
 		const double power = loosePowerAt(session.age(), cell);
 		if (power * (one.left + one.right) > loudest.left + loudest.right) {
-			loudest = {power * one.left, power * one.right};
+			loudest = soften(one, power);
 		}
 	}
 	return loudest;
@@ -142,9 +148,10 @@ CableHearing hearCables(const Session& session) {
 		if (strength * (one.left + one.right) > loudest) {
 			loudest = strength * (one.left + one.right);
 			total.spark = spark;
+			total.hearing.way = one.way;
 		}
 	}
-	total.hearing = {std::min(total.hearing.left, 1.0), std::min(total.hearing.right, 1.0)};
+	total.hearing = {std::min(total.hearing.left, 1.0), std::min(total.hearing.right, 1.0), total.hearing.way};
 	return total;
 }
 
@@ -161,14 +168,14 @@ std::array<Hearing, kNoiseCount> hearNoises(const Session& session, double secon
 	for (const SoundPlan& sound : plan.sounds) {
 		if (const double power = noisePowerAt(sound, seconds); power > 0) {
 			const Hearing one = hearPoint(session, session.layout(), centerOf(session.layout().cellOf(sound.cell)), sound.range);
-			add(sound.noise, {power * one.left, power * one.right});
+			add(sound.noise, soften(one, power));
 		}
 	}
 	for (const Trigger& trigger : session.triggers()) {
 		const double power = trigger.isSprung && trigger.plan.effect == Effect::Ring ? noiseTailAt(trigger.age) : 0;
 		if (power > 0) { // se tiene que oír, haya o no camino hasta allí
 			const Hearing one = hearStraight(session, centerOf(session.layout().cellOf(trigger.plan.target)), kLongestReach);
-			add(trigger.plan.noise, {power * one.left, power * one.right});
+			add(trigger.plan.noise, soften(one, power));
 		}
 	}
 	return heard;

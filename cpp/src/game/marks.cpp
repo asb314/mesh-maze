@@ -7,8 +7,7 @@ namespace meshmaze {
 
 namespace {
 
-constexpr float kMiddle = 360;
-constexpr float kReach = 258;	  // cuánto se aleja del centro hacia arriba y hacia abajo: entre el reloj y los avisos, por un lado, y las teclas, por el otro
+constexpr float kEdge = 102;	  // lo que se deja arriba, para el reloj y los avisos, y abajo, para las teclas
 constexpr float kArrowRoom = 24;  // lo que se deja a los lados para la flecha
 constexpr double kHead = 0.38;	  // del centro del cuerpo a encima de la cabeza
 constexpr double kFeet = 0.45;	  // y a los pies
@@ -26,14 +25,16 @@ bool overlaps(const Mark& one, const Mark& other) {
 
 } // namespace
 
-Mark placeMark(const Camera& camera, float screenWidth, const Vec3& body, float width) {
+Mark placeMark(const Camera& camera, const ScreenSize& screen, const Vec3& body, float width) {
+	const float middle = screen.height / 2;
+	const float topReach = middle - kEdge;
 	const Basis basis = basisOf(camera.look);
 	const Vec3 way = body - camera.eye;
 	const double right = dot(way, basis.right);
 	const double up = dot(way, basis.up);
 	const double forward = dot(way, basis.forward);
-	const double scale = kMiddle / halfViewOf(camera); // de celdas, a una celda de distancia, a unidades de la pantalla
-	const float sideReach = reachToSide(screenWidth, width);
+	const double scale = middle / halfViewOf(camera); // de celdas, a una celda de distancia, a unidades de la pantalla
+	const float sideReach = reachToSide(screen.width, width);
 	Mark mark = {.width = width};
 
 	// Delante: se le ve algo, aunque sea un hombro o los pies.
@@ -41,10 +42,10 @@ Mark placeMark(const Camera& camera, float screenWidth, const Vec3& body, float 
 	const double side = right * size;
 	const double head = (up + kHead) * size;
 	const double feet = (up - kFeet) * size;
-	if (forward > kNearest && std::abs(side) < screenWidth / 2 && head > -kMiddle && feet < kMiddle) {
+	if (forward > kNearest && std::abs(side) < screen.width / 2 && head > -middle && feet < middle) {
 		mark.isAhead = true;
-		mark.x = screenWidth / 2 + static_cast<float>(std::clamp<double>(side, -sideReach, sideReach));
-		mark.y = kMiddle - static_cast<float>(std::clamp<double>(head + 2 * kMarkArrow + kMarkHeight / 2, -kReach, kReach));
+		mark.x = screen.width / 2 + static_cast<float>(std::clamp<double>(side, -sideReach, sideReach));
+		mark.y = middle - static_cast<float>(std::clamp<double>(head + 2 * kMarkArrow + kMarkHeight / 2, -topReach, topReach));
 		return mark;
 	}
 
@@ -54,22 +55,24 @@ Mark placeMark(const Camera& camera, float screenWidth, const Vec3& body, float 
 	const double length = std::hypot(aimX, aimY);
 	aimX = length > 1e-6 ? aimX / length : 0;
 	aimY = length > 1e-6 ? aimY / length : -1;
-	const double reach = std::max(std::abs(aimX) / sideReach, std::abs(aimY) / kReach);
-	mark.x = screenWidth / 2 + static_cast<float>(aimX / reach);
-	mark.y = kMiddle - static_cast<float>(aimY / reach);
+	const double reach = std::max(std::abs(aimX) / sideReach, std::abs(aimY) / topReach);
+	mark.x = screen.width / 2 + static_cast<float>(aimX / reach);
+	mark.y = middle - static_cast<float>(aimY / reach);
 	mark.aimX = static_cast<float>(aimX);
 	mark.aimY = static_cast<float>(-aimY); // en la pantalla se cuenta hacia abajo
 	return mark;
 }
 
-void spreadMarks(std::vector<Mark>& marks, float screenWidth) {
+void spreadMarks(std::vector<Mark>& marks, const ScreenSize& screen) {
+	const float middle = screen.height / 2;
+	const float topReach = middle - kEdge;
 	for (std::size_t i = 1; i < marks.size(); ++i) {
 		const auto isFree = [&](const Mark& mark) {
-			const bool isInside = std::abs(mark.x - screenWidth / 2) <= reachToSide(screenWidth, mark.width) + 1 && std::abs(mark.y - kMiddle) <= kReach + 1;
+			const bool isInside = std::abs(mark.x - screen.width / 2) <= reachToSide(screen.width, mark.width) + 1 && std::abs(mark.y - middle) <= topReach + 1;
 			return isInside && std::none_of(marks.begin(), marks.begin() + static_cast<std::ptrdiff_t>(i), [&](const Mark& placed) { return overlaps(mark, placed); });
 		};
 		// En el borde de arriba y en el de abajo, hacia los lados; en lo demás, hacia arriba o hacia abajo.
-		const bool isSideways = !marks[i].isAhead && std::abs(marks[i].y - kMiddle) > kReach - 1;
+		const bool isSideways = !marks[i].isAhead && std::abs(marks[i].y - middle) > topReach - 1;
 		constexpr float kStep = 4;
 		const Mark wanted = marks[i];
 		for (int step = 0; step < 200 && !isFree(marks[i]); ++step) {

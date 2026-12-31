@@ -29,7 +29,7 @@ int nearestDirection(const Vec3& arrow) {
 // (la escopeta). Rojo, si ahora le daría a alguien; gris, sin munición. Al disparar se abre, y al acertar sale un aspa.
 void drawSight(Canvas& canvas, const Session& session, Weapon weapon, const Camera& camera) {
 	const float middleX = canvas.width() / 2;
-	const float middleY = Canvas::kHeight / 2;
+	const float middleY = canvas.height() / 2;
 	const auto kick = static_cast<float>(10 * std::max(0.0, 1 - session.secondsSinceShot() / 0.25));
 	const Rgba color = !session.isLoaded(weapon) ? palette::kTextOff : session.isOnTarget() ? palette::kRed : palette::kText;
 	// Con un borde oscuro, para que se vea también sobre una pared clara. Las medidas, desde el centro.
@@ -45,7 +45,7 @@ void drawSight(Canvas& canvas, const Session& session, Weapon weapon, const Came
 		paint(0, 0, 3, 3, color);
 	}
 	const double halfFan = traits.spread * (traits.pellets - 1) / 2;
-	const auto spanOf = [&](double angle) { return static_cast<float>(std::tan(angle) / halfViewOf(camera) * Canvas::kHeight / 2); };
+	const auto spanOf = [&](double angle) { return static_cast<float>(std::tan(angle) / halfViewOf(camera) * canvas.height() / 2); };
 	const float reach = spanOf(halfFan);
 	const float gap = std::max(12.0f, spanOf(session.swayOf(weapon))); // con dos pistolas, más abierto: es lo que se desvían
 	for (const float side : {-1.0f, 1.0f}) {
@@ -88,7 +88,7 @@ void drawThrowables(Canvas& canvas, const Session& session, const std::string& t
 	constexpr float kSpare = 68;
 	constexpr float kGap = 5;
 	const bool isArmed = session.weapon().has_value();
-	const float top = Canvas::kHeight - (isArmed ? 130 : 66);
+	const float top = canvas.height() - (isArmed ? 130 : 66);
 	canvas.fillRect({14, top, 12 + kSlot + static_cast<float>(kinds.size() - 1) * (kSpare + kGap), 60}, palette::kPanel, 12);
 	float x = 20;
 	for (const Throwable kind : kinds) {
@@ -103,7 +103,7 @@ void drawThrowables(Canvas& canvas, const Session& session, const std::string& t
 	}
 	if (!isArmed) {
 		const float middleX = canvas.width() / 2;
-		const float middleY = Canvas::kHeight / 2;
+		const float middleY = canvas.height() / 2;
 		canvas.fillRect({middleX - 3.5f, middleY - 3.5f, 7, 7}, {0, 0, 0, 0.55f}, 3.5f);
 		canvas.fillRect({middleX - 2, middleY - 2, 4, 4}, palette::kText, 2);
 	}
@@ -329,20 +329,20 @@ void drawStatus(Canvas& canvas, const Session& session, const std::string& fullT
 void drawJumpFlash(Canvas& canvas, const Session& session, bool isSoft) {
 	const double left = 1 - session.secondsSinceJump() / 0.45;
 	if (left > 0) {
-		canvas.fillRect({0, 0, canvas.width(), Canvas::kHeight}, {0.75f, 0.9f, 1.0f, static_cast<float>((isSoft ? 0.2 : 0.85) * left * left)});
+		canvas.fillRect({0, 0, canvas.width(), canvas.height()}, {0.75f, 0.9f, 1.0f, static_cast<float>((isSoft ? 0.2 : 0.85) * left * left)});
 	}
 }
 
 void drawHeat(Canvas& canvas, const Session& session) {
 	constexpr int kStrips = 24;
 	const auto heat = static_cast<float>(session.heat());
-	const float reach = Canvas::kHeight * (0.2f + 0.5f * heat);
+	const float reach = canvas.height() * (0.2f + 0.5f * heat);
 	for (int strip = 0; strip < kStrips && heat > 0; ++strip) {
 		const float part = static_cast<float>(strip) / kStrips;
 		const Color3& gas = palette::kGases[static_cast<int>(session.now().gases[session.currentCell()])];
 		Rgba color = session.isChoking() ? Rgba{0.8f * gas[0], 0.8f * gas[1], 0.8f * gas[2]} : session.isPoisoned() ? Rgba{0.3f, 0.85f, 0.05f} : Rgba{1.0f, 0.25f, 0.03f};
 		color.a = 0.75f * heat * part * part;
-		canvas.fillRect({0, Canvas::kHeight - reach * (1 - part), canvas.width(), reach / kStrips + 0.5f}, color);
+		canvas.fillRect({0, canvas.height() - reach * (1 - part), canvas.width(), reach / kStrips + 0.5f}, color);
 	}
 }
 
@@ -350,7 +350,7 @@ void drawAir(Canvas& canvas, const Session& session) {
 	const auto air = static_cast<float>(session.air());
 	if (session.isInWater()) {
 		const bool isGreen = isToxic(session.now().waters[session.currentCell()]);
-		canvas.fillRect({0, 0, canvas.width(), Canvas::kHeight}, {isGreen ? 0.05f : 0.0f, isGreen ? 0.2f : 0.12f, isGreen ? 0.0f : 0.2f, 0.16f + 0.5f * std::max(0.0f, 0.25f - air)});
+		canvas.fillRect({0, 0, canvas.width(), canvas.height()}, {isGreen ? 0.05f : 0.0f, isGreen ? 0.2f : 0.12f, isGreen ? 0.0f : 0.2f, 0.16f + 0.5f * std::max(0.0f, 0.25f - air)});
 	}
 	if (!session.isInWater() && air >= 1) {
 		return;
@@ -359,7 +359,7 @@ void drawAir(Canvas& canvas, const Session& session) {
 	const bool isLow = air < 0.3f;
 	const bool isBlinking = isLow && std::fmod(session.seconds(), 0.5) > 0.3;
 	const Rgba color = isLow ? palette::kRed : Rgba{palette::kWater[0], palette::kWater[1], palette::kWater[2]};
-	const Rect panel = {canvas.width() / 2 - 120, Canvas::kHeight - 118, 240, 34};
+	const Rect panel = {canvas.width() / 2 - 120, canvas.height() - 118, 240, 34};
 	canvas.fillRect(panel, palette::kPanel, 10);
 	canvas.drawText(tr("Air"), 16, panel.x + 14, panel.y + 6, isBlinking ? palette::kTextOff : palette::kText);
 	const float left = panel.x + 68;
@@ -382,9 +382,9 @@ void drawEscapeAlarm(Canvas& canvas, const Session& session) {
 		const float part = 1 - static_cast<float>(strip) / kStrips;
 		const Rgba color = {0.9f, 0.05f, 0.03f, 0.5f * static_cast<float>(beat) * part * part};
 		const float edge = kStrip * static_cast<float>(strip);
-		const float inner = Canvas::kHeight - 2 * edge;
+		const float inner = canvas.height() - 2 * edge;
 		canvas.fillRect({edge, edge, canvas.width() - 2 * edge, kStrip}, color);
-		canvas.fillRect({edge, Canvas::kHeight - edge - kStrip, canvas.width() - 2 * edge, kStrip}, color);
+		canvas.fillRect({edge, canvas.height() - edge - kStrip, canvas.width() - 2 * edge, kStrip}, color);
 		canvas.fillRect({edge, edge + kStrip, kStrip, inner - 2 * kStrip}, color);
 		canvas.fillRect({canvas.width() - edge - kStrip, edge + kStrip, kStrip, inner - 2 * kStrip}, color);
 	}
@@ -401,7 +401,7 @@ void drawGauge(Canvas& canvas, float top, ItemKind kind, double part, bool isAsi
 }
 
 // Los poderes, con lo que les queda; el amigo, con lo que lleva recargado; y las personas rescatadas.
-void drawPowers(Canvas& canvas, const Session& session) {
+float drawPowers(Canvas& canvas, const Session& session) {
 	const Rgba veils[] = {{0.55f, 0.65f, 1.0f, 0.13f}, {0, 0, 0, 0}, {1.0f, 0.6f, 0.2f, 0.09f}, {0.8f, 0.15f, 1.0f, 0.11f}}; // en el orden de Power; las gafas ya lo ponen todo verde (kScreenFragment)
 	const ItemKind kinds[] = {ItemKind::Invisibility, ItemKind::NightVision, ItemKind::Suit, ItemKind::Strength};
 	static_assert(std::size(veils) == kPowerCount && std::size(kinds) == kPowerCount);
@@ -413,7 +413,7 @@ void drawPowers(Canvas& canvas, const Session& session) {
 		}
 		// En los últimos segundos parpadea, para avisar.
 		if (left > 4 || std::fmod(left, 0.5) > 0.2) {
-			canvas.fillRect({0, 0, canvas.width(), Canvas::kHeight}, veils[i]);
+			canvas.fillRect({0, 0, canvas.width(), canvas.height()}, veils[i]);
 		}
 		drawGauge(canvas, top, kinds[i], left / kPowerSeconds[i], kinds[i] == ItemKind::NightVision && !session.seesInDark());
 		top += 40;
@@ -433,7 +433,9 @@ void drawPowers(Canvas& canvas, const Session& session) {
 		canvas.fillRect({14, top, 150, 34}, palette::kPanel, 10);
 		drawItemIcon(canvas, 22, top + 17, ItemKind::Bystander, palette::kItems[static_cast<int>(ItemKind::Bystander)], 0.9f);
 		canvas.drawText(tr("{} of {}", session.safeCount(), count), 17, 66, top + 6, session.safeCount() < count ? palette::kRed : palette::kText);
+		top += 40;
 	}
+	return top;
 }
 
 void drawBossBar(Canvas& canvas, const Session& session) {
@@ -450,7 +452,6 @@ void drawBossBar(Canvas& canvas, const Session& session) {
 	canvas.fillRect({track.x, track.y, track.w * static_cast<float>(boss->health()) / static_cast<float>(boss->fullHealth()), track.h}, palette::kRed, 4);
 }
 
-// A dónde hay que ir ahora. En inglés, para tr.
 const char* nameGoal(const Session& session) {
 	return session.needsRescue() ? "person" : session.needsIdol() ? "idol" : "exit";
 }
@@ -498,15 +499,16 @@ void addGuards(std::vector<Label>& labels, const Session& session) {
 
 void drawLabels(Canvas& canvas, const Session& session, const Camera& camera, const std::vector<Label>& labels) {
 	constexpr float kSize = 15;
+	const ScreenSize screen = {canvas.width(), canvas.height()};
 	std::vector<std::string> texts;
 	std::vector<Mark> marks;
 	for (const Label& label : labels) {
 		char range[16];
 		std::snprintf(range, sizeof(range), " · %.1f", length(label.body - camera.eye));
 		texts.push_back(label.name + range);
-		marks.push_back(placeMark(camera, canvas.width(), label.body, std::max(104.0f, canvas.textWidth(texts.back(), kSize) + 20)));
+		marks.push_back(placeMark(camera, screen, label.body, std::max(104.0f, canvas.textWidth(texts.back(), kSize) + 20)));
 	}
-	spreadMarks(marks, canvas.width());
+	spreadMarks(marks, screen);
 	for (std::size_t i = 0; i < marks.size(); ++i) {
 		const Mark& mark = marks[i];
 		// Rellena de su color, si no hay nada en medio; si lo tapa una pared, solo las letras.
@@ -514,7 +516,7 @@ void drawLabels(Canvas& canvas, const Session& session, const Camera& camera, co
 		Rgba color = labels[i].color;
 		Rgba paper = isSeen ? color : palette::kPanel;
 		Rgba ink = isSeen ? palette::kDark : color;
-		if (session.weapon() && !labels[i].isEnemy && std::hypot(mark.x - canvas.width() / 2, mark.y - Canvas::kHeight / 2) < 70) {
+		if (session.weapon() && !labels[i].isEnemy && std::hypot(mark.x - canvas.width() / 2, mark.y - canvas.height() / 2) < 70) {
 			color.a = paper.a = ink.a = 0.25f; // que no tape a lo que se apunta
 		}
 		const Rect box = {mark.x - mark.width / 2, mark.y - kMarkHeight / 2, mark.width, kMarkHeight};
@@ -615,7 +617,7 @@ void drawKeyLights(Canvas& canvas, const Session& session, const std::vector<int
 		total += key.width + 8;
 	}
 	float x = (canvas.width() - total + 8) / 2;
-	const float y = Canvas::kHeight - 54;
+	const float y = canvas.height() - 54;
 	canvas.fillRect({x - 12, y - 8, total + 16, 52}, palette::kPanel, 12);
 	for (const Key& key : keys) {
 		const int passage = passageOf(maze, current, key.direction);
@@ -673,7 +675,7 @@ void drawTools(Canvas& canvas, const Session& session, WallView view, const std:
 	const float step = size + 5;
 	const float width = static_cast<float>(count) * step + 7;
 	const float left = canvas.width() - 14 - width;
-	const float top = Canvas::kHeight - 66;
+	const float top = canvas.height() - 66;
 	canvas.fillRect({left, top, width, 60}, palette::kPanel, 12);
 	const bool isOn[] = {session.isFlashlightOn(), false, session.isHintVisible(), false, session.isMaskOn(), session.seesInDark()};
 	for (int place = 0; place < count; ++place) {
@@ -791,7 +793,7 @@ void drawWeapons(Canvas& canvas, const Session& session, const std::array<std::s
 	}
 	const auto columns = static_cast<float>((others + rows - 1) / rows);
 	const float room = others > 0 ? std::min(kSlot, kSpare / columns - 5) : 0;
-	const float top = Canvas::kHeight - 66;
+	const float top = canvas.height() - 66;
 	canvas.fillRect({14, top, kSlot + columns * (room + 5) + 12, 60}, palette::kPanel, 12);
 	float left = 20;
 	int place = 0; // de las que no lleva en la mano
@@ -852,7 +854,7 @@ void drawNotice(Canvas& canvas, const std::string& text, float y, float opacity)
 
 void drawReplayBar(Canvas& canvas, const ReplayStatus& status) {
 	const float width = std::min(720.0f, canvas.width() - 360); // a los lados están las armas y, enfrente, nada
-	const Rect panel = {(canvas.width() - width) / 2, Canvas::kHeight - 78, width, 72};
+	const Rect panel = {(canvas.width() - width) / 2, canvas.height() - 78, width, 72};
 	canvas.fillRect(panel, palette::kPanel, 12);
 	// Parada, dos barras; en marcha, el punto rojo de los vídeos.
 	const float middle = panel.y + 21;

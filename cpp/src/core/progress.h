@@ -20,11 +20,17 @@ namespace meshmaze {
 enum class WallView { Mesh, Solid, Doom };
 inline constexpr int kWallViewCount = 3;
 
+enum class TextSize { Normal, Large, VeryLarge };
+inline constexpr int kTextSizeCount = 3;
+double scaleOf(TextSize size); // cuántas veces más grande que lo normal
+
 struct Settings {
 	int volume = 7;		  // de todo el sonido, de 0 a 10
 	int music = 5;		  // de 0 a 10; 0, sin música
+	int effects = 10;	  // lo que no es música ni voces, de 0 a 10
+	int voices = 10;	  // las de las personas, de 0 a 10; lo que dicen sale escrito siempre
+	bool soundCaptions = false; // escribir también lo demás que suena, con una flecha hacia donde está (caption.h)
 	MusicStyle musicStyle = MusicStyle::Heavy;
-	bool voices = true;	  // las de las personas; lo que dicen sale escrito siempre
 	int mouseSpeed = 5;	  // de 1 a 10
 	bool invertMouse = false;
 	bool fullscreen = false;
@@ -37,6 +43,7 @@ struct Settings {
 	bool cellGrid = false; // en las paredes, el borde de cada celda; si no, solo el de las esquinas. En la malla sale siempre
 	bool reflections = true; // en los espejos y los charcos; cada uno es dibujar el laberinto otra vez
 	Language language = Language::English;
+	TextSize textSize = TextSize::Normal; // lo grande que es el marcador, con sus letras, y las opciones de los menús
 	bool is3dMap = false; // el mapa, entero y en 3D; si no, por plantas
 	bool showGhost = true; // ver por dónde iba la mejor partida (ghost.h)
 	// Los gráficos.
@@ -57,6 +64,8 @@ struct Settings {
 	// Con qué se maneja.
 	Controls controls = {};
 	bool swapSticks = false; // en el mando, andar con la palanca derecha y mirar con la izquierda
+	bool crouchToggle = false; // agacharse con una pulsación y levantarse con otra; si no, mientras se tenga la tecla apretada
+	bool aimToggle = false;	   // y lo mismo al mirar de cerca o por la mira
 	bool levelMusic = true;	 // si un nivel pide una música, o silencio, hacerle caso; si no, siempre la del estilo elegido
 };
 // Lo que se puede elegir de lo que no vale cualquier número.

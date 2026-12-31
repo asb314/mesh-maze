@@ -14,11 +14,11 @@ constexpr float kWide = 1280; // 16:9
 constexpr float kLabel = 110;
 
 // Alguien a esa distancia, tantos grados a la derecha de adonde se mira, y tantas celdas más arriba.
-Mark markAt(double degrees, double range = 3, double higher = 0, double pitch = 0, float width = kWide) {
+Mark markAt(double degrees, double range = 3, double higher = 0, double pitch = 0, float width = kWide, float height = 720) {
 	const double angle = degrees * std::numbers::pi / 180;
 	const Camera camera = {.eye = {5, 0.5, 5}, .look = {0.7, pitch}};
 	const Vec3 body = camera.eye + Vec3{range * std::sin(0.7 + angle), higher, -range * std::cos(0.7 + angle)};
-	return placeMark(camera, width, body, kLabel);
+	return placeMark(camera, {width, height}, body, kLabel);
 }
 
 } // namespace
@@ -81,12 +81,28 @@ TEST_CASE("Ninguna etiqueta se sale de la pantalla, y al girar no da saltos") {
 	}
 }
 
+TEST_CASE("Con la letra grande, la pantalla mide menos y las etiquetas siguen dentro, señalando lo mismo") {
+	constexpr float kZoom = 1.3f;
+	for (double degrees = -180; degrees < 180; degrees += 5) {
+		CAPTURE(degrees);
+		const Mark usual = markAt(degrees);
+		const Mark zoomed = markAt(degrees, 3, 0, 0, kWide / kZoom, 720 / kZoom);
+		CHECK(zoomed.isAhead == usual.isAhead);
+		CHECK(zoomed.aimX == doctest::Approx(usual.aimX));
+		CHECK(zoomed.x >= kLabel / 2);
+		CHECK(zoomed.x <= kWide / kZoom - kLabel / 2);
+		CHECK(zoomed.y >= 100);
+		CHECK(zoomed.y <= 720 / kZoom - 100);
+	}
+	CHECK(markAt(10, 3, 0, 0, kWide / kZoom, 720 / kZoom).x * kZoom == doctest::Approx(markAt(10).x));
+}
+
 TEST_CASE("Las etiquetas no se tapan unas a otras") {
 	for (double degrees = -180; degrees < 180; degrees += 5) {
 		CAPTURE(degrees);
 		std::vector<Mark> marks = {markAt(degrees), markAt(degrees + 2, 4), markAt(degrees + 4, 5)};
 		const Mark first = marks[0];
-		spreadMarks(marks, 960);
+		spreadMarks(marks, {960});
 		CHECK(marks[0].x == first.x);
 		CHECK(marks[0].y == first.y);
 	}
@@ -94,7 +110,7 @@ TEST_CASE("Las etiquetas no se tapan unas a otras") {
 		for (double degrees = -180; degrees < 180; degrees += 5) {
 			CAPTURE(degrees);
 			std::vector<Mark> marks = {markAt(degrees, 3, 0, 0, width), markAt(degrees + 2, 4, 0, 0, width), markAt(degrees + 4, 5, 0, 0, width)};
-			spreadMarks(marks, width);
+			spreadMarks(marks, {width});
 			for (std::size_t i = 0; i < marks.size(); ++i) {
 				CHECK(marks[i].y >= 100);
 				CHECK(marks[i].y <= 620);

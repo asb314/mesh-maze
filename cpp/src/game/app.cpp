@@ -13,6 +13,7 @@
 #include "core/pilot.h"
 #include "core/raised_floor.h"
 #include "core/stair.h"
+#include "game/caption_view.h"
 #include "game/hud.h"
 #include "game/versus_hud.h"
 #include "view/palette.h"
@@ -92,9 +93,8 @@ App::App(SDL_Window* window, ImageLoader images, const std::string& savePath, co
 // Lleva los ajustes a los textos, a la ventana y al sonido.
 void App::applySettings() {
 	setLanguage(m_progress.settings.language);
-	m_sounds.setVolume(m_progress.settings.volume);
-	m_sounds.setMusicVolume(m_progress.settings.music);
-	applyMusic();
+	applySound();
+	m_menu.setTextScale(static_cast<float>(scaleOf(m_progress.settings.textSize)));
 	m_gamepad.swapSticks(m_progress.settings.swapSticks);
 	applyGraphics();
 }
@@ -267,6 +267,7 @@ void App::prepareSession(const Blueprint& blueprint, int players, int me, const 
 	listenAnew();
 	m_turn = {};
 	m_zoom = 0;
+	standUp();
 	m_pending = 0;
 	openScreen(Screen::Playing);
 }
@@ -276,6 +277,7 @@ void App::listenAnew() {
 	m_talk = {};
 	m_cries.emplace(*m_session);
 	m_things.emplace(*m_session);
+	m_captions.clear();
 	m_downfall.stop();
 	m_downfallAge = m_session->player(m_session->watched()).downfall.age;
 	m_fallsSeen = 0;
@@ -782,13 +784,13 @@ void App::playEvents(double seconds) {
 			m_notices.showBrokenArmor();
 			break;
 		case GameEvent::FriendJoined:
-			if (!m_progress.settings.voices) {
+			if (m_progress.settings.voices == 0) {
 				m_sounds.play(Sound::Friend); // ya que no habla, silba
 			}
 			m_notices.showItem(ItemKind::Friend);
 			break;
 		case GameEvent::SurvivorJoined:
-			if (!m_progress.settings.voices) {
+			if (m_progress.settings.voices == 0) {
 				m_sounds.play(Sound::Friend);
 			}
 			m_notices.showItem(ItemKind::Survivor);
@@ -882,6 +884,7 @@ void App::playVersus() {
 		}
 		if (const Hearing hearing = hearPoint(*m_session, m_session->layout(), player.position, kStepsRange); !isSilent(hearing)) {
 			m_sounds.play(Sound::Step, hearing);
+			hear(tr("Steps"), hearing);
 		}
 	}
 }
@@ -897,22 +900,29 @@ void App::closeMap() {
 void App::playRecordings(const std::vector<GameEvent>& events, double seconds) {
 	if (const std::optional<Speech> speech = m_talk.listen(*m_session, events, seconds)) {
 		m_notices.showSpeech(speech->phrase);
-		if (m_progress.settings.voices) {
+		if (m_progress.settings.voices > 0) { // sin ellas, tampoco se baja la música
 			m_sounds.playRecording(phraseFile(speech->phrase), speech->hearing, true);
 		}
+		hear(tr("A voice"), speech->hearing); // lo que dice ya sale escrito; esto, por dónde
 	}
 	for (const HeardCry& cry : m_cries->listen(*m_session, seconds)) {
 		m_sounds.playRecording(cryFile(cry.beast, cry.cry), cry.hearing);
+		hear(captionOf(cry.beast, cry.cry), cry.hearing);
 	}
 	for (const HeardThing& thing : m_things->listen(*m_session, events)) {
 		m_sounds.playRecording(thingFile(thing.sound), thing.hearing);
+		hear(captionOf(thing.sound), thing.hearing);
 	}
 	if (std::find(events.begin(), events.end(), GameEvent::BystanderKilled) != events.end()) {
 		const std::vector<Bystander>& people = m_session->bystanders();
 		const auto last = std::min_element(people.begin(), people.end(), [](const Bystander& one, const Bystander& other) { // la que acaba de caer
 			return std::pair(one.isAlive(), one.secondsDead()) < std::pair(other.isAlive(), other.secondsDead());
 		});
-		m_sounds.playRecording("bystander_death", hearPoint(*m_session, m_session->layout(), last->position(), kScreamRange));
+		const Hearing scream = hearPoint(*m_session, m_session->layout(), last->position(), kScreamRange);
+		m_sounds.playRecording("bystander_death", scream);
+		if (!isSilent(scream)) {
+			hear(tr("A scream"), scream);
+		}
 	}
 	// Lo que suena junto al jugador, y sus quejas.
 	const auto has = [&](std::initializer_list<GameEvent> wanted) {
@@ -1014,8 +1024,51 @@ void App::updateAmbience() {
 		ambience.isUnderwater = m_session->isInWater();
 		ambience.isDizzy = m_session->dizziness() > 0.3;
 		ambience.echo = ambience.isUnderwater ? 0 : measureEcho(*m_session);
+		writeAmbience(ambience);
 	}
 	m_sounds.updateAmbience(ambience);
+}
+
+// Apunta algo que acaba de sonar, si se ha pedido que salga escrito.
+void App::hear(const std::string& text, const Hearing& hearing) {
+	if (m_progress.settings.soundCaptions) {
+		m_captions.hear(text, hearing);
+	}
+}
+
+// Lo que no para de sonar. El ambiente de toda una zona, no: ocuparía una línea todo el rato, y no viene de ningún sitio.
+void App::writeAmbience(const Ambience& ambience) {
+	if (!m_progress.settings.soundCaptions) {
+		return;
+	}
+	m_captions.hearSteady(ambience.isChased ? tr("Quick hum: they are after you") : tr("Hum of guards"), ambience.guards);
+	m_captions.hearSteady(tr("Song: {}", tr(nameGoal(*m_session))), ambience.exit);
+	m_captions.hearSteady(tr("Fire crackles"), ambience.fire);
+	m_captions.hearSteady(tr("Toxic water bubbles"), ambience.toxic);
+	m_captions.hearSteady(tr("Gas hisses"), ambience.gas);
+	m_captions.hearSteady(tr("A fountain"), ambience.fountain);
+	m_captions.hearSteady(tr("Water runs"), ambience.current);
+	m_captions.hearSteady(tr("A lamp buzzes"), ambience.lamps);
+	m_captions.hearSteady(tr("A cable sparks"), ambience.cables.hearing);
+	for (std::size_t noise = 0; noise < ambience.noises.size(); ++noise) {
+		if (const Hearing& hearing = ambience.noises[noise]; length(hearing.way) > 0) {
+			m_captions.hearSteady(nameNoise(static_cast<Noise>(noise)), hearing);
+		}
+	}
+}
+
+void App::updateCaptions(double seconds) {
+	if (!isStill()) {
+		m_captions.update(seconds);
+	}
+}
+
+// Lo que se ha oído, escrito, con la primera línea en ese punto.
+void App::drawHeard(float left, float top) {
+	if (m_progress.settings.soundCaptions) {
+		const Look& look = m_session->look();
+		drawCaptions(m_canvas, m_captions, basisOf({look.yaw, m_session->hasGravity() ? 0 : look.pitch}), left, top);
+	}
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1321,6 +1374,12 @@ void App::start(Action action) {
 	case Action::Weapon:
 		changeWeapon();
 		break;
+	case Action::Down:
+		m_staysCrouched = m_progress.settings.crouchToggle && isInControl() && m_session->canCrouch() && !m_staysCrouched;
+		break;
+	case Action::Zoom:
+		m_staysAiming = m_progress.settings.aimToggle && isInControl() && !m_staysAiming;
+		break;
 	default:
 		break;
 	}
@@ -1433,6 +1492,7 @@ void App::goBack() {
 		break;
 	case Screen::Cheats:
 	case Screen::Graphics:
+	case Screen::Sound:
 	case Screen::Controls:
 		openScreen(Screen::Options);
 		break;
@@ -1660,8 +1720,23 @@ PlayerInput App::readInput() const {
 	input.forward = std::clamp(input.forward - stick.y, -1.0, 1.0);
 	input.right = std::clamp(input.right + stick.x, -1.0, 1.0);
 	input.fire = m_isFirePending || isDoing(m_held, m_progress.settings.controls, Action::Fire);
-	input.aim = isDoing(m_held, m_progress.settings.controls, Action::Zoom);
+	input.aim = wantsToAim();
+	if (m_progress.settings.crouchToggle && m_session->canCrouch()) {
+		input.down = m_staysCrouched;
+	}
 	return input;
+}
+
+// Mirar de cerca o por la mira: mientras se tenga la tecla apretada o, si se ha elegido así, de una pulsación a la siguiente.
+bool App::wantsToAim() const {
+	const Settings& settings = m_progress.settings;
+	return settings.aimToggle ? m_staysAiming : isDoing(m_held, settings.controls, Action::Zoom);
+}
+
+// Deja lo que se hubiera quedado puesto con una sola pulsación.
+void App::standUp() {
+	m_staysCrouched = false;
+	m_staysAiming = false;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1676,6 +1751,7 @@ void App::update(double seconds) {
 	m_time += seconds;
 	m_screenTime += seconds;
 	updateCompany(seconds);
+	updateCaptions(seconds);
 	updateAmbience();
 	updateSign(seconds);
 	updateWound(seconds);
@@ -1698,7 +1774,7 @@ void App::play(double seconds) {
 		return;
 	}
 	// En una grabación, también cuando miraba de cerca quien jugaba.
-	const bool isClosing = m_screen == Screen::Playing && (isDoing(m_held, m_progress.settings.controls, Action::Zoom) || (m_replay && m_session->isAiming()));
+	const bool isClosing = m_screen == Screen::Playing && (wantsToAim() || (m_replay && m_session->isAiming()));
 	m_zoom = std::clamp(m_zoom + (isClosing ? 1 : -1) * seconds / kZoomSeconds, 0.0, 1.0);
 
 	if (m_replay) {
@@ -1719,6 +1795,11 @@ void App::play(double seconds) {
 	}
 	if (!isFalling) {
 		m_notices.update(seconds, *m_session);
+	}
+
+	// Agachado con una sola pulsación, se levanta al saltar, y también donde esa tecla sirve para bajar.
+	if (!m_session->canCrouch() || isDoing(m_held, m_progress.settings.controls, Action::Up)) {
+		m_staysCrouched = false;
 	}
 
 	// Se dan todos los pasos de 1/120 s que caben en el tiempo pasado; el resto queda para luego.
@@ -1785,9 +1866,14 @@ void App::drawGame(int width, int height) {
 	const Camera camera = drawWorld(width, height, hint);
 	glViewport(0, m_frame.band, width, height);
 	m_canvas.begin(width, height);
+	if (!isMenuScreen()) {
+		// Con la letra grande crece el marcador entero, hasta donde quepa: en menos ancho que ese, lo de abajo se taparía.
+		constexpr float kNarrowest = 960;
+		m_canvas.setZoom(std::clamp(m_canvas.width() / kNarrowest, 1.0f, static_cast<float>(scaleOf(m_progress.settings.textSize))));
+	}
 	if (m_screen == Screen::Playing) {
 		if (m_downfall.isActive()) {
-			m_canvas.fillRect({0, 0, m_canvas.width(), Canvas::kHeight}, {0.8f, 0.05f, 0.03f, static_cast<float>(0.4 * m_downfall.flash())});
+			m_canvas.fillRect({0, 0, m_canvas.width(), m_canvas.height()}, {0.8f, 0.05f, 0.03f, static_cast<float>(0.4 * m_downfall.flash())});
 			if (m_replay && !m_video) {
 				drawReplayBar();
 			}
@@ -1801,7 +1887,7 @@ void App::drawGame(int width, int height) {
 		drawMap(hint);
 	} else if (m_screen == Screen::Review) {
 		const char* legend = tr("The whole maze; your route, in green · {look}: turn · {select}: back");
-		drawNotice(m_canvas, nameControls(legend), 660);
+		drawNotice(m_canvas, nameControls(legend), m_canvas.height() - 60);
 	} else {
 		drawScreen();
 	}
@@ -1913,6 +1999,9 @@ void App::drawScope() {
 	m_scope.draw(m_canvas, static_cast<float>(m_zoom), static_cast<float>(kick * kick), color);
 }
 
+// Lo que se escribe de lo que suena empieza a esta distancia de abajo: así, por muchas líneas que haya, no llega a los avisos.
+constexpr float kHeardRoom = 430;
+
 // Lo que se ve encima del laberinto mientras se juega.
 void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 	drawScope();
@@ -1920,7 +2009,7 @@ void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 	drawJumpFlash(m_canvas, *m_session, m_progress.settings.softFlashes);
 	drawHeat(m_canvas, *m_session);
 	drawAir(m_canvas, *m_session);
-	drawPowers(m_canvas, *m_session);
+	const float underPowers = drawPowers(m_canvas, *m_session);
 	drawBossBar(m_canvas, *m_session);
 	drawEscapeAlarm(m_canvas, *m_session);
 	drawStatus(m_canvas, *m_session, sessionTitle());
@@ -1947,6 +2036,7 @@ void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 		drawTools(m_canvas, *m_session, m_progress.settings.view, toolLabels(controlNames()));
 	}
 	drawWeapons(m_canvas, *m_session, weaponLabels(controlNames()), camera);
+	drawHeard(14, std::max(underPowers + 4, m_canvas.height() - kHeardRoom));
 	drawNotices();
 }
 
@@ -1970,8 +2060,9 @@ void App::drawMap(const std::vector<int>& hint) {
 	if (m_replay) {
 		drawReplayBar();
 	} else {
-		drawNotice(m_canvas, nameControls(legend), 660);
+		drawNotice(m_canvas, nameControls(legend), m_canvas.height() - 60);
 	}
+	drawHeard(isInControl() ? FloorMap::marginOf(m_session->maze()) : 14, m_canvas.height() - kHeardRoom);
 	if (isInControl()) {
 		drawNotices();
 	} else {
@@ -1990,10 +2081,14 @@ void App::updateSign(double seconds) {
 	m_signShare = std::clamp(m_signShare + (ahead && *ahead == *m_sign ? 1 : -1) * seconds / kFade, 0.0, 1.0);
 }
 
+// ¿Está la partida en pausa, o la grabación parada?
+bool App::isStill() const {
+	return (isMenuScreen() && !isInCompany()) || (m_replay && (m_isReplayPaused || m_replay->isOver()));
+}
+
 // Con un solo corazón: la sangre de los bordes, y su latido.
 void App::updateWound(double seconds) {
-	const bool isStill = (isMenuScreen() && !isInCompany()) || (m_replay && (m_isReplayPaused || m_replay->isOver()));
-	if (!m_session || isStill) {
+	if (!m_session || isStill()) {
 		return;
 	}
 	if (m_wound.update(m_progress.settings.lowHealthBlood && m_session->isBadlyWounded(), seconds)) {
@@ -2008,6 +2103,7 @@ void App::startDownfall() {
 	const Downfall& downfall = m_session->player(m_session->watched()).downfall;
 	m_downfall.start(m_lastScene, downfall, m_session->isVersus() ? kVersusSeconds : kSeconds, m_progress.settings.lowHealthBlood);
 	m_isFirePending = false;
+	standUp();
 }
 
 // Avanza la caída. Devuelve si aún dura.
@@ -2021,7 +2117,7 @@ bool App::updateDownfall(double seconds) {
 void App::drawNotices() {
 	const std::string& tip = m_session->blueprint().tip;
 	const bool isOurs = m_origin == Origin::Campaign || m_origin == Origin::Horde || m_replay || isInCompany(); // los de los niveles propios, tal como estén escritos
-	float bottom = 640; // hasta dónde pueden llegar los avisos: van encima de lo que se esté leyendo
+	float bottom = m_canvas.height() - 80; // hasta dónde pueden llegar los avisos: van encima de lo que se esté leyendo
 	if (const Trigger* const message = m_session->message()) { // tapa el cartel que se estuviera leyendo
 		constexpr double kFade = 0.3;
 		const std::string& text = message->plan.text;
@@ -2037,7 +2133,7 @@ void App::drawNotices() {
 	}
 	constexpr double kPatience = 0.6; // segundos: un tropiezo de la red no merece un aviso
 	if (isInCompany() && m_company->game()->waited() > kPatience) {
-		drawNotice(m_canvas, tr("Waiting for {}...", nameInGame(std::max(0, m_company->game()->missing()))), 320);
+		drawNotice(m_canvas, tr("Waiting for {}...", nameInGame(std::max(0, m_company->game()->missing()))), 0.44f * m_canvas.height());
 	}
 }
 
@@ -2068,7 +2164,7 @@ std::string App::describe() const {
 		text += " nivel=" + std::to_string(m_levelIndex + 1) + " celda=" + std::to_string(m_session->currentCell()) +
 				" cristales=" + std::to_string(m_session->takenCount()) + " tiempo=" + formatTime(m_session->seconds(), true) +
 				" llaves=" + std::to_string(countKeys(*m_session)) + " atrapado=" + std::to_string(m_session->timesCaught()) + " estrellas=" + std::to_string(m_session->stars()) + " medallas=" + std::to_string(m_session->medals()) +
-				(m_session->hasCheated() ? " trucos" : "") + (m_session->isFlashlightOn() ? " linterna" : "") + (m_session->hasMask() ? m_session->isMaskOn() ? " careta-puesta" : " careta" : "") + (m_session->isHidden() ? " escondido" : "") +
+				(m_session->hasCheated() ? " trucos" : "") + (m_session->isFlashlightOn() ? " linterna" : "") + (m_session->hasMask() ? m_session->isMaskOn() ? " careta-puesta" : " careta" : "") + (m_session->isHidden() ? " escondido" : "") + (m_session->isCrouched() ? " agachado" : "") + (m_session->isAiming() ? " apuntando" : "") +
 				(m_session->hasHearts() ? " corazones=" + std::to_string(m_session->hearts()) + " encima=" + std::to_string(m_session->clingingCount()) : "") +
 				(m_session->weapon() ? " arma=" + std::to_string(static_cast<int>(*m_session->weapon()) + 1) + " balas=" + std::to_string(m_session->ammoOf(Weapon::Pistol)) + "/" + std::to_string(m_session->ammoOf(Weapon::Shotgun)) + " caidos=" + std::to_string(m_session->killCount()) : "") +
 				" giro=" + std::to_string(std::lround(m_session->look().yaw * 180 / std::numbers::pi)) + " visto=" + std::to_string(countKnown(*m_session)) + "/" + std::to_string(m_session->maze().cellCount());

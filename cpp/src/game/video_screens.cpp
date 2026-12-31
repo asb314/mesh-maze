@@ -92,6 +92,7 @@ void App::advanceVideo() {
 bool App::addVideoFrame() {
 	m_time += kFrameSeconds;
 	m_screenTime += kFrameSeconds;
+	updateCaptions(kFrameSeconds);
 	updateAmbience();
 	updateSign(kFrameSeconds);
 	updateWound(kFrameSeconds);

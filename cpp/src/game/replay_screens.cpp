@@ -154,7 +154,7 @@ bool App::handleReplayKey(SDL_Scancode key) {
 
 void App::drawReplayBar() {
 	if (m_isReplayBroken) {
-		drawNotice(m_canvas, tr("This recording is from another version of the game: it can't go on from here"), 560);
+		drawNotice(m_canvas, tr("This recording is from another version of the game: it can't go on from here"), m_canvas.height() - 160);
 	}
 	const char* keys = m_replay->isOver() ? tr("{stop}: again · ← →: 10 seconds · ↑ ↓: speed · {map}: map · {pause}: exit")
 										  : tr("{stop}: pause · ← →: 10 seconds · ↑ ↓: speed · {map}: map · {pause}: exit");

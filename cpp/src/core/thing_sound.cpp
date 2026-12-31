@@ -88,7 +88,7 @@ std::vector<HeardThing> ThingListener::listen(const Session& session, const std:
 			const Lock& lock = session.locks()[i];
 			const Hearing hearing = hearPoint(session, session.layout(), centerOfPanel(session, lock.cell, lock.direction), kDoorRange);
 			// Con una palanca se abre desde lejos: algo se tiene que oír, para saber que ha funcionado.
-			add(lock.isOpen ? ThingSound::GateOpen : ThingSound::GateClose, {std::max(hearing.left, 0.3), std::max(hearing.right, 0.3)});
+			add(lock.isOpen ? ThingSound::GateOpen : ThingSound::GateClose, {std::max(hearing.left, 0.3), std::max(hearing.right, 0.3), hearing.way});
 		}
 	}
 	for (std::size_t i = 0; i < before.movingLifts.size(); ++i) {

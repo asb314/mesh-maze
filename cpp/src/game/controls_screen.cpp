@@ -27,16 +27,20 @@ void App::buildControlsMenu() {
 	const auto change = [this](auto apply) {
 		return [this, apply] {
 			apply(m_progress.settings);
+			standUp();
 			applySettings();
 			save();
 			buildMenu();
 		};
 	};
+	const Settings& now = m_progress.settings;
+	items.push_back({now.crouchToggle ? tr("Crouch: one press") : tr("Crouch: hold"), change([](Settings& settings) { settings.crouchToggle = !settings.crouchToggle; })});
+	items.push_back({now.aimToggle ? tr("Look closer: one press") : tr("Look closer: hold"), change([](Settings& settings) { settings.aimToggle = !settings.aimToggle; })});
 	items.push_back({tr("Usual controls"), change([](Settings& settings) {
 						 settings.controls = {};
-						 settings.swapSticks = false;
+						 settings.swapSticks = settings.crouchToggle = settings.aimToggle = false;
 					 })});
-	items.push_back({m_progress.settings.swapSticks ? tr("Swapped sticks: yes") : tr("Swapped sticks: no"), change([](Settings& settings) { settings.swapSticks = !settings.swapSticks; })});
+	items.push_back({now.swapSticks ? tr("Swapped sticks: yes") : tr("Swapped sticks: no"), change([](Settings& settings) { settings.swapSticks = !settings.swapSticks; })});
 	items.push_back({tr("Back"), [this] { goBack(); }});
 	m_menu.setItems(items, 2);
 }
@@ -78,9 +82,13 @@ void App::drawControls() {
 		m_canvas.drawText(nameAction(static_cast<Action>(i)), kSize, keys - 18, y + 1, isHere ? palette::kGold : palette::kText, Align::Right);
 	}
 	const float bottom = kTop + kStep * kActionCount + 8;
-	m_menu.place(2 * kActionCount, {middle - 260 - kGap / 2, bottom, 260, 34});
-	m_menu.place(2 * kActionCount + 1, {middle + kGap / 2, bottom, 260, 34});
-	m_menu.place(2 * kActionCount + 2, {middle - 120, bottom + 42, 240, 34});
+	constexpr float kWide = 300;
+	constexpr float kThird = 250;
+	m_menu.place(2 * kActionCount, {middle - kWide - kGap / 2, bottom, kWide, 34});
+	m_menu.place(2 * kActionCount + 1, {middle + kGap / 2, bottom, kWide, 34});
+	for (int i = 0; i < 3; ++i) {
+		m_menu.place(2 * kActionCount + 2 + i, {middle - 1.5f * kThird - kGap + static_cast<float>(i) * (kThird + kGap), bottom + 42, kThird, 34});
+	}
 	m_menu.drawRows(m_canvas);
 }
 

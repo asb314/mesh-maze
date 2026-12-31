@@ -90,6 +90,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `talk.h` | `Talk`: qué dicen el amigo, los exploradores, las personas atrapadas y las inocentes, y cuándo. Mira la partida desde fuera |
 | `cry.h` | `CryListener`: qué monstruo grita y por dónde se le oye; también mira desde fuera |
 | `thing_sound.h` | `ThingListener`: lo mismo con las puertas, los ascensores, las paredes que se mueven, los lanzaclavos, las prensas, los golpes, lo que se rompe (también las cámaras) y lo que explota |
+| `caption.h` | lo que suena, escrito: cómo se llama cada sonido (`captionOf`), cuáles hay en la pantalla (`CaptionBoard`) y hacia dónde va su flecha (`bearingOf`) |
 | `lift.h` | `Lift`: un ascensor durante la partida, cómo lleva a quien va encima (`stepLift`), dónde caben y cómo se reparten solos (`placeLifts`) |
 | `escape.h` | la huida con el ídolo: cuánto tiempo se da y dónde se pone (`placeIdol`). La cuenta atrás la lleva `Session::stepEscape` |
 | `power.h` | `Power`: los poderes que duran un rato, cuánto duran y cómo se reparten solos (`placePowers`); y lo que ayuda a aguantar (botiquín, corazón extra, armadura, traje y fuerza): cómo se reparte (`placeSupplies`), dónde van las botellas (`placeBottles`), las granadas y las bombas de humo (`placeGrenades`) y qué guardan las cajas y las vasijas (`surpriseIn`) |
@@ -130,11 +131,11 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `sign.h` | los carteles que se leen al ponerse delante (`SignPlan`): dónde caben (`fitsSign`) y cuál se está leyendo (`findSignAhead`) |
 | `trigger.h` | los disparadores: cuándo salta cada uno (`Cause`), qué pasa (`Effect`), dónde (`TriggerPlan`) y cómo va en la partida (`Trigger`). Los hacen saltar `fire` y `stepTriggers`, de `Session`. También las paredes que se cierran con uno (`Shutter`), que mueve `moveShutters`, y las celdas a las que les cambia la luz (`listRelit`), que cambia `switchLights` |
 | `flood.h` | el agua que sube o que baja con un disparador: a qué celdas llega (`listFlood`), cuáles se vacían (`listDrain`), cuánto ha subido o bajado en cada planta (`riseAt`) y si ya hay que nadar (`waterAfter`). La lleva `stepFloods`, de `Session`, que guarda en `now()` el plano con el agua de ese momento |
-| `hearing.h` | con qué fuerza llegan a cada oído los vigilantes, la salida, el suelo que quema, el agua tóxica, el gas, las fuentes, las lámparas, los cables rotos y los sonidos del nivel (`hearNoises`), y cuánto eco hay |
+| `hearing.h` | con qué fuerza llegan a cada oído los vigilantes, la salida, el suelo que quema, el agua tóxica, el gas, las fuentes, las lámparas, los cables rotos y los sonidos del nivel (`hearNoises`), por dónde vienen (`Hearing::way`) y cuánto eco hay |
 | `score.h` | los puntos de una partida (`pointsOf`) y `ScoreTable`: los diez mejores de cada laberinto, con su nombre |
 | `controls.h` | con qué tecla y con qué botón del mando se hace cada cosa (`Action`): las de siempre, las elegidas, y las fijas que también valen mientras no se elijan para otra cosa. Cada una se llama como en SDL (`Left Shift`, `Mouse left`, `Pad a`) |
 | `letters.h` | lo que se escribe con el teclado: limpiar un nombre (`cleanName`) y borrar la última letra |
-| `progress.h` | `Progress`: lo que se guarda entre partidas. Las estrellas, las medallas y los tiempos de la campaña, por dificultad (`recordIdOf`), y qué niveles ocultos se han encontrado (`isListed`). También los ajustes (`Settings`), y la calidad de los gráficos (`Quality`), que cambia varios de una vez |
+| `progress.h` | `Progress`: lo que se guarda entre partidas. Las estrellas, las medallas y los tiempos de la campaña, por dificultad (`recordIdOf`), y qué niveles ocultos se han encontrado (`isListed`). También los ajustes (`Settings`), con el tamaño del texto (`TextSize`), y la calidad de los gráficos (`Quality`), que cambia varios de una vez |
 
 ## net: jugar en red
 
@@ -155,9 +156,9 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | Fichero | Qué hay |
 |---|---|
 | `program.h` | `Program`: un programa con ventana, lo que hace con lo que se pulsa y lo que dibuja; y `runProgram`, que abre la ventana y lleva el bucle principal o, para probar, un guion |
-| `canvas.h` | `Canvas`: rectángulos, puntas de flecha y texto en 2D, para menús y marcador |
+| `canvas.h` | `Canvas`: rectángulos, puntas de flecha y texto en 2D, para menús y marcador. Con `setZoom` se ve todo más grande, y la pantalla mide menos (`width`, `height`) |
 | `canvas_shaders.h` | sus programas de la tarjeta gráfica |
-| `menu.h` | `Menu`: lista de opciones con teclado y ratón |
+| `menu.h` | `Menu`: lista de opciones con teclado y ratón, con la letra tan grande como se pida y quepa |
 | `theme.h` | los colores de los menús |
 | `gl.h` | carga de OpenGL, `ShaderProgram`, `VertexList` y `OffscreenCanvas`, para dibujar fuera de la ventana |
 | `window_frame.h` | `WindowFrame`: el trozo de la ventana en el que se dibuja, y pasar de un punto suyo a las unidades de `Canvas` |
@@ -239,6 +240,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `screens.cpp` | los menús de `App` |
 | `controls_screen.cpp` | Opciones, Controles, en `App`: elegir con qué se hace cada cosa |
 | `graphics_screen.cpp` | Opciones, Gráficos, en `App`: la calidad, la ventana, la resolución, los fotogramas por segundo... |
+| `sound_screen.cpp` | Opciones, Sonido, en `App`: los cuatro volúmenes, la música y los sonidos escritos |
 | `level_screens.cpp` | «Mis niveles», en `App`: la lista, la ficha de cada uno, copiarlo y pegarlo como texto, y mirar los que llegan de fuera antes de guardarlos (`receiveLevel`) |
 | `replay_screens.cpp` | las grabaciones, en `App`: guardarlas, la lista y verlas |
 | `video_screens.cpp` | hacer un vídeo de una grabación, en `App`: jugarla otra vez sin mirar el reloj y enseñar por dónde va. Lo que hace falta mientras tanto está en `VideoMaking` (`game/video_making.h`) |
@@ -254,6 +256,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | `pack_library.h` | `PackLibrary`: los paquetes de esa misma carpeta, que son sus «.zip». Al mirar otra vez, los que no han cambiado no se vuelven a leer |
 | `recording_library.h` | `RecordingLibrary`: una carpeta de partidas, la de «Grabaciones» o la de las guardadas |
 | `hud.h` | marcador, teclas encendidas, barra de herramientas, armas y mira, y las etiquetas que señalan (`drawLabels`): la salida y los vigilantes, solo si se piden en las opciones, y las demás personas |
+| `caption_view.h` | los sonidos escritos, con su flecha (`drawCaptions`) |
 | `mask_view.h` | `MaskView`: lo que tapa la careta antigás, vista desde dentro |
 | `scope_view.h` | `ScopeView`: la mira telescópica del rifle, con su cruz |
 | `downfall_view.h` | `DownfallView`: lo que ve quien acaba de morir: lo último que se dibujó, desde el suelo. A solas, la partida espera mientras tanto (`App::updateDownfall`) |

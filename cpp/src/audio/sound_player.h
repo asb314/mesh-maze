@@ -57,6 +57,8 @@ public:
 	void setVolume(int volume); // de todo, de 0 a 10
 	void setMuted(bool isMuted); // sin cambiar el volumen elegido
 	void setMusicVolume(int volume);
+	void setEffectsVolume(int volume); // de lo que no es música ni voces, el ambiente incluido
+	void setVoicesVolume(int volume);
 	// La música que suena: un estilo y, con la semilla, una de sus canciones (ver Music::choose). Sin estilo, ninguna.
 	void setMusic(std::optional<MusicStyle> style, const std::string& seed);
 	// La que pide un nivel: `song` es el número de una canción de ese estilo, o 0. Lo que no pida, como siempre: el estilo elegido y la canción de
@@ -70,7 +72,8 @@ public:
 	// Para hacer un vídeo: a partir de ahora no sale nada por los altavoces, y lo que suena se pide con render, al paso que se quiera. La
 	// canción empieza desde el principio.
 	void detach();
-	// `count` parejas de valores: oído izquierdo y derecho. El volumen elegido no cuenta, que es para los altavoces; el de la música, sí.
+	// `count` parejas de valores: oído izquierdo y derecho. El volumen elegido no cuenta, que es para los altavoces; los de la música, los
+	// efectos y las voces, sí.
 	void render(float* samples, int count);
 	// Vuelve a los altavoces.
 	void attach();

@@ -85,9 +85,20 @@ one: any key, a mouse button or, in the gamepad column, any button or trigger.
 - The menus, the editor, the recordings and the `F` keys are not changed, but flying [inside a level](#the-level-editor) in the editor is done with yours.
 - The texts, the bars at the bottom and "How to play" name your own keys. The wheel always changes weapon, or floor in the map.
 - "Usual controls" puts them all back.
+- "Crouch" and "Look closer", below the list, start as "hold". With "one press" you press once to start and again to stop. Jumping
+  also makes you stand up.
 
 They are saved in `progress.txt`, only the ones you have changed: `key light G`, `button fire Pad a`. The rules are in
 `src/core/controls.cpp`; the screen, in `src/game/controls_screen.cpp`.
+
+### Text size
+
+"Options" → "Text size": normal, large or very large.
+
+- **While you play**, everything on the screen grows, not only the letters: the clock, the hearts, the notices, the tools and the map. It grows as
+  far as it fits: up to 1.3 times in a 16:9 window, 1.2 in a 16:10 one and nothing in a 4:3 one.
+- **In the menus**, the letters of the options grow, and a long list goes in two columns. A text that is too long for its row grows less. The list
+  of keys in "Controls" stays the same: it has no room.
 
 ### Levels and mazes
 
@@ -704,7 +715,7 @@ The ray that finds what you point at is `spotAhead` (`src/editor/editor.cpp`); t
 With the `N` tool you decide what is heard in your level. Whatever you choose on the left, you hear it for a moment.
 
 - **Music of the level**: heavy, thrash or doom metal, calm music or silence, and which of the nine songs of that style, with the `♪` button. With
-  "The player's", each one hears the style chosen in the options. "Options" → "Music chosen by each level" → "No" always leaves the player's.
+  "The player's", each one hears the style chosen in the options. "Options" → "Sound" → "Music chosen by each level" → "No" always leaves the player's.
 - **Sound**: wind, rain, thunder, waves, dripping, a machine, a clock, a bell, birds or crickets, in one cell. It comes along the corridors, from
   its side and louder the closer you are, up to 4, 8 or 16 steps away: the plan shows from where it is heard. It can sound always, or only now
   and then. There can be up to 40, one per cell, and they take no room: the cell can have anything else in it.
@@ -1318,8 +1329,8 @@ The numbers of each weapon are in `src/core/weapon.cpp`; what a shot does, in `s
 
 ### The precision rifle
 
-It has a telescopic sight: hold the right button and everything looks six times nearer, in a circle with a cross. One shot brings
-down a guard, however far it is.
+It has a telescopic sight: hold the right button ([or press it once](#changing-the-controls)) and everything looks six times nearer, in a
+circle with a cross. One shot brings down a guard, however far it is.
 
 - Without the sight it misses from about six cells away: each shot goes a little to one side, right and left in turn.
 - Through the sight you do not see what is around you, and you turn more slowly. Between one shot and the next you have to
@@ -1541,7 +1552,7 @@ How long each part takes is at the top of `src/core/crusher.h`; what it does to 
 
 ### Crouching and low passages
 
-With gravity, hold `Shift` (`B` on the gamepad) on the ground to crouch. You go at half the speed and can't jump, but the guards see
+With gravity, hold `Shift` (`B` on the gamepad) on the ground to crouch, or [press it once](#changing-the-controls), if you prefer. You go at half the speed and can't jump, but the guards see
 you from half as far, and in a [pond](#ponds) you don't splash. On a ladder or a [lift](#lifts), the same key takes you down.
 
 Some passages are so low that you only fit crouching. They are in L9M01, L9M04, L9M08, L9M09, L10M06, L10M07 and L10M10, in random mazes with gravity (up to 3, or 5 with "Custom"), and you
@@ -2075,21 +2086,22 @@ To add one, start with `src/core/cheats.h`.
 
 ### Sound
 
-Headphones are recommended: the sound helps you find your way.
+Headphones are recommended: the sound helps you find your way. If you can't hear it, you can [read it](#written-sounds).
+
+"Options" → "Sound" has four volumes: the general one, the effects, the voices and the music. You hear each change as you make it.
 
 - The exit sings. You hear it from about ten cells away along the path, from the side you would reach it by.
   If there is a closed door in between, it is silent.
 - Long, straight corridors have an echo and a light breeze. Bends do not.
-- The music is separate: you can turn it down or off in "Options". While you are being chased it gets quieter
-  by itself, so that you can hear the guard's hum.
+- While you are being chased the music gets quieter by itself, so that you can hear the guard's hum.
 - The people speak, in the language of the game: your [friend](#a-friend), the explorers, the [people to rescue](#people-to-rescue) and the [innocent ones](#innocent-people). What they say is also written
-  on the screen. "Options" → "Voices" silences them, and then you only read it.
+  on the screen. With "Voices" off, you only read it.
 - Each monster has its own voice. It roars when it sees you, growls now and then, complains when it is hit and cries out
   when it dies. You hear it from the side it would come from.
 - Doors, lifts, secret walls, fireballs and nail traps also sound from where they are. The floor that burns and the [broken cables](#broken-cables) crackle and the
   toxic water bubbles and the [toxic gas](#toxic-gas) hisses, a few cells away; the [currents](#currents) rush, and [fountains](#fountains) are heard from further.
 - Under water there are only bubbles, and the music comes through muffled.
-- "Options" → "Music style" changes the kind of music: heavy metal, which is the one it starts with, thrash metal (faster),
+- "Music style" changes the kind of music: heavy metal, which is the one it starts with, thrash metal (faster),
   doom metal (slow and heavy) or calm, long chords in the background. In the first three each level has its own song,
   always the same.
 - A level, or part of it, can ask for its own music, or for silence, and have its own [sounds](#sounds-and-music). "Music chosen by each level" → "No"
@@ -2104,6 +2116,20 @@ program when you build it. Nobody has read the phrases aloud: a program,
 rubberduck](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx), and the rest, from
 [Freedoom](https://freedoom.github.io), like the drawings. `tools/make_sounds.py` makes them all: run it again if you
 change a phrase in `src/core/talk.cpp` or its translation. All the other sounds are computed when the game starts.
+
+### Written sounds
+
+"Options" → "Sound" → "Written sounds" writes on the left of the screen what you would hear, with an arrow: "Hum of guards", "Guard: growl",
+"A door opens". It is off until you turn it on.
+
+- The arrow points where you would hear it from, the way it reaches you along the corridors: up is in front of you, and down, behind you.
+  If it is above or below, it says so.
+- The strongest is written brighter. What you could hardly hear is not written, so it does not tell you more than your ears would.
+- There are up to five at once. One that sounds again keeps its line, and each goes away soon after it stops.
+- The weather of a whole zone, such as the rain of a courtyard, is not written: it comes from everywhere. Neither is the noise you make yourself.
+- They also appear over the map, in the [recordings](#recordings) and in the [videos](#videos).
+
+What each sound is called, and which ones stay, is in `src/core/caption.cpp`; how they are drawn, in `src/game/caption_view.cpp`.
 
 ### Graphics
 

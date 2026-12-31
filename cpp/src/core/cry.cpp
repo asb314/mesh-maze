@@ -50,10 +50,13 @@ bool hasCry(Beast beast, Cry cry) {
 }
 
 CryListener::CryListener(const Session& session) : m_random("gritos:" + session.blueprint().seed) {
-	for (std::size_t i = 0; i < session.guards().size(); ++i) {
-		m_guards.push_back({.wait = kLeastWait * m_random.next() + kWaitSpread * m_random.next()});
+	// Los que ya están caídos no gritan ahora: en las oleadas empiezan así todos, y en una partida guardada puede haber alguno.
+	for (const Guard& guard : session.guards()) {
+		m_guards.push_back({.isAlive = guard.isAlive(), .wait = kLeastWait * m_random.next() + kWaitSpread * m_random.next()});
 	}
-	m_spiderlings.assign(session.spiderlings().size(), true);
+	for (const Spiderling& spiderling : session.spiderlings()) {
+		m_spiderlings.push_back(spiderling.isAlive());
+	}
 }
 
 std::vector<HeardCry> CryListener::listen(const Session& session, double seconds) {

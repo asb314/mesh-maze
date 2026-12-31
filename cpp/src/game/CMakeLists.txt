@@ -1,6 +1,7 @@
 # El juego.
 add_program(mesh_maze "${CMAKE_SOURCE_DIR}/assets/mesh_maze.rc"
 	app.cpp
+	caption_view.cpp
 	company_screens.cpp
 	control_names.cpp
 	controls_screen.cpp
@@ -25,6 +26,7 @@ add_program(mesh_maze "${CMAKE_SOURCE_DIR}/assets/mesh_maze.rc"
 	scope_view.cpp
 	score_screens.cpp
 	screens.cpp
+	sound_screen.cpp
 	versus_hud.cpp
 	versus_screens.cpp
 	video_screens.cpp

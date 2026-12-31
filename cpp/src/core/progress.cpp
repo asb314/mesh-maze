@@ -145,6 +145,12 @@ int Progress::mostStars() const {
 	return total;
 }
 
+double scaleOf(TextSize size) {
+	constexpr double kScales[] = {1, 1.15, 1.3};
+	static_assert(std::size(kScales) == kTextSizeCount);
+	return kScales[static_cast<int>(size)];
+}
+
 int stepIn(std::span<const int> choices, int value, int step) {
 	const auto nearest = std::min_element(choices.begin(), choices.end(), [value](int one, int other) { return std::abs(one - value) < std::abs(other - value); });
 	const auto place = nearest - choices.begin() + step;
@@ -221,7 +227,10 @@ std::string Progress::toText() const {
 	text << "music " << settings.music << '\n';
 	text << "musicstyle " << static_cast<int>(settings.musicStyle) << '\n';
 	text << "levelmusic " << settings.levelMusic << '\n';
-	text << "voices " << settings.voices << '\n';
+	text << "effects " << settings.effects << '\n';
+	text << "voicevolume " << settings.voices << '\n';
+	text << "soundcaptions " << settings.soundCaptions << '\n';
+	text << "textsize " << static_cast<int>(settings.textSize) << '\n';
 	text << "mouse " << settings.mouseSpeed << '\n';
 	text << "invert " << settings.invertMouse << '\n';
 	text << "fullscreen " << settings.fullscreen << '\n';
@@ -248,6 +257,8 @@ std::string Progress::toText() const {
 	text << "map3d " << settings.is3dMap << '\n';
 	text << "ghost " << settings.showGhost << '\n';
 	text << "swapsticks " << settings.swapSticks << '\n';
+	text << "crouchtoggle " << settings.crouchToggle << '\n';
+	text << "aimtoggle " << settings.aimToggle << '\n';
 	text << settings.controls.toText();
 	text << "skill " << static_cast<int>(skill) << '\n';
 	text << "difficulty " << static_cast<int>(difficulty) << '\n';
@@ -336,8 +347,16 @@ Progress Progress::fromText(const std::string& text) {
 			settings.musicStyle = static_cast<MusicStyle>(std::clamp(value, 0, kMusicStyleCount - 1));
 		} else if (name == "levelmusic") {
 			settings.levelMusic = value != 0;
-		} else if (name == "voices") {
-			settings.voices = value != 0;
+		} else if (name == "effects") {
+			settings.effects = std::clamp(value, 0, 10);
+		} else if (name == "voices" && value == 0) { // de antes de que tuvieran volumen: quitadas
+			settings.voices = 0;
+		} else if (name == "voicevolume") {
+			settings.voices = std::clamp(value, 0, 10);
+		} else if (name == "soundcaptions") {
+			settings.soundCaptions = value != 0;
+		} else if (name == "textsize") {
+			settings.textSize = static_cast<TextSize>(std::clamp(value, 0, kTextSizeCount - 1));
 		} else if (name == "friendlyfire") {
 			progress.party.hasFriendlyFire = value != 0;
 		} else if (name == "versus" && values.size() >= 3) {
@@ -399,6 +418,10 @@ Progress Progress::fromText(const std::string& text) {
 			settings.showGhost = value != 0;
 		} else if (name == "swapsticks") {
 			settings.swapSticks = value != 0;
+		} else if (name == "crouchtoggle") {
+			settings.crouchToggle = value != 0;
+		} else if (name == "aimtoggle") {
+			settings.aimToggle = value != 0;
 		} else if (name == "skill") {
 			progress.skill = value >= 0 && value < kSkillCount ? static_cast<Skill>(value) : Skill::Normal;
 		} else if (name == "difficulty") {

@@ -161,7 +161,7 @@ void App::drawGraphics() {
 	const Rect box = {middle - width / 2, 94, width, 34};
 	m_canvas.fillRect(box, palette::kPanel, 10);
 	m_canvas.drawTextIn(box, m_canvas.shorten(advice, kSize, width - 20), kSize, palette::kTextDim);
-	m_menu.placeRows(middle, 142, 620);
+	placeSettings(142, 620);
 	m_menu.drawRows(m_canvas);
 }
 

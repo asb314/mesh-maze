@@ -42,9 +42,14 @@ public:
 	void placeCards(float centerX, float top, float cardWidth, float cardHeight);
 	void place(int index, const Rect& rect) { m_items[index].rect = rect; } // una suelta
 	void drawRows(Canvas& canvas) const;
+	// Las letras de las filas, tantas veces más grandes. Un texto que no quepa, solo lo que quepa.
+	void setTextScale(float scale) { m_textScale = scale; }
 
 private:
+	float fitText(Canvas& canvas, const std::string& text, const Rect& rect, float room) const;
+
 	std::vector<MenuItem> m_items;
+	float m_textScale = 1;
 	int m_columns = 1;
 	int m_selected = 0;
 };

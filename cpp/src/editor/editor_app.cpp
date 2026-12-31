@@ -60,6 +60,7 @@ void EditorApp::readSettings() {
 	m_renderer.setQuality(drawQualityOf(m_settings));
 	m_sounds.setVolume(m_settings.volume);
 	m_sounds.setMusicVolume(m_settings.music);
+	m_sounds.setEffectsVolume(m_settings.effects);
 	SDL_GL_SetSwapInterval(m_settings.vsync ? 1 : 0);
 }
 

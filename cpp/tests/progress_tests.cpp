@@ -8,7 +8,19 @@ using namespace meshmaze;
 TEST_CASE("Lo guardado se lee igual") {
 	Progress progress;
 	progress.addResult("n01", StarExit | StarTime, 23.45);
-	progress.settings = {3, 0, MusicStyle::Thrash, false, 8, true, true, false};
+	progress.settings.volume = 3;
+	progress.settings.music = 0;
+	progress.settings.musicStyle = MusicStyle::Thrash;
+	progress.settings.effects = 6;
+	progress.settings.voices = 2;
+	progress.settings.soundCaptions = true;
+	progress.settings.textSize = TextSize::VeryLarge;
+	progress.settings.mouseSpeed = 8;
+	progress.settings.invertMouse = true;
+	progress.settings.fullscreen = true;
+	progress.settings.keyLights = false;
+	progress.settings.crouchToggle = true;
+	progress.settings.aimToggle = true;
 	progress.settings.view = WallView::Doom;
 	progress.settings.exitLabel = true;
 	progress.settings.guardLabels = true;
@@ -56,7 +68,18 @@ TEST_CASE("Lo guardado se lee igual") {
 	CHECK(loaded.recordOf("n01").bestSeconds == doctest::Approx(23.45));
 	CHECK(loaded.settings.music == 0);
 	CHECK(loaded.settings.musicStyle == MusicStyle::Thrash);
-	CHECK_FALSE(loaded.settings.voices);
+	CHECK(loaded.settings.effects == 6);
+	CHECK(loaded.settings.voices == 2);
+	CHECK(loaded.settings.soundCaptions);
+	CHECK_FALSE(Progress().settings.soundCaptions); // hay que pedirlos
+	CHECK(loaded.settings.textSize == TextSize::VeryLarge);
+	CHECK(loaded.settings.crouchToggle);
+	CHECK(loaded.settings.aimToggle);
+	// En los ficheros de antes, las voces solo podían estar puestas o quitadas.
+	CHECK(Progress::fromText("voices 0\n").settings.voices == 0);
+	CHECK(Progress::fromText("voices 1\n").settings.voices == 10);
+	CHECK(Progress::fromText("textsize 9\neffects 99\n").settings.effects == 10);
+	CHECK(Progress::fromText("textsize 9\n").settings.textSize == TextSize::VeryLarge);
 	CHECK(loaded.party == progress.party);
 	CHECK(loaded.arena == "mi arena");
 	CHECK(loaded.arenaSize == ArenaSize::Large);

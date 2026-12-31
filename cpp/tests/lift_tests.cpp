@@ -101,6 +101,16 @@ TEST_CASE("Con las teclas de subir y bajar se le manda sin esperar, y no se salt
 	CHECK(feetOf(session) == doctest::Approx(0).epsilon(0.01));
 }
 
+TEST_CASE("En un ascensor, y volando, la tecla de bajar no es para agacharse") {
+	Session session(createShaft());
+	CHECK(session.canCrouch());
+	walkTo(session, 3.5, 0.5);
+	CHECK_FALSE(session.canCrouch());
+	Blueprint plan = createShaft();
+	plan.gravity = false;
+	CHECK_FALSE(Session(plan).canCrouch());
+}
+
 TEST_CASE("Si el inicio tiene un ascensor, no se lleva a quien aún no se ha movido") {
 	Blueprint plan = createShaft();
 	plan.layout.start = plan.lifts[0];

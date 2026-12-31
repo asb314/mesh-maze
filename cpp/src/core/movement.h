@@ -41,6 +41,8 @@ Vec3 standIn(const Maze& maze, int index);
 Walker walkerAt(const Maze& maze, const Vec3& position);
 
 bool isOnLadder(const Maze& maze, const Walker& walker);
+// ¿La tecla de bajar sirve ahí para agacharse? En una escalera de mano o en un ascensor, lo que hace es bajar.
+bool canCrouch(const Maze& maze, const Walker& walker, double platform);
 
 // Avanza un instante andando: cae, salta, trepa y, con `down` en el suelo, se agacha; luego no se levanta hasta que quepa. `walkX` y `walkZ` van de -1 a 1. `platform` es la altura del ascensor que
 // tenga debajo: lo para como un suelo.

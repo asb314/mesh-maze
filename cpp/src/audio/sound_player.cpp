@@ -724,6 +724,18 @@ void SoundPlayer::setMusicVolume(int volume) {
 	m_musicVolume = volume / 10.0; // se aplica en updateAmbience
 }
 
+void SoundPlayer::setEffectsVolume(int volume) {
+	for (SDL_AudioStream* stream : listStreams()) {
+		if (stream != m_speech && stream != m_musicStream) {
+			SDL_SetAudioStreamGain(stream, static_cast<float>(volume) / 10);
+		}
+	}
+}
+
+void SoundPlayer::setVoicesVolume(int volume) {
+	SDL_SetAudioStreamGain(m_speech, static_cast<float>(volume) / 10);
+}
+
 void SoundPlayer::setMusic(std::optional<MusicStyle> style, const std::string& seed) {
 	m_music.setSilent(!style);
 	if (!style) {

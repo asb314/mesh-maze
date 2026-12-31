@@ -1232,6 +1232,10 @@ bool Session::isByLow() const {
 	return isWalking() && !m_walls.needsCrouch(me().cell) && (leadsToLow(East) || leadsToLow(West) || leadsToLow(South) || leadsToLow(North));
 }
 
+bool Session::canCrouch() const {
+	return isWalking() && !me().isOnHoist && meshmaze::canCrouch(m_walls, me().walker, platformUnder());
+}
+
 bool Session::isByPlatform() const {
 	const auto leadsUp = [&](int direction) { return m_walls.hasLink(me().cell, direction) && m_walls.raiseAt(m_walls.neighborOf(me().cell, direction)) - m_walls.raiseAt(me().cell) > 1; };
 	return isWalking() && (leadsUp(East) || leadsUp(West) || leadsUp(South) || leadsUp(North));
@@ -2458,6 +2462,18 @@ bool Session::isChased() const {
 	return false;
 }
 
+// La altura del ascensor que tenga debajo. En su hueco no hay más suelo.
+double Session::platformUnder() const {
+	double platform = kNoPlatform;
+	for (const Lift& lift : m_lifts) {
+		const double height = platformOf(m_walls, lift);
+		if (isInShaft(m_walls, lift, me().walker.position) && height < me().walker.position[1]) {
+			platform = std::max(platform, height);
+		}
+	}
+	return platform;
+}
+
 void Session::walk(const PlayerInput& input, double seconds) {
 	// Al andar solo cuenta hacia dónde se mira en horizontal.
 	const Basis basis = basisOf({me().look.yaw, 0});
@@ -2468,15 +2484,8 @@ void Session::walk(const PlayerInput& input, double seconds) {
 	}
 
 	const Walker before = me().walker;
-	double platform = kNoPlatform;
-	for (const Lift& lift : m_lifts) {
-		const double height = platformOf(m_walls, lift);
-		if (isInShaft(m_walls, lift, before.position) && height < before.position[1]) {
-			platform = std::max(platform, height);
-		}
-	}
 	const double speed = pace() * (1 - (1 - kWadePace) * me().sink); // el agua frena
-	me().walker = stepWalk(m_walls, before, speed * direction[0], speed * direction[2], input.up && !me().isCarried && !me().isOnHoist, input.down && !me().isOnHoist, seconds, platform);
+	me().walker = stepWalk(m_walls, before, speed * direction[0], speed * direction[2], input.up && !me().isCarried && !me().isOnHoist, input.down && !me().isOnHoist, seconds, platformUnder());
 	me().position = me().walker.position;
 	const double feet = me().walker.feet();
 	me().peak = before.grounded || before.climbing ? before.feet() : std::max(me().peak, feet);

@@ -18,8 +18,8 @@ constexpr double kSecretSeconds = 4;
 constexpr double kEmptySeconds = 1.5;
 constexpr double kNewsSeconds = 2.5;
 constexpr double kCleanSeconds = 4; // con la careta puesta y sin gas cerca, cuándo decirle que se la puede quitar
-constexpr float kTop = 556;
-constexpr float kSpeechTop = 478; // encima de un aviso de dos líneas
+constexpr float kLow = 164;		// desde abajo, dónde empiezan los avisos
+constexpr float kSpeechLow = 242; // y lo que dice alguien, encima de un aviso de dos líneas
 constexpr float kNewsTop = 246; // debajo del marcador, de los poderes y de la flecha
 
 // ¿Sigue con el mareo, ya fuera del gas?
@@ -441,17 +441,17 @@ void NoticeBoard::update(double seconds, const Session& session) {
 }
 
 void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string& tip, const ControlNames& names, float bottom) const {
-	const float lift = std::max(0.0f, kTop + 54 - bottom); // lo que hay que subirlos para que no tapen lo de debajo
+	const float top = std::min(canvas.height() - kLow, bottom - 54); // sin tapar lo que haya debajo
 	const auto show = [&](const std::string& text, double left) {
-		drawNotice(canvas, names.fill(text), kTop - lift, fade(left));
+		drawNotice(canvas, names.fill(text), top, fade(left));
 	};
 	if (m_speechLeft > 0) {
 		const std::string speaker = speakerOf(m_phrase) == Speaker::Friend ? tr("Friend") : speakerOf(m_phrase) == Speaker::Survivor ? tr("Trapped person") : speakerOf(m_phrase) == Speaker::Bystander ? tr("Innocent person") : nameCharacter(CharacterKind::Explorer);
-		drawNotice(canvas, speaker + ": " + phraseText(m_phrase), kSpeechTop - lift, fade(m_speechLeft));
+		drawNotice(canvas, speaker + ": " + phraseText(m_phrase), top - (kSpeechLow - kLow), fade(m_speechLeft));
 	}
 	// La pantalla se tiñe de rojo y se aclara en menos de un segundo.
 	const auto flash = [&](double left, double strength) {
-		canvas.fillRect({0, 0, canvas.width(), Canvas::kHeight}, {0.8f, 0.05f, 0.03f, static_cast<float>(std::max(0.0, left) * strength)});
+		canvas.fillRect({0, 0, canvas.width(), canvas.height()}, {0.8f, 0.05f, 0.03f, static_cast<float>(std::max(0.0, left) * strength)});
 	};
 	// Del más urgente al menos.
 	if (session.isLost()) {
@@ -566,7 +566,7 @@ void NoticeBoard::draw(Canvas& canvas, const Session& session, const std::string
 	} else if (m_raftLeft > 0 && session.isByRaft()) {
 		show(tr("A platform that comes and goes · Wait for it here, and get on when it stops"), m_raftLeft);
 	} else if (m_lowLeft > 0 && session.isByLow()) {
-		show(tr("A low passage · Hold {down} to crouch and go in"), m_lowLeft);
+		show(tr("A low passage · {down}: crouch and go in"), m_lowLeft);
 	} else if (m_platformLeft > 0 && session.isByPlatform()) {
 		show(tr("A platform · {up}: jump, and you will get onto it"), m_platformLeft);
 	} else if (m_hiddenLeft > 0 && session.isByBystander()) {

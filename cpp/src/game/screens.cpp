@@ -29,12 +29,6 @@ const char* nameView(WallView view) {
 	return names[static_cast<int>(view)];
 }
 
-const char* nameStyle(MusicStyle style) {
-	const char* names[] = {tr("Heavy metal"), tr("Thrash metal"), tr("Doom metal"), tr("Calm")};
-	static_assert(std::size(names) == kMusicStyleCount);
-	return names[static_cast<int>(style)];
-}
-
 const char* nameDifficulty(Difficulty difficulty) {
 	const char* names[] = {tr("Custom"), tr("Easy"), tr("Medium"), tr("Hard"), tr("Extreme")};
 	static_assert(std::size(names) == kDifficultyCount);
@@ -258,6 +252,9 @@ void App::buildMenu() {
 	case Screen::Graphics:
 		buildGraphicsMenu();
 		break;
+	case Screen::Sound:
+		buildSoundMenu();
+		break;
 	case Screen::Controls:
 		buildControlsMenu();
 		break;
@@ -350,63 +347,65 @@ void App::buildPausedMenu() {
 	m_menu.setItems(items);
 }
 
-void App::buildOptionsMenu() {
-	Settings& settings = m_progress.settings;
-	// Envuelve un cambio: después de hacerlo se aplica, se guarda y se rehace el menú.
-	const auto apply = [this](auto change) {
-		return [this, change](int step) {
-			change(m_progress.settings, step);
-			applySettings();
-			save();
-			buildMenu();
-		};
+// Lo que hace una opción al tocarla: después del cambio se aplica, se guarda y se rehace el menú. Recibe -1 o 1.
+std::function<void(int)> App::changeSetting(std::function<void(Settings&, int)> change) {
+	return [this, change = std::move(change)](int step) {
+		change(m_progress.settings, step);
+		applySettings();
+		save();
+		buildMenu();
 	};
+}
+
+// Coloca las filas de unos ajustes. Con la letra grande, si son muchas van en dos columnas: así son más altas, y cabe.
+void App::placeSettings(float top, float width) {
+	constexpr std::size_t kMostInColumn = 10;
+	const float middle = m_canvas.width() / 2;
+	const auto scale = static_cast<float>(scaleOf(m_progress.settings.textSize));
+	if (scale > 1 && m_menu.items().size() > kMostInColumn) {
+		m_menu.placeTwoColumns(middle, top, std::min(620.0f, middle - 20));
+	} else {
+		m_menu.placeRows(middle, top, width * scale);
+	}
+}
+
+void App::buildOptionsMenu() {
+	const Settings& settings = m_progress.settings;
+	const char* sizes[] = {tr("Normal"), tr("Large"), tr("Very large")};
+	static_assert(std::size(sizes) == kTextSizeCount);
 	std::vector<MenuItem> items = {
-		{tr("Language"), {}, kLanguageNames[static_cast<int>(settings.language)], apply([](Settings& s, int step) {
+		{tr("Language"), {}, kLanguageNames[static_cast<int>(settings.language)], changeSetting([](Settings& s, int step) {
 			 s.language = cycle(s.language, step, kLanguageCount);
 		 })},
 		{tr("Graphics"), [this] { openScreen(Screen::Graphics); }},
+		{tr("Sound"), [this] { openScreen(Screen::Sound); }},
 		{tr("Controls"), [this] { openScreen(Screen::Controls); }},
-		{tr("Volume"), {}, std::to_string(settings.volume), apply([](Settings& s, int step) {
-			 s.volume = std::clamp(s.volume + step, 0, 10);
+		{tr("Text size"), {}, sizes[static_cast<int>(settings.textSize)], changeSetting([](Settings& s, int step) {
+			 s.textSize = cycle(s.textSize, step, kTextSizeCount);
 		 })},
-		{tr("Music"), {}, settings.music == 0 ? tr("Off") : std::to_string(settings.music), apply([](Settings& s, int step) {
-			 s.music = std::clamp(s.music + step, 0, 10);
-		 })},
-		{tr("Music style"), {}, nameStyle(settings.musicStyle), apply([](Settings& s, int step) {
-			 s.musicStyle = cycle(s.musicStyle, step, kMusicStyleCount);
-		 })},
-		{tr("Music chosen by each level"), {}, yesOrNo(settings.levelMusic), apply([](Settings& s, int) {
-			 s.levelMusic = !s.levelMusic;
-		 })},
-		{tr("Voices"), {}, yesOrNo(settings.voices), apply([](Settings& s, int) {
-			 s.voices = !s.voices;
-		 })},
-		{tr("Look speed"), {}, std::to_string(settings.mouseSpeed), apply([](Settings& s, int step) {
+		{tr("Look speed"), {}, std::to_string(settings.mouseSpeed), changeSetting([](Settings& s, int step) {
 			 s.mouseSpeed = std::clamp(s.mouseSpeed + step, 1, 10);
 		 })},
-		{tr("Invert up and down"), {}, yesOrNo(settings.invertMouse), apply([](Settings& s, int) {
+		{tr("Invert up and down"), {}, yesOrNo(settings.invertMouse), changeSetting([](Settings& s, int) {
 			 s.invertMouse = !s.invertMouse;
 		 })},
 		viewItem(),
-		{tr("Walls"), {}, settings.wallTextures ? tr("Textured") : tr("Solid color"), apply([this](Settings& s, int) {
+		{tr("Walls"), {}, settings.wallTextures ? tr("Textured") : tr("Solid color"), changeSetting([](Settings& s, int) {
 			 s.wallTextures = !s.wallTextures;
-			 applyGraphics();
 		 })},
-		{tr("Cell grid"), {}, yesOrNo(settings.cellGrid), apply([this](Settings& s, int) {
+		{tr("Cell grid"), {}, yesOrNo(settings.cellGrid), changeSetting([](Settings& s, int) {
 			 s.cellGrid = !s.cellGrid;
-			 applyGraphics();
 		 })},
-		{tr("Key lights"), {}, yesOrNo(settings.keyLights), apply([](Settings& s, int) {
+		{tr("Key lights"), {}, yesOrNo(settings.keyLights), changeSetting([](Settings& s, int) {
 			 s.keyLights = !s.keyLights;
 		 })},
-		{tr("Exit label"), {}, yesOrNo(settings.exitLabel), apply([](Settings& s, int) {
+		{tr("Exit label"), {}, yesOrNo(settings.exitLabel), changeSetting([](Settings& s, int) {
 			 s.exitLabel = !s.exitLabel;
 		 })},
-		{tr("Guard labels"), {}, yesOrNo(settings.guardLabels), apply([](Settings& s, int) {
+		{tr("Guard labels"), {}, yesOrNo(settings.guardLabels), changeSetting([](Settings& s, int) {
 			 s.guardLabels = !s.guardLabels;
 		 })},
-		{tr("Ghost of your best run"), {}, yesOrNo(settings.showGhost), apply([](Settings& s, int) {
+		{tr("Ghost of your best run"), {}, yesOrNo(settings.showGhost), changeSetting([](Settings& s, int) {
 			 s.showGhost = !s.showGhost;
 		 })},
 	};
@@ -876,7 +875,7 @@ void App::drawScreen() {
 		break;
 	case Screen::Options:
 		m_canvas.drawText(tr("Options"), 44, middle, 44, palette::kText, Align::Center);
-		m_menu.placeRows(middle, 124, 560);
+		placeSettings(124, 560);
 		m_menu.drawRows(m_canvas);
 		break;
 	case Screen::Cheats:
@@ -887,6 +886,9 @@ void App::drawScreen() {
 		break;
 	case Screen::Graphics:
 		drawGraphics();
+		break;
+	case Screen::Sound:
+		drawSound();
 		break;
 	case Screen::FreeMaze:
 		m_canvas.drawText(tr("Random maze"), 44, middle, 34, palette::kText, Align::Center);

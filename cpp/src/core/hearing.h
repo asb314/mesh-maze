@@ -3,17 +3,29 @@
 #include "core/session.h"
 
 #include <array>
+#include <cmath>
 
 namespace meshmaze {
 
-// Con qué fuerza llega un sonido a cada oído, de 0 a 1.
+// Con qué fuerza llega un sonido a cada oído, de 0 a 1, y por dónde.
 struct Hearing {
 	double left = 0;
 	double right = 0;
+	Vec3 way = {}; // hacia dónde hay que ir para dar con él: mide uno, o menos si está encima. Cero, si viene de todas partes
 };
 
 inline bool isSilent(const Hearing& hearing) {
 	return hearing.left + hearing.right < 0.02;
+}
+
+// Lo fuerte que se oye en total: lo mismo, venga del lado que venga.
+inline double strengthOf(const Hearing& hearing) {
+	return std::hypot(hearing.left, hearing.right);
+}
+
+// Lo mismo, pero más flojo.
+inline Hearing soften(const Hearing& hearing, double power) {
+	return {power * hearing.left, power * hearing.right, hearing.way};
 }
 
 // Cómo se oye algo que está en ese punto y llega hasta `range` pasos, siguiendo los de `maze`.

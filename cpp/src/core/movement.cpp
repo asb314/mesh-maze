@@ -99,6 +99,15 @@ bool isAtFoot(const Maze& maze, const Walker& walker) {
 	return walker.grounded && !maze.hasLink(maze.indexOf(cell), Down);
 }
 
+// ¿Está de pie en el ascensor que tiene esa altura?
+bool isOnLift(const Walker& walker, double platform) {
+	return isInHatch(walker.position) && std::abs(walker.feet() - platform) < kGrip;
+}
+
+bool canCrouch(const Maze& maze, const Walker& walker, double platform) {
+	return !isOnLift(walker, platform) && (!isOnLadder(maze, walker) || (isAtFoot(maze, walker) && !walker.climbing));
+}
+
 Walker stepWalk(const Maze& maze, const Walker& before, double walkX, double walkZ, bool up, bool down, double seconds, double platform) {
 	Walker walker = before;
 	// Se agarra a la escalera al subir o bajar por ella, y sigue agarrado al soltar las teclas.
@@ -106,8 +115,7 @@ Walker stepWalk(const Maze& maze, const Walker& before, double walkX, double wal
 	const bool isMounting = under && walker.feet() < *under; // ya ha pasado de la escalera a un suelo elevado: le falta subir los pies
 	const bool climbing = !isMounting && isOnLadder(maze, walker) && (up || (down && !isAtFoot(maze, walker)) || walker.climbing);
 	// En un ascensor, esa tecla lo manda abajo.
-	const bool isOnPlatform = isInHatch(walker.position) && std::abs(walker.feet() - platform) < kGrip;
-	const bool isCrouching = down && !climbing && !isOnPlatform && (walker.grounded || walker.crouch > 0);
+	const bool isCrouching = down && !climbing && !isOnLift(walker, platform) && (walker.grounded || walker.crouch > 0);
 	changeCrouch(maze, walker, isCrouching, seconds);
 	const bool isOnStairs = maze.slopeAt(walker.position).has_value();
 	const Body body = bodyOn(maze, walker.position, walker.body());

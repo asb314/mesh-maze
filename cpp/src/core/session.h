@@ -336,6 +336,7 @@ public:
 	bool isByTrap() const;
 	bool isByCrusher() const; // y una prensa
 	bool isByLow() const;	  // ¿Tiene al lado un pasadizo bajo, u otro sitio por el que haya que agacharse?
+	bool canCrouch() const;	  // ¿Y sirve ahora para agacharse la tecla de bajar? Nadando, volando, en una escalera o en un ascensor, baja
 	bool isByPlatform() const; // ¿Y una tarima, a la que hay que saltar?
 	bool isByCamera() const;  // y una cámara de seguridad
 	// Las rotas también están: siguen colgando.
@@ -451,6 +452,7 @@ private:
 	void lookAtOpening();
 	void move(const PlayerInput& input, double seconds);
 	bool isWalking() const;
+	double platformUnder() const;
 	void walk(const PlayerInput& input, double seconds);
 	void land(double drop);
 	void stepLifts(std::span<const PlayerInput> inputs, double seconds);

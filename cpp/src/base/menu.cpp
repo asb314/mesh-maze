@@ -11,6 +11,8 @@ namespace {
 
 constexpr float kRowHeight = 46;
 constexpr float kGap = 10;
+constexpr float kTextSize = 20;
+constexpr float kArrowRoom = 34; // a cada lado de un valor
 
 } // namespace
 
@@ -120,24 +122,32 @@ void Menu::placeCards(float centerX, float top, float cardWidth, float cardHeigh
 	}
 }
 
+// El tamaño de letra de un texto en una fila: el elegido o, si no cabe, menos, pero no más pequeño que el normal.
+float Menu::fitText(Canvas& canvas, const std::string& text, const Rect& rect, float room) const {
+	const float tallest = 0.74f * rect.h;
+	const float usual = std::min(kTextSize, tallest);
+	const float wanted = std::min(kTextSize * m_textScale, tallest);
+	return wanted > usual ? std::clamp(wanted * room / std::max(canvas.textWidth(text, wanted), 1.0f), usual, wanted) : usual;
+}
+
 void Menu::drawRows(Canvas& canvas) const {
 	for (int i = 0; i < static_cast<int>(m_items.size()); ++i) {
 		const MenuItem& item = m_items[i];
 		const Rect& rect = item.rect;
 		const bool isSelected = i == m_selected;
-		const float size = std::min(20.0f, 0.74f * rect.h);
 		canvas.fillRect(rect, isSelected ? palette::kButtonSelected : palette::kButton, std::min(9.0f, 0.3f * rect.h));
 		const Rgba& color = item.enabled ? palette::kText : palette::kTextOff;
 		if (!item.change) {
-			canvas.drawTextIn(rect, item.label, size + 1, color);
+			canvas.drawTextIn(rect, item.label, fitText(canvas, item.label, rect, rect.w - 24) + 1, color);
 			continue;
 		}
-		canvas.drawText(item.label, size, rect.x + 18, rect.y + (rect.h - 1.35f * size) / 2, color);
 		const Rect right = {rect.x + rect.w / 2, rect.y, rect.w / 2, rect.h};
-		canvas.drawTextIn(right, item.value, size, palette::kGold);
+		const float size = fitText(canvas, item.label, rect, right.w - 24);
+		canvas.drawText(item.label, size, rect.x + 18, rect.y + (rect.h - 1.35f * size) / 2, color);
+		canvas.drawTextIn(right, item.value, fitText(canvas, item.value, rect, right.w - 2 * kArrowRoom), palette::kGold);
 		const Rgba& arrows = isSelected ? palette::kText : palette::kTextOff;
-		canvas.drawTextIn({right.x, right.y, 34, right.h}, "‹", 1.3f * size, arrows);
-		canvas.drawTextIn({right.x + right.w - 34, right.y, 34, right.h}, "›", 1.3f * size, arrows);
+		canvas.drawTextIn({right.x, right.y, kArrowRoom, right.h}, "‹", 1.3f * size, arrows);
+		canvas.drawTextIn({right.x + right.w - kArrowRoom, right.y, kArrowRoom, right.h}, "›", 1.3f * size, arrows);
 	}
 }
 

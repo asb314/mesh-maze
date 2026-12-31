@@ -54,7 +54,8 @@ struct Label {
 	bool isEnemy = false; // su etiqueta no se aclara al apuntarle: dice lo que está haciendo
 };
 
-// La salida o, mientras falten, el ídolo o las personas a las que hay que rescatar.
+// A dónde hay que ir ahora: la salida o, mientras falten, el ídolo o las personas a las que hay que rescatar. En inglés, para tr.
+const char* nameGoal(const Session& session);
 void addGoal(std::vector<Label>& labels, const Session& session);
 // Las demás personas, si juegan varias: para no perderse de vista.
 void addPartners(std::vector<Label>& labels, const Session& session, const std::vector<std::string>& names, double blend);
@@ -66,8 +67,8 @@ void drawLabels(Canvas& canvas, const Session& session, const Camera& camera, co
 // pista, y `aim`, hacia dónde señala. Y de qué color es.
 void drawArrowLabel(Canvas& canvas, const Session& session, const std::vector<int>& way, const Vec3& aim);
 Rgba arrowColor(const Session& session, const std::vector<int>& way);
-// Cómo cambian la vista los poderes, y cuánto les queda.
-void drawPowers(Canvas& canvas, const Session& session);
+// Cómo cambian la vista los poderes, y cuánto les queda. Devuelve hasta dónde llega, por la izquierda.
+float drawPowers(Canvas& canvas, const Session& session);
 // Lo que le queda a un jefe, arriba, desde que ha visto al jugador.
 void drawBossBar(Canvas& canvas, const Session& session);
 // En los últimos segundos de la cuenta atrás, o de un todos contra todos, los bordes de la pantalla laten en rojo.

@@ -66,12 +66,13 @@ void Canvas::clearFonts() {
 void Canvas::begin(int pixelWidth, int pixelHeight) {
 	m_width = static_cast<float>(pixelWidth);
 	m_height = static_cast<float>(pixelHeight);
-	if (m_scale != m_height / kHeight) {
+	if (m_fitted != m_height / kHeight) {
 		// Otro tamaño de ventana, otros tamaños de letra: los de antes ya no sirven.
-		m_scale = m_height / kHeight;
+		m_fitted = m_height / kHeight;
 		clearImages();
 		clearFonts();
 	}
+	setZoom(1);
 	glDisable(GL_DEPTH_TEST);
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); // transparencia normal
@@ -80,6 +81,11 @@ void Canvas::begin(int pixelWidth, int pixelHeight) {
 	m_program.use();
 	m_program.set("viewport", m_width, m_height);
 	m_program.set("letters", 0);
+}
+
+void Canvas::setZoom(float zoom) {
+	m_zoom = zoom;
+	m_scale = m_fitted * zoom;
 }
 
 void Canvas::fillRect(const Rect& place, const Rgba& color, float radius) {

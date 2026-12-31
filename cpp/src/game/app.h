@@ -5,6 +5,7 @@
 #include "base/menu.h"
 #include "base/program.h"
 #include "base/window_frame.h"
+#include "core/caption.h"
 #include "core/cheats.h"
 #include "core/cry.h"
 #include "core/ghost.h"
@@ -57,6 +58,7 @@ enum class Screen {
 	Received,  // uno que llega de fuera, pegado o en un fichero: mirarlo antes de guardarlo
 	Cheats,
 	Graphics, // la ventana, la resolución... Se abre desde Options, como los trucos
+	Sound,	  // los volúmenes, la música...
 	Controls, // y con qué tecla o con qué botón se hace cada cosa
 	Recordings,	  // la lista de partidas grabadas
 	OneRecording, // una de ellas: verla o borrarla
@@ -87,9 +89,9 @@ enum class Origin {
 };
 
 // Junta todas las piezas: recibe el teclado, el ratón y el mando, avanza la partida y manda dibujar.
-// Está en catorce ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), level_screens.cpp («Mis niveles»), pack_screens.cpp (sus paquetes), replay_screens.cpp (las
+// Está en quince ficheros: app.cpp (partida, entrada y dibujo), screens.cpp (los menús), level_screens.cpp («Mis niveles»), pack_screens.cpp (sus paquetes), replay_screens.cpp (las
 // grabaciones), video_screens.cpp (pasarlas a vídeo), save_screens.cpp (las partidas guardadas), score_screens.cpp (los nombres y las puntuaciones) company_screens.cpp (jugar
-// con otras personas), exchange_screens.cpp (intercambiar niveles con ellas), versus_screens.cpp (jugar contra ellas), horde_screens.cpp (aguantar oleadas), graphics_screen.cpp (los ajustes de la pantalla) y controls_screen.cpp (con qué se maneja). El editor de niveles es otro programa: editor/editor_app.h.
+// con otras personas), exchange_screens.cpp (intercambiar niveles con ellas), versus_screens.cpp (jugar contra ellas), horde_screens.cpp (aguantar oleadas), graphics_screen.cpp (los ajustes de la pantalla), sound_screen.cpp (los del sonido) y controls_screen.cpp (con qué se maneja). El editor de niveles es otro programa: editor/editor_app.h.
 class App : public Program {
 public:
 	// `savePath` es el fichero del progreso; los niveles propios van en una carpeta a su lado. Vacío, no se
@@ -135,11 +137,17 @@ private:
 	void captureMouse();
 	void zoomMap(double steps);
 	PlayerInput readInput() const;
+	bool wantsToAim() const;
+	void standUp();
 	void playEvents(double seconds);
 	void closeMap();
 	void playRecordings(const std::vector<GameEvent>& events, double seconds);
 	void playVersus();
 	void updateAmbience();
+	void hear(const std::string& text, const Hearing& hearing);
+	void writeAmbience(const Ambience& ambience);
+	void updateCaptions(double seconds);
+	void drawHeard(float left, float top);
 	void updateMusic();
 	void applyMusic();
 	static SDL_DateTime now();
@@ -188,6 +196,7 @@ private:
 	void drawNotices();
 	void updateSign(double seconds);
 	void updateWound(double seconds);
+	bool isStill() const;
 	bool updateDownfall(double seconds);
 	void startDownfall();
 
@@ -198,6 +207,8 @@ private:
 	bool moveInLevels(int columns, int rows);
 	void buildMenu();
 	void buildOptionsMenu();
+	std::function<void(int)> changeSetting(std::function<void(Settings&, int)> change);
+	void placeSettings(float top, float width);
 	void buildCheatsMenu();
 	void buildFreeMazeMenu();
 	void buildWonMenu();
@@ -336,6 +347,11 @@ private:
 	void drawGraphics();
 	void drawFps();
 
+	// sound_screen.cpp
+	void applySound();
+	void buildSoundMenu();
+	void drawSound();
+
 	// company_screens.cpp
 	bool isTogether() const;
 	bool isInCompany() const;
@@ -444,6 +460,9 @@ private:
 	std::optional<SignPlan> m_sign; // el cartel que se está leyendo, y cuánto se ve, de 0 a 1
 	double m_signShare = 0;
 	WoundPulse m_wound;
+	CaptionBoard m_captions; // lo que suena, escrito
+	bool m_staysCrouched = false; // agacharse y mirar de cerca con una sola pulsación: si ahora toca
+	bool m_staysAiming = false;
 	Scene m_lastScene;		// lo último que se ha dibujado de la partida
 	DownfallView m_downfall; // si acaba de caer, lo que ve
 	double m_downfallAge = 0; // cuánto hacía de su última caída la última vez que se miró

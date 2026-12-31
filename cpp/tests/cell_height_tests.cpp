@@ -133,11 +133,17 @@ TEST_CASE("Al pie de una escalera de mano también se agacha uno, y arriba esa t
 	Session session(plan);
 	const double hatch = kHatchCenter - 0.5;
 	session.turn(std::atan2(hatch, -hatch) - session.look().yaw, -session.look().pitch);
+	CHECK(session.canCrouch());
+	bool hasClimbed = false;
 	for (int frame = 0; frame < 300 && session.walker().feet() > 0.01; ++frame) { // hasta el borde de la trampilla, y abajo
 		session.step({frame < 60 ? 1.0 : 0.0, 0, false, true}, kFrame);
+		hasClimbed = hasClimbed || session.walker().climbing;
+		CHECK((!session.walker().climbing || !session.canCrouch())); // agarrado, la tecla es para bajar
 	}
+	CHECK(hasClimbed);
 	CHECK(session.currentCell() == 0);
 	play(session, 0.5, {0, 0, false, true}); // sigue pulsándola
+	CHECK(session.canCrouch());
 	CHECK(session.isCrouched());
 	play(session, 3, kCrawl);
 	CHECK(session.isFinished());

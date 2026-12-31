@@ -29,7 +29,7 @@ struct Rgba {
 
 // Dibujo en 2D para menús y marcador: rectángulos y texto.
 // Las medidas no son píxeles, sino «unidades»: la ventana mide siempre 720 de alto, sea cual sea su
-// tamaño real. Así la interfaz crece con la ventana sin tener que hacer cuentas.
+// tamaño real. Así la interfaz crece con la ventana sin tener que hacer cuentas. Con setZoom, mide menos, y todo sale más grande.
 class Canvas {
 public:
 	static constexpr float kHeight = 720;
@@ -42,6 +42,9 @@ public:
 	// Al principio de cada fotograma, después del 3D. Recibe la ventana en píxeles.
 	void begin(int pixelWidth, int pixelHeight);
 	float width() const { return m_width / m_scale; }
+	float height() const { return kHeight / m_zoom; }
+	// Lo que se dibuje desde ahora, hasta el próximo begin, sale tantas veces más grande.
+	void setZoom(float zoom);
 	float scale() const { return m_scale; } // píxeles por unidad
 
 	void fillRect(const Rect& rect, const Rgba& color, float radius = 0);
@@ -90,6 +93,8 @@ private:
 	float m_width = 1;
 	float m_height = 1;
 	float m_scale = 1;
+	float m_zoom = 1;
+	float m_fitted = 1; // m_scale, sin contar m_zoom
 };
 
 } // namespace meshmaze

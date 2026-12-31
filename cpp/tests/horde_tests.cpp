@@ -1,6 +1,7 @@
 // Aguantar oleadas.
 #include "bot.h"
 #include "core/arena.h"
+#include "core/cry.h"
 #include "core/recording.h"
 #include "core/score.h"
 #include "core/trig.h"
@@ -194,6 +195,15 @@ TEST_CASE("Van a por quien se queda quieto, y si cae a solas, se ha acabado") {
 		CHECK(count(session, 0, GameEvent::MatchOver) == 1);
 		CHECK(session.player(0).falls == 1);
 		CHECK(session.challenges() == 0);
+	}
+}
+
+TEST_CASE("Al empezar no se oye morir a nadie, aunque los vigilantes aún no hayan salido") {
+	Session session = createHorde(ring());
+	CryListener listener(session);
+	for (int frame = 0; frame < 120; ++frame) {
+		session.step({}, kFrame);
+		CHECK(listener.listen(session, kFrame).empty());
 	}
 }
 
