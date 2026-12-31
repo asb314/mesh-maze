@@ -151,6 +151,45 @@ TEST_CASE("Arrastrar abre un pasillo, y con el botón derecho lo cierra") {
 	CHECK(desk.maze().hasLink(desk.at(2, 0, 3), East));
 }
 
+TEST_CASE("Una sala entera se abre arrastrando de esquina a esquina, sin puertas dentro, y con el botón derecho se rellena") {
+	Desk desk({5, 2, 5});
+	desk.draw(Tool::Passage, {desk.at(0, 0, 2), desk.at(2, 0, 2)});
+	desk.editor.lock = kNoColor;
+	desk.click(Tool::Lock, {desk.at(1, 0, 2), East});
+	desk.click(Tool::Lock, {desk.at(0, 0, 2), East});
+	REQUIRE(desk.plan().doors.size() == 2);
+	const auto countLinks = [&] {
+		int links = 0;
+		for (int cell = 0; cell < desk.maze().cellCount(); ++cell) {
+			links += desk.maze().linkCount(cell);
+		}
+		return links / 2;
+	};
+	desk.editor.digsRoom = true;
+	desk.editor.tool = Tool::Passage;
+	desk.editor.press({desk.at(3, 0, 3), -1}, false);
+	CHECK_FALSE(desk.editor.roomArea());
+	desk.editor.drag({desk.at(0, 0, 0), -1}); // se pasa de largo...
+	desk.editor.drag({desk.at(1, 0, 1), -1}); // ...y vuelve: solo cuenta dónde está el ratón
+	CHECK(desk.editor.roomArea() == BlockArea{{1, 0, 1}, 3, 3});
+	desk.editor.release();
+	CHECK_FALSE(desk.editor.roomArea());
+	CHECK(countLinks() == 12 + 1); // los de una sala de 3 × 3, y el pasillo por el que se entra
+	REQUIRE(desk.plan().doors.size() == 1); // la de la entrada se queda
+	CHECK(desk.plan().findDoor(desk.at(0, 0, 2), East));
+	// Un clic junto a una pared la quita, como con los pasillos; en medio de la celda no hace nada.
+	desk.click(Tool::Passage, {desk.at(3, 0, 3), East});
+	CHECK(desk.maze().hasLink(desk.at(3, 0, 3), East));
+	desk.click(Tool::Passage, {desk.at(3, 0, 3), -1});
+	CHECK(countLinks() == 14);
+	desk.draw(Tool::Passage, {desk.at(1, 0, 1), desk.at(3, 0, 3)}, true);
+	CHECK(countLinks() == 0);
+	CHECK(desk.plan().doors.empty());
+	desk.editor.undo();
+	CHECK(countLinks() == 14);
+	CHECK(desk.plan().doors.size() == 1);
+}
+
 TEST_CASE("Un clic junto a una pared la quita y otro la vuelve a poner; en medio de la celda no hace nada") {
 	Desk desk({3, 1, 3});
 	const int cell = desk.at(1, 0, 1);
@@ -452,9 +491,9 @@ TEST_CASE("Puertas sin llave: tantas como se quiera, en cualquier lado, y ocupan
 TEST_CASE("Repetir el número de una herramienta recorre sus opciones y vuelve a la primera") {
 	Desk desk({3, 1, 3});
 	const std::pair<Tool, int> tools[] = {
-		{Tool::Lock, kLockOptionCount}, {Tool::Material, static_cast<int>(std::size(kCellMaterials)) + kCeilingShapeCount - 1}, {Tool::Prop, kPropKindCount - kLampKindCount}, {Tool::Light, kLightOptionCount}, {Tool::Crystal, 1 + kItemKindCount}, {Tool::Hatch, kWayOptionCount},
+		{Tool::Lock, kLockOptionCount}, {Tool::Material, static_cast<int>(std::size(kCellMaterials)) + kCeilingShapeCount - 1}, {Tool::Prop, kPropKindCount - kLampKindCount}, {Tool::Light, kLightOptionCount}, {Tool::Crystal, 1 + kItemKindCount}, {Tool::Hatch, kWayOptionCount}, {Tool::Passage, 2},
 	};
-	const auto options = [&] { return std::tuple(desk.editor.lock, desk.editor.material, desk.editor.ceiling, desk.editor.prop, desk.editor.light, desk.editor.item, desk.editor.way); };
+	const auto options = [&] { return std::tuple(desk.editor.lock, desk.editor.material, desk.editor.ceiling, desk.editor.prop, desk.editor.light, desk.editor.item, desk.editor.way, desk.editor.digsRoom); };
 	for (const auto& [tool, count] : tools) {
 		desk.editor.tool = tool;
 		desk.editor.light = LightOption::Lit;
@@ -672,6 +711,7 @@ TEST_CASE("Miles de órdenes al azar nunca dejan un plano imposible") {
 				editor.redo();
 			} else {
 				editor.tool = static_cast<Tool>(random.below(kToolCount));
+				editor.digsRoom = random.below(2) == 0;
 				editor.lock = random.below(kLockOptionCount);
 				editor.way = random.below(kWayOptionCount);
 				editor.material = kCellMaterials[random.below(static_cast<int>(std::size(kCellMaterials)))];

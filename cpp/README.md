@@ -714,13 +714,16 @@ It is a program of its own, `mesh_maze_editor.exe`, next to the game. You use it
 Before you lose changes that are not saved, it asks. The language, the graphics, the sound and the keys are the ones chosen in the options of the game. The
 editor makes no noise, except inside the level or with the tool for sounds, and goes silent while you test.
 
+While you edit, a copy is saved on its own every ten seconds, next to your progress (`autosave-1.txt`). If the editor or the computer goes down, the
+next time you open the editor it offers to recover the level. The copy goes away when you save or close. It is in `src/editor/autosave.cpp`.
+
 In the middle is the plan of one floor and, on the right, the whole level in 3D; `Tab` swaps them. Editing
 works the same in both: in 3D you click on the dot of each cell. A new level has three floors; with only one,
 the maze is 2D.
 
 | Key | Tool | Left button | Right button |
 |---|---|---|---|
-| `1` | Passages | dragging opens a corridor; a click next to a wall removes it or puts it back | dragging closes it |
+| `1` | Passages | dragging opens a corridor or, with "Whole room", a room from corner to corner, with no walls or doors inside; a click next to a wall removes it or puts it back | dragging closes the corridor, or fills the room in |
 | `2` | Ways up, floor | opens the way to the floor above, with a ladder, a lift, [stairs, a ramp](#stairs-and-ramps) or a [freight lift](#freight-lifts); or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers) or lowers it, for a [low passage](#crouching-and-low-passages); or puts a [moving platform](#moving-platforms) over the fire or the water; or makes the room below a [tall one](#tall-rooms); or [raises the floor](#steps-and-platforms) or [lowers the ceiling](#lower-ceilings), from one step to three. With "Current", dragging makes the water [flow](#currents) that way, and a click turns it | closes the way; removes the teleporter, the fire, the water, the crusher, the low passage, the platform or the tall room, or stops the current; puts the floor or the ceiling back |
 | `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
 | `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend), someone to [rescue](#people-to-rescue), an [innocent person](#innocent-people), a [security camera](#security-cameras), a [gas mask](#toxic-gas) or a [broken cable](#broken-cables): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |

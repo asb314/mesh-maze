@@ -8,6 +8,7 @@
 #include "base/window_frame.h"
 #include "base/window_size.h"
 #include "core/progress.h"
+#include "editor/autosave.h"
 #include "editor/editor_screen.h"
 #include "render/renderer.h"
 
@@ -60,6 +61,9 @@ private:
 	void saveAs(std::string path);
 	void test(bool isFlying);
 	void leave(const std::function<void()>& next);
+	void saveCopy(bool isNow);
+	void offerLost();
+	void recoverLost();
 	void ask(const std::string& title, const std::string& detail, const std::vector<MenuItem>& answers);
 	bool isAsking() const { return !m_question.items().empty(); }
 
@@ -94,6 +98,9 @@ private:
 	std::set<std::string> m_held; // las teclas y los botones pulsados, por su nombre
 
 	std::unique_ptr<EditorScreen> m_screen;
+	Autosave m_autosave;
+	int m_copiedRevision = 0; // hasta qué cambio del nivel llega la copia
+	double m_copiedTime = 0;
 	int m_raisedRevision = -1; // de qué cambio del nivel son las paredes subidas a la tarjeta gráfica; -1, de ninguno
 	ChildProgram m_test; // el juego, abierto para probar el nivel
 

@@ -57,6 +57,8 @@ public:
 	Request takeRequest() { return std::exchange(m_request, Request::None); }
 	bool isTyping() const { return m_field != Field::None; }
 	bool hasChanges() const { return m_editor.hasChanges(); }
+	bool isDrawing() const { return m_editor.isDrawing(); }
+	void markUnsaved() { m_editor.markUnsaved(); } // lo que se acaba de abrir no es lo que hay en su fichero
 	const Blueprint& blueprint() const { return m_editor.blueprint(); }
 	const std::string& path() const { return m_path; }
 	const std::optional<Blueprint>& copiedBlock() const { return m_editor.copiedBlock(); }

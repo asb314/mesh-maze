@@ -187,6 +187,11 @@ ToolText textOf(Tool tool) {
 
 std::vector<ToolOption> optionsOf(Tool tool) {
 	switch (tool) {
+	case Tool::Passage:
+		return {
+			{0, tr("Corridor")},
+			{1, tr("Whole room"), {0, 0, 0, 0}, tr("Drag from one corner to the other: a whole room, with no walls inside · Right button: fill it in. A click next to a wall removes it or puts it back")},
+		};
 	case Tool::Hatch:
 		return listWays();
 	case Tool::Exit:
@@ -221,6 +226,8 @@ std::vector<ToolOption> optionsOf(Tool tool) {
 
 int chosenOption(const Editor& editor) {
 	switch (editor.tool) {
+	case Tool::Passage:
+		return editor.digsRoom ? 1 : 0;
 	case Tool::Hatch:
 		return editor.way;
 	case Tool::Exit:
@@ -244,6 +251,9 @@ int chosenOption(const Editor& editor) {
 
 void chooseOption(Editor& editor, int value) {
 	switch (editor.tool) {
+	case Tool::Passage:
+		editor.digsRoom = value == 1;
+		break;
 	case Tool::Hatch:
 		editor.way = value;
 		break;

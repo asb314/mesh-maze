@@ -228,6 +228,7 @@ solo lo que no necesita ventana, y las pruebas, sin SDL.
 | Fichero | Qué hay |
 |---|---|
 | `editor_app.h` | `EditorApp`: el programa: abrir y guardar ficheros, preguntar antes de perder cambios, los ajustes y abrir el juego para probar |
+| `autosave.h` | `Autosave`: la copia que se guarda sola mientras se edita, y recuperarla si el editor se cerró de golpe |
 | `editor.h` | `Editor`: lo que hace cada herramienta del editor de niveles, deshacer y rehacer |
 | `block.h` | Un trozo de una planta: copiarlo, girarlo, reflejarlo, pegarlo y vaciarlo. Es un `Blueprint` pequeño, sin inicio ni salida |
 | `editor_screen.h` | `EditorScreen`: la pantalla del editor, con sus botones (las cosas del suelo, en una rejilla de dibujos), el ratón y el teclado |

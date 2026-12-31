@@ -65,6 +65,7 @@ public:
 
 	// Herramienta elegida y lo que pone.
 	Tool tool = Tool::Passage;
+	bool digsRoom = false;				  // con Tool::Passage, abre de una vez todo el rectángulo por el que se arrastra
 	int way = kLadderWay;				  // lo que pone Tool::Hatch
 	Water water() const { return way < kWaterWay || way >= kCrusherWay ? Water::None : static_cast<Water>(way - kWaterWay + 1); } // si es agua, cuál
 	bool putsSecretExit = false;		  // con Tool::Exit, pone la secreta
@@ -108,6 +109,7 @@ public:
 	// Con Tool::Corner: la esquina más cercana a ese punto, y lo que marca el trazo, la sala que se va a redondear o la línea que las pone en fila.
 	std::array<int, 2> cornerNear(const Vec3& point) const;
 	std::optional<BlockArea> roundArea() const;
+	std::optional<BlockArea> roomArea() const; // y con Tool::Passage, la que se está abriendo
 	std::optional<WallLine> guide() const;
 
 	// Con Tool::Block, el ratón elige un trozo de una planta, para copiarlo o vaciarlo. Mientras se pega, el trozo copiado va con
@@ -164,6 +166,7 @@ public:
 
 	bool hasChanges() const { return m_blueprint != m_saved; }
 	void markSaved() { m_saved = m_blueprint; }
+	void markUnsaved() { m_saved = {}; }
 
 private:
 	void begin();
@@ -192,6 +195,7 @@ private:
 	Prop chosenProp() const;
 	int nextVariantOf(const Prop& other) const;
 	void setPassage(int cell, int direction, bool isOpen);
+	void digRoom(const BlockArea& area, bool isOpen);
 	bool makeRoom(int cell);
 	void removeThings(int cell);
 	void removeDoor(int cell, int direction); // la que haya, con llave o sin ella
@@ -217,7 +221,7 @@ private:
 	std::optional<SoundPlan> m_movingSound; // y el sonido sobre el que empezó
 
 	std::optional<BlockArea> m_selection;
-	int m_corner = 0; // la celda por la que se empezó a elegir; también, la de la sala que se redondea
+	int m_corner = 0; // la celda por la que se empezó a elegir; también, la de la sala que se abre o se redondea
 	std::array<int, 2> m_grip = {0, 0}; // la esquina que se ha cogido
 	Vec3 m_lineStart = {0, 0, 0};		// o dónde empieza la línea que las pone en fila
 	std::optional<Blueprint> m_block; // lo copiado

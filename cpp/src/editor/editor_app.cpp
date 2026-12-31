@@ -17,6 +17,8 @@ namespace meshmaze {
 
 namespace {
 
+constexpr double kCopySeconds = 10; // cada cuánto se guarda la copia, si ha cambiado algo
+
 constexpr SDL_DialogFileFilter kLevelFiles[] = {{"Mesh Maze (*.txt)", "txt"}};
 
 Blueprint createNewLevel() {
@@ -33,7 +35,7 @@ std::string nameOf(const std::string& path) {
 } // namespace
 
 EditorApp::EditorApp(SDL_Window* window, ImageLoader images, const std::string& progressPath, const std::string& levelPath)
-	: m_window(window), m_progressPath(progressPath), m_levelFolder(levelFolderOf(progressPath)), m_renderer(std::move(images)) {
+	: m_window(window), m_progressPath(progressPath), m_levelFolder(levelFolderOf(progressPath)), m_renderer(std::move(images)), m_autosave(folderOf(progressPath)) {
 	readSettings();
 	readHabits();
 	if (m_habits.isFullscreen) {
@@ -44,6 +46,9 @@ EditorApp::EditorApp(SDL_Window* window, ImageLoader images, const std::string& 
 	openNew();
 	if (!levelPath.empty()) {
 		openFile(levelPath);
+	}
+	if (m_autosave.hasLost()) {
+		offerLost();
 	}
 }
 
@@ -101,6 +106,7 @@ void EditorApp::toggleFullscreen() {
 
 void EditorApp::finish() {
 	m_test.close();
+	m_autosave.clear(); // se ha cerrado bien: lo que no se ha guardado es porque no se quería
 	m_habits.size = readWindowSize(m_window).value_or(m_habits.size);
 	if (!m_progressPath.empty()) {
 		std::ostringstream text;
@@ -117,6 +123,8 @@ void EditorApp::open(const Blueprint& blueprint, const std::string& path) {
 	const std::optional<Blueprint> copied = m_screen ? m_screen->copiedBlock() : std::nullopt; // se puede pegar en otro nivel
 	m_screen = std::make_unique<EditorScreen>(blueprint, path, copied);
 	m_raisedRevision = -1;
+	m_autosave.clear();
+	m_copiedRevision = m_screen->revision();
 	captureInput();
 }
 
@@ -144,6 +152,7 @@ bool EditorApp::save(const std::string& path) {
 	}
 	const std::string saved = !path.empty() ? (saveLevel(blueprint, path) ? path : "") : saveNewLevel(blueprint, m_levelFolder);
 	m_screen->finishSave(saved, folderOf(saved) == m_levelFolder ? tr("Saved to My levels") : tr("Saved"));
+	saveCopy(true); // si se ha guardado, ya no hace falta y la borra
 	return !saved.empty();
 }
 
@@ -187,9 +196,64 @@ void EditorApp::test(bool isFlying) {
 	}
 }
 
+// La copia por si el editor se cierra de golpe. Con `isNow`, sin esperar a que toque.
+void EditorApp::saveCopy(bool isNow) {
+	const bool isTime = isNow || (m_time > m_copiedTime + kCopySeconds && m_screen->revision() != m_copiedRevision && !m_screen->isDrawing());
+	if (!isTime) {
+		return;
+	}
+	m_copiedTime = m_time;
+	m_copiedRevision = m_screen->revision();
+	if (m_screen->hasChanges()) {
+		m_autosave.write(writeBlueprint(m_screen->blueprint()), m_screen->path());
+	} else {
+		m_autosave.clear();
+	}
+}
+
+// La última vez, el editor se cerró de golpe.
+void EditorApp::offerLost() {
+	std::string error;
+	const std::optional<Blueprint> level = loadLevel(m_autosave.path(), error);
+	if (!level) { // no se entiende: no hay nada que recuperar
+		m_autosave.leaveLost();
+		return;
+	}
+	ask(tr("The editor closed without saving this level"), level->name + " · " + m_autosave.time(), {
+		{tr("Recover it"), [this] {
+			 m_question.setItems({});
+			 recoverLost();
+		 }},
+		{tr("Delete the copy"), [this] {
+			 m_question.setItems({});
+			 m_autosave.takeLost();
+			 m_autosave.clear();
+		 }},
+		{tr("Decide another day"), [this] {
+			 m_question.setItems({});
+			 m_autosave.leaveLost();
+		 }},
+	});
+}
+
+// Se abre como estaba, sin guardar: quien lo hizo decide si lo guarda.
+void EditorApp::recoverLost() {
+	std::string error;
+	const std::optional<Blueprint> level = loadLevel(m_autosave.path(), error);
+	const std::string original = m_autosave.originalPath();
+	if (level) {
+		m_autosave.takeLost();
+		open(*level, original);
+		m_screen->markUnsaved();
+		saveCopy(true);
+		m_screen->notify(tr("Recovered. Save it when you like it"), palette::kGreen);
+	}
+}
+
 // Antes de dejar el nivel para hacer otra cosa: si hay cambios sin guardar, pregunta.
 void EditorApp::leave(const std::function<void()>& next) {
 	m_screen->finishInput();
+	saveCopy(true); // si se apaga el ordenador, nadie contestará
 	if (!m_screen->hasChanges()) {
 		m_question.setItems({});
 		next();
@@ -268,6 +332,7 @@ void EditorApp::handleEvent(const SDL_Event& event) {
 	case SDL_EVENT_WINDOW_FOCUS_LOST:
 		m_held.clear(); // su «soltar» ya no llegaría
 		m_screen->releaseMouse();
+		saveCopy(true);
 		m_sounds.setMuted(true); // se estará probando el nivel, o en otra cosa
 		break;
 	case SDL_EVENT_WINDOW_FOCUS_GAINED:
@@ -336,7 +401,8 @@ void EditorApp::answerQuestion(const SDL_Event& event) {
 		const auto [x, y] = m_frame.toCanvas(m_window, event.button.x, event.button.y);
 		m_question.click(x, y);
 	} else if (event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_ESCAPE) {
-		m_question.setItems({});
+		m_question.select(static_cast<int>(m_question.items().size()) - 1); // la última es siempre la de dejarlo como está
+		m_question.pick();
 	} else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && (event.key.scancode == SDL_SCANCODE_RETURN || event.key.scancode == SDL_SCANCODE_KP_ENTER)) {
 		m_question.pick();
 	} else if (event.type == SDL_EVENT_KEY_DOWN) {
@@ -397,6 +463,7 @@ void EditorApp::update(double seconds) {
 		m_screen->turnInside(turn.yaw, turn.pitch);
 		m_screen->moveInside(isCtrlHeld() ? PlayerInput{} : readMove(m_held, m_settings.controls), seconds); // con Control, las letras son órdenes
 	}
+	saveCopy(false);
 	updateSounds();
 	updateTitle();
 }

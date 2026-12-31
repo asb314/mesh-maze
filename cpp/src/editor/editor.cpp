@@ -353,8 +353,10 @@ void Editor::press(const Spot& spot, bool isErasing) {
 		m_grip = cornerNear(spot.point);
 		m_lineStart = snap(spot.point);
 		bendTo(spot);
-	} else if (tool != Tool::Passage) {
-		apply(spot); // los pasos esperan a ver si se arrastra
+	} else if (tool == Tool::Passage) {
+		m_corner = spot.cell; // espera a ver si se arrastra
+	} else {
+		apply(spot);
 	}
 	++m_revision;
 }
@@ -380,6 +382,11 @@ std::array<int, 2> Editor::cornerNear(const Vec3& point) const {
 std::optional<BlockArea> Editor::roundArea() const {
 	const bool isRounding = tool == Tool::Corner && corner == CornerOption::Round && m_isDrawing && !m_isErasing;
 	return isRounding ? std::optional(areaBetween(m_blueprint.layout.cellOf(m_corner), m_blueprint.layout.cellOf(m_spot.cell))) : std::nullopt;
+}
+
+std::optional<BlockArea> Editor::roomArea() const {
+	const bool isDigging = tool == Tool::Passage && digsRoom && m_isDrawing && m_hasMoved;
+	return isDigging ? std::optional(areaBetween(m_blueprint.layout.cellOf(m_corner), m_blueprint.layout.cellOf(m_spot.cell))) : std::nullopt;
 }
 
 std::optional<WallLine> Editor::guide() const {
@@ -423,6 +430,13 @@ void Editor::drag(const Spot& spot) {
 	++m_revision;
 	if (tool == Tool::Corner) {
 		bendTo(spot);
+		return;
+	}
+	if (tool == Tool::Passage && digsRoom) { // mientras se arrastra se ve ya cómo queda
+		m_spot = spot;
+		m_hasMoved = true;
+		m_blueprint = m_before;
+		digRoom(*roomArea(), !m_isErasing);
 		return;
 	}
 	const bool isMoving = tool == Tool::Start || tool == Tool::Exit || tool == Tool::Guard || tool == Tool::Lock || (tool == Tool::Light && light == LightOption::Flashlight) ||
@@ -1095,6 +1109,20 @@ void Editor::setPassage(int cell, int direction, bool isOpen) {
 	}
 }
 
+// Abre todos los pasos que hay dentro, y quita las puertas que quedarían en medio. O la rellena: cierra también los que dan afuera.
+void Editor::digRoom(const BlockArea& area, bool isOpen) {
+	const Maze& maze = m_blueprint.layout;
+	for (int cell = 0; cell < maze.cellCount(); ++cell) {
+		for (const int direction : kSideWays) {
+			const int next = maze.neighborOf(cell, direction);
+			if (area.contains(maze.cellOf(cell)) && next >= 0 && (!isOpen || area.contains(maze.cellOf(next)))) {
+				setPassage(cell, direction, isOpen);
+				removeDoor(cell, direction);
+			}
+		}
+	}
+}
+
 void Editor::removeDoor(int cell, int direction) {
 	for (LockPlan& other : m_blueprint.locks) {
 		if (other.isAt(m_blueprint.layout, cell, direction)) {
@@ -1379,6 +1407,9 @@ void Editor::changeEscape() {
 void Editor::chooseNextOption(int step) {
 	const auto next = [step](auto value, int count) { return static_cast<decltype(value)>((static_cast<int>(value) + step + count) % count); };
 	switch (tool) {
+	case Tool::Passage:
+		digsRoom = !digsRoom;
+		break;
 	case Tool::Hatch:
 		way = next(way, kWayOptionCount);
 		break;

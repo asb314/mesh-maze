@@ -102,7 +102,7 @@ void EditorScreen::refresh() {
 
 	m_marks.wayOut = m_isWayShown ? m_wayOut : std::vector<int>{};
 	m_marks.hoverColor = m_editor.tool == Tool::Lock ? palette::lockRgba(m_editor.lock) : palette::kText;
-	m_marks.selection = isPlacingBlock() ? m_editor.pasteArea(m_marks.hover.cell) : m_editor.isPasting() ? std::nullopt : m_editor.tool == Tool::Corner ? m_editor.roundArea() : m_editor.selection();
+	m_marks.selection = isPlacingBlock() ? m_editor.pasteArea(m_marks.hover.cell) : m_editor.isPasting() ? std::nullopt : m_editor.tool == Tool::Corner ? m_editor.roundArea() : m_editor.tool == Tool::Passage ? m_editor.roomArea() : m_editor.selection();
 	m_marks.areCornersShown = m_editor.tool == Tool::Corner;
 	m_marks.corner = m_marks.areCornersShown && m_marks.hover.cell >= 0 && m_editor.corner == CornerOption::Move ? std::optional(m_editor.cornerNear(m_marks.hover.point)) : std::nullopt;
 	m_marks.guide = m_editor.guide();
@@ -258,6 +258,11 @@ void EditorScreen::placeToolOptions(float x, float y, float width) {
 		break;
 	case Tool::Trigger:
 		placeTriggerOptions(x, y, width);
+		break;
+	case Tool::Passage:
+		if (!m_isInside) { // dentro no se arrastra: cada clic abre una pared
+			placeOptionList(x, y, width);
+		}
 		break;
 	default:
 		placeOptionList(x, y, width); // vacía si la herramienta no tiene opciones

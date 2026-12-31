@@ -88,7 +88,7 @@ struct Card {
 
 void drawHelpSheet(Canvas& canvas, float width) {
 	const Card cards[] = {
-		{tr("Open the way"), tr("Key 1. Drag: it opens a corridor."), tr("Right button: it closes it."), drawDigging},
+		{tr("Open the way"), tr("Key 1. Drag: it opens a corridor."), tr("Key 1 again: a whole room."), drawDigging},
 		{tr("Start and exit"), tr("Keys 3 and 4, and a click."), tr("Green: start. Gold: exit."), drawEnds},
 		{tr("Fill it"), tr("Choose on the left, and click."), tr("Right button: it removes it."), drawThings},
 		{tr("Look at the bottom line"), tr("Green: it can be finished."), tr("If not, click on it: it shows where."), drawChecks},
