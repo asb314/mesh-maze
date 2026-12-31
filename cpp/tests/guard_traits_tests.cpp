@@ -60,7 +60,7 @@ TEST_CASE("Cada clase es de una manera, y se le puede cambiar todo") {
 	for (int kind = 0; kind < kGuardKindCount; ++kind) {
 		const auto guard = static_cast<GuardKind>(kind);
 		CHECK(eyesOf(guard) != Eyes::Usual);
-		CHECK(healthOf(guard, Toughness::Weak) * 2 == healthOf(guard));
+		CHECK(healthOf(guard, Toughness::Weak) == healthOf(guard) / 2);
 		CHECK(healthOf(guard, Toughness::Tough) == healthOf(guard) * 2);
 	}
 	CHECK(speedOf(Pace::Slow) < 1);

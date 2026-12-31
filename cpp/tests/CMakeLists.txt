@@ -30,6 +30,7 @@ add_executable(mesh_maze_tests
 	wraith_tests.cpp
 	flyer_tests.cpp
 	pursuer_tests.cpp
+	zombie_tests.cpp
 	target_tests.cpp
 	escape_tests.cpp
 	crusher_tests.cpp

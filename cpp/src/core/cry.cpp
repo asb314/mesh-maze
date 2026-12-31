@@ -11,6 +11,7 @@ constexpr double kShoutRange = 16;
 constexpr double kLeastWait = 6;
 constexpr double kWaitSpread = 9;
 constexpr double kChasePace = 2.5; // persiguiéndolo gruñe estas veces más a menudo
+constexpr double kZombiePace = 2;  // y un zombi, siempre: no zumba como los demás, y así se lo oye venir
 
 } // namespace
 
@@ -30,6 +31,8 @@ Beast beastOf(const Session& session, std::size_t guard) {
 		return Beast::Flyer;
 	case GuardKind::Pursuer:
 		return Beast::Pursuer;
+	case GuardKind::Zombie:
+		return static_cast<Beast>(static_cast<int>(Beast::Guest) + guard % kZombieBeasts);
 	case GuardKind::Plain:
 		break;
 	}
@@ -37,7 +40,7 @@ Beast beastOf(const Session& session, std::size_t guard) {
 }
 
 const char* nameBeast(Beast beast) {
-	static constexpr const char* kNames[] = {"serpent", "worm", "brute", "trilobite", "soldier", "spider", "spiderling", "colossus", "wraith", "flyer", "pursuer"};
+	static constexpr const char* kNames[] = {"serpent", "worm", "brute", "trilobite", "soldier", "spider", "spiderling", "colossus", "wraith", "flyer", "pursuer", "guest", "bellhop", "cook"};
 	static_assert(std::size(kNames) == kBeastCount);
 	return kNames[static_cast<int>(beast)];
 }
@@ -72,8 +75,9 @@ std::vector<HeardCry> CryListener::listen(const Session& session, double seconds
 	};
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
 		const Guard& guard = session.guards()[i];
-		// Al que atonta el amigo le duele; una araña, un jefe, un espectro o un volador que descansan después de dar, no. Ni un perseguidor.
-		const bool isBiter = guard.kind() == GuardKind::Spider || guard.kind() == GuardKind::Boss || guard.kind() == GuardKind::Wraith || guard.kind() == GuardKind::Flyer || isInvincible(guard.kind());
+		// Al que atonta el amigo le duele; una araña, un jefe, un espectro, un volador o un zombi que descansan después de dar, no. Ni un perseguidor.
+		const bool isZombie = guard.kind() == GuardKind::Zombie;
+		const bool isBiter = isZombie || guard.kind() == GuardKind::Spider || guard.kind() == GuardKind::Boss || guard.kind() == GuardKind::Wraith || guard.kind() == GuardKind::Flyer || isInvincible(guard.kind());
 		const bool isStunned = guard.isResting() && !isBiter;
 		Known& known = m_guards[i];
 		const Known before = known;
@@ -86,7 +90,7 @@ std::vector<HeardCry> CryListener::listen(const Session& session, double seconds
 			}
 			continue;
 		}
-		known.wait -= seconds * (known.isChasing ? kChasePace : 1);
+		known.wait -= seconds * (known.isChasing ? kChasePace : 1) * (isZombie ? kZombiePace : 1);
 		if (known.isHurting) {
 			if (!before.isHurting) {
 				add(beastOf(session, i), Cry::Pain, guard.position());

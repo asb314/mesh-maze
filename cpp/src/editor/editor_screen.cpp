@@ -1944,6 +1944,9 @@ std::string EditorScreen::helpText() const {
 		if (kind == GuardKind::Pursuer) {
 			return tr("A pursuer: slow, but nothing brings it down, and it is always near. Leave a way around it, and places to hide · Right button: remove");
 		}
+		if (kind == GuardKind::Zombie) {
+			return tr("A zombie: very slow, but it hears well and gets up again unless something heavy finishes it. Put several · Right button: remove");
+		}
 	}
 	return helpOf(m_editor);
 }

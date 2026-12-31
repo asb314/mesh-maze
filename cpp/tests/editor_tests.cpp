@@ -302,7 +302,7 @@ TEST_CASE("Vigilantes: se ponen, se eligen, se mueven y se les marca la ronda") 
 
 	for (int number = 2; number < kMaxPlacedGuards; ++number) {
 		editor.selectGuard(number);
-		desk.click(Tool::Guard, {desk.at(4, 0, number - 2), -1});
+		desk.click(Tool::Guard, {number < 7 ? desk.at(4, 0, number - 2) : desk.at(number - 6, 0, 0), -1});
 	}
 	editor.selectGuard(kMaxPlacedGuards); // no hay más sitio
 	desk.click(Tool::Guard, {desk.at(1, 0, 2), -1});

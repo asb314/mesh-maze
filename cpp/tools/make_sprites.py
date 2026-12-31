@@ -35,6 +35,9 @@ CAST = {
 	"monster_wraith": ("vile", "abcdef" "g" "q"),
 	"monster_flyer": ("pain", "abcd" "f" "g"),
 	"monster_pursuer": ("bos2", "abcd" "e"),  # de negro (CLOTHES), y sin dolor: nada le hace daño
+	"monster_guest": ("poss", "abcd" "a" "g"),  # los tres zombis de un hotel, también con otra ropa: un huésped en pijama...
+	"monster_bellhop": ("sswv", "abcd" "h" "h"),  # ... un botones...
+	"monster_cook": ("sswv", "abcd" "h" "h"),  # ... y un cocinero
 	"shot_rocket": ("misl", "a"),
 	"character_survivor": ("play", "abcd" "i"),  # con otra ropa (CLOTHES); el gesto es de miedo, encogido
 	"character_bystander": ("play", "abcd" "i"),  # e igual, vestido de calle
@@ -52,6 +55,12 @@ DEATHS = {
 	"monster_colossus_death": ("cybr", "hijklmnop", 112),
 	"monster_wraith_death": ("vile", "rstuvwxyz", 86),
 	"monster_flyer_death": ("pain", "hijklm", 91),
+	"monster_guest_death": ("poss", "hijkl", 80),
+	"monster_bellhop_death": ("sswv", "ijklm", 80),
+	"monster_cook_death": ("sswv", "ijklm", 80),
+	"monster_guest_burst": ("poss", "mnopqrstu", 80),  # rematados: así se sabe que no se levantan más
+	"monster_bellhop_burst": ("sswv", "nopqrstuv", 80),
+	"monster_cook_burst": ("sswv", "nopqrstuv", 80),
 	"character_explorer_death": ("play", "hijklmn", 80),
 	"character_bystander_death": ("play", "ijklmn", 80),
 	"character_explorer_burst": ("play", "opqrstuvw", 80),  # con un cohete, un barril o una prensa
@@ -366,8 +375,83 @@ def dress_dark(cell):
 	return image, left
 
 
+def dress_dead(cell, paint):
+	"""El mismo dibujo, con cada punto pintado como diga `paint`, que recibe lo que está a un lado y a qué altura, y su tono, su
+	fuerza y su luz. Donde no devuelve nada, se queda transparente; y lo que quede suelto al lado de quien está de pie, también."""
+	image, left = cell
+	image = image.copy()
+	is_lying = image.height < 40
+	for y in range(image.height):
+		for x in range(image.width):
+			red, green, blue, alpha = image.getpixel((x, y))
+			parts = paint(x + left, y / image.height, is_lying, *colorsys.rgb_to_hsv(red / 255, green / 255, blue / 255)) if alpha > 127 else None
+			image.putpixel((x, y), (*(round(255 * min(1, part)) for part in colorsys.hsv_to_rgb(*parts)), 255) if parts else (0, 0, 0, 0))
+	box = image.getchannel("A").getbbox()
+	return image.crop(box), left + box[0]
+
+
+def is_blood(hue, strength):
+	return (hue < 0.03 or hue > 0.95) and strength > 0.6
+
+
+def paint_skin(light):
+	return 0.24, 0.27, 0.92 * light  # verdosa, de muerto
+
+
+def dress_guest(cell):
+	"""Un huésped: sin casco ni pistola, con el pijama a rayas y los pies descalzos."""
+
+	def paint(side, height, is_lying, hue, strength, light):
+		is_gray = strength < 0.25
+		if 0.55 < hue < 0.75 and strength > 0.5:  # el visor del casco son los ojos
+			return (0.14, 0.9, 0.55 + 0.6 * light) if height < 0.2 and not is_lying else (0.6, 0.3, 0.6 * light)
+		if is_blood(hue, strength):
+			return hue, strength, 0.8 * light
+		if not is_lying and is_gray and light < 0.45 and 0.05 < height < 0.62 and abs(side) > 9:
+			return None  # la pistola
+		if 0.14 < hue < 0.5 and strength > 0.25 or is_gray and (is_lying or 0.42 < height < 0.93):
+			return 0.6, 0.38, (0.72 if side // 2 % 2 else 1) * (0.12 + 0.95 * light)
+		if is_gray and height < 0.07:
+			return 0.07, 0.5, 0.5 * light  # el pelo
+		return paint_skin(0.15 + 0.95 * light if is_gray else light)
+
+	return dress_dead(cell, paint)
+
+
+def dress_staff(cell, jacket, trousers):
+	"""Alguien que trabajaba en el hotel: la chaqueta azul y la gorra pasan a ser de otro color, y los pantalones también."""
+
+	def paint(side, height, is_lying, hue, strength, light):
+		is_cap = is_blood(hue, strength) and height < 0.14 and not is_lying
+		if 0.55 < hue < 0.72 and strength > 0.35 or is_cap:
+			return *jacket[:2], jacket[2] * light
+		if is_blood(hue, strength):
+			return 0.985, 0.9, 0.8 * light
+		if not is_lying and strength < 0.3 and light < 0.35 and 0.55 < height < 0.8 and abs(side) > 9:
+			return None  # la pistola
+		if 0.09 < hue < 0.16 and strength > 0.6:
+			return hue, strength, light  # las hombreras
+		if strength < 0.12:
+			return (0, 0.55, 0.6 * light) if 0.25 < height < 0.55 else (0.13, 0.3, light)  # la camisa, manchada
+		if height > 0.58 and not is_lying:
+			return *trousers[:2], trousers[2] * light
+		return (0.07, 0.4, 0.7 * light) if light < 0.35 else paint_skin(0.85 * light)
+
+	return dress_dead(cell, paint)
+
+
+def dress_bellhop(cell):
+	return dress_staff(cell, (0.985, 0.85, 0.72), (0.62, 0.2, 0.42))
+
+
+def dress_cook(cell):
+	return dress_staff(cell, (0.12, 0.08, 1), (0.6, 0.12, 0.75))
+
+
 # Las láminas que llevan otra ropa.
-CLOTHES = {"monster_pursuer": dress_dark, "character_survivor": dress_worker, "character_bystander": dress_plain, "character_bystander_death": dress_plain}
+ZOMBIES = {"guest": dress_guest, "bellhop": dress_bellhop, "cook": dress_cook}
+CLOTHES = {f"monster_{name}{ending}": dress for name, dress in ZOMBIES.items() for ending in ("", "_death", "_burst")}
+CLOTHES |= {"monster_pursuer": dress_dark, "character_survivor": dress_worker, "character_bystander": dress_plain, "character_bystander_death": dress_plain}
 
 
 def paint_green(image):

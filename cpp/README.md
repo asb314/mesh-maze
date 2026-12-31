@@ -728,7 +728,7 @@ dot of each cell. The buttons above the 3D look at it from [other sides](#views-
 | `2` | Ways up, floor | opens the way to the floor above, with a ladder, a lift, [stairs, a ramp](#stairs-and-ramps) or a [freight lift](#freight-lifts); or puts the two ends of a teleporter, one click each; or, also by dragging, makes the floor burn or fills the cell with [water](#water): up to the ceiling or up to the knees, clean or [toxic](#toxic-water); or turns the ceiling into a [crusher](#crushers) or lowers it, for a [low passage](#crouching-and-low-passages); or puts a [moving platform](#moving-platforms) over the fire or the water; or makes the room below a [tall one](#tall-rooms); or [raises the floor](#steps-and-platforms) or [lowers the ceiling](#lower-ceilings), from one step to three. With "Current", dragging makes the water [flow](#currents) that way, and a click turns it | closes the way; removes the teleporter, the fire, the water, the crusher, the low passage, the platform or the tall room, or stops the current; puts the floor or the ceiling back |
 | `3` `4` | Start and exit | places or drags them; with the `4` you can also put a [secret exit](#the-secret-exit) | removes the secret exit |
 | `5` | Items, barrels | a crystal, a weapon, a box of ammunition, a barrel that explodes, the idol, a power, a [medikit and the like](#medikits-armor-and-strength), a [fountain](#fountains), a [friend](#a-friend), someone to [rescue](#people-to-rescue), an [innocent person](#innocent-people), a [security camera](#security-cameras), a [gas mask](#toxic-gas) or a [broken cable](#broken-cables): the one chosen on the left, where each one has its picture; also by dragging. With the idol in the level, "Escape" changes the time to get out | removes it |
-| `6` | Characters | guards: adds, selects or drags one, and chooses its round, its kind (common, spider, shooter, hunter, boss, wraith, flyer or pursuer) and [what it is like](#what-each-guard-is-like); explorers, robots and critters: adds or drags one | removes it |
+| `6` | Characters | guards: adds, selects or drags one, and chooses its round, its kind (common, spider, shooter, hunter, boss, wraith, flyer, pursuer or zombie) and [what it is like](#what-each-guard-is-like); explorers, robots and critters: adds or drags one | removes it |
 | `7` | Doors, windows | near a side of the cell, or on `▲` `▼`, the door; in the middle, its key; a click on the key changes it for a lever, another one for a [timed](#timed-doors) lever, another one for a [target](#targets), and another one back. With "no key", "secret", "cracked" and "ambush", as many as you like. "Window" and "no glass" put a window, also in the outer walls; "low wall", a [low wall](#low-walls); and "nail trap", a [nail trap](#nail-traps), which shoots from that wall towards the cell you click; the dashed line shows where the nails go | removes it; where there was a secret, a cracked one or an ambush, it leaves the wall |
 | `8` | Walls, outdoors | what the walls of that cell are made of, or "Field" and "Open air", to take it [outdoors](#outdoors); also by dragging. With one of the drawings of "Ceiling", it puts [beams, arches or a vault](#shaped-ceilings) over it | makes them plain; with "Ceiling", leaves it flat |
 | `9` | Objects | puts one against the wall you click next to; on one already there, changes the model | removes it |
@@ -746,7 +746,7 @@ Pressing the key of the current tool again goes to its next option: the next wal
   stop; at the end it starts again. "Spider" turns it into a big spider, with its little ones.
 - **What each guard is like**: the buttons under its kind say whether it is clever, how it sees in the dark, how many hits it takes,
   how fast it goes and in which [difficulties](#difficulty) it is there. They start with what is usual for its kind. Each click changes to the next option, and the ones you have
-  changed are lit. Point at a guard on the plan to read them all in the help line. There can be up to six. [More about it](#what-each-guard-is-like).
+  changed are lit. Point at a guard on the plan to read them all in the help line. There can be up to nine. [More about it](#what-each-guard-is-like).
 - **Harmless characters**: like the objects, they are placed by themselves until you touch them; "Automatic" goes
   back. A click on one with another kind chosen changes it. There can be up to 12.
 - **Objects**: until you touch them, they are placed by themselves, and follow the walls you choose. The first
@@ -1023,7 +1023,8 @@ floor 2
 - A guard is `random`, `still` or on a `route` through some stops: column, floor and row, counting from 1. For a big
   spider, write `spider 1:` instead of `guard 1:`; its little ones come by themselves. And `shooter 1:` or `hunter 1:`
   for one that [shoots or cuts you off](#shooters-and-hunters), `boss 1:` for [the colossus](#the-colossus), `wraith 1:` for
-  one that [only the mirrors show](#wraiths), `flyer 1:` for [one that flies](#flyers) and `pursuer 1:` for [one that nothing brings down](#the-pursuer).
+  one that [only the mirrors show](#wraiths), `flyer 1:` for [one that flies](#flyers), `pursuer 1:` for [one that nothing brings down](#the-pursuer) and `zombie 1:` for
+  [one that gets up again](#zombies).
   Only the flyers can have stops in the shaft of a freight lift.
 - After that, on the same line, [what makes it different](#what-each-guard-is-like) from the rest of its kind, if anything: `clever` or
   `simple`; `plain-eyes`, `flashlight` or `night-eyes`; `weak` or `tough`; `slow` or `fast`. And if it is not in every
@@ -1263,8 +1264,8 @@ Each kind has its own way of being, and in the editor you can change it guard by
 |---|---|---|
 | Wits | what the level says: not clever, or [clever](#clever-guards) | the other one |
 | In the dark | it depends on the kind | normal eyes, a flashlight or night vision |
-| Hits it takes | 4; a flyer, 6; a big spider, 8; the colossus, 30; [the pursuer](#the-pursuer), all of them | half or twice as many |
-| Speed | a little slower than you | slow, or fast: you can hardly get away from it by running |
+| Hits it takes | 4; [a zombie](#zombies), 3; a flyer, 6; a big spider, 8; the colossus, 30; [the pursuer](#the-pursuer), all of them | half or twice as many |
+| Speed | a little slower than you; a zombie, much slower | slow, or fast: you can hardly get away from it by running |
 | When it is there | in every [difficulty](#difficulty) with guards | from Normal up, or only in Nightmare |
 
 With the last one, a level can have more guards the harder it is played, and you decide where: one asleep in front of a key, for example. On the
@@ -1273,7 +1274,7 @@ goes away too, as in Stroll.
 
 How they see in the dark, when your flashlight is off:
 
-- **Normal eyes**: only from 1 cell away. The plain guards, the spiders, the shooters, the colossus and the pursuer. They cannot see where they are going
+- **Normal eyes**: only from 1 cell away. The plain guards, the spiders, the shooters, the colossus, the pursuer and the zombies. They cannot see where they are going
   either: they grope their way at half their speed, and stop for a moment at each step. If one is after you, turn the flashlight off:
   with it on, your light guides it.
 - **A flashlight**: the hunters. They see what they light up, 5 cells ahead, as if it were day, and nothing else until you are
@@ -1397,6 +1398,25 @@ to be fought. There is one in L11M01 and two in L11M02 (one in Calm), and you ca
   [descent](#descent) and the [horde](#horde) do not have them.
 
 It goes after you in `Session::sendPursuers` (`src/core/session.cpp`) and `Guard::track` (`src/core/guard.cpp`).
+
+### Zombies
+
+Slow, stubborn and never alone. One is easy to leave behind; the trouble is the other five, and that they do not stay down.
+
+- They drag their feet: you leave them behind just by walking. But they hear a noise from half as far again as the other guards, and take
+  twice as long to forget you.
+- Three pistol shots bring one down, and after a few seconds **it gets up again where it fell**, as good as new: 15 seconds in Calm, 10 in Normal and
+  5 in Nightmare. It does not while there is somebody on top of it.
+- To finish one for good, use something that hits hard: any shotgun from close by, the rifle, an axe, a knife from behind, an explosion, a
+  [crusher](#crushers) or a [flood](#triggers). The pistol, the plasma and the nails only buy you time.
+- One that is on the floor can be finished there, with an axe or a knife: go up to it and strike.
+- They grab you and take one heart. Then you have a moment to get away, however many there are.
+- They have no red light and they do not hum: they groan. In the dark they do not see you, and [grope their way](#what-each-guard-is-like).
+- They do not fit in the [low passages](#crouching-and-low-passages), and they drop no ammunition.
+- They come in three looks, one after another as you add them: a guest, a bellhop and a cook.
+
+They look best several at a time: there can be up to nine guards in a level. Random mazes, the [descent](#descent) and the [horde](#horde) do not
+have them. When one gets up is in `Session::canStandUp`, and what finishes it, in `Guard::hurt` and `Session::findDowned`.
 
 ### Spiders
 
@@ -1632,7 +1652,7 @@ How they hide and run is in `src/core/bystander.cpp`; who goes after them, in `S
 
 Guards, spiders, characters, weapons and barrels are drawn as in DOOM: flat pictures that always face you, with each
 creature drawn from eight sides. The drawings are not the ones from DOOM, which are not free, but the ones from
-[Freedoom](https://freedoom.github.io), its free replacement; the pursuer is its biggest monster, painted black. Only the axe, the knife, the grenades, the smoke bombs and the extra heart are our own.
+[Freedoom](https://freedoom.github.io), its free replacement; the pursuer is its biggest monster, painted black, and the zombies, its undead soldiers, in other clothes. Only the axe, the knife, the grenades, the smoke bombs and the extra heart are our own.
 
 They are in `assets/sprites`, and go inside the program when you build it. The name of each file starts with what it is:
 

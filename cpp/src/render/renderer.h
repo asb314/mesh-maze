@@ -22,7 +22,7 @@ namespace meshmaze {
 
 using Color3 = std::array<float, 3>; // rojo, verde y azul, de 0 a 1
 
-inline constexpr int kMaxRedLights = 6; // hay otras tantas en shaders.h
+inline constexpr int kMaxRedLights = 9; // hay otras tantas en shaders.h
 inline constexpr int kMaxLooseLamps = 8; // y aquí también
 inline constexpr int kMaxBeams = 4;
 

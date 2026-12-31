@@ -43,11 +43,14 @@ constexpr int kBossSight = 9;
 // Un volador es algo más lento por los pasillos, pero sube y baja casi igual de deprisa.
 constexpr double kFlyerSpeed = 1.2;
 constexpr double kFlyerClimb = 0.8;
-// Un perseguidor anda sin prisa, pero tarda el doble en olvidarse de alguien. De ronda, se acerca a estos pasos de donde hay alguien.
+// Un perseguidor anda sin prisa. De ronda, se acerca a estos pasos de donde hay alguien.
 constexpr double kPursuerSpeed = 1.1;
-constexpr double kPursuerMemory = 2;
 constexpr int kNearestTrack = 2;
 constexpr int kFarthestTrack = 4;
+// Un zombi va arrastrando los pies: el peligro es que vengan varios.
+constexpr double kZombieSpeed = 0.8;
+constexpr double kZombiePatrol = 0.5;
+constexpr double kStubbornMemory = 2; // él y el perseguidor tardan el doble en olvidarse de alguien
 // Una pelea entre dos: desde dónde se pegan, cada cuánto y lo que les dura el enfado.
 constexpr double kBlowReach = 0.8;
 constexpr double kBlowSeconds = 0.8;
@@ -133,13 +136,25 @@ void Guard::reset(const Maze& maze) {
 	m_memory = 0;
 	m_rest = 0;
 	m_reload = 0;
+	m_standing = 0;
 }
 
 void Guard::rise(const Maze& maze) {
 	m_health = fullHealth();
 	m_dead = 0;
 	m_pain = 0;
+	m_isFinished = false;
 	reset(maze);
+}
+
+void Guard::standUp() {
+	m_health = fullHealth();
+	m_dead = 0;
+	m_pain = 0;
+	m_memory = 0;
+	m_pause = 0;
+	m_standing = kZombieStands;
+	calmDown();
 }
 
 void Guard::hide() {
@@ -225,12 +240,16 @@ double Guard::paceOf(double speed) const {
 }
 
 double Guard::chaseSpeed() const {
-	return paceOf(m_kind == GuardKind::Boss ? kBossSpeed : m_kind == GuardKind::Flyer ? kFlyerSpeed : m_kind == GuardKind::Pursuer ? kPursuerSpeed : kChaseSpeed);
+	return paceOf(m_kind == GuardKind::Boss ? kBossSpeed : m_kind == GuardKind::Flyer ? kFlyerSpeed : m_kind == GuardKind::Pursuer ? kPursuerSpeed : m_kind == GuardKind::Zombie ? kZombieSpeed : kChaseSpeed);
+}
+
+double Guard::patrolSpeed() const {
+	return paceOf(m_kind == GuardKind::Zombie ? kZombiePatrol : kPatrolSpeed);
 }
 
 // Lo que sigue a alguien sin verlo.
 double Guard::memorySeconds() const {
-	return kMemorySeconds * m_skill.memory * (m_kind == GuardKind::Pursuer ? kPursuerMemory : 1);
+	return kMemorySeconds * m_skill.memory * (m_kind == GuardKind::Pursuer || m_kind == GuardKind::Zombie ? kStubbornMemory : 1);
 }
 
 int Guard::takeTrail() {
@@ -270,7 +289,7 @@ bool Guard::takeShot() {
 	return std::exchange(m_hasShot, false);
 }
 
-void Guard::hurt(int damage) {
+void Guard::hurt(int damage, bool isHeavy) {
 	if (!isAlive()) {
 		return;
 	}
@@ -280,6 +299,7 @@ void Guard::hurt(int damage) {
 		return;
 	}
 	m_health -= damage;
+	m_isFinished = !isAlive() && (isHeavy || damage >= kFinishingBlow);
 	m_memory = isAlive() ? memorySeconds() : 0;
 	m_pain = isAlive() ? kPainSeconds : 0;
 	m_isSearching = false;
@@ -339,6 +359,11 @@ bool Guard::step(const Maze& layout, const Maze& maze, bool gravity, const Vec3&
 	m_traveler.begin();
 	if (!isAlive()) {
 		fall(layout, gravity, seconds);
+		m_traveler.finish(seconds);
+		return false;
+	}
+	if (m_standing > 0) {
+		m_standing = std::max(0.0, m_standing - seconds);
 		m_traveler.finish(seconds);
 		return false;
 	}
@@ -429,7 +454,7 @@ void Guard::move(const Maze& layout, bool gravity, const Vec3& player, double se
 		return;
 	}
 	const Vec3 goal = layout.middleOf(m_target);
-	const double speed = m_isCutting ? chaseSpeed() : m_isSearching ? std::min(paceOf(kSearchSpeed), chaseSpeed()) : paceOf(kPatrolSpeed);
+	const double speed = m_isCutting ? chaseSpeed() : m_isSearching ? std::min(paceOf(kSearchSpeed), chaseSpeed()) : patrolSpeed();
 	const int before = layout.indexAt(position());
 	const bool hasWay = m_traveler.moveTo(layout, gravity, m_target, goal, speed * seconds);
 	if (m_isBlind && layout.indexAt(position()) != before) {

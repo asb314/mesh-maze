@@ -620,6 +620,8 @@ void Session::stepGuards(double seconds) {
 		Guard& guard = m_guards[i];
 		if (canRise(guard)) {
 			guard.rise(m_maze);
+		} else if (canStandUp(guard)) {
+			guard.standUp();
 		}
 		if (guard.isFighting() && !m_guards[guard.rival()].isAlive()) {
 			guard.makePeace();
@@ -649,16 +651,17 @@ void Session::stepGuards(double seconds) {
 				return;
 			}
 			const GuardKind kind = guard.kind();
-			const bool isBiter = kind == GuardKind::Spider || kind == GuardKind::Wraith || kind == GuardKind::Flyer;
+			const bool isZombie = kind == GuardKind::Zombie;
+			const bool isBiter = isZombie || kind == GuardKind::Spider || kind == GuardKind::Wraith || kind == GuardKind::Flyer;
 			const int bite = areBlowsCounted() ? biteOf(kind) : isBiter ? 1 : kind == GuardKind::Boss ? 2 : mostHearts(); // los demás lo atrapan
 			if (me().hearts > bite) {
 				// Pica y se queda un momento quieta: da tiempo a escapar.
 				me().hearts -= bite;
 				me().hurtAge = 0;
-				me().mercy = areBlowsCounted() ? kMercySeconds : 0;
+				me().mercy = areBlowsCounted() || isZombie ? kMercySeconds : 0; // los zombis vienen juntos
 				m_wasHurt = true;
-				tell(kind == GuardKind::Spider ? GameEvent::Bitten : kind == GuardKind::Wraith ? GameEvent::Clawed : kind == GuardKind::Flyer ? GameEvent::Gnawed : kind == GuardKind::Boss ? GameEvent::Mauled : GameEvent::Struck);
-				guard.rest();
+				tell(isZombie ? GameEvent::Grabbed : kind == GuardKind::Spider ? GameEvent::Bitten : kind == GuardKind::Wraith ? GameEvent::Clawed : kind == GuardKind::Flyer ? GameEvent::Gnawed : kind == GuardKind::Boss ? GameEvent::Mauled : GameEvent::Struck);
+				guard.rest(isZombie ? kZombieRest : kGuardRest);
 			} else {
 				isCaught[m_who] = true;
 			}
@@ -695,6 +698,14 @@ bool Session::canRise(const Guard& guard) const {
 	const bool isDue = m_traits.riseSeconds > 0 && !isHorde() && !guard.isAlive() && !guard.isAway() && guard.secondsDead() > m_traits.riseSeconds;
 	const Vec3 home = centerOf(m_maze.cellOf(guard.home()));
 	return isDue && guard.kind() != GuardKind::Boss && !isDeep(m_now.waters[guard.home()]) && length(home - m_players[nearestTo(home)].position) > kRiseDistance;
+}
+
+// Un zombi al que no han rematado se levanta donde ha caído, si no hay nadie encima de él ni lo tapa el agua.
+bool Session::canStandUp(const Guard& guard) const {
+	constexpr double kCrowded = 0.7;
+	const int cell = m_maze.indexAt(guard.position());
+	const bool isDue = guard.isDown() && !isHorde() && guard.secondsDead() > kZombieDown * m_traits.pause;
+	return isDue && !isDeep(m_now.waters[cell]) && !m_blueprint.isInShaft(cell) && length(guard.position() - m_players[nearestTo(guard.position())].position) > kCrowded;
 }
 
 // Mientras se pelea con otro, no hace caso al jugador: es la ocasión de pasar.
@@ -1210,9 +1221,11 @@ void Session::crush(Crusher& crusher) {
 	bool isKill = false;
 	for (Guard& guard : m_guards) {
 		if (guard.isAlive() && !isInvincible(guard.kind()) && isUnder(guard)) {
-			guard.hurt(guard.kind() == GuardKind::Boss ? kCrusherDamage : guard.health());
+			guard.hurt(guard.kind() == GuardKind::Boss ? kCrusherDamage : guard.health(), true);
 			(guard.isAlive() ? isWound : isKill) = true;
 			m_impacts.push_back({guard.position(), true});
+		} else if (guard.isDown() && isUnder(guard)) {
+			guard.finish();
 		}
 	}
 	for (Spiderling& spiderling : m_spiderlings) {
@@ -1815,14 +1828,17 @@ bool Session::strikeWith(Weapon weapon) {
 	bool isStuck = false;
 	std::optional<GameEvent> worst; // un solo suceso por disparo, aunque den varios perdigones
 	std::vector<int> wounds(m_players.size(), 0); // y lo que se llevan las demás personas, junto
-	for (Hit hit : traceWeapon(weapon)) {
+	const std::vector<Hit> hits = traceWeapon(weapon);
+	for (Hit hit : hits) {
 		const Vec3 way = hit.position - positionAt(1);
 		isStuck = breakGlassAlong(hit, positionAt(1), way * (1 / std::max(length(way), 1e-6)), reach > 0 ? reach : kEndless) > 0 || isStuck;
 		if (hit.isOutside || (reach > 0 && length(way) > reach)) {
 			continue;
 		}
 		isStuck = true;
-		if (const std::optional<GameEvent> event = hurtTarget(hit.target, damageOf(weapon), traitsOf(weapon).surprise, m_who)) {
+		const auto pellets = std::count_if(hits.begin(), hits.end(), [&](const Hit& other) { return other.target == hit.target; });
+		const bool isHeavy = pellets * damageOf(weapon) >= kFinishingBlow; // cuentan todos los perdigones que le han dado
+		if (const std::optional<GameEvent> event = hurtTarget(hit.target, damageOf(weapon), traitsOf(weapon).surprise, m_who, isHeavy)) {
 			worst = worst == GameEvent::EnemyKilled ? worst : event;
 		}
 		const int guards = static_cast<int>(m_guards.size());
@@ -1839,6 +1855,12 @@ bool Session::strikeWith(Weapon weapon) {
 			breakMirrorAt(hit.position);
 		}
 	}
+	if (const int downed = findDowned(weapon); !worst && downed >= 0) {
+		m_guards[downed].finish();
+		m_impacts.push_back({m_guards[downed].position() - Vec3{0, hasGravity() ? 0.35 : 0, 0}, true});
+		worst = GameEvent::EnemyKilled;
+		isStuck = true;
+	}
 	if (worst) {
 		tell(*worst);
 	}
@@ -1848,6 +1870,23 @@ bool Session::strikeWith(Weapon weapon) {
 		}
 	}
 	return isStuck;
+}
+
+// El zombi derribado que tiene delante, al alcance de un hacha o de un puñal: se lo puede rematar en el suelo. O -1.
+int Session::findDowned(Weapon weapon) const {
+	constexpr double kStoop = 0.25;	  // se agacha un poco: llega más lejos que a uno de pie
+	constexpr double kNarrowest = 0.6; // el coseno de lo que puede estar a un lado
+	const double reach = traitsOf(weapon).reach;
+	const Vec3 ahead = basisOf({me().look.yaw, 0}).forward;
+	const auto isWithin = [&](const Guard& guard) {
+		const int cell = m_walls.indexAt(guard.position());
+		const Vec3 way = guard.position() - me().position;
+		const double distance = std::hypot(way[0], way[2]);
+		const bool isBeside = cell == me().cell || (m_walls.areLinked(me().cell, cell) && m_walls.cellOf(cell)[1] == m_walls.cellOf(me().cell)[1]);
+		return guard.isDown() && isBeside && distance < reach + kStoop && dot(way, ahead) >= kNarrowest * distance;
+	};
+	const auto found = reach > 0 ? std::find_if(m_guards.begin(), m_guards.end(), isWithin) : m_guards.end();
+	return found == m_guards.end() ? -1 : static_cast<int>(found - m_guards.begin());
 }
 
 // Una persona le ha dado a otra.
@@ -1876,7 +1915,7 @@ int Session::damageOf(Weapon weapon) const {
 
 // Esa persona le da a uno de los de listTargets o, detrás de ellos, a uno de los de listBreakable. Si es una criatura, dice si la ha
 // matado o solo la ha herido.
-std::optional<GameEvent> Session::hurtTarget(int target, int damage, int surprise, int shooter) {
+std::optional<GameEvent> Session::hurtTarget(int target, int damage, int surprise, int shooter, bool isHeavy) {
 	auto number = static_cast<std::size_t>(target);
 	if (target < 0) {
 		return std::nullopt;
@@ -1884,7 +1923,7 @@ std::optional<GameEvent> Session::hurtTarget(int target, int damage, int surpris
 	if (number < m_guards.size()) {
 		Guard& guard = m_guards[number];
 		const bool wasAlive = guard.isAlive();
-		guard.hurt(damage * (guard.isUnready() ? surprise : 1));
+		guard.hurt(damage * (guard.isUnready() ? surprise : 1), isHeavy);
 		noteWound(number, shooter);
 		return isInvincible(guard.kind()) ? GameEvent::EnemyUnharmed : wasAlive && !guard.isAlive() ? GameEvent::EnemyKilled : GameEvent::EnemyHurt;
 	}
@@ -2026,6 +2065,8 @@ void Session::explode(const Vec3& position, int culprit, ItemKind weapon) {
 			if (!isInvincible(guard.kind())) {
 				(guard.isAlive() ? isWound : isKill) = true;
 			}
+		} else if (guard.isDown() && isReached(guard.position())) {
+			guard.finish();
 		}
 	}
 	for (Spiderling& spiderling : m_spiderlings) {
@@ -2227,7 +2268,7 @@ bool Session::isOnTarget() const {
 	const auto count = static_cast<int>(m_guards.size() + m_spiderlings.size() + m_barrels.size()); // ni los adornos ni, si juegan juntas, las demás personas cuentan
 	const int cameras = count + playerCount() + static_cast<int>(m_fragileProps.size());
 	const double reach = traitsOf(*held).reach;
-	return std::any_of(hits.begin(), hits.end(), [&](const Hit& hit) {
+	return findDowned(*held) >= 0 || std::any_of(hits.begin(), hits.end(), [&](const Hit& hit) {
 		if (const int person = playerAt(hit.target); isVersus() && person >= 0) {
 			const bool isInvisible = m_players[person].powerLeft[static_cast<int>(Power::Invisibility)] > 0;
 			return !isInvisible && (reach == 0 || length(hit.position - me().position) <= reach);
@@ -2252,7 +2293,8 @@ void Session::makeNoise(int cell, int reach, bool isCall) {
 	for (std::size_t i = 0; i < m_guards.size(); ++i) {
 		const GuardKind kind = m_guards[i].kind();
 		const std::vector<int>& away = kind == GuardKind::Spider ? throughTunnels : kind == GuardKind::Flyer ? throughSkies : steps;
-		if (away[m_roads.indexAt(m_guards[i].position())] <= heard && (!isCall || isClever(m_guards[i]))) {
+		const double ears = kind == GuardKind::Zombie && !isCall ? kZombieEars : 1;
+		if (away[m_roads.indexAt(m_guards[i].position())] <= heard * ears && (!isCall || isClever(m_guards[i]))) {
 			m_guards[i].hear(roadsOf(m_guards[i]), cell);
 		}
 	}
@@ -3642,7 +3684,7 @@ void Session::stepFloods() {
 	bool isKill = false;
 	for (Guard& guard : m_guards) {
 		if (guard.isAlive() && !isInvincible(guard.kind()) && isUnder(guard.position())) {
-			guard.hurt(guard.health());
+			guard.hurt(guard.health(), true);
 			isKill = true;
 		}
 	}

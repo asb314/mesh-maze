@@ -164,7 +164,7 @@ std::vector<ToolOption> listLights() {
 } // namespace
 
 const char* nameGuard(GuardKind kind) {
-	const char* names[] = {tr("Common"), tr("Spider"), tr("Shooter"), tr("Hunter"), tr("Boss"), tr("Wraith"), tr("Flyer"), tr("Pursuer")};
+	const char* names[] = {tr("Common"), tr("Spider"), tr("Shooter"), tr("Hunter"), tr("Boss"), tr("Wraith"), tr("Flyer"), tr("Pursuer"), tr("Zombie")};
 	static_assert(std::size(names) == kGuardKindCount);
 	return names[static_cast<int>(kind)];
 }

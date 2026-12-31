@@ -77,9 +77,11 @@ constexpr const char* kHunterLegend = "# hunter 1: like guard 1, but when anothe
 constexpr const char* kBossLegend = "# boss 1: like guard 1, but much tougher. The exit is closed until it falls.\n";
 constexpr const char* kWraithLegend = "# wraith 1: like guard 1, but it can only be seen in the mirrors and the puddles.\n";
 constexpr const char* kFlyerLegend = "# flyer 1: like guard 1, but it also flies up and down the shaft of a freight lift, and shoots through it.\n";
+constexpr const char* kZombieLegend = "# zombie 1: like guard 1, but very slow, and it gets up again unless it falls to something heavy: a shotgun, an axe, an explosion.\n";
 constexpr const char* kPursuerLegend = "# pursuer 1: like guard 1, but slow, always near you, and nothing brings it down.\n";
 constexpr const char* kTraitLegend = "# After 'still', 'random' or the route, what makes a guard different from others of its kind: simple or clever; plain-eyes, flashlight or night-eyes, in the dark; weak or tough; slow or fast.\n";
 constexpr const char* kMoreGuardsLegend = "# 4 5 6 more guards.\n";
+constexpr const char* kManyGuardsLegend = "# 4 to 9 more guards.\n";
 constexpr const char* kPresenceLegend = "# After that, a guard who is not in every difficulty: from-normal, in normal and in nightmare; only-nightmare, just in that one.\n";
 constexpr const char* kSkillLegend = "# skill: stroll, calm or nightmare. Without it, normal.\n";
 constexpr const char* kFogLegend = "# fog: . clear, ~ foggy: nobody sees far through it.\n";
@@ -140,7 +142,7 @@ constexpr const char* kCleverLegend = "# clever: with 'yes', the guards call eac
 constexpr char kItemLetters[] = {'P', 'G', '!', 'O', 'R', 'I', 'N', 'M', '@', 'K', 'H', 'V', 'U', 'Q', 'X', 'Z', 'J', 'T', 'W', 'Y', 'w', 'm', 'k', 'p', 'n', 'g', 'r', 'o', 's', 'i'}; // en el orden de ItemKind
 static_assert(std::size(kItemLetters) == kItemKindCount);
 static_assert(std::none_of(std::begin(kItemLetters), std::end(kItemLetters), [](char letter) { return letter >= 'x' && letter < 'x' + kMaxTeleports; })); // son de los teletransportes
-constexpr const char* kGuardNames[] = {"guard", "spider", "shooter", "hunter", "boss", "wraith", "flyer", "pursuer"}; // en el de GuardKind
+constexpr const char* kGuardNames[] = {"guard", "spider", "shooter", "hunter", "boss", "wraith", "flyer", "pursuer", "zombie"}; // en el de GuardKind
 static_assert(std::size(kGuardNames) == kGuardKindCount);
 // En qué no es un vigilante como los de su clase, en el orden de cada una de las listas de guard_traits.h; el primero, vacío, es lo suyo.
 constexpr const char* kWitNames[] = {"", "simple", "clever"};
@@ -1523,7 +1525,7 @@ std::string writeBlueprint(const Blueprint& blueprint) {
 		return std::any_of(blueprint.doors.begin(), blueprint.doors.end(), [&](const DoorPlan& door) { return door.isSecret && door.isCracked == isCracked && door.isAmbush == isAmbush; });
 	};
 	text << (hasPlainDoors ? kDoorLegend : "") << (hasWall(false, false) ? kSecretLegend : "") << (hasWall(true, false) ? kCrackLegend : "") << (hasWall(false, true) ? kAmbushLegend : "");
-	text << (blueprint.windows.empty() ? "" : kWindowLegend) << (blueprint.layout.lowWalls.empty() ? "" : kLowWallLegend) << (blueprint.traps.empty() ? "" : kTrapLegend) << (blueprint.guards.size() > 3 ? kMoreGuardsLegend : "") << (blueprint.hasGuard(GuardKind::Spider) ? kSpiderLegend : "") << (blueprint.hasGuard(GuardKind::Shooter) ? kShooterLegend : "") << (blueprint.hasGuard(GuardKind::Hunter) ? kHunterLegend : "") << (blueprint.hasGuard(GuardKind::Boss) ? kBossLegend : "") << (blueprint.hasGuard(GuardKind::Wraith) ? kWraithLegend : "") << (blueprint.hasGuard(GuardKind::Flyer) ? kFlyerLegend : "") << (blueprint.hasGuard(GuardKind::Pursuer) ? kPursuerLegend : "") << (blueprint.flashlight >= 0 ? kFlashlightLegend : "") << (blueprint.secretExit >= 0 ? kSecretExitLegend : "");
+	text << (blueprint.windows.empty() ? "" : kWindowLegend) << (blueprint.layout.lowWalls.empty() ? "" : kLowWallLegend) << (blueprint.traps.empty() ? "" : kTrapLegend) << (blueprint.guards.size() > 6 ? kManyGuardsLegend : blueprint.guards.size() > 3 ? kMoreGuardsLegend : "") << (blueprint.hasGuard(GuardKind::Spider) ? kSpiderLegend : "") << (blueprint.hasGuard(GuardKind::Shooter) ? kShooterLegend : "") << (blueprint.hasGuard(GuardKind::Hunter) ? kHunterLegend : "") << (blueprint.hasGuard(GuardKind::Boss) ? kBossLegend : "") << (blueprint.hasGuard(GuardKind::Wraith) ? kWraithLegend : "") << (blueprint.hasGuard(GuardKind::Flyer) ? kFlyerLegend : "") << (blueprint.hasGuard(GuardKind::Pursuer) ? kPursuerLegend : "") << (blueprint.hasGuard(GuardKind::Zombie) ? kZombieLegend : "") << (blueprint.flashlight >= 0 ? kFlashlightLegend : "") << (blueprint.secretExit >= 0 ? kSecretExitLegend : "");
 	const auto listLevers = [&](bool LockPlan::*mark) {
 		std::string levers;
 		for (int color = 0; color < kMaxDoors; ++color) {

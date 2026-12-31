@@ -684,7 +684,7 @@ void addNightEyes(Scene& scene, const Session& session, const Guard& guard, cons
 		double height; // la de los ojos, contada desde el medio de la celda
 		double gap;	   // lo que se separan del centro
 	};
-	constexpr Face kFaces[] = {{0.12, 0.05}, {-0.18, 0.05}, {0.08, 0.04}, {0.2, 0.04}, {0.22, 0.05}, {0.13, 0}, {0.02, 0.1}, {0.24, 0.05}}; // en el orden de GuardKind
+	constexpr Face kFaces[] = {{0.12, 0.05}, {-0.18, 0.05}, {0.08, 0.04}, {0.2, 0.04}, {0.22, 0.05}, {0.13, 0}, {0.02, 0.1}, {0.24, 0.05}, {0.12, 0.03}}; // en el orden de GuardKind
 	static_assert(std::size(kFaces) == kGuardKindCount);
 	const Basis basis = basisOf({stance.yaw, 0});
 	const double glow = 1 - 1.4 * roomLightAt(session, stance.position);
@@ -698,7 +698,7 @@ void addNightEyes(Scene& scene, const Session& session, const Guard& guard, cons
 }
 
 void addFigures(Scene& scene, const Session& session, double blend, double time) {
-	constexpr FigureKind kGuards[] = {FigureKind::Guard, FigureKind::Spider, FigureKind::Shooter, FigureKind::Hunter, FigureKind::Boss, FigureKind::Wraith, FigureKind::Flyer, FigureKind::Pursuer}; // en el orden de GuardKind
+	constexpr FigureKind kGuards[] = {FigureKind::Guard, FigureKind::Spider, FigureKind::Shooter, FigureKind::Hunter, FigureKind::Boss, FigureKind::Wraith, FigureKind::Flyer, FigureKind::Pursuer, FigureKind::Zombie}; // en el orden de GuardKind
 	static_assert(std::size(kGuards) == kGuardKindCount);
 	for (std::size_t i = 0; i < session.guards().size(); ++i) {
 		const Guard& guard = session.guards()[i];
@@ -717,11 +717,12 @@ void addFigures(Scene& scene, const Session& session, double blend, double time)
 			// Se queda un momento quieto al ver al jugador; un tirador, un jefe o un volador se encienden al apuntar.
 			.isGesturing = guard.isStriking() || (isThrower ? guard.isAiming() : guard.isChasing() && stance.stride < 0.5),
 			.isInPain = guard.isInPain(),
+			.isBurst = guard.kind() == GuardKind::Zombie && !guard.isAlive() && !guard.isDown(),
 			.light = roomLightAt(session, stance.position),
 			.opacity = guard.isUnseen() && !isReflected ? 0.25 : fading,
-			.age = guard.isAlive() ? -1 : guard.secondsDead(),
+			.age = !guard.isAlive() ? guard.secondsDead() : guard.secondsLeftToStand() > 0 ? guard.secondsLeftToStand() : -1,
 		});
-		if (guard.isAlive() && (isReflected || !guard.isUnseen())) {
+		if (guard.isAlive() && guard.kind() != GuardKind::Zombie && (isReflected || !guard.isUnseen())) { // un zombi no lleva luz
 			(isReflected ? scene.reflectedLights : scene.guardLights).push_back(lightOf(guard, stance.position, time));
 		}
 		addBeam(scene, session, session.listBeam(guard), stance.position, {stance.yaw, 0});

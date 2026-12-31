@@ -74,7 +74,7 @@ Hearing hearGuards(const Session& session) {
 	Hearing total;
 	double loudest = 0;
 	for (const Guard& guard : session.guards()) {
-		if (!guard.isAlive()) {
+		if (!guard.isAlive() || guard.kind() == GuardKind::Zombie) { // un zombi no zumba: gime (cry.h)
 			continue;
 		}
 		// Las puertas no paran ni a los vigilantes ni a su zumbido: por eso, layout().

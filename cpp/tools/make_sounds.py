@@ -50,6 +50,9 @@ CRIES = {
 	"wraith_sight": ("dskntsit", 0.8), "wraith_idle": ("dsvilact", 1), "wraith_pain": ("dspopain", 0.65), "wraith_death": ("dspedth", 0.9),
 	"flyer_sight": ("dspesit", 1), "flyer_idle": ("dsdmact", 1.3), "flyer_pain": ("dspepain", 1), "flyer_death": ("dspedth", 1.25),
 	"pursuer_sight": ("dsmansit", 0.75), "pursuer_idle": ("dsdmact", 0.7),
+	"guest_sight": ("dsbgsit2", 0.6), "guest_idle": ("dsposact", 0.8), "guest_pain": ("dspopain", 0.75), "guest_death": ("dsbgdth2", 0.7),
+	"bellhop_sight": ("dsbgsit1", 0.55), "bellhop_idle": ("dsposact", 0.65), "bellhop_pain": ("dspopain", 0.9), "bellhop_death": ("dsbgdth1", 0.65),
+	"cook_sight": ("dsbgsit2", 0.5), "cook_idle": ("dsposact", 0.55), "cook_pain": ("dspopain", 0.6), "cook_death": ("dsbgdth2", 0.6),
 	"player_hurt": ("dsplpain", 1), "player_caught": ("dspldeth", 1), "bystander_death": ("dspldeth", 1.18),
 }
 # Lo mismo con el ruido de las cosas, más lo fuerte que suena cada uno. Un nombre repetido se toca varias veces seguidas.

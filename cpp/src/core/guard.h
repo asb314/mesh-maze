@@ -18,8 +18,15 @@ inline constexpr int kGuardSight = 5;
 inline constexpr double kGuardReach = 0.4;
 // Los segundos que descansa una araña después de picar.
 inline constexpr double kGuardRest = 2.5;
+inline constexpr double kZombieRest = 1.2; // y un zombi, que es mucho más lento
+// Un zombi que cae se levanta a los tantos segundos, más o menos según la dificultad, y tarda esto en ponerse de pie. Pero si lo que lo derriba
+// quita al menos estos puntos de una vez, no se levanta más.
+inline constexpr double kZombieDown = 10;
+inline constexpr double kZombieStands = 0.6;
+inline constexpr int kFinishingBlow = 2;
+inline constexpr double kZombieEars = 1.5; // lo que oye, contando 1 como los demás
 
-// Un vigilante: un monstruo con una luz roja que patrulla cerca de su sitio y persigue al jugador si lo ve. Hay ocho
+// Un vigilante: un monstruo con una luz roja que patrulla cerca de su sitio y persigue al jugador si lo ve. Hay nueve
 // clases; lo que pasa al tocarlos lo decide Session::stepGuards.
 // Va por los mismos pasos que el jugador, trampillas incluidas, pero flota: ni cae ni choca. Las puertas
 // no lo paran, aunque cerradas sí le tapan la vista. Si oye un disparo, va a mirar. Si le da otro monstruo, se pelea con él y se
@@ -66,15 +73,20 @@ public:
 	// ¿Acaba de lanzar una bola de fuego? Solo lo dice una vez.
 	bool takeShot();
 	// Le dan. Se para un instante, deja de apuntar y sabe de dónde ha venido. A un jefe no lo para nada, y un perseguidor ni lo nota: solo se entera
-	// de dónde está quien le ha dado.
-	void hurt(int damage);
+	// de dónde está quien le ha dado. Con `isHeavy`, es parte de un golpe fuerte, como un perdigón de los que le han dado a la vez.
+	void hurt(int damage, bool isHeavy = false);
+	// Un zombi derribado que se va a levantar. Se lo puede rematar en el suelo.
+	bool isDown() const { return m_kind == GuardKind::Zombie && !isAlive() && !m_isFinished && !isAway(); }
+	void finish() { m_isFinished = true; }
+	void standUp(); // se levanta donde ha caído, como nuevo
+	double secondsLeftToStand() const { return m_standing; } // 0, si ya está de pie
 	// Se enfada con otro vigilante, el que tenga ese número. Se le pasa al cabo de un rato, si no le vuelve a dar.
 	void fight(int rival);
 	void makePeace(); // ha ganado, o se le ha pasado: vuelve a su sitio
 	// Lo que hace en vez de step mientras se pelea: va a por el otro, que está en ese punto. Devuelve si acaba de pegarle.
 	bool duel(const Maze& layout, const Maze& maze, bool gravity, const Vec3& rival, double seconds);
 
-	bool touches(const Vec3& player) const { return isAlive() && m_rest <= 0 && !isFighting() && length(player - position()) < kGuardReach; }
+	bool touches(const Vec3& player) const { return isAlive() && m_rest <= 0 && m_standing <= 0 && !isFighting() && length(player - position()) < kGuardReach; }
 	bool isFighting() const { return m_rival >= 0; }
 	int rival() const { return m_rival; }
 	bool isStriking() const; // le acaba de pegar
@@ -109,6 +121,7 @@ private:
 	void calmDown();
 	double paceOf(double speed) const;
 	double chaseSpeed() const;
+	double patrolSpeed() const;
 	double memorySeconds() const;
 	void fall(const Maze& layout, bool gravity, double seconds);
 
@@ -143,6 +156,8 @@ private:
 	int m_health;
 	double m_pain = 0; // segundos que le quedan parado por el último tiro
 	double m_dead = 0; // los que lleva muerto
+	bool m_isFinished = false; // un zombi rematado
+	double m_standing = 0;	   // los que le quedan para acabar de levantarse
 };
 
 // ¿Se ve una celda desde la otra? Solo por un pasillo recto, sin paredes en medio. Con gravedad,

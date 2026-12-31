@@ -32,7 +32,7 @@ uniform vec3 fogSize;       // las medidas del laberinto; con 0, no hay niebla
 uniform sampler3D fog;      // en cada celda, lo espesa que es, la luz que hay y si está llena de agua
 uniform bool isFogPlain;    // con la niebla sencilla (getPlainFog)
 uniform vec4 mirrorPlane;   // en un reflejo, el plano de su espejo (Scene::mirrorPlane); si no, ceros
-uniform vec4 guards[6];     // vigilantes y lo que vuela: posición y fuerza de su luz; negativa, azul, y con 0 no hay (ver kMaxRedLights)
+uniform vec4 guards[9];     // vigilantes y lo que vuela: posición y fuerza de su luz; negativa, azul, y con 0 no hay (ver kMaxRedLights)
 uniform int guardCount;      // las que hay de verdad
 uniform vec4 looseLamps[8]; // las lámparas flojas de cerca: el centro de su celda y con qué fuerza alumbran, de 0 a 1 (ver kMaxLooseLamps)
 uniform int looseWays[8];   // y los lados por los que sale su luz, un bit cada uno, en el orden de Direction, en maze.h

@@ -242,9 +242,9 @@ TEST_CASE("En el editor se elige en qué dificultades está cada vigilante") {
 	editor.selectGuard(1); // aún no está puesto
 	editor.setGuardPresence(Presence::FromNormal);
 	CHECK(editor.blueprint() == plan);
-	// Caben seis.
+	// Caben nueve.
 	editor.tool = Tool::Guard;
-	for (int cell = 7; cell < 14; ++cell) {
+	for (int cell = 2; cell < 14; ++cell) {
 		editor.selectGuard(static_cast<int>(editor.blueprint().guards.size()));
 		editor.press({cell, -1}, false);
 		editor.release();

@@ -256,7 +256,7 @@ bool Blueprint::hasItem(ItemKind kind) const {
 }
 
 bool Blueprint::takesHearts() const {
-	return (hardFalls && gravity) || hasFires() || hasGas() || hasDeepWater() || hasFlood() || hasToxicWater() || !traps.empty() || hasItem(ItemKind::Cable) || hasItem(ItemKind::Barrel) || hasItem(ItemKind::Launcher) || hasItem(ItemKind::Grenades) || hasGuard(GuardKind::Spider) || hasGuard(GuardKind::Shooter) || hasGuard(GuardKind::Boss) || hasGuard(GuardKind::Wraith) || hasGuard(GuardKind::Flyer);
+	return (hardFalls && gravity) || hasFires() || hasGas() || hasDeepWater() || hasFlood() || hasToxicWater() || !traps.empty() || hasItem(ItemKind::Cable) || hasItem(ItemKind::Barrel) || hasItem(ItemKind::Launcher) || hasItem(ItemKind::Grenades) || hasGuard(GuardKind::Spider) || hasGuard(GuardKind::Shooter) || hasGuard(GuardKind::Boss) || hasGuard(GuardKind::Wraith) || hasGuard(GuardKind::Flyer) || hasGuard(GuardKind::Zombie);
 }
 
 Blueprint planToPlay(Blueprint blueprint) {

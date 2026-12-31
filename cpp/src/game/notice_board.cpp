@@ -93,6 +93,8 @@ std::string describeHurt(Harm harm, int hearts, const std::string& partner) {
 		return trCount(hearts, "Something you can't see! You have 1 heart left", "Something you can't see! You have {} hearts left");
 	case Harm::Flyer:
 		return trCount(hearts, "What teeth! You have 1 heart left", "What teeth! You have {} hearts left");
+	case Harm::Zombie:
+		return trCount(hearts, "It grabbed you! You have 1 heart left", "It grabbed you! You have {} hearts left");
 	default:
 		return trCount(hearts, "A bite! You have 1 heart left", "A bite! You have {} hearts left");
 	}

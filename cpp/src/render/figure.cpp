@@ -162,6 +162,15 @@ const SheetPlan& planOf(Sheet sheet) {
 		{"character_bystander", 5, 5, 4, 0.7},
 		{"character_bystander_death", 6, 1, 0, 0.64},
 		{"monster_pursuer", 5, 5, 4, 0.96},
+		{"monster_guest", 5, 6, 4, 0.71},
+		{"monster_bellhop", 5, 6, 4, 0.74},
+		{"monster_cook", 5, 6, 4, 0.74},
+		{"monster_guest_death", 5, 1, 0, 0.69},
+		{"monster_bellhop_death", 5, 1, 0, 0.72},
+		{"monster_cook_death", 5, 1, 0, 0.72},
+		{"monster_guest_burst", 9, 1, 0, 0.76},
+		{"monster_bellhop_burst", 9, 1, 0, 0.85},
+		{"monster_cook_burst", 9, 1, 0, 0.85},
 	};
 	static_assert(std::size(kPlans) == kSheetCount);
 	return kPlans[static_cast<int>(sheet)];
@@ -190,6 +199,10 @@ Sheet sheetOf(const Figure& figure) {
 		return isDead(figure) ? Sheet::FlyerDeath : Sheet::Flyer;
 	case FigureKind::Pursuer:
 		return Sheet::Pursuer;
+	case FigureKind::Zombie: {
+		const Sheet first = !isDead(figure) ? Sheet::Guest : figure.isBurst ? Sheet::GuestBurst : Sheet::GuestDeath;
+		return static_cast<Sheet>(static_cast<int>(first) + figure.variant % kFigureVariants);
+	}
 	case FigureKind::Missile: {
 		constexpr Sheet kMissiles[] = {Sheet::Fireball, Sheet::PlasmaBolt, Sheet::Rocket, Sheet::Bottle, Sheet::ThrownKnife, Sheet::ThrownGrenade, Sheet::ThrownSmokeBomb}; // en el orden de MissileKind
 		static_assert(std::size(kMissiles) == kMissileKindCount);

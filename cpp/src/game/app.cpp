@@ -681,6 +681,10 @@ void App::playEvents(double seconds) {
 			m_sounds.play(Sound::Bite);
 			m_notices.showHurt(Harm::Wraith);
 			break;
+		case GameEvent::Grabbed:
+			m_sounds.play(Sound::Bite);
+			m_notices.showHurt(Harm::Zombie);
+			break;
 		case GameEvent::Gnawed:
 			m_sounds.play(Sound::Bite);
 			m_notices.showHurt(Harm::Flyer);

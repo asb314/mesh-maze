@@ -12,8 +12,9 @@ enum class GuardKind {
 	Wraith,	 // un espectro: solo se le ve en los espejos y en los charcos. Quita un corazón
 	Flyer,	 // un volador: también va por el hueco de un montacargas, y por él ve y dispara arriba y abajo. Quita un corazón
 	Pursuer, // un perseguidor: lento, pero no se lo puede derribar y siempre anda cerca. Hay que oírlo, esconderse o entretenerlo con ruido
+	Zombie,	 // un zombi: muy lento y de oído fino. Quita un corazón y, si no se lo remata, vuelve a levantarse (Guard::isDown)
 };
-inline constexpr int kGuardKindCount = 8;
+inline constexpr int kGuardKindCount = 9;
 inline constexpr bool isInvincible(GuardKind kind) { // nada le hace daño: ni los tiros, ni el fuego, ni una prensa
 	return kind == GuardKind::Pursuer;
 }
@@ -41,6 +42,7 @@ inline constexpr int kGuardHealth = 4;
 inline constexpr int kSpiderHealth = 8;
 inline constexpr int kBossHealth = 30;
 inline constexpr int kFlyerHealth = 6;
+inline constexpr int kZombieHealth = 3;
 int healthOf(GuardKind kind, Toughness toughness = Toughness::Usual);
 // Cómo ve a oscuras: una persona lleva linterna, y las criaturas de la noche no la necesitan. Nunca devuelve `Usual`.
 Eyes eyesOf(GuardKind kind, Eyes eyes = Eyes::Usual);

@@ -520,6 +520,7 @@ private:
 	void searchFrom(Guard& guard, int trail);
 	void dropAmmo();
 	bool canRise(const Guard& guard) const;
+	bool canStandUp(const Guard& guard) const;
 	void duel(std::size_t number, double seconds);
 	void strike(int struck, int striker, int damage);
 	void throwFireball(int thrower, const Vec3& target);
@@ -559,7 +560,8 @@ private:
 	void throwKnife();
 	void dropKnife(const Missile& knife, bool isOutside);
 	bool strikeWith(Weapon weapon);
-	std::optional<GameEvent> hurtTarget(int target, int damage, int surprise, int shooter);
+	std::optional<GameEvent> hurtTarget(int target, int damage, int surprise, int shooter, bool isHeavy = false);
+	int findDowned(Weapon weapon) const;
 	int playerAt(int target) const;
 	bool canShoot(int shooter, int number) const;
 	void shootPartner(int number, int shooter, int damage, ItemKind weapon);

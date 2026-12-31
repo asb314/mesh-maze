@@ -131,7 +131,7 @@ TEST_CASE("Los sonidos escritos: hay un texto para cada grito y para cada cosa")
 			cries.insert(captionOf(static_cast<Beast>(beast), static_cast<Cry>(cry)));
 		}
 	}
-	CHECK(cries.size() == static_cast<std::size_t>((kBeastCount - kPlainBeasts + 1) * kCryCount)); // los tres corrientes comparten el suyo
+	CHECK(cries.size() == static_cast<std::size_t>((kBeastCount - kPlainBeasts - kZombieBeasts + 2) * kCryCount)); // los tres corrientes comparten el suyo, y los tres zombis, otro
 	CHECK_FALSE(cries.contains(""));
 	std::set<std::string> things;
 	for (int sound = 0; sound < kThingSoundCount; ++sound) {

@@ -11,7 +11,7 @@ enum class GameEvent {
 	AmbushSprung, WallOpened, WallClosing, FloodStarted, DrainStarted, WaterMoved, LightsSwitched, GuardCame, PropBroken, FireballThrown, FireballBurst, Scorched, ShotDown, FriendJoined, FriendFired,
 	MedikitTaken, HeartTaken, ArmorTaken, SuitTaken, StrengthTaken, ItemLeft, ArmorBroken,
 	GuardsFighting, GuardStruck, NailsStuck, Nailed, NailedDown, FallHurt, FallEnded, Mauled, BossFallen,
-	AxeSwung, AxeStuck, PlasmaFired, RocketFired, DoubleShotgunFired, RifleFired, KnifeLanded, KnifeStuck, Clawed, Gnawed,
+	AxeSwung, AxeStuck, PlasmaFired, RocketFired, DoubleShotgunFired, RifleFired, KnifeLanded, KnifeStuck, Clawed, Gnawed, Grabbed,
 	Splashed, Surfaced, Drowning, Drowned, Waded, Poisoned, Dissolved,
 	ArmsBack, BottlesTaken, GrenadesTaken, SmokeBombsTaken, ThrowableChanged, BottleThrown, BottleBroken, GrenadeBounced, SmokeReleased, Drank, DoorTick, LightsChanged, Crushed,
 	SurvivorJoined, SurvivorScared, BystanderSeen, BystanderKilled, CameraSpotted, CameraAlarm,
@@ -58,6 +58,7 @@ constexpr bool isWound(GameEvent event) {
 	case GameEvent::Mauled:
 	case GameEvent::Clawed:
 	case GameEvent::Gnawed:
+	case GameEvent::Grabbed:
 	case GameEvent::Poisoned:
 	case GameEvent::Gassed:
 	case GameEvent::Shocked:

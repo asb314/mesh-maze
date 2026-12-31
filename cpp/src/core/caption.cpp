@@ -37,6 +37,10 @@ const char* nameSource(Beast beast) {
 		return tr("Flyer");
 	case Beast::Pursuer:
 		return tr("Pursuer");
+	case Beast::Guest:
+	case Beast::Bellhop:
+	case Beast::Cook:
+		return tr("Zombie");
 	}
 	return "";
 }

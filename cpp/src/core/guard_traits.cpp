@@ -3,7 +3,7 @@
 namespace meshmaze {
 
 int healthOf(GuardKind kind, Toughness toughness) {
-	const int usual = kind == GuardKind::Boss ? kBossHealth : kind == GuardKind::Spider ? kSpiderHealth : kind == GuardKind::Flyer ? kFlyerHealth : kGuardHealth;
+	const int usual = kind == GuardKind::Boss ? kBossHealth : kind == GuardKind::Spider ? kSpiderHealth : kind == GuardKind::Flyer ? kFlyerHealth : kind == GuardKind::Zombie ? kZombieHealth : kGuardHealth;
 	return toughness == Toughness::Weak ? usual / 2 : toughness == Toughness::Tough ? 2 * usual : usual;
 }
 

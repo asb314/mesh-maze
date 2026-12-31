@@ -10,7 +10,7 @@
 namespace meshmaze {
 
 enum class FigureKind {
-	Guard, Shooter, Hunter, Boss, Wraith, Flyer, Pursuer, Explorer, Robot, Critter, Spider, Spiderling,
+	Guard, Shooter, Hunter, Boss, Wraith, Flyer, Pursuer, Zombie, Explorer, Robot, Critter, Spider, Spiderling,
 	Friend, // el del jugador; con `isInPain`, está disparando
 	Survivor, // una persona atrapada; con `isGesturing`, encogida de miedo
 	Bystander, // una inocente; con `isGesturing`, agachada
@@ -32,7 +32,7 @@ struct Figure {
 	Stance stance = {};
 	bool isGesturing = false; // un vigilante que acaba de ver al jugador, un explorador que señala...
 	bool isInPain = false;	  // le acaban de dar
-	bool isBurst = false;	  // una persona que ha muerto reventada
+	bool isBurst = false;	  // una persona que ha muerto reventada, o un zombi rematado
 	bool isLeftHand = false;  // de las dos pistolas, la que ha disparado es la izquierda
 	double light = 1;		  // la que hay donde está
 	double opacity = 1;		  // menos de 1, se ve a través
@@ -41,7 +41,7 @@ struct Figure {
 	// (arriba), y `yaw`, lo inclinada que va.
 	bool isOnFace = false;
 	// Segundos que lleva muerta, desde que saltó la chispa, desde la explosión o desde el último disparo. Una criatura viva,
-	// un barril entero y una bola de fuego que vuela, menos de 0.
+	// un barril entero y una bola de fuego que vuela, menos de 0. En un zombi que se levanta va hacia atrás.
 	double age = -1;
 };
 
@@ -61,8 +61,9 @@ enum class Sheet {
 	Wraith, WraithDeath, Bottle, Survivor, Flyer, FlyerDeath, ExplorerDeath, ExplorerBurst,
 	Pistols, Knife, DoubleShotgun, ThrownKnife, Rifle, ThrownGrenade, ThrownSmokeBomb,
 	Bystander, BystanderDeath, Pursuer,
+	Guest, Bellhop, Cook, GuestDeath, BellhopDeath, CookDeath, GuestBurst, BellhopBurst, CookBurst,
 };
-inline constexpr int kSheetCount = 47;
+inline constexpr int kSheetCount = 56;
 struct SheetPlan {
 	const char* file;
 	int columns;

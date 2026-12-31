@@ -29,8 +29,9 @@ const char* nameLand(Land land); // en el idioma del jugador
 
 // Los que admite un laberinto al azar, contando las arañas.
 inline constexpr int kMaxGuards = 3;
-// Y los de un nivel dibujado, contando los que solo están en algunas dificultades: los que caben en el sombreador de paredes (kMaxRedLights).
-inline constexpr int kMaxPlacedGuards = 6;
+// Y los de un nivel dibujado, contando los que solo están en algunas dificultades: del 1 al 9 en el plano, y los que caben en el sombreador de
+// paredes (kMaxRedLights).
+inline constexpr int kMaxPlacedGuards = 9;
 // Una por color (palette.h).
 inline constexpr int kMaxDoors = 3;
 // De las que no llevan llave, las que se pueden pedir. Dibujando el nivel, todas las que se quiera.
