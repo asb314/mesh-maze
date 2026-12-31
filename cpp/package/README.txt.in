@@ -18,6 +18,7 @@ KEYS
 	F                  flashlight
 	E                  pull a lever, or push a wall: some are secret doors
 	Tab                map of what you have seen; you can walk with it open
+	M                  mark the wall you look at with chalk; it also shows on the map. Again, to change the mark or rub it out
 	H                  hint (adds 15 seconds)
 	V                  walls as a mesh, solid or DOOM style
 	Esc                pause; from there you can take photos and, there or at the end, save a recording of your run

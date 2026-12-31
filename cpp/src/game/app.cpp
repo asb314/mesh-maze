@@ -704,6 +704,20 @@ void App::playEvents(double seconds) {
 			m_notices.showNews(tr("You are back at the start. The clock has moved forward"));
 			closeMap();
 			break;
+		case GameEvent::Chalked:
+			m_sounds.play(Sound::Chalk);
+			break;
+		case GameEvent::ChalkErased:
+			m_sounds.play(Sound::ChalkRub);
+			break;
+		case GameEvent::ChalkMissed:
+			m_sounds.play(Sound::MenuMove);
+			m_notices.showNews(tr("There is no wall close enough to mark"));
+			break;
+		case GameEvent::PartnerChalked: // su etiqueta dice dónde
+			m_sounds.play(Sound::Chalk);
+			m_sounds.play(Sound::Friend);
+			break;
 		case GameEvent::InvisibilityTaken:
 			m_sounds.play(Sound::Power);
 			m_notices.showItem(ItemKind::Invisibility);
@@ -1396,6 +1410,11 @@ void App::start(Action action) {
 	case Action::Weapon:
 		changeWeapon();
 		break;
+	case Action::Mark:
+		if (isInControl()) {
+			command({Order::Kind::Mark});
+		}
+		break;
 	case Action::Down:
 		m_staysCrouched = m_progress.settings.crouchToggle && isInControl() && m_session->canCrouch() && !m_staysCrouched;
 		break;
@@ -2074,6 +2093,7 @@ void App::drawPlaying(const Camera& camera, const std::vector<int>& hint) {
 	}
 	if (isInCompany() && !m_session->isVersus()) {
 		addPartners(labels, *m_session, namesInGame(), m_pending / kStepSeconds);
+		addChalk(labels, *m_session, namesInGame());
 	}
 	if (m_progress.settings.guardLabels) {
 		addGuards(labels, *m_session);

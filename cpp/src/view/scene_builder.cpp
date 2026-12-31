@@ -1555,6 +1555,40 @@ void addLockShape(Scene& scene, const Vec3& center, const Vec3& side, const Vec3
 	}
 }
 
+// Una marca de tiza: una cruz, una flecha o un círculo.
+void addChalkMark(Scene& scene, const ChalkMark& mark, double size, const Color3& color, double width) {
+	const auto at = [&](double right, double up) { return mark.position + mark.side * (right * size) + mark.up * (up * size); };
+	switch (mark.shape) {
+	case ChalkShape::Cross:
+		scene.addLine(at(-0.8, -0.8), at(0.8, 0.8), color, width);
+		scene.addLine(at(0.8, -0.8), at(-0.8, 0.8), color, width);
+		break;
+	case ChalkShape::Left:
+	case ChalkShape::Right: {
+		const double way = mark.shape == ChalkShape::Right ? 1 : -1;
+		scene.addLine(at(-way, 0), at(way, 0), color, width);
+		scene.addLine(at(way, 0), at(way * 0.3, 0.65), color, width);
+		scene.addLine(at(way, 0), at(way * 0.3, -0.65), color, width);
+		break;
+	}
+	case ChalkShape::Ring:
+		scene.addRing(mark.position, mark.side * (size * 0.85), mark.up * (size * 0.85), color, width);
+		break;
+	}
+}
+
+// En la malla se ven a través de las paredes, y a oscuras queda algo de ellas: si no, no servirían para encontrar el camino.
+void addChalk(Scene& scene, const Session& session, double range) {
+	constexpr double kLeast = 0.3;
+	for (const ChalkMark& mark : session.chalk()) {
+		const Vec3 way = scene.camera.eye - mark.position;
+		if (length(way) < range && dot(way, mark.normal()) > 0) {
+			const double light = std::max(kLeast, lightAt(scene, session, mark.cell, mark.position));
+			addChalkMark(scene, mark, kChalkSize, scale(palette::chalkOf(mark.owner, session.playerCount()), 0.85 * light), 3);
+		}
+	}
+}
+
 // Una llave que gira: un aro con la forma de su puerta, la tija y dos dientes.
 void addKey(Scene& scene, const Vec3& center, double time, int lock) {
 	const Color3& color = palette::kLocks[lock];
@@ -2010,6 +2044,7 @@ Scene buildPlayScene(
 	addCameras(scene, session, kTrapRange, time);
 	addCables(scene, session, kTrapRange);
 	addShooting(scene, session);
+	addChalk(scene, session, view == WallView::Mesh ? kLadderRangeMesh : 1e6);
 	addSpiderlings(scene, session, blend, time);
 	sinkFigures(scene.figures, session);
 	sinkFigures(scene.reflectedFigures, session);
@@ -2143,6 +2178,9 @@ Scene buildMapScene(const Session& session, const Look& look, double distance, M
 			constexpr double kSize = 0.4;
 			addLockShape(scene, at(0, 0), at(kSize, 0) - at(0, 0), at(0, kSize) - at(0, 0), lock.color, palette::kLocks[lock.color], 5);
 		}
+	}
+	for (const ChalkMark& mark : session.chalk()) {
+		addChalkMark(scene, mark, 1.5 * kChalkSize, palette::chalkOf(mark.owner, session.playerCount()), 3);
 	}
 	// Las que no llevan llave, un cuadrado más pequeño.
 	for (const Door& door : session.doors()) {

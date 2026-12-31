@@ -82,6 +82,7 @@ private:
 	void drawWalls(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;
 	void drawRoute(Canvas& canvas, const Maze& maze, int floor, const Session& session) const;
 	void drawArrow(Canvas& canvas, const Arrow& arrow) const;
+	void drawChalk(Canvas& canvas, const Session& session, int floor) const;
 	void drawTrail(Canvas& canvas, const Maze& maze, int floor, const std::vector<int>& cells, Rgba color) const;
 	void drawPatrol(Canvas& canvas, const Blueprint& plan, int floor, const Marks& marks) const;
 	void drawProps(Canvas& canvas, const Maze& maze, int floor, const Marks& marks) const;

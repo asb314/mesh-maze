@@ -14,6 +14,7 @@ add_part(mesh_maze_core
 	ceiling_shape.cpp
 	cell_height.cpp
 	cell_layers.cpp
+	chalk.cpp
 	character.cpp
 	cheats.cpp
 	controls.cpp

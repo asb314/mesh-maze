@@ -4,6 +4,7 @@
 #include "core/blueprint.h"
 #include "core/bystander.h"
 #include "core/cable.h"
+#include "core/chalk.h"
 #include "core/character.h"
 #include "core/cheats.h"
 #include "core/crusher.h"
@@ -148,6 +149,9 @@ public:
 	void noteMap() { m_hasAsked = true; } // ha abierto el mapa
 	// Tira de la palanca que haya en su celda. Si no, empuja la pared que tiene enfrente: una puerta secreta se abre.
 	void push();
+	// Hace una marca con la tiza en la pared que mira o, si ya hay una ahí, la cambia. No cuenta como un movimiento.
+	void markWall();
+	const std::vector<ChalkMark>& chalk() const { return m_chalk; }
 	// Enciende o apaga la linterna, si la tiene.
 	void toggleFlashlight();
 	// Se pone o se quita la careta, si la tiene.
@@ -602,6 +606,7 @@ private:
 	std::vector<Light> m_lights;
 	Light m_flicker = Light::Lit;
 	double m_age = 0; // segundos desde que empezó, también antes de que eche a andar
+	std::vector<ChalkMark> m_chalk;
 	std::vector<Player> m_players;
 	int m_who = 0; // a cuál se mira
 	std::vector<int> m_spots; // en qué celdas se puede aparecer, en una arena

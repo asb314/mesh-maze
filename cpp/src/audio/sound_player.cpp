@@ -201,6 +201,19 @@ std::vector<float> makeSamples(Sound sound) {
 		}
 		limitPeaks(samples, 0.5f);
 		break;
+	case Sound::Chalk: // dos trazos que raspan
+		for (const double stroke : {0.0, 0.17}) {
+			addNoise(samples, stroke, 0.012, 0.9, 0.3);
+			for (int grain = 0; grain < 8; ++grain) {
+				addNoise(samples, stroke + 0.014 * grain, 0.03, 0.75, 0.1 + 0.012 * (grain * 3 % 4));
+			}
+		}
+		break;
+	case Sound::ChalkRub: // la mano que la borra
+		for (int rub = 0; rub < 3; ++rub) {
+			addNoise(samples, 0.09 * rub, 0.12, 0.25, 0.2);
+		}
+		break;
 	case Sound::Empty:
 		addNoise(samples, 0, 0.02, 0.8, 0.25);
 		addNote(samples, 0, 1500, 0.025, 0.08);

@@ -230,6 +230,9 @@ void PlanView::draw(Canvas& canvas, const Blueprint& plan, int floor, const Mark
 	drawProps(canvas, maze, floor, marks);
 	drawCharacters(canvas, maze, floor, marks);
 	drawThings(canvas, plan, floor, marks);
+	if (marks.session) {
+		drawChalk(canvas, *marks.session, floor);
+	}
 	for (const Arrow& arrow : marks.arrows) {
 		if (static_cast<int>(std::floor(arrow.position[1])) == floor) {
 			drawArrow(canvas, arrow);
@@ -431,6 +434,41 @@ void PlanView::drawRoute(Canvas& canvas, const Maze& maze, int floor, const Sess
 }
 
 // Una gota con la punta hacia donde mira, hecha de círculos cada vez más pequeños.
+// Las marcas de tiza, junto a su pared.
+void PlanView::drawChalk(Canvas& canvas, const Session& session, int floor) const {
+	const float size = std::clamp(m_side * 0.13f, 3.5f, 8.0f);
+	for (const ChalkMark& mark : session.chalk()) {
+		if (session.maze().cellOf(mark.cell)[1] != floor) {
+			continue;
+		}
+		const auto [x, y] = placeOf(mark.position + mark.normal() * (axisOf(mark.wall) == 1 ? 0 : 0.17));
+		const Rgba color = toRgba(palette::chalkOf(mark.owner, session.playerCount()), 1, 1);
+		const auto sideX = static_cast<float>(mark.side[0]);
+		const auto sideY = static_cast<float>(mark.side[2]);
+		const float thickness = std::max(2.0f, size * 0.45f);
+		switch (mark.shape) {
+		case ChalkShape::Cross:
+			for (const auto& [ink, extra] : {std::pair(palette::kDark, 2.5f), std::pair(color, 0.0f)}) { // primero, un borde oscuro
+				canvas.fillBar({x - size, y - size}, {x + size, y + size}, thickness + extra, ink, extra / 2);
+				canvas.fillBar({x + size, y - size}, {x - size, y + size}, thickness + extra, ink, extra / 2);
+			}
+			break;
+		case ChalkShape::Left:
+		case ChalkShape::Right: {
+			const float way = mark.shape == ChalkShape::Right ? 1.0f : -1.0f;
+			canvas.fillArrow(x, y, size * 1.3f + 2, way * sideX, way * sideY, palette::kDark);
+			canvas.fillArrow(x, y, size * 1.3f, way * sideX, way * sideY, color);
+			break;
+		}
+		case ChalkShape::Ring:
+			for (const auto& [ink, radius] : {std::pair(palette::kDark, size + 1.5f), std::pair(color, size), std::pair(palette::kDark, size - thickness * 0.8f)}) {
+				canvas.fillRect({x - radius, y - radius, 2 * radius, 2 * radius}, ink, radius);
+			}
+			break;
+		}
+	}
+}
+
 void PlanView::drawArrow(Canvas& canvas, const Arrow& arrow) const {
 	constexpr int kCircles = 9;
 	const float size = std::max(9.0f, m_side * 0.32f);

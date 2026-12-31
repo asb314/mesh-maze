@@ -505,6 +505,7 @@ void Session::stepAll(std::span<const PlayerInput> inputs, double seconds) {
 	raiseSecrets(seconds);
 	moveShutters(seconds);
 	stepCrushers(seconds);
+	std::erase_if(m_chalk, [&](const ChalkMark& mark) { return !hasWallFor(m_walls, hasGravity(), mark); });
 	stepCables(seconds);
 	forEach([&] {
 		if (isArena()) {
@@ -3333,6 +3334,24 @@ void Session::pullLever(int number) {
 	openLock(m_locks[number]);
 	tellAll(GameEvent::LeverPulled);
 	spring(m_locks[number].keyCell);
+}
+
+void Session::markWall() {
+	if (m_finished || me().isAway()) {
+		return;
+	}
+	std::optional<ChalkMark> mark = aimChalk(m_walls, hasGravity(), positionAt(1), me().look);
+	if (!mark) {
+		tell(GameEvent::ChalkMissed);
+		return;
+	}
+	mark->owner = m_who;
+	mark->madeAt = m_age;
+	const bool isErased = putChalk(m_chalk, *mark) == ChalkChange::Erased;
+	tell(isErased ? GameEvent::ChalkErased : GameEvent::Chalked);
+	if (!isErased && !isVersus()) {
+		tellOthers(GameEvent::PartnerChalked);
+	}
 }
 
 void Session::push() {

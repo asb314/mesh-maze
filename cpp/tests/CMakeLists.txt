@@ -37,6 +37,7 @@ add_executable(mesh_maze_tests
 	raised_floor_tests.cpp
 	bent_wall_tests.cpp
 	cell_height_tests.cpp
+	chalk_tests.cpp
 	ceiling_shape_tests.cpp
 	cable_tests.cpp
 	current_tests.cpp

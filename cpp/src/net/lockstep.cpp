@@ -13,7 +13,7 @@ namespace meshmaze {
 
 namespace {
 
-constexpr int kVersion = 32;			   // hay que subirlo cuando cambien los mensajes, o las reglas entre varias personas
+constexpr int kVersion = 33;			   // hay que subirlo cuando cambien los mensajes, o las reglas entre varias personas
 constexpr int kCheckSteps = 60;		   // cada cuántos pasos se hace un resumen: dos por segundo
 constexpr std::size_t kKeptChecks = 16;
 constexpr int kMostAhead = 1000;	   // más pasos por delante no los puede llevar nadie: algo va mal
@@ -73,8 +73,11 @@ void writeDeed(ByteWriter& bytes, const Deed& deed, const Order& previous) {
 	}
 	for (const Order& order : deed.orders) {
 		bytes.add(static_cast<std::uint8_t>(order.kind));
-		if (order.kind == Order::Kind::Turn || order.kind == Order::Kind::Weapon) {
+		// De las que se mandan, ninguna lleva más de dos.
+		if (countNumbers(order.kind) > 0) {
 			bytes.addSigned(order.a);
+		}
+		if (countNumbers(order.kind) > 1) {
 			bytes.addSigned(order.b);
 		}
 	}
@@ -102,8 +105,10 @@ std::optional<Deed> readDeed(ByteReader& bytes, const Order& previous) {
 			return std::nullopt;
 		}
 		Order order = {static_cast<Order::Kind>(kind)};
-		if (order.kind == Order::Kind::Turn || order.kind == Order::Kind::Weapon) {
+		if (countNumbers(order.kind) > 0) {
 			order.a = takeInt();
+		}
+		if (countNumbers(order.kind) > 1) {
 			order.b = takeInt();
 		}
 		if (!isAllowed(order)) {

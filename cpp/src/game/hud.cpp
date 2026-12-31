@@ -486,6 +486,16 @@ void addPartners(std::vector<Label>& labels, const Session& session, const std::
 	}
 }
 
+void addChalk(std::vector<Label>& labels, const Session& session, const std::vector<std::string>& names) {
+	constexpr double kFresh = 8; // segundos
+	for (const ChalkMark& mark : session.chalk()) {
+		if (mark.owner != session.watched() && session.age() - mark.madeAt < kFresh) {
+			const Color3& own = palette::kPlayers[mark.owner];
+			labels.push_back({tr("Mark by {}", names[mark.owner]), mark.position, {own[0], own[1], own[2]}});
+		}
+	}
+}
+
 void addGuards(std::vector<Label>& labels, const Session& session) {
 	// Con un amigo, también los que están cerca aunque no hayan visto al jugador: es él quien avisa.
 	const std::vector<int> steps = session.hasCompanion() ? stepsFrom(session.layout(), session.currentCell()) : std::vector<int>();
@@ -672,12 +682,12 @@ void drawKeyLights(Canvas& canvas, const Session& session, const std::vector<int
 	}
 }
 
-std::array<std::string, 6> toolLabels(const ControlNames& names) {
-	return {names.of(Action::Light), names.of(Action::Map), names.of(Action::Hint), names.of(Action::View), names.of(Action::Mask), names.of(Action::Goggles)};
+std::array<std::string, 7> toolLabels(const ControlNames& names) {
+	return {names.of(Action::Light), names.of(Action::Map), names.of(Action::Hint), names.of(Action::View), names.of(Action::Mask), names.of(Action::Goggles), names.of(Action::Mark)};
 }
 
-void drawTools(Canvas& canvas, const Session& session, WallView view, const std::array<std::string, 6>& labels) {
-	std::vector<int> tools = {0, 1, 2, 3};
+void drawTools(Canvas& canvas, const Session& session, WallView view, const std::array<std::string, 7>& labels) {
+	std::vector<int> tools = {0, 1, 6, 2, 3};
 	if (session.isArena()) {
 		std::erase(tools, 2); // no hay a dónde señalar
 	}
@@ -688,13 +698,13 @@ void drawTools(Canvas& canvas, const Session& session, WallView view, const std:
 		tools.push_back(5);
 	}
 	const auto count = static_cast<int>(tools.size());
-	const float size = count > 5 ? 36.0f : count == 5 ? 43.0f : 46.0f; // con cinco o seis, más estrechas: en una ventana pequeña no cabrían
+	const float size = count > 6 ? 30.0f : count == 6 ? 36.0f : count == 5 ? 43.0f : 46.0f; // si son muchas, más estrechas: en una ventana pequeña no cabrían
 	const float step = size + 5;
 	const float width = static_cast<float>(count) * step + 7;
 	const float left = canvas.width() - 14 - width;
 	const float top = canvas.height() - 66;
 	canvas.fillRect({left, top, width, 60}, palette::kPanel, 12);
-	const bool isOn[] = {session.isFlashlightOn(), false, session.isHintVisible(), false, session.isMaskOn(), session.seesInDark()};
+	const bool isOn[] = {session.isFlashlightOn(), false, session.isHintVisible(), false, session.isMaskOn(), session.seesInDark(), false};
 	for (int place = 0; place < count; ++place) {
 		const int i = tools[place];
 		const Rect slot = {left + 6 + static_cast<float>(place) * step, top + 6, size, 48};
@@ -744,6 +754,12 @@ void drawTools(Canvas& canvas, const Session& session, WallView view, const std:
 				paint(side + 2.5f, 13.5f, 7, 7, hole, 3.5f);
 			}
 			paint(20, 12, 6, 4, body);
+		} else if (i == 6) {
+			// Una cruz de tiza.
+			const float x = slot.x + size / 2;
+			const float y = slot.y + 16;
+			canvas.fillBar({x - 7, y - 7}, {x + 7, y + 7}, 4, ink);
+			canvas.fillBar({x + 7, y - 7}, {x - 7, y + 7}, 4, ink);
 		} else {
 			// Una pared, como se ve ahora: a rayas, de ladrillo o en perspectiva.
 			paint(10, 6, 26, 20, ink, 2);

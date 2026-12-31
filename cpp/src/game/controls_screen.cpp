@@ -65,8 +65,8 @@ void App::drawControls() {
 	constexpr float kCell = 200;
 	constexpr float kGap = 10;
 	constexpr float kTop = 126;
-	constexpr float kStep = 27.4f;
-	constexpr float kSize = 18;
+	constexpr float kStep = 26;
+	constexpr float kSize = 17.5f;
 	const float middle = m_canvas.width() / 2;
 	const float keys = middle - 55;
 	const float buttons = keys + kCell + kGap;
@@ -84,7 +84,7 @@ void App::drawControls() {
 		m_menu.place(2 * i, {keys, y, kCell, kStep - 5});
 		m_menu.place(2 * i + 1, {buttons, y, kCell, kStep - 5});
 		const bool isHere = m_menu.selected() / 2 == i;
-		m_canvas.drawText(nameAction(static_cast<Action>(i)), kSize, keys - 18, y + 1, isHere ? palette::kGold : palette::kText, Align::Right);
+		m_canvas.drawText(nameAction(static_cast<Action>(i)), kSize, keys - 18, y - 1, isHere ? palette::kGold : palette::kText, Align::Right);
 	}
 	const float bottom = kTop + kStep * kActionCount + 8;
 	constexpr float kThird = 270;

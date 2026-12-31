@@ -31,6 +31,7 @@ struct Order {
 		Goggles,	// y las gafas de visión nocturna
 		Pick,		// elegir lo que se lanza: `a`, 1, lo siguiente, o -1, lo anterior
 		Return,		// volver al inicio
+		Mark,		// hacer una marca con la tiza, o cambiarla
 	};
 	Kind kind = Kind::Step;
 	int a = 0;
@@ -40,7 +41,7 @@ struct Order {
 
 	bool operator==(const Order&) const = default;
 };
-inline constexpr int kOrderKindCount = 14;
+inline constexpr int kOrderKindCount = 15;
 
 Order stepOrder(const PlayerInput& input);
 PlayerInput inputOf(const Order& step); // y al revés
@@ -50,6 +51,8 @@ Look turnOf(const Order& turn);
 Order cheatsOrder(const Cheats& cheats);
 // ¿Es una orden que ha podido salir del juego? Un fichero o un mensaje de la red pueden traer cualquier cosa.
 bool isSound(const Order& order);
+// Cuántos de sus números dicen algo: solo se escriben y se mandan por la red esos.
+int countNumbers(Order::Kind kind);
 
 // Cumple esa orden; si es un paso, da solo uno. Devuelve false si es una comprobación y el jugador no está donde estaba al
 // grabarla: han cambiado las reglas del juego, y lo que sigue ya no tendría sentido.

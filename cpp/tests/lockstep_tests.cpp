@@ -100,6 +100,9 @@ Report playTogether(const Blueprint& plan, const Weather& weather, double second
 				computer.link.command({Order::Kind::Push});
 				computer.link.command({Order::Kind::Weapon, 1});
 			}
+			// Y lo demás que se puede hacer, por turnos: todo tiene que llegar bien.
+			constexpr Order kOthers[] = {{Order::Kind::Mark}, {Order::Kind::Pick, 1}, {Order::Kind::Throw}, {Order::Kind::Pick, -1}, {Order::Kind::Flashlight}, {Order::Kind::Mask}, {Order::Kind::Goggles}, {Order::Kind::Weapon, -1}};
+			computer.link.command(kOthers[static_cast<std::size_t>(computer.link.steps()) % std::size(kOthers)]);
 		}
 		Look turn = {(random.next() - 0.5) * 0.1, (random.next() - 0.5) * 0.02};
 		computer.link.command(turnOrder(turn));
@@ -369,6 +372,28 @@ TEST_CASE("Que alguien se ha ido solo lo puede decir quien ha creado la partida,
 	CHECK_FALSE(links[0].isBroken(1));
 	CHECK(links[0].read(2, links[2].write(0))); // y si aún llega algo suyo, ya no cuenta
 	CHECK(digestOf(sessions[0]) != 0);
+}
+
+TEST_CASE("Elegir lo que se lanza y hacer una marca les llega a las demás") {
+	Blueprint plan = createBlueprint(campaignLevels()[0]);
+	std::vector<Session> sessions(2, Session(plan, 2));
+	std::vector<Lockstep> links = {Lockstep(0, 2), Lockstep(1, 2)};
+	for (int frame = 0; frame < 60; ++frame) {
+		if (frame % 20 == 10) {
+			links[1].command({Order::Kind::Pick, frame == 10 ? 1 : -1});
+			Look turn = {0.5, 0};
+			links[1].command(turnOrder(turn));
+			links[1].command({Order::Kind::Mark});
+		}
+		for (const int who : {0, 1}) {
+			links[who].advance(sessions[who], stepOrder({}), 1.0 / 60);
+		}
+		REQUIRE(links[1].read(0, links[0].write(1)));
+		REQUIRE(links[0].read(1, links[1].write(0)));
+	}
+	CHECK_FALSE(sessions[0].chalk().empty());
+	CHECK(sessions[0].chalk() == sessions[1].chalk());
+	CHECK(sessions[0].chalk()[0].owner == 1);
 }
 
 TEST_CASE("Que alguien mira por la mira, y que se quita las gafas, lo saben todas") {

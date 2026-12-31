@@ -25,9 +25,10 @@ crystals and beating the target time. They can be won in different runs.
 | Right button or `Z`, held | D-pad up, held | look closer: things look three times nearer, and you aim more slowly. For what is far away, like a [camera](#security-cameras). With the [precision rifle](#the-precision-rifle), through its telescopic sight |
 | `Q` or the wheel | `LT` | change weapon; `5` to `9` pick one: pistol, shotgun, axe, plasma rifle and rocket launcher. The first four, pressed again, pick the two pistols, the double shotgun, the knife and the precision rifle |
 | `R` | left stick, pressed in | throw the [knife](#the-knife), if it is in your hand, or a [bottle](#bottles), a [grenade or a smoke bomb](#grenades-and-smoke-bombs), if you have any |
-| `T` | D-pad left or right | choose which of those three you throw |
+| `T` | D-pad left | choose which of those three you throw |
 | `F` or `1` | `RB` | flashlight, on and off |
 | `Tab` or `2` | `LB` | [map](#the-map) of what you have seen; you can keep walking with it open |
+| `M` | D-pad right | mark the wall you look at with [chalk](#chalk-marks) |
 | `H` or `3` | `Y` | hint: shows the way for 8 seconds and adds 15 to the clock |
 | `V` or `4` | `X` | change how you see the walls: as a mesh, solid or DOOM style |
 | `X` | D-pad down | [gas mask](#toxic-gas), on and off, once you have one |
@@ -39,7 +40,7 @@ crystals and beating the target time. They can be won in different runs.
 
 These are the usual ones: you can [change them](#changing-the-controls).
 
-The four tools are in the bar at the bottom right, in the order of their numbers, and it shows which ones are on. The gas mask
+The five tools are in the bar at the bottom right, in the order of their numbers and with the chalk in the middle, and it shows which ones are on. The gas mask
 and the night vision goggles come after them, only in the levels where there are any, and they are dim until you find them.
 Each has one key and there is no menu to open: you use them without taking your hand off `W` `A` `S` `D`.
 
@@ -75,7 +76,7 @@ A few are [stairs or ramps](#stairs-and-ramps), which you just walk up and down.
 
 ### Changing the controls
 
-"Options" → "Controls" lists the eighteen things you can do, each with its key and its gamepad button. Choose one and press the new
+"Options" → "Controls" lists the nineteen things you can do, each with its key and its gamepad button. Choose one and press the new
 one: any key, a mouse button or, in the gamepad column, any button or trigger.
 
 - If the new one was already taken, the two are swapped, so nothing is ever left without a key.
@@ -146,6 +147,20 @@ and the white arrow is you.
   guard.
 
 What you have seen is worked out in `src/core/discovery.cpp`, and the floors are drawn in `src/game/floor_map.cpp`.
+
+### Chalk marks
+
+`M` draws a mark on the wall you are looking at, up to two cells away, to know that you have already been there. The floor and the ceiling will do too.
+Press it again on the same spot to change it: a cross, an arrow to the left, one to the right and a circle. After the circle, it is rubbed out.
+
+- They also show on [the map](#the-map), on their floor, and an arrow points there to the same side as on the wall.
+- They do not stop the clock or start it, make no noise for the guards and take away no star or medal.
+- They stay if you are caught or go [back to the start](#back-to-the-start), and they are in the saved games and in the recordings. "Restart" cleans them all.
+- A mark on a door goes away when it opens. Steps, platforms and low walls are no good for the chalk. There can be 150: after that, the oldest one goes.
+- [Playing together](#playing-together) everybody sees everybody's marks, each in the color of whoever drew it. A new one also shows for eight seconds with
+  a [label](#labels) and an arrow, wherever you are looking, so it is a way of pointing at something. In a [deathmatch](#deathmatch) there is no label.
+
+The rules are in `src/core/chalk.cpp`.
 
 ### Labels
 
@@ -511,6 +526,7 @@ What is for everybody and what is not:
 - The maze ends when everybody is at the same exit. Whoever gets there first waits, and nobody sees them.
 - Each person has a color, the same on all the computers: green for whoever created the game, and then blue, orange and pink. It is the one
   of their clothes, of their label and of their arrow on the [map](#the-map). Your own arrow is white.
+- To point at something, draw a [chalk mark](#chalk-marks) on it: the others see your name on it.
 - The [label](#labels) says who they are and how far, and points at them, even behind a wall or out of view.
 - The game does not stop for the pause menu or when you change windows: the others are still playing.
 - There are no [cheats](#cheats), saved games, recordings, ghost or [table of scores](#names-and-scores), and it does not count for the stars

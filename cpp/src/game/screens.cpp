@@ -1035,6 +1035,7 @@ void App::drawHelp() {
 		{"{zoom}", tr("Look closer or, with the precision rifle, through its telescopic sight")},
 		{"{mask} · {goggles}", tr("Gas mask and night vision goggles, once you have them: on and off")},
 		{"{map}", tr("Map of what you have seen. You can walk with it open")},
+		{"{mark}", tr("Mark the wall you look at with chalk. Again, to change the mark or rub it out")},
 		{"{hint}", tr("Hint: shows the way for 8 seconds and adds 15 to the clock")},
 		{"{view}", tr("See the walls as a mesh, solid or DOOM style")},
 		{"F2 · F3", tr("Save the game, and load one")},
@@ -1044,7 +1045,7 @@ void App::drawHelp() {
 	for (const auto& [key, meaning] : lines) {
 		m_canvas.drawText(nameControls(key), 20, middle - 305, y, palette::kGold, Align::Right);
 		m_canvas.drawText(meaning, 20, middle - 278, y, palette::kText);
-		y += 23.5f;
+		y += 22;
 	}
 	m_canvas.drawText(tr("The keys below light up where there is a way: white if you have not crossed it, green if you have."), 18, middle, y + 6, palette::kTextDim, Align::Center);
 	m_canvas.drawText(tr("With gravity, stepping on a hatch drops you to the floor below. It only hurts in some mazes, from three floors up."), 18, middle, y + 33, palette::kTextDim, Align::Center);

@@ -43,6 +43,12 @@ inline constexpr Color3 kPlayers[] = {
 };
 static_assert(std::size(kPlayers) == kMostPlayers);
 
+// Las marcas de tiza: blancas y, si son varias personas, cada una con su color.
+inline constexpr Color3 kChalk = {0.93f, 0.95f, 1.0f};
+inline const Color3& chalkOf(int owner, int players) {
+	return players > 1 ? kPlayers[owner] : kChalk;
+}
+
 // Cada puerta y su llave, por su Lock::color. Son bien distintos entre sí y de los demás.
 inline constexpr Color3 kLocks[] = {
 	{0.68f, 0.38f, 1.0f},

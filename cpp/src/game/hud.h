@@ -57,6 +57,8 @@ struct Label {
 // A dónde hay que ir ahora: la salida o, mientras falten, el ídolo o las personas a las que hay que rescatar. En inglés, para tr.
 const char* nameGoal(const Session& session);
 void addGoal(std::vector<Label>& labels, const Session& session);
+// Las marcas que acaban de hacer las demás: así también sirven para señalar.
+void addChalk(std::vector<Label>& labels, const Session& session, const std::vector<std::string>& names);
 // Las demás personas, si juegan varias: para no perderse de vista.
 void addPartners(std::vector<Label>& labels, const Session& session, const std::vector<std::string>& names, double blend);
 // Los vigilantes que van a por el jugador, en rojo; en naranja, los que lo buscan o han oído un disparo.
@@ -87,8 +89,8 @@ std::array<std::string, 6> moveLabels(const ControlNames& names);
 // La barra de herramientas, abajo a la derecha: linterna, mapa, pista y vista de las paredes, en el orden de las teclas
 // 1 a 4. La linterna sale encendida, apagada o, si aún hay que encontrarla, casi borrada. Encima avisa de si se está a
 // salvo de los vigilantes en la oscuridad.
-void drawTools(Canvas& canvas, const Session& session, WallView view, const std::array<std::string, 6>& labels);
-std::array<std::string, 6> toolLabels(const ControlNames& names);
+void drawTools(Canvas& canvas, const Session& session, WallView view, const std::array<std::string, 7>& labels);
+std::array<std::string, 7> toolLabels(const ControlNames& names);
 
 // Cómo es el punto de mira: lo que se ha elegido en las opciones.
 struct SightStyle {

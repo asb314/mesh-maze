@@ -13,9 +13,9 @@ namespace meshmaze {
 namespace {
 
 constexpr const char* kHeader = "mesh-maze-recording 1";
-constexpr char kLetters[] = {'s', 't', 'h', 'p', 'f', 'w', 'c', 'k', 'b', 'm', 'g', 'n', 'x', 'r'}; // en el orden de Order::Kind
+constexpr char kLetters[] = {'s', 't', 'h', 'p', 'f', 'w', 'c', 'k', 'b', 'm', 'g', 'n', 'x', 'r', 'i'}; // en el orden de Order::Kind
 static_assert(std::size(kLetters) == kOrderKindCount);
-constexpr int kNumbers[] = {4, 2, 0, 0, 0, 1, 1, 3, 0, 0, 0, 0, 1, 0}; // cuántos números lleva cada una; ver isPlainChange
+constexpr int kNumbers[] = {4, 2, 0, 0, 0, 1, 1, 3, 0, 0, 0, 0, 1, 0, 0}; // cuántos números lleva cada una; ver isPlainChange
 static_assert(std::size(kNumbers) == kOrderKindCount);
 
 enum Button { ButtonUp = 1, ButtonDown = 2, ButtonFire = 4, ButtonAim = 8 };
@@ -75,6 +75,10 @@ std::optional<Recording> readTop(std::istream& lines) {
 }
 
 } // namespace
+
+int countNumbers(Order::Kind kind) {
+	return kNumbers[static_cast<int>(kind)];
+}
 
 bool isSound(const Order& order) {
 	const auto isWithin = [](int value, int most) { return value >= -most && value <= most; };
@@ -172,6 +176,9 @@ bool giveOrder(Session& session, const Order& order) {
 		break;
 	case Order::Kind::Return:
 		session.returnToStart();
+		break;
+	case Order::Kind::Mark:
+		session.markWall();
 		break;
 	case Order::Kind::Check: {
 		const Order now = checkOrder(session);
