@@ -9,7 +9,8 @@ The game starts in English. For Spanish: "Options" → "Language".
 
 ## Play
 
-Open `build/release/mesh_maze.exe`. The `release` folder contains all the DLLs it needs.
+For Windows 10 or 11, [download the ZIP of the latest version](https://github.com/asb314/mesh-maze/releases/latest), unzip it and open `mesh_maze.exe`:
+there is nothing to install. If you [build it yourself](#build), open `build/release/mesh_maze.exe`. The `release` folder contains all the DLLs it needs.
 
 You have to reach the golden cell. Each level gives three stars: reaching the exit, collecting all the
 crystals and beating the target time. They can be won in different runs.

@@ -4,7 +4,8 @@ A truly 3D cubic maze: corridors run in all six directions and you have to reach
 the golden light. You play it from the inside, with the walls as a mesh, solid or DOOM style, or from the
 outside, seeing the whole maze as a network of nodes and corridors.
 
-This is the web prototype. The full game, with levels, is in [cpp/](cpp/README.md). The idea comes from
+This is the web prototype. The full game, with levels, is in [cpp/](cpp/README.md), and you can
+[download it for Windows](https://github.com/asb314/mesh-maze/releases/latest). The idea comes from
 [3D Maze](https://github.com/chrisraff/3d-maze), by Chris Raff; the code is original and contains none of his.
 
 ## Run it

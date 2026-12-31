@@ -9,19 +9,21 @@ TO PLAY
 
 KEYS
 	W A S D            move towards where you look
-	Space, Shift       up and down
+	Space, Shift       up and down; with gravity, jump and crouch
 	Mouse or arrows    look around
 	Left button        shoot, once you find a weapon; Q changes it. The barrels with a shield explode, and some crates
 	                   and vases have something inside
+	Right button       look closer
+	R                  throw a knife, a bottle or a grenade, if you have one
 	F                  flashlight
 	E                  pull a lever, or push a wall: some are secret doors
 	Tab                map of what you have seen; you can walk with it open
 	H                  hint (adds 15 seconds)
 	V                  walls as a mesh, solid or DOOM style
-	Esc                pause; from there, or at the end, you can save a recording of your run
+	Esc                pause; from there you can take photos and, there or at the end, save a recording of your run
 	F2, F3             save the game, and load one: there is room for ten
 	F11                full screen
-	An Xbox-style gamepad works too.
+	You can change the keys in "Options", "Controls". An Xbox-style gamepad works too.
 
 WITH OTHER PEOPLE
 	Up to four people can play the same maze, each on their own computer, on the same network, all with this version. One chooses "Play
@@ -41,7 +43,7 @@ LANGUAGE / IDIOMA
 
 YOUR FILES
 	Progress, scores, saved games, recordings and your own levels are in %APPDATA%\Mesh Maze. Delete that folder and this one to remove
-	everything. The videos you make are in your Videos folder, inside "Mesh Maze".
+	everything. The videos and the photos you make are in your Videos and Pictures folders, inside "Mesh Maze".
 
 IT NEEDS
 	64-bit Windows 10 or 11, and a graphics card with OpenGL 3.3 and its driver installed.
