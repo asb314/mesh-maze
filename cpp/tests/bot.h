@@ -596,6 +596,37 @@ public:
 		return areFighting();
 	}
 
+	// Juega el laberinto entero: a por los vigilantes, todos los cristales y, con quien haya que rescatar, a la salida. False si no lo
+	// consigue, que no siempre quiere decir que no se pueda: hay laberintos que piden una idea que no tiene.
+	bool playAll() {
+		for (int i = 0; i < 2; ++i) { // al abrir puertas aparecen más
+			hunt(120);
+			settle();
+			if (!openDoors()) {
+				return false;
+			}
+		}
+		if (!openSecrets() || !breakWalls()) {
+			return false;
+		}
+		for (const Crystal& crystal : m_session.crystals()) {
+			if (!crystal.taken && !sneakTo(crystal.cell)) {
+				return false;
+			}
+		}
+		return leave();
+	}
+
+	// Va a la salida, antes a por quien haya que rescatar. Si se asusta alguien por el camino, a por esa persona otra vez.
+	bool leave() {
+		for (int i = 0; i < 20 && m_session.needsRescue(); ++i) {
+			if (!sneakTo(m_session.goal())) {
+				return false;
+			}
+		}
+		return sneakTo(m_session.maze().exit);
+	}
+
 	// Después de disparar puede quedarse en cualquier sitio de la celda: vuelve a la esquina de la que salen los demás pasos.
 	void settle() {
 		if (m_session.hasGravity() && m_session.walker().grounded) {

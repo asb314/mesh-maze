@@ -125,4 +125,26 @@ if(MINGW)
 	# Sin DLL de MinGW: se ejecuta igual desde cualquier consola.
 	target_link_options(mesh_maze_tests PRIVATE -static)
 endif()
-add_test(NAME mesh_maze_tests COMMAND mesh_maze_tests)
+
+# `ctest` las pasa en trozos, para hacer varios a la vez: cada una de las que recorren todos los niveles, que son las más largas,
+# y las demás, de diez en diez. El último trozo de cada clase no tiene final, así que no se queda ninguna fuera.
+function(add_test_parts name filter step last)
+	foreach(first RANGE 1 ${last} ${step})
+		math(EXPR end "${first} + ${step} - 1")
+		if(end GREATER_EQUAL last)
+			set(end 100000)
+		endif()
+		add_test(NAME ${name}_${first} COMMAND mesh_maze_tests "${filter}" --first=${first} --last=${end})
+	endforeach()
+endfunction()
+add_test_parts(all_levels "--test-case=Todos los niveles*" 1 7)
+add_test_parts(rest "--test-case-exclude=Todos los niveles*" 10 1071)
+
+# El jugador simulado, para probar laberintos sueltos: `mesh_maze_play nivel.txt`.
+add_executable(mesh_maze_play "${CMAKE_SOURCE_DIR}/tools/play_level.cpp")
+target_link_libraries(mesh_maze_play PRIVATE mesh_maze_core)
+target_include_directories(mesh_maze_play PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_options(mesh_maze_play PRIVATE ${MESH_MAZE_WARNINGS})
+if(MINGW)
+	target_link_options(mesh_maze_play PRIVATE -static)
+endif()

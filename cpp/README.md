@@ -7,6 +7,11 @@ stars each, seventy-nine of them drawn by hand; [seven more in a hotel full of z
 
 The game starts in English. For Spanish: "Options" → "Language".
 
+| | | |
+|---|---|---|
+| ![Inside a maze in the mesh view](docs/photos/mesh.jpg) | ![The walls and the moat of the castle](docs/photos/castle.jpg) | ![The lobby of the hotel](docs/photos/hotel.jpg) |
+| ![Zombies around the swimming pool](docs/photos/swimming-pool.jpg) | ![A zombie in the garage of the hotel](docs/photos/garage.jpg) | ![The castle in the level editor](docs/photos/editor.jpg) |
+
 ## Play
 
 For Windows 10 or 11, [download the ZIP of the latest version](https://github.com/asb314/mesh-maze/releases/latest), unzip it and open `mesh_maze.exe`:
@@ -2413,6 +2418,8 @@ cmake --build --preset release
 ctest --preset release
 ```
 
+`ctest` runs the tests in parts, several at a time: about a minute instead of seven.
+
 To debug, the same with `debug`.
 
 ### Levels that come with the game
@@ -2468,6 +2475,11 @@ Another language needs its own table in that file and its name in `kLanguageName
 
 `mesh_maze.exe --script script.txt` plays by itself, without showing the window, and saves screenshots. The
 commands are in `src/base/script.h`. A script makes no noise and does not touch the saved progress. The editor has `--script` too.
+
+`mesh_maze_play level.txt` tries out a maze with the simulated player of the tests, in the four difficulties: straight to the way out, and again for everything there is.
+It says how long it takes and how many times it is caught. There are mazes that need an idea it does not have, so if it gets stuck, try that one yourself.
+
+`python tools/take_photos.py` takes the photos at the top of this page again, and with a maze, a cell and a file, any other. It needs Pillow.
 
 ## Things you might not expect
 

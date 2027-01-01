@@ -8,6 +8,8 @@ This is the web prototype. The full game, with levels, is in [cpp/](cpp/README.m
 [download it for Windows](https://github.com/asb314/mesh-maze/releases/latest). The idea comes from
 [3D Maze](https://github.com/chrisraff/3d-maze), by Chris Raff; the code is original and contains none of his.
 
+![The full game: the lobby of the hotel](cpp/docs/photos/hotel.jpg)
+
 ## Run it
 
 Double-click `index.html`. There is nothing to install or build, and no server is needed.

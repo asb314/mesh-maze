@@ -37,8 +37,8 @@
 		{ "name": "release", "configurePreset": "release", "jobs": 8 }
 	],
 	"testPresets": [
-		{ "name": "debug", "configurePreset": "debug", "output": { "outputOnFailure": true } },
-		{ "name": "release", "configurePreset": "release", "output": { "outputOnFailure": true } }
+		{ "name": "debug", "configurePreset": "debug", "output": { "outputOnFailure": true }, "execution": { "jobs": 12 } },
+		{ "name": "release", "configurePreset": "release", "output": { "outputOnFailure": true }, "execution": { "jobs": 12 } }
 	],
 	"packagePresets": [
 		{ "name": "release", "configurePreset": "release" }

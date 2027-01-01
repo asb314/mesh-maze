@@ -34,35 +34,12 @@ LevelPack readHotel() {
 	return *pack;
 }
 
-// Coge todos los cristales y sale, con quien haya que rescatar.
-bool playAll(Session& session) {
-	Bot bot(session);
-	for (int i = 0; i < 2; ++i) { // al abrir puertas aparecen más
-		bot.hunt(120);
-		bot.settle();
-		if (!bot.openDoors()) {
-			return false;
-		}
-	}
-	for (const Crystal& crystal : session.crystals()) {
-		if (!crystal.taken && !bot.sneakTo(crystal.cell)) {
-			return false;
-		}
-	}
-	for (int i = 0; i < 20 && session.needsRescue(); ++i) { // si se asusta alguien, a por esa persona otra vez
-		if (!bot.sneakTo(session.goal())) {
-			return false;
-		}
-	}
-	return bot.sneakTo(session.maze().exit);
-}
-
 void checkHotel(Skill skill) {
 	for (Blueprint maze : readHotel().mazes) {
 		CAPTURE(maze.name);
 		maze.skill = skill;
 		Session session(planToPlay(maze));
-		CHECK(playAll(session));
+		CHECK(Bot(session).playAll());
 		CHECK(session.isFinished());
 		CHECK((skill != Skill::Stroll || session.stars() == 7)); // las tres, sin nadie que moleste
 	}

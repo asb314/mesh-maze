@@ -6,7 +6,8 @@ cpp/
 ├── CMakePresets.json   configuraciones `debug` y `release`
 ├── assets/             los iconos de los dos programas y, en `sprites/`, los dibujos de las criaturas, las armas y los barriles (de Freedoom) y, en `sounds/`, las grabaciones: las voces (sintéticas), los gritos, los disparos, las puertas y los ascensores (de Freedoom) y lo que se rompe (de rubberduck)
 ├── cmake/              cómo se hace una biblioteca o un programa (`parts.cmake`), la carpeta de niveles que va con el juego (`levels.cmake`) y el ZIP para compartirlo (`package.cmake`); copia las DLL junto al exe y mete los dibujos dentro
-├── tools/              `make_sprites.py` y `make_sounds.py`: preparan `assets/sprites` y `assets/sounds` a partir de Freedoom y de las voces de Piper; `export_levels.cpp` escribe los laberintos de la campaña en ficheros y hace los paquetes de `packs`, al compilar
+├── tools/              `make_sprites.py` y `make_sounds.py`: preparan `assets/sprites` y `assets/sounds` a partir de Freedoom y de las voces de Piper; `export_levels.cpp` escribe los laberintos de la campaña en ficheros y hace los paquetes de `packs`, al compilar; `play_level.cpp` prueba un laberinto con el jugador simulado (`mesh_maze_play`), y `take_photos.py` hace las fotos del README
+├── docs/photos/        las fotos del README
 ├── levels/             lo que va en la carpeta `levels` del juego, con esos ficheros: su README.txt y, en `extra/`, los niveles de regalo
 ├── packs/              los paquetes que vienen con el juego, uno por carpeta: sus laberintos y `pack.txt`. `hotel-of-the-dead/` es la campaña del hotel
 ├── package/            lo que va en el ZIP para compartir el juego: su README.txt
